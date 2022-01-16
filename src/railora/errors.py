@@ -1,0 +1,79 @@
+"""Typed errors with stable codes and a documented exit-status contract.
+
+Exit statuses, applied by every CLI handler without exception:
+
+* ``0`` -- the question was answered.
+* ``1`` -- a negative or partial answer: the thing was not found, a domain
+  conflict prevented the change, or a state transition is not allowed.
+* ``2`` -- unusable input or environment: malformed values, a missing actor,
+  an unreadable database, a broken import file.
+
+Nothing in Railora silently clamps, defaults, or skips bad input; it raises
+one of these errors instead, so callers can branch on ``code`` rather than
+parsing message text.
+"""
+
+from __future__ import annotations
+
+
+class RailoraError(Exception):
+    """Base class for every error Railora raises on purpose."""
+
+    code = "railora_error"
+    exit_status = 2
+
+    def __init__(self, message: str, *, code: str | None = None) -> None:
+        super().__init__(message)
+        self.message = message
+        if code is not None:
+            self.code = code
+
+    def to_dict(self) -> dict[str, object]:
+        return {"error": self.code, "message": self.message, "exit_status": self.exit_status}
+
+
+class ValidationError(RailoraError):
+    """A supplied value is malformed or out of range (exit 2)."""
+
+    code = "validation_error"
+    exit_status = 2
+
+
+class NotFoundError(RailoraError):
+    """A referenced entity does not exist (exit 1, a negative answer)."""
+
+    code = "not_found"
+    exit_status = 1
+
+
+class ConflictError(RailoraError):
+    """The change collides with existing data or a domain rule (exit 1)."""
+
+    code = "conflict"
+    exit_status = 1
+
+
+class StateError(RailoraError):
+    """A state transition is not allowed from the current state (exit 1)."""
+
+    code = "illegal_state"
+    exit_status = 1
+
+
+class StorageError(RailoraError):
+    """The database or filesystem cannot be used as asked (exit 2)."""
+
+    code = "environment_error"
+    exit_status = 2
+
+
+def require_actor(actor: str | None) -> str:
+    """Return the trimmed actor, refusing blank attribution.
+
+    Every mutation is audited, and an audit row without a name is worse than
+    no audit row because it looks like accountability. So a missing or blank
+    actor is unusable input, never a silent default.
+    """
+    if actor is None or not actor.strip():
+        raise ValidationError("an actor is required for every change (--actor)", code="actor_required")
+    return actor.strip()
