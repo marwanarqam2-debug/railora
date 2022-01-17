@@ -1,0 +1,228 @@
+"""SQLite persistence: connection, append-only migrations, audit trail.
+
+One database file is the whole deployment. Migrations are append-only and
+contiguity-checked: a database that claims a version this build does not
+know, or a gap in the migration list, is refused rather than guessed at.
+Every multi-row write runs inside ``BEGIN IMMEDIATE`` so check-then-write
+rules re-read under the write lock; nested calls join the outer transaction.
+"""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+
+from railora.errors import StorageError, ValidationError
+
+# Each migration is applied atomically, statement by statement, exactly once.
+# Never edit a shipped migration; append the next one.
+MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
+    (
+        1,
+        (
+            """
+            CREATE TABLE stations (
+                code TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                platforms INTEGER NOT NULL CHECK (platforms BETWEEN 1 AND 40),
+                zone INTEGER NOT NULL CHECK (zone BETWEEN 1 AND 99),
+                step_free INTEGER NOT NULL DEFAULT 0 CHECK (step_free IN (0, 1)),
+                opened_on TEXT,
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE sections (
+                id INTEGER PRIMARY KEY,
+                from_code TEXT NOT NULL REFERENCES stations(code),
+                to_code TEXT NOT NULL REFERENCES stations(code),
+                length_m INTEGER NOT NULL CHECK (length_m BETWEEN 100 AND 500000),
+                tracks INTEGER NOT NULL CHECK (tracks BETWEEN 1 AND 4),
+                max_speed_kmh INTEGER NOT NULL CHECK (max_speed_kmh BETWEEN 10 AND 350),
+                electrified INTEGER NOT NULL DEFAULT 0 CHECK (electrified IN (0, 1)),
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                CHECK (from_code <> to_code),
+                UNIQUE (from_code, to_code)
+            )
+            """,
+            """
+            CREATE TABLE audit_log (
+                id INTEGER PRIMARY KEY,
+                actor TEXT NOT NULL,
+                action TEXT NOT NULL,
+                entity TEXT NOT NULL,
+                entity_id TEXT NOT NULL,
+                detail TEXT NOT NULL DEFAULT '',
+                at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX audit_log_entity_idx ON audit_log(entity, entity_id)",
+            "CREATE INDEX sections_from_idx ON sections(from_code)",
+            "CREATE INDEX sections_to_idx ON sections(to_code)",
+        ),
+    ),
+)
+
+_ORDERABLE = frozenset({"code", "name", "id", "at", "service_date", "starts_min"})
+
+
+def order_by(column: str, *, descending: bool = False) -> str:
+    """Return a safe ORDER BY fragment from a closed allowlist.
+
+    Identifiers cannot be bound parameters, so the only way one reaches SQL
+    text is through this helper, and anything outside the allowlist is a
+    typed error rather than string interpolation.
+    """
+    if column not in _ORDERABLE:
+        raise ValidationError(f"cannot order by {column!r}")
+    return f"ORDER BY {column} {'DESC' if descending else 'ASC'}"
+
+
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+class Store:
+    """A single SQLite database with migrations and an audit choke point."""
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        self._depth = 0
+        existed = self.path.exists()
+        try:
+            self._conn = sqlite3.connect(str(self.path), isolation_level=None)
+        except sqlite3.Error as exc:
+            raise StorageError(f"cannot open database {self.path}: {exc}") from exc
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA foreign_keys = ON")
+        self._conn.execute("PRAGMA busy_timeout = 5000")
+        if not existed and str(self.path) != ":memory:":
+            # The database holds operational and sales records; it is created
+            # owner-only rather than relying on the process umask.
+            try:
+                os.chmod(self.path, 0o600)
+            except OSError as exc:
+                raise StorageError(f"cannot restrict database permissions: {exc}") from exc
+        self._migrate()
+
+    def close(self) -> None:
+        self._conn.close()
+
+    def __enter__(self) -> Store:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    @property
+    def schema_version(self) -> int:
+        row = self._conn.execute("PRAGMA user_version").fetchone()
+        return int(row[0])
+
+    def _migrate(self) -> None:
+        versions = [version for version, _ in MIGRATIONS]
+        if versions != list(range(1, len(versions) + 1)):
+            raise StorageError("migration list is not contiguous from 1")
+        current = self.schema_version
+        if current > len(MIGRATIONS):
+            raise StorageError(
+                f"database schema version {current} is newer than this build "
+                f"({len(MIGRATIONS)}); refusing to guess"
+            )
+        for version, statements in MIGRATIONS:
+            if version <= current:
+                continue
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                for statement in statements:
+                    self._conn.execute(statement)
+                self._conn.execute(f"PRAGMA user_version = {int(version)}")
+            except sqlite3.Error as exc:
+                self._conn.execute("ROLLBACK")
+                raise StorageError(f"migration {version} failed: {exc}") from exc
+            self._conn.execute("COMMIT")
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        """One write transaction; nested calls join the outer one."""
+        if self._depth > 0:
+            self._depth += 1
+            try:
+                yield
+            finally:
+                self._depth -= 1
+            return
+        self._conn.execute("BEGIN IMMEDIATE")
+        self._depth = 1
+        try:
+            yield
+        except BaseException:
+            self._conn.execute("ROLLBACK")
+            raise
+        else:
+            self._conn.execute("COMMIT")
+        finally:
+            self._depth = 0
+
+    @contextmanager
+    def savepoint(self, name: str) -> Iterator[None]:
+        """A savepoint inside the current transaction, for per-row imports."""
+        if not name.isidentifier():
+            raise ValidationError(f"invalid savepoint name {name!r}")
+        self._conn.execute(f"SAVEPOINT {name}")
+        try:
+            yield
+        except BaseException:
+            self._conn.execute(f"ROLLBACK TO {name}")
+            self._conn.execute(f"RELEASE {name}")
+            raise
+        else:
+            self._conn.execute(f"RELEASE {name}")
+
+    def execute(self, sql: str, params: Sequence[object] = ()) -> sqlite3.Cursor:
+        try:
+            return self._conn.execute(sql, params)
+        except sqlite3.IntegrityError:
+            raise
+        except sqlite3.Error as exc:
+            raise StorageError(f"database operation failed: {exc}") from exc
+
+    def fetchone(self, sql: str, params: Sequence[object] = ()) -> sqlite3.Row | None:
+        return self.execute(sql, params).fetchone()
+
+    def fetchall(self, sql: str, params: Sequence[object] = ()) -> list[sqlite3.Row]:
+        return self.execute(sql, params).fetchall()
+
+    def audit(self, actor: str, action: str, entity: str, entity_id: str, detail: str = "") -> None:
+        """Record a mutation. Must be called inside the mutation's transaction
+        so the change and its audit row commit or roll back together."""
+        if self._depth == 0:
+            raise StorageError("audit rows must be written inside a transaction")
+        self.execute(
+            "INSERT INTO audit_log(actor, action, entity, entity_id, detail, at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (actor, action, entity, entity_id, detail, utc_now_iso()),
+        )
+
+    def audit_entries(self, entity: str | None = None, limit: int = 100) -> list[dict[str, object]]:
+        if limit < 1 or limit > 10000:
+            raise ValidationError("limit must be between 1 and 10000")
+        ordering = order_by("id", descending=True)
+        if entity is None:
+            rows = self.fetchall(f"SELECT * FROM audit_log {ordering} LIMIT ?", (limit,))
+        else:
+            rows = self.fetchall(
+                f"SELECT * FROM audit_log WHERE entity = ? {ordering} LIMIT ?",
+                (entity, limit),
+            )
+        return [dict(row) for row in rows]
+
+    def integrity_check(self) -> str:
+        row = self.fetchone("PRAGMA integrity_check")
+        return str(row[0]) if row else "unknown"
