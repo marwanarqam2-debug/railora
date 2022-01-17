@@ -1,0 +1,120 @@
+"""Outcome tests for money, clock, date and code parsing."""
+
+from __future__ import annotations
+
+import unittest
+from datetime import date
+
+from railora.errors import RailoraError, ValidationError, require_actor
+from railora.values import (
+    format_clock,
+    format_money,
+    parse_clock,
+    parse_date,
+    parse_money_cents,
+    percent_of,
+    require_choice,
+    require_code,
+    require_int_range,
+    require_text,
+)
+
+
+class MoneyTests(unittest.TestCase):
+    def test_parse_whole_and_fractional_amounts(self) -> None:
+        self.assertEqual(parse_money_cents("12"), 1200)
+        self.assertEqual(parse_money_cents("12.5"), 1250)
+        self.assertEqual(parse_money_cents("0.07"), 7)
+        self.assertEqual(parse_money_cents("-3.05"), -305)
+
+    def test_fractional_cents_are_refused_not_rounded(self) -> None:
+        with self.assertRaises(ValidationError):
+            parse_money_cents("1.005")
+
+    def test_malformed_amounts_are_refused(self) -> None:
+        for bad in ("", "abc", "1,000.00", "12.", ".5", "1e3", "$5"):
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                parse_money_cents(bad)
+
+    def test_format_round_trips(self) -> None:
+        for cents in (0, 7, 1250, -305, 100000):
+            self.assertEqual(parse_money_cents(format_money(cents)), cents)
+        self.assertEqual(format_money(-305), "-3.05")
+
+    def test_percent_rounds_half_up(self) -> None:
+        self.assertEqual(percent_of(1050, 50), 525)
+        self.assertEqual(percent_of(101, 50), 51)
+        self.assertEqual(percent_of(-101, 50), -51)
+        with self.assertRaises(ValidationError):
+            percent_of(100, 101)
+
+
+class ClockTests(unittest.TestCase):
+    def test_parse_and_format(self) -> None:
+        self.assertEqual(parse_clock("00:00"), 0)
+        self.assertEqual(parse_clock("9:05"), 545)
+        self.assertEqual(parse_clock("23:59"), 1439)
+        self.assertEqual(format_clock(545), "09:05")
+
+    def test_overnight_is_explicit_not_smuggled(self) -> None:
+        with self.assertRaises(ValidationError):
+            parse_clock("24:10")
+        self.assertEqual(format_clock(24 * 60 + 10), "00:10+1d")
+
+    def test_malformed_times_are_refused(self) -> None:
+        for bad in ("9", "9:5", "09:60", "ab:cd", ""):
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                parse_clock(bad)
+
+
+class DateAndFieldTests(unittest.TestCase):
+    def test_parse_date(self) -> None:
+        self.assertEqual(parse_date("2026-12-23"), date(2026, 12, 23))
+        for bad in ("23-12-2026", "2026-2-3", "2026-02-30", ""):
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                parse_date(bad)
+
+    def test_codes_are_normalised_and_checked(self) -> None:
+        self.assertEqual(require_code(" alp "), "ALP")
+        self.assertEqual(require_code("IC-125"), "IC-125")
+        for bad in ("A", "1AB", "a b", "TOOLONGCODE123", ""):
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                require_code(bad)
+
+    def test_text_collapses_whitespace_and_refuses_blank(self) -> None:
+        self.assertEqual(require_text("  Alpine   Central ", field="name"), "Alpine Central")
+        with self.assertRaises(ValidationError):
+            require_text("   ", field="name")
+
+    def test_int_range_and_choice(self) -> None:
+        self.assertEqual(require_int_range(4, field="platforms", minimum=1, maximum=40), 4)
+        with self.assertRaises(ValidationError):
+            require_int_range(0, field="platforms", minimum=1, maximum=40)
+        with self.assertRaises(ValidationError):
+            require_int_range(True, field="platforms", minimum=1, maximum=40)
+        self.assertEqual(require_choice(" Diesel ", ("diesel", "electric"), field="power"), "diesel")
+        with self.assertRaises(ValidationError):
+            require_choice("steam", ("diesel", "electric"), field="power")
+
+
+class ErrorContractTests(unittest.TestCase):
+    def test_exit_statuses(self) -> None:
+        from railora.errors import ConflictError, NotFoundError, StateError, StorageError
+
+        self.assertEqual(ValidationError("x").exit_status, 2)
+        self.assertEqual(StorageError("x").exit_status, 2)
+        self.assertEqual(NotFoundError("x").exit_status, 1)
+        self.assertEqual(ConflictError("x").exit_status, 1)
+        self.assertEqual(StateError("x").exit_status, 1)
+        self.assertEqual(NotFoundError("x").to_dict()["error"], "not_found")
+
+    def test_actor_is_required_and_trimmed(self) -> None:
+        self.assertEqual(require_actor(" sam "), "sam")
+        for bad in (None, "", "   "):
+            with self.subTest(bad=bad), self.assertRaises(RailoraError) as caught:
+                require_actor(bad)
+            self.assertEqual(caught.exception.code, "actor_required")
+
+
+if __name__ == "__main__":
+    unittest.main()
