@@ -1,0 +1,126 @@
+"""Exact value parsing and formatting: money, clock times, dates, codes.
+
+Money is always integer USD cents. Parsing goes through ``Decimal`` so a
+fractional cent is refused rather than rounded away. Clock times are minutes
+since midnight; a value past 24:00 is refused here and expressed in the
+timetable with an explicit day offset instead, so overnight trains never
+smuggle ambiguity into a bare number.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+from decimal import Decimal, InvalidOperation
+
+from railora.errors import ValidationError
+
+_CODE_RE = re.compile(r"^[A-Z][A-Z0-9-]{1,11}$")
+_TIME_RE = re.compile(r"^(\d{1,2}):([0-5]\d)$")
+_MONEY_RE = re.compile(r"^-?\d+(\.\d{1,2})?$")
+
+
+def parse_money_cents(text: str, *, field: str = "amount") -> int:
+    """Parse a decimal amount into integer cents, refusing fractional cents."""
+    cleaned = text.strip()
+    if not _MONEY_RE.match(cleaned):
+        raise ValidationError(f"{field} must be an amount like 12.50, got {text!r}")
+    try:
+        value = Decimal(cleaned)
+    except InvalidOperation as exc:  # pragma: no cover - regex already guards
+        raise ValidationError(f"{field} is not a valid amount: {text!r}") from exc
+    cents = value * 100
+    if cents != cents.to_integral_value():
+        raise ValidationError(f"{field} has fractional cents: {text!r}")
+    return int(cents)
+
+
+def format_money(cents: int) -> str:
+    """Format integer cents as a plain decimal string, e.g. ``-3.05``."""
+    sign = "-" if cents < 0 else ""
+    whole, remainder = divmod(abs(cents), 100)
+    return f"{sign}{whole}.{remainder:02d}"
+
+
+def parse_clock(text: str, *, field: str = "time") -> int:
+    """Parse ``HH:MM`` into minutes since midnight (0..1439)."""
+    match = _TIME_RE.match(text.strip())
+    if not match:
+        raise ValidationError(f"{field} must be HH:MM, got {text!r}")
+    hours, minutes = int(match.group(1)), int(match.group(2))
+    if hours > 23:
+        raise ValidationError(
+            f"{field} hour must be 0-23, got {text!r}; use a day offset for overnight times"
+        )
+    return hours * 60 + minutes
+
+
+def format_clock(minutes: int) -> str:
+    """Format minutes since midnight, marking next-day times with ``+1d``."""
+    if minutes < 0:
+        raise ValidationError(f"minutes must not be negative, got {minutes}")
+    days, rest = divmod(minutes, 24 * 60)
+    hours, mins = divmod(rest, 60)
+    suffix = f"+{days}d" if days else ""
+    return f"{hours:02d}:{mins:02d}{suffix}"
+
+
+def parse_date(text: str, *, field: str = "date") -> date:
+    """Parse an ISO ``YYYY-MM-DD`` date, refusing anything looser."""
+    try:
+        parsed = date.fromisoformat(text.strip())
+    except ValueError as exc:
+        raise ValidationError(f"{field} must be YYYY-MM-DD, got {text!r}") from exc
+    if parsed.isoformat() != text.strip():
+        raise ValidationError(f"{field} must be YYYY-MM-DD, got {text!r}")
+    return parsed
+
+
+def require_code(text: str, *, field: str = "code") -> str:
+    """Validate a short speakable code such as a station or service code."""
+    cleaned = text.strip().upper()
+    if not _CODE_RE.match(cleaned):
+        raise ValidationError(
+            f"{field} must be 2-12 characters of A-Z, 0-9 and hyphens, starting with a letter; "
+            f"got {text!r}"
+        )
+    return cleaned
+
+
+def require_text(text: str, *, field: str, max_length: int = 200) -> str:
+    cleaned = " ".join(text.split())
+    if not cleaned:
+        raise ValidationError(f"{field} must not be blank")
+    if len(cleaned) > max_length:
+        raise ValidationError(f"{field} must be at most {max_length} characters")
+    return cleaned
+
+
+def require_int_range(value: int, *, field: str, minimum: int, maximum: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValidationError(f"{field} must be a whole number, got {value!r}")
+    if value < minimum or value > maximum:
+        raise ValidationError(f"{field} must be between {minimum} and {maximum}, got {value}")
+    return value
+
+
+def require_choice(value: str, choices: tuple[str, ...], *, field: str) -> str:
+    cleaned = value.strip().lower()
+    if cleaned not in choices:
+        raise ValidationError(f"{field} must be one of {', '.join(choices)}, got {value!r}")
+    return cleaned
+
+
+def percent_of(cents: int, percent: int) -> int:
+    """Return ``percent`` of a cent amount, rounding half up to a whole cent.
+
+    Refund and discount arithmetic must be reproducible by hand, so the
+    rounding rule is stated once here instead of being rediscovered at each
+    call site with float arithmetic.
+    """
+    if percent < 0 or percent > 100:
+        raise ValidationError(f"percent must be between 0 and 100, got {percent}")
+    numerator = cents * percent
+    if numerator >= 0:
+        return (numerator + 50) // 100
+    return -((-numerator + 50) // 100)
