@@ -1,0 +1,43 @@
+# Command reference
+
+Global options come before the command:
+
+| Option | Meaning |
+|--------|---------|
+| `--db PATH` | Database file (default `railora.db`) |
+| `--actor NAME` | Who is making changes; required for every mutation, recorded in the audit trail |
+| `--json` | Machine-readable JSON output |
+| `--version` | Print the version and exit |
+
+## init
+
+`railora init` — create the database if needed, apply pending migrations,
+report the schema version.
+
+## station
+
+- `station add CODE NAME --platforms N [--zone N] [--step-free] [--opened-on YYYY-MM-DD]`
+- `station list [--zone N]`
+- `station show CODE`
+
+## section
+
+- `section add FROM TO --length-m N [--tracks N] [--max-speed-kmh N] [--electrified]`
+- `section list [--station CODE]`
+
+## route
+
+`route ORIGIN DESTINATION` — shortest route by distance, with the minimum
+running time implied by section speed limits.
+
+## audit
+
+- `audit list [--entity NAME] [--limit N]` — newest first.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Answered successfully |
+| 1 | Negative or partial answer: not found, conflict, illegal state |
+| 2 | Unusable input or environment: bad values, missing actor, unreadable database |

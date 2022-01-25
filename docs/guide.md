@@ -1,0 +1,66 @@
+# Railora guide
+
+Railora runs a small railway from one SQLite file. This guide builds a
+two-station network and queries it. Every command below is executed by the
+test suite against a fresh database, so what you read is what runs.
+
+## Create the database
+
+```bash
+railora --db network.db init
+```
+
+The file is created with owner-only permissions (`0600`). Re-running `init`
+on an existing database applies any pending migrations and reports the schema
+version; it never deletes data.
+
+## Add stations and a section
+
+Mutations need `--actor`: the audit trail records who changed what, and
+Railora refuses anonymous changes rather than inventing a default name.
+
+```bash
+railora --db network.db --actor sam station add ALP "Alpine Central" --platforms 4 --zone 1 --step-free
+railora --db network.db --actor sam station add BRK "Brookfield" --platforms 2 --zone 1
+railora --db network.db --actor sam section add ALP BRK --length-m 18400 --tracks 2 --max-speed-kmh 120 --electrified
+```
+
+Station codes are 2-12 characters of letters, digits and hyphens. A section
+is undirected: adding `BRK ALP` after `ALP BRK` is refused as a duplicate,
+because it is the same piece of railway.
+
+## Query the network
+
+```bash
+railora --db network.db station list
+railora --db network.db station show ALP
+railora --db network.db section list --station ALP
+railora --db network.db route ALP BRK
+```
+
+`route` finds the shortest path by distance and reports the fastest possible
+running time from each section's speed limit. An unreachable destination is
+a negative answer (exit 1), not an error in your input.
+
+## JSON output and exit codes
+
+Add `--json` anywhere before the command for machine-readable output:
+
+```bash
+railora --db network.db --json station list
+```
+
+Exit codes are a contract: `0` answered, `1` negative or partial answer
+(not found, conflict, illegal state), `2` unusable input or environment
+(bad values, missing actor, unreadable database). Errors carry a stable
+`error` code in JSON mode so scripts never parse message text.
+
+## Audit trail
+
+```bash
+railora --db network.db audit list --entity station --limit 20
+```
+
+Every mutation writes its audit row in the same transaction as the change,
+so the trail can never claim a change that rolled back, or miss one that
+committed.
