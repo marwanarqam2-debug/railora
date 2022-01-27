@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "railora"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Rail network operations CLI: stations, timetables, rolling stock, crew, tickets, freight, possessions and incidents"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -40,6 +40,9 @@ railora = "railora.cli:main"
 [project.urls]
 Homepage = "https://github.com/marwanothman99/railora"
 Repository = "https://github.com/marwanothman99/railora"
+
+[tool.setuptools.dynamic]
+version = { attr = "railora.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -67,6 +67,40 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX sections_to_idx ON sections(to_code)",
         ),
     ),
+    (
+        2,
+        (
+            """
+            CREATE TABLE services (
+                id INTEGER PRIMARY KEY,
+                code TEXT NOT NULL,
+                service_date TEXT NOT NULL,
+                kind TEXT NOT NULL CHECK (kind IN ('passenger', 'freight', 'empty')),
+                status TEXT NOT NULL DEFAULT 'draft'
+                    CHECK (status IN ('draft', 'published', 'completed', 'cancelled')),
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE (code, service_date)
+            )
+            """,
+            """
+            CREATE TABLE stops (
+                id INTEGER PRIMARY KEY,
+                service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+                seq INTEGER NOT NULL CHECK (seq >= 1),
+                station_code TEXT NOT NULL REFERENCES stations(code),
+                arrival_min INTEGER CHECK (arrival_min BETWEEN 0 AND 2879),
+                departure_min INTEGER CHECK (departure_min BETWEEN 0 AND 2879),
+                platform INTEGER NOT NULL CHECK (platform >= 1),
+                UNIQUE (service_id, seq),
+                CHECK (arrival_min IS NOT NULL OR departure_min IS NOT NULL)
+            )
+            """,
+            "CREATE INDEX stops_service_idx ON stops(service_id, seq)",
+            "CREATE INDEX stops_station_idx ON stops(station_code)",
+            "CREATE INDEX services_date_idx ON services(service_date, status)",
+        ),
+    ),
 )
 
 _ORDERABLE = frozenset({"code", "name", "id", "at", "service_date", "starts_min"})

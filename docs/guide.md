@@ -64,3 +64,24 @@ railora --db network.db audit list --entity station --limit 20
 Every mutation writes its audit row in the same transaction as the change,
 so the trail can never claim a change that rolled back, or miss one that
 committed.
+
+## Timetable a service
+
+Services are built as drafts, stop by stop, then published. Publishing
+checks platform occupancy, single-track section conflicts, same-direction
+headways, and that every leg is physically possible at the section speed
+limit.
+
+```bash
+railora --db network.db --actor sam service create IC1 2022-12-24
+railora --db network.db --actor sam service stop IC1 2022-12-24 ALP --dep 09:00 --platform 1
+railora --db network.db --actor sam service stop IC1 2022-12-24 BRK --arr 09:15 --platform 2
+railora --db network.db --actor sam service publish IC1 2022-12-24
+railora --db network.db service show IC1 2022-12-24
+railora --db network.db service list --date 2022-12-24 --status published
+railora --db network.db service conflicts IC1 2022-12-24
+```
+
+Overnight stops use `--day-offset 1` so `00:10` after a `23:50` departure is
+unambiguous. A service then moves `published -> completed` or
+`published -> cancelled`; stops can only change while it is a draft.
