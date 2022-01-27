@@ -13,7 +13,8 @@ import sys
 from collections.abc import Callable, Sequence
 from typing import TextIO
 
-from railora import __version__, network
+from railora import __version__, network, timetable
+from railora.values import parse_clock
 from railora.errors import RailoraError
 from railora.store import Store
 
@@ -65,6 +66,33 @@ def build_parser() -> argparse.ArgumentParser:
     route = commands.add_parser("route", help="shortest route between two stations")
     route.add_argument("origin")
     route.add_argument("destination")
+
+    service = commands.add_parser("service", help="timetabled services").add_subparsers(
+        dest="service_command", required=True
+    )
+    screate = service.add_parser("create", help="create a draft service")
+    screate.add_argument("code")
+    screate.add_argument("date")
+    screate.add_argument("--kind", default="passenger")
+    sstop = service.add_parser("stop", help="append a stop to a draft service")
+    sstop.add_argument("code")
+    sstop.add_argument("date")
+    sstop.add_argument("station")
+    sstop.add_argument("--arr", default=None, help="arrival HH:MM")
+    sstop.add_argument("--dep", default=None, help="departure HH:MM")
+    sstop.add_argument("--day-offset", type=int, default=0,
+                       help="1 for times after midnight")
+    sstop.add_argument("--platform", type=int, default=1)
+    slist = service.add_parser("list", help="list services")
+    slist.add_argument("--date", default=None)
+    slist.add_argument("--status", default=None)
+    sshow = service.add_parser("show", help="show one service with stops")
+    sshow.add_argument("code")
+    sshow.add_argument("date")
+    for name in ("publish", "complete", "cancel", "conflicts"):
+        sub = service.add_parser(name, help=f"{name} a service")
+        sub.add_argument("code")
+        sub.add_argument("date")
 
     audit = commands.add_parser("audit", help="audit trail").add_subparsers(
         dest="audit_command", required=True
@@ -121,6 +149,51 @@ def _route(args: argparse.Namespace, store: Store) -> object:
     return network.find_route(store, args.origin, args.destination).to_dict()
 
 
+def _service_create(args: argparse.Namespace, store: Store) -> object:
+    return timetable.create_service(
+        store, args.actor, args.code, args.date, kind=args.kind
+    ).to_dict()
+
+
+def _service_stop(args: argparse.Namespace, store: Store) -> object:
+    offset = args.day_offset * 24 * 60
+    return timetable.add_stop(
+        store,
+        args.actor,
+        args.code,
+        args.date,
+        args.station,
+        arrival_min=parse_clock(args.arr, field="arrival") + offset if args.arr else None,
+        departure_min=parse_clock(args.dep, field="departure") + offset if args.dep else None,
+        platform=args.platform,
+    ).to_dict()
+
+
+def _service_list(args: argparse.Namespace, store: Store) -> object:
+    return [
+        service.to_dict(with_stops=False)
+        for service in timetable.list_services(store, service_date=args.date, status=args.status)
+    ]
+
+
+def _service_show(args: argparse.Namespace, store: Store) -> object:
+    return timetable.get_service(store, args.code, args.date).to_dict()
+
+
+def _service_transition(target: str) -> Handler:
+    def handler(args: argparse.Namespace, store: Store) -> object:
+        return timetable.transition_service(
+            store, args.actor, args.code, args.date, target
+        ).to_dict()
+
+    return handler
+
+
+def _service_conflicts(args: argparse.Namespace, store: Store) -> object:
+    service = timetable.get_service(store, args.code, args.date)
+    return timetable.find_conflicts(store, service)
+
+
 def _audit_list(args: argparse.Namespace, store: Store) -> object:
     return store.audit_entries(entity=args.entity, limit=args.limit)
 
@@ -136,6 +209,17 @@ def _dispatch(args: argparse.Namespace) -> Handler:
         return {"add": _section_add, "list": _section_list}[args.section_command]
     if args.command == "route":
         return _route
+    if args.command == "service":
+        return {
+            "create": _service_create,
+            "stop": _service_stop,
+            "list": _service_list,
+            "show": _service_show,
+            "publish": _service_transition("published"),
+            "complete": _service_transition("completed"),
+            "cancel": _service_transition("cancelled"),
+            "conflicts": _service_conflicts,
+        }[args.service_command]
     return _audit_list
 
 

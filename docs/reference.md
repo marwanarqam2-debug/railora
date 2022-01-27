@@ -30,6 +30,16 @@ report the schema version.
 `route ORIGIN DESTINATION` — shortest route by distance, with the minimum
 running time implied by section speed limits.
 
+## service
+
+- `service create CODE DATE [--kind passenger|freight|empty]`
+- `service stop CODE DATE STATION [--arr HH:MM] [--dep HH:MM] [--day-offset N] [--platform N]`
+- `service list [--date DATE] [--status STATUS]`
+- `service show CODE DATE`
+- `service publish|complete|cancel CODE DATE`
+- `service conflicts CODE DATE` — platform and section conflicts with
+  published services that day.
+
 ## audit
 
 - `audit list [--entity NAME] [--limit N]` — newest first.
