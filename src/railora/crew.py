@@ -1,0 +1,222 @@
+"""Crew members, route qualifications and rostering rules.
+
+Rostering enforces the rules that keep a timetable legal to operate: a crew
+member must be qualified for every station on the service, duties must not
+overlap, at least twelve hours of rest separate duties, and no single duty
+exceeds twelve hours. Readiness is derived from the roster -- a passenger
+service needs a driver and a conductor -- never stored as a flag that could
+drift from the roster it summarises.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+
+from railora import network, stock, timetable
+from railora.errors import ConflictError, NotFoundError, StateError, require_actor
+from railora.store import Store, utc_now_iso
+from railora.values import require_choice, require_code, require_text
+
+CREW_ROLES = ("driver", "conductor", "shunter")
+MIN_REST_MIN = 12 * 60
+MAX_DUTY_MIN = 12 * 60
+REQUIRED_ROLES: dict[str, tuple[str, ...]] = {
+    "passenger": ("driver", "conductor"),
+    "freight": ("driver",),
+    "empty": ("driver",),
+}
+
+
+@dataclass(frozen=True)
+class CrewMember:
+    id: int
+    code: str
+    name: str
+    role: str
+    home_station: str
+    qualifications: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "id": self.id,
+            "code": self.code,
+            "name": self.name,
+            "role": self.role,
+            "home_station": self.home_station,
+            "qualifications": list(self.qualifications),
+        }
+
+
+def _member_from_row(store: Store, row: sqlite3.Row) -> CrewMember:
+    quals = store.fetchall(
+        "SELECT station_code FROM crew_qualifications WHERE crew_id = ? ORDER BY station_code",
+        (row["id"],),
+    )
+    return CrewMember(
+        id=row["id"], code=row["code"], name=row["name"], role=row["role"],
+        home_station=row["home_station"],
+        qualifications=tuple(q["station_code"] for q in quals),
+    )
+
+
+def add_member(
+    store: Store, actor: str | None, code: str, name: str, *, role: str, home_station: str
+) -> CrewMember:
+    who = require_actor(actor)
+    member_code = require_code(code, field="crew code")
+    member_name = require_text(name, field="crew name")
+    member_role = require_choice(role, CREW_ROLES, field="role")
+    with store.transaction():
+        home = network.get_station(store, home_station)
+        if store.fetchone("SELECT id FROM crew_members WHERE code = ?", (member_code,)):
+            raise ConflictError(f"crew member {member_code} already exists", code="crew_exists")
+        store.execute(
+            "INSERT INTO crew_members(code, name, role, home_station, created_by, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (member_code, member_name, member_role, home.code, who, utc_now_iso()),
+        )
+        store.audit(who, "crew.add", "crew_member", member_code, member_role)
+    return get_member(store, member_code)
+
+
+def get_member(store: Store, code: str) -> CrewMember:
+    wanted = require_code(code, field="crew code")
+    row = store.fetchone("SELECT * FROM crew_members WHERE code = ?", (wanted,))
+    if row is None:
+        raise NotFoundError(f"crew member {wanted} does not exist", code="crew_not_found")
+    return _member_from_row(store, row)
+
+
+def list_members(store: Store, *, role: str | None = None) -> list[CrewMember]:
+    wanted = require_choice(role, CREW_ROLES, field="role") if role else None
+    rows = store.fetchall(
+        "SELECT * FROM crew_members WHERE (? IS NULL OR role = ?) ORDER BY code",
+        (wanted, wanted),
+    )
+    return [_member_from_row(store, row) for row in rows]
+
+
+def qualify(store: Store, actor: str | None, code: str, station_code: str) -> CrewMember:
+    who = require_actor(actor)
+    with store.transaction():
+        member = get_member(store, code)
+        station = network.get_station(store, station_code)
+        try:
+            store.execute(
+                "INSERT INTO crew_qualifications(crew_id, station_code) VALUES (?, ?)",
+                (member.id, station.code),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise ConflictError(
+                f"{member.code} is already qualified for {station.code}",
+                code="already_qualified",
+            ) from exc
+        store.audit(who, "crew.qualify", "crew_member", member.code, station.code)
+    return get_member(store, code)
+
+
+def roster_for(store: Store, service: timetable.Service) -> list[CrewMember]:
+    rows = store.fetchall(
+        "SELECT c.* FROM roster r JOIN crew_members c ON c.id = r.crew_id "
+        "WHERE r.service_id = ? ORDER BY c.role, c.code",
+        (service.id,),
+    )
+    return [_member_from_row(store, row) for row in rows]
+
+
+def _duties(store: Store, member: CrewMember) -> list[tuple[timetable.Service, tuple[int, int]]]:
+    rows = store.fetchall(
+        "SELECT s.code AS code, s.service_date AS service_date FROM roster r "
+        "JOIN services s ON s.id = r.service_id "
+        "WHERE r.crew_id = ? AND s.status <> 'cancelled'",
+        (member.id,),
+    )
+    duties = []
+    for row in rows:
+        service = timetable.get_service(store, row["code"], row["service_date"])
+        window = stock.service_window(service)
+        if window is not None:
+            duties.append((service, window))
+    return duties
+
+
+def assign_crew(
+    store: Store, actor: str | None, service_code: str, service_date: str, crew_code: str
+) -> list[CrewMember]:
+    who = require_actor(actor)
+    with store.transaction():
+        service = timetable.get_service(store, service_code, service_date)
+        if service.status in ("completed", "cancelled"):
+            raise StateError(
+                f"cannot roster crew on a {service.status} service", code="service_closed"
+            )
+        member = get_member(store, crew_code)
+        stations = {stop.station_code for stop in service.stops}
+        missing = sorted(stations - set(member.qualifications))
+        if missing:
+            raise ConflictError(
+                f"{member.code} is not qualified for {', '.join(missing)}",
+                code="crew_not_qualified",
+            )
+        window = stock.service_window(service)
+        if window is not None:
+            if window[1] - window[0] > MAX_DUTY_MIN:
+                raise ConflictError(
+                    f"service {service.code} runs {window[1] - window[0]} minutes, over the "
+                    f"{MAX_DUTY_MIN}-minute duty limit",
+                    code="duty_too_long",
+                )
+            for other, other_window in _duties(store, member):
+                if other.id == service.id:
+                    continue
+                if window[0] < other_window[1] and other_window[0] < window[1]:
+                    raise ConflictError(
+                        f"{member.code} already works {other.code} on {other.service_date} "
+                        "at an overlapping time",
+                        code="crew_double_booked",
+                    )
+                gap = max(window[0] - other_window[1], other_window[0] - window[1])
+                if gap < MIN_REST_MIN:
+                    raise ConflictError(
+                        f"{member.code} would have only {gap} minutes rest around "
+                        f"{other.code} on {other.service_date}; {MIN_REST_MIN} required",
+                        code="insufficient_rest",
+                    )
+        try:
+            store.execute(
+                "INSERT INTO roster(service_id, crew_id) VALUES (?, ?)",
+                (service.id, member.id),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise ConflictError(
+                f"{member.code} is already rostered on {service.code}",
+                code="crew_already_rostered",
+            ) from exc
+        store.audit(
+            who, "roster.assign", "service",
+            f"{service.code}@{service.service_date}", member.code,
+        )
+    return roster_for(store, timetable.get_service(store, service_code, service_date))
+
+
+def readiness(store: Store, service: timetable.Service) -> dict[str, object]:
+    """Whether stock and crew make this service operable, and what is missing."""
+    units = stock.formation(store, service)
+    members = roster_for(store, service)
+    missing: list[str] = []
+    if not any(unit.kind in ("locomotive", "dmu", "emu") for unit in units):
+        missing.append("powered unit")
+    present_roles = {member.role for member in members}
+    for role in REQUIRED_ROLES.get(service.kind, ("driver",)):
+        if role not in present_roles:
+            missing.append(role)
+    return {
+        "service": service.code,
+        "date": service.service_date,
+        "ready": not missing,
+        "missing": missing,
+        "units": [unit.code for unit in units],
+        "seats": stock.formation_seats(store, service),
+        "crew": [member.code for member in members],
+    }
