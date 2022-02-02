@@ -2,22 +2,19 @@
 
 from __future__ import annotations
 
-import tempfile
 import unittest
-from pathlib import Path
 
 from railora import network, timetable
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.store import Store
 from railora.values import parse_clock
+from railora_fixtures import RailoraTestCase
 
 DAY = "2026-12-24"
 
 
-class TimetableTests(unittest.TestCase):
+class TimetableTests(RailoraTestCase):
     def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory()
-        self.store = Store(Path(self.tmp.name) / "network.db")
+        super().setUp()
         for code, name, platforms in (("ALP", "Alpine", 4), ("BRK", "Brookfield", 2),
                                       ("CRD", "Carden", 3)):
             network.add_station(self.store, "sam", code, name, platforms=platforms)
@@ -26,10 +23,6 @@ class TimetableTests(unittest.TestCase):
                             tracks=1, max_speed_kmh=120)
         network.add_section(self.store, "sam", "BRK", "CRD", length_m=12000,
                             tracks=2, max_speed_kmh=100)
-
-    def tearDown(self) -> None:
-        self.store.close()
-        self.tmp.cleanup()
 
     def build(self, code: str, dep: str = "09:00", platform: int = 1) -> timetable.Service:
         timetable.create_service(self.store, "sam", code, DAY)
@@ -53,10 +46,11 @@ class TimetableTests(unittest.TestCase):
         timetable.create_service(self.store, "sam", "IC2", DAY)
         timetable.add_stop(self.store, "sam", "IC2", DAY, "ALP",
                            departure_min=parse_clock("09:00"))
-        with self.assertRaises(ConflictError) as caught:
-            timetable.add_stop(self.store, "sam", "IC2", DAY, "BRK",
-                               arrival_min=parse_clock("09:05"))
-        self.assertEqual(caught.exception.code, "running_time_too_short")
+        self.assert_error_code(
+            "running_time_too_short", timetable.add_stop,
+            self.store, "sam", "IC2", DAY, "BRK",
+            arrival_min=parse_clock("09:05"),
+        )
 
     def test_stop_validation(self) -> None:
         timetable.create_service(self.store, "sam", "IC3", DAY)
@@ -70,10 +64,11 @@ class TimetableTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             timetable.add_stop(self.store, "sam", "IC3", DAY, "ALP",
                                arrival_min=parse_clock("09:10"))
-        with self.assertRaises(ConflictError) as caught:
-            timetable.add_stop(self.store, "sam", "IC3", DAY, "CRD",
-                               arrival_min=parse_clock("09:40"))
-        self.assertEqual(caught.exception.code, "no_section")
+        self.assert_error_code(
+            "no_section", timetable.add_stop,
+            self.store, "sam", "IC3", DAY, "CRD",
+            arrival_min=parse_clock("09:40"),
+        )
 
     def test_platform_conflict_blocks_publishing(self) -> None:
         self.build("IC1", dep="09:00", platform=1)

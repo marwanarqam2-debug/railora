@@ -2,26 +2,18 @@
 
 from __future__ import annotations
 
-import tempfile
 import unittest
-from pathlib import Path
 
 from railora import crew, stock, timetable
 from railora.errors import ConflictError, StateError
-from railora.store import Store
-from railora_fixtures import DAY, build_network, build_service
+from railora_fixtures import DAY, RailoraTestCase, build_network, build_service
 
 
-class StockCrewTests(unittest.TestCase):
+class StockCrewTests(RailoraTestCase):
     def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory()
-        self.store = Store(Path(self.tmp.name) / "network.db")
+        super().setUp()
         build_network(self.store)
         build_service(self.store, "IC1", dep="09:00", publish=True)
-
-    def tearDown(self) -> None:
-        self.store.close()
-        self.tmp.cleanup()
 
     def add_dmu(self, code: str = "DMU1") -> stock.StockUnit:
         return stock.add_unit(self.store, "sam", code, kind="dmu", power="diesel",
@@ -55,17 +47,19 @@ class StockCrewTests(unittest.TestCase):
     def test_electric_unit_refused_on_non_electrified_section(self) -> None:
         stock.add_unit(self.store, "sam", "EMU1", kind="emu", power="electric",
                        home_station="ALP", seats=200)
-        with self.assertRaises(ConflictError) as caught:
-            stock.assign_unit(self.store, "sam", "IC1", DAY, "EMU1")
-        self.assertEqual(caught.exception.code, "section_not_electrified")
+        self.assert_error_code(
+            "section_not_electrified",
+            stock.assign_unit, self.store, "sam", "IC1", DAY, "EMU1",
+        )
 
     def test_unavailable_and_double_booked_units(self) -> None:
         self.add_dmu()
         stock.assign_unit(self.store, "sam", "IC1", DAY, "DMU1")
         build_service(self.store, "IC2", dep="09:10")
-        with self.assertRaises(ConflictError) as caught:
-            stock.assign_unit(self.store, "sam", "IC2", DAY, "DMU1")
-        self.assertEqual(caught.exception.code, "unit_double_booked")
+        self.assert_error_code(
+            "unit_double_booked",
+            stock.assign_unit, self.store, "sam", "IC2", DAY, "DMU1",
+        )
         stock.add_unit(self.store, "sam", "DMU2", kind="dmu", power="diesel",
                        home_station="ALP", seats=100)
         stock.set_unit_status(self.store, "sam", "DMU2", "maintenance")
@@ -85,18 +79,20 @@ class StockCrewTests(unittest.TestCase):
     def test_qualification_required(self) -> None:
         self.add_crew("DRV1", "driver", qualify_all=False)
         crew.qualify(self.store, "sam", "DRV1", "ALP")
-        with self.assertRaises(ConflictError) as caught:
-            crew.assign_crew(self.store, "sam", "IC1", DAY, "DRV1")
-        self.assertEqual(caught.exception.code, "crew_not_qualified")
+        self.assert_error_code(
+            "crew_not_qualified",
+            crew.assign_crew, self.store, "sam", "IC1", DAY, "DRV1",
+        )
 
     def test_rest_rule_across_days(self) -> None:
         self.add_crew("DRV1", "driver")
         crew.assign_crew(self.store, "sam", "IC1", DAY, "DRV1")
         # Next duty 4 hours after IC1 ends (09:30): inside 12h rest.
         build_service(self.store, "IC9", dep="13:30")
-        with self.assertRaises(ConflictError) as caught:
-            crew.assign_crew(self.store, "sam", "IC9", DAY, "DRV1")
-        self.assertEqual(caught.exception.code, "insufficient_rest")
+        self.assert_error_code(
+            "insufficient_rest",
+            crew.assign_crew, self.store, "sam", "IC9", DAY, "DRV1",
+        )
         # Next morning is fine.
         build_service(self.store, "IC10", dep="09:00", day="2026-12-25")
         members = crew.assign_crew(self.store, "sam", "IC10", "2026-12-25", "DRV1")

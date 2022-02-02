@@ -39,7 +39,14 @@ def measure() -> dict[str, float]:
     texts = [text for _, _, text in lines]
     counts = collections.Counter(texts)
     duplicate_lines = sum(count - 1 for count in counts.values() if count > 1)
-    filtered = [text for text in texts if len(text) >= 20]
+    # Filtered measure: lines long enough to carry logic, excluding
+    # language-mandated boilerplate (imports, __main__ guards) whose
+    # repetition is not duplicated logic.
+    filtered = [
+        text for text in texts
+        if len(text) >= 20
+        and not text.startswith(("import ", "from ", "if __name__"))
+    ]
     filtered_counts = collections.Counter(filtered)
     filtered_duplicates = sum(count - 1 for count in filtered_counts.values() if count > 1)
     blocks: collections.Counter[tuple[str, ...]] = collections.Counter()

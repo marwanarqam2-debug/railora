@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import tempfile
+import unittest
+from pathlib import Path
+
 from railora import network, timetable
+from railora.errors import RailoraError
 from railora.store import Store
 from railora.values import parse_clock
 
@@ -33,3 +38,21 @@ def build_service(store: Store, code: str = "IC1", dep: str = "09:00",
     if publish:
         service = timetable.transition_service(store, "sam", code, day, "published")
     return service
+
+
+class RailoraTestCase(unittest.TestCase):
+    """Base case giving each test a fresh migrated database."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = Store(Path(self.tmp.name) / "network.db")
+
+    def tearDown(self) -> None:
+        self.store.close()
+        self.tmp.cleanup()
+
+    def assert_error_code(self, code: str, fn: object, *args: object, **kwargs: object) -> None:
+        """Assert calling fn raises a RailoraError with exactly this code."""
+        with self.assertRaises(RailoraError) as caught:
+            fn(*args, **kwargs)  # type: ignore[operator]
+        self.assertEqual(caught.exception.code, code)
