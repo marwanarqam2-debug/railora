@@ -13,7 +13,7 @@ import sys
 from collections.abc import Callable, Sequence
 from typing import TextIO
 
-from railora import __version__, network, timetable
+from railora import __version__, crew, network, stock, timetable
 from railora.values import parse_clock
 from railora.errors import RailoraError
 from railora.store import Store
@@ -93,6 +93,48 @@ def build_parser() -> argparse.ArgumentParser:
         sub = service.add_parser(name, help=f"{name} a service")
         sub.add_argument("code")
         sub.add_argument("date")
+
+    stock_cmd = commands.add_parser("stock", help="rolling stock").add_subparsers(
+        dest="stock_command", required=True
+    )
+    uadd = stock_cmd.add_parser("add", help="add a stock unit")
+    uadd.add_argument("code")
+    uadd.add_argument("--kind", required=True)
+    uadd.add_argument("--power", required=True)
+    uadd.add_argument("--home", required=True)
+    uadd.add_argument("--seats", type=int, default=0)
+    uadd.add_argument("--max-speed-kmh", type=int, default=100)
+    ulist = stock_cmd.add_parser("list", help="list stock units")
+    ulist.add_argument("--status", default=None)
+    ustatus = stock_cmd.add_parser("status", help="change a unit status")
+    ustatus.add_argument("code")
+    ustatus.add_argument("status")
+    for name in ("assign", "unassign"):
+        sub = stock_cmd.add_parser(name, help=f"{name} a unit to a service formation")
+        sub.add_argument("service")
+        sub.add_argument("date")
+        sub.add_argument("unit")
+
+    crew_cmd = commands.add_parser("crew", help="crew and rostering").add_subparsers(
+        dest="crew_command", required=True
+    )
+    cadd = crew_cmd.add_parser("add", help="add a crew member")
+    cadd.add_argument("code")
+    cadd.add_argument("name")
+    cadd.add_argument("--role", required=True)
+    cadd.add_argument("--home", required=True)
+    clist = crew_cmd.add_parser("list", help="list crew members")
+    clist.add_argument("--role", default=None)
+    cqual = crew_cmd.add_parser("qualify", help="qualify a member for a station")
+    cqual.add_argument("code")
+    cqual.add_argument("station")
+    cassign = crew_cmd.add_parser("assign", help="roster a member on a service")
+    cassign.add_argument("service")
+    cassign.add_argument("date")
+    cassign.add_argument("crew")
+    cready = crew_cmd.add_parser("readiness", help="stock and crew readiness of a service")
+    cready.add_argument("service")
+    cready.add_argument("date")
 
     audit = commands.add_parser("audit", help="audit trail").add_subparsers(
         dest="audit_command", required=True
@@ -194,6 +236,55 @@ def _service_conflicts(args: argparse.Namespace, store: Store) -> object:
     return timetable.find_conflicts(store, service)
 
 
+def _stock_add(args: argparse.Namespace, store: Store) -> object:
+    return stock.add_unit(
+        store, args.actor, args.code, kind=args.kind, power=args.power,
+        home_station=args.home, seats=args.seats, max_speed_kmh=args.max_speed_kmh,
+    ).to_dict()
+
+
+def _stock_list(args: argparse.Namespace, store: Store) -> object:
+    return [unit.to_dict() for unit in stock.list_units(store, status=args.status)]
+
+
+def _stock_status(args: argparse.Namespace, store: Store) -> object:
+    return stock.set_unit_status(store, args.actor, args.code, args.status).to_dict()
+
+
+def _stock_assign(args: argparse.Namespace, store: Store) -> object:
+    return [u.to_dict() for u in stock.assign_unit(
+        store, args.actor, args.service, args.date, args.unit)]
+
+
+def _stock_unassign(args: argparse.Namespace, store: Store) -> object:
+    return [u.to_dict() for u in stock.unassign_unit(
+        store, args.actor, args.service, args.date, args.unit)]
+
+
+def _crew_add(args: argparse.Namespace, store: Store) -> object:
+    return crew.add_member(
+        store, args.actor, args.code, args.name, role=args.role, home_station=args.home
+    ).to_dict()
+
+
+def _crew_list(args: argparse.Namespace, store: Store) -> object:
+    return [member.to_dict() for member in crew.list_members(store, role=args.role)]
+
+
+def _crew_qualify(args: argparse.Namespace, store: Store) -> object:
+    return crew.qualify(store, args.actor, args.code, args.station).to_dict()
+
+
+def _crew_assign(args: argparse.Namespace, store: Store) -> object:
+    return [m.to_dict() for m in crew.assign_crew(
+        store, args.actor, args.service, args.date, args.crew)]
+
+
+def _crew_readiness(args: argparse.Namespace, store: Store) -> object:
+    service = timetable.get_service(store, args.service, args.date)
+    return crew.readiness(store, service)
+
+
 def _audit_list(args: argparse.Namespace, store: Store) -> object:
     return store.audit_entries(entity=args.entity, limit=args.limit)
 
@@ -220,6 +311,16 @@ def _dispatch(args: argparse.Namespace) -> Handler:
             "cancel": _service_transition("cancelled"),
             "conflicts": _service_conflicts,
         }[args.service_command]
+    if args.command == "stock":
+        return {
+            "add": _stock_add, "list": _stock_list, "status": _stock_status,
+            "assign": _stock_assign, "unassign": _stock_unassign,
+        }[args.stock_command]
+    if args.command == "crew":
+        return {
+            "add": _crew_add, "list": _crew_list, "qualify": _crew_qualify,
+            "assign": _crew_assign, "readiness": _crew_readiness,
+        }[args.crew_command]
     return _audit_list
 
 

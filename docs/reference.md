@@ -40,6 +40,21 @@ running time implied by section speed limits.
 - `service conflicts CODE DATE` — platform and section conflicts with
   published services that day.
 
+## stock
+
+- `stock add CODE --kind locomotive|dmu|emu|coach|wagon --power diesel|electric|none --home STATION [--seats N] [--max-speed-kmh N]`
+- `stock list [--status STATUS]`
+- `stock status CODE available|maintenance|failed|withdrawn`
+- `stock assign|unassign SERVICE DATE UNIT`
+
+## crew
+
+- `crew add CODE NAME --role driver|conductor|shunter --home STATION`
+- `crew list [--role ROLE]`
+- `crew qualify CODE STATION`
+- `crew assign SERVICE DATE CREW`
+- `crew readiness SERVICE DATE`
+
 ## audit
 
 - `audit list [--entity NAME] [--limit N]` — newest first.

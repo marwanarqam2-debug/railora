@@ -85,3 +85,23 @@ railora --db network.db service conflicts IC1 2022-12-24
 Overnight stops use `--day-offset 1` so `00:10` after a `23:50` departure is
 unambiguous. A service then moves `published -> completed` or
 `published -> cancelled`; stops can only change while it is a draft.
+
+## Stock and crew
+
+A service is only operable with a powered unit in its formation and the
+required crew rostered. Electric units are refused on non-electrified
+sections, crew must be qualified for every station on the route, and
+rostering enforces twelve hours of rest between duties.
+
+```bash
+railora --db network.db --actor sam stock add DMU1 --kind dmu --power diesel --home ALP --seats 120
+railora --db network.db --actor sam stock assign IC1 2022-12-24 DMU1
+railora --db network.db --actor sam crew add DRV1 "Dana Driver" --role driver --home ALP
+railora --db network.db --actor sam crew qualify DRV1 ALP
+railora --db network.db --actor sam crew qualify DRV1 BRK
+railora --db network.db --actor sam crew assign IC1 2022-12-24 DRV1
+railora --db network.db crew readiness IC1 2022-12-24
+```
+
+Readiness is derived from the formation and roster, so it always reflects
+the current assignments; here it still reports the missing conductor.
