@@ -6,6 +6,21 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2023-12-23
+
+### Added
+
+- Rolling stock units with kind/power consistency rules and an
+  available/maintenance/failed/withdrawn state machine.
+- Formations: assignment refuses unavailable or double-booked units and
+  electric units on non-electrified sections; seat capacity is derived.
+- Crew members with per-station route qualifications; rostering enforces
+  qualification, no overlapping duties, twelve hours of rest and a
+  twelve-hour duty limit.
+- Service readiness report derived from formation and roster.
+- `stock` and `crew` CLI commands.
+
+
 ## [0.2.0] - 2023-12-23
 
 ### Added
