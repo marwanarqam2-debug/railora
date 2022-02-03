@@ -101,6 +101,60 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX services_date_idx ON services(service_date, status)",
         ),
     ),
+    (
+        3,
+        (
+            """
+            CREATE TABLE stock_units (
+                id INTEGER PRIMARY KEY,
+                code TEXT NOT NULL UNIQUE,
+                kind TEXT NOT NULL CHECK (kind IN ('locomotive', 'dmu', 'emu', 'coach', 'wagon')),
+                power TEXT NOT NULL CHECK (power IN ('diesel', 'electric', 'none')),
+                seats INTEGER NOT NULL DEFAULT 0 CHECK (seats BETWEEN 0 AND 1000),
+                max_speed_kmh INTEGER NOT NULL CHECK (max_speed_kmh BETWEEN 10 AND 350),
+                home_station TEXT NOT NULL REFERENCES stations(code),
+                status TEXT NOT NULL DEFAULT 'available'
+                    CHECK (status IN ('available', 'maintenance', 'failed', 'withdrawn')),
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE formations (
+                service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+                unit_id INTEGER NOT NULL REFERENCES stock_units(id),
+                PRIMARY KEY (service_id, unit_id)
+            )
+            """,
+            """
+            CREATE TABLE crew_members (
+                id INTEGER PRIMARY KEY,
+                code TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                role TEXT NOT NULL CHECK (role IN ('driver', 'conductor', 'shunter')),
+                home_station TEXT NOT NULL REFERENCES stations(code),
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE crew_qualifications (
+                crew_id INTEGER NOT NULL REFERENCES crew_members(id) ON DELETE CASCADE,
+                station_code TEXT NOT NULL REFERENCES stations(code),
+                PRIMARY KEY (crew_id, station_code)
+            )
+            """,
+            """
+            CREATE TABLE roster (
+                service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+                crew_id INTEGER NOT NULL REFERENCES crew_members(id),
+                PRIMARY KEY (service_id, crew_id)
+            )
+            """,
+            "CREATE INDEX formations_unit_idx ON formations(unit_id)",
+            "CREATE INDEX roster_crew_idx ON roster(crew_id)",
+        ),
+    ),
 )
 
 _ORDERABLE = frozenset({"code", "name", "id", "at", "service_date", "starts_min"})

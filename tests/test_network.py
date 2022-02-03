@@ -2,27 +2,20 @@
 
 from __future__ import annotations
 
-import tempfile
 import unittest
-from pathlib import Path
 
 from railora import network
 from railora.errors import ConflictError, NotFoundError, ValidationError
-from railora.store import Store
+from railora_fixtures import RailoraTestCase
 
 
-class NetworkTests(unittest.TestCase):
+class NetworkTests(RailoraTestCase):
     def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory()
-        self.store = Store(Path(self.tmp.name) / "network.db")
+        super().setUp()
         network.add_station(self.store, "sam", "ALP", "Alpine Central", platforms=4, zone=1)
         network.add_station(self.store, "sam", "BRK", "Brookfield", platforms=2, zone=1)
         network.add_station(self.store, "sam", "CRD", "Carden", platforms=3, zone=2)
         network.add_station(self.store, "sam", "DUN", "Dunmore", platforms=1, zone=3)
-
-    def tearDown(self) -> None:
-        self.store.close()
-        self.tmp.cleanup()
 
     def test_station_round_trip_and_zone_filter(self) -> None:
         station = network.get_station(self.store, "alp")
