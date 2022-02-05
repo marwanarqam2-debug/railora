@@ -38,6 +38,7 @@ class StockUnit:
     kind: str
     power: str
     seats: int
+    capacity_kg: int
     max_speed_kmh: int
     home_station: str
     status: str
@@ -49,6 +50,7 @@ class StockUnit:
             "kind": self.kind,
             "power": self.power,
             "seats": self.seats,
+            "capacity_kg": self.capacity_kg,
             "max_speed_kmh": self.max_speed_kmh,
             "home_station": self.home_station,
             "status": self.status,
@@ -58,7 +60,8 @@ class StockUnit:
 def _unit_from_row(row: sqlite3.Row) -> StockUnit:
     return StockUnit(
         id=row["id"], code=row["code"], kind=row["kind"], power=row["power"],
-        seats=row["seats"], max_speed_kmh=row["max_speed_kmh"],
+        seats=row["seats"], capacity_kg=row["capacity_kg"],
+        max_speed_kmh=row["max_speed_kmh"],
         home_station=row["home_station"], status=row["status"],
     )
 
@@ -72,6 +75,7 @@ def add_unit(
     power: str,
     home_station: str,
     seats: int = 0,
+    capacity_kg: int = 0,
     max_speed_kmh: int = 100,
 ) -> StockUnit:
     who = require_actor(actor)
@@ -85,15 +89,20 @@ def add_unit(
     if unit_kind == "emu" and unit_power != "electric":
         raise ConflictError("an emu is electric by definition", code="unit_power_mismatch")
     seat_count = require_int_range(seats, field="seats", minimum=0, maximum=1000)
+    capacity = require_int_range(capacity_kg, field="capacity_kg", minimum=0, maximum=200000)
+    if unit_kind != "wagon" and capacity:
+        raise ConflictError("only wagons carry freight capacity", code="capacity_not_wagon")
     speed = require_int_range(max_speed_kmh, field="max_speed_kmh", minimum=10, maximum=350)
     with store.transaction():
         home = network.get_station(store, home_station)
         if store.fetchone("SELECT id FROM stock_units WHERE code = ?", (unit_code,)):
             raise ConflictError(f"unit {unit_code} already exists", code="unit_exists")
         store.execute(
-            "INSERT INTO stock_units(code, kind, power, seats, max_speed_kmh, home_station, "
-            "status, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, 'available', ?, ?)",
-            (unit_code, unit_kind, unit_power, seat_count, speed, home.code, who, utc_now_iso()),
+            "INSERT INTO stock_units(code, kind, power, seats, capacity_kg, max_speed_kmh, "
+            "home_station, "
+            "status, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'available', ?, ?)",
+            (unit_code, unit_kind, unit_power, seat_count, capacity, speed, home.code, who,
+             utc_now_iso()),
         )
         store.audit(who, "stock.add", "stock_unit", unit_code, unit_kind)
     return get_unit(store, unit_code)
@@ -236,3 +245,12 @@ def unassign_unit(
             f"{service.code}@{service.service_date}", unit.code,
         )
     return formation(store, timetable.get_service(store, service_code, service_date))
+
+
+def formation_capacity_kg(store: Store, service: timetable.Service) -> int:
+    row = store.fetchone(
+        "SELECT COALESCE(SUM(u.capacity_kg), 0) AS capacity FROM formations f "
+        "JOIN stock_units u ON u.id = f.unit_id WHERE f.service_id = ?",
+        (service.id,),
+    )
+    return int(row["capacity"]) if row else 0
