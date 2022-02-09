@@ -105,3 +105,32 @@ railora --db network.db crew readiness IC1 2022-12-24
 
 Readiness is derived from the formation and roster, so it always reflects
 the current assignments; here it still reports the missing conductor.
+
+## Fares, tickets and freight
+
+Fare products price by zones travelled: base plus per-zone, with a
+first-class percentage. Tickets sell only on published passenger services
+while formation seats remain; refunds follow a time-before-departure ladder
+(90% over 48 hours, 75% over 24, 50% over 2, otherwise nothing), and large
+refunds must be made by someone other than the seller.
+
+```bash
+railora --db network.db --actor sam fare add STD Standard --base 5.00 --per-zone 3.00
+railora --db network.db fare quote STD ALP BRK
+railora --db network.db --actor sam ticket sell IC1 2022-12-24 STD ALP BRK
+railora --db network.db ticket list IC1 2022-12-24
+```
+
+Freight consignments book onto freight services up to the wagon capacity of
+the formation, priced by weight:
+
+```bash
+railora --db network.db --actor sam service create FR1 2022-12-24 --kind freight
+railora --db network.db --actor sam service stop FR1 2022-12-24 ALP --dep 20:00 --platform 3
+railora --db network.db --actor sam service stop FR1 2022-12-24 BRK --arr 20:20 --platform 2
+railora --db network.db --actor sam service publish FR1 2022-12-24
+railora --db network.db --actor sam stock add WAG1 --kind wagon --power none --home ALP --capacity-kg 10000
+railora --db network.db --actor sam stock assign FR1 2022-12-24 WAG1
+railora --db network.db --actor sam freight book FR1 2022-12-24 ALP BRK --commodity timber --weight-kg 6000 --rate-per-kg 0.12
+railora --db network.db freight list FR1 2022-12-24
+```
