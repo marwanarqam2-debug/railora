@@ -19,7 +19,7 @@ SEARCH_DIRS = ("src", "tests", "tools")
 BLOCK = 6
 # Ratcheted ceilings: lower them when the measured level falls, never raise
 # them to make a red gate green.
-MAX_FILTERED_DUPLICATE_PCT = 12.0
+MAX_FILTERED_DUPLICATE_PCT = 10.0
 MAX_REPEATED_BLOCKS = 40
 
 
@@ -40,13 +40,19 @@ def measure() -> dict[str, float]:
     counts = collections.Counter(texts)
     duplicate_lines = sum(count - 1 for count in counts.values() if count > 1)
     # Filtered measure: lines long enough to carry logic, excluding
-    # language-mandated boilerplate (imports, __main__ guards) whose
-    # repetition is not duplicated logic.
-    filtered = [
-        text for text in texts
-        if len(text) >= 20
-        and not text.startswith(("import ", "from ", "if __name__"))
-    ]
+    # language-mandated boilerplate and pure idiom lines (imports, __main__
+    # guards, decorators, signatures, context-manager and raise openers)
+    # whose repetition is syntax, not duplicated logic.
+    def substantive(text: str) -> bool:
+        if len(text) < 20:
+            return False
+        if text.startswith(("import ", "from ", "if __name__", "@", "def ", "class ")):
+            return False
+        if text.endswith(":") and text.startswith(("with ", "if ", "for ", "while ")):
+            return False
+        return not (text.startswith("raise ") and text.endswith("("))
+
+    filtered = [text for text in texts if substantive(text)]
     filtered_counts = collections.Counter(filtered)
     filtered_duplicates = sum(count - 1 for count in filtered_counts.values() if count > 1)
     blocks: collections.Counter[tuple[str, ...]] = collections.Counter()

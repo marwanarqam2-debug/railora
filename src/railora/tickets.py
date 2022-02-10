@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
 from railora import network, stock, timetable
-from railora.errors import ConflictError, NotFoundError, StateError, ValidationError, require_actor
+from railora.errors import ConflictError, NotFoundError, StateError, ValidationError
 from railora.store import Store, utc_now_iso
 from railora.values import format_money, percent_of, require_choice, require_code, require_int_range, require_text
 
@@ -114,7 +114,6 @@ def add_fare(
     first_class_percent: int = 150,
     refundable: bool = True,
 ) -> FareProduct:
-    who = require_actor(actor)
     fare_code = require_code(code, field="fare code")
     fare_name = require_text(name, field="fare name")
     base = require_int_range(base_cents, field="base_cents", minimum=0, maximum=1000000)
@@ -124,7 +123,7 @@ def add_fare(
     percent = require_int_range(
         first_class_percent, field="first_class_percent", minimum=100, maximum=400
     )
-    with store.transaction():
+    with store.mutation(actor) as who:
         if store.fetchone("SELECT id FROM fare_products WHERE code = ?", (fare_code,)):
             raise ConflictError(f"fare {fare_code} already exists", code="fare_exists")
         store.execute(
@@ -204,9 +203,8 @@ def sell_ticket(
     *,
     travel_class: str = "standard",
 ) -> Ticket:
-    who = require_actor(actor)
     chosen = require_choice(travel_class, TRAVEL_CLASSES, field="class")
-    with store.transaction():
+    with store.mutation(actor) as who:
         service = timetable.get_service(store, service_code, service_date)
         if service.kind != "passenger":
             raise ConflictError(
@@ -219,19 +217,7 @@ def sell_ticket(
                 code="service_not_published",
             )
         fare = get_fare(store, fare_code)
-        start = network.get_station(store, origin)
-        end = network.get_station(store, destination)
-        stop_codes = [stop.station_code for stop in service.stops]
-        if start.code not in stop_codes or end.code not in stop_codes:
-            raise ConflictError(
-                f"service {service.code} does not call at both {start.code} and {end.code}",
-                code="stop_not_served",
-            )
-        if stop_codes.index(start.code) >= stop_codes.index(end.code):
-            raise ConflictError(
-                f"service {service.code} reaches {end.code} before {start.code}",
-                code="wrong_direction",
-            )
+        start, end = timetable.require_served_leg(store, service, origin, destination)
         seats = stock.formation_seats(store, service)
         sold_row = store.fetchone(
             "SELECT COUNT(*) AS n FROM tickets WHERE service_id = ? AND status = 'sold'",
@@ -273,9 +259,8 @@ def refund_ticket(
     *,
     now: datetime | None = None,
 ) -> Ticket:
-    who = require_actor(actor)
     moment = now if now is not None else datetime.now(timezone.utc)
-    with store.transaction():
+    with store.mutation(actor) as who:
         ticket = get_ticket(store, reference)
         if ticket.status != "sold":
             raise StateError(

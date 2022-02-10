@@ -14,7 +14,7 @@ import heapq
 import sqlite3
 from dataclasses import dataclass
 
-from railora.errors import ConflictError, NotFoundError, ValidationError, require_actor
+from railora.errors import ConflictError, NotFoundError, ValidationError
 from railora.store import Store, utc_now_iso
 from railora.values import parse_date, require_code, require_int_range, require_text
 
@@ -108,7 +108,6 @@ def add_station(
     step_free: bool = False,
     opened_on: str | None = None,
 ) -> Station:
-    who = require_actor(actor)
     station = Station(
         code=require_code(code, field="station code"),
         name=require_text(name, field="station name"),
@@ -117,7 +116,7 @@ def add_station(
         step_free=bool(step_free),
         opened_on=parse_date(opened_on, field="opened_on").isoformat() if opened_on else None,
     )
-    with store.transaction():
+    with store.mutation(actor) as who:
         if store.fetchone("SELECT code FROM stations WHERE code = ?", (station.code,)):
             raise ConflictError(f"station {station.code} already exists", code="station_exists")
         store.execute(
@@ -165,7 +164,6 @@ def add_section(
     max_speed_kmh: int = 100,
     electrified: bool = False,
 ) -> Section:
-    who = require_actor(actor)
     start = require_code(from_code, field="from station")
     end = require_code(to_code, field="to station")
     if start == end:
@@ -173,7 +171,7 @@ def add_section(
     length = require_int_range(length_m, field="length_m", minimum=100, maximum=500000)
     track_count = require_int_range(tracks, field="tracks", minimum=1, maximum=4)
     speed = require_int_range(max_speed_kmh, field="max_speed_kmh", minimum=10, maximum=350)
-    with store.transaction():
+    with store.mutation(actor) as who:
         # Re-read both ends inside the write lock: a station deleted or never
         # created must fail here, not as a foreign-key surprise later.
         get_station(store, start)

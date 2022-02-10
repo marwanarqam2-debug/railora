@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from railora.errors import StorageError, ValidationError
+from railora.errors import StorageError, ValidationError, require_actor
 
 # Each migration is applied atomically, statement by statement, exactly once.
 # Never edit a shipped migration; append the next one.
@@ -316,6 +316,15 @@ class Store:
             self._conn.execute("COMMIT")
         finally:
             self._depth = 0
+
+    @contextmanager
+    def mutation(self, actor: str | None) -> Iterator[str]:
+        """A write transaction with a validated actor: the one choke point
+        every domain mutation goes through, so attribution and atomicity
+        cannot be forgotten independently."""
+        who = require_actor(actor)
+        with self.transaction():
+            yield who
 
     @contextmanager
     def savepoint(self, name: str) -> Iterator[None]:

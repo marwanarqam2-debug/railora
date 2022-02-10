@@ -13,7 +13,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from railora import network, stock, timetable
-from railora.errors import ConflictError, NotFoundError, StateError, require_actor
+from railora.errors import ConflictError, NotFoundError, StateError
 from railora.store import Store, utc_now_iso
 from railora.values import format_money, require_choice, require_int_range, require_text
 
@@ -104,13 +104,12 @@ def book_consignment(
     weight_kg: int,
     rate_cents_per_kg: int,
 ) -> Consignment:
-    who = require_actor(actor)
     goods = require_text(commodity, field="commodity")
     weight = require_int_range(weight_kg, field="weight_kg", minimum=1, maximum=200000)
     rate = require_int_range(
         rate_cents_per_kg, field="rate_cents_per_kg", minimum=0, maximum=100000
     )
-    with store.transaction():
+    with store.mutation(actor) as who:
         service = timetable.get_service(store, service_code, service_date)
         if service.kind != "freight":
             raise ConflictError(
@@ -121,19 +120,7 @@ def book_consignment(
             raise StateError(
                 f"cannot book freight on a {service.status} service", code="service_closed"
             )
-        start = network.get_station(store, origin)
-        end = network.get_station(store, destination)
-        stop_codes = [stop.station_code for stop in service.stops]
-        if start.code not in stop_codes or end.code not in stop_codes:
-            raise ConflictError(
-                f"service {service.code} does not call at both {start.code} and {end.code}",
-                code="stop_not_served",
-            )
-        if stop_codes.index(start.code) >= stop_codes.index(end.code):
-            raise ConflictError(
-                f"service {service.code} reaches {end.code} before {start.code}",
-                code="wrong_direction",
-            )
+        start, end = timetable.require_served_leg(store, service, origin, destination)
         capacity = stock.formation_capacity_kg(store, service)
         already = booked_weight_kg(store, service)
         if already + weight > capacity:
@@ -160,9 +147,8 @@ def book_consignment(
 def transition_consignment(
     store: Store, actor: str | None, reference: str, target: str
 ) -> Consignment:
-    who = require_actor(actor)
     wanted = require_choice(target, CONSIGNMENT_STATUSES, field="status")
-    with store.transaction():
+    with store.mutation(actor) as who:
         consignment = get_consignment(store, reference)
         if wanted not in _TRANSITIONS[consignment.status]:
             raise StateError(

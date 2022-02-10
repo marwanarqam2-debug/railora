@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import network, timetable
-from railora.errors import ConflictError, NotFoundError, StateError, require_actor
+from railora.errors import ConflictError, NotFoundError, StateError
 from railora.store import Store, utc_now_iso
 from railora.values import require_choice, require_code, require_int_range
 
@@ -78,7 +78,6 @@ def add_unit(
     capacity_kg: int = 0,
     max_speed_kmh: int = 100,
 ) -> StockUnit:
-    who = require_actor(actor)
     unit_code = require_code(code, field="unit code")
     unit_kind = require_choice(kind, UNIT_KINDS, field="kind")
     unit_power = require_choice(power, POWER_TYPES, field="power")
@@ -93,7 +92,7 @@ def add_unit(
     if unit_kind != "wagon" and capacity:
         raise ConflictError("only wagons carry freight capacity", code="capacity_not_wagon")
     speed = require_int_range(max_speed_kmh, field="max_speed_kmh", minimum=10, maximum=350)
-    with store.transaction():
+    with store.mutation(actor) as who:
         home = network.get_station(store, home_station)
         if store.fetchone("SELECT id FROM stock_units WHERE code = ?", (unit_code,)):
             raise ConflictError(f"unit {unit_code} already exists", code="unit_exists")
@@ -126,9 +125,8 @@ def list_units(store: Store, *, status: str | None = None) -> list[StockUnit]:
 
 
 def set_unit_status(store: Store, actor: str | None, code: str, status: str) -> StockUnit:
-    who = require_actor(actor)
     wanted = require_choice(status, UNIT_STATUSES, field="status")
-    with store.transaction():
+    with store.mutation(actor) as who:
         unit = get_unit(store, code)
         if wanted not in _TRANSITIONS[unit.status]:
             raise StateError(
@@ -169,8 +167,7 @@ def formation_seats(store: Store, service: timetable.Service) -> int:
 def assign_unit(
     store: Store, actor: str | None, service_code: str, service_date: str, unit_code: str
 ) -> list[StockUnit]:
-    who = require_actor(actor)
-    with store.transaction():
+    with store.mutation(actor) as who:
         service = timetable.get_service(store, service_code, service_date)
         if service.status in ("completed", "cancelled"):
             raise StateError(
@@ -227,8 +224,7 @@ def assign_unit(
 def unassign_unit(
     store: Store, actor: str | None, service_code: str, service_date: str, unit_code: str
 ) -> list[StockUnit]:
-    who = require_actor(actor)
-    with store.transaction():
+    with store.mutation(actor) as who:
         service = timetable.get_service(store, service_code, service_date)
         unit = get_unit(store, unit_code)
         cursor = store.execute(
