@@ -14,7 +14,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from railora import network, stock, timetable
-from railora.errors import ConflictError, NotFoundError, StateError, require_actor
+from railora.errors import ConflictError, NotFoundError, StateError
 from railora.store import Store, utc_now_iso
 from railora.values import require_choice, require_code, require_text
 
@@ -63,11 +63,10 @@ def _member_from_row(store: Store, row: sqlite3.Row) -> CrewMember:
 def add_member(
     store: Store, actor: str | None, code: str, name: str, *, role: str, home_station: str
 ) -> CrewMember:
-    who = require_actor(actor)
     member_code = require_code(code, field="crew code")
     member_name = require_text(name, field="crew name")
     member_role = require_choice(role, CREW_ROLES, field="role")
-    with store.transaction():
+    with store.mutation(actor) as who:
         home = network.get_station(store, home_station)
         if store.fetchone("SELECT id FROM crew_members WHERE code = ?", (member_code,)):
             raise ConflictError(f"crew member {member_code} already exists", code="crew_exists")
@@ -98,8 +97,7 @@ def list_members(store: Store, *, role: str | None = None) -> list[CrewMember]:
 
 
 def qualify(store: Store, actor: str | None, code: str, station_code: str) -> CrewMember:
-    who = require_actor(actor)
-    with store.transaction():
+    with store.mutation(actor) as who:
         member = get_member(store, code)
         station = network.get_station(store, station_code)
         try:
@@ -144,8 +142,7 @@ def _duties(store: Store, member: CrewMember) -> list[tuple[timetable.Service, t
 def assign_crew(
     store: Store, actor: str | None, service_code: str, service_date: str, crew_code: str
 ) -> list[CrewMember]:
-    who = require_actor(actor)
-    with store.transaction():
+    with store.mutation(actor) as who:
         service = timetable.get_service(store, service_code, service_date)
         if service.status in ("completed", "cancelled"):
             raise StateError(

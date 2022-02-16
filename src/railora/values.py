@@ -112,14 +112,15 @@ def require_choice(value: str, choices: tuple[str, ...], *, field: str) -> str:
 
 
 def percent_of(cents: int, percent: int) -> int:
-    """Return ``percent`` of a cent amount, rounding half up to a whole cent.
+    """Return ``percent`` of a cent amount (may exceed 100 for multipliers),
+    rounding half up to a whole cent.
 
     Refund and discount arithmetic must be reproducible by hand, so the
     rounding rule is stated once here instead of being rediscovered at each
     call site with float arithmetic.
     """
-    if percent < 0 or percent > 100:
-        raise ValidationError(f"percent must be between 0 and 100, got {percent}")
+    if percent < 0 or percent > 1000:
+        raise ValidationError(f"percent must be between 0 and 1000, got {percent}")
     numerator = cents * percent
     if numerator >= 0:
         return (numerator + 50) // 100

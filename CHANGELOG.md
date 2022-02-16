@@ -6,6 +6,24 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2023-12-23
+
+### Added
+
+- Fare products with zone-based pricing and first-class percentage;
+  exact cent arithmetic throughout.
+- Ticket sales gated on published passenger services, served stops in
+  order, and remaining formation seats; refund ladder by time before
+  departure with segregation of duties on large refunds.
+- Freight consignments priced by weight, capped by formation wagon
+  capacity, with a booked/loaded/in-transit/delivered lifecycle.
+- `fare`, `ticket` and `freight` CLI commands.
+
+### Fixed
+
+- `percent_of` now supports multipliers above 100 percent (first class).
+
+
 ## [0.3.0] - 2023-12-23
 
 ### Added

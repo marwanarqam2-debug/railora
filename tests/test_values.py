@@ -45,8 +45,9 @@ class MoneyTests(unittest.TestCase):
         self.assertEqual(percent_of(1050, 50), 525)
         self.assertEqual(percent_of(101, 50), 51)
         self.assertEqual(percent_of(-101, 50), -51)
+        self.assertEqual(percent_of(1100, 150), 1650)
         with self.assertRaises(ValidationError):
-            percent_of(100, 101)
+            percent_of(100, 1001)
 
 
 class ClockTests(unittest.TestCase):

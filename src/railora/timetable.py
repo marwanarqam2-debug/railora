@@ -23,7 +23,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from railora import network
-from railora.errors import ConflictError, NotFoundError, StateError, ValidationError, require_actor
+from railora.errors import ConflictError, NotFoundError, StateError, ValidationError
 from railora.store import Store, utc_now_iso
 from railora.values import format_clock, parse_date, require_choice, require_code, require_int_range
 
@@ -155,11 +155,10 @@ def list_services(
 def create_service(
     store: Store, actor: str | None, code: str, service_date: str, *, kind: str = "passenger"
 ) -> Service:
-    who = require_actor(actor)
     wanted = require_code(code, field="service code")
     day = parse_date(service_date, field="service date").isoformat()
     service_kind = require_choice(kind, SERVICE_KINDS, field="kind")
-    with store.transaction():
+    with store.mutation(actor) as who:
         if store.fetchone(
             "SELECT id FROM services WHERE code = ? AND service_date = ?", (wanted, day)
         ):
@@ -189,7 +188,6 @@ def add_stop(
     departure_min: int | None = None,
     platform: int = 1,
 ) -> Service:
-    who = require_actor(actor)
     if arrival_min is None and departure_min is None:
         raise ValidationError("a stop needs an arrival, a departure, or both")
     for label, value in (("arrival", arrival_min), ("departure", departure_min)):
@@ -198,7 +196,7 @@ def add_stop(
     if arrival_min is not None and departure_min is not None and departure_min < arrival_min:
         raise ValidationError("departure must not be before arrival at the same stop")
     platform_number = require_int_range(platform, field="platform", minimum=1, maximum=40)
-    with store.transaction():
+    with store.mutation(actor) as who:
         service = get_service(store, code, service_date)
         if service.status != "draft":
             raise StateError(
@@ -359,9 +357,8 @@ def find_conflicts(store: Store, service: Service) -> list[dict[str, object]]:
 def transition_service(
     store: Store, actor: str | None, code: str, service_date: str, target: str
 ) -> Service:
-    who = require_actor(actor)
     wanted = require_choice(target, SERVICE_STATUSES, field="status")
-    with store.transaction():
+    with store.mutation(actor) as who:
         service = get_service(store, code, service_date)
         if wanted not in _TRANSITIONS[service.status]:
             raise StateError(
@@ -391,3 +388,27 @@ def transition_service(
             f"{service.code}@{service.service_date}", f"{service.status}->{wanted}",
         )
     return get_service(store, code, service_date)
+
+
+def require_served_leg(
+    store: Store, service: Service, origin: str, destination: str
+) -> tuple[network.Station, network.Station]:
+    """Validate that a service calls at origin then destination, in order.
+
+    Shared by ticket sales and freight booking so the two can never drift
+    on what a sellable leg is.
+    """
+    start = network.get_station(store, origin)
+    end = network.get_station(store, destination)
+    stop_codes = [stop.station_code for stop in service.stops]
+    if start.code not in stop_codes or end.code not in stop_codes:
+        raise ConflictError(
+            f"service {service.code} does not call at both {start.code} and {end.code}",
+            code="stop_not_served",
+        )
+    if stop_codes.index(start.code) >= stop_codes.index(end.code):
+        raise ConflictError(
+            f"service {service.code} reaches {end.code} before {start.code}",
+            code="wrong_direction",
+        )
+    return start, end

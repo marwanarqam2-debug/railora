@@ -13,12 +13,19 @@ import sys
 from collections.abc import Callable, Sequence
 from typing import TextIO
 
-from railora import __version__, crew, network, stock, timetable
-from railora.values import parse_clock
+from railora import __version__, crew, freight, network, stock, tickets, timetable
+from railora.values import parse_clock, parse_money_cents
 from railora.errors import RailoraError
 from railora.store import Store
 
 Handler = Callable[[argparse.Namespace, Store], object]
+
+
+def _group(commands: argparse._SubParsersAction, name: str, help_text: str):  # type: ignore[type-arg]
+    """One command group whose leaf dest is ``<name>_command``."""
+    return commands.add_parser(name, help=help_text).add_subparsers(
+        dest=f"{name}_command", required=True
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -35,9 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     commands.add_parser("init", help="create or migrate the database")
 
-    station = commands.add_parser("station", help="stations").add_subparsers(
-        dest="station_command", required=True
-    )
+    station = _group(commands, "station", "stations")
     add = station.add_parser("add", help="add a station")
     add.add_argument("code")
     add.add_argument("name")
@@ -50,9 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
     show = station.add_parser("show", help="show one station")
     show.add_argument("code")
 
-    section = commands.add_parser("section", help="track sections").add_subparsers(
-        dest="section_command", required=True
-    )
+    section = _group(commands, "section", "track sections")
     sadd = section.add_parser("add", help="add a track section")
     sadd.add_argument("from_code")
     sadd.add_argument("to_code")
@@ -67,9 +70,7 @@ def build_parser() -> argparse.ArgumentParser:
     route.add_argument("origin")
     route.add_argument("destination")
 
-    service = commands.add_parser("service", help="timetabled services").add_subparsers(
-        dest="service_command", required=True
-    )
+    service = _group(commands, "service", "timetabled services")
     screate = service.add_parser("create", help="create a draft service")
     screate.add_argument("code")
     screate.add_argument("date")
@@ -94,15 +95,14 @@ def build_parser() -> argparse.ArgumentParser:
         sub.add_argument("code")
         sub.add_argument("date")
 
-    stock_cmd = commands.add_parser("stock", help="rolling stock").add_subparsers(
-        dest="stock_command", required=True
-    )
+    stock_cmd = _group(commands, "stock", "rolling stock")
     uadd = stock_cmd.add_parser("add", help="add a stock unit")
     uadd.add_argument("code")
     uadd.add_argument("--kind", required=True)
     uadd.add_argument("--power", required=True)
     uadd.add_argument("--home", required=True)
     uadd.add_argument("--seats", type=int, default=0)
+    uadd.add_argument("--capacity-kg", type=int, default=0)
     uadd.add_argument("--max-speed-kmh", type=int, default=100)
     ulist = stock_cmd.add_parser("list", help="list stock units")
     ulist.add_argument("--status", default=None)
@@ -115,9 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
         sub.add_argument("date")
         sub.add_argument("unit")
 
-    crew_cmd = commands.add_parser("crew", help="crew and rostering").add_subparsers(
-        dest="crew_command", required=True
-    )
+    crew_cmd = _group(commands, "crew", "crew and rostering")
     cadd = crew_cmd.add_parser("add", help="add a crew member")
     cadd.add_argument("code")
     cadd.add_argument("name")
@@ -136,192 +134,187 @@ def build_parser() -> argparse.ArgumentParser:
     cready.add_argument("service")
     cready.add_argument("date")
 
-    audit = commands.add_parser("audit", help="audit trail").add_subparsers(
-        dest="audit_command", required=True
-    )
+    fare_cmd = _group(commands, "fare", "fare products")
+    fadd = fare_cmd.add_parser("add", help="add a fare product")
+    fadd.add_argument("code")
+    fadd.add_argument("name")
+    fadd.add_argument("--base", required=True, help="base price, e.g. 5.00")
+    fadd.add_argument("--per-zone", required=True, help="per-zone price, e.g. 3.00")
+    fadd.add_argument("--first-percent", type=int, default=150)
+    fadd.add_argument("--non-refundable", action="store_true")
+    fare_cmd.add_parser("list", help="list fare products")
+    fquote = fare_cmd.add_parser("quote", help="quote a fare between stations")
+    fquote.add_argument("fare")
+    fquote.add_argument("origin")
+    fquote.add_argument("destination")
+    fquote.add_argument("--class", dest="travel_class", default="standard")
+
+    ticket_cmd = _group(commands, "ticket", "ticket sales")
+    tsell = ticket_cmd.add_parser("sell", help="sell a ticket")
+    tsell.add_argument("service")
+    tsell.add_argument("date")
+    tsell.add_argument("fare")
+    tsell.add_argument("origin")
+    tsell.add_argument("destination")
+    tsell.add_argument("--class", dest="travel_class", default="standard")
+    trefund = ticket_cmd.add_parser("refund", help="refund a ticket")
+    trefund.add_argument("reference")
+    tlist = ticket_cmd.add_parser("list", help="list tickets for a service")
+    tlist.add_argument("service")
+    tlist.add_argument("date")
+    tlist.add_argument("--status", default=None)
+    tshow = ticket_cmd.add_parser("show", help="show one ticket")
+    tshow.add_argument("reference")
+
+    freight_cmd = _group(commands, "freight", "freight consignments")
+    gbook = freight_cmd.add_parser("book", help="book a consignment")
+    gbook.add_argument("service")
+    gbook.add_argument("date")
+    gbook.add_argument("origin")
+    gbook.add_argument("destination")
+    gbook.add_argument("--commodity", required=True)
+    gbook.add_argument("--weight-kg", type=int, required=True)
+    gbook.add_argument("--rate-per-kg", required=True, help="rate per kg, e.g. 0.12")
+    for name in ("load", "depart", "deliver", "cancel"):
+        sub = freight_cmd.add_parser(name, help=f"{name} a consignment")
+        sub.add_argument("reference")
+    glist = freight_cmd.add_parser("list", help="list consignments for a service")
+    glist.add_argument("service")
+    glist.add_argument("date")
+    glist.add_argument("--status", default=None)
+
+    audit = _group(commands, "audit", "audit trail")
     alist = audit.add_parser("list", help="recent audit entries")
     alist.add_argument("--entity", default=None)
     alist.add_argument("--limit", type=int, default=100)
     return parser
 
 
-def _init(args: argparse.Namespace, store: Store) -> object:
-    return {"database": str(store.path), "schema_version": store.schema_version, "status": "ready"}
-
-
-def _station_add(args: argparse.Namespace, store: Store) -> object:
-    return network.add_station(
-        store,
-        args.actor,
-        args.code,
-        args.name,
-        platforms=args.platforms,
-        zone=args.zone,
-        step_free=args.step_free,
-        opened_on=args.opened_on,
-    ).to_dict()
-
-
-def _station_list(args: argparse.Namespace, store: Store) -> object:
-    return [station.to_dict() for station in network.list_stations(store, zone=args.zone)]
-
-
-def _station_show(args: argparse.Namespace, store: Store) -> object:
-    return network.get_station(store, args.code).to_dict()
-
-
-def _section_add(args: argparse.Namespace, store: Store) -> object:
-    return network.add_section(
-        store,
-        args.actor,
-        args.from_code,
-        args.to_code,
-        length_m=args.length_m,
-        tracks=args.tracks,
-        max_speed_kmh=args.max_speed_kmh,
-        electrified=args.electrified,
-    ).to_dict()
-
-
-def _section_list(args: argparse.Namespace, store: Store) -> object:
-    return [s.to_dict() for s in network.list_sections(store, station=args.station)]
-
-
-def _route(args: argparse.Namespace, store: Store) -> object:
-    return network.find_route(store, args.origin, args.destination).to_dict()
-
-
-def _service_create(args: argparse.Namespace, store: Store) -> object:
-    return timetable.create_service(
-        store, args.actor, args.code, args.date, kind=args.kind
-    ).to_dict()
+def _dicts(items: list) -> list[dict[str, object]]:  # type: ignore[type-arg]
+    return [item.to_dict() for item in items]
 
 
 def _service_stop(args: argparse.Namespace, store: Store) -> object:
     offset = args.day_offset * 24 * 60
     return timetable.add_stop(
-        store,
-        args.actor,
-        args.code,
-        args.date,
-        args.station,
+        store, args.actor, args.code, args.date, args.station,
         arrival_min=parse_clock(args.arr, field="arrival") + offset if args.arr else None,
         departure_min=parse_clock(args.dep, field="departure") + offset if args.dep else None,
         platform=args.platform,
     ).to_dict()
 
 
-def _service_list(args: argparse.Namespace, store: Store) -> object:
-    return [
-        service.to_dict(with_stops=False)
-        for service in timetable.list_services(store, service_date=args.date, status=args.status)
-    ]
+# Dispatch table: each leaf command maps to one domain call. Handlers are
+# deliberately one expression -- translation only, no derivation -- so the
+# table is the whole CLI surface and can be audited against the reference.
+_COMMANDS: dict[str, dict[str, Handler]] = {
+    "station": {
+        "add": lambda a, s: network.add_station(
+            s, a.actor, a.code, a.name, platforms=a.platforms, zone=a.zone,
+            step_free=a.step_free, opened_on=a.opened_on).to_dict(),
+        "list": lambda a, s: _dicts(network.list_stations(s, zone=a.zone)),
+        "show": lambda a, s: network.get_station(s, a.code).to_dict(),
+    },
+    "section": {
+        "add": lambda a, s: network.add_section(
+            s, a.actor, a.from_code, a.to_code, length_m=a.length_m, tracks=a.tracks,
+            max_speed_kmh=a.max_speed_kmh, electrified=a.electrified).to_dict(),
+        "list": lambda a, s: _dicts(network.list_sections(s, station=a.station)),
+    },
+    "service": {
+        "create": lambda a, s: timetable.create_service(
+            s, a.actor, a.code, a.date, kind=a.kind).to_dict(),
+        "stop": _service_stop,
+        "list": lambda a, s: [svc.to_dict(with_stops=False) for svc in
+                              timetable.list_services(s, service_date=a.date, status=a.status)],
+        "show": lambda a, s: timetable.get_service(s, a.code, a.date).to_dict(),
+        "publish": lambda a, s: timetable.transition_service(
+            s, a.actor, a.code, a.date, "published").to_dict(),
+        "complete": lambda a, s: timetable.transition_service(
+            s, a.actor, a.code, a.date, "completed").to_dict(),
+        "cancel": lambda a, s: timetable.transition_service(
+            s, a.actor, a.code, a.date, "cancelled").to_dict(),
+        "conflicts": lambda a, s: timetable.find_conflicts(
+            s, timetable.get_service(s, a.code, a.date)),
+    },
+    "stock": {
+        "add": lambda a, s: stock.add_unit(
+            s, a.actor, a.code, kind=a.kind, power=a.power, home_station=a.home,
+            seats=a.seats, capacity_kg=a.capacity_kg,
+            max_speed_kmh=a.max_speed_kmh).to_dict(),
+        "list": lambda a, s: _dicts(stock.list_units(s, status=a.status)),
+        "status": lambda a, s: stock.set_unit_status(s, a.actor, a.code, a.status).to_dict(),
+        "assign": lambda a, s: _dicts(stock.assign_unit(s, a.actor, a.service, a.date, a.unit)),
+        "unassign": lambda a, s: _dicts(
+            stock.unassign_unit(s, a.actor, a.service, a.date, a.unit)),
+    },
+    "crew": {
+        "add": lambda a, s: crew.add_member(
+            s, a.actor, a.code, a.name, role=a.role, home_station=a.home).to_dict(),
+        "list": lambda a, s: _dicts(crew.list_members(s, role=a.role)),
+        "qualify": lambda a, s: crew.qualify(s, a.actor, a.code, a.station).to_dict(),
+        "assign": lambda a, s: _dicts(crew.assign_crew(s, a.actor, a.service, a.date, a.crew)),
+        "readiness": lambda a, s: crew.readiness(
+            s, timetable.get_service(s, a.service, a.date)),
+    },
+    "fare": {
+        "add": lambda a, s: tickets.add_fare(
+            s, a.actor, a.code, a.name,
+            base_cents=parse_money_cents(a.base, field="base"),
+            per_zone_cents=parse_money_cents(a.per_zone, field="per-zone"),
+            first_class_percent=a.first_percent,
+            refundable=not a.non_refundable).to_dict(),
+        "list": lambda a, s: _dicts(tickets.list_fares(s)),
+        "quote": lambda a, s: tickets.quote(
+            s, a.fare, a.origin, a.destination, a.travel_class),
+    },
+    "ticket": {
+        "sell": lambda a, s: tickets.sell_ticket(
+            s, a.actor, a.service, a.date, a.fare, a.origin, a.destination,
+            travel_class=a.travel_class).to_dict(),
+        "refund": lambda a, s: tickets.refund_ticket(s, a.actor, a.reference).to_dict(),
+        "list": lambda a, s: _dicts(tickets.list_tickets(s, a.service, a.date, status=a.status)),
+        "show": lambda a, s: tickets.get_ticket(s, a.reference).to_dict(),
+    },
+    "freight": {
+        "book": lambda a, s: freight.book_consignment(
+            s, a.actor, a.service, a.date, a.origin, a.destination,
+            commodity=a.commodity, weight_kg=a.weight_kg,
+            rate_cents_per_kg=parse_money_cents(a.rate_per_kg, field="rate-per-kg")).to_dict(),
+        "list": lambda a, s: _dicts(
+            freight.list_consignments(s, a.service, a.date, status=a.status)),
+        "load": lambda a, s: freight.transition_consignment(
+            s, a.actor, a.reference, "loaded").to_dict(),
+        "depart": lambda a, s: freight.transition_consignment(
+            s, a.actor, a.reference, "in_transit").to_dict(),
+        "deliver": lambda a, s: freight.transition_consignment(
+            s, a.actor, a.reference, "delivered").to_dict(),
+        "cancel": lambda a, s: freight.transition_consignment(
+            s, a.actor, a.reference, "cancelled").to_dict(),
+    },
+    "audit": {
+        "list": lambda a, s: s.audit_entries(entity=a.entity, limit=a.limit),
+    },
+}
 
-
-def _service_show(args: argparse.Namespace, store: Store) -> object:
-    return timetable.get_service(store, args.code, args.date).to_dict()
-
-
-def _service_transition(target: str) -> Handler:
-    def handler(args: argparse.Namespace, store: Store) -> object:
-        return timetable.transition_service(
-            store, args.actor, args.code, args.date, target
-        ).to_dict()
-
-    return handler
-
-
-def _service_conflicts(args: argparse.Namespace, store: Store) -> object:
-    service = timetable.get_service(store, args.code, args.date)
-    return timetable.find_conflicts(store, service)
-
-
-def _stock_add(args: argparse.Namespace, store: Store) -> object:
-    return stock.add_unit(
-        store, args.actor, args.code, kind=args.kind, power=args.power,
-        home_station=args.home, seats=args.seats, max_speed_kmh=args.max_speed_kmh,
-    ).to_dict()
-
-
-def _stock_list(args: argparse.Namespace, store: Store) -> object:
-    return [unit.to_dict() for unit in stock.list_units(store, status=args.status)]
-
-
-def _stock_status(args: argparse.Namespace, store: Store) -> object:
-    return stock.set_unit_status(store, args.actor, args.code, args.status).to_dict()
-
-
-def _stock_assign(args: argparse.Namespace, store: Store) -> object:
-    return [u.to_dict() for u in stock.assign_unit(
-        store, args.actor, args.service, args.date, args.unit)]
-
-
-def _stock_unassign(args: argparse.Namespace, store: Store) -> object:
-    return [u.to_dict() for u in stock.unassign_unit(
-        store, args.actor, args.service, args.date, args.unit)]
-
-
-def _crew_add(args: argparse.Namespace, store: Store) -> object:
-    return crew.add_member(
-        store, args.actor, args.code, args.name, role=args.role, home_station=args.home
-    ).to_dict()
-
-
-def _crew_list(args: argparse.Namespace, store: Store) -> object:
-    return [member.to_dict() for member in crew.list_members(store, role=args.role)]
-
-
-def _crew_qualify(args: argparse.Namespace, store: Store) -> object:
-    return crew.qualify(store, args.actor, args.code, args.station).to_dict()
-
-
-def _crew_assign(args: argparse.Namespace, store: Store) -> object:
-    return [m.to_dict() for m in crew.assign_crew(
-        store, args.actor, args.service, args.date, args.crew)]
-
-
-def _crew_readiness(args: argparse.Namespace, store: Store) -> object:
-    service = timetable.get_service(store, args.service, args.date)
-    return crew.readiness(store, service)
-
-
-def _audit_list(args: argparse.Namespace, store: Store) -> object:
-    return store.audit_entries(entity=args.entity, limit=args.limit)
+_LEAF_ATTRS = {
+    "station": "station_command", "section": "section_command",
+    "service": "service_command", "stock": "stock_command",
+    "crew": "crew_command", "fare": "fare_command",
+    "ticket": "ticket_command", "freight": "freight_command",
+    "audit": "audit_command",
+}
 
 
 def _dispatch(args: argparse.Namespace) -> Handler:
     if args.command == "init":
-        return _init
-    if args.command == "station":
-        return {"add": _station_add, "list": _station_list, "show": _station_show}[
-            args.station_command
-        ]
-    if args.command == "section":
-        return {"add": _section_add, "list": _section_list}[args.section_command]
+        return lambda a, s: {
+            "database": str(s.path), "schema_version": s.schema_version, "status": "ready",
+        }
     if args.command == "route":
-        return _route
-    if args.command == "service":
-        return {
-            "create": _service_create,
-            "stop": _service_stop,
-            "list": _service_list,
-            "show": _service_show,
-            "publish": _service_transition("published"),
-            "complete": _service_transition("completed"),
-            "cancel": _service_transition("cancelled"),
-            "conflicts": _service_conflicts,
-        }[args.service_command]
-    if args.command == "stock":
-        return {
-            "add": _stock_add, "list": _stock_list, "status": _stock_status,
-            "assign": _stock_assign, "unassign": _stock_unassign,
-        }[args.stock_command]
-    if args.command == "crew":
-        return {
-            "add": _crew_add, "list": _crew_list, "qualify": _crew_qualify,
-            "assign": _crew_assign, "readiness": _crew_readiness,
-        }[args.crew_command]
-    return _audit_list
+        return lambda a, s: network.find_route(s, a.origin, a.destination).to_dict()
+    leaf = getattr(args, _LEAF_ATTRS[args.command])
+    return _COMMANDS[args.command][leaf]
 
 
 def render(result: object, *, as_json: bool, out: TextIO) -> None:

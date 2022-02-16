@@ -55,6 +55,25 @@ running time implied by section speed limits.
 - `crew assign SERVICE DATE CREW`
 - `crew readiness SERVICE DATE`
 
+## fare
+
+- `fare add CODE NAME --base AMOUNT --per-zone AMOUNT [--first-percent N] [--non-refundable]`
+- `fare list`
+- `fare quote FARE ORIGIN DESTINATION [--class standard|first]`
+
+## ticket
+
+- `ticket sell SERVICE DATE FARE ORIGIN DESTINATION [--class standard|first]`
+- `ticket refund REFERENCE`
+- `ticket list SERVICE DATE [--status STATUS]`
+- `ticket show REFERENCE`
+
+## freight
+
+- `freight book SERVICE DATE ORIGIN DESTINATION --commodity TEXT --weight-kg N --rate-per-kg AMOUNT`
+- `freight load|depart|deliver|cancel REFERENCE`
+- `freight list SERVICE DATE [--status STATUS]`
+
 ## audit
 
 - `audit list [--entity NAME] [--limit N]` — newest first.

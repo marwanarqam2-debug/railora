@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from railora.errors import StorageError, ValidationError
+from railora.errors import StorageError, ValidationError, require_actor
 
 # Each migration is applied atomically, statement by statement, exactly once.
 # Never edit a shipped migration; append the next one.
@@ -155,6 +155,65 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX roster_crew_idx ON roster(crew_id)",
         ),
     ),
+    (
+        4,
+        (
+            "ALTER TABLE stock_units ADD COLUMN capacity_kg INTEGER NOT NULL DEFAULT 0 "
+            "CHECK (capacity_kg BETWEEN 0 AND 200000)",
+            """
+            CREATE TABLE fare_products (
+                id INTEGER PRIMARY KEY,
+                code TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                base_cents INTEGER NOT NULL CHECK (base_cents >= 0),
+                per_zone_cents INTEGER NOT NULL CHECK (per_zone_cents >= 0),
+                first_class_percent INTEGER NOT NULL DEFAULT 150
+                    CHECK (first_class_percent BETWEEN 100 AND 400),
+                refundable INTEGER NOT NULL DEFAULT 1 CHECK (refundable IN (0, 1)),
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE tickets (
+                id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
+                service_id INTEGER NOT NULL REFERENCES services(id),
+                fare_id INTEGER NOT NULL REFERENCES fare_products(id),
+                origin_code TEXT NOT NULL REFERENCES stations(code),
+                destination_code TEXT NOT NULL REFERENCES stations(code),
+                travel_class TEXT NOT NULL CHECK (travel_class IN ('standard', 'first')),
+                price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+                status TEXT NOT NULL DEFAULT 'sold'
+                    CHECK (status IN ('sold', 'refunded', 'used')),
+                sold_by TEXT NOT NULL,
+                sold_at TEXT NOT NULL,
+                refund_cents INTEGER CHECK (refund_cents IS NULL OR refund_cents >= 0),
+                refunded_by TEXT,
+                refunded_at TEXT
+            )
+            """,
+            """
+            CREATE TABLE consignments (
+                id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
+                service_id INTEGER NOT NULL REFERENCES services(id),
+                origin_code TEXT NOT NULL REFERENCES stations(code),
+                destination_code TEXT NOT NULL REFERENCES stations(code),
+                commodity TEXT NOT NULL,
+                weight_kg INTEGER NOT NULL CHECK (weight_kg BETWEEN 1 AND 200000),
+                rate_cents_per_kg INTEGER NOT NULL CHECK (rate_cents_per_kg >= 0),
+                price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+                status TEXT NOT NULL DEFAULT 'booked'
+                    CHECK (status IN ('booked', 'loaded', 'in_transit', 'delivered', 'cancelled')),
+                booked_by TEXT NOT NULL,
+                booked_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX tickets_service_idx ON tickets(service_id, status)",
+            "CREATE INDEX consignments_service_idx ON consignments(service_id, status)",
+        ),
+    ),
 )
 
 _ORDERABLE = frozenset({"code", "name", "id", "at", "service_date", "starts_min"})
@@ -257,6 +316,15 @@ class Store:
             self._conn.execute("COMMIT")
         finally:
             self._depth = 0
+
+    @contextmanager
+    def mutation(self, actor: str | None) -> Iterator[str]:
+        """A write transaction with a validated actor: the one choke point
+        every domain mutation goes through, so attribution and atomicity
+        cannot be forgotten independently."""
+        who = require_actor(actor)
+        with self.transaction():
+            yield who
 
     @contextmanager
     def savepoint(self, name: str) -> Iterator[None]:
