@@ -134,3 +134,25 @@ railora --db network.db --actor sam stock assign FR1 2022-12-24 WAG1
 railora --db network.db --actor sam freight book FR1 2022-12-24 ALP BRK --commodity timber --weight-kg 6000 --rate-per-kg 0.12
 railora --db network.db freight list FR1 2022-12-24
 ```
+
+## Possessions and incidents
+
+Engineering possessions close a section for planned work. They are proposed
+by one person and approved by another, and approval is refused while a
+published service would traverse the section during the window.
+
+```bash
+railora --db network.db --actor sam possession propose ALP BRK 2022-12-24 --start 22:00 --end 23:30 --reason "rail grinding"
+railora --db network.db possession conflicts 1
+railora --db network.db --actor pat possession approve 1
+railora --db network.db possession list --date 2022-12-24
+```
+
+Incidents record what went wrong on a service and estimate how the delay
+propagates, absorbing recovery slack leg by leg:
+
+```bash
+railora --db network.db --actor sam incident report IC1 2022-12-24 --category signal --severity major --delay-min 20 --description "signal failure" --at-station ALP
+railora --db network.db incident propagation 1
+railora --db network.db incident list --status open
+```

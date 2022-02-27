@@ -13,7 +13,8 @@ import sys
 from collections.abc import Callable, Sequence
 from typing import TextIO
 
-from railora import __version__, crew, freight, network, stock, tickets, timetable
+from railora import (__version__, crew, freight, incidents, network,
+                     possessions, stock, tickets, timetable)
 from railora.values import parse_clock, parse_money_cents
 from railora.errors import RailoraError
 from railora.store import Store
@@ -183,6 +184,37 @@ def build_parser() -> argparse.ArgumentParser:
     glist.add_argument("date")
     glist.add_argument("--status", default=None)
 
+    poss_cmd = _group(commands, "possession", "engineering possessions")
+    ppropose = poss_cmd.add_parser("propose", help="propose a section closure")
+    ppropose.add_argument("from_code")
+    ppropose.add_argument("to_code")
+    ppropose.add_argument("date")
+    ppropose.add_argument("--start", required=True, help="HH:MM")
+    ppropose.add_argument("--end", required=True, help="HH:MM")
+    ppropose.add_argument("--reason", required=True)
+    for name in ("approve", "activate", "complete", "cancel", "conflicts", "show"):
+        sub = poss_cmd.add_parser(name, help=f"{name} a possession")
+        sub.add_argument("id", type=int)
+    plist = poss_cmd.add_parser("list", help="list possessions")
+    plist.add_argument("--date", default=None)
+    plist.add_argument("--status", default=None)
+
+    inc_cmd = _group(commands, "incident", "incident recording")
+    ireport = inc_cmd.add_parser("report", help="report an incident on a service")
+    ireport.add_argument("service")
+    ireport.add_argument("date")
+    ireport.add_argument("--category", required=True)
+    ireport.add_argument("--severity", required=True)
+    ireport.add_argument("--delay-min", type=int, required=True)
+    ireport.add_argument("--description", required=True)
+    ireport.add_argument("--at-station", default=None)
+    for name in ("investigate", "resolve", "show", "propagation"):
+        sub = inc_cmd.add_parser(name, help=f"{name} an incident")
+        sub.add_argument("id", type=int)
+    ilist = inc_cmd.add_parser("list", help="list incidents")
+    ilist.add_argument("--status", default=None)
+    ilist.add_argument("--service", default=None)
+
     audit = _group(commands, "audit", "audit trail")
     alist = audit.add_parser("list", help="recent audit entries")
     alist.add_argument("--entity", default=None)
@@ -292,19 +324,44 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "cancel": lambda a, s: freight.transition_consignment(
             s, a.actor, a.reference, "cancelled").to_dict(),
     },
+    "possession": {
+        "propose": lambda a, s: possessions.propose_possession(
+            s, a.actor, a.from_code, a.to_code, a.date,
+            start_min=parse_clock(a.start, field="start"),
+            end_min=parse_clock(a.end, field="end"), reason=a.reason).to_dict(),
+        "approve": lambda a, s: possessions.transition_possession(
+            s, a.actor, a.id, "approved").to_dict(),
+        "activate": lambda a, s: possessions.transition_possession(
+            s, a.actor, a.id, "active").to_dict(),
+        "complete": lambda a, s: possessions.transition_possession(
+            s, a.actor, a.id, "completed").to_dict(),
+        "cancel": lambda a, s: possessions.transition_possession(
+            s, a.actor, a.id, "cancelled").to_dict(),
+        "show": lambda a, s: possessions.get_possession(s, a.id).to_dict(),
+        "conflicts": lambda a, s: possessions.possession_conflicts(
+            s, possessions.get_possession(s, a.id)),
+        "list": lambda a, s: _dicts(possessions.list_possessions(
+            s, possession_date=a.date, status=a.status)),
+    },
+    "incident": {
+        "report": lambda a, s: incidents.report_incident(
+            s, a.actor, a.service, a.date, category=a.category, severity=a.severity,
+            delay_min=a.delay_min, description=a.description,
+            at_station=a.at_station).to_dict(),
+        "investigate": lambda a, s: incidents.transition_incident(
+            s, a.actor, a.id, "investigating").to_dict(),
+        "resolve": lambda a, s: incidents.transition_incident(
+            s, a.actor, a.id, "resolved").to_dict(),
+        "show": lambda a, s: incidents.get_incident(s, a.id).to_dict(),
+        "propagation": lambda a, s: incidents.delay_propagation(
+            s, incidents.get_incident(s, a.id)),
+        "list": lambda a, s: _dicts(incidents.list_incidents(
+            s, status=a.status, service_code=a.service)),
+    },
     "audit": {
         "list": lambda a, s: s.audit_entries(entity=a.entity, limit=a.limit),
     },
 }
-
-_LEAF_ATTRS = {
-    "station": "station_command", "section": "section_command",
-    "service": "service_command", "stock": "stock_command",
-    "crew": "crew_command", "fare": "fare_command",
-    "ticket": "ticket_command", "freight": "freight_command",
-    "audit": "audit_command",
-}
-
 
 def _dispatch(args: argparse.Namespace) -> Handler:
     if args.command == "init":
@@ -313,7 +370,7 @@ def _dispatch(args: argparse.Namespace) -> Handler:
         }
     if args.command == "route":
         return lambda a, s: network.find_route(s, a.origin, a.destination).to_dict()
-    leaf = getattr(args, _LEAF_ATTRS[args.command])
+    leaf = getattr(args, f"{args.command}_command")
     return _COMMANDS[args.command][leaf]
 
 
