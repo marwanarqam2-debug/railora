@@ -13,7 +13,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from railora import network, timetable
-from railora.errors import ConflictError, NotFoundError, StateError, ValidationError
+from railora.errors import ConflictError, NotFoundError, ValidationError, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import format_clock, parse_date, require_choice, require_int_range, require_text
 
@@ -158,11 +158,7 @@ def transition_possession(
     wanted = require_choice(target, POSSESSION_STATUSES, field="status")
     with store.mutation(actor) as who:
         possession = get_possession(store, possession_id)
-        if wanted not in _TRANSITIONS[possession.status]:
-            raise StateError(
-                f"possession {possession.id} cannot go from {possession.status} to {wanted}",
-                code="illegal_transition",
-            )
+        require_transition(f"possession {possession.id}", possession.status, wanted, _TRANSITIONS)
         if wanted == "approved":
             if who == possession.created_by:
                 raise ConflictError(

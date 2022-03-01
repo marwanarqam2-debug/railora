@@ -11,10 +11,11 @@ from __future__ import annotations
 
 import os
 import sqlite3
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import TypeVar
 
 from railora.errors import StorageError, ValidationError, require_actor
 
@@ -257,6 +258,8 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     ),
 )
 
+_T = TypeVar('_T')
+
 _ORDERABLE = frozenset({"code", "name", "id", "at", "service_date", "starts_min"})
 
 
@@ -395,6 +398,12 @@ class Store:
 
     def fetchall(self, sql: str, params: Sequence[object] = ()) -> list[sqlite3.Row]:
         return self.execute(sql, params).fetchall()
+
+    def query(
+        self, sql: str, params: Sequence[object], factory: Callable[[sqlite3.Row], _T]
+    ) -> list[_T]:
+        """Fetch rows and map each through ``factory`` in one expression."""
+        return [factory(row) for row in self.fetchall(sql, params)]
 
     def audit(self, actor: str, action: str, entity: str, entity_id: str, detail: str = "") -> None:
         """Record a mutation. Must be called inside the mutation's transaction

@@ -23,7 +23,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from railora import network
-from railora.errors import ConflictError, NotFoundError, StateError, ValidationError
+from railora.errors import ConflictError, NotFoundError, StateError, require_transition, ValidationError
 from railora.store import Store, utc_now_iso
 from railora.values import format_clock, parse_date, require_choice, require_code, require_int_range
 
@@ -360,11 +360,7 @@ def transition_service(
     wanted = require_choice(target, SERVICE_STATUSES, field="status")
     with store.mutation(actor) as who:
         service = get_service(store, code, service_date)
-        if wanted not in _TRANSITIONS[service.status]:
-            raise StateError(
-                f"service {service.code} cannot go from {service.status} to {wanted}",
-                code="illegal_transition",
-            )
+        require_transition(f"service {service.code}", service.status, wanted, _TRANSITIONS)
         if wanted == "published":
             if len(service.stops) < 2:
                 raise StateError(

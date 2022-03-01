@@ -14,7 +14,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from railora import network, timetable
-from railora.errors import NotFoundError, StateError
+from railora.errors import NotFoundError, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import format_clock, require_choice, require_int_range, require_text
 
@@ -118,11 +118,7 @@ def transition_incident(
     wanted = require_choice(target, INCIDENT_STATUSES, field="status")
     with store.mutation(actor) as who:
         incident = get_incident(store, incident_id)
-        if wanted not in _TRANSITIONS[incident.status]:
-            raise StateError(
-                f"incident {incident.id} cannot go from {incident.status} to {wanted}",
-                code="illegal_transition",
-            )
+        require_transition(f"incident {incident.id}", incident.status, wanted, _TRANSITIONS)
         if wanted == "resolved":
             store.execute(
                 "UPDATE incidents SET status = 'resolved', resolved_by = ?, "

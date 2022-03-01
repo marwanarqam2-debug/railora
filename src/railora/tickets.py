@@ -146,7 +146,7 @@ def get_fare(store: Store, code: str) -> FareProduct:
 
 
 def list_fares(store: Store) -> list[FareProduct]:
-    return [_fare_from_row(row) for row in store.fetchall("SELECT * FROM fare_products ORDER BY code")]
+    return store.query("SELECT * FROM fare_products ORDER BY code", (), _fare_from_row)
 
 
 def quote(

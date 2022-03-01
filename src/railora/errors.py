@@ -77,3 +77,18 @@ def require_actor(actor: str | None) -> str:
     if actor is None or not actor.strip():
         raise ValidationError("an actor is required for every change (--actor)", code="actor_required")
     return actor.strip()
+
+
+def require_transition(
+    label: str, current: str, target: str, transitions: dict[str, tuple[str, ...]]
+) -> None:
+    """Refuse a state transition the entity's state machine does not allow.
+
+    One guard for every state machine in the product, so the error code and
+    message shape cannot drift between modules.
+    """
+    if target not in transitions.get(current, ()):
+        raise StateError(
+            f"{label} cannot go from {current} to {target}",
+            code="illegal_transition",
+        )
