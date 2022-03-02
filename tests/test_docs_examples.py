@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import os
 import re
 import shlex
 import tempfile
@@ -31,6 +32,9 @@ class DocsExamplesTests(unittest.TestCase):
         self.assertGreaterEqual(len(commands), 8)
         with tempfile.TemporaryDirectory() as tmp:
             db = str(Path(tmp) / "network.db")
+            previous = os.getcwd()
+            os.chdir(tmp)
+            self.addCleanup(os.chdir, previous)
             for argv in commands:
                 argv = [db if arg == "network.db" else arg for arg in argv]
                 out, err = io.StringIO(), io.StringIO()

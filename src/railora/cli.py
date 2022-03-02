@@ -14,7 +14,8 @@ from collections.abc import Callable, Sequence
 from typing import TextIO
 
 from railora import (__version__, crew, freight, incidents, network,
-                     possessions, stock, tickets, timetable)
+                     interchange, possessions, reports, stock, tickets,
+                     timetable)
 from railora.values import parse_clock, parse_money_cents
 from railora.errors import RailoraError
 from railora.store import Store
@@ -215,6 +216,32 @@ def build_parser() -> argparse.ArgumentParser:
     ilist.add_argument("--status", default=None)
     ilist.add_argument("--service", default=None)
 
+    report_cmd = _group(commands, "report", "operational reports")
+    rdaily = report_cmd.add_parser("daily", help="daily operations summary")
+    rdaily.add_argument("date")
+    rboard = report_cmd.add_parser("board", help="departure board for a station")
+    rboard.add_argument("station")
+    rboard.add_argument("date")
+    rboard.add_argument("--after", default=None, help="only departures at/after HH:MM")
+    rboard.add_argument("--limit", type=int, default=50)
+    rrevenue = report_cmd.add_parser("revenue", help="ticket revenue by fare product")
+    rrevenue.add_argument("--date", default=None)
+    report_cmd.add_parser("overview", help="network overview")
+    rload = report_cmd.add_parser("load", help="seats sold against formation capacity")
+    rload.add_argument("service")
+    rload.add_argument("date")
+
+    export_cmd = commands.add_parser("export", help="export network as JSON or CSV")
+    export_cmd.add_argument("path")
+    export_cmd.add_argument("--csv", action="store_true", help="stations as CSV")
+    import_cmd = commands.add_parser("import", help="import a network JSON export")
+    import_cmd.add_argument("path")
+    backup_cmd = commands.add_parser("backup", help="back up the database to a new file")
+    backup_cmd.add_argument("path")
+    restore_cmd = commands.add_parser("restore", help="restore a backup over the database")
+    restore_cmd.add_argument("path")
+    restore_cmd.add_argument("--force", action="store_true")
+
     audit = _group(commands, "audit", "audit trail")
     alist = audit.add_parser("list", help="recent audit entries")
     alist.add_argument("--entity", default=None)
@@ -358,6 +385,16 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "list": lambda a, s: _dicts(incidents.list_incidents(
             s, status=a.status, service_code=a.service)),
     },
+    "report": {
+        "daily": lambda a, s: reports.daily_summary(s, a.date),
+        "board": lambda a, s: reports.departure_board(
+            s, a.station, a.date,
+            after_min=parse_clock(a.after, field="after") if a.after else 0,
+            limit=a.limit),
+        "revenue": lambda a, s: reports.revenue_by_fare(s, service_date=a.date),
+        "overview": lambda a, s: reports.network_overview(s),
+        "load": lambda a, s: reports.service_load(s, a.service, a.date),
+    },
     "audit": {
         "list": lambda a, s: s.audit_entries(entity=a.entity, limit=a.limit),
     },
@@ -370,6 +407,15 @@ def _dispatch(args: argparse.Namespace) -> Handler:
         }
     if args.command == "route":
         return lambda a, s: network.find_route(s, a.origin, a.destination).to_dict()
+    if args.command == "export":
+        return lambda a, s: interchange.write_export(s, a.path, csv_stations=a.csv)
+    if args.command == "import":
+        return lambda a, s: interchange.import_network(
+            s, a.actor, interchange.read_import(a.path))
+    if args.command == "backup":
+        return lambda a, s: interchange.backup(s, a.path)
+    if args.command == "restore":
+        return lambda a, s: interchange.restore(a.path, a.db, force=a.force)
     leaf = getattr(args, f"{args.command}_command")
     return _COMMANDS[args.command][leaf]
 
@@ -401,8 +447,13 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: Text
     stderr = err if err is not None else sys.stderr
     args = build_parser().parse_args(argv)
     try:
-        with Store(args.db) as store:
-            result = _dispatch(args)(args, store)
+        if args.command == "restore":
+            # Restore replaces the database file itself, so it must not open
+            # (and thereby create) the target first.
+            result = _dispatch(args)(args, None)  # type: ignore[arg-type]
+        else:
+            with Store(args.db) as store:
+                result = _dispatch(args)(args, store)
     except RailoraError as exc:
         if args.json:
             print(json.dumps(exc.to_dict(), sort_keys=True), file=stderr)
@@ -410,6 +461,8 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: Text
             print(f"error[{exc.code}]: {exc.message}", file=stderr)
         return exc.exit_status
     render(result, as_json=args.json, out=stdout)
+    if isinstance(result, dict) and result.get("partial"):
+        return 1
     return 0
 
 

@@ -156,3 +156,24 @@ railora --db network.db --actor sam incident report IC1 2022-12-24 --category si
 railora --db network.db incident propagation 1
 railora --db network.db incident list --status open
 ```
+
+## Reports, export and backup
+
+```bash
+railora --db network.db report daily 2022-12-24
+railora --db network.db report board ALP 2022-12-24
+railora --db network.db report overview
+railora --db network.db export network.json
+railora --db network.db export stations.csv --csv
+railora --db network.db backup network-backup.db
+```
+
+Import applies a network export row by row: good rows commit, bad rows are
+reported by number, and a partial import exits with code 1 rather than
+claiming success. Restore validates the backup's integrity before replacing
+the database, and refuses to overwrite without `--force`.
+
+```bash
+railora --db copy.db --actor sam import network.json
+railora --db restored.db restore network-backup.db
+```
