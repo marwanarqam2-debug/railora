@@ -6,6 +6,18 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2023-12-23
+
+### Added
+
+- Engineering possessions with proposed/approved/active/completed states,
+  approval by a second person, and refusal when published services or
+  other possessions clash with the window.
+- Incident recording by category and severity with slack-aware delay
+  propagation estimates along the service.
+- `possession` and `incident` CLI commands.
+
+
 ## [0.4.0] - 2023-12-23
 
 ### Added

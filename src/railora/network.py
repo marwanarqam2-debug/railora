@@ -146,11 +146,10 @@ def get_station(store: Store, code: str) -> Station:
 
 
 def list_stations(store: Store, *, zone: int | None = None) -> list[Station]:
-    rows = store.fetchall(
+    return store.query(
         "SELECT * FROM stations WHERE (? IS NULL OR zone = ?) ORDER BY code",
-        (zone, zone),
+        (zone, zone), _station_from_row,
     )
-    return [_station_from_row(row) for row in rows]
 
 
 def add_section(

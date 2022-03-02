@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import network, timetable
-from railora.errors import ConflictError, NotFoundError, StateError
+from railora.errors import ConflictError, NotFoundError, StateError, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import require_choice, require_code, require_int_range
 
@@ -117,22 +117,17 @@ def get_unit(store: Store, code: str) -> StockUnit:
 
 def list_units(store: Store, *, status: str | None = None) -> list[StockUnit]:
     wanted = require_choice(status, UNIT_STATUSES, field="status") if status else None
-    rows = store.fetchall(
+    return store.query(
         "SELECT * FROM stock_units WHERE (? IS NULL OR status = ?) ORDER BY code",
-        (wanted, wanted),
+        (wanted, wanted), _unit_from_row,
     )
-    return [_unit_from_row(row) for row in rows]
 
 
 def set_unit_status(store: Store, actor: str | None, code: str, status: str) -> StockUnit:
     wanted = require_choice(status, UNIT_STATUSES, field="status")
     with store.mutation(actor) as who:
         unit = get_unit(store, code)
-        if wanted not in _TRANSITIONS[unit.status]:
-            raise StateError(
-                f"unit {unit.code} cannot go from {unit.status} to {wanted}",
-                code="illegal_transition",
-            )
+        require_transition(f"unit {unit.code}", unit.status, wanted, _TRANSITIONS)
         store.execute("UPDATE stock_units SET status = ? WHERE id = ?", (wanted, unit.id))
         store.audit(who, f"stock.{wanted}", "stock_unit", unit.code, f"{unit.status}->{wanted}")
     return get_unit(store, code)

@@ -11,10 +11,11 @@ from __future__ import annotations
 
 import os
 import sqlite3
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import TypeVar
 
 from railora.errors import StorageError, ValidationError, require_actor
 
@@ -214,7 +215,50 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX consignments_service_idx ON consignments(service_id, status)",
         ),
     ),
+    (
+        5,
+        (
+            """
+            CREATE TABLE possessions (
+                id INTEGER PRIMARY KEY,
+                section_id INTEGER NOT NULL REFERENCES sections(id),
+                possession_date TEXT NOT NULL,
+                start_min INTEGER NOT NULL CHECK (start_min BETWEEN 0 AND 2879),
+                end_min INTEGER NOT NULL CHECK (end_min BETWEEN 0 AND 2879),
+                reason TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'proposed'
+                    CHECK (status IN ('proposed', 'approved', 'active', 'completed', 'cancelled')),
+                created_by TEXT NOT NULL,
+                approved_by TEXT,
+                created_at TEXT NOT NULL,
+                CHECK (end_min > start_min)
+            )
+            """,
+            """
+            CREATE TABLE incidents (
+                id INTEGER PRIMARY KEY,
+                service_id INTEGER NOT NULL REFERENCES services(id),
+                category TEXT NOT NULL
+                    CHECK (category IN ('signal', 'track', 'stock', 'crew', 'weather', 'other')),
+                severity TEXT NOT NULL CHECK (severity IN ('minor', 'major', 'critical')),
+                delay_min INTEGER NOT NULL DEFAULT 0 CHECK (delay_min BETWEEN 0 AND 10000),
+                at_station TEXT REFERENCES stations(code),
+                description TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open'
+                    CHECK (status IN ('open', 'investigating', 'resolved')),
+                reported_by TEXT NOT NULL,
+                reported_at TEXT NOT NULL,
+                resolved_by TEXT,
+                resolved_at TEXT
+            )
+            """,
+            "CREATE INDEX possessions_section_idx ON possessions(section_id, possession_date)",
+            "CREATE INDEX incidents_service_idx ON incidents(service_id, status)",
+        ),
+    ),
 )
+
+_T = TypeVar('_T')
 
 _ORDERABLE = frozenset({"code", "name", "id", "at", "service_date", "starts_min"})
 
@@ -354,6 +398,12 @@ class Store:
 
     def fetchall(self, sql: str, params: Sequence[object] = ()) -> list[sqlite3.Row]:
         return self.execute(sql, params).fetchall()
+
+    def query(
+        self, sql: str, params: Sequence[object], factory: Callable[[sqlite3.Row], _T]
+    ) -> list[_T]:
+        """Fetch rows and map each through ``factory`` in one expression."""
+        return [factory(row) for row in self.fetchall(sql, params)]
 
     def audit(self, actor: str, action: str, entity: str, entity_id: str, detail: str = "") -> None:
         """Record a mutation. Must be called inside the mutation's transaction

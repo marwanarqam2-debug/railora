@@ -13,7 +13,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from railora import network, stock, timetable
-from railora.errors import ConflictError, NotFoundError, StateError
+from railora.errors import ConflictError, NotFoundError, StateError, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import format_money, require_choice, require_int_range, require_text
 
@@ -150,12 +150,7 @@ def transition_consignment(
     wanted = require_choice(target, CONSIGNMENT_STATUSES, field="status")
     with store.mutation(actor) as who:
         consignment = get_consignment(store, reference)
-        if wanted not in _TRANSITIONS[consignment.status]:
-            raise StateError(
-                f"consignment {consignment.reference} cannot go from "
-                f"{consignment.status} to {wanted}",
-                code="illegal_transition",
-            )
+        require_transition(f"consignment {consignment.reference}", consignment.status, wanted, _TRANSITIONS)
         store.execute(
             "UPDATE consignments SET status = ? WHERE id = ?", (wanted, consignment.id)
         )

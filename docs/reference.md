@@ -74,6 +74,18 @@ running time implied by section speed limits.
 - `freight load|depart|deliver|cancel REFERENCE`
 - `freight list SERVICE DATE [--status STATUS]`
 
+## possession
+
+- `possession propose FROM TO DATE --start HH:MM --end HH:MM --reason TEXT`
+- `possession approve|activate|complete|cancel|show|conflicts ID`
+- `possession list [--date DATE] [--status STATUS]`
+
+## incident
+
+- `incident report SERVICE DATE --category CATEGORY --severity SEVERITY --delay-min N --description TEXT [--at-station CODE]`
+- `incident investigate|resolve|show|propagation ID`
+- `incident list [--status STATUS] [--service CODE]`
+
 ## audit
 
 - `audit list [--entity NAME] [--limit N]` — newest first.
