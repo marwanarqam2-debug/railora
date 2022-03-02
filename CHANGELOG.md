@@ -6,6 +6,20 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2023-12-23
+
+### Added
+
+- Operational reports computed with grouped SQL: daily summary, departure
+  board with explicit truncation, revenue by fare, network overview and
+  per-service seat load.
+- JSON network export/import with per-row savepoints, typed row errors,
+  unknown-field refusal and partial-import exit status; CSV station export
+  with spreadsheet formula escaping.
+- Owner-only database backup and integrity-validated restore.
+- `report`, `export`, `import`, `backup` and `restore` CLI commands.
+
+
 ## [0.5.0] - 2023-12-23
 
 ### Added
