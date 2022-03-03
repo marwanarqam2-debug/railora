@@ -429,6 +429,10 @@ class Store:
             )
         return [dict(row) for row in rows]
 
+    def backup_to(self, destination: sqlite3.Connection) -> None:
+        """Online-backup this database into an open destination connection."""
+        self._conn.backup(destination)
+
     def integrity_check(self) -> str:
         row = self.fetchone("PRAGMA integrity_check")
         return str(row[0]) if row else "unknown"

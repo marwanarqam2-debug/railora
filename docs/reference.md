@@ -86,6 +86,21 @@ running time implied by section speed limits.
 - `incident investigate|resolve|show|propagation ID`
 - `incident list [--status STATUS] [--service CODE]`
 
+## report
+
+- `report daily DATE`
+- `report board STATION DATE [--after HH:MM] [--limit N]`
+- `report revenue [--date DATE]`
+- `report overview`
+- `report load SERVICE DATE`
+
+## export / import / backup / restore
+
+- `export PATH [--csv]`
+- `import PATH` — partial imports exit 1 with per-row errors.
+- `backup PATH` — refuses to overwrite an existing file.
+- `restore PATH [--force]`
+
 ## audit
 
 - `audit list [--entity NAME] [--limit N]` — newest first.
