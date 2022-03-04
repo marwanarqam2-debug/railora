@@ -14,7 +14,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date
 
-from railora import network, timetable
+from railora import network, records, timetable
 from railora.errors import ConflictError, NotFoundError, StateError, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import require_choice, require_code, require_int_range
@@ -44,26 +44,11 @@ class StockUnit:
     status: str
 
     def to_dict(self) -> dict[str, object]:
-        return {
-            "id": self.id,
-            "code": self.code,
-            "kind": self.kind,
-            "power": self.power,
-            "seats": self.seats,
-            "capacity_kg": self.capacity_kg,
-            "max_speed_kmh": self.max_speed_kmh,
-            "home_station": self.home_station,
-            "status": self.status,
-        }
+        return records.to_dict(self)
 
 
 def _unit_from_row(row: sqlite3.Row) -> StockUnit:
-    return StockUnit(
-        id=row["id"], code=row["code"], kind=row["kind"], power=row["power"],
-        seats=row["seats"], capacity_kg=row["capacity_kg"],
-        max_speed_kmh=row["max_speed_kmh"],
-        home_station=row["home_station"], status=row["status"],
-    )
+    return records.from_row(StockUnit, row)
 
 
 def add_unit(

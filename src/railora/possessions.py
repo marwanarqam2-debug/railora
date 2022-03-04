@@ -12,7 +12,7 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 
-from railora import network, timetable
+from railora import network, records, timetable
 from railora.errors import ConflictError, NotFoundError, ValidationError, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import format_clock, parse_date, require_choice, require_int_range, require_text
@@ -42,18 +42,16 @@ class Possession:
     approved_by: str | None
 
     def to_dict(self) -> dict[str, object]:
-        return {
-            "id": self.id,
-            "section_id": self.section_id,
-            "section": f"{self.from_code}-{self.to_code}",
-            "date": self.possession_date,
-            "start": format_clock(self.start_min),
-            "end": format_clock(self.end_min),
-            "reason": self.reason,
-            "status": self.status,
-            "created_by": self.created_by,
-            "approved_by": self.approved_by,
-        }
+        return records.to_dict(
+            self,
+            rename={"possession_date": "date"},
+            drop=("from_code", "to_code", "start_min", "end_min"),
+            extra={
+                "section": f"{self.from_code}-{self.to_code}",
+                "start": format_clock(self.start_min),
+                "end": format_clock(self.end_min),
+            },
+        )
 
 
 def _from_row(store: Store, row: sqlite3.Row) -> Possession:

@@ -12,7 +12,7 @@ import secrets
 import sqlite3
 from dataclasses import dataclass
 
-from railora import network, stock, timetable
+from railora import network, records, stock, timetable
 from railora.errors import ConflictError, NotFoundError, StateError, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import format_money, require_choice, require_int_range, require_text
@@ -43,19 +43,18 @@ class Consignment:
     status: str
 
     def to_dict(self) -> dict[str, object]:
-        return {
-            "reference": self.reference,
-            "service": self.service_code,
-            "date": self.service_date,
-            "origin": self.origin_code,
-            "destination": self.destination_code,
-            "commodity": self.commodity,
-            "weight_kg": self.weight_kg,
-            "rate_per_kg": format_money(self.rate_cents_per_kg),
-            "price": format_money(self.price_cents),
-            "price_cents": self.price_cents,
-            "status": self.status,
-        }
+        return records.to_dict(
+            self,
+            rename={
+                "service_code": "service", "service_date": "date",
+                "origin_code": "origin", "destination_code": "destination",
+            },
+            drop=("id", "rate_cents_per_kg"),
+            extra={
+                "rate_per_kg": format_money(self.rate_cents_per_kg),
+                "price": format_money(self.price_cents),
+            },
+        )
 
 
 def _from_row(store: Store, row: sqlite3.Row) -> Consignment:
