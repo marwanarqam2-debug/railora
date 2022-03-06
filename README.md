@@ -37,11 +37,11 @@ See [docs/guide.md](docs/guide.md) for the full walkthrough and
 ## Development
 
 ```bash
-python -m pip install -e ".[dev]"
-python -m pytest
+pip install -e ".[dev]"
+pytest
 ruff check . && ruff format --check .
 mypy
-python tools/duplication.py --check
+uv run python tools/duplication.py --check
 ```
 
 ## Licence
