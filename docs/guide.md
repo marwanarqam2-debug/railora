@@ -177,3 +177,14 @@ the database, and refuses to overwrite without `--force`.
 railora --db copy.db --actor sam import network.json
 railora --db restored.db restore network-backup.db
 ```
+
+## Health, metrics and logging
+
+```bash
+railora --db network.db health
+railora --db network.db report metrics
+railora --db network.db --log-level info station list
+```
+
+Health verifies database integrity; metrics are Prometheus text gauges;
+`--log-level info` writes one structured JSON line per command to stderr.

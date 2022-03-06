@@ -14,7 +14,8 @@ from collections.abc import Callable, Sequence
 from typing import TextIO
 
 from railora import (__version__, crew, freight, incidents, network,
-                     interchange, possessions, reports, stock, tickets,
+                     interchange, observability, possessions, reports,
+                     stock, tickets,
                      timetable)
 from railora.values import parse_clock, parse_money_cents
 from railora.errors import RailoraError
@@ -40,9 +41,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--db", default="railora.db", help="database file (default railora.db)")
     parser.add_argument("--actor", default=None, help="who is making changes (audited)")
     parser.add_argument("--json", action="store_true", help="machine-readable JSON output")
+    parser.add_argument(
+        "--log-level", default="warning",
+        choices=("debug", "info", "warning", "error"),
+        help="structured JSON logging level (stderr)",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     commands.add_parser("init", help="create or migrate the database")
+    commands.add_parser("health", help="database integrity and headline counts")
 
     station = _group(commands, "station", "stations")
     add = station.add_parser("add", help="add a station")
@@ -227,6 +234,7 @@ def build_parser() -> argparse.ArgumentParser:
     rrevenue = report_cmd.add_parser("revenue", help="ticket revenue by fare product")
     rrevenue.add_argument("--date", default=None)
     report_cmd.add_parser("overview", help="network overview")
+    report_cmd.add_parser("metrics", help="prometheus text metrics")
     rload = report_cmd.add_parser("load", help="seats sold against formation capacity")
     rload.add_argument("service")
     rload.add_argument("date")
@@ -393,6 +401,7 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
             limit=a.limit),
         "revenue": lambda a, s: reports.revenue_by_fare(s, service_date=a.date),
         "overview": lambda a, s: reports.network_overview(s),
+        "metrics": lambda a, s: observability.metrics_text(s),
         "load": lambda a, s: reports.service_load(s, a.service, a.date),
     },
     "audit": {
@@ -401,6 +410,8 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
 }
 
 def _dispatch(args: argparse.Namespace) -> Handler:
+    if args.command == "health":
+        return lambda a, s: observability.health(s)
     if args.command == "init":
         return lambda a, s: {
             "database": str(s.path), "schema_version": s.schema_version, "status": "ready",
@@ -446,24 +457,28 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: Text
     stdout = out if out is not None else sys.stdout
     stderr = err if err is not None else sys.stderr
     args = build_parser().parse_args(argv)
-    try:
-        if args.command == "restore":
-            # Restore replaces the database file itself, so it must not open
-            # (and thereby create) the target first.
-            result = _dispatch(args)(args, None)  # type: ignore[arg-type]
-        else:
-            with Store(args.db) as store:
-                result = _dispatch(args)(args, store)
-    except RailoraError as exc:
-        if args.json:
-            print(json.dumps(exc.to_dict(), sort_keys=True), file=stderr)
-        else:
-            print(f"error[{exc.code}]: {exc.message}", file=stderr)
-        return exc.exit_status
-    render(result, as_json=args.json, out=stdout)
-    if isinstance(result, dict) and result.get("partial"):
-        return 1
-    return 0
+    logger = observability.configure_logging(args.log_level)
+    with observability.log_command(logger, args.command) as outcome:
+        try:
+            if args.command == "restore":
+                # Restore replaces the database file itself, so it must not
+                # open (and thereby create) the target first.
+                result = _dispatch(args)(args, None)  # type: ignore[arg-type]
+            else:
+                with Store(args.db) as store:
+                    result = _dispatch(args)(args, store)
+        except RailoraError as exc:
+            outcome["exit_status"] = exc.exit_status
+            outcome["error_code"] = exc.code
+            if args.json:
+                print(json.dumps(exc.to_dict(), sort_keys=True), file=stderr)
+            else:
+                print(f"error[{exc.code}]: {exc.message}", file=stderr)
+            return exc.exit_status
+        render(result, as_json=args.json, out=stdout)
+        exit_status = 1 if isinstance(result, dict) and result.get("partial") else 0
+        outcome["exit_status"] = exit_status
+        return exit_status
 
 
 if __name__ == "__main__":  # pragma: no cover

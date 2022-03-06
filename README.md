@@ -47,3 +47,51 @@ uv run python tools/duplication.py --check
 ## Licence
 
 MIT. Copyright (c) 2022 Marwan Othman.
+
+## What it models
+
+- **Network** — stations with platforms and fare zones; track sections with
+  length, track count, speed limit and electrification; shortest-route
+  finding with minimum running times.
+- **Timetable** — draft/published/completed/cancelled services with ordered
+  stops; publishing refuses platform clashes, single-track conflicts,
+  same-direction headway breaches and legs that break the speed limit.
+- **Stock and crew** — unit state machine, formations that refuse
+  unavailable, double-booked or non-electrified workings; crew route
+  qualifications, twelve-hour rest and duty limits; derived readiness.
+- **Commercial** — zone-based fares, ticket sales gated on remaining seats,
+  a refund ladder with segregation of duties on large refunds, and freight
+  consignments capped by wagon capacity.
+- **Operations** — engineering possessions approved by a second person and
+  checked against published services; incidents with slack-aware delay
+  propagation; daily reports, departure boards and revenue summaries.
+- **Data** — JSON export/import with per-row error reporting, CSV export
+  with formula escaping, owner-only backup and integrity-checked restore,
+  and an audit trail written in the same transaction as every change.
+
+## Observability
+
+`railora health` verifies database integrity and reports headline counts.
+`railora report metrics` emits Prometheus text gauges. `--log-level info`
+adds one structured JSON log line per command on stderr (command, exit
+status, duration, error code) for automation to collect. No telemetry
+leaves the machine.
+
+## Running in Docker
+
+```bash
+docker build -t railora .
+docker run --rm -v railora-data:/data railora init
+docker run --rm -v railora-data:/data railora station list
+```
+
+The image installs from the committed `uv.lock`, runs as a non-root user,
+and health-checks the database file.
+
+## Design rules
+
+Money is integer USD cents, parsed exactly. Clock times are minutes since
+midnight with explicit day offsets for overnight trains. Invalid input
+fails loudly with typed errors and stable codes — nothing is silently
+clamped, defaulted or skipped. See [docs/architecture.md](docs/architecture.md)
+and [docs/security.md](docs/security.md).

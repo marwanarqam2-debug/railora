@@ -7,12 +7,17 @@ Global options come before the command:
 | `--db PATH` | Database file (default `railora.db`) |
 | `--actor NAME` | Who is making changes; required for every mutation, recorded in the audit trail |
 | `--json` | Machine-readable JSON output |
+| `--log-level LEVEL` | Structured JSON logging: debug, info, warning, error |
 | `--version` | Print the version and exit |
 
 ## init
 
 `railora init` — create the database if needed, apply pending migrations,
 report the schema version.
+
+## health
+
+`railora health` — database integrity, schema version and headline counts.
 
 ## station
 
@@ -93,6 +98,7 @@ running time implied by section speed limits.
 - `report revenue [--date DATE]`
 - `report overview`
 - `report load SERVICE DATE`
+- `report metrics` — Prometheus text gauges.
 
 ## export / import / backup / restore
 
