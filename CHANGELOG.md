@@ -6,6 +6,21 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2023-12-23
+
+### Added
+
+- Structured JSON logging per command (`--log-level`), a `health` command
+  verifying database integrity, and Prometheus text metrics.
+- Committed `uv.lock`; development and Docker installs are locked.
+- Dockerfile (non-root, locked deps, healthcheck) and `.env.example`.
+
+### Changed
+
+- Generic record mapping replaces hand-written row factories and
+  `to_dict` bodies across the domain modules.
+
+
 ## [0.6.0] - 2023-12-23
 
 ### Added
