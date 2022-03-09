@@ -13,7 +13,7 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 
-from railora import network, stock, timetable
+from railora import network, records, stock, timetable
 from railora.errors import ConflictError, NotFoundError, StateError
 from railora.store import Store, utc_now_iso
 from railora.values import require_choice, require_code, require_text
@@ -38,14 +38,7 @@ class CrewMember:
     qualifications: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, object]:
-        return {
-            "id": self.id,
-            "code": self.code,
-            "name": self.name,
-            "role": self.role,
-            "home_station": self.home_station,
-            "qualifications": list(self.qualifications),
-        }
+        return records.to_dict(self)
 
 
 def _member_from_row(store: Store, row: sqlite3.Row) -> CrewMember:
@@ -53,9 +46,8 @@ def _member_from_row(store: Store, row: sqlite3.Row) -> CrewMember:
         "SELECT station_code FROM crew_qualifications WHERE crew_id = ? ORDER BY station_code",
         (row["id"],),
     )
-    return CrewMember(
-        id=row["id"], code=row["code"], name=row["name"], role=row["role"],
-        home_station=row["home_station"],
+    return records.from_row(
+        CrewMember, row,
         qualifications=tuple(q["station_code"] for q in quals),
     )
 

@@ -19,7 +19,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
-from railora import network, stock, timetable
+from railora import network, records, stock, timetable
 from railora.errors import ConflictError, NotFoundError, StateError, ValidationError
 from railora.store import Store, utc_now_iso
 from railora.values import format_money, percent_of, require_choice, require_code, require_int_range, require_text
@@ -52,15 +52,14 @@ class FareProduct:
         return standard
 
     def to_dict(self) -> dict[str, object]:
-        return {
-            "id": self.id,
-            "code": self.code,
-            "name": self.name,
-            "base": format_money(self.base_cents),
-            "per_zone": format_money(self.per_zone_cents),
-            "first_class_percent": self.first_class_percent,
-            "refundable": self.refundable,
-        }
+        return records.to_dict(
+            self,
+            drop=("base_cents", "per_zone_cents"),
+            extra={
+                "base": format_money(self.base_cents),
+                "per_zone": format_money(self.per_zone_cents),
+            },
+        )
 
 
 @dataclass(frozen=True)
@@ -79,28 +78,26 @@ class Ticket:
     refund_cents: int | None
 
     def to_dict(self) -> dict[str, object]:
-        return {
-            "reference": self.reference,
-            "service": self.service_code,
-            "date": self.service_date,
-            "fare": self.fare_code,
-            "origin": self.origin_code,
-            "destination": self.destination_code,
-            "class": self.travel_class,
-            "price": format_money(self.price_cents),
-            "price_cents": self.price_cents,
-            "status": self.status,
-            "sold_by": self.sold_by,
-            "refund": format_money(self.refund_cents) if self.refund_cents is not None else None,
-        }
+        return records.to_dict(
+            self,
+            rename={
+                "service_code": "service", "service_date": "date",
+                "fare_code": "fare", "origin_code": "origin",
+                "destination_code": "destination", "travel_class": "class",
+            },
+            drop=("id", "refund_cents"),
+            extra={
+                "price": format_money(self.price_cents),
+                "refund": (
+                    format_money(self.refund_cents)
+                    if self.refund_cents is not None else None
+                ),
+            },
+        )
 
 
 def _fare_from_row(row: sqlite3.Row) -> FareProduct:
-    return FareProduct(
-        id=row["id"], code=row["code"], name=row["name"], base_cents=row["base_cents"],
-        per_zone_cents=row["per_zone_cents"],
-        first_class_percent=row["first_class_percent"], refundable=bool(row["refundable"]),
-    )
+    return records.from_row(FareProduct, row)
 
 
 def add_fare(

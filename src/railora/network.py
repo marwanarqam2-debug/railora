@@ -14,6 +14,7 @@ import heapq
 import sqlite3
 from dataclasses import dataclass
 
+from railora import records
 from railora.errors import ConflictError, NotFoundError, ValidationError
 from railora.store import Store, utc_now_iso
 from railora.values import parse_date, require_code, require_int_range, require_text
@@ -29,14 +30,7 @@ class Station:
     opened_on: str | None
 
     def to_dict(self) -> dict[str, object]:
-        return {
-            "code": self.code,
-            "name": self.name,
-            "platforms": self.platforms,
-            "zone": self.zone,
-            "step_free": self.step_free,
-            "opened_on": self.opened_on,
-        }
+        return records.to_dict(self)
 
 
 @dataclass(frozen=True)
@@ -62,39 +56,19 @@ class Section:
         raise ValidationError(f"station {code} is not an end of section {self.id}")
 
     def to_dict(self) -> dict[str, object]:
-        return {
-            "id": self.id,
-            "from": self.from_code,
-            "to": self.to_code,
-            "length_m": self.length_m,
-            "tracks": self.tracks,
-            "max_speed_kmh": self.max_speed_kmh,
-            "electrified": self.electrified,
-            "min_running_minutes": round(self.min_running_minutes, 2),
-        }
+        return records.to_dict(
+            self,
+            rename={"from_code": "from", "to_code": "to"},
+            extra={"min_running_minutes": round(self.min_running_minutes, 2)},
+        )
 
 
 def _station_from_row(row: sqlite3.Row) -> Station:
-    return Station(
-        code=row["code"],
-        name=row["name"],
-        platforms=row["platforms"],
-        zone=row["zone"],
-        step_free=bool(row["step_free"]),
-        opened_on=row["opened_on"],
-    )
+    return records.from_row(Station, row)
 
 
 def _section_from_row(row: sqlite3.Row) -> Section:
-    return Section(
-        id=row["id"],
-        from_code=row["from_code"],
-        to_code=row["to_code"],
-        length_m=row["length_m"],
-        tracks=row["tracks"],
-        max_speed_kmh=row["max_speed_kmh"],
-        electrified=bool(row["electrified"]),
-    )
+    return records.from_row(Section, row)
 
 
 def add_station(

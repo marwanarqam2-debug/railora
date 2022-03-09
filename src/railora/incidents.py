@@ -13,7 +13,7 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 
-from railora import network, timetable
+from railora import network, records, timetable
 from railora.errors import NotFoundError, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import format_clock, require_choice, require_int_range, require_text
@@ -42,18 +42,9 @@ class Incident:
     reported_by: str
 
     def to_dict(self) -> dict[str, object]:
-        return {
-            "id": self.id,
-            "service": self.service_code,
-            "date": self.service_date,
-            "category": self.category,
-            "severity": self.severity,
-            "delay_min": self.delay_min,
-            "at_station": self.at_station,
-            "description": self.description,
-            "status": self.status,
-            "reported_by": self.reported_by,
-        }
+        return records.to_dict(
+            self, rename={"service_code": "service", "service_date": "date"}
+        )
 
 
 def _from_row(store: Store, row: sqlite3.Row) -> Incident:
