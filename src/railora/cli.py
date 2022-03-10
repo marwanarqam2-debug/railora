@@ -13,7 +13,8 @@ import sys
 from collections.abc import Callable, Sequence
 from typing import TextIO
 
-from railora import (__version__, crew, freight, incidents, network,
+from railora import (__version__, actors, crew, freight, incidents,
+                     network,
                      interchange, observability, possessions, reports,
                      stock, tickets,
                      timetable)
@@ -250,6 +251,14 @@ def build_parser() -> argparse.ArgumentParser:
     restore_cmd.add_argument("path")
     restore_cmd.add_argument("--force", action="store_true")
 
+    actor_cmd = _group(commands, "actor", "actor registry and strict mode")
+    aregister = actor_cmd.add_parser("register", help="register an actor")
+    aregister.add_argument("name")
+    aregister.add_argument("--role", default="operator")
+    actor_cmd.add_parser("list", help="list registered actors")
+    astrict = actor_cmd.add_parser("strict", help="enable or disable strict actors")
+    astrict.add_argument("state", choices=("on", "off"))
+
     audit = _group(commands, "audit", "audit trail")
     alist = audit.add_parser("list", help="recent audit entries")
     alist.add_argument("--entity", default=None)
@@ -403,6 +412,12 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "overview": lambda a, s: reports.network_overview(s),
         "metrics": lambda a, s: observability.metrics_text(s),
         "load": lambda a, s: reports.service_load(s, a.service, a.date),
+    },
+    "actor": {
+        "register": lambda a, s: actors.register_actor(
+            s, a.actor, a.name, role=a.role).to_dict(),
+        "list": lambda a, s: _dicts(actors.list_actors(s)),
+        "strict": lambda a, s: actors.set_strict_actors(s, a.actor, a.state == "on"),
     },
     "audit": {
         "list": lambda a, s: s.audit_entries(entity=a.entity, limit=a.limit),

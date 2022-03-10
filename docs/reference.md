@@ -107,6 +107,14 @@ running time implied by section speed limits.
 - `backup PATH` — refuses to overwrite an existing file.
 - `restore PATH [--force]`
 
+## actor
+
+- `actor register NAME [--role admin|operator|viewer]` — the first actor
+  registers themselves as admin; afterwards an admin manages the registry.
+- `actor list`
+- `actor strict on|off` — strict mode requires registered non-viewer actors
+  for every mutation.
+
 ## audit
 
 - `audit list [--entity NAME] [--limit N]` — newest first.
