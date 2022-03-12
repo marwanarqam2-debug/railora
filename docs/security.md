@@ -8,10 +8,13 @@ so nobody mistakes attribution for authentication.
   breach and no network surface at runtime.
 - **Actors are attribution, not authentication.** `--actor` names who made a
   change for the audit trail. Railora cannot verify that name; anyone with
-  write access to the database file can claim any actor. Where a workflow
-  needs two people (for example approving an engineering possession), the
-  approver must differ from the creator, which catches honest mistakes and
-  casual self-approval, not a determined insider with file access.
+  write access to the database file can claim any actor. Registering actors
+  with roles and enabling strict mode (`actor strict on`) refuses
+  unregistered and viewer actors, and registry changes then need an admin;
+  that hardens attribution against accidents and casual misuse. Where a
+  workflow needs two people (approving a possession, a large refund), the
+  second person must differ from the first. None of this stops a determined
+  insider with file access.
 - **No secrets are stored.** Railora holds no passwords, tokens or keys, and
   reads none from the environment. If you wrap it in automation, keep
   credentials in your automation, not in the database.

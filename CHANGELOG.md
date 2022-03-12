@@ -6,6 +6,15 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2023-12-23
+
+### Added
+
+- Actor registry with admin/operator/viewer roles and opt-in strict mode
+  enforced at the mutation choke point; first actor bootstraps as admin.
+- `actor` CLI commands.
+
+
 ## [0.7.0] - 2023-12-23
 
 ### Added

@@ -188,3 +188,15 @@ railora --db network.db --log-level info station list
 
 Health verifies database integrity; metrics are Prometheus text gauges;
 `--log-level info` writes one structured JSON line per command to stderr.
+
+## Actors and strict mode
+
+Register actors with roles and turn on strict mode to refuse unregistered
+or viewer actors. The first actor registers themselves as admin.
+
+```bash
+railora --db network.db --actor sam actor register sam --role admin
+railora --db network.db --actor sam actor register pat --role operator
+railora --db network.db --actor sam actor strict on
+railora --db network.db actor list
+```

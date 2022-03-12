@@ -256,6 +256,25 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX incidents_service_idx ON incidents(service_id, status)",
         ),
     ),
+    (
+        6,
+        (
+            """
+            CREATE TABLE actors (
+                name TEXT PRIMARY KEY,
+                role TEXT NOT NULL CHECK (role IN ('admin', 'operator', 'viewer')),
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            )
+            """,
+        ),
+    ),
 )
 
 _T = TypeVar('_T')
@@ -361,13 +380,34 @@ class Store:
         finally:
             self._depth = 0
 
+    def setting(self, key: str) -> str | None:
+        row = self.fetchone("SELECT value FROM settings WHERE key = ?", (key,))
+        return str(row["value"]) if row is not None else None
+
     @contextmanager
     def mutation(self, actor: str | None) -> Iterator[str]:
         """A write transaction with a validated actor: the one choke point
         every domain mutation goes through, so attribution and atomicity
-        cannot be forgotten independently."""
+        cannot be forgotten independently.
+
+        With strict actors enabled, the actor must be registered and not a
+        viewer. This is attribution hardening, not authentication: anyone
+        with file access can still claim a name (see SECURITY.md).
+        """
         who = require_actor(actor)
         with self.transaction():
+            if self.setting("strict_actors") == "1":
+                row = self.fetchone("SELECT role FROM actors WHERE name = ?", (who,))
+                if row is None:
+                    raise ValidationError(
+                        f"actor {who!r} is not registered (strict actors is on)",
+                        code="actor_not_registered",
+                    )
+                if row["role"] == "viewer":
+                    raise ValidationError(
+                        f"actor {who!r} is a viewer and cannot make changes",
+                        code="actor_read_only",
+                    )
             yield who
 
     @contextmanager
