@@ -7,7 +7,7 @@ import unittest
 from railora import network, timetable
 from railora.errors import ConflictError, StateError, ValidationError
 from railora.values import parse_clock
-from railora_fixtures import RailoraTestCase
+from railora_fixtures import RailoraTestCase, build_network, build_service
 
 DAY = "2026-12-24"
 
@@ -129,3 +129,31 @@ class TimetableTests(RailoraTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RepeatTests(RailoraTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        build_network(self.store)
+        build_service(self.store, "IC1", dep="09:00", publish=True)
+
+    def test_copy_service_as_draft(self) -> None:
+        copied = timetable.copy_service(
+            self.store, "sam", "IC1", DAY, "IC1", "2026-12-25"
+        )
+        self.assertEqual(copied.status, "draft")
+        self.assertEqual(len(copied.stops), 3)
+        self.assertEqual(copied.origin, "ALP")
+
+    def test_repeat_weekdays_skips_existing_as_partial(self) -> None:
+        # 2022-12-24 is a Thursday; repeat Thu/Fri over two weeks.
+        result = timetable.repeat_service(
+            self.store, "sam", "IC1", DAY,
+            start_date="2026-12-24", end_date="2027-01-01", weekdays=(3, 4),
+        )
+        self.assertEqual(
+            result["created"],
+            ["2026-12-25", "2026-12-31", "2027-01-01"],
+        )
+        self.assertEqual(result["skipped_existing"], ["2026-12-24"])
+        self.assertTrue(result["partial"])

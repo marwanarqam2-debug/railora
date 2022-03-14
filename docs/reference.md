@@ -42,6 +42,8 @@ running time implied by section speed limits.
 - `service list [--date DATE] [--status STATUS]`
 - `service show CODE DATE`
 - `service publish|complete|cancel CODE DATE`
+- `service copy CODE DATE NEW_CODE NEW_DATE`
+- `service repeat CODE DATE --from DATE --to DATE [--weekdays 0,1,2,3,4]`
 - `service conflicts CODE DATE` — platform and section conflicts with
   published services that day.
 

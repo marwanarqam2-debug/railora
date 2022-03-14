@@ -200,3 +200,14 @@ railora --db network.db --actor sam actor register pat --role operator
 railora --db network.db --actor sam actor strict on
 railora --db network.db actor list
 ```
+
+## Repeating services
+
+Copy a service to another date, or repeat it across a range on chosen
+weekdays (0 is Monday). Existing dates are skipped and reported, with a
+partial exit status.
+
+```bash
+railora --db network.db --actor sam service copy IC1 2022-12-24 IC1 2022-12-25
+railora --db network.db service list --date 2022-12-25
+```

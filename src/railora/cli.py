@@ -104,6 +104,20 @@ def build_parser() -> argparse.ArgumentParser:
         sub = service.add_parser(name, help=f"{name} a service")
         sub.add_argument("code")
         sub.add_argument("date")
+    scopy = service.add_parser("copy", help="copy a service to another date as a draft")
+    scopy.add_argument("code")
+    scopy.add_argument("date")
+    scopy.add_argument("new_code")
+    scopy.add_argument("new_date")
+    srepeat = service.add_parser("repeat", help="copy a service across a date range")
+    srepeat.add_argument("code")
+    srepeat.add_argument("date")
+    srepeat.add_argument("--from", dest="start_date", required=True)
+    srepeat.add_argument("--to", dest="end_date", required=True)
+    srepeat.add_argument(
+        "--weekdays", default="0,1,2,3,4,5,6",
+        help="comma-separated weekdays, 0=Monday (default every day)",
+    )
 
     stock_cmd = _group(commands, "stock", "rolling stock")
     uadd = stock_cmd.add_parser("add", help="add a stock unit")
@@ -312,6 +326,11 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
             s, a.actor, a.code, a.date, "cancelled").to_dict(),
         "conflicts": lambda a, s: timetable.find_conflicts(
             s, timetable.get_service(s, a.code, a.date)),
+        "copy": lambda a, s: timetable.copy_service(
+            s, a.actor, a.code, a.date, a.new_code, a.new_date).to_dict(),
+        "repeat": lambda a, s: timetable.repeat_service(
+            s, a.actor, a.code, a.date, start_date=a.start_date, end_date=a.end_date,
+            weekdays=tuple(int(day) for day in a.weekdays.split(",") if day.strip())),
     },
     "stock": {
         "add": lambda a, s: stock.add_unit(
