@@ -6,6 +6,19 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2023-12-23
+
+### Added
+
+- Service copy and weekday repeat across a date range, with existing
+  dates skipped and reported as a partial result.
+
+### Changed
+
+- Service listing loads stops in one batched query instead of one query
+  per service.
+
+
 ## [0.8.0] - 2023-12-23
 
 ### Added

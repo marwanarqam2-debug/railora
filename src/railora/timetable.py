@@ -19,7 +19,9 @@ overnight trains, which keeps ordering arithmetic trivial and unambiguous.
 
 from __future__ import annotations
 
+import json
 import sqlite3
+from datetime import timedelta
 from dataclasses import dataclass
 
 from railora import network
@@ -110,10 +112,37 @@ def _service_from_row(row: sqlite3.Row, stops: tuple[Stop, ...] = ()) -> Service
     )
 
 
-def _stops_for(store: Store, service_id: int) -> tuple[Stop, ...]:
-    rows = store.fetchall(
-        "SELECT * FROM stops WHERE service_id = ? ORDER BY seq", (service_id,)
+def _stop_from_row(row: sqlite3.Row) -> Stop:
+    return Stop(
+        seq=row["seq"], station_code=row["station_code"],
+        arrival_min=row["arrival_min"], departure_min=row["departure_min"],
+        platform=row["platform"],
     )
+
+
+def _stops_for_many(
+    store: Store, service_ids: list[int]
+) -> dict[int, tuple[Stop, ...]]:
+    """Stops for many services in one query, grouped by service.
+
+    Listing services used to query stops once per service; the IN-list is
+    bound as one JSON parameter so the query count stays constant.
+    """
+    if not service_ids:
+        return {}
+    rows = store.fetchall(
+        "SELECT * FROM stops WHERE service_id IN "
+        "(SELECT value FROM json_each(?)) ORDER BY service_id, seq",
+        (json.dumps(service_ids),),
+    )
+    grouped: dict[int, list[Stop]] = {service_id: [] for service_id in service_ids}
+    for row in rows:
+        grouped[row["service_id"]].append(_stop_from_row(row))
+    return {service_id: tuple(stops) for service_id, stops in grouped.items()}
+
+
+def _stops_for(store: Store, service_id: int) -> tuple[Stop, ...]:
+    return _stops_for_many(store, [service_id])[service_id]
     return tuple(
         Stop(
             seq=row["seq"],
@@ -149,7 +178,8 @@ def list_services(
         "AND (? IS NULL OR status = ?) ORDER BY service_date, code",
         (day, day, wanted_status, wanted_status),
     )
-    return [_service_from_row(row, _stops_for(store, row["id"])) for row in rows]
+    stops = _stops_for_many(store, [row["id"] for row in rows])
+    return [_service_from_row(row, stops[row["id"]]) for row in rows]
 
 
 def create_service(
@@ -408,3 +438,74 @@ def require_served_leg(
             code="wrong_direction",
         )
     return start, end
+
+
+def copy_service(
+    store: Store,
+    actor: str | None,
+    code: str,
+    service_date: str,
+    new_code: str,
+    new_date: str,
+) -> Service:
+    """Copy a service and its stops as a new draft on another date."""
+    with store.mutation(actor):
+        source = get_service(store, code, service_date)
+        created = create_service(store, actor, new_code, new_date, kind=source.kind)
+        for stop in source.stops:
+            add_stop(
+                store, actor, created.code, created.service_date, stop.station_code,
+                arrival_min=stop.arrival_min, departure_min=stop.departure_min,
+                platform=stop.platform,
+            )
+    return get_service(store, new_code, new_date)
+
+
+def repeat_service(
+    store: Store,
+    actor: str | None,
+    code: str,
+    service_date: str,
+    *,
+    start_date: str,
+    end_date: str,
+    weekdays: tuple[int, ...] = (0, 1, 2, 3, 4, 5, 6),
+) -> dict[str, object]:
+    """Copy a service onto every matching weekday in a date range.
+
+    Dates where the service already exists are reported as skipped and the
+    result is marked partial, rather than failing the whole range or
+    silently pretending every date was created.
+    """
+    start = parse_date(start_date, field="start date")
+    end = parse_date(end_date, field="end date")
+    if end < start:
+        raise ValidationError("end date must not be before start date")
+    if (end - start).days > 366:
+        raise ValidationError("repeat range must be at most 366 days")
+    if not weekdays or any(day < 0 or day > 6 for day in weekdays):
+        raise ValidationError("weekdays must be numbers 0 (Monday) to 6 (Sunday)")
+    created: list[str] = []
+    skipped: list[str] = []
+    with store.mutation(actor):
+        source = get_service(store, code, service_date)
+        current = start
+        while current <= end:
+            if current.weekday() in weekdays:
+                day = current.isoformat()
+                try:
+                    with store.savepoint("repeat_one"):
+                        copy_service(
+                            store, actor, source.code, source.service_date,
+                            source.code, day,
+                        )
+                    created.append(day)
+                except ConflictError:
+                    skipped.append(day)
+            current += timedelta(days=1)
+    return {
+        "service": code,
+        "created": created,
+        "skipped_existing": skipped,
+        "partial": bool(skipped),
+    }
