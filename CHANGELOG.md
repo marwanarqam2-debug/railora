@@ -6,6 +6,19 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2023-12-23
+
+### Added
+
+- Release workflow: tag/version check, locked build, container smoke test.
+- Operations runbook.
+
+### Changed
+
+- Schema migrations split out of the store module and argument-parser
+  declaration split out of the CLI module, each at a real seam.
+
+
 ## [0.9.0] - 2023-12-23
 
 ### Added
