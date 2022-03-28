@@ -6,6 +6,15 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2023-12-23
+
+### Added
+
+- Guard tests pinning documented flags to the parser, import hygiene,
+  module size caps and single-sourced version; seeded fuzz tests over
+  value parsers and CLI arguments asserting no tracebacks.
+
+
 ## [0.10.0] - 2023-12-23
 
 ### Added
