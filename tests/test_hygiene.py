@@ -8,8 +8,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FORBIDDEN_NAMES = {
-    "STATE.md", "TODO.md", "PLAN.md", "NOTES.md", "SCRATCH.md", "JOURNAL.md",
-    ".env", ".coverage",
+    "STATE.md",
+    "TODO.md",
+    "PLAN.md",
+    "NOTES.md",
+    "SCRATCH.md",
+    "JOURNAL.md",
+    ".env",
+    ".coverage",
 }
 FORBIDDEN_SUFFIXES = (".db", ".sqlite", ".sqlite3", ".log", ".pyc", ".pem", ".key")
 FORBIDDEN_PARTS = {"__pycache__", ".venv", "htmlcov", "dist", "build", "node_modules"}
@@ -45,9 +51,20 @@ class HygieneTests(unittest.TestCase):
     def test_gitignore_covers_the_required_patterns(self) -> None:
         ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
         for pattern in (
-            ".env", "*.log", "__pycache__/", ".pytest_cache/", ".ruff_cache/",
-            ".mypy_cache/", ".coverage", "htmlcov/", "dist/", "build/",
-            "*.egg-info/", ".venv/", "node_modules/", ".DS_Store",
+            ".env",
+            "*.log",
+            "__pycache__/",
+            ".pytest_cache/",
+            ".ruff_cache/",
+            ".mypy_cache/",
+            ".coverage",
+            "htmlcov/",
+            "dist/",
+            "build/",
+            "*.egg-info/",
+            ".venv/",
+            "node_modules/",
+            ".DS_Store",
         ):
             self.assertIn(pattern, ignore)
 

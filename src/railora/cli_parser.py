@@ -30,7 +30,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--actor", default=None, help="who is making changes (audited)")
     parser.add_argument("--json", action="store_true", help="machine-readable JSON output")
     parser.add_argument(
-        "--log-level", default="warning",
+        "--log-level",
+        default="warning",
         choices=("debug", "info", "warning", "error"),
         help="structured JSON logging level (stderr)",
     )
@@ -78,8 +79,7 @@ def build_parser() -> argparse.ArgumentParser:
     sstop.add_argument("station")
     sstop.add_argument("--arr", default=None, help="arrival HH:MM")
     sstop.add_argument("--dep", default=None, help="departure HH:MM")
-    sstop.add_argument("--day-offset", type=int, default=0,
-                       help="1 for times after midnight")
+    sstop.add_argument("--day-offset", type=int, default=0, help="1 for times after midnight")
     sstop.add_argument("--platform", type=int, default=1)
     slist = service.add_parser("list", help="list services")
     slist.add_argument("--date", default=None)
@@ -102,7 +102,8 @@ def build_parser() -> argparse.ArgumentParser:
     srepeat.add_argument("--from", dest="start_date", required=True)
     srepeat.add_argument("--to", dest="end_date", required=True)
     srepeat.add_argument(
-        "--weekdays", default="0,1,2,3,4,5,6",
+        "--weekdays",
+        default="0,1,2,3,4,5,6",
         help="comma-separated weekdays, 0=Monday (default every day)",
     )
 

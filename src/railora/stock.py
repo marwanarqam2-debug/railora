@@ -85,8 +85,17 @@ def add_unit(
             "INSERT INTO stock_units(code, kind, power, seats, capacity_kg, max_speed_kmh, "
             "home_station, "
             "status, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'available', ?, ?)",
-            (unit_code, unit_kind, unit_power, seat_count, capacity, speed, home.code, who,
-             utc_now_iso()),
+            (
+                unit_code,
+                unit_kind,
+                unit_power,
+                seat_count,
+                capacity,
+                speed,
+                home.code,
+                who,
+                utc_now_iso(),
+            ),
         )
         store.audit(who, "stock.add", "stock_unit", unit_code, unit_kind)
     return get_unit(store, unit_code)
@@ -104,7 +113,8 @@ def list_units(store: Store, *, status: str | None = None) -> list[StockUnit]:
     wanted = require_choice(status, UNIT_STATUSES, field="status") if status else None
     return store.query(
         "SELECT * FROM stock_units WHERE (? IS NULL OR status = ?) ORDER BY code",
-        (wanted, wanted), _unit_from_row,
+        (wanted, wanted),
+        _unit_from_row,
     )
 
 
@@ -195,8 +205,11 @@ def assign_unit(
                 code="unit_already_assigned",
             ) from exc
         store.audit(
-            who, "formation.assign", "service",
-            f"{service.code}@{service.service_date}", unit.code,
+            who,
+            "formation.assign",
+            "service",
+            f"{service.code}@{service.service_date}",
+            unit.code,
         )
     return formation(store, timetable.get_service(store, service_code, service_date))
 
@@ -217,8 +230,11 @@ def unassign_unit(
                 code="unit_not_assigned",
             )
         store.audit(
-            who, "formation.unassign", "service",
-            f"{service.code}@{service.service_date}", unit.code,
+            who,
+            "formation.unassign",
+            "service",
+            f"{service.code}@{service.service_date}",
+            unit.code,
         )
     return formation(store, timetable.get_service(store, service_code, service_date))
 

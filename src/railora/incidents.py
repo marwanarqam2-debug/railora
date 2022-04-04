@@ -42,9 +42,7 @@ class Incident:
     reported_by: str
 
     def to_dict(self) -> dict[str, object]:
-        return records.to_dict(
-            self, rename={"service_code": "service", "service_date": "date"}
-        )
+        return records.to_dict(self, rename={"service_code": "service", "service_date": "date"})
 
 
 def _from_row(store: Store, row: sqlite3.Row) -> Incident:
@@ -53,9 +51,15 @@ def _from_row(store: Store, row: sqlite3.Row) -> Incident:
     )
     assert service is not None
     return Incident(
-        id=row["id"], service_code=service["code"], service_date=service["service_date"],
-        category=row["category"], severity=row["severity"], delay_min=row["delay_min"],
-        at_station=row["at_station"], description=row["description"], status=row["status"],
+        id=row["id"],
+        service_code=service["code"],
+        service_date=service["service_date"],
+        category=row["category"],
+        severity=row["severity"],
+        delay_min=row["delay_min"],
+        at_station=row["at_station"],
+        description=row["description"],
+        status=row["status"],
         reported_by=row["reported_by"],
     )
 
@@ -92,20 +96,29 @@ def report_incident(
             "INSERT INTO incidents(service_id, category, severity, delay_min, at_station, "
             "description, status, reported_by, reported_at) "
             "VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)",
-            (service.id, chosen_category, chosen_severity, delay, station_code, text, who,
-             utc_now_iso()),
+            (
+                service.id,
+                chosen_category,
+                chosen_severity,
+                delay,
+                station_code,
+                text,
+                who,
+                utc_now_iso(),
+            ),
         )
         incident_id = int(cursor.lastrowid or 0)
         store.audit(
-            who, "incident.report", "incident", str(incident_id),
+            who,
+            "incident.report",
+            "incident",
+            str(incident_id),
             f"{service.code}@{service.service_date} +{delay}m",
         )
     return get_incident(store, incident_id)
 
 
-def transition_incident(
-    store: Store, actor: str | None, incident_id: int, target: str
-) -> Incident:
+def transition_incident(store: Store, actor: str | None, incident_id: int, target: str) -> Incident:
     wanted = require_choice(target, INCIDENT_STATUSES, field="status")
     with store.mutation(actor) as who:
         incident = get_incident(store, incident_id)
@@ -117,11 +130,12 @@ def transition_incident(
                 (who, utc_now_iso(), incident.id),
             )
         else:
-            store.execute(
-                "UPDATE incidents SET status = ? WHERE id = ?", (wanted, incident.id)
-            )
+            store.execute("UPDATE incidents SET status = ? WHERE id = ?", (wanted, incident.id))
         store.audit(
-            who, f"incident.{wanted}", "incident", str(incident.id),
+            who,
+            f"incident.{wanted}",
+            "incident",
+            str(incident.id),
             f"{incident.status}->{wanted}",
         )
     return get_incident(store, incident_id)

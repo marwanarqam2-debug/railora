@@ -47,7 +47,8 @@ class ObservabilityTests(RailoraTestCase):
         out, err = io.StringIO(), io.StringIO()
         code = main(
             ["--db", str(self.tmp.name) + "/network.db", "--json", "health"],
-            out=out, err=err,
+            out=out,
+            err=err,
         )
         self.assertEqual(code, 0, err.getvalue())
         self.assertEqual(json.loads(out.getvalue())["status"], "ok")

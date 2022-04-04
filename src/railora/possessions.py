@@ -57,10 +57,17 @@ class Possession:
 def _from_row(store: Store, row: sqlite3.Row) -> Possession:
     section = network.get_section(store, row["section_id"])
     return Possession(
-        id=row["id"], section_id=row["section_id"], from_code=section.from_code,
-        to_code=section.to_code, possession_date=row["possession_date"],
-        start_min=row["start_min"], end_min=row["end_min"], reason=row["reason"],
-        status=row["status"], created_by=row["created_by"], approved_by=row["approved_by"],
+        id=row["id"],
+        section_id=row["section_id"],
+        from_code=section.from_code,
+        to_code=section.to_code,
+        possession_date=row["possession_date"],
+        start_min=row["start_min"],
+        end_min=row["end_min"],
+        reason=row["reason"],
+        status=row["status"],
+        created_by=row["created_by"],
+        approved_by=row["approved_by"],
     )
 
 
@@ -120,7 +127,10 @@ def possession_conflicts(store: Store, possession: Possession) -> list[dict[str,
         for traversal in timetable.traversals(store, service):
             if traversal.section_id != possession.section_id:
                 continue
-            if traversal.start_min < possession.end_min and possession.start_min < traversal.end_min:
+            if (
+                traversal.start_min < possession.end_min
+                and possession.start_min < traversal.end_min
+            ):
                 conflicts.append(
                     {
                         "kind": "service",
@@ -175,11 +185,12 @@ def transition_possession(
                 (who, possession.id),
             )
         else:
-            store.execute(
-                "UPDATE possessions SET status = ? WHERE id = ?", (wanted, possession.id)
-            )
+            store.execute("UPDATE possessions SET status = ? WHERE id = ?", (wanted, possession.id))
         store.audit(
-            who, f"possession.{wanted}", "possession", str(possession.id),
+            who,
+            f"possession.{wanted}",
+            "possession",
+            str(possession.id),
             f"{possession.status}->{wanted}",
         )
     return get_possession(store, possession_id)
@@ -190,7 +201,8 @@ def list_possessions(
 ) -> list[Possession]:
     day = (
         parse_date(possession_date, field="possession date").isoformat()
-        if possession_date else None
+        if possession_date
+        else None
     )
     wanted = require_choice(status, POSSESSION_STATUSES, field="status") if status else None
     rows = store.fetchall(

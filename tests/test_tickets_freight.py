@@ -16,11 +16,19 @@ class TicketFreightTests(RailoraTestCase):
         super().setUp()
         build_network(self.store)
         build_service(self.store, "IC1", dep="09:00", publish=True)
-        stock.add_unit(self.store, "sam", "DMU1", kind="dmu", power="diesel",
-                       home_station="ALP", seats=2)
+        stock.add_unit(
+            self.store, "sam", "DMU1", kind="dmu", power="diesel", home_station="ALP", seats=2
+        )
         stock.assign_unit(self.store, "sam", "IC1", DAY, "DMU1")
-        tickets.add_fare(self.store, "sam", "STD", "Standard",
-                         base_cents=500, per_zone_cents=300, first_class_percent=150)
+        tickets.add_fare(
+            self.store,
+            "sam",
+            "STD",
+            "Standard",
+            base_cents=500,
+            per_zone_cents=300,
+            first_class_percent=150,
+        )
 
     def test_zone_pricing_and_first_class(self) -> None:
         # ALP zone1 -> CRD zone2 = 2 zones: 500 + 2*300 = 1100; first = 1650.
@@ -36,14 +44,28 @@ class TicketFreightTests(RailoraTestCase):
         self.assertEqual(first.status, "sold")
         tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", "ALP", "BRK")
         self.assert_error_code(
-            "service_full", tickets.sell_ticket,
-            self.store, "sam", "IC1", DAY, "STD", "ALP", "CRD",
+            "service_full",
+            tickets.sell_ticket,
+            self.store,
+            "sam",
+            "IC1",
+            DAY,
+            "STD",
+            "ALP",
+            "CRD",
         )
 
     def test_wrong_direction_and_unserved_stop(self) -> None:
         self.assert_error_code(
-            "wrong_direction", tickets.sell_ticket,
-            self.store, "sam", "IC1", DAY, "STD", "CRD", "ALP",
+            "wrong_direction",
+            tickets.sell_ticket,
+            self.store,
+            "sam",
+            "IC1",
+            DAY,
+            "STD",
+            "CRD",
+            "ALP",
         )
 
     def test_refund_ladder(self) -> None:
@@ -62,13 +84,16 @@ class TicketFreightTests(RailoraTestCase):
             tickets.refund_ticket(self.store, "sam", ticket.reference)
 
     def test_large_refund_needs_second_person(self) -> None:
-        tickets.add_fare(self.store, "sam", "EXP", "Expensive",
-                         base_cents=20000, per_zone_cents=0)
+        tickets.add_fare(self.store, "sam", "EXP", "Expensive", base_cents=20000, per_zone_cents=0)
         ticket = tickets.sell_ticket(self.store, "sam", "IC1", DAY, "EXP", "ALP", "CRD")
         departure = datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc)
         self.assert_error_code(
-            "segregation_of_duties", tickets.refund_ticket,
-            self.store, "sam", ticket.reference, now=departure - timedelta(hours=72),
+            "segregation_of_duties",
+            tickets.refund_ticket,
+            self.store,
+            "sam",
+            ticket.reference,
+            now=departure - timedelta(hours=72),
         )
         refunded = tickets.refund_ticket(
             self.store, "pat", ticket.reference, now=departure - timedelta(hours=72)
@@ -77,29 +102,55 @@ class TicketFreightTests(RailoraTestCase):
 
     def build_freight(self) -> None:
         timetable.create_service(self.store, "sam", "FR1", DAY, kind="freight")
-        timetable.add_stop(self.store, "sam", "FR1", DAY, "ALP",
-                           departure_min=parse_clock("20:00"))
-        timetable.add_stop(self.store, "sam", "FR1", DAY, "BRK",
-                           arrival_min=parse_clock("20:20"),
-                           departure_min=parse_clock("20:30"))
-        timetable.add_stop(self.store, "sam", "FR1", DAY, "CRD",
-                           arrival_min=parse_clock("20:50"))
+        timetable.add_stop(self.store, "sam", "FR1", DAY, "ALP", departure_min=parse_clock("20:00"))
+        timetable.add_stop(
+            self.store,
+            "sam",
+            "FR1",
+            DAY,
+            "BRK",
+            arrival_min=parse_clock("20:20"),
+            departure_min=parse_clock("20:30"),
+        )
+        timetable.add_stop(self.store, "sam", "FR1", DAY, "CRD", arrival_min=parse_clock("20:50"))
         timetable.transition_service(self.store, "sam", "FR1", DAY, "published")
-        stock.add_unit(self.store, "sam", "WAG1", kind="wagon", power="none",
-                       home_station="ALP", capacity_kg=10000)
+        stock.add_unit(
+            self.store,
+            "sam",
+            "WAG1",
+            kind="wagon",
+            power="none",
+            home_station="ALP",
+            capacity_kg=10000,
+        )
         stock.assign_unit(self.store, "sam", "FR1", DAY, "WAG1")
 
     def test_freight_booking_capacity_and_lifecycle(self) -> None:
         self.build_freight()
         consignment = freight.book_consignment(
-            self.store, "sam", "FR1", DAY, "ALP", "CRD",
-            commodity="timber", weight_kg=6000, rate_cents_per_kg=12,
+            self.store,
+            "sam",
+            "FR1",
+            DAY,
+            "ALP",
+            "CRD",
+            commodity="timber",
+            weight_kg=6000,
+            rate_cents_per_kg=12,
         )
         self.assertEqual(consignment.price_cents, 72000)
         self.assert_error_code(
-            "freight_capacity_exceeded", freight.book_consignment,
-            self.store, "sam", "FR1", DAY, "ALP", "CRD",
-            commodity="steel", weight_kg=5000, rate_cents_per_kg=10,
+            "freight_capacity_exceeded",
+            freight.book_consignment,
+            self.store,
+            "sam",
+            "FR1",
+            DAY,
+            "ALP",
+            "CRD",
+            commodity="steel",
+            weight_kg=5000,
+            rate_cents_per_kg=10,
         )
         with self.assertRaises(StateError):
             freight.transition_consignment(self.store, "sam", consignment.reference, "delivered")
@@ -112,8 +163,15 @@ class TicketFreightTests(RailoraTestCase):
     def test_freight_on_passenger_service_refused(self) -> None:
         with self.assertRaises(ConflictError):
             freight.book_consignment(
-                self.store, "sam", "IC1", DAY, "ALP", "CRD",
-                commodity="timber", weight_kg=10, rate_cents_per_kg=1,
+                self.store,
+                "sam",
+                "IC1",
+                DAY,
+                "ALP",
+                "CRD",
+                commodity="timber",
+                weight_kg=10,
+                rate_cents_per_kg=1,
             )
 
 

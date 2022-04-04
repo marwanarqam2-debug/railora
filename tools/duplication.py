@@ -39,6 +39,7 @@ def measure() -> dict[str, float]:
     texts = [text for _, _, text in lines]
     counts = collections.Counter(texts)
     duplicate_lines = sum(count - 1 for count in counts.values() if count > 1)
+
     # Filtered measure: lines long enough to carry logic, excluding
     # language-mandated boilerplate and pure idiom lines (imports, __main__
     # guards, decorators, signatures, context-manager and raise openers)

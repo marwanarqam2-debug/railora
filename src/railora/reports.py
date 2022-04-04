@@ -20,14 +20,12 @@ def daily_summary(store: Store, service_date: str) -> dict[str, object]:
     day = parse_date(service_date, field="date").isoformat()
     services_by_status = _counts(
         store,
-        "SELECT status AS key, COUNT(*) AS n FROM services "
-        "WHERE service_date = ? GROUP BY status",
+        "SELECT status AS key, COUNT(*) AS n FROM services WHERE service_date = ? GROUP BY status",
         (day,),
     )
     services_by_kind = _counts(
         store,
-        "SELECT kind AS key, COUNT(*) AS n FROM services "
-        "WHERE service_date = ? GROUP BY kind",
+        "SELECT kind AS key, COUNT(*) AS n FROM services WHERE service_date = ? GROUP BY kind",
         (day,),
     )
     ticket_row = store.fetchone(

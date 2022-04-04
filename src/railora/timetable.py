@@ -25,7 +25,13 @@ from datetime import timedelta
 from dataclasses import dataclass
 
 from railora import network
-from railora.errors import ConflictError, NotFoundError, StateError, require_transition, ValidationError
+from railora.errors import (
+    ConflictError,
+    NotFoundError,
+    StateError,
+    require_transition,
+    ValidationError,
+)
 from railora.store import Store, utc_now_iso
 from railora.values import format_clock, parse_date, require_choice, require_code, require_int_range
 
@@ -114,15 +120,15 @@ def _service_from_row(row: sqlite3.Row, stops: tuple[Stop, ...] = ()) -> Service
 
 def _stop_from_row(row: sqlite3.Row) -> Stop:
     return Stop(
-        seq=row["seq"], station_code=row["station_code"],
-        arrival_min=row["arrival_min"], departure_min=row["departure_min"],
+        seq=row["seq"],
+        station_code=row["station_code"],
+        arrival_min=row["arrival_min"],
+        departure_min=row["departure_min"],
         platform=row["platform"],
     )
 
 
-def _stops_for_many(
-    store: Store, service_ids: list[int]
-) -> dict[int, tuple[Stop, ...]]:
+def _stops_for_many(store: Store, service_ids: list[int]) -> dict[int, tuple[Stop, ...]]:
     """Stops for many services in one query, grouped by service.
 
     Listing services used to query stops once per service; the IN-list is
@@ -170,9 +176,7 @@ def list_services(
     store: Store, *, service_date: str | None = None, status: str | None = None
 ) -> list[Service]:
     day = parse_date(service_date, field="service date").isoformat() if service_date else None
-    wanted_status = (
-        require_choice(status, SERVICE_STATUSES, field="status") if status else None
-    )
+    wanted_status = require_choice(status, SERVICE_STATUSES, field="status") if status else None
     rows = store.fetchall(
         "SELECT * FROM services WHERE (? IS NULL OR service_date = ?) "
         "AND (? IS NULL OR status = ?) ORDER BY service_date, code",
@@ -192,9 +196,7 @@ def create_service(
         if store.fetchone(
             "SELECT id FROM services WHERE code = ? AND service_date = ?", (wanted, day)
         ):
-            raise ConflictError(
-                f"service {wanted} already exists on {day}", code="service_exists"
-            )
+            raise ConflictError(f"service {wanted} already exists on {day}", code="service_exists")
         cursor = store.execute(
             "INSERT INTO services(code, service_date, kind, status, created_by, created_at) "
             "VALUES (?, ?, ?, 'draft', ?, ?)",
@@ -230,8 +232,7 @@ def add_stop(
         service = get_service(store, code, service_date)
         if service.status != "draft":
             raise StateError(
-                f"stops can only change while {service.code} is a draft "
-                f"(it is {service.status})",
+                f"stops can only change while {service.code} is a draft (it is {service.status})",
                 code="service_not_draft",
             )
         station = network.get_station(store, station_code)
@@ -277,7 +278,10 @@ def add_stop(
             (service.id, seq, station.code, arrival_min, departure_min, platform_number),
         )
         store.audit(
-            who, "service.stop.add", "service", f"{service.code}@{service.service_date}",
+            who,
+            "service.stop.add",
+            "service",
+            f"{service.code}@{service.service_date}",
             f"{seq}:{station.code}",
         )
     return get_service(store, code, service_date)
@@ -314,7 +318,9 @@ def traversals(store: Store, service: Service) -> list[Traversal]:
     return result
 
 
-def _overlaps(first_start: int, first_end: int, second_start: int, second_end: int, buffer: int) -> bool:
+def _overlaps(
+    first_start: int, first_end: int, second_start: int, second_end: int, buffer: int
+) -> bool:
     return first_start < second_end + buffer and second_start < first_end + buffer
 
 
@@ -333,8 +339,10 @@ def find_conflicts(store: Store, service: Service) -> list[dict[str, object]]:
                     stop.station_code == other_stop.station_code
                     and stop.platform == other_stop.platform
                     and _overlaps(
-                        stop.start_min, stop.end_min,
-                        other_stop.start_min, other_stop.end_min,
+                        stop.start_min,
+                        stop.end_min,
+                        other_stop.start_min,
+                        other_stop.end_min,
                         PLATFORM_BUFFER_MIN,
                     )
                 ):
@@ -363,7 +371,10 @@ def find_conflicts(store: Store, service: Service) -> list[dict[str, object]]:
                     reason = "single-track section occupied in both directions at once"
                 elif same_direction:
                     clash = _overlaps(
-                        mine.start_min, mine.end_min, theirs.start_min, theirs.end_min,
+                        mine.start_min,
+                        mine.end_min,
+                        theirs.start_min,
+                        theirs.end_min,
                         HEADWAY_MIN,
                     )
                     reason = f"same-direction headway under {HEADWAY_MIN} minutes"
@@ -410,8 +421,11 @@ def transition_service(
                 )
         store.execute("UPDATE services SET status = ? WHERE id = ?", (wanted, service.id))
         store.audit(
-            who, f"service.{wanted}", "service",
-            f"{service.code}@{service.service_date}", f"{service.status}->{wanted}",
+            who,
+            f"service.{wanted}",
+            "service",
+            f"{service.code}@{service.service_date}",
+            f"{service.status}->{wanted}",
         )
     return get_service(store, code, service_date)
 
@@ -454,8 +468,13 @@ def copy_service(
         created = create_service(store, actor, new_code, new_date, kind=source.kind)
         for stop in source.stops:
             add_stop(
-                store, actor, created.code, created.service_date, stop.station_code,
-                arrival_min=stop.arrival_min, departure_min=stop.departure_min,
+                store,
+                actor,
+                created.code,
+                created.service_date,
+                stop.station_code,
+                arrival_min=stop.arrival_min,
+                departure_min=stop.departure_min,
                 platform=stop.platform,
             )
     return get_service(store, new_code, new_date)
@@ -496,8 +515,12 @@ def repeat_service(
                 try:
                     with store.savepoint("repeat_one"):
                         copy_service(
-                            store, actor, source.code, source.service_date,
-                            source.code, day,
+                            store,
+                            actor,
+                            source.code,
+                            source.service_date,
+                            source.code,
+                            day,
                         )
                     created.append(day)
                 except ConflictError:

@@ -93,7 +93,9 @@ class DateAndFieldTests(unittest.TestCase):
             require_int_range(0, field="platforms", minimum=1, maximum=40)
         with self.assertRaises(ValidationError):
             require_int_range(True, field="platforms", minimum=1, maximum=40)
-        self.assertEqual(require_choice(" Diesel ", ("diesel", "electric"), field="power"), "diesel")
+        self.assertEqual(
+            require_choice(" Diesel ", ("diesel", "electric"), field="power"), "diesel"
+        )
         with self.assertRaises(ValidationError):
             require_choice("steam", ("diesel", "electric"), field="power")
 

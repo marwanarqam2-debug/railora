@@ -47,7 +47,8 @@ def _member_from_row(store: Store, row: sqlite3.Row) -> CrewMember:
         (row["id"],),
     )
     return records.from_row(
-        CrewMember, row,
+        CrewMember,
+        row,
         qualifications=tuple(q["station_code"] for q in quals),
     )
 
@@ -183,8 +184,11 @@ def assign_crew(
                 code="crew_already_rostered",
             ) from exc
         store.audit(
-            who, "roster.assign", "service",
-            f"{service.code}@{service.service_date}", member.code,
+            who,
+            "roster.assign",
+            "service",
+            f"{service.code}@{service.service_date}",
+            member.code,
         )
     return roster_for(store, timetable.get_service(store, service_code, service_date))
 

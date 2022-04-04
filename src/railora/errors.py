@@ -75,7 +75,9 @@ def require_actor(actor: str | None) -> str:
     actor is unusable input, never a silent default.
     """
     if actor is None or not actor.strip():
-        raise ValidationError("an actor is required for every change (--actor)", code="actor_required")
+        raise ValidationError(
+            "an actor is required for every change (--actor)", code="actor_required"
+        )
     return actor.strip()
 
 

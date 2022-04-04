@@ -22,7 +22,14 @@ from datetime import date, datetime, timezone
 from railora import network, records, stock, timetable
 from railora.errors import ConflictError, NotFoundError, StateError, ValidationError
 from railora.store import Store, utc_now_iso
-from railora.values import format_money, percent_of, require_choice, require_code, require_int_range, require_text
+from railora.values import (
+    format_money,
+    percent_of,
+    require_choice,
+    require_code,
+    require_int_range,
+    require_text,
+)
 
 TRAVEL_CLASSES = ("standard", "first")
 # (minimum minutes before departure, percent refunded), checked in order.
@@ -81,16 +88,18 @@ class Ticket:
         return records.to_dict(
             self,
             rename={
-                "service_code": "service", "service_date": "date",
-                "fare_code": "fare", "origin_code": "origin",
-                "destination_code": "destination", "travel_class": "class",
+                "service_code": "service",
+                "service_date": "date",
+                "fare_code": "fare",
+                "origin_code": "origin",
+                "destination_code": "destination",
+                "travel_class": "class",
             },
             drop=("id", "refund_cents"),
             extra={
                 "price": format_money(self.price_cents),
                 "refund": (
-                    format_money(self.refund_cents)
-                    if self.refund_cents is not None else None
+                    format_money(self.refund_cents) if self.refund_cents is not None else None
                 ),
             },
         )
@@ -114,9 +123,7 @@ def add_fare(
     fare_code = require_code(code, field="fare code")
     fare_name = require_text(name, field="fare name")
     base = require_int_range(base_cents, field="base_cents", minimum=0, maximum=1000000)
-    per_zone = require_int_range(
-        per_zone_cents, field="per_zone_cents", minimum=0, maximum=1000000
-    )
+    per_zone = require_int_range(per_zone_cents, field="per_zone_cents", minimum=0, maximum=1000000)
     percent = require_int_range(
         first_class_percent, field="first_class_percent", minimum=100, maximum=400
     )
@@ -127,8 +134,16 @@ def add_fare(
             "INSERT INTO fare_products(code, name, base_cents, per_zone_cents, "
             "first_class_percent, refundable, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (fare_code, fare_name, base, per_zone, percent, int(bool(refundable)), who,
-             utc_now_iso()),
+            (
+                fare_code,
+                fare_name,
+                base,
+                per_zone,
+                percent,
+                int(bool(refundable)),
+                who,
+                utc_now_iso(),
+            ),
         )
         store.audit(who, "fare.add", "fare_product", fare_code, fare_name)
     return get_fare(store, fare_code)
@@ -169,16 +184,24 @@ def quote(
 
 
 def _ticket_from_row(store: Store, row: sqlite3.Row) -> Ticket:
-    service = store.fetchone("SELECT code, service_date FROM services WHERE id = ?",
-                             (row["service_id"],))
+    service = store.fetchone(
+        "SELECT code, service_date FROM services WHERE id = ?", (row["service_id"],)
+    )
     fare = store.fetchone("SELECT code FROM fare_products WHERE id = ?", (row["fare_id"],))
     assert service is not None and fare is not None
     return Ticket(
-        id=row["id"], reference=row["reference"], service_code=service["code"],
-        service_date=service["service_date"], fare_code=fare["code"],
-        origin_code=row["origin_code"], destination_code=row["destination_code"],
-        travel_class=row["travel_class"], price_cents=row["price_cents"],
-        status=row["status"], sold_by=row["sold_by"], refund_cents=row["refund_cents"],
+        id=row["id"],
+        reference=row["reference"],
+        service_code=service["code"],
+        service_date=service["service_date"],
+        fare_code=fare["code"],
+        origin_code=row["origin_code"],
+        destination_code=row["destination_code"],
+        travel_class=row["travel_class"],
+        price_cents=row["price_cents"],
+        status=row["status"],
+        sold_by=row["sold_by"],
+        refund_cents=row["refund_cents"],
     )
 
 
@@ -235,8 +258,17 @@ def sell_ticket(
             "INSERT INTO tickets(reference, service_id, fare_id, origin_code, "
             "destination_code, travel_class, price_cents, status, sold_by, sold_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, 'sold', ?, ?)",
-            (reference, service.id, fare.id, start.code, end.code, chosen, price, who,
-             utc_now_iso()),
+            (
+                reference,
+                service.id,
+                fare.id,
+                start.code,
+                end.code,
+                chosen,
+                price,
+                who,
+                utc_now_iso(),
+            ),
         )
         store.audit(who, "ticket.sell", "ticket", reference, format_money(price))
     return get_ticket(store, reference)
@@ -274,9 +306,12 @@ def refund_ticket(
                 departure = stop.departure_min if stop.departure_min is not None else stop.start_min
         assert departure is not None
         service_day = date.fromisoformat(service.service_date)
-        departure_dt = datetime(
-            service_day.year, service_day.month, service_day.day, tzinfo=timezone.utc
-        ).timestamp() + departure * 60
+        departure_dt = (
+            datetime(
+                service_day.year, service_day.month, service_day.day, tzinfo=timezone.utc
+            ).timestamp()
+            + departure * 60
+        )
         minutes_before = int((departure_dt - moment.timestamp()) // 60)
         percent = refund_percent(minutes_before)
         refund = percent_of(ticket.price_cents, percent)
@@ -301,8 +336,7 @@ def list_tickets(
 ) -> list[Ticket]:
     service = timetable.get_service(store, service_code, service_date)
     rows = store.fetchall(
-        "SELECT * FROM tickets WHERE service_id = ? AND (? IS NULL OR status = ?) "
-        "ORDER BY id",
+        "SELECT * FROM tickets WHERE service_id = ? AND (? IS NULL OR status = ?) ORDER BY id",
         (service.id, status, status),
     )
     return [_ticket_from_row(store, row) for row in rows]

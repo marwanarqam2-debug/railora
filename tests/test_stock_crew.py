@@ -16,24 +16,34 @@ class StockCrewTests(RailoraTestCase):
         build_service(self.store, "IC1", dep="09:00", publish=True)
 
     def add_dmu(self, code: str = "DMU1") -> stock.StockUnit:
-        return stock.add_unit(self.store, "sam", code, kind="dmu", power="diesel",
-                              home_station="ALP", seats=120, max_speed_kmh=120)
+        return stock.add_unit(
+            self.store,
+            "sam",
+            code,
+            kind="dmu",
+            power="diesel",
+            home_station="ALP",
+            seats=120,
+            max_speed_kmh=120,
+        )
 
     def test_unit_power_rules(self) -> None:
         with self.assertRaises(ConflictError):
-            stock.add_unit(self.store, "sam", "X1", kind="emu", power="diesel",
-                           home_station="ALP")
+            stock.add_unit(self.store, "sam", "X1", kind="emu", power="diesel", home_station="ALP")
         with self.assertRaises(ConflictError):
-            stock.add_unit(self.store, "sam", "X2", kind="coach", power="diesel",
-                           home_station="ALP")
+            stock.add_unit(
+                self.store, "sam", "X2", kind="coach", power="diesel", home_station="ALP"
+            )
         with self.assertRaises(ConflictError):
-            stock.add_unit(self.store, "sam", "X3", kind="locomotive", power="none",
-                           home_station="ALP")
+            stock.add_unit(
+                self.store, "sam", "X3", kind="locomotive", power="none", home_station="ALP"
+            )
 
     def test_assign_formation_and_seats(self) -> None:
         self.add_dmu()
-        stock.add_unit(self.store, "sam", "C1", kind="coach", power="none",
-                       home_station="ALP", seats=64)
+        stock.add_unit(
+            self.store, "sam", "C1", kind="coach", power="none", home_station="ALP", seats=64
+        )
         stock.assign_unit(self.store, "sam", "IC1", DAY, "DMU1")
         units = stock.assign_unit(self.store, "sam", "IC1", DAY, "C1")
         self.assertEqual([u.code for u in units], ["C1", "DMU1"])
@@ -45,11 +55,17 @@ class StockCrewTests(RailoraTestCase):
         self.assertEqual([u.code for u in units], ["DMU1"])
 
     def test_electric_unit_refused_on_non_electrified_section(self) -> None:
-        stock.add_unit(self.store, "sam", "EMU1", kind="emu", power="electric",
-                       home_station="ALP", seats=200)
+        stock.add_unit(
+            self.store, "sam", "EMU1", kind="emu", power="electric", home_station="ALP", seats=200
+        )
         self.assert_error_code(
             "section_not_electrified",
-            stock.assign_unit, self.store, "sam", "IC1", DAY, "EMU1",
+            stock.assign_unit,
+            self.store,
+            "sam",
+            "IC1",
+            DAY,
+            "EMU1",
         )
 
     def test_unavailable_and_double_booked_units(self) -> None:
@@ -58,10 +74,16 @@ class StockCrewTests(RailoraTestCase):
         build_service(self.store, "IC2", dep="09:10")
         self.assert_error_code(
             "unit_double_booked",
-            stock.assign_unit, self.store, "sam", "IC2", DAY, "DMU1",
+            stock.assign_unit,
+            self.store,
+            "sam",
+            "IC2",
+            DAY,
+            "DMU1",
         )
-        stock.add_unit(self.store, "sam", "DMU2", kind="dmu", power="diesel",
-                       home_station="ALP", seats=100)
+        stock.add_unit(
+            self.store, "sam", "DMU2", kind="dmu", power="diesel", home_station="ALP", seats=100
+        )
         stock.set_unit_status(self.store, "sam", "DMU2", "maintenance")
         with self.assertRaises(StateError):
             stock.assign_unit(self.store, "sam", "IC2", DAY, "DMU2")
@@ -69,8 +91,9 @@ class StockCrewTests(RailoraTestCase):
             stock.set_unit_status(self.store, "sam", "DMU2", "failed")
 
     def add_crew(self, code: str, role: str, qualify_all: bool = True) -> crew.CrewMember:
-        member = crew.add_member(self.store, "sam", code, f"Name {code}",
-                                 role=role, home_station="ALP")
+        member = crew.add_member(
+            self.store, "sam", code, f"Name {code}", role=role, home_station="ALP"
+        )
         if qualify_all:
             for station in ("ALP", "BRK", "CRD"):
                 member = crew.qualify(self.store, "sam", code, station)
@@ -81,7 +104,12 @@ class StockCrewTests(RailoraTestCase):
         crew.qualify(self.store, "sam", "DRV1", "ALP")
         self.assert_error_code(
             "crew_not_qualified",
-            crew.assign_crew, self.store, "sam", "IC1", DAY, "DRV1",
+            crew.assign_crew,
+            self.store,
+            "sam",
+            "IC1",
+            DAY,
+            "DRV1",
         )
 
     def test_rest_rule_across_days(self) -> None:
@@ -91,7 +119,12 @@ class StockCrewTests(RailoraTestCase):
         build_service(self.store, "IC9", dep="13:30")
         self.assert_error_code(
             "insufficient_rest",
-            crew.assign_crew, self.store, "sam", "IC9", DAY, "DRV1",
+            crew.assign_crew,
+            self.store,
+            "sam",
+            "IC9",
+            DAY,
+            "DRV1",
         )
         # Next morning is fine.
         build_service(self.store, "IC10", dep="09:00", day="2026-12-25")

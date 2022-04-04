@@ -37,8 +37,22 @@ class FuzzTests(unittest.TestCase):
 
     def test_cli_never_tracebacks_on_random_arguments(self) -> None:
         rng = random.Random(99)
-        words = ["station", "add", "ALP", "--platforms", "x", "service", "list",
-                 "--json", "route", "ZZZ", "ticket", "sell", "2026-13-40", ""]
+        words = [
+            "station",
+            "add",
+            "ALP",
+            "--platforms",
+            "x",
+            "service",
+            "list",
+            "--json",
+            "route",
+            "ZZZ",
+            "ticket",
+            "sell",
+            "2026-13-40",
+            "",
+        ]
         with tempfile.TemporaryDirectory() as tmp:
             db = str(Path(tmp) / "fuzz.db")
             for _ in range(200):

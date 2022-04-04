@@ -20,7 +20,7 @@ from typing import TypeVar
 from railora.errors import StorageError, ValidationError, require_actor
 from railora.migrations import MIGRATIONS
 
-_T = TypeVar('_T')
+_T = TypeVar("_T")
 
 _ORDERABLE = frozenset({"code", "name", "id", "at", "service_date", "starts_min"})
 
