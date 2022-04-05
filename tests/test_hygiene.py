@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
@@ -23,7 +24,11 @@ FORBIDDEN_PARTS = {"__pycache__", ".venv", "htmlcov", "dist", "build", "node_mod
 
 def tracked_files() -> list[str]:
     result = subprocess.run(
-        ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=False
+        [shutil.which("git") or "git", "ls-files"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     if result.returncode != 0:  # exported tree without .git: walk instead
         return [

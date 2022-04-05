@@ -30,7 +30,7 @@ class ActorTests(RailoraTestCase):
     def test_strict_mode_blocks_unregistered_and_viewers(self) -> None:
         actors.register_actor(self.store, "sam", "sam", role="admin")
         actors.register_actor(self.store, "sam", "vic", role="viewer")
-        actors.set_strict_actors(self.store, "sam", True)
+        actors.set_strict_actors(self.store, "sam", enabled=True)
         with self.assertRaises(ValidationError) as caught:
             network.add_station(self.store, "mallory", "ALP", "Alpine", platforms=2)
         self.assertEqual(caught.exception.code, "actor_not_registered")
@@ -39,12 +39,12 @@ class ActorTests(RailoraTestCase):
         self.assertEqual(caught.exception.code, "actor_read_only")
         station = network.add_station(self.store, "sam", "ALP", "Alpine", platforms=2)
         self.assertEqual(station.code, "ALP")
-        actors.set_strict_actors(self.store, "sam", False)
+        actors.set_strict_actors(self.store, "sam", enabled=False)
         network.add_station(self.store, "mallory", "BRK", "Brookfield", platforms=1)
 
     def test_strict_mode_needs_admin_first(self) -> None:
         with self.assertRaises(ValidationError):
-            actors.set_strict_actors(self.store, "sam", True)
+            actors.set_strict_actors(self.store, "sam", enabled=True)
 
 
 if __name__ == "__main__":

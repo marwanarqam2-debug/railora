@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 
 from railora import incidents, possessions
-from railora.errors import ConflictError, StateError
+from railora.errors import StateError
 from railora.values import parse_clock
 from railora_fixtures import DAY, RailoraTestCase, build_network, build_service
 

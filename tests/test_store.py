@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from railora.errors import StorageError, ValidationError
-from railora.store import MIGRATIONS, Store, order_by
+from railora.store import MIGRATIONS, Store
 
 
 class StoreTests(unittest.TestCase):
@@ -79,11 +79,18 @@ class StoreTests(unittest.TestCase):
         with self.assertRaises(StorageError):
             Store(self.db)
 
-    def test_order_by_allowlist(self) -> None:
-        self.assertEqual(order_by("code"), "ORDER BY code ASC")
-        self.assertEqual(order_by("id", descending=True), "ORDER BY id DESC")
-        with self.assertRaises(ValidationError):
-            order_by("code; DROP TABLE stations")
+    def test_audit_entries_are_newest_first_and_filterable(self) -> None:
+        with Store(self.db) as store:
+            with store.transaction():
+                store.audit("sam", "station.add", "station", "ALP")
+                store.audit("sam", "service.create", "service", "IC1")
+                store.audit("vic", "station.add", "station", "BRK")
+            actions = [entry["action"] for entry in store.audit_entries()]
+            self.assertEqual(actions, ["station.add", "service.create", "station.add"])
+            stations = store.audit_entries(entity="station", limit=1)
+            self.assertEqual([entry["entity_id"] for entry in stations], ["BRK"])
+            with self.assertRaises(ValidationError):
+                store.audit_entries(limit=0)
 
     def test_unopenable_path_is_a_storage_error(self) -> None:
         with self.assertRaises(StorageError):
