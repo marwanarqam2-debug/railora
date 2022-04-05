@@ -79,7 +79,7 @@ def list_actors(store: Store) -> list[Actor]:
     return store.query("SELECT name, role FROM actors ORDER BY name", (), _from_row)
 
 
-def set_strict_actors(store: Store, actor: str | None, enabled: bool) -> dict[str, object]:
+def set_strict_actors(store: Store, actor: str | None, *, enabled: bool) -> dict[str, object]:
     who = require_actor(actor)
     with store.transaction():
         if store.fetchone("SELECT name FROM actors LIMIT 1") is not None:

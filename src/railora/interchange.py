@@ -13,7 +13,6 @@ from __future__ import annotations
 import csv
 import io
 import json
-import os
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -199,7 +198,7 @@ def backup(store: Store, path: str | Path) -> dict[str, object]:
             store.backup_to(destination)
         finally:
             destination.close()
-        os.chmod(target, 0o600)
+        target.chmod(0o600)
     except (sqlite3.Error, OSError) as exc:
         raise StorageError(f"backup failed: {exc}") from exc
     return {
@@ -241,7 +240,7 @@ def restore(
                 destination.close()
         finally:
             source_conn.close()
-        os.chmod(target, 0o600)
+        target.chmod(0o600)
     except (sqlite3.Error, OSError) as exc:
         raise StorageError(f"restore failed: {exc}") from exc
     return {"path": str(target), "schema_version": int(version), "integrity": integrity}

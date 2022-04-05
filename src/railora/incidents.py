@@ -49,7 +49,7 @@ def _from_row(store: Store, row: sqlite3.Row) -> Incident:
     service = store.fetchone(
         "SELECT code, service_date FROM services WHERE id = ?", (row["service_id"],)
     )
-    assert service is not None
+    service = records.require_row(service, "service")
     return Incident(
         id=row["id"],
         service_code=service["code"],

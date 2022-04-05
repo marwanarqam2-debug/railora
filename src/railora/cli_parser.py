@@ -12,7 +12,11 @@ import argparse
 from railora import __version__
 
 
-def _group(commands: argparse._SubParsersAction, name: str, help_text: str):  # type: ignore[type-arg]
+def _group(
+    commands: argparse._SubParsersAction[argparse.ArgumentParser],
+    name: str,
+    help_text: str,
+) -> argparse._SubParsersAction[argparse.ArgumentParser]:
     """One command group whose leaf dest is ``<name>_command``."""
     return commands.add_parser(name, help=help_text).add_subparsers(
         dest=f"{name}_command", required=True

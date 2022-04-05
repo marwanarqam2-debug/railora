@@ -12,7 +12,7 @@ import secrets
 import sqlite3
 from dataclasses import dataclass
 
-from railora import network, records, stock, timetable
+from railora import records, stock, timetable
 from railora.errors import ConflictError, NotFoundError, StateError, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import format_money, require_choice, require_int_range, require_text
@@ -63,7 +63,7 @@ def _from_row(store: Store, row: sqlite3.Row) -> Consignment:
     service = store.fetchone(
         "SELECT code, service_date FROM services WHERE id = ?", (row["service_id"],)
     )
-    assert service is not None
+    service = records.require_row(service, "service")
     return Consignment(
         id=row["id"],
         reference=row["reference"],

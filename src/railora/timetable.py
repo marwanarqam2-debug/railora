@@ -21,16 +21,16 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import timedelta
 from dataclasses import dataclass
+from datetime import timedelta
 
-from railora import network
+from railora import network, records
 from railora.errors import (
     ConflictError,
     NotFoundError,
     StateError,
-    require_transition,
     ValidationError,
+    require_transition,
 )
 from railora.store import Store, utc_now_iso
 from railora.values import format_clock, parse_date, require_choice, require_code, require_int_range
@@ -149,16 +149,6 @@ def _stops_for_many(store: Store, service_ids: list[int]) -> dict[int, tuple[Sto
 
 def _stops_for(store: Store, service_id: int) -> tuple[Stop, ...]:
     return _stops_for_many(store, [service_id])[service_id]
-    return tuple(
-        Stop(
-            seq=row["seq"],
-            station_code=row["station_code"],
-            arrival_min=row["arrival_min"],
-            departure_min=row["departure_min"],
-            platform=row["platform"],
-        )
-        for row in rows
-    )
 
 
 def get_service(store: Store, code: str, service_date: str) -> Service:
@@ -205,7 +195,7 @@ def create_service(
         store.audit(who, "service.create", "service", f"{wanted}@{day}", service_kind)
         service_id = int(cursor.lastrowid or 0)
     row = store.fetchone("SELECT * FROM services WHERE id = ?", (service_id,))
-    assert row is not None
+    row = records.require_row(row, "service")
     return _service_from_row(row)
 
 
@@ -249,8 +239,10 @@ def add_stop(
                 raise ValidationError(
                     "the previous stop has no departure, so the service cannot continue"
                 )
+            # One of the two is set: add_stop refused a stop with neither.
             first_time = arrival_min if arrival_min is not None else departure_min
-            assert first_time is not None
+            if first_time is None:  # pragma: no cover - guarded above
+                raise ValidationError("a stop needs an arrival, a departure, or both")
             if first_time <= previous.departure_min:
                 raise ValidationError(
                     "stop times must increase along the service; "

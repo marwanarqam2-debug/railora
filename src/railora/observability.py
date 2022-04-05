@@ -51,15 +51,16 @@ def configure_logging(level: str = "warning") -> logging.Logger:
 
 
 @contextmanager
-def log_command(logger: logging.Logger, command: str) -> Iterator[dict[str, object]]:
+def log_command(logger: logging.Logger, command: str) -> Iterator[dict[str, int | str]]:
     """Log one structured line when a command finishes, success or failure."""
     started = time.monotonic()
-    outcome: dict[str, object] = {"exit_status": 0}
+    outcome: dict[str, int | str] = {"exit_status": 0}
     try:
         yield outcome
     finally:
         duration_ms = round((time.monotonic() - started) * 1000, 1)
-        exit_status = int(outcome.get("exit_status", 0))
+        raw_status = outcome.get("exit_status", 0)
+        exit_status = raw_status if isinstance(raw_status, int) else 0
         logger.log(
             logging.INFO if exit_status == 0 else logging.WARNING,
             "command finished",

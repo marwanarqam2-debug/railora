@@ -188,7 +188,8 @@ def _ticket_from_row(store: Store, row: sqlite3.Row) -> Ticket:
         "SELECT code, service_date FROM services WHERE id = ?", (row["service_id"],)
     )
     fare = store.fetchone("SELECT code FROM fare_products WHERE id = ?", (row["fare_id"],))
-    assert service is not None and fare is not None
+    service = records.require_row(service, "service")
+    fare = records.require_row(fare, "fare product")
     return Ticket(
         id=row["id"],
         reference=row["reference"],
@@ -304,7 +305,11 @@ def refund_ticket(
         for stop in service.stops:
             if stop.station_code == ticket.origin_code:
                 departure = stop.departure_min if stop.departure_min is not None else stop.start_min
-        assert departure is not None
+        if departure is None:  # origin stop vanished under a sold ticket
+            raise StateError(
+                f"service {service.code} no longer calls at {ticket.origin_code}",
+                code="stop_not_served",
+            )
         service_day = date.fromisoformat(service.service_date)
         departure_dt = (
             datetime(

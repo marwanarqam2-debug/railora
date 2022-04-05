@@ -14,13 +14,12 @@ from collections.abc import Callable, Sequence
 from typing import TextIO
 
 from railora import (
-    __version__,
     actors,
     crew,
     freight,
     incidents,
-    network,
     interchange,
+    network,
     observability,
     possessions,
     reports,
@@ -29,9 +28,9 @@ from railora import (
     timetable,
 )
 from railora.cli_parser import build_parser
-from railora.values import parse_clock, parse_money_cents
 from railora.errors import RailoraError
 from railora.store import Store
+from railora.values import parse_clock, parse_money_cents
 
 Handler = Callable[[argparse.Namespace, Store], object]
 
@@ -157,7 +156,7 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
             first_class_percent=a.first_percent,
             refundable=not a.non_refundable,
         ).to_dict(),
-        "list": lambda a, s: _dicts(tickets.list_fares(s)),
+        "list": lambda _a, s: _dicts(tickets.list_fares(s)),
         "quote": lambda a, s: tickets.quote(s, a.fare, a.origin, a.destination, a.travel_class),
     },
     "ticket": {
@@ -268,14 +267,14 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
             limit=a.limit,
         ),
         "revenue": lambda a, s: reports.revenue_by_fare(s, service_date=a.date),
-        "overview": lambda a, s: reports.network_overview(s),
-        "metrics": lambda a, s: observability.metrics_text(s),
+        "overview": lambda _a, s: reports.network_overview(s),
+        "metrics": lambda _a, s: observability.metrics_text(s),
         "load": lambda a, s: reports.service_load(s, a.service, a.date),
     },
     "actor": {
         "register": lambda a, s: actors.register_actor(s, a.actor, a.name, role=a.role).to_dict(),
-        "list": lambda a, s: _dicts(actors.list_actors(s)),
-        "strict": lambda a, s: actors.set_strict_actors(s, a.actor, a.state == "on"),
+        "list": lambda _a, s: _dicts(actors.list_actors(s)),
+        "strict": lambda a, s: actors.set_strict_actors(s, a.actor, enabled=a.state == "on"),
     },
     "audit": {
         "list": lambda a, s: s.audit_entries(entity=a.entity, limit=a.limit),
@@ -285,9 +284,9 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
 
 def _dispatch(args: argparse.Namespace) -> Handler:
     if args.command == "health":
-        return lambda a, s: observability.health(s)
+        return lambda _a, s: observability.health(s)
     if args.command == "init":
-        return lambda a, s: {
+        return lambda _a, s: {
             "database": str(s.path),
             "schema_version": s.schema_version,
             "status": "ready",
@@ -301,7 +300,7 @@ def _dispatch(args: argparse.Namespace) -> Handler:
     if args.command == "backup":
         return lambda a, s: interchange.backup(s, a.path)
     if args.command == "restore":
-        return lambda a, s: interchange.restore(a.path, a.db, force=a.force)
+        return lambda a, _s: interchange.restore(a.path, a.db, force=a.force)
     leaf = getattr(args, f"{args.command}_command")
     return _COMMANDS[args.command][leaf]
 
