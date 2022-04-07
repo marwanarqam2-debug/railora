@@ -208,7 +208,7 @@ def assign_unit(
             who,
             "formation.assign",
             "service",
-            f"{service.code}@{service.service_date}",
+            service.ref,
             unit.code,
         )
     return formation(store, timetable.get_service(store, service_code, service_date))
@@ -233,7 +233,7 @@ def unassign_unit(
             who,
             "formation.unassign",
             "service",
-            f"{service.code}@{service.service_date}",
+            service.ref,
             unit.code,
         )
     return formation(store, timetable.get_service(store, service_code, service_date))

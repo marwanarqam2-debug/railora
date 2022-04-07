@@ -85,6 +85,11 @@ class Service:
     stops: tuple[Stop, ...] = ()
 
     @property
+    def ref(self) -> str:
+        """Audit-trail identity of one dated service, e.g. ``IC1@2026-12-24``."""
+        return f"{self.code}@{self.service_date}"
+
+    @property
     def origin(self) -> str | None:
         return self.stops[0].station_code if self.stops else None
 
@@ -273,7 +278,7 @@ def add_stop(
             who,
             "service.stop.add",
             "service",
-            f"{service.code}@{service.service_date}",
+            service.ref,
             f"{seq}:{station.code}",
         )
     return get_service(store, code, service_date)
@@ -416,7 +421,7 @@ def transition_service(
             who,
             f"service.{wanted}",
             "service",
-            f"{service.code}@{service.service_date}",
+            service.ref,
             f"{service.status}->{wanted}",
         )
     return get_service(store, code, service_date)

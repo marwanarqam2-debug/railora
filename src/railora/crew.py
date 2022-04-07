@@ -187,7 +187,7 @@ def assign_crew(
             who,
             "roster.assign",
             "service",
-            f"{service.code}@{service.service_date}",
+            service.ref,
             member.code,
         )
     return roster_for(store, timetable.get_service(store, service_code, service_date))

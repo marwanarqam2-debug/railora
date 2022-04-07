@@ -45,30 +45,21 @@ class Incident:
         return records.to_dict(self, rename={"service_code": "service", "service_date": "date"})
 
 
-def _from_row(store: Store, row: sqlite3.Row) -> Incident:
-    service = store.fetchone(
-        "SELECT code, service_date FROM services WHERE id = ?", (row["service_id"],)
-    )
-    service = records.require_row(service, "service")
-    return Incident(
-        id=row["id"],
-        service_code=service["code"],
-        service_date=service["service_date"],
-        category=row["category"],
-        severity=row["severity"],
-        delay_min=row["delay_min"],
-        at_station=row["at_station"],
-        description=row["description"],
-        status=row["status"],
-        reported_by=row["reported_by"],
-    )
+_INCIDENT_SELECT = (
+    "SELECT i.*, s.code AS service_code, s.service_date AS service_date "
+    "FROM incidents i JOIN services s ON s.id = i.service_id "
+)
+
+
+def _from_row(row: sqlite3.Row) -> Incident:
+    return records.from_row(Incident, row)
 
 
 def get_incident(store: Store, incident_id: int) -> Incident:
-    row = store.fetchone("SELECT * FROM incidents WHERE id = ?", (incident_id,))
+    row = store.fetchone(_INCIDENT_SELECT + "WHERE i.id = ?", (incident_id,))
     if row is None:
         raise NotFoundError(f"incident {incident_id} does not exist", code="incident_not_found")
-    return _from_row(store, row)
+    return _from_row(row)
 
 
 def report_incident(
@@ -113,7 +104,7 @@ def report_incident(
             "incident.report",
             "incident",
             str(incident_id),
-            f"{service.code}@{service.service_date} +{delay}m",
+            f"{service.ref} +{delay}m",
         )
     return get_incident(store, incident_id)
 
@@ -146,12 +137,11 @@ def list_incidents(
 ) -> list[Incident]:
     wanted = require_choice(status, INCIDENT_STATUSES, field="status") if status else None
     rows = store.fetchall(
-        "SELECT i.* FROM incidents i JOIN services s ON s.id = i.service_id "
-        "WHERE (? IS NULL OR i.status = ?) AND (? IS NULL OR s.code = ?) "
+        _INCIDENT_SELECT + "WHERE (? IS NULL OR i.status = ?) AND (? IS NULL OR s.code = ?) "
         "ORDER BY i.id DESC",
         (wanted, wanted, service_code, service_code),
     )
-    return [_from_row(store, row) for row in rows]
+    return [_from_row(row) for row in rows]
 
 
 def delay_propagation(store: Store, incident: Incident) -> list[dict[str, object]]:

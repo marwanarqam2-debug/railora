@@ -59,33 +59,23 @@ class Consignment:
         )
 
 
-def _from_row(store: Store, row: sqlite3.Row) -> Consignment:
-    service = store.fetchone(
-        "SELECT code, service_date FROM services WHERE id = ?", (row["service_id"],)
-    )
-    service = records.require_row(service, "service")
-    return Consignment(
-        id=row["id"],
-        reference=row["reference"],
-        service_code=service["code"],
-        service_date=service["service_date"],
-        origin_code=row["origin_code"],
-        destination_code=row["destination_code"],
-        commodity=row["commodity"],
-        weight_kg=row["weight_kg"],
-        rate_cents_per_kg=row["rate_cents_per_kg"],
-        price_cents=row["price_cents"],
-        status=row["status"],
-    )
+_CONSIGNMENT_SELECT = (
+    "SELECT c.*, s.code AS service_code, s.service_date AS service_date "
+    "FROM consignments c JOIN services s ON s.id = c.service_id "
+)
+
+
+def _from_row(row: sqlite3.Row) -> Consignment:
+    return records.from_row(Consignment, row)
 
 
 def get_consignment(store: Store, reference: str) -> Consignment:
     row = store.fetchone(
-        "SELECT * FROM consignments WHERE reference = ?", (reference.strip().upper(),)
+        _CONSIGNMENT_SELECT + "WHERE c.reference = ?", (reference.strip().upper(),)
     )
     if row is None:
         raise NotFoundError(f"consignment {reference} does not exist", code="consignment_not_found")
-    return _from_row(store, row)
+    return _from_row(row)
 
 
 def booked_weight_kg(store: Store, service: timetable.Service) -> int:
@@ -185,7 +175,8 @@ def list_consignments(
     service = timetable.get_service(store, service_code, service_date)
     wanted = require_choice(status, CONSIGNMENT_STATUSES, field="status") if status else None
     rows = store.fetchall(
-        "SELECT * FROM consignments WHERE service_id = ? AND (? IS NULL OR status = ?) ORDER BY id",
+        _CONSIGNMENT_SELECT
+        + "WHERE c.service_id = ? AND (? IS NULL OR c.status = ?) ORDER BY c.id",
         (service.id, wanted, wanted),
     )
-    return [_from_row(store, row) for row in rows]
+    return [_from_row(row) for row in rows]

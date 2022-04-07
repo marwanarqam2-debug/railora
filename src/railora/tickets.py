@@ -183,34 +183,25 @@ def quote(
     }
 
 
-def _ticket_from_row(store: Store, row: sqlite3.Row) -> Ticket:
-    service = store.fetchone(
-        "SELECT code, service_date FROM services WHERE id = ?", (row["service_id"],)
-    )
-    fare = store.fetchone("SELECT code FROM fare_products WHERE id = ?", (row["fare_id"],))
-    service = records.require_row(service, "service")
-    fare = records.require_row(fare, "fare product")
-    return Ticket(
-        id=row["id"],
-        reference=row["reference"],
-        service_code=service["code"],
-        service_date=service["service_date"],
-        fare_code=fare["code"],
-        origin_code=row["origin_code"],
-        destination_code=row["destination_code"],
-        travel_class=row["travel_class"],
-        price_cents=row["price_cents"],
-        status=row["status"],
-        sold_by=row["sold_by"],
-        refund_cents=row["refund_cents"],
-    )
+_TICKET_SELECT = (
+    "SELECT t.*, s.code AS service_code, s.service_date AS service_date, "
+    "f.code AS fare_code FROM tickets t "
+    "JOIN services s ON s.id = t.service_id "
+    "JOIN fare_products f ON f.id = t.fare_id "
+)
+
+
+def _ticket_from_row(row: sqlite3.Row) -> Ticket:
+    # The joined aliases match Ticket field names, so the dataclass
+    # declaration is the mapping; no per-row parent fetches.
+    return records.from_row(Ticket, row)
 
 
 def get_ticket(store: Store, reference: str) -> Ticket:
-    row = store.fetchone("SELECT * FROM tickets WHERE reference = ?", (reference.strip().upper(),))
+    row = store.fetchone(_TICKET_SELECT + "WHERE t.reference = ?", (reference.strip().upper(),))
     if row is None:
         raise NotFoundError(f"ticket {reference} does not exist", code="ticket_not_found")
-    return _ticket_from_row(store, row)
+    return _ticket_from_row(row)
 
 
 def sell_ticket(
@@ -341,7 +332,7 @@ def list_tickets(
 ) -> list[Ticket]:
     service = timetable.get_service(store, service_code, service_date)
     rows = store.fetchall(
-        "SELECT * FROM tickets WHERE service_id = ? AND (? IS NULL OR status = ?) ORDER BY id",
+        _TICKET_SELECT + "WHERE t.service_id = ? AND (? IS NULL OR t.status = ?) ORDER BY t.id",
         (service.id, status, status),
     )
-    return [_ticket_from_row(store, row) for row in rows]
+    return [_ticket_from_row(row) for row in rows]

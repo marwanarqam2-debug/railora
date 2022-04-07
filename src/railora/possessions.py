@@ -54,30 +54,23 @@ class Possession:
         )
 
 
-def _from_row(store: Store, row: sqlite3.Row) -> Possession:
-    section = network.get_section(store, row["section_id"])
-    return Possession(
-        id=row["id"],
-        section_id=row["section_id"],
-        from_code=section.from_code,
-        to_code=section.to_code,
-        possession_date=row["possession_date"],
-        start_min=row["start_min"],
-        end_min=row["end_min"],
-        reason=row["reason"],
-        status=row["status"],
-        created_by=row["created_by"],
-        approved_by=row["approved_by"],
-    )
+_POSSESSION_SELECT = (
+    "SELECT p.*, s.from_code AS from_code, s.to_code AS to_code "
+    "FROM possessions p JOIN sections s ON s.id = p.section_id "
+)
+
+
+def _from_row(row: sqlite3.Row) -> Possession:
+    return records.from_row(Possession, row)
 
 
 def get_possession(store: Store, possession_id: int) -> Possession:
-    row = store.fetchone("SELECT * FROM possessions WHERE id = ?", (possession_id,))
+    row = store.fetchone(_POSSESSION_SELECT + "WHERE p.id = ?", (possession_id,))
     if row is None:
         raise NotFoundError(
             f"possession {possession_id} does not exist", code="possession_not_found"
         )
-    return _from_row(store, row)
+    return _from_row(row)
 
 
 def propose_possession(
@@ -206,8 +199,8 @@ def list_possessions(
     )
     wanted = require_choice(status, POSSESSION_STATUSES, field="status") if status else None
     rows = store.fetchall(
-        "SELECT * FROM possessions WHERE (? IS NULL OR possession_date = ?) "
-        "AND (? IS NULL OR status = ?) ORDER BY possession_date, start_min",
+        _POSSESSION_SELECT + "WHERE (? IS NULL OR p.possession_date = ?) "
+        "AND (? IS NULL OR p.status = ?) ORDER BY p.possession_date, p.start_min",
         (day, day, wanted, wanted),
     )
-    return [_from_row(store, row) for row in rows]
+    return [_from_row(row) for row in rows]
