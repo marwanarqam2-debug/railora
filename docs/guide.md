@@ -121,6 +121,15 @@ railora --db network.db --actor sam ticket sell IC1 2022-12-24 STD ALP BRK
 railora --db network.db ticket list IC1 2022-12-24
 ```
 
+A season pass covers unlimited travel between two stations, in either
+direction, for 7, 30 or 90 days, priced at 8, 24 or 60 single fares.
+Validation answers with the reasons a pass does not cover a journey:
+
+```bash
+railora --db network.db --actor sam pass sell STD ALP BRK --from 2022-12-24 --days 30
+railora --db network.db pass list --valid-on 2022-12-24
+```
+
 Freight consignments book onto freight services up to the wagon capacity of
 the formation, priced by weight:
 

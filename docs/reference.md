@@ -74,6 +74,18 @@ running time implied by section speed limits.
 - `ticket refund REFERENCE`
 - `ticket list SERVICE DATE [--status STATUS]`
 - `ticket show REFERENCE`
+- `ticket check-in REFERENCE` — inside the window from 180 minutes before
+  origin departure to 30 minutes after destination arrival.
+
+## pass
+
+- `pass sell FARE ORIGIN DESTINATION --from DATE --days 7|30|90 [--class standard|first]`
+  — priced at 8/24/60 single fares respectively.
+- `pass show REFERENCE`
+- `pass list [--status STATUS] [--valid-on DATE]`
+- `pass validate REFERENCE ORIGIN DESTINATION --on DATE` — exit 1 with
+  reasons when the pass does not cover the journey.
+- `pass refund REFERENCE` — pro-rata by unused days, 10% fee once started.
 
 ## freight
 
