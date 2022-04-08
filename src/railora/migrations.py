@@ -264,4 +264,35 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """,
         ),
     ),
+    (
+        7,
+        (
+            "ALTER TABLE tickets ADD COLUMN checked_in_by TEXT",
+            "ALTER TABLE tickets ADD COLUMN checked_in_at TEXT",
+            """
+            CREATE TABLE season_passes (
+                id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
+                fare_id INTEGER NOT NULL REFERENCES fare_products(id),
+                origin_code TEXT NOT NULL REFERENCES stations(code),
+                destination_code TEXT NOT NULL REFERENCES stations(code),
+                travel_class TEXT NOT NULL CHECK (travel_class IN ('standard', 'first')),
+                valid_from TEXT NOT NULL,
+                valid_to TEXT NOT NULL,
+                price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+                status TEXT NOT NULL DEFAULT 'active'
+                    CHECK (status IN ('active', 'refunded')),
+                sold_by TEXT NOT NULL,
+                sold_at TEXT NOT NULL,
+                refund_cents INTEGER CHECK (refund_cents IS NULL OR refund_cents >= 0),
+                refunded_by TEXT,
+                refunded_at TEXT,
+                CHECK (valid_to >= valid_from),
+                CHECK (origin_code <> destination_code)
+            )
+            """,
+            "CREATE INDEX season_passes_validity_idx "
+            "ON season_passes(status, valid_from, valid_to)",
+        ),
+    ),
 )
