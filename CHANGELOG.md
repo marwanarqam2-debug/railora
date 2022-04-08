@@ -6,6 +6,26 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.12.0] - 2023-12-23
+
+### Fixed
+
+- The locked dev toolchain now runs locally (uv sync from `uv.lock`):
+  ruff, ruff format, mypy strict, duplication and pytest with branch
+  coverage all execute and pass. First run found 47 ruff and 4 mypy
+  errors, including dead unreachable code in the timetable module;
+  all are fixed in code, not suppressed.
+- CI installs from `uv.lock` instead of floating pip ranges.
+- Ticket, consignment, incident and possession rows are mapped from
+  one joined query instead of per-row parent fetches.
+
+### Changed
+
+- Whole tree adopted `ruff format` (recorded in
+  `.git-blame-ignore-revs`); coverage floor ratcheted 80 to 90
+  (measured 92.59%); duplication ceilings ratcheted down.
+
+
 ## [0.11.0] - 2023-12-23
 
 ### Added

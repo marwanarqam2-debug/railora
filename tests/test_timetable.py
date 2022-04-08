@@ -15,24 +15,38 @@ DAY = "2026-12-24"
 class TimetableTests(RailoraTestCase):
     def setUp(self) -> None:
         super().setUp()
-        for code, name, platforms in (("ALP", "Alpine", 4), ("BRK", "Brookfield", 2),
-                                      ("CRD", "Carden", 3)):
+        for code, name, platforms in (
+            ("ALP", "Alpine", 4),
+            ("BRK", "Brookfield", 2),
+            ("CRD", "Carden", 3),
+        ):
             network.add_station(self.store, "sam", code, name, platforms=platforms)
         # ALP-BRK single track, 18.4km at 120km/h = 9.2 min minimum.
-        network.add_section(self.store, "sam", "ALP", "BRK", length_m=18400,
-                            tracks=1, max_speed_kmh=120)
-        network.add_section(self.store, "sam", "BRK", "CRD", length_m=12000,
-                            tracks=2, max_speed_kmh=100)
+        network.add_section(
+            self.store, "sam", "ALP", "BRK", length_m=18400, tracks=1, max_speed_kmh=120
+        )
+        network.add_section(
+            self.store, "sam", "BRK", "CRD", length_m=12000, tracks=2, max_speed_kmh=100
+        )
 
     def build(self, code: str, dep: str = "09:00", platform: int = 1) -> timetable.Service:
         timetable.create_service(self.store, "sam", code, DAY)
-        timetable.add_stop(self.store, "sam", code, DAY, "ALP",
-                           departure_min=parse_clock(dep), platform=platform)
-        timetable.add_stop(self.store, "sam", code, DAY, "BRK",
-                           arrival_min=parse_clock(dep) + 15,
-                           departure_min=parse_clock(dep) + 17, platform=1)
-        return timetable.add_stop(self.store, "sam", code, DAY, "CRD",
-                                  arrival_min=parse_clock(dep) + 30, platform=2)
+        timetable.add_stop(
+            self.store, "sam", code, DAY, "ALP", departure_min=parse_clock(dep), platform=platform
+        )
+        timetable.add_stop(
+            self.store,
+            "sam",
+            code,
+            DAY,
+            "BRK",
+            arrival_min=parse_clock(dep) + 15,
+            departure_min=parse_clock(dep) + 17,
+            platform=1,
+        )
+        return timetable.add_stop(
+            self.store, "sam", code, DAY, "CRD", arrival_min=parse_clock(dep) + 30, platform=2
+        )
 
     def test_build_and_publish(self) -> None:
         service = self.build("IC1")
@@ -44,11 +58,15 @@ class TimetableTests(RailoraTestCase):
 
     def test_running_time_below_speed_limit_is_refused(self) -> None:
         timetable.create_service(self.store, "sam", "IC2", DAY)
-        timetable.add_stop(self.store, "sam", "IC2", DAY, "ALP",
-                           departure_min=parse_clock("09:00"))
+        timetable.add_stop(self.store, "sam", "IC2", DAY, "ALP", departure_min=parse_clock("09:00"))
         self.assert_error_code(
-            "running_time_too_short", timetable.add_stop,
-            self.store, "sam", "IC2", DAY, "BRK",
+            "running_time_too_short",
+            timetable.add_stop,
+            self.store,
+            "sam",
+            "IC2",
+            DAY,
+            "BRK",
             arrival_min=parse_clock("09:05"),
         )
 
@@ -57,16 +75,22 @@ class TimetableTests(RailoraTestCase):
         with self.assertRaises(ValidationError):
             timetable.add_stop(self.store, "sam", "IC3", DAY, "ALP")
         with self.assertRaises(ValidationError):
-            timetable.add_stop(self.store, "sam", "IC3", DAY, "ALP",
-                               departure_min=parse_clock("09:00"), platform=9)
-        timetable.add_stop(self.store, "sam", "IC3", DAY, "ALP",
-                           departure_min=parse_clock("09:00"))
+            timetable.add_stop(
+                self.store, "sam", "IC3", DAY, "ALP", departure_min=parse_clock("09:00"), platform=9
+            )
+        timetable.add_stop(self.store, "sam", "IC3", DAY, "ALP", departure_min=parse_clock("09:00"))
         with self.assertRaises(ValidationError):
-            timetable.add_stop(self.store, "sam", "IC3", DAY, "ALP",
-                               arrival_min=parse_clock("09:10"))
+            timetable.add_stop(
+                self.store, "sam", "IC3", DAY, "ALP", arrival_min=parse_clock("09:10")
+            )
         self.assert_error_code(
-            "no_section", timetable.add_stop,
-            self.store, "sam", "IC3", DAY, "CRD",
+            "no_section",
+            timetable.add_stop,
+            self.store,
+            "sam",
+            "IC3",
+            DAY,
+            "CRD",
             arrival_min=parse_clock("09:40"),
         )
 
@@ -86,10 +110,12 @@ class TimetableTests(RailoraTestCase):
         self.build("IC1", dep="09:00")
         timetable.transition_service(self.store, "sam", "IC1", DAY, "published")
         timetable.create_service(self.store, "sam", "IC5", DAY)
-        timetable.add_stop(self.store, "sam", "IC5", DAY, "BRK",
-                           departure_min=parse_clock("09:05"), platform=2)
-        timetable.add_stop(self.store, "sam", "IC5", DAY, "ALP",
-                           arrival_min=parse_clock("09:25"), platform=3)
+        timetable.add_stop(
+            self.store, "sam", "IC5", DAY, "BRK", departure_min=parse_clock("09:05"), platform=2
+        )
+        timetable.add_stop(
+            self.store, "sam", "IC5", DAY, "ALP", arrival_min=parse_clock("09:25"), platform=3
+        )
         conflicts = timetable.find_conflicts(
             self.store, timetable.get_service(self.store, "IC5", DAY)
         )
@@ -101,8 +127,9 @@ class TimetableTests(RailoraTestCase):
             timetable.transition_service(self.store, "sam", "IC1", DAY, "completed")
         timetable.transition_service(self.store, "sam", "IC1", DAY, "published")
         with self.assertRaises(StateError):
-            timetable.add_stop(self.store, "sam", "IC1", DAY, "CRD",
-                               arrival_min=parse_clock("10:00"))
+            timetable.add_stop(
+                self.store, "sam", "IC1", DAY, "CRD", arrival_min=parse_clock("10:00")
+            )
         done = timetable.transition_service(self.store, "sam", "IC1", DAY, "completed")
         self.assertEqual(done.status, "completed")
         with self.assertRaises(StateError):
@@ -110,8 +137,7 @@ class TimetableTests(RailoraTestCase):
 
     def test_incomplete_service_cannot_publish(self) -> None:
         timetable.create_service(self.store, "sam", "IC6", DAY)
-        timetable.add_stop(self.store, "sam", "IC6", DAY, "ALP",
-                           departure_min=parse_clock("09:00"))
+        timetable.add_stop(self.store, "sam", "IC6", DAY, "ALP", departure_min=parse_clock("09:00"))
         with self.assertRaises(StateError) as caught:
             timetable.transition_service(self.store, "sam", "IC6", DAY, "published")
         self.assertEqual(caught.exception.code, "service_incomplete")
@@ -120,10 +146,8 @@ class TimetableTests(RailoraTestCase):
         timetable.create_service(self.store, "sam", "NT1", DAY, kind="passenger")
         with self.assertRaises(ConflictError):
             timetable.create_service(self.store, "sam", "NT1", DAY)
-        timetable.add_stop(self.store, "sam", "NT1", DAY, "ALP",
-                           departure_min=parse_clock("23:50"))
-        service = timetable.add_stop(self.store, "sam", "NT1", DAY, "BRK",
-                                     arrival_min=24 * 60 + 10)
+        timetable.add_stop(self.store, "sam", "NT1", DAY, "ALP", departure_min=parse_clock("23:50"))
+        service = timetable.add_stop(self.store, "sam", "NT1", DAY, "BRK", arrival_min=24 * 60 + 10)
         self.assertEqual(service.stops[-1].to_dict()["arrival"], "00:10+1d")
 
 
@@ -138,9 +162,7 @@ class RepeatTests(RailoraTestCase):
         build_service(self.store, "IC1", dep="09:00", publish=True)
 
     def test_copy_service_as_draft(self) -> None:
-        copied = timetable.copy_service(
-            self.store, "sam", "IC1", DAY, "IC1", "2026-12-25"
-        )
+        copied = timetable.copy_service(self.store, "sam", "IC1", DAY, "IC1", "2026-12-25")
         self.assertEqual(copied.status, "draft")
         self.assertEqual(len(copied.stops), 3)
         self.assertEqual(copied.origin, "ALP")
@@ -148,8 +170,13 @@ class RepeatTests(RailoraTestCase):
     def test_repeat_weekdays_skips_existing_as_partial(self) -> None:
         # 2022-12-24 is a Thursday; repeat Thu/Fri over two weeks.
         result = timetable.repeat_service(
-            self.store, "sam", "IC1", DAY,
-            start_date="2026-12-24", end_date="2027-01-01", weekdays=(3, 4),
+            self.store,
+            "sam",
+            "IC1",
+            DAY,
+            start_date="2026-12-24",
+            end_date="2027-01-01",
+            weekdays=(3, 4),
         )
         self.assertEqual(
             result["created"],

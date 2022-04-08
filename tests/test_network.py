@@ -20,7 +20,9 @@ class NetworkTests(RailoraTestCase):
     def test_station_round_trip_and_zone_filter(self) -> None:
         station = network.get_station(self.store, "alp")
         self.assertEqual(station.name, "Alpine Central")
-        self.assertEqual([s.code for s in network.list_stations(self.store, zone=1)], ["ALP", "BRK"])
+        self.assertEqual(
+            [s.code for s in network.list_stations(self.store, zone=1)], ["ALP", "BRK"]
+        )
         self.assertEqual(len(network.list_stations(self.store)), 4)
 
     def test_duplicate_station_is_a_conflict(self) -> None:

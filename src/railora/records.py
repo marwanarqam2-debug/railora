@@ -13,7 +13,21 @@ import dataclasses
 import sqlite3
 from typing import Any, TypeVar
 
+from railora.errors import StorageError
+
 T = TypeVar("T")
+
+
+def require_row(row: sqlite3.Row | None, what: str) -> sqlite3.Row:
+    """Return a row a foreign key guarantees, or fail as storage damage.
+
+    Replaces bare ``assert row is not None``: under ``python -O`` an assert
+    vanishes and the failure becomes an AttributeError far from its cause,
+    while a missing parent row is really a corrupt database.
+    """
+    if row is None:
+        raise StorageError(f"database is inconsistent: missing {what} row")
+    return row
 
 
 def from_row(cls: type[T], row: sqlite3.Row, **overrides: Any) -> T:

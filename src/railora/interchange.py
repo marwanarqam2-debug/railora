@@ -13,7 +13,6 @@ from __future__ import annotations
 import csv
 import io
 import json
-import os
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -91,8 +90,12 @@ def import_network(store: Store, actor: str | None, payload: Any) -> dict[str, o
                     row = _require_row_object(raw, "station", index)
                     _reject_unknown(row, _STATION_FIELDS, "station", index)
                     network.add_station(
-                        store, who, str(row["code"]), str(row["name"]),
-                        platforms=int(row["platforms"]), zone=int(row.get("zone", 1)),
+                        store,
+                        who,
+                        str(row["code"]),
+                        str(row["name"]),
+                        platforms=int(row["platforms"]),
+                        zone=int(row.get("zone", 1)),
                         step_free=bool(row.get("step_free", False)),
                         opened_on=row.get("opened_on"),
                     )
@@ -105,8 +108,12 @@ def import_network(store: Store, actor: str | None, payload: Any) -> dict[str, o
                     row = _require_row_object(raw, "section", index)
                     _reject_unknown(row, _SECTION_FIELDS, "section", index)
                     network.add_section(
-                        store, who, str(row["from"]), str(row["to"]),
-                        length_m=int(row["length_m"]), tracks=int(row.get("tracks", 2)),
+                        store,
+                        who,
+                        str(row["from"]),
+                        str(row["to"]),
+                        length_m=int(row["length_m"]),
+                        tracks=int(row.get("tracks", 2)),
                         max_speed_kmh=int(row.get("max_speed_kmh", 100)),
                         electrified=bool(row.get("electrified", False)),
                     )
@@ -137,15 +144,24 @@ def export_stations_csv(store: Store) -> str:
     writer.writerow(["code", "name", "platforms", "zone", "step_free", "opened_on"])
     for station in network.list_stations(store):
         writer.writerow(
-            [_csv_safe(value) for value in (
-                station.code, station.name, station.platforms, station.zone,
-                int(station.step_free), station.opened_on or "",
-            )]
+            [
+                _csv_safe(value)
+                for value in (
+                    station.code,
+                    station.name,
+                    station.platforms,
+                    station.zone,
+                    int(station.step_free),
+                    station.opened_on or "",
+                )
+            ]
         )
     return buffer.getvalue()
 
 
-def write_export(store: Store, path: str | Path, *, csv_stations: bool = False) -> dict[str, object]:
+def write_export(
+    store: Store, path: str | Path, *, csv_stations: bool = False
+) -> dict[str, object]:
     target = Path(path)
     try:
         if csv_stations:
@@ -182,13 +198,19 @@ def backup(store: Store, path: str | Path) -> dict[str, object]:
             store.backup_to(destination)
         finally:
             destination.close()
-        os.chmod(target, 0o600)
+        target.chmod(0o600)
     except (sqlite3.Error, OSError) as exc:
         raise StorageError(f"backup failed: {exc}") from exc
-    return {"path": str(target), "bytes": target.stat().st_size, "schema_version": store.schema_version}
+    return {
+        "path": str(target),
+        "bytes": target.stat().st_size,
+        "schema_version": store.schema_version,
+    }
 
 
-def restore(backup_path: str | Path, target_path: str | Path, *, force: bool = False) -> dict[str, object]:
+def restore(
+    backup_path: str | Path, target_path: str | Path, *, force: bool = False
+) -> dict[str, object]:
     source = Path(backup_path)
     target = Path(target_path)
     if not source.exists():
@@ -218,7 +240,7 @@ def restore(backup_path: str | Path, target_path: str | Path, *, force: bool = F
                 destination.close()
         finally:
             source_conn.close()
-        os.chmod(target, 0o600)
+        target.chmod(0o600)
     except (sqlite3.Error, OSError) as exc:
         raise StorageError(f"restore failed: {exc}") from exc
     return {"path": str(target), "schema_version": int(version), "integrity": integrity}

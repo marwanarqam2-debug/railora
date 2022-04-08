@@ -9,7 +9,6 @@ rules re-read under the write lock; nested calls join the outer transaction.
 
 from __future__ import annotations
 
-import os
 import sqlite3
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -20,21 +19,7 @@ from typing import TypeVar
 from railora.errors import StorageError, ValidationError, require_actor
 from railora.migrations import MIGRATIONS
 
-_T = TypeVar('_T')
-
-_ORDERABLE = frozenset({"code", "name", "id", "at", "service_date", "starts_min"})
-
-
-def order_by(column: str, *, descending: bool = False) -> str:
-    """Return a safe ORDER BY fragment from a closed allowlist.
-
-    Identifiers cannot be bound parameters, so the only way one reaches SQL
-    text is through this helper, and anything outside the allowlist is a
-    typed error rather than string interpolation.
-    """
-    if column not in _ORDERABLE:
-        raise ValidationError(f"cannot order by {column!r}")
-    return f"ORDER BY {column} {'DESC' if descending else 'ASC'}"
+_T = TypeVar("_T")
 
 
 def utc_now_iso() -> str:
@@ -59,7 +44,7 @@ class Store:
             # The database holds operational and sales records; it is created
             # owner-only rather than relying on the process umask.
             try:
-                os.chmod(self.path, 0o600)
+                self.path.chmod(0o600)
             except OSError as exc:
                 raise StorageError(f"cannot restrict database permissions: {exc}") from exc
         self._migrate()
@@ -177,7 +162,8 @@ class Store:
             raise StorageError(f"database operation failed: {exc}") from exc
 
     def fetchone(self, sql: str, params: Sequence[object] = ()) -> sqlite3.Row | None:
-        return self.execute(sql, params).fetchone()
+        row: sqlite3.Row | None = self.execute(sql, params).fetchone()
+        return row
 
     def fetchall(self, sql: str, params: Sequence[object] = ()) -> list[sqlite3.Row]:
         return self.execute(sql, params).fetchall()
@@ -202,12 +188,13 @@ class Store:
     def audit_entries(self, entity: str | None = None, limit: int = 100) -> list[dict[str, object]]:
         if limit < 1 or limit > 10000:
             raise ValidationError("limit must be between 1 and 10000")
-        ordering = order_by("id", descending=True)
+        # The ordering is a literal, never assembled: identifiers cannot be
+        # bound parameters, so no caller input reaches the SQL text at all.
         if entity is None:
-            rows = self.fetchall(f"SELECT * FROM audit_log {ordering} LIMIT ?", (limit,))
+            rows = self.fetchall("SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,))
         else:
             rows = self.fetchall(
-                f"SELECT * FROM audit_log WHERE entity = ? {ordering} LIMIT ?",
+                "SELECT * FROM audit_log WHERE entity = ? ORDER BY id DESC LIMIT ?",
                 (entity, limit),
             )
         return [dict(row) for row in rows]

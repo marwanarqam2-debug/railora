@@ -19,11 +19,11 @@ class ReportInterchangeTests(RailoraTestCase):
         super().setUp()
         build_network(self.store)
         build_service(self.store, "IC1", dep="09:00", publish=True)
-        stock.add_unit(self.store, "sam", "DMU1", kind="dmu", power="diesel",
-                       home_station="ALP", seats=10)
+        stock.add_unit(
+            self.store, "sam", "DMU1", kind="dmu", power="diesel", home_station="ALP", seats=10
+        )
         stock.assign_unit(self.store, "sam", "IC1", DAY, "DMU1")
-        tickets.add_fare(self.store, "sam", "STD", "Standard",
-                         base_cents=500, per_zone_cents=300)
+        tickets.add_fare(self.store, "sam", "STD", "Standard", base_cents=500, per_zone_cents=300)
         tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", "ALP", "CRD")
         tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", "ALP", "BRK")
 

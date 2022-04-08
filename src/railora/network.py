@@ -122,7 +122,8 @@ def get_station(store: Store, code: str) -> Station:
 def list_stations(store: Store, *, zone: int | None = None) -> list[Station]:
     return store.query(
         "SELECT * FROM stations WHERE (? IS NULL OR zone = ?) ORDER BY code",
-        (zone, zone), _station_from_row,
+        (zone, zone),
+        _station_from_row,
     )
 
 
@@ -182,8 +183,7 @@ def list_sections(store: Store, *, station: str | None = None) -> list[Section]:
         code = require_code(station, field="station code")
         get_station(store, code)
         rows = store.fetchall(
-            "SELECT * FROM sections WHERE from_code = ? OR to_code = ? "
-            "ORDER BY from_code, to_code",
+            "SELECT * FROM sections WHERE from_code = ? OR to_code = ? ORDER BY from_code, to_code",
             (code, code),
         )
     return [_section_from_row(row) for row in rows]

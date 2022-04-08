@@ -7,7 +7,7 @@ integer cents until the final formatting step.
 
 from __future__ import annotations
 
-from railora import network, stock, timetable
+from railora import network, records, stock, timetable
 from railora.store import Store
 from railora.values import format_clock, format_money, parse_date
 
@@ -20,14 +20,12 @@ def daily_summary(store: Store, service_date: str) -> dict[str, object]:
     day = parse_date(service_date, field="date").isoformat()
     services_by_status = _counts(
         store,
-        "SELECT status AS key, COUNT(*) AS n FROM services "
-        "WHERE service_date = ? GROUP BY status",
+        "SELECT status AS key, COUNT(*) AS n FROM services WHERE service_date = ? GROUP BY status",
         (day,),
     )
     services_by_kind = _counts(
         store,
-        "SELECT kind AS key, COUNT(*) AS n FROM services "
-        "WHERE service_date = ? GROUP BY kind",
+        "SELECT kind AS key, COUNT(*) AS n FROM services WHERE service_date = ? GROUP BY kind",
         (day,),
     )
     ticket_row = store.fetchone(
@@ -55,8 +53,10 @@ def daily_summary(store: Store, service_date: str) -> dict[str, object]:
         "AND status IN ('approved', 'active')",
         (day,),
     )
-    assert ticket_row is not None and freight_row is not None
-    assert incident_row is not None and possession_row is not None
+    ticket_row = records.require_row(ticket_row, "ticket aggregate")
+    freight_row = records.require_row(freight_row, "freight aggregate")
+    incident_row = records.require_row(incident_row, "incident aggregate")
+    possession_row = records.require_row(possession_row, "possession aggregate")
     revenue = int(ticket_row["revenue"]) - int(ticket_row["refunds"])
     return {
         "date": day,
@@ -149,7 +149,7 @@ def network_overview(store: Store) -> dict[str, object]:
         "(SELECT COUNT(*) FROM crew_members) AS crew, "
         "(SELECT COUNT(*) FROM services) AS services"
     )
-    assert row is not None
+    row = records.require_row(row, "network overview aggregate")
     return {
         "stations": int(row["stations"]),
         "sections": int(row["sections"]),

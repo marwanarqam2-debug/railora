@@ -43,9 +43,7 @@ def _require_admin(store: Store, who: str) -> None:
         )
 
 
-def register_actor(
-    store: Store, actor: str | None, name: str, *, role: str = "operator"
-) -> Actor:
+def register_actor(store: Store, actor: str | None, name: str, *, role: str = "operator") -> Actor:
     who = require_actor(actor)
     actor_name = require_text(name, field="actor name", max_length=80)
     actor_role = require_choice(role, ACTOR_ROLES, field="role")
@@ -71,9 +69,7 @@ def register_actor(
 
 
 def get_actor(store: Store, name: str) -> Actor:
-    row = store.fetchone(
-        "SELECT name, role FROM actors WHERE name = ?", (name.strip(),)
-    )
+    row = store.fetchone("SELECT name, role FROM actors WHERE name = ?", (name.strip(),))
     if row is None:
         raise NotFoundError(f"actor {name!r} is not registered", code="actor_not_found")
     return _from_row(row)
@@ -83,7 +79,7 @@ def list_actors(store: Store) -> list[Actor]:
     return store.query("SELECT name, role FROM actors ORDER BY name", (), _from_row)
 
 
-def set_strict_actors(store: Store, actor: str | None, enabled: bool) -> dict[str, object]:
+def set_strict_actors(store: Store, actor: str | None, *, enabled: bool) -> dict[str, object]:
     who = require_actor(actor)
     with store.transaction():
         if store.fetchone("SELECT name FROM actors LIMIT 1") is not None:
@@ -98,6 +94,7 @@ def set_strict_actors(store: Store, actor: str | None, enabled: bool) -> dict[st
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             ("1" if enabled else "0",),
         )
-        store.audit(who, "settings.strict_actors", "settings", "strict_actors",
-                    "on" if enabled else "off")
+        store.audit(
+            who, "settings.strict_actors", "settings", "strict_actors", "on" if enabled else "off"
+        )
     return {"strict_actors": enabled}

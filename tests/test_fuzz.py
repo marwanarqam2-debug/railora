@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import io
 import random
 import string
@@ -22,10 +23,8 @@ class FuzzTests(unittest.TestCase):
         for _ in range(2000):
             text = "".join(rng.choice(alphabet) for _ in range(rng.randrange(0, 20)))
             for parser in parsers:
-                try:
+                with contextlib.suppress(RailoraError):
                     parser(text)
-                except RailoraError:
-                    pass
 
     def test_percent_of_bounds(self) -> None:
         rng = random.Random(7)
@@ -37,8 +36,22 @@ class FuzzTests(unittest.TestCase):
 
     def test_cli_never_tracebacks_on_random_arguments(self) -> None:
         rng = random.Random(99)
-        words = ["station", "add", "ALP", "--platforms", "x", "service", "list",
-                 "--json", "route", "ZZZ", "ticket", "sell", "2026-13-40", ""]
+        words = [
+            "station",
+            "add",
+            "ALP",
+            "--platforms",
+            "x",
+            "service",
+            "list",
+            "--json",
+            "route",
+            "ZZZ",
+            "ticket",
+            "sell",
+            "2026-13-40",
+            "",
+        ]
         with tempfile.TemporaryDirectory() as tmp:
             db = str(Path(tmp) / "fuzz.db")
             for _ in range(200):
