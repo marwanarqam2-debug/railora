@@ -14,7 +14,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from railora import network, records, timetable
-from railora.errors import NotFoundError, require_transition
+from railora.errors import require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import format_clock, require_choice, require_int_range, require_text
 
@@ -42,7 +42,7 @@ class Incident:
     reported_by: str
 
     def to_dict(self) -> dict[str, object]:
-        return records.to_dict(self, rename={"service_code": "service", "service_date": "date"})
+        return records.to_dict(self)
 
 
 _INCIDENT_SELECT = (
@@ -57,8 +57,7 @@ def _from_row(row: sqlite3.Row) -> Incident:
 
 def get_incident(store: Store, incident_id: int) -> Incident:
     row = store.fetchone(_INCIDENT_SELECT + "WHERE i.id = ?", (incident_id,))
-    if row is None:
-        raise NotFoundError(f"incident {incident_id} does not exist", code="incident_not_found")
+    row = records.require_found(row, f"incident {incident_id} does not exist", "incident_not_found")
     return _from_row(row)
 
 
@@ -136,12 +135,12 @@ def list_incidents(
     store: Store, *, status: str | None = None, service_code: str | None = None
 ) -> list[Incident]:
     wanted = require_choice(status, INCIDENT_STATUSES, field="status") if status else None
-    rows = store.fetchall(
+    return store.query(
         _INCIDENT_SELECT + "WHERE (? IS NULL OR i.status = ?) AND (? IS NULL OR s.code = ?) "
         "ORDER BY i.id DESC",
         (wanted, wanted, service_code, service_code),
+        _from_row,
     )
-    return [_from_row(row) for row in rows]
 
 
 def delay_propagation(store: Store, incident: Incident) -> list[dict[str, object]]:

@@ -14,13 +14,12 @@ which is segregation of duties for cash leaving the till.
 
 from __future__ import annotations
 
-import secrets
 import sqlite3
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
 from railora import network, records, stock, timetable
-from railora.errors import ConflictError, NotFoundError, StateError, ValidationError
+from railora.errors import ConflictError, StateError, ValidationError
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_money,
@@ -119,21 +118,8 @@ class Ticket:
     def to_dict(self) -> dict[str, object]:
         return records.to_dict(
             self,
-            rename={
-                "service_code": "service",
-                "service_date": "date",
-                "fare_code": "fare",
-                "origin_code": "origin",
-                "destination_code": "destination",
-                "travel_class": "class",
-            },
             drop=("id", "refund_cents"),
-            extra={
-                "price": format_money(self.price_cents),
-                "refund": (
-                    format_money(self.refund_cents) if self.refund_cents is not None else None
-                ),
-            },
+            extra=records.money_pair(self.price_cents, self.refund_cents),
         )
 
 
@@ -184,8 +170,7 @@ def add_fare(
 def get_fare(store: Store, code: str) -> FareProduct:
     wanted = require_code(code, field="fare code")
     row = store.fetchone("SELECT * FROM fare_products WHERE code = ?", (wanted,))
-    if row is None:
-        raise NotFoundError(f"fare {wanted} does not exist", code="fare_not_found")
+    row = records.require_found(row, f"fare {wanted} does not exist", "fare_not_found")
     return _fare_from_row(row)
 
 
@@ -231,8 +216,7 @@ def _ticket_from_row(row: sqlite3.Row) -> Ticket:
 
 def get_ticket(store: Store, reference: str) -> Ticket:
     row = store.fetchone(_TICKET_SELECT + "WHERE t.reference = ?", (reference.strip().upper(),))
-    if row is None:
-        raise NotFoundError(f"ticket {reference} does not exist", code="ticket_not_found")
+    row = records.require_found(row, f"ticket {reference} does not exist", "ticket_not_found")
     return _ticket_from_row(row)
 
 
@@ -275,9 +259,7 @@ def sell_ticket(
             )
         zones = zones_between(start, end)
         price = fare.price_cents(zones, chosen)
-        reference = "T" + secrets.token_hex(4).upper()
-        while store.fetchone("SELECT id FROM tickets WHERE reference = ?", (reference,)):
-            reference = "T" + secrets.token_hex(4).upper()
+        reference = records.new_reference(store, "tickets", "T")
         store.execute(
             "INSERT INTO tickets(reference, service_id, fare_id, origin_code, "
             "destination_code, travel_class, price_cents, status, sold_by, sold_at) "
@@ -296,6 +278,17 @@ def sell_ticket(
         )
         store.audit(who, "ticket.sell", "ticket", reference, format_money(price))
     return get_ticket(store, reference)
+
+
+def require_second_person(refund_cents: int, who: str, seller: str) -> None:
+    """Large refunds must be made by someone other than the seller."""
+    if refund_cents > LARGE_REFUND_CENTS and who == seller:
+        raise ConflictError(
+            "a refund over "
+            f"{format_money(LARGE_REFUND_CENTS)} must be made by someone other "
+            "than the seller",
+            code="segregation_of_duties",
+        )
 
 
 def refund_percent(minutes_before_departure: int) -> int:
@@ -328,13 +321,7 @@ def refund_ticket(
         minutes_before = int((departure_dt - moment).total_seconds() // 60)
         percent = refund_percent(minutes_before)
         refund = percent_of(ticket.price_cents, percent)
-        if refund > LARGE_REFUND_CENTS and who == ticket.sold_by:
-            raise ConflictError(
-                "a refund over "
-                f"{format_money(LARGE_REFUND_CENTS)} must be made by someone other "
-                "than the seller",
-                code="segregation_of_duties",
-            )
+        require_second_person(refund, who, ticket.sold_by)
         store.execute(
             "UPDATE tickets SET status = 'refunded', refund_cents = ?, refunded_by = ?, "
             "refunded_at = ? WHERE id = ?",
@@ -401,8 +388,8 @@ def list_tickets(
     store: Store, service_code: str, service_date: str, *, status: str | None = None
 ) -> list[Ticket]:
     service = timetable.get_service(store, service_code, service_date)
-    rows = store.fetchall(
+    return store.query(
         _TICKET_SELECT + "WHERE t.service_id = ? AND (? IS NULL OR t.status = ?) ORDER BY t.id",
         (service.id, status, status),
+        _ticket_from_row,
     )
-    return [_ticket_from_row(row) for row in rows]

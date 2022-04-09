@@ -104,16 +104,17 @@ def metrics_text(store: Store) -> str:
     for name, value in gauges.items():
         lines.append(f"# TYPE {name} gauge")
         lines.append(f"{name} {value}")
-    rows = store.fetchall(
-        "SELECT status, COUNT(*) AS n FROM services GROUP BY status ORDER BY status"
-    )
-    lines.append("# TYPE railora_services_by_status gauge")
-    for row in rows:
-        lines.append(f'railora_services_by_status{{status="{row["status"]}"}} {row["n"]}')
-    rows = store.fetchall(
-        "SELECT status, COUNT(*) AS n FROM incidents GROUP BY status ORDER BY status"
-    )
-    lines.append("# TYPE railora_incidents_by_status gauge")
-    for row in rows:
-        lines.append(f'railora_incidents_by_status{{status="{row["status"]}"}} {row["n"]}')
+    for metric, query in (
+        (
+            "railora_services_by_status",
+            "SELECT status, COUNT(*) AS n FROM services GROUP BY status ORDER BY status",
+        ),
+        (
+            "railora_incidents_by_status",
+            "SELECT status, COUNT(*) AS n FROM incidents GROUP BY status ORDER BY status",
+        ),
+    ):
+        lines.append(f"# TYPE {metric} gauge")
+        for row in store.fetchall(query):
+            lines.append(f'{metric}{{status="{row["status"]}"}} {row["n"]}')
     return "\n".join(lines) + "\n"

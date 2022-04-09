@@ -10,11 +10,12 @@ drift from the roster it summarises.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from dataclasses import dataclass
 
 from railora import network, records, stock, timetable
-from railora.errors import ConflictError, NotFoundError, StateError
+from railora.errors import ConflictError, StateError
 from railora.store import Store, utc_now_iso
 from railora.values import require_choice, require_code, require_text
 
@@ -41,16 +42,26 @@ class CrewMember:
         return records.to_dict(self)
 
 
+def _members_from_rows(store: Store, rows: list[sqlite3.Row]) -> list[CrewMember]:
+    """Members with qualifications from one batched query, not one each."""
+    if not rows:
+        return []
+    qual_rows = store.fetchall(
+        "SELECT crew_id, station_code FROM crew_qualifications "
+        "WHERE crew_id IN (SELECT value FROM json_each(?)) "
+        "ORDER BY crew_id, station_code",
+        (json.dumps([row["id"] for row in rows]),),
+    )
+    grouped: dict[int, list[str]] = {row["id"]: [] for row in rows}
+    for qual in qual_rows:
+        grouped[qual["crew_id"]].append(qual["station_code"])
+    return [
+        records.from_row(CrewMember, row, qualifications=tuple(grouped[row["id"]])) for row in rows
+    ]
+
+
 def _member_from_row(store: Store, row: sqlite3.Row) -> CrewMember:
-    quals = store.fetchall(
-        "SELECT station_code FROM crew_qualifications WHERE crew_id = ? ORDER BY station_code",
-        (row["id"],),
-    )
-    return records.from_row(
-        CrewMember,
-        row,
-        qualifications=tuple(q["station_code"] for q in quals),
-    )
+    return _members_from_rows(store, [row])[0]
 
 
 def add_member(
@@ -75,8 +86,7 @@ def add_member(
 def get_member(store: Store, code: str) -> CrewMember:
     wanted = require_code(code, field="crew code")
     row = store.fetchone("SELECT * FROM crew_members WHERE code = ?", (wanted,))
-    if row is None:
-        raise NotFoundError(f"crew member {wanted} does not exist", code="crew_not_found")
+    row = records.require_found(row, f"crew member {wanted} does not exist", "crew_not_found")
     return _member_from_row(store, row)
 
 
@@ -86,7 +96,7 @@ def list_members(store: Store, *, role: str | None = None) -> list[CrewMember]:
         "SELECT * FROM crew_members WHERE (? IS NULL OR role = ?) ORDER BY code",
         (wanted, wanted),
     )
-    return [_member_from_row(store, row) for row in rows]
+    return _members_from_rows(store, rows)
 
 
 def qualify(store: Store, actor: str | None, code: str, station_code: str) -> CrewMember:
@@ -113,19 +123,17 @@ def roster_for(store: Store, service: timetable.Service) -> list[CrewMember]:
         "WHERE r.service_id = ? ORDER BY c.role, c.code",
         (service.id,),
     )
-    return [_member_from_row(store, row) for row in rows]
+    return _members_from_rows(store, rows)
 
 
 def _duties(store: Store, member: CrewMember) -> list[tuple[timetable.Service, tuple[int, int]]]:
     rows = store.fetchall(
-        "SELECT s.code AS code, s.service_date AS service_date FROM roster r "
-        "JOIN services s ON s.id = r.service_id "
+        "SELECT s.id AS id FROM roster r JOIN services s ON s.id = r.service_id "
         "WHERE r.crew_id = ? AND s.status <> 'cancelled'",
         (member.id,),
     )
     duties = []
-    for row in rows:
-        service = timetable.get_service(store, row["code"], row["service_date"])
+    for service in timetable.services_by_ids(store, [row["id"] for row in rows]):
         window = stock.service_window(service)
         if window is not None:
             duties.append((service, window))

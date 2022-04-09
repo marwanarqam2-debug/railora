@@ -16,13 +16,12 @@ ticket refunds do.
 
 from __future__ import annotations
 
-import secrets
 import sqlite3
 from dataclasses import dataclass
 from datetime import date, timedelta
 
 from railora import network, records, tickets
-from railora.errors import ConflictError, NotFoundError, StateError, ValidationError
+from railora.errors import ConflictError, StateError, ValidationError
 from railora.store import Store, utc_now_iso
 from railora.values import format_money, parse_date, percent_of, require_choice
 
@@ -72,18 +71,9 @@ class SeasonPass:
     def to_dict(self) -> dict[str, object]:
         return records.to_dict(
             self,
-            rename={
-                "fare_code": "fare",
-                "origin_code": "origin",
-                "destination_code": "destination",
-                "travel_class": "class",
-            },
             drop=("id", "refund_cents"),
             extra={
-                "price": format_money(self.price_cents),
-                "refund": (
-                    format_money(self.refund_cents) if self.refund_cents is not None else None
-                ),
+                **records.money_pair(self.price_cents, self.refund_cents),
                 "duration_days": self.duration_days,
             },
         )
@@ -100,8 +90,7 @@ def _from_row(row: sqlite3.Row) -> SeasonPass:
 
 def get_pass(store: Store, reference: str) -> SeasonPass:
     row = store.fetchone(_SEASON_SELECT + "WHERE p.reference = ?", (reference.strip().upper(),))
-    if row is None:
-        raise NotFoundError(f"season pass {reference} does not exist", code="pass_not_found")
+    row = records.require_found(row, f"season pass {reference} does not exist", "pass_not_found")
     return _from_row(row)
 
 
@@ -132,9 +121,7 @@ def sell_pass(
             raise ValidationError("origin and destination are the same station")
         single = fare.price_cents(tickets.zones_between(first, second), chosen)
         price = single * SEASON_MULTIPLIERS[duration_days]
-        reference = "P" + secrets.token_hex(4).upper()
-        while store.fetchone("SELECT id FROM season_passes WHERE reference = ?", (reference,)):
-            reference = "P" + secrets.token_hex(4).upper()
+        reference = records.new_reference(store, "season_passes", "P")
         store.execute(
             "INSERT INTO season_passes(reference, fare_id, origin_code, "
             "destination_code, travel_class, valid_from, valid_to, price_cents, "
@@ -161,12 +148,12 @@ def list_passes(
 ) -> list[SeasonPass]:
     wanted = require_choice(status, PASS_STATUSES, field="status") if status else None
     day = parse_date(valid_on, field="valid_on").isoformat() if valid_on else None
-    rows = store.fetchall(
+    return store.query(
         _SEASON_SELECT + "WHERE (? IS NULL OR p.status = ?) "
         "AND (? IS NULL OR (p.valid_from <= ? AND p.valid_to >= ?)) ORDER BY p.id",
         (wanted, wanted, day, day, day),
+        _from_row,
     )
-    return [_from_row(row) for row in rows]
 
 
 def validate_pass(
@@ -218,13 +205,7 @@ def refund_pass(
             unused_days = (end - moment).days + 1
             pro_rata = season_pass.price_cents * unused_days // season_pass.duration_days
             refund = pro_rata - percent_of(pro_rata, REFUND_FEE_PERCENT)
-        if refund > tickets.LARGE_REFUND_CENTS and who == season_pass.sold_by:
-            raise ConflictError(
-                "a refund over "
-                f"{format_money(tickets.LARGE_REFUND_CENTS)} must be made by "
-                "someone other than the seller",
-                code="segregation_of_duties",
-            )
+        tickets.require_second_person(refund, who, season_pass.sold_by)
         store.execute(
             "UPDATE season_passes SET status = 'refunded', refund_cents = ?, "
             "refunded_by = ?, refunded_at = ? WHERE id = ?",

@@ -14,6 +14,7 @@ import csv
 import io
 import json
 import sqlite3
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -62,6 +63,28 @@ def _reject_unknown(row: dict[str, Any], allowed: set[str], kind: str, index: in
         )
 
 
+def _import_rows(
+    store: Store,
+    kind: str,
+    rows: list[Any],
+    fields: set[str],
+    add: Callable[[dict[str, Any]], None],
+) -> tuple[int, list[dict[str, object]]]:
+    """Apply one kind of import row, savepoint per row, errors by number."""
+    imported = 0
+    errors: list[dict[str, object]] = []
+    for index, raw in enumerate(rows, 1):
+        try:
+            with store.savepoint(f"{kind}_{index}"):
+                row = _require_row_object(raw, kind, index)
+                _reject_unknown(row, fields, kind, index)
+                add(row)
+            imported += 1
+        except (RailoraError, KeyError, TypeError, ValueError) as exc:
+            errors.append({"kind": kind, "row": index, "error": _error_text(exc)})
+    return imported, errors
+
+
 def import_network(store: Store, actor: str | None, payload: Any) -> dict[str, object]:
     """Import stations and sections; per-row failures are reported, not fatal.
 
@@ -83,43 +106,38 @@ def import_network(store: Store, actor: str | None, payload: Any) -> dict[str, o
         raise ValidationError("stations and sections must be arrays")
     imported = {"stations": 0, "sections": 0}
     errors: list[dict[str, object]] = []
+
+    def add_station(row: dict[str, Any]) -> None:
+        network.add_station(
+            store,
+            who,
+            str(row["code"]),
+            str(row["name"]),
+            platforms=int(row["platforms"]),
+            zone=int(row.get("zone", 1)),
+            step_free=bool(row.get("step_free", False)),
+            opened_on=row.get("opened_on"),
+        )
+
+    def add_section(row: dict[str, Any]) -> None:
+        network.add_section(
+            store,
+            who,
+            str(row["from"]),
+            str(row["to"]),
+            length_m=int(row["length_m"]),
+            tracks=int(row.get("tracks", 2)),
+            max_speed_kmh=int(row.get("max_speed_kmh", 100)),
+            electrified=bool(row.get("electrified", False)),
+        )
+
     with store.transaction():
-        for index, raw in enumerate(stations, 1):
-            try:
-                with store.savepoint(f"station_{index}"):
-                    row = _require_row_object(raw, "station", index)
-                    _reject_unknown(row, _STATION_FIELDS, "station", index)
-                    network.add_station(
-                        store,
-                        who,
-                        str(row["code"]),
-                        str(row["name"]),
-                        platforms=int(row["platforms"]),
-                        zone=int(row.get("zone", 1)),
-                        step_free=bool(row.get("step_free", False)),
-                        opened_on=row.get("opened_on"),
-                    )
-                imported["stations"] += 1
-            except (RailoraError, KeyError, TypeError, ValueError) as exc:
-                errors.append({"kind": "station", "row": index, "error": _error_text(exc)})
-        for index, raw in enumerate(sections, 1):
-            try:
-                with store.savepoint(f"section_{index}"):
-                    row = _require_row_object(raw, "section", index)
-                    _reject_unknown(row, _SECTION_FIELDS, "section", index)
-                    network.add_section(
-                        store,
-                        who,
-                        str(row["from"]),
-                        str(row["to"]),
-                        length_m=int(row["length_m"]),
-                        tracks=int(row.get("tracks", 2)),
-                        max_speed_kmh=int(row.get("max_speed_kmh", 100)),
-                        electrified=bool(row.get("electrified", False)),
-                    )
-                imported["sections"] += 1
-            except (RailoraError, KeyError, TypeError, ValueError) as exc:
-                errors.append({"kind": "section", "row": index, "error": _error_text(exc)})
+        for kind, rows, fields, add in (
+            ("station", stations, _STATION_FIELDS, add_station),
+            ("section", sections, _SECTION_FIELDS, add_section),
+        ):
+            imported[f"{kind}s"], kind_errors = _import_rows(store, kind, rows, fields, add)
+            errors.extend(kind_errors)
     return {"imported": imported, "errors": errors, "partial": bool(errors)}
 
 
