@@ -5,36 +5,14 @@ from __future__ import annotations
 import unittest
 from datetime import date, datetime, timedelta, timezone
 
-from railora import passes, stock, tickets
-from railora_fixtures import DAY, RailoraTestCase, build_network, build_service
+from railora import passes, tickets
+from railora_fixtures import DAY, TicketingTestCase
 
 DEPARTURE = datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc)
 
 
-class CheckInPassTests(RailoraTestCase):
-    def setUp(self) -> None:
-        super().setUp()
-        build_network(self.store)
-        build_service(self.store, "IC1", dep="09:00", publish=True)
-        stock.add_unit(
-            self.store,
-            "sam",
-            "DMU1",
-            kind="dmu",
-            power="diesel",
-            home_station="ALP",
-            seats=1,
-        )
-        stock.assign_unit(self.store, "sam", "IC1", DAY, "DMU1")
-        tickets.add_fare(
-            self.store,
-            "sam",
-            "STD",
-            "Standard",
-            base_cents=500,
-            per_zone_cents=300,
-            first_class_percent=150,
-        )
+class CheckInPassTests(TicketingTestCase):
+    seats = 1
 
     def test_check_in_window_and_seat_stays_sold(self) -> None:
         ticket = tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", "ALP", "CRD")

@@ -11,14 +11,12 @@ from pathlib import Path
 from railora import interchange, network, reports, stock, tickets
 from railora.errors import StorageError, ValidationError
 from railora.store import Store
-from railora_fixtures import DAY, RailoraTestCase, build_network, build_service
+from railora_fixtures import DAY, ServiceTestCase
 
 
-class ReportInterchangeTests(RailoraTestCase):
+class ReportInterchangeTests(ServiceTestCase):
     def setUp(self) -> None:
         super().setUp()
-        build_network(self.store)
-        build_service(self.store, "IC1", dep="09:00", publish=True)
         stock.add_unit(
             self.store, "sam", "DMU1", kind="dmu", power="diesel", home_station="ALP", seats=10
         )

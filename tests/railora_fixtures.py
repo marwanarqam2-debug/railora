@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from railora import network, timetable
+from railora import network, stock, tickets, timetable
 from railora.errors import RailoraError
 from railora.store import Store
 from railora.values import parse_clock
@@ -48,6 +48,35 @@ def build_service(
     return service
 
 
+def build_ticketing(store: Store, *, seats: int = 2) -> None:
+    """Network, published IC1, a seated unit in its formation, fare STD.
+
+    Shared by the ticket/freight and season-pass suites so their setup
+    cannot drift apart.
+    """
+    build_network(store)
+    build_service(store, "IC1", dep="09:00", publish=True)
+    stock.add_unit(
+        store,
+        "sam",
+        "DMU1",
+        kind="dmu",
+        power="diesel",
+        home_station="ALP",
+        seats=seats,
+    )
+    stock.assign_unit(store, "sam", "IC1", DAY, "DMU1")
+    tickets.add_fare(
+        store,
+        "sam",
+        "STD",
+        "Standard",
+        base_cents=500,
+        per_zone_cents=300,
+        first_class_percent=150,
+    )
+
+
 class RailoraTestCase(unittest.TestCase):
     """Base case giving each test a fresh migrated database."""
 
@@ -64,3 +93,22 @@ class RailoraTestCase(unittest.TestCase):
         with self.assertRaises(RailoraError) as caught:
             fn(*args, **kwargs)  # type: ignore[operator]
         self.assertEqual(caught.exception.code, code)
+
+
+class ServiceTestCase(RailoraTestCase):
+    """Network plus published IC1 (09:00 ALP-BRK-CRD), the common stage."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        build_network(self.store)
+        build_service(self.store, "IC1", dep="09:00", publish=True)
+
+
+class TicketingTestCase(RailoraTestCase):
+    """ServiceTestCase stage plus formation seats and fare STD."""
+
+    seats = 2
+
+    def setUp(self) -> None:
+        super().setUp()
+        build_ticketing(self.store, seats=self.seats)

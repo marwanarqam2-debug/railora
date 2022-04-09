@@ -7,7 +7,7 @@ import unittest
 from railora import network, timetable
 from railora.errors import ConflictError, StateError, ValidationError
 from railora.values import parse_clock
-from railora_fixtures import RailoraTestCase, build_network, build_service
+from railora_fixtures import RailoraTestCase, ServiceTestCase
 
 DAY = "2026-12-24"
 
@@ -155,12 +155,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class RepeatTests(RailoraTestCase):
-    def setUp(self) -> None:
-        super().setUp()
-        build_network(self.store)
-        build_service(self.store, "IC1", dep="09:00", publish=True)
-
+class RepeatTests(ServiceTestCase):
     def test_copy_service_as_draft(self) -> None:
         copied = timetable.copy_service(self.store, "sam", "IC1", DAY, "IC1", "2026-12-25")
         self.assertEqual(copied.status, "draft")

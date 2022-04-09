@@ -9,15 +9,10 @@ import unittest
 
 from railora import observability
 from railora.cli import main
-from railora_fixtures import RailoraTestCase, build_network, build_service
+from railora_fixtures import ServiceTestCase
 
 
-class ObservabilityTests(RailoraTestCase):
-    def setUp(self) -> None:
-        super().setUp()
-        build_network(self.store)
-        build_service(self.store, "IC1", dep="09:00", publish=True)
-
+class ObservabilityTests(ServiceTestCase):
     def test_health_reports_integrity_and_counts(self) -> None:
         result = observability.health(self.store)
         self.assertEqual(result["status"], "ok")
