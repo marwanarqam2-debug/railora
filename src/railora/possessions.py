@@ -12,7 +12,7 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 
-from railora import network, records, timetable
+from railora import network, records, scheduling
 from railora.errors import ConflictError, ValidationError, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import format_clock, parse_date, require_choice, require_int_range, require_text
@@ -110,30 +110,13 @@ def propose_possession(
 
 def possession_conflicts(store: Store, possession: Possession) -> list[dict[str, object]]:
     """Published services and approved possessions clashing with this window."""
-    conflicts: list[dict[str, object]] = []
-    services = timetable.list_services(
-        store, service_date=possession.possession_date, status="published"
+    conflicts = scheduling.services_traversing(
+        store,
+        possession.section_id,
+        possession.possession_date,
+        possession.start_min,
+        possession.end_min,
     )
-    for service in services:
-        for traversal in timetable.traversals(store, service):
-            if traversal.section_id != possession.section_id:
-                continue
-            if (
-                traversal.start_min < possession.end_min
-                and possession.start_min < traversal.end_min
-            ):
-                conflicts.append(
-                    {
-                        "kind": "service",
-                        "service": service.code,
-                        "detail": (
-                            f"{service.code} traverses {traversal.from_code}-"
-                            f"{traversal.to_code} "
-                            f"{format_clock(traversal.start_min)}-"
-                            f"{format_clock(traversal.end_min)} during the possession"
-                        ),
-                    }
-                )
     rows = store.fetchall(
         "SELECT * FROM possessions WHERE section_id = ? AND possession_date = ? "
         "AND id <> ? AND status IN ('approved', 'active') "
@@ -180,6 +163,18 @@ def transition_possession(
             store.execute(
                 "UPDATE possessions SET status = 'approved', approved_by = ? WHERE id = ?",
                 (who, possession.id),
+            )
+        elif wanted == "active":
+            conflicts = possession_conflicts(store, possession)
+            if conflicts:
+                raise ConflictError(
+                    f"activating possession {possession.id} would conflict: "
+                    f"{conflicts[0]['detail']}",
+                    code="possession_conflict",
+                )
+            store.execute(
+                "UPDATE possessions SET status = 'active' WHERE id = ?",
+                (possession.id,),
             )
         else:
             store.execute("UPDATE possessions SET status = ? WHERE id = ?", (wanted, possession.id))

@@ -44,8 +44,10 @@ running time implied by section speed limits.
 - `service publish|complete|cancel CODE DATE`
 - `service copy CODE DATE NEW_CODE NEW_DATE`
 - `service repeat CODE DATE --from DATE --to DATE [--weekdays 0,1,2,3,4]`
-- `service conflicts CODE DATE` — platform and section conflicts with
-  published services that day.
+- `service conflicts CODE DATE` — platform, section and possession
+  conflicts with published services and approved closures that day.
+- `service validate CODE DATE` — every structural and conflict problem
+  at once; exit 1 when invalid.
 
 ## stock
 

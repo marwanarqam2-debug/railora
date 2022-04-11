@@ -91,7 +91,7 @@ def build_parser() -> argparse.ArgumentParser:
     sshow = service.add_parser("show", help="show one service with stops")
     sshow.add_argument("code")
     sshow.add_argument("date")
-    for name in ("publish", "complete", "cancel", "conflicts"):
+    for name in ("publish", "complete", "cancel", "conflicts", "validate"):
         sub = service.add_parser(name, help=f"{name} a service")
         sub.add_argument("code")
         sub.add_argument("date")

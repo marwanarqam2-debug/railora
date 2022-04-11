@@ -24,6 +24,7 @@ from railora import (
     passes,
     possessions,
     reports,
+    scheduling,
     stock,
     tickets,
     timetable,
@@ -95,16 +96,19 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
             for svc in timetable.list_services(s, service_date=a.date, status=a.status)
         ],
         "show": lambda a, s: timetable.get_service(s, a.code, a.date).to_dict(),
-        "publish": lambda a, s: timetable.transition_service(
+        "publish": lambda a, s: scheduling.transition_service(
             s, a.actor, a.code, a.date, "published"
         ).to_dict(),
-        "complete": lambda a, s: timetable.transition_service(
+        "complete": lambda a, s: scheduling.transition_service(
             s, a.actor, a.code, a.date, "completed"
         ).to_dict(),
-        "cancel": lambda a, s: timetable.transition_service(
+        "cancel": lambda a, s: scheduling.transition_service(
             s, a.actor, a.code, a.date, "cancelled"
         ).to_dict(),
-        "conflicts": lambda a, s: timetable.find_conflicts(
+        "conflicts": lambda a, s: scheduling.find_conflicts(
+            s, timetable.get_service(s, a.code, a.date)
+        ),
+        "validate": lambda a, s: scheduling.validate_service(
             s, timetable.get_service(s, a.code, a.date)
         ),
         "copy": lambda a, s: timetable.copy_service(
