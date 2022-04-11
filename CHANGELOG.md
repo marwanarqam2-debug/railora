@@ -6,6 +6,25 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2023-12-23
+
+### Added
+
+- Ticket check-in (`ticket check-in`) inside a window anchored to the
+  ticket's leg: 180 minutes before origin departure to 30 minutes
+  after destination arrival. Checked-in tickets keep their seat.
+- Season passes (`pass sell|show|list|validate|refund`): 7/30/90 days
+  priced at 8/24/60 single fares, either direction, validation with
+  reasons, pro-rata refunds with a 10% fee once started and
+  segregation of duties on large refunds. Migration 7.
+
+### Changed
+
+- Reference minting, presentation renames, not-found guards,
+  segregation-of-duties and the per-row import loop each have one
+  shared home; crew qualifications and service lookups batch.
+
+
 ## [0.12.0] - 2023-12-23
 
 ### Fixed
