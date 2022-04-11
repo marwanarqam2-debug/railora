@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from railora import network, stock, tickets, timetable
+from railora import network, scheduling, stock, tickets, timetable
 from railora.errors import RailoraError
 from railora.store import Store
 from railora.values import parse_clock
@@ -44,7 +44,7 @@ def build_service(
         store, "sam", code, day, "CRD", arrival_min=parse_clock(dep) + 30, platform=2
     )
     if publish:
-        service = timetable.transition_service(store, "sam", code, day, "published")
+        service = scheduling.transition_service(store, "sam", code, day, "published")
     return service
 
 

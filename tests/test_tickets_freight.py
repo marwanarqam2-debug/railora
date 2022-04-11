@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from railora import freight, stock, tickets, timetable
+from railora import freight, scheduling, stock, tickets, timetable
 from railora.errors import ConflictError, StateError
 from railora.values import parse_clock
 from railora_fixtures import DAY, TicketingTestCase
@@ -95,7 +95,7 @@ class TicketFreightTests(TicketingTestCase):
             departure_min=parse_clock("20:30"),
         )
         timetable.add_stop(self.store, "sam", "FR1", DAY, "CRD", arrival_min=parse_clock("20:50"))
-        timetable.transition_service(self.store, "sam", "FR1", DAY, "published")
+        scheduling.transition_service(self.store, "sam", "FR1", DAY, "published")
         stock.add_unit(
             self.store,
             "sam",

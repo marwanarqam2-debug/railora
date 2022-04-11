@@ -14,7 +14,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date
 
-from railora import network, records, timetable
+from railora import network, records, scheduling, timetable
 from railora.errors import ConflictError, NotFoundError, StateError, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import require_choice, require_code, require_int_range
@@ -168,7 +168,7 @@ def assign_unit(
                 f"unit {unit.code} is {unit.status}, not available", code="unit_unavailable"
             )
         if unit.power == "electric":
-            for traversal in timetable.traversals(store, service):
+            for traversal in scheduling.traversals(store, service):
                 section = network.get_section(store, traversal.section_id)
                 if not section.electrified:
                     raise ConflictError(
