@@ -21,6 +21,7 @@ from railora import (
     interchange,
     network,
     observability,
+    passes,
     possessions,
     reports,
     stock,
@@ -173,6 +174,25 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "refund": lambda a, s: tickets.refund_ticket(s, a.actor, a.reference).to_dict(),
         "list": lambda a, s: _dicts(tickets.list_tickets(s, a.service, a.date, status=a.status)),
         "show": lambda a, s: tickets.get_ticket(s, a.reference).to_dict(),
+        "check-in": lambda a, s: tickets.check_in_ticket(s, a.actor, a.reference).to_dict(),
+    },
+    "pass": {
+        "sell": lambda a, s: passes.sell_pass(
+            s,
+            a.actor,
+            a.fare,
+            a.origin,
+            a.destination,
+            valid_from=a.valid_from,
+            duration_days=a.days,
+            travel_class=a.travel_class,
+        ).to_dict(),
+        "show": lambda a, s: passes.get_pass(s, a.reference).to_dict(),
+        "list": lambda a, s: _dicts(passes.list_passes(s, status=a.status, valid_on=a.valid_on)),
+        "validate": lambda a, s: passes.validate_pass(
+            s, a.reference, on_date=a.on_date, origin=a.origin, destination=a.destination
+        ),
+        "refund": lambda a, s: passes.refund_pass(s, a.actor, a.reference).to_dict(),
     },
     "freight": {
         "book": lambda a, s: freight.book_consignment(

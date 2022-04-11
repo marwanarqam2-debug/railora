@@ -8,28 +8,10 @@ from datetime import datetime, timedelta, timezone
 from railora import freight, stock, tickets, timetable
 from railora.errors import ConflictError, StateError
 from railora.values import parse_clock
-from railora_fixtures import DAY, RailoraTestCase, build_network, build_service
+from railora_fixtures import DAY, TicketingTestCase
 
 
-class TicketFreightTests(RailoraTestCase):
-    def setUp(self) -> None:
-        super().setUp()
-        build_network(self.store)
-        build_service(self.store, "IC1", dep="09:00", publish=True)
-        stock.add_unit(
-            self.store, "sam", "DMU1", kind="dmu", power="diesel", home_station="ALP", seats=2
-        )
-        stock.assign_unit(self.store, "sam", "IC1", DAY, "DMU1")
-        tickets.add_fare(
-            self.store,
-            "sam",
-            "STD",
-            "Standard",
-            base_cents=500,
-            per_zone_cents=300,
-            first_class_percent=150,
-        )
-
+class TicketFreightTests(TicketingTestCase):
     def test_zone_pricing_and_first_class(self) -> None:
         # ALP zone1 -> CRD zone2 = 2 zones: 500 + 2*300 = 1100; first = 1650.
         quote = tickets.quote(self.store, "STD", "ALP", "CRD")

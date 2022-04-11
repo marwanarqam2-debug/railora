@@ -14,7 +14,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from railora import records
-from railora.errors import ConflictError, NotFoundError, ValidationError, require_actor
+from railora.errors import ConflictError, ValidationError, require_actor
 from railora.store import Store, utc_now_iso
 from railora.values import require_choice, require_text
 
@@ -70,8 +70,7 @@ def register_actor(store: Store, actor: str | None, name: str, *, role: str = "o
 
 def get_actor(store: Store, name: str) -> Actor:
     row = store.fetchone("SELECT name, role FROM actors WHERE name = ?", (name.strip(),))
-    if row is None:
-        raise NotFoundError(f"actor {name!r} is not registered", code="actor_not_found")
+    row = records.require_found(row, f"actor {name!r} is not registered", "actor_not_found")
     return _from_row(row)
 
 

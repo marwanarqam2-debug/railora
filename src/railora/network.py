@@ -114,8 +114,7 @@ def add_station(
 def get_station(store: Store, code: str) -> Station:
     wanted = require_code(code, field="station code")
     row = store.fetchone("SELECT * FROM stations WHERE code = ?", (wanted,))
-    if row is None:
-        raise NotFoundError(f"station {wanted} does not exist", code="station_not_found")
+    row = records.require_found(row, f"station {wanted} does not exist", "station_not_found")
     return _station_from_row(row)
 
 
@@ -171,22 +170,21 @@ def add_section(
 
 def get_section(store: Store, section_id: int) -> Section:
     row = store.fetchone("SELECT * FROM sections WHERE id = ?", (section_id,))
-    if row is None:
-        raise NotFoundError(f"section {section_id} does not exist", code="section_not_found")
+    row = records.require_found(row, f"section {section_id} does not exist", "section_not_found")
     return _section_from_row(row)
 
 
 def list_sections(store: Store, *, station: str | None = None) -> list[Section]:
-    if station is None:
-        rows = store.fetchall("SELECT * FROM sections ORDER BY from_code, to_code")
-    else:
+    code = None
+    if station is not None:
         code = require_code(station, field="station code")
         get_station(store, code)
-        rows = store.fetchall(
-            "SELECT * FROM sections WHERE from_code = ? OR to_code = ? ORDER BY from_code, to_code",
-            (code, code),
-        )
-    return [_section_from_row(row) for row in rows]
+    return store.query(
+        "SELECT * FROM sections WHERE (? IS NULL OR from_code = ? OR to_code = ?) "
+        "ORDER BY from_code, to_code",
+        (code, code, code),
+        _section_from_row,
+    )
 
 
 def section_between(store: Store, first: str, second: str) -> Section | None:

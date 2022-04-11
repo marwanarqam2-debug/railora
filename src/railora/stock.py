@@ -104,8 +104,7 @@ def add_unit(
 def get_unit(store: Store, code: str) -> StockUnit:
     wanted = require_code(code, field="unit code")
     row = store.fetchone("SELECT * FROM stock_units WHERE code = ?", (wanted,))
-    if row is None:
-        raise NotFoundError(f"unit {wanted} does not exist", code="unit_not_found")
+    row = records.require_found(row, f"unit {wanted} does not exist", "unit_not_found")
     return _unit_from_row(row)
 
 
@@ -180,13 +179,13 @@ def assign_unit(
         window = service_window(service)
         if window is not None:
             rows = store.fetchall(
-                "SELECT s.code AS code, s.service_date AS service_date FROM formations f "
+                "SELECT s.id AS id FROM formations f "
                 "JOIN services s ON s.id = f.service_id "
                 "WHERE f.unit_id = ? AND f.service_id <> ? AND s.status <> 'cancelled'",
                 (unit.id, service.id),
             )
-            for row in rows:
-                other = timetable.get_service(store, row["code"], row["service_date"])
+            others = timetable.services_by_ids(store, [row["id"] for row in rows])
+            for other in others:
                 other_window = service_window(other)
                 if other_window and window[0] < other_window[1] and other_window[0] < window[1]:
                     raise ConflictError(

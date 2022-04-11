@@ -168,15 +168,19 @@ def service_load(store: Store, service_code: str, service_date: str) -> dict[str
     service = timetable.get_service(store, service_code, service_date)
     seats = stock.formation_seats(store, service)
     row = store.fetchone(
-        "SELECT COUNT(*) AS sold FROM tickets WHERE service_id = ? AND status = 'sold'",
+        "SELECT COUNT(*) AS sold, "
+        "COALESCE(SUM(status = 'used'), 0) AS checked_in FROM tickets "
+        "WHERE service_id = ? AND status IN ('sold', 'used')",
         (service.id,),
     )
     sold = int(row["sold"]) if row else 0
+    checked_in = int(row["checked_in"]) if row else 0
     return {
         "service": service.code,
         "date": service.service_date,
         "seats": seats,
         "sold": sold,
+        "checked_in": checked_in,
         "remaining": max(0, seats - sold),
         "load_percent": round(sold / seats * 100, 1) if seats else None,
     }

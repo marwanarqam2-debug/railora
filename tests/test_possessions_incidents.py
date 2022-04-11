@@ -7,15 +7,10 @@ import unittest
 from railora import incidents, possessions
 from railora.errors import StateError
 from railora.values import parse_clock
-from railora_fixtures import DAY, RailoraTestCase, build_network, build_service
+from railora_fixtures import DAY, ServiceTestCase
 
 
-class PossessionIncidentTests(RailoraTestCase):
-    def setUp(self) -> None:
-        super().setUp()
-        build_network(self.store)
-        build_service(self.store, "IC1", dep="09:00", publish=True)
-
+class PossessionIncidentTests(ServiceTestCase):
     def propose(self, start: str = "22:00", end: str = "23:30") -> possessions.Possession:
         return possessions.propose_possession(
             self.store,

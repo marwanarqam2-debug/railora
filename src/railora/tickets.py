@@ -14,13 +14,12 @@ which is segregation of duties for cash leaving the till.
 
 from __future__ import annotations
 
-import secrets
 import sqlite3
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from railora import network, records, stock, timetable
-from railora.errors import ConflictError, NotFoundError, StateError, ValidationError
+from railora.errors import ConflictError, StateError, ValidationError
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_money,
@@ -40,6 +39,37 @@ REFUND_LADDER: tuple[tuple[int, int], ...] = (
     (0, 0),
 )
 LARGE_REFUND_CENTS = 5000
+# Check-in opens this long before departure from the ticket's origin and
+# closes at scheduled arrival at its destination plus a grace period for
+# late-running trains and gate queues.
+CHECK_IN_OPENS_MIN = 180
+CHECK_IN_GRACE_MIN = 30
+
+
+def zones_between(start: network.Station, end: network.Station) -> int:
+    """Zones travelled: zone distance plus the zone you start in."""
+    return abs(start.zone - end.zone) + 1
+
+
+def _stop_datetime(service: timetable.Service, station_code: str, *, arrival: bool) -> datetime:
+    """Scheduled instant a service is at a station, as an aware datetime.
+
+    One home for the minutes-since-midnight to instant conversion that
+    refunds and check-in both need, including overnight (+1d) stops.
+    """
+    for stop in service.stops:
+        if stop.station_code != station_code:
+            continue
+        minutes = stop.arrival_min if arrival else stop.departure_min
+        if minutes is None:
+            minutes = stop.start_min if arrival else stop.end_min
+        day = date.fromisoformat(service.service_date)
+        midnight = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+        return midnight + timedelta(minutes=minutes)
+    raise StateError(
+        f"service {service.code} no longer calls at {station_code}",
+        code="stop_not_served",
+    )
 
 
 @dataclass(frozen=True)
@@ -83,25 +113,13 @@ class Ticket:
     status: str
     sold_by: str
     refund_cents: int | None
+    checked_in_by: str | None = None
 
     def to_dict(self) -> dict[str, object]:
         return records.to_dict(
             self,
-            rename={
-                "service_code": "service",
-                "service_date": "date",
-                "fare_code": "fare",
-                "origin_code": "origin",
-                "destination_code": "destination",
-                "travel_class": "class",
-            },
             drop=("id", "refund_cents"),
-            extra={
-                "price": format_money(self.price_cents),
-                "refund": (
-                    format_money(self.refund_cents) if self.refund_cents is not None else None
-                ),
-            },
+            extra=records.money_pair(self.price_cents, self.refund_cents),
         )
 
 
@@ -152,8 +170,7 @@ def add_fare(
 def get_fare(store: Store, code: str) -> FareProduct:
     wanted = require_code(code, field="fare code")
     row = store.fetchone("SELECT * FROM fare_products WHERE code = ?", (wanted,))
-    if row is None:
-        raise NotFoundError(f"fare {wanted} does not exist", code="fare_not_found")
+    row = records.require_found(row, f"fare {wanted} does not exist", "fare_not_found")
     return _fare_from_row(row)
 
 
@@ -170,7 +187,7 @@ def quote(
     if start.code == end.code:
         raise ValidationError("origin and destination are the same station")
     chosen = require_choice(travel_class, TRAVEL_CLASSES, field="class")
-    zones = abs(start.zone - end.zone) + 1
+    zones = zones_between(start, end)
     price = fare.price_cents(zones, chosen)
     return {
         "fare": fare.code,
@@ -199,8 +216,7 @@ def _ticket_from_row(row: sqlite3.Row) -> Ticket:
 
 def get_ticket(store: Store, reference: str) -> Ticket:
     row = store.fetchone(_TICKET_SELECT + "WHERE t.reference = ?", (reference.strip().upper(),))
-    if row is None:
-        raise NotFoundError(f"ticket {reference} does not exist", code="ticket_not_found")
+    row = records.require_found(row, f"ticket {reference} does not exist", "ticket_not_found")
     return _ticket_from_row(row)
 
 
@@ -232,7 +248,7 @@ def sell_ticket(
         start, end = timetable.require_served_leg(store, service, origin, destination)
         seats = stock.formation_seats(store, service)
         sold_row = store.fetchone(
-            "SELECT COUNT(*) AS n FROM tickets WHERE service_id = ? AND status = 'sold'",
+            "SELECT COUNT(*) AS n FROM tickets WHERE service_id = ? AND status IN ('sold', 'used')",
             (service.id,),
         )
         sold = int(sold_row["n"]) if sold_row else 0
@@ -241,11 +257,9 @@ def sell_ticket(
                 f"service {service.code} is full ({sold}/{seats} seats sold)",
                 code="service_full",
             )
-        zones = abs(start.zone - end.zone) + 1
+        zones = zones_between(start, end)
         price = fare.price_cents(zones, chosen)
-        reference = "T" + secrets.token_hex(4).upper()
-        while store.fetchone("SELECT id FROM tickets WHERE reference = ?", (reference,)):
-            reference = "T" + secrets.token_hex(4).upper()
+        reference = records.new_reference(store, "tickets", "T")
         store.execute(
             "INSERT INTO tickets(reference, service_id, fare_id, origin_code, "
             "destination_code, travel_class, price_cents, status, sold_by, sold_at) "
@@ -264,6 +278,17 @@ def sell_ticket(
         )
         store.audit(who, "ticket.sell", "ticket", reference, format_money(price))
     return get_ticket(store, reference)
+
+
+def require_second_person(refund_cents: int, who: str, seller: str) -> None:
+    """Large refunds must be made by someone other than the seller."""
+    if refund_cents > LARGE_REFUND_CENTS and who == seller:
+        raise ConflictError(
+            "a refund over "
+            f"{format_money(LARGE_REFUND_CENTS)} must be made by someone other "
+            "than the seller",
+            code="segregation_of_duties",
+        )
 
 
 def refund_percent(minutes_before_departure: int) -> int:
@@ -292,32 +317,11 @@ def refund_ticket(
         if not fare.refundable:
             raise ConflictError(f"fare {fare.code} is non-refundable", code="fare_non_refundable")
         service = timetable.get_service(store, ticket.service_code, ticket.service_date)
-        departure = None
-        for stop in service.stops:
-            if stop.station_code == ticket.origin_code:
-                departure = stop.departure_min if stop.departure_min is not None else stop.start_min
-        if departure is None:  # origin stop vanished under a sold ticket
-            raise StateError(
-                f"service {service.code} no longer calls at {ticket.origin_code}",
-                code="stop_not_served",
-            )
-        service_day = date.fromisoformat(service.service_date)
-        departure_dt = (
-            datetime(
-                service_day.year, service_day.month, service_day.day, tzinfo=timezone.utc
-            ).timestamp()
-            + departure * 60
-        )
-        minutes_before = int((departure_dt - moment.timestamp()) // 60)
+        departure_dt = _stop_datetime(service, ticket.origin_code, arrival=False)
+        minutes_before = int((departure_dt - moment).total_seconds() // 60)
         percent = refund_percent(minutes_before)
         refund = percent_of(ticket.price_cents, percent)
-        if refund > LARGE_REFUND_CENTS and who == ticket.sold_by:
-            raise ConflictError(
-                "a refund over "
-                f"{format_money(LARGE_REFUND_CENTS)} must be made by someone other "
-                "than the seller",
-                code="segregation_of_duties",
-            )
+        require_second_person(refund, who, ticket.sold_by)
         store.execute(
             "UPDATE tickets SET status = 'refunded', refund_cents = ?, refunded_by = ?, "
             "refunded_at = ? WHERE id = ?",
@@ -327,12 +331,65 @@ def refund_ticket(
     return get_ticket(store, reference)
 
 
+def check_in_ticket(
+    store: Store,
+    actor: str | None,
+    reference: str,
+    *,
+    now: datetime | None = None,
+) -> Ticket:
+    """Mark a sold ticket used, inside its check-in window only.
+
+    The window is anchored to the ticket's own leg: it opens
+    ``CHECK_IN_OPENS_MIN`` before departure from the origin and closes
+    ``CHECK_IN_GRACE_MIN`` after scheduled arrival at the destination.
+    Outside it the answer is a typed refusal, never a silent acceptance
+    that would let yesterday's ticket travel today.
+    """
+    moment = now if now is not None else datetime.now(timezone.utc)
+    with store.mutation(actor) as who:
+        ticket = get_ticket(store, reference)
+        if ticket.status != "sold":
+            raise StateError(
+                f"ticket {ticket.reference} is {ticket.status}, not sold",
+                code="ticket_not_checkable",
+            )
+        service = timetable.get_service(store, ticket.service_code, ticket.service_date)
+        if service.status not in ("published", "completed"):
+            raise StateError(
+                f"cannot check in on a {service.status} service",
+                code="service_not_published",
+            )
+        opens = _stop_datetime(service, ticket.origin_code, arrival=False) - timedelta(
+            minutes=CHECK_IN_OPENS_MIN
+        )
+        closes = _stop_datetime(service, ticket.destination_code, arrival=True) + timedelta(
+            minutes=CHECK_IN_GRACE_MIN
+        )
+        if moment < opens:
+            raise ConflictError(
+                f"check-in for {ticket.reference} opens at {opens.isoformat()}",
+                code="checkin_not_open",
+            )
+        if moment > closes:
+            raise ConflictError(
+                f"check-in for {ticket.reference} closed at {closes.isoformat()}",
+                code="checkin_closed",
+            )
+        store.execute(
+            "UPDATE tickets SET status = 'used', checked_in_by = ?, checked_in_at = ? WHERE id = ?",
+            (who, utc_now_iso(), ticket.id),
+        )
+        store.audit(who, "ticket.check_in", "ticket", ticket.reference, service.ref)
+    return get_ticket(store, reference)
+
+
 def list_tickets(
     store: Store, service_code: str, service_date: str, *, status: str | None = None
 ) -> list[Ticket]:
     service = timetable.get_service(store, service_code, service_date)
-    rows = store.fetchall(
+    return store.query(
         _TICKET_SELECT + "WHERE t.service_id = ? AND (? IS NULL OR t.status = ?) ORDER BY t.id",
         (service.id, status, status),
+        _ticket_from_row,
     )
-    return [_ticket_from_row(row) for row in rows]

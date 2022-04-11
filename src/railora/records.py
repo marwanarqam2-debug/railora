@@ -10,10 +10,15 @@ genuinely differs from its row (joined names, formatted money, clocks).
 from __future__ import annotations
 
 import dataclasses
+import secrets
 import sqlite3
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
-from railora.errors import StorageError
+from railora.errors import NotFoundError, StorageError, ValidationError
+from railora.values import format_money
+
+if TYPE_CHECKING:
+    from railora.store import Store
 
 T = TypeVar("T")
 
@@ -27,6 +32,13 @@ def require_row(row: sqlite3.Row | None, what: str) -> sqlite3.Row:
     """
     if row is None:
         raise StorageError(f"database is inconsistent: missing {what} row")
+    return row
+
+
+def require_found(row: sqlite3.Row | None, message: str, code: str) -> sqlite3.Row:
+    """Return a looked-up row, or raise the entity's typed not-found error."""
+    if row is None:
+        raise NotFoundError(message, code=code)
     return row
 
 
@@ -49,6 +61,27 @@ def from_row(cls: type[T], row: sqlite3.Row, **overrides: Any) -> T:
     return cls(**values)
 
 
+# Field names whose presentation name differs, shared by every model that
+# carries them; a model's own rename argument overrides these.
+_PRESENTATION_RENAMES = {
+    "service_code": "service",
+    "service_date": "date",
+    "possession_date": "date",
+    "fare_code": "fare",
+    "origin_code": "origin",
+    "destination_code": "destination",
+    "travel_class": "class",
+}
+
+
+def money_pair(price_cents: int, refund_cents: int | None) -> dict[str, object]:
+    """Formatted price/refund extras shared by tickets and season passes."""
+    return {
+        "price": format_money(price_cents),
+        "refund": format_money(refund_cents) if refund_cents is not None else None,
+    }
+
+
 def to_dict(
     obj: object,
     *,
@@ -61,7 +94,7 @@ def to_dict(
     Tuples become lists so the result is JSON-shaped; nested dataclasses are
     left to the caller, which knows their presentation.
     """
-    rename = rename or {}
+    rename = {**_PRESENTATION_RENAMES, **(rename or {})}
     result: dict[str, object] = {}
     for field in dataclasses.fields(obj):  # type: ignore[arg-type]
         if field.name in drop:
@@ -73,3 +106,26 @@ def to_dict(
     if extra:
         result.update(extra)
     return result
+
+
+_REFERENCE_QUERIES = {
+    "tickets": "SELECT id FROM tickets WHERE reference = ?",
+    "consignments": "SELECT id FROM consignments WHERE reference = ?",
+    "season_passes": "SELECT id FROM season_passes WHERE reference = ?",
+}
+
+
+def new_reference(store: Store, table: str, prefix: str) -> str:
+    """Mint a unique human reference like ``T9F3AC21B`` for a table.
+
+    Each table's lookup is a literal query from a closed mapping, so no
+    caller-supplied identifier ever reaches SQL text; the candidate
+    reference itself is always a bound parameter.
+    """
+    query = _REFERENCE_QUERIES.get(table)
+    if query is None:
+        raise ValidationError(f"no references are minted for {table!r}")
+    while True:
+        reference = prefix + secrets.token_hex(4).upper()
+        if store.fetchone(query, (reference,)) is None:
+            return reference

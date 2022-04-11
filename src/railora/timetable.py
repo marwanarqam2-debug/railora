@@ -27,7 +27,6 @@ from datetime import timedelta
 from railora import network, records
 from railora.errors import (
     ConflictError,
-    NotFoundError,
     StateError,
     ValidationError,
     require_transition,
@@ -162,8 +161,9 @@ def get_service(store: Store, code: str, service_date: str) -> Service:
     row = store.fetchone(
         "SELECT * FROM services WHERE code = ? AND service_date = ?", (wanted, day)
     )
-    if row is None:
-        raise NotFoundError(f"service {wanted} on {day} does not exist", code="service_not_found")
+    row = records.require_found(
+        row, f"service {wanted} on {day} does not exist", "service_not_found"
+    )
     return _service_from_row(row, _stops_for(store, row["id"]))
 
 
@@ -179,6 +179,23 @@ def list_services(
     )
     stops = _stops_for_many(store, [row["id"] for row in rows])
     return [_service_from_row(row, stops[row["id"]]) for row in rows]
+
+
+def services_by_ids(store: Store, service_ids: list[int]) -> list[Service]:
+    """Services with stops for many ids in two queries, in id order given."""
+    if not service_ids:
+        return []
+    rows = store.fetchall(
+        "SELECT * FROM services WHERE id IN (SELECT value FROM json_each(?))",
+        (json.dumps(service_ids),),
+    )
+    by_id = {row["id"]: row for row in rows}
+    stops = _stops_for_many(store, service_ids)
+    return [
+        _service_from_row(by_id[service_id], stops[service_id])
+        for service_id in service_ids
+        if service_id in by_id
+    ]
 
 
 def create_service(

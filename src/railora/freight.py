@@ -8,12 +8,11 @@ are cancelled before loading; every other jump is refused.
 
 from __future__ import annotations
 
-import secrets
 import sqlite3
 from dataclasses import dataclass
 
 from railora import records, stock, timetable
-from railora.errors import ConflictError, NotFoundError, StateError, require_transition
+from railora.errors import ConflictError, StateError, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import format_money, require_choice, require_int_range, require_text
 
@@ -45,12 +44,6 @@ class Consignment:
     def to_dict(self) -> dict[str, object]:
         return records.to_dict(
             self,
-            rename={
-                "service_code": "service",
-                "service_date": "date",
-                "origin_code": "origin",
-                "destination_code": "destination",
-            },
             drop=("id", "rate_cents_per_kg"),
             extra={
                 "rate_per_kg": format_money(self.rate_cents_per_kg),
@@ -73,8 +66,9 @@ def get_consignment(store: Store, reference: str) -> Consignment:
     row = store.fetchone(
         _CONSIGNMENT_SELECT + "WHERE c.reference = ?", (reference.strip().upper(),)
     )
-    if row is None:
-        raise NotFoundError(f"consignment {reference} does not exist", code="consignment_not_found")
+    row = records.require_found(
+        row, f"consignment {reference} does not exist", "consignment_not_found"
+    )
     return _from_row(row)
 
 
@@ -125,9 +119,7 @@ def book_consignment(
                 code="freight_capacity_exceeded",
             )
         price = weight * rate
-        reference = "F" + secrets.token_hex(4).upper()
-        while store.fetchone("SELECT id FROM consignments WHERE reference = ?", (reference,)):
-            reference = "F" + secrets.token_hex(4).upper()
+        reference = records.new_reference(store, "consignments", "F")
         store.execute(
             "INSERT INTO consignments(reference, service_id, origin_code, destination_code, "
             "commodity, weight_kg, rate_cents_per_kg, price_cents, status, booked_by, "
@@ -174,9 +166,9 @@ def list_consignments(
 ) -> list[Consignment]:
     service = timetable.get_service(store, service_code, service_date)
     wanted = require_choice(status, CONSIGNMENT_STATUSES, field="status") if status else None
-    rows = store.fetchall(
+    return store.query(
         _CONSIGNMENT_SELECT
         + "WHERE c.service_id = ? AND (? IS NULL OR c.status = ?) ORDER BY c.id",
         (service.id, wanted, wanted),
+        _from_row,
     )
-    return [_from_row(row) for row in rows]

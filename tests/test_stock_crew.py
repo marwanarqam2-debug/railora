@@ -6,15 +6,10 @@ import unittest
 
 from railora import crew, stock, timetable
 from railora.errors import ConflictError, StateError
-from railora_fixtures import DAY, RailoraTestCase, build_network, build_service
+from railora_fixtures import DAY, ServiceTestCase, build_service
 
 
-class StockCrewTests(RailoraTestCase):
-    def setUp(self) -> None:
-        super().setUp()
-        build_network(self.store)
-        build_service(self.store, "IC1", dep="09:00", publish=True)
-
+class StockCrewTests(ServiceTestCase):
     def add_dmu(self, code: str = "DMU1") -> stock.StockUnit:
         return stock.add_unit(
             self.store,

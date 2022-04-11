@@ -13,7 +13,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from railora import network, records, timetable
-from railora.errors import ConflictError, NotFoundError, ValidationError, require_transition
+from railora.errors import ConflictError, ValidationError, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import format_clock, parse_date, require_choice, require_int_range, require_text
 
@@ -44,7 +44,6 @@ class Possession:
     def to_dict(self) -> dict[str, object]:
         return records.to_dict(
             self,
-            rename={"possession_date": "date"},
             drop=("from_code", "to_code", "start_min", "end_min"),
             extra={
                 "section": f"{self.from_code}-{self.to_code}",
@@ -66,10 +65,9 @@ def _from_row(row: sqlite3.Row) -> Possession:
 
 def get_possession(store: Store, possession_id: int) -> Possession:
     row = store.fetchone(_POSSESSION_SELECT + "WHERE p.id = ?", (possession_id,))
-    if row is None:
-        raise NotFoundError(
-            f"possession {possession_id} does not exist", code="possession_not_found"
-        )
+    row = records.require_found(
+        row, f"possession {possession_id} does not exist", "possession_not_found"
+    )
     return _from_row(row)
 
 
@@ -138,18 +136,24 @@ def possession_conflicts(store: Store, possession: Possession) -> list[dict[str,
                 )
     rows = store.fetchall(
         "SELECT * FROM possessions WHERE section_id = ? AND possession_date = ? "
-        "AND id <> ? AND status IN ('approved', 'active')",
-        (possession.section_id, possession.possession_date, possession.id),
+        "AND id <> ? AND status IN ('approved', 'active') "
+        "AND start_min < ? AND ? < end_min",
+        (
+            possession.section_id,
+            possession.possession_date,
+            possession.id,
+            possession.end_min,
+            possession.start_min,
+        ),
     )
     for row in rows:
-        if row["start_min"] < possession.end_min and possession.start_min < row["end_min"]:
-            conflicts.append(
-                {
-                    "kind": "possession",
-                    "possession_id": row["id"],
-                    "detail": f"possession {row['id']} already closes this section then",
-                }
-            )
+        conflicts.append(
+            {
+                "kind": "possession",
+                "possession_id": row["id"],
+                "detail": f"possession {row['id']} already closes this section then",
+            }
+        )
     return conflicts
 
 
@@ -198,9 +202,9 @@ def list_possessions(
         else None
     )
     wanted = require_choice(status, POSSESSION_STATUSES, field="status") if status else None
-    rows = store.fetchall(
+    return store.query(
         _POSSESSION_SELECT + "WHERE (? IS NULL OR p.possession_date = ?) "
         "AND (? IS NULL OR p.status = ?) ORDER BY p.possession_date, p.start_min",
         (day, day, wanted, wanted),
+        _from_row,
     )
-    return [_from_row(row) for row in rows]
