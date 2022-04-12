@@ -69,8 +69,9 @@ committed.
 
 Services are built as drafts, stop by stop, then published. Publishing
 checks platform occupancy, single-track section conflicts, same-direction
-headways, and that every leg is physically possible at the section speed
-limit.
+headways, approved engineering possessions closing a traversed section,
+and that every leg is physically possible at the section speed limit.
+`service validate` reports every problem at once instead of the first.
 
 ```bash
 railora --db network.db --actor sam service create IC1 2022-12-24
@@ -80,6 +81,7 @@ railora --db network.db --actor sam service publish IC1 2022-12-24
 railora --db network.db service show IC1 2022-12-24
 railora --db network.db service list --date 2022-12-24 --status published
 railora --db network.db service conflicts IC1 2022-12-24
+railora --db network.db service validate IC1 2022-12-24
 ```
 
 Overnight stops use `--day-offset 1` so `00:10` after a `23:50` departure is
