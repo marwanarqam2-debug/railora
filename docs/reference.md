@@ -114,6 +114,10 @@ running time implied by section speed limits.
 - `report revenue [--date DATE]`
 - `report overview`
 - `report load SERVICE DATE`
+- `report punctuality --from DATE --to DATE` — incident delay by service.
+- `report possessions --from DATE --to DATE` — closure calendar by day.
+- `report revenue-range --from DATE --to DATE` — daily net revenue across
+  tickets, freight and season passes.
 - `report metrics` — Prometheus text gauges.
 
 ## export / import / backup / restore

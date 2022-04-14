@@ -294,6 +294,9 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "overview": lambda _a, s: reports.network_overview(s),
         "metrics": lambda _a, s: observability.metrics_text(s),
         "load": lambda a, s: reports.service_load(s, a.service, a.date),
+        "punctuality": lambda a, s: reports.punctuality(s, a.from_date, a.to_date),
+        "possessions": lambda a, s: reports.possession_calendar(s, a.from_date, a.to_date),
+        "revenue-range": lambda a, s: reports.revenue_range(s, a.from_date, a.to_date),
     },
     "actor": {
         "register": lambda a, s: actors.register_actor(s, a.actor, a.name, role=a.role).to_dict(),

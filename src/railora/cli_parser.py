@@ -248,6 +248,14 @@ def build_parser() -> argparse.ArgumentParser:
     report_cmd.add_parser("metrics", help="prometheus text metrics")
     rload = report_cmd.add_parser("load", help="seats sold against formation capacity")
     _args(rload, "service", "date")
+    for name, help_text in (
+        ("punctuality", "incident delay by service over a range"),
+        ("possessions", "possession calendar over a range"),
+        ("revenue-range", "daily net revenue over a range"),
+    ):
+        ranged = report_cmd.add_parser(name, help=help_text)
+        ranged.add_argument("--from", dest="from_date", required=True)
+        ranged.add_argument("--to", dest="to_date", required=True)
 
     export_cmd = commands.add_parser("export", help="export network as JSON or CSV")
     export_cmd.add_argument("path")

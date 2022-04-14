@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from railora import network, scheduling, stock, tickets, timetable
+from railora import incidents, network, scheduling, stock, tickets, timetable
 from railora.errors import RailoraError
 from railora.store import Store
 from railora.values import parse_clock
@@ -103,6 +103,26 @@ class ServiceTestCase(RailoraTestCase):
         build_network(self.store)
         build_service(self.store, "IC1", dep="09:00", publish=True)
 
+    def report(
+        self,
+        category: str,
+        severity: str,
+        delay_min: int,
+        description: str,
+        at_station: str | None = None,
+    ) -> incidents.Incident:
+        return incidents.report_incident(
+            self.store,
+            "sam",
+            "IC1",
+            DAY,
+            category=category,
+            severity=severity,
+            delay_min=delay_min,
+            description=description,
+            at_station=at_station,
+        )
+
 
 class TicketingTestCase(RailoraTestCase):
     """ServiceTestCase stage plus formation seats and fare STD."""
@@ -112,3 +132,47 @@ class TicketingTestCase(RailoraTestCase):
     def setUp(self) -> None:
         super().setUp()
         build_ticketing(self.store, seats=self.seats)
+
+    def sell(self, origin: str = "ALP", destination: str = "CRD") -> tickets.Ticket:
+        return tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", origin, destination)
+
+
+def build_freight_service(store: Store, *, through_to_crd: bool = False) -> None:
+    """Published FR1 freight service with a 10t wagon in its formation."""
+    timetable.create_service(store, "sam", "FR1", DAY, kind="freight")
+    timetable.add_stop(
+        store, "sam", "FR1", DAY, "ALP", departure_min=parse_clock("20:00"), platform=3
+    )
+    if through_to_crd:
+        timetable.add_stop(
+            store,
+            "sam",
+            "FR1",
+            DAY,
+            "BRK",
+            arrival_min=parse_clock("20:20"),
+            departure_min=parse_clock("20:30"),
+            platform=2,
+        )
+        timetable.add_stop(store, "sam", "FR1", DAY, "CRD", arrival_min=parse_clock("20:50"))
+    else:
+        timetable.add_stop(
+            store,
+            "sam",
+            "FR1",
+            DAY,
+            "BRK",
+            arrival_min=parse_clock("20:20"),
+            platform=2,
+        )
+    scheduling.transition_service(store, "sam", "FR1", DAY, "published")
+    stock.add_unit(
+        store,
+        "sam",
+        "WAG1",
+        kind="wagon",
+        power="none",
+        home_station="ALP",
+        capacity_kg=10000,
+    )
+    stock.assign_unit(store, "sam", "FR1", DAY, "WAG1")
