@@ -10,18 +10,6 @@ from railora_fixtures import DAY, ServiceTestCase, build_service
 
 
 class StockCrewTests(ServiceTestCase):
-    def add_dmu(self, code: str = "DMU1") -> stock.StockUnit:
-        return stock.add_unit(
-            self.store,
-            "sam",
-            code,
-            kind="dmu",
-            power="diesel",
-            home_station="ALP",
-            seats=120,
-            max_speed_kmh=120,
-        )
-
     def test_unit_power_rules(self) -> None:
         with self.assertRaises(ConflictError):
             stock.add_unit(self.store, "sam", "X1", kind="emu", power="diesel", home_station="ALP")

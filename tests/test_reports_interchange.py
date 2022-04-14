@@ -8,22 +8,19 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from railora import interchange, network, reports, stock, tickets
+from railora import interchange, network, reports
 from railora.errors import StorageError, ValidationError
 from railora.store import Store
-from railora_fixtures import DAY, ServiceTestCase
+from railora_fixtures import DAY, TicketingTestCase
 
 
-class ReportInterchangeTests(ServiceTestCase):
+class ReportInterchangeTests(TicketingTestCase):
+    seats = 10
+
     def setUp(self) -> None:
         super().setUp()
-        stock.add_unit(
-            self.store, "sam", "DMU1", kind="dmu", power="diesel", home_station="ALP", seats=10
-        )
-        stock.assign_unit(self.store, "sam", "IC1", DAY, "DMU1")
-        tickets.add_fare(self.store, "sam", "STD", "Standard", base_cents=500, per_zone_cents=300)
-        tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", "ALP", "CRD")
-        tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", "ALP", "BRK")
+        self.sell()
+        self.sell(destination="BRK")
 
     def test_daily_summary_aggregates(self) -> None:
         summary = reports.daily_summary(self.store, DAY)

@@ -103,6 +103,18 @@ class ServiceTestCase(RailoraTestCase):
         build_network(self.store)
         build_service(self.store, "IC1", dep="09:00", publish=True)
 
+    def add_dmu(self, code: str = "DMU1", seats: int = 120) -> stock.StockUnit:
+        return stock.add_unit(
+            self.store,
+            "sam",
+            code,
+            kind="dmu",
+            power="diesel",
+            home_station="ALP",
+            seats=seats,
+            max_speed_kmh=120,
+        )
+
     def report(
         self,
         category: str,
@@ -124,13 +136,15 @@ class ServiceTestCase(RailoraTestCase):
         )
 
 
-class TicketingTestCase(RailoraTestCase):
+class TicketingTestCase(ServiceTestCase):
     """ServiceTestCase stage plus formation seats and fare STD."""
 
     seats = 2
 
     def setUp(self) -> None:
-        super().setUp()
+        # build_ticketing includes the network/service stage, so skip
+        # ServiceTestCase.setUp and start from the bare database.
+        RailoraTestCase.setUp(self)
         build_ticketing(self.store, seats=self.seats)
 
     def sell(self, origin: str = "ALP", destination: str = "CRD") -> tickets.Ticket:
