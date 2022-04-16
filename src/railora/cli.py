@@ -149,6 +149,11 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "qualify": lambda a, s: crew.qualify(s, a.actor, a.code, a.station).to_dict(),
         "assign": lambda a, s: _dicts(crew.assign_crew(s, a.actor, a.service, a.date, a.crew)),
         "readiness": lambda a, s: crew.readiness(s, timetable.get_service(s, a.service, a.date)),
+        "unassign": lambda a, s: _dicts(crew.unassign_crew(s, a.actor, a.service, a.date, a.crew)),
+        "replace": lambda a, s: _dicts(
+            crew.replace_crew(s, a.actor, a.service, a.date, a.old_crew, a.new_crew)
+        ),
+        "duties": lambda a, s: crew.duty_report(s, a.code, a.from_date, a.to_date),
     },
     "fare": {
         "add": lambda a, s: tickets.add_fare(

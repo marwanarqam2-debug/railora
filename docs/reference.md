@@ -63,6 +63,9 @@ running time implied by section speed limits.
 - `crew qualify CODE STATION`
 - `crew assign SERVICE DATE CREW`
 - `crew readiness SERVICE DATE`
+- `crew unassign SERVICE DATE CREW`
+- `crew replace SERVICE DATE OLD_CREW NEW_CREW` — atomic, rule-checked swap.
+- `crew duties CODE --from DATE --to DATE` — duties, rest gaps, weekly totals.
 
 ## fare
 
