@@ -24,10 +24,10 @@ class TicketFreightTests(TicketingTestCase):
         self.assertEqual(first.price_cents, 1100)
         self.assertEqual(first.status, "sold")
         self.sell(destination="BRK")
-        self.assert_error_code("service_full", self.sell, destination="BRK")
+        self.assert_error_code("service_full", lambda: self.sell(destination="BRK"))
 
     def test_wrong_direction_and_unserved_stop(self) -> None:
-        self.assert_error_code("wrong_direction", self.sell, "CRD", "ALP")
+        self.assert_error_code("wrong_direction", lambda: self.sell("CRD", "ALP"))
 
     def test_refund_ladder(self) -> None:
         self.assertEqual(tickets.refund_percent(72 * 60), 90)
@@ -50,11 +50,9 @@ class TicketFreightTests(TicketingTestCase):
         departure = datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc)
         self.assert_error_code(
             "segregation_of_duties",
-            tickets.refund_ticket,
-            self.store,
-            "sam",
-            ticket.reference,
-            now=departure - timedelta(hours=72),
+            lambda: tickets.refund_ticket(
+                self.store, "sam", ticket.reference, now=departure - timedelta(hours=72)
+            ),
         )
         refunded = tickets.refund_ticket(
             self.store, "pat", ticket.reference, now=departure - timedelta(hours=72)
@@ -77,16 +75,17 @@ class TicketFreightTests(TicketingTestCase):
         self.assertEqual(consignment.price_cents, 72000)
         self.assert_error_code(
             "freight_capacity_exceeded",
-            freight.book_consignment,
-            self.store,
-            "sam",
-            "FR1",
-            DAY,
-            "ALP",
-            "CRD",
-            commodity="steel",
-            weight_kg=5000,
-            rate_cents_per_kg=10,
+            lambda: freight.book_consignment(
+                self.store,
+                "sam",
+                "FR1",
+                DAY,
+                "ALP",
+                "CRD",
+                commodity="steel",
+                weight_kg=5000,
+                rate_cents_per_kg=10,
+            ),
         )
         with self.assertRaises(StateError):
             freight.transition_consignment(self.store, "sam", consignment.reference, "delivered")

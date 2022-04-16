@@ -41,12 +41,7 @@ class PossessionAwareTests(RailoraTestCase):
         self.assertEqual([c["kind"] for c in conflicts], ["possession"])
         self.assert_error_code(
             "timetable_conflict",
-            scheduling.transition_service,
-            self.store,
-            "sam",
-            "IC2",
-            DAY,
-            "published",
+            lambda: scheduling.transition_service(self.store, "sam", "IC2", DAY, "published"),
         )
 
     def test_validate_reports_every_problem_at_once(self) -> None:

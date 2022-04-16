@@ -61,13 +61,9 @@ class TimetableTests(RailoraTestCase):
         timetable.add_stop(self.store, "sam", "IC2", DAY, "ALP", departure_min=parse_clock("09:00"))
         self.assert_error_code(
             "running_time_too_short",
-            timetable.add_stop,
-            self.store,
-            "sam",
-            "IC2",
-            DAY,
-            "BRK",
-            arrival_min=parse_clock("09:05"),
+            lambda: timetable.add_stop(
+                self.store, "sam", "IC2", DAY, "BRK", arrival_min=parse_clock("09:05")
+            ),
         )
 
     def test_stop_validation(self) -> None:
@@ -85,13 +81,9 @@ class TimetableTests(RailoraTestCase):
             )
         self.assert_error_code(
             "no_section",
-            timetable.add_stop,
-            self.store,
-            "sam",
-            "IC3",
-            DAY,
-            "CRD",
-            arrival_min=parse_clock("09:40"),
+            lambda: timetable.add_stop(
+                self.store, "sam", "IC3", DAY, "CRD", arrival_min=parse_clock("09:40")
+            ),
         )
 
     def test_platform_conflict_blocks_publishing(self) -> None:

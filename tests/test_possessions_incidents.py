@@ -27,11 +27,7 @@ class PossessionIncidentTests(ServiceTestCase):
         possession = self.propose()
         self.assert_error_code(
             "segregation_of_duties",
-            possessions.transition_possession,
-            self.store,
-            "sam",
-            possession.id,
-            "approved",
+            lambda: possessions.transition_possession(self.store, "sam", possession.id, "approved"),
         )
         approved = possessions.transition_possession(self.store, "pat", possession.id, "approved")
         self.assertEqual(approved.approved_by, "pat")
@@ -42,11 +38,7 @@ class PossessionIncidentTests(ServiceTestCase):
         self.assertTrue(any(c["kind"] == "service" for c in conflicts))
         self.assert_error_code(
             "possession_conflict",
-            possessions.transition_possession,
-            self.store,
-            "pat",
-            possession.id,
-            "approved",
+            lambda: possessions.transition_possession(self.store, "pat", possession.id, "approved"),
         )
 
     def test_possession_lifecycle(self) -> None:
@@ -73,11 +65,7 @@ class PossessionIncidentTests(ServiceTestCase):
         )
         self.assert_error_code(
             "possession_conflict",
-            possessions.transition_possession,
-            self.store,
-            "sam",
-            second.id,
-            "approved",
+            lambda: possessions.transition_possession(self.store, "sam", second.id, "approved"),
         )
 
     def test_incident_delay_absorbed_by_slack(self) -> None:
