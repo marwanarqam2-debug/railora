@@ -17,13 +17,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import network, timetable
-from railora.errors import ConflictError, StateError, require_transition
+from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.store import Store
 from railora.values import format_clock, require_choice
 
 PLATFORM_BUFFER_MIN = 3
 HEADWAY_MIN = 3
-_TRANSITIONS: dict[str, tuple[str, ...]] = {
+_TRANSITIONS: Transitions = {
     "draft": ("published", "cancelled"),
     "published": ("completed", "cancelled"),
     "completed": (),

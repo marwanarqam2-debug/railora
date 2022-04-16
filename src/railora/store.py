@@ -161,6 +161,17 @@ class Store:
         except sqlite3.Error as exc:
             raise StorageError(f"database operation failed: {exc}") from exc
 
+    def insert_id(self, sql: str, params: Sequence[object] = ()) -> int:
+        """Insert one row and return its id, refusing a missing rowid."""
+        cursor = self.execute(sql, params)
+        if cursor.lastrowid is None:
+            raise StorageError("insert did not produce a row id")
+        return int(cursor.lastrowid)
+
+    def delete_count(self, sql: str, params: Sequence[object] = ()) -> int:
+        """Delete rows and return how many went, for not-found checks."""
+        return self.execute(sql, params).rowcount
+
     def fetchone(self, sql: str, params: Sequence[object] = ()) -> sqlite3.Row | None:
         row: sqlite3.Row | None = self.execute(sql, params).fetchone()
         return row

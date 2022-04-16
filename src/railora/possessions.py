@@ -13,12 +13,12 @@ import sqlite3
 from dataclasses import dataclass
 
 from railora import network, records, scheduling
-from railora.errors import ConflictError, ValidationError, require_transition
+from railora.errors import ConflictError, Transitions, ValidationError, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import format_clock, parse_date, require_choice, require_int_range, require_text
 
 POSSESSION_STATUSES = ("proposed", "approved", "active", "completed", "cancelled")
-_TRANSITIONS: dict[str, tuple[str, ...]] = {
+_TRANSITIONS: Transitions = {
     "proposed": ("approved", "cancelled"),
     "approved": ("active", "cancelled"),
     "active": ("completed",),
@@ -97,13 +97,12 @@ def propose_possession(
                 f"no track section connects {first.code} and {second.code}",
                 code="no_section",
             )
-        cursor = store.execute(
+        possession_id = store.insert_id(
             "INSERT INTO possessions(section_id, possession_date, start_min, end_min, "
             "reason, status, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, 'proposed', ?, ?)",
             (section.id, day, start, end, why, who, utc_now_iso()),
         )
-        possession_id = int(cursor.lastrowid or 0)
         store.audit(who, "possession.propose", "possession", str(possession_id), why)
     return get_possession(store, possession_id)
 

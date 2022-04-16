@@ -200,13 +200,12 @@ def create_service(
             "SELECT id FROM services WHERE code = ? AND service_date = ?", (wanted, day)
         ):
             raise ConflictError(f"service {wanted} already exists on {day}", code="service_exists")
-        cursor = store.execute(
+        service_id = store.insert_id(
             "INSERT INTO services(code, service_date, kind, status, created_by, created_at) "
             "VALUES (?, ?, ?, 'draft', ?, ?)",
             (wanted, day, service_kind, who, utc_now_iso()),
         )
         store.audit(who, "service.create", "service", f"{wanted}@{day}", service_kind)
-        service_id = int(cursor.lastrowid or 0)
     row = store.fetchone("SELECT * FROM services WHERE id = ?", (service_id,))
     row = records.require_row(row, "service")
     return _service_from_row(row)

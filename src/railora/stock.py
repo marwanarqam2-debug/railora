@@ -15,14 +15,14 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import network, records, scheduling, timetable
-from railora.errors import ConflictError, NotFoundError, StateError, require_transition
+from railora.errors import ConflictError, NotFoundError, StateError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import require_choice, require_code, require_int_range
 
 UNIT_KINDS = ("locomotive", "dmu", "emu", "coach", "wagon")
 POWER_TYPES = ("diesel", "electric", "none")
 UNIT_STATUSES = ("available", "maintenance", "failed", "withdrawn")
-_TRANSITIONS: dict[str, tuple[str, ...]] = {
+_TRANSITIONS: Transitions = {
     "available": ("maintenance", "failed", "withdrawn"),
     "maintenance": ("available", "withdrawn"),
     "failed": ("maintenance", "withdrawn"),
@@ -32,7 +32,7 @@ _POWERED = ("locomotive", "dmu", "emu")
 
 
 @dataclass(frozen=True)
-class StockUnit:
+class StockUnit(records.Record):
     id: int
     code: str
     kind: str
@@ -42,9 +42,6 @@ class StockUnit:
     max_speed_kmh: int
     home_station: str
     status: str
-
-    def to_dict(self) -> dict[str, object]:
-        return records.to_dict(self)
 
 
 def _unit_from_row(row: sqlite3.Row) -> StockUnit:
@@ -219,11 +216,11 @@ def unassign_unit(
     with store.mutation(actor) as who:
         service = timetable.get_service(store, service_code, service_date)
         unit = get_unit(store, unit_code)
-        cursor = store.execute(
+        deleted = store.delete_count(
             "DELETE FROM formations WHERE service_id = ? AND unit_id = ?",
             (service.id, unit.id),
         )
-        if cursor.rowcount == 0:
+        if deleted == 0:
             raise NotFoundError(
                 f"unit {unit.code} is not in the formation of {service.code}",
                 code="unit_not_assigned",

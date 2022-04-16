@@ -22,12 +22,9 @@ ACTOR_ROLES = ("admin", "operator", "viewer")
 
 
 @dataclass(frozen=True)
-class Actor:
+class Actor(records.Record):
     name: str
     role: str
-
-    def to_dict(self) -> dict[str, object]:
-        return records.to_dict(self)
 
 
 def _from_row(row: sqlite3.Row) -> Actor:
