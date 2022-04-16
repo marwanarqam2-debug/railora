@@ -13,67 +13,65 @@ from railora.store import Store
 from railora.values import format_clock, format_money, parse_date
 
 
-def _counts(store: Store, sql: str, params: tuple[object, ...]) -> dict[str, int]:
-    return {str(row["key"]): int(row["n"]) for row in store.fetchall(sql, params)}
-
-
 def daily_summary(store: Store, service_date: str) -> dict[str, object]:
+    """One day in two queries: service mix, then every aggregate at once."""
     day = parse_date(service_date, field="date").isoformat()
-    services_by_status = _counts(
-        store,
-        "SELECT status AS key, COUNT(*) AS n FROM services WHERE service_date = ? GROUP BY status",
-        (day,),
+    mix_rows = store.fetchall(
+        "SELECT 'status' AS dimension, status AS key, COUNT(*) AS n FROM services "
+        "WHERE service_date = ? GROUP BY status "
+        "UNION ALL "
+        "SELECT 'kind', kind, COUNT(*) FROM services WHERE service_date = ? GROUP BY kind",
+        (day, day),
     )
-    services_by_kind = _counts(
-        store,
-        "SELECT kind AS key, COUNT(*) AS n FROM services WHERE service_date = ? GROUP BY kind",
-        (day,),
+    mix: dict[str, dict[str, int]] = {"status": {}, "kind": {}}
+    for row in mix_rows:
+        mix[str(row["dimension"])][str(row["key"])] = int(row["n"])
+    aggregate = records.require_row(
+        store.fetchone(
+            "SELECT "
+            "(SELECT COUNT(*) FROM tickets t JOIN services s ON s.id = t.service_id "
+            " WHERE s.service_date = ? AND t.status IN ('sold', 'used', 'refunded')) AS tickets, "
+            "(SELECT COALESCE(SUM(t.price_cents - t.refund_cents), 0) FROM tickets t "
+            " JOIN services s ON s.id = t.service_id "
+            " WHERE s.service_date = ? "
+            "AND t.status IN ('sold', 'used', 'refunded')) AS ticket_net, "
+            "(SELECT COALESCE(SUM(t.refund_cents), 0) FROM tickets t "
+            " JOIN services s ON s.id = t.service_id "
+            " WHERE s.service_date = ? AND t.status IN ('sold', 'used', 'refunded')) AS refunds, "
+            "(SELECT COUNT(*) FROM consignments c JOIN services s ON s.id = c.service_id "
+            " WHERE s.service_date = ? AND c.status <> 'cancelled') AS consignments, "
+            "(SELECT COALESCE(SUM(c.weight_kg), 0) FROM consignments c "
+            " JOIN services s ON s.id = c.service_id "
+            " WHERE s.service_date = ? AND c.status <> 'cancelled') AS freight_weight, "
+            "(SELECT COALESCE(SUM(c.price_cents), 0) FROM consignments c "
+            " JOIN services s ON s.id = c.service_id "
+            " WHERE s.service_date = ? AND c.status <> 'cancelled') AS freight_revenue, "
+            "(SELECT COUNT(*) FROM incidents i JOIN services s ON s.id = i.service_id "
+            " WHERE s.service_date = ?) AS incidents, "
+            "(SELECT COALESCE(SUM(i.delay_min), 0) FROM incidents i "
+            " JOIN services s ON s.id = i.service_id WHERE s.service_date = ?) AS delay, "
+            "(SELECT COUNT(*) FROM possessions WHERE possession_date = ? "
+            " AND status IN ('approved', 'active')) AS possessions",
+            (day,) * 9,
+        ),
+        "daily aggregate",
     )
-    ticket_row = store.fetchone(
-        "SELECT COUNT(*) AS sold, COALESCE(SUM(t.price_cents), 0) AS revenue, "
-        "COALESCE(SUM(t.refund_cents), 0) AS refunds FROM tickets t "
-        "JOIN services s ON s.id = t.service_id "
-        "WHERE s.service_date = ? AND t.status IN ('sold', 'used', 'refunded')",
-        (day,),
-    )
-    freight_row = store.fetchone(
-        "SELECT COUNT(*) AS consignments, COALESCE(SUM(c.weight_kg), 0) AS weight, "
-        "COALESCE(SUM(c.price_cents), 0) AS revenue FROM consignments c "
-        "JOIN services s ON s.id = c.service_id "
-        "WHERE s.service_date = ? AND c.status <> 'cancelled'",
-        (day,),
-    )
-    incident_row = store.fetchone(
-        "SELECT COUNT(*) AS incidents, COALESCE(SUM(i.delay_min), 0) AS delay "
-        "FROM incidents i JOIN services s ON s.id = i.service_id "
-        "WHERE s.service_date = ?",
-        (day,),
-    )
-    possession_row = store.fetchone(
-        "SELECT COUNT(*) AS n FROM possessions WHERE possession_date = ? "
-        "AND status IN ('approved', 'active')",
-        (day,),
-    )
-    ticket_row = records.require_row(ticket_row, "ticket aggregate")
-    freight_row = records.require_row(freight_row, "freight aggregate")
-    incident_row = records.require_row(incident_row, "incident aggregate")
-    possession_row = records.require_row(possession_row, "possession aggregate")
-    revenue = int(ticket_row["revenue"]) - int(ticket_row["refunds"])
+    ticket_net = int(aggregate["ticket_net"])
     return {
         "date": day,
-        "services_by_status": services_by_status,
-        "services_by_kind": services_by_kind,
-        "tickets": int(ticket_row["sold"]),
-        "ticket_revenue": format_money(revenue),
-        "ticket_revenue_cents": revenue,
-        "refunds": format_money(int(ticket_row["refunds"])),
-        "consignments": int(freight_row["consignments"]),
-        "freight_weight_kg": int(freight_row["weight"]),
-        "freight_revenue": format_money(int(freight_row["revenue"])),
-        "freight_revenue_cents": int(freight_row["revenue"]),
-        "incidents": int(incident_row["incidents"]),
-        "incident_delay_min": int(incident_row["delay"]),
-        "active_possessions": int(possession_row["n"]),
+        "services_by_status": mix["status"],
+        "services_by_kind": mix["kind"],
+        "tickets": int(aggregate["tickets"]),
+        "ticket_revenue": format_money(ticket_net),
+        "ticket_revenue_cents": ticket_net,
+        "refunds": format_money(int(aggregate["refunds"])),
+        "consignments": int(aggregate["consignments"]),
+        "freight_weight_kg": int(aggregate["freight_weight"]),
+        "freight_revenue": format_money(int(aggregate["freight_revenue"])),
+        "freight_revenue_cents": int(aggregate["freight_revenue"]),
+        "incidents": int(aggregate["incidents"]),
+        "incident_delay_min": int(aggregate["delay"]),
+        "active_possessions": int(aggregate["possessions"]),
     }
 
 
