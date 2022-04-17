@@ -31,7 +31,7 @@ def daily_summary(store: Store, service_date: str) -> dict[str, object]:
             "SELECT "
             "(SELECT COUNT(*) FROM tickets t JOIN services s ON s.id = t.service_id "
             " WHERE s.service_date = ? AND t.status IN ('sold', 'used', 'refunded')) AS tickets, "
-            "(SELECT COALESCE(SUM(t.price_cents - t.refund_cents), 0) FROM tickets t "
+            "(SELECT COALESCE(SUM(t.price_cents - COALESCE(t.refund_cents, 0)), 0) FROM tickets t "
             " JOIN services s ON s.id = t.service_id "
             " WHERE s.service_date = ? "
             "AND t.status IN ('sold', 'used', 'refunded')) AS ticket_net, "
