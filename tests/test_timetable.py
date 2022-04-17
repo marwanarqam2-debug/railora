@@ -59,12 +59,10 @@ class TimetableTests(RailoraTestCase):
     def test_running_time_below_speed_limit_is_refused(self) -> None:
         timetable.create_service(self.store, "sam", "IC2", DAY)
         timetable.add_stop(self.store, "sam", "IC2", DAY, "ALP", departure_min=parse_clock("09:00"))
-        self.assert_error_code(
-            "running_time_too_short",
-            lambda: timetable.add_stop(
+        with self.assert_error("running_time_too_short"):
+            timetable.add_stop(
                 self.store, "sam", "IC2", DAY, "BRK", arrival_min=parse_clock("09:05")
-            ),
-        )
+            )
 
     def test_stop_validation(self) -> None:
         timetable.create_service(self.store, "sam", "IC3", DAY)
@@ -79,12 +77,10 @@ class TimetableTests(RailoraTestCase):
             timetable.add_stop(
                 self.store, "sam", "IC3", DAY, "ALP", arrival_min=parse_clock("09:10")
             )
-        self.assert_error_code(
-            "no_section",
-            lambda: timetable.add_stop(
+        with self.assert_error("no_section"):
+            timetable.add_stop(
                 self.store, "sam", "IC3", DAY, "CRD", arrival_min=parse_clock("09:40")
-            ),
-        )
+            )
 
     def test_platform_conflict_blocks_publishing(self) -> None:
         self.build("IC1", dep="09:00", platform=1)

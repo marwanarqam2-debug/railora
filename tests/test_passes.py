@@ -16,33 +16,28 @@ class CheckInPassTests(TicketingTestCase):
 
     def test_check_in_window_and_seat_stays_sold(self) -> None:
         ticket = self.sell()
-        self.assert_error_code(
-            "checkin_not_open",
-            lambda: tickets.check_in_ticket(
+        with self.assert_error("checkin_not_open"):
+            tickets.check_in_ticket(
                 self.store, "sam", ticket.reference, now=DEPARTURE - timedelta(minutes=181)
-            ),
-        )
+            )
         checked = tickets.check_in_ticket(
             self.store, "pat", ticket.reference, now=DEPARTURE - timedelta(minutes=30)
         )
         self.assertEqual(checked.status, "used")
         self.assertEqual(checked.checked_in_by, "pat")
         # The single seat stays occupied after check-in.
-        self.assert_error_code("service_full", lambda: self.sell(destination="BRK"))
-        self.assert_error_code(
-            "ticket_not_checkable",
-            lambda: tickets.check_in_ticket(self.store, "sam", ticket.reference, now=DEPARTURE),
-        )
+        with self.assert_error("service_full"):
+            self.sell(destination="BRK")
+        with self.assert_error("ticket_not_checkable"):
+            tickets.check_in_ticket(self.store, "sam", ticket.reference, now=DEPARTURE)
 
     def test_check_in_closes_after_arrival_grace(self) -> None:
         ticket = self.sell(destination="BRK")
         # BRK arrival 09:15, grace to 09:45.
-        self.assert_error_code(
-            "checkin_closed",
-            lambda: tickets.check_in_ticket(
+        with self.assert_error("checkin_closed"):
+            tickets.check_in_ticket(
                 self.store, "sam", ticket.reference, now=DEPARTURE + timedelta(minutes=46)
-            ),
-        )
+            )
         checked = tickets.check_in_ticket(
             self.store, "sam", ticket.reference, now=DEPARTURE + timedelta(minutes=45)
         )
@@ -86,20 +81,12 @@ class CheckInPassTests(TicketingTestCase):
         # Single ALP-BRK is 800; a week is 8 singles = 6400.
         self.assertEqual(season.price_cents, 6400)
         # Before start: full refund, but large refunds need a second person.
-        self.assert_error_code(
-            "segregation_of_duties",
-            lambda: passes.refund_pass(
-                self.store, "sam", season.reference, today=date(2026, 12, 23)
-            ),
-        )
+        with self.assert_error("segregation_of_duties"):
+            passes.refund_pass(self.store, "sam", season.reference, today=date(2026, 12, 23))
         refunded = passes.refund_pass(self.store, "pat", season.reference, today=date(2026, 12, 23))
         self.assertEqual(refunded.refund_cents, 6400)
-        self.assert_error_code(
-            "pass_not_refundable",
-            lambda: passes.refund_pass(
-                self.store, "pat", season.reference, today=date(2026, 12, 23)
-            ),
-        )
+        with self.assert_error("pass_not_refundable"):
+            passes.refund_pass(self.store, "pat", season.reference, today=date(2026, 12, 23))
 
     def test_season_pass_started_refund_is_pro_rata_minus_fee(self) -> None:
         season = passes.sell_pass(
@@ -111,12 +98,10 @@ class CheckInPassTests(TicketingTestCase):
         self.assertEqual(refunded.refund_cents, 8640)
 
     def test_season_pass_rejects_bad_duration_and_leg(self) -> None:
-        self.assert_error_code(
-            "bad_duration",
-            lambda: passes.sell_pass(
+        with self.assert_error("bad_duration"):
+            passes.sell_pass(
                 self.store, "sam", "STD", "ALP", "BRK", valid_from=DAY, duration_days=14
-            ),
-        )
+            )
         with self.assertRaises(Exception) as caught:
             passes.sell_pass(
                 self.store, "sam", "STD", "ALP", "ALP", valid_from=DAY, duration_days=7

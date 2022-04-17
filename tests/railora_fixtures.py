@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from railora import incidents, network, scheduling, stock, tickets, timetable
@@ -88,10 +90,11 @@ class RailoraTestCase(unittest.TestCase):
         self.store.close()
         self.tmp.cleanup()
 
-    def assert_error_code(self, code: str, fn: object, *args: object, **kwargs: object) -> None:
-        """Assert calling fn raises a RailoraError with exactly this code."""
+    @contextmanager
+    def assert_error(self, code: str) -> Iterator[None]:
+        """Assert the enclosed call raises a RailoraError with exactly this code."""
         with self.assertRaises(RailoraError) as caught:
-            fn(*args, **kwargs)  # type: ignore[operator]
+            yield
         self.assertEqual(caught.exception.code, code)
 
 

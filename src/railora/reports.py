@@ -115,7 +115,7 @@ def departure_board(
 
 def revenue_by_fare(store: Store, *, service_date: str | None = None) -> list[dict[str, object]]:
     day = parse_date(service_date, field="date").isoformat() if service_date else None
-    rows = store.fetchall(
+    return store.query(
         "SELECT f.code AS fare, COUNT(*) AS tickets, "
         "COALESCE(SUM(t.price_cents), 0) AS gross, "
         "COALESCE(SUM(t.refund_cents), 0) AS refunds "
@@ -124,18 +124,15 @@ def revenue_by_fare(store: Store, *, service_date: str | None = None) -> list[di
         "WHERE (? IS NULL OR s.service_date = ?) "
         "GROUP BY f.code ORDER BY f.code",
         (day, day),
-    )
-    return [
-        {
+        lambda row: {
             "fare": row["fare"],
             "tickets": int(row["tickets"]),
             "gross": format_money(int(row["gross"])),
             "refunds": format_money(int(row["refunds"])),
             "net": format_money(int(row["gross"]) - int(row["refunds"])),
             "net_cents": int(row["gross"]) - int(row["refunds"]),
-        }
-        for row in rows
-    ]
+        },
+    )
 
 
 def network_overview(store: Store) -> dict[str, object]:
@@ -203,7 +200,7 @@ def punctuality(store: Store, from_date: str, to_date: str) -> dict[str, object]
     figure is never read as more than it is.
     """
     start, end = _date_range(from_date, to_date)
-    rows = store.fetchall(
+    services = store.query(
         "SELECT s.code AS service, s.service_date AS date, COUNT(*) AS incidents, "
         "SUM(i.delay_min) AS total_delay, MAX(i.delay_min) AS worst_delay, "
         "SUM(i.status <> 'resolved') AS unresolved "
@@ -211,9 +208,7 @@ def punctuality(store: Store, from_date: str, to_date: str) -> dict[str, object]
         "WHERE s.service_date BETWEEN ? AND ? "
         "GROUP BY s.code, s.service_date ORDER BY total_delay DESC, s.code",
         (start, end),
-    )
-    services = [
-        {
+        lambda row: {
             "service": row["service"],
             "date": row["date"],
             "incidents": int(row["incidents"]),
@@ -221,9 +216,8 @@ def punctuality(store: Store, from_date: str, to_date: str) -> dict[str, object]
             "worst_delay_min": int(row["worst_delay"]),
             "mean_delay_min": round(int(row["total_delay"]) / int(row["incidents"]), 1),
             "unresolved": int(row["unresolved"]),
-        }
-        for row in rows
-    ]
+        },
+    )
     return {
         "from": start,
         "to": end,

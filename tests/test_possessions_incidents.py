@@ -25,10 +25,8 @@ class PossessionIncidentTests(ServiceTestCase):
 
     def test_approval_needs_second_person(self) -> None:
         possession = self.propose()
-        self.assert_error_code(
-            "segregation_of_duties",
-            lambda: possessions.transition_possession(self.store, "sam", possession.id, "approved"),
-        )
+        with self.assert_error("segregation_of_duties"):
+            possessions.transition_possession(self.store, "sam", possession.id, "approved")
         approved = possessions.transition_possession(self.store, "pat", possession.id, "approved")
         self.assertEqual(approved.approved_by, "pat")
 
@@ -36,10 +34,8 @@ class PossessionIncidentTests(ServiceTestCase):
         possession = self.propose(start="09:05", end="10:00")
         conflicts = possessions.possession_conflicts(self.store, possession)
         self.assertTrue(any(c["kind"] == "service" for c in conflicts))
-        self.assert_error_code(
-            "possession_conflict",
-            lambda: possessions.transition_possession(self.store, "pat", possession.id, "approved"),
-        )
+        with self.assert_error("possession_conflict"):
+            possessions.transition_possession(self.store, "pat", possession.id, "approved")
 
     def test_possession_lifecycle(self) -> None:
         possession = self.propose()
@@ -63,10 +59,8 @@ class PossessionIncidentTests(ServiceTestCase):
             end_min=parse_clock("23:59"),
             reason="inspection",
         )
-        self.assert_error_code(
-            "possession_conflict",
-            lambda: possessions.transition_possession(self.store, "sam", second.id, "approved"),
-        )
+        with self.assert_error("possession_conflict"):
+            possessions.transition_possession(self.store, "sam", second.id, "approved")
 
     def test_incident_delay_absorbed_by_slack(self) -> None:
         # IC1: ALP dep 09:00, BRK arr 09:15 (min 9.2, slack 5.8),

@@ -133,12 +133,12 @@ def service_window(service: timetable.Service) -> tuple[int, int] | None:
 
 
 def formation(store: Store, service: timetable.Service) -> list[StockUnit]:
-    rows = store.fetchall(
+    return store.query(
         "SELECT u.* FROM formations f JOIN stock_units u ON u.id = f.unit_id "
         "WHERE f.service_id = ? ORDER BY u.code",
         (service.id,),
+        _unit_from_row,
     )
-    return [_unit_from_row(row) for row in rows]
 
 
 def formation_seats(store: Store, service: timetable.Service) -> int:

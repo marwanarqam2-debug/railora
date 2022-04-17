@@ -90,11 +90,11 @@ def get_member(store: Store, code: str) -> CrewMember:
 
 def list_members(store: Store, *, role: str | None = None) -> list[CrewMember]:
     wanted = require_choice(role, CREW_ROLES, field="role") if role else None
-    rows = store.fetchall(
+    member_rows = store.fetchall(
         "SELECT * FROM crew_members WHERE (? IS NULL OR role = ?) ORDER BY code",
         (wanted, wanted),
     )
-    return _members_from_rows(store, rows)
+    return _members_from_rows(store, member_rows)
 
 
 def qualify(store: Store, actor: str | None, code: str, station_code: str) -> CrewMember:
@@ -116,12 +116,12 @@ def qualify(store: Store, actor: str | None, code: str, station_code: str) -> Cr
 
 
 def roster_for(store: Store, service: timetable.Service) -> list[CrewMember]:
-    rows = store.fetchall(
+    roster_rows = store.fetchall(
         "SELECT c.* FROM roster r JOIN crew_members c ON c.id = r.crew_id "
         "WHERE r.service_id = ? ORDER BY c.role, c.code",
         (service.id,),
     )
-    return _members_from_rows(store, rows)
+    return _members_from_rows(store, roster_rows)
 
 
 def _duties(store: Store, member: CrewMember) -> list[tuple[timetable.Service, tuple[int, int]]]:
