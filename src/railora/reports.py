@@ -8,9 +8,8 @@ integer cents until the final formatting step.
 from __future__ import annotations
 
 from railora import network, records, stock, timetable
-from railora.errors import ValidationError
 from railora.store import Store
-from railora.values import format_clock, format_money, parse_date
+from railora.values import format_clock, format_money, parse_date, parse_date_range
 
 
 def daily_summary(store: Store, service_date: str) -> dict[str, object]:
@@ -183,12 +182,7 @@ def service_load(store: Store, service_code: str, service_date: str) -> dict[str
 
 
 def _date_range(from_date: str, to_date: str) -> tuple[str, str]:
-    start = parse_date(from_date, field="from date")
-    end = parse_date(to_date, field="to date")
-    if end < start:
-        raise ValidationError("to date must not be before from date")
-    if (end - start).days > 366:
-        raise ValidationError("report range must be at most 366 days")
+    start, end = parse_date_range(from_date, to_date, max_days=366)
     return start.isoformat(), end.isoformat()
 
 

@@ -150,6 +150,10 @@ def formation_seats(store: Store, service: timetable.Service) -> int:
     return int(row["seats"]) if row else 0
 
 
+def _formation_after(store: Store, service_code: str, service_date: str) -> list[StockUnit]:
+    return formation(store, timetable.get_service(store, service_code, service_date))
+
+
 def assign_unit(
     store: Store, actor: str | None, service_code: str, service_date: str, unit_code: str
 ) -> list[StockUnit]:
@@ -207,7 +211,7 @@ def assign_unit(
             service.ref,
             unit.code,
         )
-    return formation(store, timetable.get_service(store, service_code, service_date))
+    return _formation_after(store, service_code, service_date)
 
 
 def unassign_unit(
@@ -232,7 +236,7 @@ def unassign_unit(
             service.ref,
             unit.code,
         )
-    return formation(store, timetable.get_service(store, service_code, service_date))
+    return _formation_after(store, service_code, service_date)
 
 
 def formation_capacity_kg(store: Store, service: timetable.Service) -> int:

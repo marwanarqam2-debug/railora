@@ -145,7 +145,7 @@ def delay_propagation(store: Store, incident: Incident) -> list[dict[str, object
     Recovery slack on a leg is scheduled time minus the speed-limit minimum;
     delay shrinks by that slack (never below zero) before the next arrival.
     """
-    service = timetable.get_service(store, incident.service_code, incident.service_date)
+    service = timetable.service_of(store, incident)
     stops = service.stops
     start_index = 0
     if incident.at_station is not None:

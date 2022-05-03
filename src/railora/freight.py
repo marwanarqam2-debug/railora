@@ -21,13 +21,12 @@ from railora.errors import (
     ConflictError,
     StateError,
     Transitions,
-    ValidationError,
     require_transition,
 )
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_money,
-    parse_date,
+    parse_date_range,
     require_choice,
     require_int_range,
     require_text,
@@ -210,7 +209,7 @@ def transition_consignment(
         require_transition(
             f"consignment {consignment.reference}", consignment.status, wanted, _TRANSITIONS
         )
-        service = timetable.get_service(store, consignment.service_code, consignment.service_date)
+        service = timetable.service_of(store, consignment)
         if service.status not in _SERVICE_STATES[wanted]:
             raise StateError(
                 f"cannot move a consignment to {wanted} while service "
@@ -241,7 +240,7 @@ def amend_weight(
                 f"only a booked consignment can be amended; this one is {consignment.status}",
                 code="consignment_not_amendable",
             )
-        service = timetable.get_service(store, consignment.service_code, consignment.service_date)
+        service = timetable.service_of(store, consignment)
         if service.status not in ("draft", "published"):
             raise StateError(
                 f"cannot amend freight on a {service.status} service",
@@ -284,12 +283,7 @@ def freight_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
     status so cancelled tonnage is visible rather than silently dropped.
     Attribution is the service date, matching the revenue-range report.
     """
-    start = parse_date(from_date, field="from date")
-    end = parse_date(to_date, field="to date")
-    if end < start:
-        raise ValidationError("to date must not be before from date")
-    if (end - start).days > 366:
-        raise ValidationError("report range must be at most 366 days")
+    start, end = parse_date_range(from_date, to_date, max_days=366)
     groups = store.query(
         "SELECT c.commodity AS commodity, c.status AS status, COUNT(*) AS consignments, "
         "COALESCE(SUM(c.weight_kg), 0) AS weight_kg, "
