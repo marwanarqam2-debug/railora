@@ -44,8 +44,10 @@ running time implied by section speed limits.
 - `service publish|complete|cancel CODE DATE`
 - `service copy CODE DATE NEW_CODE NEW_DATE`
 - `service repeat CODE DATE --from DATE --to DATE [--weekdays 0,1,2,3,4]`
-- `service conflicts CODE DATE` — platform and section conflicts with
-  published services that day.
+- `service conflicts CODE DATE` — platform, section and possession
+  conflicts with published services and approved closures that day.
+- `service validate CODE DATE` — every structural and conflict problem
+  at once; exit 1 when invalid.
 
 ## stock
 
@@ -61,6 +63,9 @@ running time implied by section speed limits.
 - `crew qualify CODE STATION`
 - `crew assign SERVICE DATE CREW`
 - `crew readiness SERVICE DATE`
+- `crew unassign SERVICE DATE CREW`
+- `crew replace SERVICE DATE OLD_CREW NEW_CREW` — atomic, rule-checked swap.
+- `crew duties CODE --from DATE --to DATE` — duties, rest gaps, weekly totals.
 
 ## fare
 
@@ -112,6 +117,10 @@ running time implied by section speed limits.
 - `report revenue [--date DATE]`
 - `report overview`
 - `report load SERVICE DATE`
+- `report punctuality --from DATE --to DATE` — incident delay by service.
+- `report possessions --from DATE --to DATE` — closure calendar by day.
+- `report revenue-range --from DATE --to DATE` — daily net revenue across
+  tickets, freight and season passes.
 - `report metrics` — Prometheus text gauges.
 
 ## export / import / backup / restore

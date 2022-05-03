@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
-from railora import network, stock, tickets, timetable
+from railora import incidents, network, scheduling, stock, tickets, timetable
 from railora.errors import RailoraError
 from railora.store import Store
 from railora.values import parse_clock
@@ -44,7 +46,7 @@ def build_service(
         store, "sam", code, day, "CRD", arrival_min=parse_clock(dep) + 30, platform=2
     )
     if publish:
-        service = timetable.transition_service(store, "sam", code, day, "published")
+        service = scheduling.transition_service(store, "sam", code, day, "published")
     return service
 
 
@@ -88,10 +90,11 @@ class RailoraTestCase(unittest.TestCase):
         self.store.close()
         self.tmp.cleanup()
 
-    def assert_error_code(self, code: str, fn: object, *args: object, **kwargs: object) -> None:
-        """Assert calling fn raises a RailoraError with exactly this code."""
+    @contextmanager
+    def assert_error(self, code: str) -> Iterator[None]:
+        """Assert the enclosed call raises a RailoraError with exactly this code."""
         with self.assertRaises(RailoraError) as caught:
-            fn(*args, **kwargs)  # type: ignore[operator]
+            yield
         self.assertEqual(caught.exception.code, code)
 
 
@@ -103,12 +106,90 @@ class ServiceTestCase(RailoraTestCase):
         build_network(self.store)
         build_service(self.store, "IC1", dep="09:00", publish=True)
 
+    def add_dmu(self, code: str = "DMU1", seats: int = 120) -> stock.StockUnit:
+        return stock.add_unit(
+            self.store,
+            "sam",
+            code,
+            kind="dmu",
+            power="diesel",
+            home_station="ALP",
+            seats=seats,
+            max_speed_kmh=120,
+        )
 
-class TicketingTestCase(RailoraTestCase):
+    def report(
+        self,
+        category: str,
+        severity: str,
+        delay_min: int,
+        description: str,
+        at_station: str | None = None,
+    ) -> incidents.Incident:
+        return incidents.report_incident(
+            self.store,
+            "sam",
+            "IC1",
+            DAY,
+            category=category,
+            severity=severity,
+            delay_min=delay_min,
+            description=description,
+            at_station=at_station,
+        )
+
+
+class TicketingTestCase(ServiceTestCase):
     """ServiceTestCase stage plus formation seats and fare STD."""
 
     seats = 2
 
     def setUp(self) -> None:
-        super().setUp()
+        # build_ticketing includes the network/service stage, so skip
+        # ServiceTestCase.setUp and start from the bare database.
+        RailoraTestCase.setUp(self)
         build_ticketing(self.store, seats=self.seats)
+
+    def sell(self, origin: str = "ALP", destination: str = "CRD") -> tickets.Ticket:
+        return tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", origin, destination)
+
+
+def build_freight_service(store: Store, *, through_to_crd: bool = False) -> None:
+    """Published FR1 freight service with a 10t wagon in its formation."""
+    timetable.create_service(store, "sam", "FR1", DAY, kind="freight")
+    timetable.add_stop(
+        store, "sam", "FR1", DAY, "ALP", departure_min=parse_clock("20:00"), platform=3
+    )
+    if through_to_crd:
+        timetable.add_stop(
+            store,
+            "sam",
+            "FR1",
+            DAY,
+            "BRK",
+            arrival_min=parse_clock("20:20"),
+            departure_min=parse_clock("20:30"),
+            platform=2,
+        )
+        timetable.add_stop(store, "sam", "FR1", DAY, "CRD", arrival_min=parse_clock("20:50"))
+    else:
+        timetable.add_stop(
+            store,
+            "sam",
+            "FR1",
+            DAY,
+            "BRK",
+            arrival_min=parse_clock("20:20"),
+            platform=2,
+        )
+    scheduling.transition_service(store, "sam", "FR1", DAY, "published")
+    stock.add_unit(
+        store,
+        "sam",
+        "WAG1",
+        kind="wagon",
+        power="none",
+        home_station="ALP",
+        capacity_kg=10000,
+    )
+    stock.assign_unit(store, "sam", "FR1", DAY, "WAG1")

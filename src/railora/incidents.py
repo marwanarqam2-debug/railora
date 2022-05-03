@@ -14,14 +14,14 @@ import sqlite3
 from dataclasses import dataclass
 
 from railora import network, records, timetable
-from railora.errors import require_transition
+from railora.errors import Transitions, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import format_clock, require_choice, require_int_range, require_text
 
 INCIDENT_CATEGORIES = ("signal", "track", "stock", "crew", "weather", "other")
 SEVERITIES = ("minor", "major", "critical")
 INCIDENT_STATUSES = ("open", "investigating", "resolved")
-_TRANSITIONS: dict[str, tuple[str, ...]] = {
+_TRANSITIONS: Transitions = {
     "open": ("investigating", "resolved"),
     "investigating": ("resolved",),
     "resolved": (),
@@ -29,7 +29,7 @@ _TRANSITIONS: dict[str, tuple[str, ...]] = {
 
 
 @dataclass(frozen=True)
-class Incident:
+class Incident(records.Record):
     id: int
     service_code: str
     service_date: str
@@ -40,9 +40,6 @@ class Incident:
     description: str
     status: str
     reported_by: str
-
-    def to_dict(self) -> dict[str, object]:
-        return records.to_dict(self)
 
 
 _INCIDENT_SELECT = (
@@ -82,7 +79,7 @@ def report_incident(
         station_code = None
         if at_station is not None:
             station_code = network.get_station(store, at_station).code
-        cursor = store.execute(
+        incident_id = store.insert_id(
             "INSERT INTO incidents(service_id, category, severity, delay_min, at_station, "
             "description, status, reported_by, reported_at) "
             "VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)",
@@ -97,7 +94,6 @@ def report_incident(
                 utc_now_iso(),
             ),
         )
-        incident_id = int(cursor.lastrowid or 0)
         store.audit(
             who,
             "incident.report",

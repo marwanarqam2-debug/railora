@@ -12,12 +12,12 @@ import sqlite3
 from dataclasses import dataclass
 
 from railora import records, stock, timetable
-from railora.errors import ConflictError, StateError, require_transition
+from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import format_money, require_choice, require_int_range, require_text
 
 CONSIGNMENT_STATUSES = ("booked", "loaded", "in_transit", "delivered", "cancelled")
-_TRANSITIONS: dict[str, tuple[str, ...]] = {
+_TRANSITIONS: Transitions = {
     "booked": ("loaded", "cancelled"),
     "loaded": ("in_transit",),
     "in_transit": ("delivered",),

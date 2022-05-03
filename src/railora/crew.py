@@ -13,11 +13,12 @@ from __future__ import annotations
 import json
 import sqlite3
 from dataclasses import dataclass
+from datetime import date
 
 from railora import network, records, stock, timetable
-from railora.errors import ConflictError, StateError
+from railora.errors import ConflictError, NotFoundError, StateError, ValidationError
 from railora.store import Store, utc_now_iso
-from railora.values import require_choice, require_code, require_text
+from railora.values import format_clock, parse_date, require_choice, require_code, require_text
 
 CREW_ROLES = ("driver", "conductor", "shunter")
 MIN_REST_MIN = 12 * 60
@@ -30,16 +31,13 @@ REQUIRED_ROLES: dict[str, tuple[str, ...]] = {
 
 
 @dataclass(frozen=True)
-class CrewMember:
+class CrewMember(records.Record):
     id: int
     code: str
     name: str
     role: str
     home_station: str
     qualifications: tuple[str, ...] = ()
-
-    def to_dict(self) -> dict[str, object]:
-        return records.to_dict(self)
 
 
 def _members_from_rows(store: Store, rows: list[sqlite3.Row]) -> list[CrewMember]:
@@ -92,11 +90,11 @@ def get_member(store: Store, code: str) -> CrewMember:
 
 def list_members(store: Store, *, role: str | None = None) -> list[CrewMember]:
     wanted = require_choice(role, CREW_ROLES, field="role") if role else None
-    rows = store.fetchall(
+    member_rows = store.fetchall(
         "SELECT * FROM crew_members WHERE (? IS NULL OR role = ?) ORDER BY code",
         (wanted, wanted),
     )
-    return _members_from_rows(store, rows)
+    return _members_from_rows(store, member_rows)
 
 
 def qualify(store: Store, actor: str | None, code: str, station_code: str) -> CrewMember:
@@ -118,12 +116,12 @@ def qualify(store: Store, actor: str | None, code: str, station_code: str) -> Cr
 
 
 def roster_for(store: Store, service: timetable.Service) -> list[CrewMember]:
-    rows = store.fetchall(
+    roster_rows = store.fetchall(
         "SELECT c.* FROM roster r JOIN crew_members c ON c.id = r.crew_id "
         "WHERE r.service_id = ? ORDER BY c.role, c.code",
         (service.id,),
     )
-    return _members_from_rows(store, rows)
+    return _members_from_rows(store, roster_rows)
 
 
 def _duties(store: Store, member: CrewMember) -> list[tuple[timetable.Service, tuple[int, int]]]:
@@ -140,47 +138,62 @@ def _duties(store: Store, member: CrewMember) -> list[tuple[timetable.Service, t
     return duties
 
 
+def _check_assignable(store: Store, service: timetable.Service, member: CrewMember) -> None:
+    """Qualification, duty-length, overlap and rest rules for one rostering.
+
+    Shared by assign and replace so a swap can never smuggle in a member
+    a direct assignment would have refused. The service itself is
+    excluded from the member's other duties, which is what makes
+    replacing a member with themselves a no-op rather than a clash.
+    """
+    stations = {stop.station_code for stop in service.stops}
+    missing = sorted(stations - set(member.qualifications))
+    if missing:
+        raise ConflictError(
+            f"{member.code} is not qualified for {', '.join(missing)}",
+            code="crew_not_qualified",
+        )
+    window = stock.service_window(service)
+    if window is None:
+        return
+    if window[1] - window[0] > MAX_DUTY_MIN:
+        raise ConflictError(
+            f"service {service.code} runs {window[1] - window[0]} minutes, over the "
+            f"{MAX_DUTY_MIN}-minute duty limit",
+            code="duty_too_long",
+        )
+    for other, other_window in _duties(store, member):
+        if other.id == service.id:
+            continue
+        if window[0] < other_window[1] and other_window[0] < window[1]:
+            raise ConflictError(
+                f"{member.code} already works {other.code} on {other.service_date} "
+                "at an overlapping time",
+                code="crew_double_booked",
+            )
+        gap = max(window[0] - other_window[1], other_window[0] - window[1])
+        if gap < MIN_REST_MIN:
+            raise ConflictError(
+                f"{member.code} would have only {gap} minutes rest around "
+                f"{other.code} on {other.service_date}; {MIN_REST_MIN} required",
+                code="insufficient_rest",
+            )
+
+
+def _open_service(store: Store, service_code: str, service_date: str) -> timetable.Service:
+    service = timetable.get_service(store, service_code, service_date)
+    if service.status in ("completed", "cancelled"):
+        raise StateError(f"cannot roster crew on a {service.status} service", code="service_closed")
+    return service
+
+
 def assign_crew(
     store: Store, actor: str | None, service_code: str, service_date: str, crew_code: str
 ) -> list[CrewMember]:
     with store.mutation(actor) as who:
-        service = timetable.get_service(store, service_code, service_date)
-        if service.status in ("completed", "cancelled"):
-            raise StateError(
-                f"cannot roster crew on a {service.status} service", code="service_closed"
-            )
+        service = _open_service(store, service_code, service_date)
         member = get_member(store, crew_code)
-        stations = {stop.station_code for stop in service.stops}
-        missing = sorted(stations - set(member.qualifications))
-        if missing:
-            raise ConflictError(
-                f"{member.code} is not qualified for {', '.join(missing)}",
-                code="crew_not_qualified",
-            )
-        window = stock.service_window(service)
-        if window is not None:
-            if window[1] - window[0] > MAX_DUTY_MIN:
-                raise ConflictError(
-                    f"service {service.code} runs {window[1] - window[0]} minutes, over the "
-                    f"{MAX_DUTY_MIN}-minute duty limit",
-                    code="duty_too_long",
-                )
-            for other, other_window in _duties(store, member):
-                if other.id == service.id:
-                    continue
-                if window[0] < other_window[1] and other_window[0] < window[1]:
-                    raise ConflictError(
-                        f"{member.code} already works {other.code} on {other.service_date} "
-                        "at an overlapping time",
-                        code="crew_double_booked",
-                    )
-                gap = max(window[0] - other_window[1], other_window[0] - window[1])
-                if gap < MIN_REST_MIN:
-                    raise ConflictError(
-                        f"{member.code} would have only {gap} minutes rest around "
-                        f"{other.code} on {other.service_date}; {MIN_REST_MIN} required",
-                        code="insufficient_rest",
-                    )
+        _check_assignable(store, service, member)
         try:
             store.execute(
                 "INSERT INTO roster(service_id, crew_id) VALUES (?, ?)",
@@ -191,14 +204,120 @@ def assign_crew(
                 f"{member.code} is already rostered on {service.code}",
                 code="crew_already_rostered",
             ) from exc
-        store.audit(
-            who,
-            "roster.assign",
-            "service",
-            service.ref,
-            member.code,
-        )
+        store.audit(who, "roster.assign", "service", service.ref, member.code)
     return roster_for(store, timetable.get_service(store, service_code, service_date))
+
+
+def unassign_crew(
+    store: Store, actor: str | None, service_code: str, service_date: str, crew_code: str
+) -> list[CrewMember]:
+    with store.mutation(actor) as who:
+        service = _open_service(store, service_code, service_date)
+        member = get_member(store, crew_code)
+        deleted = store.delete_count(
+            "DELETE FROM roster WHERE service_id = ? AND crew_id = ?",
+            (service.id, member.id),
+        )
+        if deleted == 0:
+            raise NotFoundError(
+                f"{member.code} is not rostered on {service.code}",
+                code="crew_not_rostered",
+            )
+        store.audit(who, "roster.unassign", "service", service.ref, member.code)
+    return roster_for(store, timetable.get_service(store, service_code, service_date))
+
+
+def replace_crew(
+    store: Store,
+    actor: str | None,
+    service_code: str,
+    service_date: str,
+    old_code: str,
+    new_code: str,
+) -> list[CrewMember]:
+    """Swap one rostered member for another, atomically and rule-checked.
+
+    The replacement is validated before the old member is removed, and
+    both changes commit together: a refused swap leaves the original
+    roster untouched rather than a service with nobody driving it.
+    """
+    with store.mutation(actor) as who:
+        service = _open_service(store, service_code, service_date)
+        old = get_member(store, old_code)
+        new = get_member(store, new_code)
+        rostered = {member.code for member in roster_for(store, service)}
+        if old.code not in rostered:
+            raise NotFoundError(
+                f"{old.code} is not rostered on {service.code}",
+                code="crew_not_rostered",
+            )
+        if new.code != old.code:
+            if new.code in rostered:
+                raise ConflictError(
+                    f"{new.code} is already rostered on {service.code}",
+                    code="crew_already_rostered",
+                )
+            _check_assignable(store, service, new)
+            store.execute(
+                "DELETE FROM roster WHERE service_id = ? AND crew_id = ?",
+                (service.id, old.id),
+            )
+            store.execute(
+                "INSERT INTO roster(service_id, crew_id) VALUES (?, ?)",
+                (service.id, new.id),
+            )
+        store.audit(who, "roster.replace", "service", service.ref, f"{old.code}->{new.code}")
+    return roster_for(store, timetable.get_service(store, service_code, service_date))
+
+
+def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> dict[str, object]:
+    """Duties, rest gaps and weekly totals for one member over a range."""
+    member = get_member(store, crew_code)
+    start = parse_date(from_date, field="from date")
+    end = parse_date(to_date, field="to date")
+    if end < start:
+        raise ValidationError("to date must not be before from date")
+    duties = sorted(_duties(store, member), key=lambda item: item[1][0])
+    entries: list[dict[str, object]] = []
+    weekly: dict[str, int] = {}
+    previous_end: int | None = None
+    total = 0
+    longest = 0
+    for service, (window_start, window_end) in duties:
+        rest_before = window_start - previous_end if previous_end is not None else None
+        previous_end = window_end
+        day = date.fromisoformat(service.service_date)
+        if not start <= day <= end:
+            continue
+        minutes = window_end - window_start
+        total += minutes
+        longest = max(longest, minutes)
+        iso = day.isocalendar()
+        week = f"{iso.year}-W{iso.week:02d}"
+        weekly[week] = weekly.get(week, 0) + minutes
+        entries.append(
+            {
+                "service": service.code,
+                "date": service.service_date,
+                "starts": format_clock(service.stops[0].start_min),
+                "ends": format_clock(service.stops[-1].end_min),
+                "minutes": minutes,
+                "rest_before_min": rest_before,
+                "rest_ok": rest_before is None or rest_before >= MIN_REST_MIN,
+            }
+        )
+    return {
+        "crew": member.code,
+        "role": member.role,
+        "from": start.isoformat(),
+        "to": end.isoformat(),
+        "duties": entries,
+        "duty_count": len(entries),
+        "total_minutes": total,
+        "longest_duty_min": longest,
+        "weekly_minutes": weekly,
+        "min_rest_min": MIN_REST_MIN,
+    }
 
 
 def readiness(store: Store, service: timetable.Service) -> dict[str, object]:

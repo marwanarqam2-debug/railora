@@ -25,14 +25,8 @@ class PossessionIncidentTests(ServiceTestCase):
 
     def test_approval_needs_second_person(self) -> None:
         possession = self.propose()
-        self.assert_error_code(
-            "segregation_of_duties",
-            possessions.transition_possession,
-            self.store,
-            "sam",
-            possession.id,
-            "approved",
-        )
+        with self.assert_error("segregation_of_duties"):
+            possessions.transition_possession(self.store, "sam", possession.id, "approved")
         approved = possessions.transition_possession(self.store, "pat", possession.id, "approved")
         self.assertEqual(approved.approved_by, "pat")
 
@@ -40,14 +34,8 @@ class PossessionIncidentTests(ServiceTestCase):
         possession = self.propose(start="09:05", end="10:00")
         conflicts = possessions.possession_conflicts(self.store, possession)
         self.assertTrue(any(c["kind"] == "service" for c in conflicts))
-        self.assert_error_code(
-            "possession_conflict",
-            possessions.transition_possession,
-            self.store,
-            "pat",
-            possession.id,
-            "approved",
-        )
+        with self.assert_error("possession_conflict"):
+            possessions.transition_possession(self.store, "pat", possession.id, "approved")
 
     def test_possession_lifecycle(self) -> None:
         possession = self.propose()
@@ -71,29 +59,13 @@ class PossessionIncidentTests(ServiceTestCase):
             end_min=parse_clock("23:59"),
             reason="inspection",
         )
-        self.assert_error_code(
-            "possession_conflict",
-            possessions.transition_possession,
-            self.store,
-            "sam",
-            second.id,
-            "approved",
-        )
+        with self.assert_error("possession_conflict"):
+            possessions.transition_possession(self.store, "sam", second.id, "approved")
 
     def test_incident_delay_absorbed_by_slack(self) -> None:
         # IC1: ALP dep 09:00, BRK arr 09:15 (min 9.2, slack 5.8),
         # BRK dep 09:17, CRD arr 09:30 (min 7.2, slack 5.8).
-        incident = incidents.report_incident(
-            self.store,
-            "sam",
-            "IC1",
-            DAY,
-            category="signal",
-            severity="major",
-            delay_min=20,
-            description="signal failure",
-            at_station="ALP",
-        )
+        incident = self.report("signal", "major", 20, "signal failure", at_station="ALP")
         estimates = incidents.delay_propagation(self.store, incident)
         delays = [entry["delay_min"] for entry in estimates]
         self.assertEqual(delays[0], 20)
@@ -102,16 +74,7 @@ class PossessionIncidentTests(ServiceTestCase):
         self.assertEqual(estimates[2]["scheduled"], "09:30")
 
     def test_incident_lifecycle_and_listing(self) -> None:
-        incident = incidents.report_incident(
-            self.store,
-            "sam",
-            "IC1",
-            DAY,
-            category="weather",
-            severity="minor",
-            delay_min=5,
-            description="leaf fall",
-        )
+        incident = self.report("weather", "minor", 5, "leaf fall")
         incidents.transition_incident(self.store, "pat", incident.id, "investigating")
         resolved = incidents.transition_incident(self.store, "pat", incident.id, "resolved")
         self.assertEqual(resolved.status, "resolved")

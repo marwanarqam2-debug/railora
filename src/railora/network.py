@@ -21,16 +21,13 @@ from railora.values import parse_date, require_code, require_int_range, require_
 
 
 @dataclass(frozen=True)
-class Station:
+class Station(records.Record):
     code: str
     name: str
     platforms: int
     zone: int
     step_free: bool
     opened_on: str | None
-
-    def to_dict(self) -> dict[str, object]:
-        return records.to_dict(self)
 
 
 @dataclass(frozen=True)
@@ -158,12 +155,11 @@ def add_section(
             raise ConflictError(
                 f"a section already connects {start} and {end}", code="section_exists"
             )
-        cursor = store.execute(
+        section_id = store.insert_id(
             "INSERT INTO sections(from_code, to_code, length_m, tracks, max_speed_kmh, "
             "electrified, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (start, end, length, track_count, speed, int(bool(electrified)), who, utc_now_iso()),
         )
-        section_id = int(cursor.lastrowid or 0)
         store.audit(who, "section.add", "section", str(section_id), f"{start}-{end}")
     return get_section(store, section_id)
 

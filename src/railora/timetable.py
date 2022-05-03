@@ -29,21 +29,12 @@ from railora.errors import (
     ConflictError,
     StateError,
     ValidationError,
-    require_transition,
 )
 from railora.store import Store, utc_now_iso
 from railora.values import format_clock, parse_date, require_choice, require_code, require_int_range
 
 SERVICE_KINDS = ("passenger", "freight", "empty")
 SERVICE_STATUSES = ("draft", "published", "completed", "cancelled")
-PLATFORM_BUFFER_MIN = 3
-HEADWAY_MIN = 3
-_TRANSITIONS: dict[str, tuple[str, ...]] = {
-    "draft": ("published", "cancelled"),
-    "published": ("completed", "cancelled"),
-    "completed": (),
-    "cancelled": (),
-}
 
 
 @dataclass(frozen=True)
@@ -209,13 +200,12 @@ def create_service(
             "SELECT id FROM services WHERE code = ? AND service_date = ?", (wanted, day)
         ):
             raise ConflictError(f"service {wanted} already exists on {day}", code="service_exists")
-        cursor = store.execute(
+        service_id = store.insert_id(
             "INSERT INTO services(code, service_date, kind, status, created_by, created_at) "
             "VALUES (?, ?, ?, 'draft', ?, ?)",
             (wanted, day, service_kind, who, utc_now_iso()),
         )
         store.audit(who, "service.create", "service", f"{wanted}@{day}", service_kind)
-        service_id = int(cursor.lastrowid or 0)
     row = store.fetchone("SELECT * FROM services WHERE id = ?", (service_id,))
     row = records.require_row(row, "service")
     return _service_from_row(row)
@@ -297,149 +287,6 @@ def add_stop(
             "service",
             service.ref,
             f"{seq}:{station.code}",
-        )
-    return get_service(store, code, service_date)
-
-
-@dataclass(frozen=True)
-class Traversal:
-    service_code: str
-    section_id: int
-    from_code: str
-    to_code: str
-    start_min: int
-    end_min: int
-    tracks: int
-
-
-def traversals(store: Store, service: Service) -> list[Traversal]:
-    result: list[Traversal] = []
-    for previous, current in zip(service.stops, service.stops[1:], strict=False):
-        section = network.section_between(store, previous.station_code, current.station_code)
-        if section is None or previous.departure_min is None:
-            continue
-        result.append(
-            Traversal(
-                service_code=service.code,
-                section_id=section.id,
-                from_code=previous.station_code,
-                to_code=current.station_code,
-                start_min=previous.departure_min,
-                end_min=current.start_min,
-                tracks=section.tracks,
-            )
-        )
-    return result
-
-
-def _overlaps(
-    first_start: int, first_end: int, second_start: int, second_end: int, buffer: int
-) -> bool:
-    return first_start < second_end + buffer and second_start < first_end + buffer
-
-
-def find_conflicts(store: Store, service: Service) -> list[dict[str, object]]:
-    """Conflicts between ``service`` and other published services that day."""
-    conflicts: list[dict[str, object]] = []
-    others = [
-        other
-        for other in list_services(store, service_date=service.service_date, status="published")
-        if other.id != service.id
-    ]
-    for other in others:
-        for stop in service.stops:
-            for other_stop in other.stops:
-                if (
-                    stop.station_code == other_stop.station_code
-                    and stop.platform == other_stop.platform
-                    and _overlaps(
-                        stop.start_min,
-                        stop.end_min,
-                        other_stop.start_min,
-                        other_stop.end_min,
-                        PLATFORM_BUFFER_MIN,
-                    )
-                ):
-                    conflicts.append(
-                        {
-                            "kind": "platform",
-                            "station": stop.station_code,
-                            "platform": stop.platform,
-                            "with_service": other.code,
-                            "detail": (
-                                f"{service.code} and {other.code} both need platform "
-                                f"{stop.platform} at {stop.station_code} within "
-                                f"{PLATFORM_BUFFER_MIN} minutes"
-                            ),
-                        }
-                    )
-        for mine in traversals(store, service):
-            for theirs in traversals(store, other):
-                if mine.section_id != theirs.section_id:
-                    continue
-                same_direction = mine.from_code == theirs.from_code
-                if mine.tracks == 1:
-                    clash = _overlaps(
-                        mine.start_min, mine.end_min, theirs.start_min, theirs.end_min, 0
-                    )
-                    reason = "single-track section occupied in both directions at once"
-                elif same_direction:
-                    clash = _overlaps(
-                        mine.start_min,
-                        mine.end_min,
-                        theirs.start_min,
-                        theirs.end_min,
-                        HEADWAY_MIN,
-                    )
-                    reason = f"same-direction headway under {HEADWAY_MIN} minutes"
-                else:
-                    clash = False
-                    reason = ""
-                if clash:
-                    conflicts.append(
-                        {
-                            "kind": "section",
-                            "section_id": mine.section_id,
-                            "from": mine.from_code,
-                            "to": mine.to_code,
-                            "with_service": other.code,
-                            "detail": f"{service.code} and {other.code}: {reason}",
-                        }
-                    )
-    return conflicts
-
-
-def transition_service(
-    store: Store, actor: str | None, code: str, service_date: str, target: str
-) -> Service:
-    wanted = require_choice(target, SERVICE_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        service = get_service(store, code, service_date)
-        require_transition(f"service {service.code}", service.status, wanted, _TRANSITIONS)
-        if wanted == "published":
-            if len(service.stops) < 2:
-                raise StateError(
-                    "a published service needs at least an origin and a destination stop",
-                    code="service_incomplete",
-                )
-            if service.stops[0].departure_min is None or service.stops[-1].arrival_min is None:
-                raise StateError(
-                    "the first stop needs a departure and the last an arrival",
-                    code="service_incomplete",
-                )
-            conflicts = find_conflicts(store, service)
-            if conflicts:
-                raise ConflictError(
-                    f"publishing {service.code} would conflict: {conflicts[0]['detail']}",
-                    code="timetable_conflict",
-                )
-        store.execute("UPDATE services SET status = ? WHERE id = ?", (wanted, service.id))
-        store.audit(
-            who,
-            f"service.{wanted}",
-            "service",
-            service.ref,
-            f"{service.status}->{wanted}",
         )
     return get_service(store, code, service_date)
 

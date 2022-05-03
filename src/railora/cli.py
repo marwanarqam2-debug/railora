@@ -24,6 +24,7 @@ from railora import (
     passes,
     possessions,
     reports,
+    scheduling,
     stock,
     tickets,
     timetable,
@@ -95,16 +96,19 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
             for svc in timetable.list_services(s, service_date=a.date, status=a.status)
         ],
         "show": lambda a, s: timetable.get_service(s, a.code, a.date).to_dict(),
-        "publish": lambda a, s: timetable.transition_service(
+        "publish": lambda a, s: scheduling.transition_service(
             s, a.actor, a.code, a.date, "published"
         ).to_dict(),
-        "complete": lambda a, s: timetable.transition_service(
+        "complete": lambda a, s: scheduling.transition_service(
             s, a.actor, a.code, a.date, "completed"
         ).to_dict(),
-        "cancel": lambda a, s: timetable.transition_service(
+        "cancel": lambda a, s: scheduling.transition_service(
             s, a.actor, a.code, a.date, "cancelled"
         ).to_dict(),
-        "conflicts": lambda a, s: timetable.find_conflicts(
+        "conflicts": lambda a, s: scheduling.find_conflicts(
+            s, timetable.get_service(s, a.code, a.date)
+        ),
+        "validate": lambda a, s: scheduling.validate_service(
             s, timetable.get_service(s, a.code, a.date)
         ),
         "copy": lambda a, s: timetable.copy_service(
@@ -145,6 +149,11 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "qualify": lambda a, s: crew.qualify(s, a.actor, a.code, a.station).to_dict(),
         "assign": lambda a, s: _dicts(crew.assign_crew(s, a.actor, a.service, a.date, a.crew)),
         "readiness": lambda a, s: crew.readiness(s, timetable.get_service(s, a.service, a.date)),
+        "unassign": lambda a, s: _dicts(crew.unassign_crew(s, a.actor, a.service, a.date, a.crew)),
+        "replace": lambda a, s: _dicts(
+            crew.replace_crew(s, a.actor, a.service, a.date, a.old_crew, a.new_crew)
+        ),
+        "duties": lambda a, s: crew.duty_report(s, a.code, a.from_date, a.to_date),
     },
     "fare": {
         "add": lambda a, s: tickets.add_fare(
@@ -290,6 +299,9 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "overview": lambda _a, s: reports.network_overview(s),
         "metrics": lambda _a, s: observability.metrics_text(s),
         "load": lambda a, s: reports.service_load(s, a.service, a.date),
+        "punctuality": lambda a, s: reports.punctuality(s, a.from_date, a.to_date),
+        "possessions": lambda a, s: reports.possession_calendar(s, a.from_date, a.to_date),
+        "revenue-range": lambda a, s: reports.revenue_range(s, a.from_date, a.to_date),
     },
     "actor": {
         "register": lambda a, s: actors.register_actor(s, a.actor, a.name, role=a.role).to_dict(),

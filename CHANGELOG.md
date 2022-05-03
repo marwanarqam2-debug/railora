@@ -6,6 +6,33 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0] - 2023-12-23
+
+### Added
+
+- Possession-aware timetable conflicts: publishing a service through an
+  approved or active possession is refused, activating a possession
+  rechecks published services, and `service validate CODE DATE`
+  reports structural problems and conflicts together.
+- Range reports: `report punctuality`, `report possessions` and
+  `report revenue-range` over an explicit date range (at most 366
+  days), with incident delay named as delay rather than arrival
+  punctuality and revenue attributed reproducibly by product.
+- Crew depth: `crew unassign`, atomic rule-checked `crew replace`,
+  and `crew duties` reporting duties, rest gaps and ISO-week totals.
+
+### Changed
+
+- Scheduling rules (traversals, conflicts, transitions) split out of
+  the timetable module into `scheduling.py` at a real seam.
+- Daily summary runs two queries instead of six; formation and report
+  row mapping go through `store.query`; models share a `Record`
+  presentation mixin; insert/delete audit helpers and a shared
+  `Transitions` alias replace repeated scaffolding.
+- Tests assert typed error codes with a context manager and share
+  fixture stages instead of repeating setup.
+
+
 ## [0.13.0] - 2023-12-23
 
 ### Added

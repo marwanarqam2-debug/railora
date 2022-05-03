@@ -42,6 +42,13 @@ def require_found(row: sqlite3.Row | None, message: str, code: str) -> sqlite3.R
     return row
 
 
+class Record:
+    """Dataclass model whose presentation is the shared field mapping."""
+
+    def to_dict(self) -> dict[str, object]:
+        return to_dict(self)
+
+
 def from_row(cls: type[T], row: sqlite3.Row, **overrides: Any) -> T:
     """Build ``cls`` from a row, converting SQLite integers to bools.
 
