@@ -210,6 +210,17 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("load", "depart", "deliver", "cancel"):
         sub = freight_cmd.add_parser(name, help=f"{name} a consignment")
         _args(sub, "reference")
+        sub.add_argument("--note", default=None, help="recorded on the event history")
+    for name in ("show", "events"):
+        sub = freight_cmd.add_parser(name, help=f"{name} a consignment")
+        _args(sub, "reference")
+    gamend = freight_cmd.add_parser("amend", help="amend booked weight before loading")
+    _args(gamend, "reference")
+    gamend.add_argument("--weight-kg", type=int, required=True)
+    gamend.add_argument("--note", default=None)
+    greport = freight_cmd.add_parser("report", help="freight by commodity and status")
+    greport.add_argument("--from", dest="from_date", required=True)
+    greport.add_argument("--to", dest="to_date", required=True)
     glist = freight_cmd.add_parser("list", help="list consignments for a service")
     _args(glist, "service", "date")
     _status(glist)
