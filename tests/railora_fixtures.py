@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from railora import incidents, network, scheduling, stock, tickets, timetable
+from railora import crew, incidents, network, scheduling, stock, tickets, timetable
 from railora.errors import RailoraError
 from railora.store import Store
 from railora.values import parse_clock
@@ -117,6 +117,12 @@ class ServiceTestCase(RailoraTestCase):
             seats=seats,
             max_speed_kmh=120,
         )
+
+    def assign_unit(self, code: str = "DMU1") -> list[stock.StockUnit]:
+        return stock.assign_unit(self.store, "sam", "IC1", DAY, code)
+
+    def assign_crew(self, code: str = "DRV1") -> list[crew.CrewMember]:
+        return crew.assign_crew(self.store, "sam", "IC1", DAY, code)
 
     def report(
         self,
