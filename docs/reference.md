@@ -115,8 +115,15 @@ running time implied by section speed limits.
 ## incident
 
 - `incident report SERVICE DATE --category CATEGORY --severity SEVERITY --delay-min N --description TEXT [--at-station CODE]`
-- `incident investigate|resolve|show|propagation ID`
+- `incident investigate|resolve|show|propagation ID` — resolving is
+  refused while follow-up actions are still open.
 - `incident list [--status STATUS] [--service CODE]`
+- `incident action-add ID --title TEXT --owner NAME --due DATE`
+- `incident actions ID [--status STATUS]`
+- `incident action-done|action-cancel ACTION_ID`
+- `incident overdue --on DATE` — open actions past due, oldest first.
+- `incident summary --from DATE --to DATE` — by category, severity
+  and status, with delay and open-action counts.
 
 ## report
 

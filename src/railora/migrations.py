@@ -323,4 +323,26 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "FROM consignments WHERE status <> 'booked'",
         ),
     ),
+    (
+        9,
+        (
+            """
+            CREATE TABLE incident_actions (
+                id INTEGER PRIMARY KEY,
+                incident_id INTEGER NOT NULL
+                    REFERENCES incidents(id) ON DELETE CASCADE,
+                title TEXT NOT NULL,
+                owner TEXT NOT NULL,
+                due_date TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open'
+                    CHECK (status IN ('open', 'done', 'cancelled')),
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                closed_by TEXT,
+                closed_at TEXT
+            )
+            """,
+            "CREATE INDEX incident_actions_idx ON incident_actions(incident_id, status, due_date)",
+        ),
+    ),
 )
