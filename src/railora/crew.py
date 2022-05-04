@@ -16,9 +16,15 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import network, records, stock, timetable
-from railora.errors import ConflictError, NotFoundError, StateError, ValidationError
+from railora.errors import ConflictError, NotFoundError, StateError
 from railora.store import Store, utc_now_iso
-from railora.values import format_clock, parse_date, require_choice, require_code, require_text
+from railora.values import (
+    format_clock,
+    parse_date_range,
+    require_choice,
+    require_code,
+    require_text,
+)
 
 CREW_ROLES = ("driver", "conductor", "shunter")
 MIN_REST_MIN = 12 * 60
@@ -180,6 +186,10 @@ def _check_assignable(store: Store, service: timetable.Service, member: CrewMemb
             )
 
 
+def _roster_after(store: Store, service_code: str, service_date: str) -> list[CrewMember]:
+    return roster_for(store, timetable.get_service(store, service_code, service_date))
+
+
 def _open_service(store: Store, service_code: str, service_date: str) -> timetable.Service:
     service = timetable.get_service(store, service_code, service_date)
     if service.status in ("completed", "cancelled"):
@@ -205,7 +215,7 @@ def assign_crew(
                 code="crew_already_rostered",
             ) from exc
         store.audit(who, "roster.assign", "service", service.ref, member.code)
-    return roster_for(store, timetable.get_service(store, service_code, service_date))
+    return _roster_after(store, service_code, service_date)
 
 
 def unassign_crew(
@@ -224,7 +234,7 @@ def unassign_crew(
                 code="crew_not_rostered",
             )
         store.audit(who, "roster.unassign", "service", service.ref, member.code)
-    return roster_for(store, timetable.get_service(store, service_code, service_date))
+    return _roster_after(store, service_code, service_date)
 
 
 def replace_crew(
@@ -267,16 +277,13 @@ def replace_crew(
                 (service.id, new.id),
             )
         store.audit(who, "roster.replace", "service", service.ref, f"{old.code}->{new.code}")
-    return roster_for(store, timetable.get_service(store, service_code, service_date))
+    return _roster_after(store, service_code, service_date)
 
 
 def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> dict[str, object]:
     """Duties, rest gaps and weekly totals for one member over a range."""
     member = get_member(store, crew_code)
-    start = parse_date(from_date, field="from date")
-    end = parse_date(to_date, field="to date")
-    if end < start:
-        raise ValidationError("to date must not be before from date")
+    start, end = parse_date_range(from_date, to_date)
     duties = sorted(_duties(store, member), key=lambda item: item[1][0])
     entries: list[dict[str, object]] = []
     weekly: dict[str, int] = {}

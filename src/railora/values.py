@@ -76,6 +76,19 @@ def parse_date(text: str, *, field: str = "date") -> date:
     return parsed
 
 
+def parse_date_range(
+    from_date: str, to_date: str, *, max_days: int | None = None
+) -> tuple[date, date]:
+    """Parse an inclusive report range, refusing reversed or oversized spans."""
+    start = parse_date(from_date, field="from date")
+    end = parse_date(to_date, field="to date")
+    if end < start:
+        raise ValidationError("to date must not be before from date")
+    if max_days is not None and (end - start).days > max_days:
+        raise ValidationError(f"report range must be at most {max_days} days")
+    return start, end
+
+
 def require_code(text: str, *, field: str = "code") -> str:
     """Validate a short speakable code such as a station or service code."""
     cleaned = text.strip().upper()

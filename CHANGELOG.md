@@ -6,6 +6,30 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0] - 2023-12-23
+
+### Added
+
+- Freight event history (`freight events REFERENCE`, migration 8):
+  booking, amendment and every transition append an event in the same
+  transaction; existing consignments are backfilled from their booked
+  fields with the backfill stated on the event.
+- `freight show REFERENCE`, `freight amend REFERENCE --weight-kg N`
+  (booked only, reprices at the original rate, rechecks formation
+  capacity excluding the weight being replaced) and
+  `freight report --from DATE --to DATE` by commodity and status,
+  with cancelled revenue excluded and cancelled weight still shown.
+- Consignment transitions refuse impossible service states, such as
+  loading onto a completed service or departing on a draft.
+
+### Changed
+
+- One date-range rule (`values.parse_date_range`) serves every range
+  report; records carrying a service identity resolve it through
+  `timetable.service_of`; freight capacity checking and the CLI
+  transition dispatch each have one shared home.
+
+
 ## [0.14.0] - 2023-12-23
 
 ### Added

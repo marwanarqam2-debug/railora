@@ -27,13 +27,13 @@ class StockCrewTests(ServiceTestCase):
         stock.add_unit(
             self.store, "sam", "C1", kind="coach", power="none", home_station="ALP", seats=64
         )
-        stock.assign_unit(self.store, "sam", "IC1", DAY, "DMU1")
+        self.assign_unit()
         units = stock.assign_unit(self.store, "sam", "IC1", DAY, "C1")
         self.assertEqual([u.code for u in units], ["C1", "DMU1"])
         service = timetable.get_service(self.store, "IC1", DAY)
         self.assertEqual(stock.formation_seats(self.store, service), 184)
         with self.assertRaises(ConflictError):
-            stock.assign_unit(self.store, "sam", "IC1", DAY, "DMU1")
+            self.assign_unit()
         units = stock.unassign_unit(self.store, "sam", "IC1", DAY, "C1")
         self.assertEqual([u.code for u in units], ["DMU1"])
 
@@ -46,7 +46,7 @@ class StockCrewTests(ServiceTestCase):
 
     def test_unavailable_and_double_booked_units(self) -> None:
         self.add_dmu()
-        stock.assign_unit(self.store, "sam", "IC1", DAY, "DMU1")
+        self.assign_unit()
         build_service(self.store, "IC2", dep="09:10")
         with self.assert_error("unit_double_booked"):
             stock.assign_unit(self.store, "sam", "IC2", DAY, "DMU1")
@@ -72,11 +72,11 @@ class StockCrewTests(ServiceTestCase):
         self.add_crew("DRV1", "driver", qualify_all=False)
         crew.qualify(self.store, "sam", "DRV1", "ALP")
         with self.assert_error("crew_not_qualified"):
-            crew.assign_crew(self.store, "sam", "IC1", DAY, "DRV1")
+            self.assign_crew()
 
     def test_rest_rule_across_days(self) -> None:
         self.add_crew("DRV1", "driver")
-        crew.assign_crew(self.store, "sam", "IC1", DAY, "DRV1")
+        self.assign_crew()
         # Next duty 4 hours after IC1 ends (09:30): inside 12h rest.
         build_service(self.store, "IC9", dep="13:30")
         with self.assert_error("insufficient_rest"):
@@ -92,10 +92,10 @@ class StockCrewTests(ServiceTestCase):
         self.assertFalse(report["ready"])
         self.assertEqual(report["missing"], ["powered unit", "driver", "conductor"])
         self.add_dmu()
-        stock.assign_unit(self.store, "sam", "IC1", DAY, "DMU1")
+        self.assign_unit()
         self.add_crew("DRV1", "driver")
         self.add_crew("CON1", "conductor")
-        crew.assign_crew(self.store, "sam", "IC1", DAY, "DRV1")
+        self.assign_crew()
         crew.assign_crew(self.store, "sam", "IC1", DAY, "CON1")
         report = crew.readiness(self.store, service)
         self.assertTrue(report["ready"])
@@ -105,7 +105,7 @@ class StockCrewTests(ServiceTestCase):
         self.add_crew("DRV1", "driver")
         self.add_crew("DRV2", "driver")
         self.add_crew("DRV3", "driver", qualify_all=False)
-        crew.assign_crew(self.store, "sam", "IC1", DAY, "DRV1")
+        self.assign_crew()
         # Unqualified replacement is refused and the roster is untouched.
         with self.assert_error("crew_not_qualified"):
             crew.replace_crew(self.store, "sam", "IC1", DAY, "DRV1", "DRV3")
@@ -119,7 +119,7 @@ class StockCrewTests(ServiceTestCase):
 
     def test_duty_report_rest_and_weekly_totals(self) -> None:
         self.add_crew("DRV1", "driver")
-        crew.assign_crew(self.store, "sam", "IC1", DAY, "DRV1")
+        self.assign_crew()
         build_service(self.store, "IC10", dep="09:00", day="2026-12-25")
         crew.assign_crew(self.store, "sam", "IC10", "2026-12-25", "DRV1")
         report = crew.duty_report(self.store, "DRV1", DAY, "2026-12-31")

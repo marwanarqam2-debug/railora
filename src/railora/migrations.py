@@ -295,4 +295,32 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON season_passes(status, valid_from, valid_to)",
         ),
     ),
+    (
+        8,
+        (
+            """
+            CREATE TABLE consignment_events (
+                id INTEGER PRIMARY KEY,
+                consignment_id INTEGER NOT NULL
+                    REFERENCES consignments(id) ON DELETE CASCADE,
+                status TEXT NOT NULL
+                    CHECK (status IN ('booked', 'loaded', 'in_transit', 'delivered',
+                                      'cancelled', 'amended')),
+                actor TEXT NOT NULL,
+                note TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX consignment_events_idx ON consignment_events(consignment_id, id)",
+            "INSERT INTO consignment_events"
+            "(consignment_id, status, actor, note, created_at) "
+            "SELECT id, 'booked', booked_by, 'backfilled at migration 8', booked_at "
+            "FROM consignments",
+            "INSERT INTO consignment_events"
+            "(consignment_id, status, actor, note, created_at) "
+            "SELECT id, status, booked_by, "
+            "'current status backfilled at migration 8', booked_at "
+            "FROM consignments WHERE status <> 'booked'",
+        ),
+    ),
 )

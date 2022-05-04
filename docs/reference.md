@@ -95,7 +95,15 @@ running time implied by section speed limits.
 ## freight
 
 - `freight book SERVICE DATE ORIGIN DESTINATION --commodity TEXT --weight-kg N --rate-per-kg AMOUNT`
-- `freight load|depart|deliver|cancel REFERENCE`
+- `freight load|depart|deliver|cancel REFERENCE [--note TEXT]` — moves are
+  refused when the service state makes them impossible (for example
+  departing on a draft or loading onto a completed service).
+- `freight show REFERENCE`
+- `freight events REFERENCE` — booking, amendment and transition history.
+- `freight amend REFERENCE --weight-kg N [--note TEXT]` — booked only;
+  reprices at the original rate and rechecks formation capacity.
+- `freight report --from DATE --to DATE` — by commodity and status;
+  revenue excludes cancelled consignments.
 - `freight list SERVICE DATE [--status STATUS]`
 
 ## possession

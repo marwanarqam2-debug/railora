@@ -218,18 +218,27 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "list": lambda a, s: _dicts(
             freight.list_consignments(s, a.service, a.date, status=a.status)
         ),
-        "load": lambda a, s: freight.transition_consignment(
-            s, a.actor, a.reference, "loaded"
+        "show": lambda a, s: freight.get_consignment(s, a.reference).to_dict(),
+        "events": lambda a, s: _dicts(freight.consignment_events(s, a.reference)),
+        "amend": lambda a, s: freight.amend_weight(
+            s, a.actor, a.reference, a.weight_kg, note=a.note or ""
         ).to_dict(),
-        "depart": lambda a, s: freight.transition_consignment(
-            s, a.actor, a.reference, "in_transit"
-        ).to_dict(),
-        "deliver": lambda a, s: freight.transition_consignment(
-            s, a.actor, a.reference, "delivered"
-        ).to_dict(),
-        "cancel": lambda a, s: freight.transition_consignment(
-            s, a.actor, a.reference, "cancelled"
-        ).to_dict(),
+        "report": lambda a, s: freight.freight_report(s, a.from_date, a.to_date),
+        **{
+            name: (
+                lambda target: (
+                    lambda a, s: freight.transition_consignment(
+                        s, a.actor, a.reference, target, note=a.note or ""
+                    ).to_dict()
+                )
+            )(status)
+            for name, status in (
+                ("load", "loaded"),
+                ("depart", "in_transit"),
+                ("deliver", "delivered"),
+                ("cancel", "cancelled"),
+            )
+        },
     },
     "possession": {
         "propose": lambda a, s: possessions.propose_possession(

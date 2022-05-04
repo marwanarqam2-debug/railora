@@ -23,6 +23,7 @@ import json
 import sqlite3
 from dataclasses import dataclass
 from datetime import timedelta
+from typing import Protocol
 
 from railora import network, records
 from railora.errors import (
@@ -144,6 +145,21 @@ def _stops_for_many(store: Store, service_ids: list[int]) -> dict[int, tuple[Sto
 
 def _stops_for(store: Store, service_id: int) -> tuple[Stop, ...]:
     return _stops_for_many(store, [service_id])[service_id]
+
+
+class ServiceRecord(Protocol):
+    """Any record carrying the code/date identity of its service."""
+
+    @property
+    def service_code(self) -> str: ...
+
+    @property
+    def service_date(self) -> str: ...
+
+
+def service_of(store: Store, record: ServiceRecord) -> Service:
+    """The service a ticket, consignment or incident belongs to."""
+    return get_service(store, record.service_code, record.service_date)
 
 
 def get_service(store: Store, code: str, service_date: str) -> Service:

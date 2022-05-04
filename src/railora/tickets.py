@@ -316,7 +316,7 @@ def refund_ticket(
         fare = get_fare(store, ticket.fare_code)
         if not fare.refundable:
             raise ConflictError(f"fare {fare.code} is non-refundable", code="fare_non_refundable")
-        service = timetable.get_service(store, ticket.service_code, ticket.service_date)
+        service = timetable.service_of(store, ticket)
         departure_dt = _stop_datetime(service, ticket.origin_code, arrival=False)
         minutes_before = int((departure_dt - moment).total_seconds() // 60)
         percent = refund_percent(minutes_before)
@@ -354,7 +354,7 @@ def check_in_ticket(
                 f"ticket {ticket.reference} is {ticket.status}, not sold",
                 code="ticket_not_checkable",
             )
-        service = timetable.get_service(store, ticket.service_code, ticket.service_date)
+        service = timetable.service_of(store, ticket)
         if service.status not in ("published", "completed"):
             raise StateError(
                 f"cannot check in on a {service.status} service",
