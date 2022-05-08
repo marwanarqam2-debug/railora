@@ -98,12 +98,12 @@ def get_consignment(store: Store, reference: str) -> Consignment:
 
 
 def booked_weight_kg(store: Store, service: timetable.Service) -> int:
-    row = store.fetchone(
+    return store.scalar_int(
         "SELECT COALESCE(SUM(weight_kg), 0) AS total FROM consignments "
         "WHERE service_id = ? AND status IN (SELECT value FROM json_each(?))",
         (service.id, json.dumps(_ACTIVE)),
+        "total",
     )
-    return int(row["total"]) if row else 0
 
 
 def _require_capacity(

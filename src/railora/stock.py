@@ -142,12 +142,12 @@ def formation(store: Store, service: timetable.Service) -> list[StockUnit]:
 
 
 def formation_seats(store: Store, service: timetable.Service) -> int:
-    row = store.fetchone(
+    return store.scalar_int(
         "SELECT COALESCE(SUM(u.seats), 0) AS seats FROM formations f "
         "JOIN stock_units u ON u.id = f.unit_id WHERE f.service_id = ?",
         (service.id,),
+        "seats",
     )
-    return int(row["seats"]) if row else 0
 
 
 def _formation_after(store: Store, service_code: str, service_date: str) -> list[StockUnit]:
@@ -240,9 +240,9 @@ def unassign_unit(
 
 
 def formation_capacity_kg(store: Store, service: timetable.Service) -> int:
-    row = store.fetchone(
+    return store.scalar_int(
         "SELECT COALESCE(SUM(u.capacity_kg), 0) AS capacity FROM formations f "
         "JOIN stock_units u ON u.id = f.unit_id WHERE f.service_id = ?",
         (service.id,),
+        "capacity",
     )
-    return int(row["capacity"]) if row else 0

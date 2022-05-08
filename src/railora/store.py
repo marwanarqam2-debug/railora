@@ -185,6 +185,11 @@ class Store:
         """Fetch rows and map each through ``factory`` in one expression."""
         return [factory(row) for row in self.fetchall(sql, params)]
 
+    def scalar_int(self, sql: str, params: Sequence[object], column: str) -> int:
+        """One aggregate integer, treating a missing aggregate row as zero."""
+        row = self.fetchone(sql, params)
+        return int(row[column]) if row is not None and row[column] is not None else 0
+
     def audit(self, actor: str, action: str, entity: str, entity_id: str, detail: str = "") -> None:
         """Record a mutation. Must be called inside the mutation's transaction
         so the change and its audit row commit or roll back together."""

@@ -157,11 +157,11 @@ def transition_incident(store: Store, actor: str | None, incident_id: int, targe
 
 
 def _open_action_count(store: Store, incident_id: int) -> int:
-    row = store.fetchone(
+    return store.scalar_int(
         "SELECT COUNT(*) AS n FROM incident_actions WHERE incident_id = ? AND status = 'open'",
         (incident_id,),
+        "n",
     )
-    return int(row["n"]) if row else 0
 
 
 def _action_from_row(row: sqlite3.Row) -> IncidentAction:

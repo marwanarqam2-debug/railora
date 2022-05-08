@@ -247,11 +247,11 @@ def sell_ticket(
         fare = get_fare(store, fare_code)
         start, end = timetable.require_served_leg(store, service, origin, destination)
         seats = stock.formation_seats(store, service)
-        sold_row = store.fetchone(
+        sold = store.scalar_int(
             "SELECT COUNT(*) AS n FROM tickets WHERE service_id = ? AND status IN ('sold', 'used')",
             (service.id,),
+            "n",
         )
-        sold = int(sold_row["n"]) if sold_row else 0
         if sold >= seats:
             raise ConflictError(
                 f"service {service.code} is full ({sold}/{seats} seats sold)",
