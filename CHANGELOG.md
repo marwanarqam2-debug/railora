@@ -6,6 +6,28 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0] - 2023-12-23
+
+### Added
+
+- Incident follow-up actions (migration 9): `incident action-add`,
+  `incident actions`, `incident action-done` and
+  `incident action-cancel`, each with an owner and due date.
+  Resolving an incident is refused while actions are open, and a
+  resolved incident takes no new actions.
+- `incident overdue --on DATE` lists open actions past due, oldest
+  first, with days overdue and their service.
+- `incident summary --from DATE --to DATE` groups incidents by
+  category, severity and status with total/mean delay and open
+  follow-up counts.
+
+### Changed
+
+- Delay-propagation leg slack, formation totals (seats/capacity),
+  service stop attachment and scalar aggregate queries each have one
+  shared home instead of near-identical copies.
+
+
 ## [0.15.0] - 2023-12-23
 
 ### Added
