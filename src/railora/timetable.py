@@ -132,13 +132,13 @@ def _stops_for_many(store: Store, service_ids: list[int]) -> dict[int, tuple[Sto
     """
     if not service_ids:
         return {}
-    rows = store.fetchall(
+    stop_rows = store.fetchall(
         "SELECT * FROM stops WHERE service_id IN "
         "(SELECT value FROM json_each(?)) ORDER BY service_id, seq",
         (json.dumps(service_ids),),
     )
     grouped: dict[int, list[Stop]] = {service_id: [] for service_id in service_ids}
-    for row in rows:
+    for row in stop_rows:
         grouped[row["service_id"]].append(_stop_from_row(row))
     return {service_id: tuple(stops) for service_id, stops in grouped.items()}
 
@@ -179,30 +179,29 @@ def list_services(
 ) -> list[Service]:
     day = parse_date(service_date, field="service date").isoformat() if service_date else None
     wanted_status = require_choice(status, SERVICE_STATUSES, field="status") if status else None
-    rows = store.fetchall(
+    service_rows = store.fetchall(
         "SELECT * FROM services WHERE (? IS NULL OR service_date = ?) "
         "AND (? IS NULL OR status = ?) ORDER BY service_date, code",
         (day, day, wanted_status, wanted_status),
     )
-    stops = _stops_for_many(store, [row["id"] for row in rows])
-    return [_service_from_row(row, stops[row["id"]]) for row in rows]
+    return _attach_stops(store, service_rows)
 
 
 def services_by_ids(store: Store, service_ids: list[int]) -> list[Service]:
     """Services with stops for many ids in two queries, in id order given."""
     if not service_ids:
         return []
-    rows = store.fetchall(
+    service_rows = store.fetchall(
         "SELECT * FROM services WHERE id IN (SELECT value FROM json_each(?))",
         (json.dumps(service_ids),),
     )
-    by_id = {row["id"]: row for row in rows}
-    stops = _stops_for_many(store, service_ids)
-    return [
-        _service_from_row(by_id[service_id], stops[service_id])
-        for service_id in service_ids
-        if service_id in by_id
-    ]
+    by_id = {service.id: service for service in _attach_stops(store, service_rows)}
+    return [by_id[service_id] for service_id in service_ids if service_id in by_id]
+
+
+def _attach_stops(store: Store, service_rows: list[sqlite3.Row]) -> list[Service]:
+    stops = _stops_for_many(store, [row["id"] for row in service_rows])
+    return [_service_from_row(row, stops[row["id"]]) for row in service_rows]
 
 
 def create_service(

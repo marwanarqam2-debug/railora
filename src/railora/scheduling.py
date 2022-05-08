@@ -147,13 +147,13 @@ def possession_conflicts_for(store: Store, service: timetable.Service) -> list[d
     mine = traversals(store, service)
     if not mine:
         return []
-    rows = store.fetchall(
+    possession_rows = store.fetchall(
         "SELECT * FROM possessions WHERE possession_date = ? "
         "AND status IN ('approved', 'active') ORDER BY start_min",
         (service.service_date,),
     )
     conflicts: list[dict[str, object]] = []
-    for row in rows:
+    for row in possession_rows:
         for traversal in mine:
             if traversal.section_id != row["section_id"]:
                 continue
