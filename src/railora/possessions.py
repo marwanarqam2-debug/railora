@@ -116,7 +116,7 @@ def possession_conflicts(store: Store, possession: Possession) -> list[dict[str,
         possession.start_min,
         possession.end_min,
     )
-    rows = store.fetchall(
+    clash_rows = store.fetchall(
         "SELECT * FROM possessions WHERE section_id = ? AND possession_date = ? "
         "AND id <> ? AND status IN ('approved', 'active') "
         "AND start_min < ? AND ? < end_min",
@@ -128,7 +128,7 @@ def possession_conflicts(store: Store, possession: Possession) -> list[dict[str,
             possession.start_min,
         ),
     )
-    for row in rows:
+    for row in clash_rows:
         conflicts.append(
             {
                 "kind": "possession",

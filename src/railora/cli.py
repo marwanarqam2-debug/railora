@@ -283,14 +283,30 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
             description=a.description,
             at_station=a.at_station,
         ).to_dict(),
-        "investigate": lambda a, s: incidents.transition_incident(
-            s, a.actor, a.id, "investigating"
-        ).to_dict(),
-        "resolve": lambda a, s: incidents.transition_incident(
-            s, a.actor, a.id, "resolved"
-        ).to_dict(),
+        **{
+            name: (
+                lambda target: (
+                    lambda a, s: incidents.transition_incident(s, a.actor, a.id, target).to_dict()
+                )
+            )(status)
+            for name, status in (("investigate", "investigating"), ("resolve", "resolved"))
+        },
         "show": lambda a, s: incidents.get_incident(s, a.id).to_dict(),
         "propagation": lambda a, s: incidents.delay_propagation(s, incidents.get_incident(s, a.id)),
+        "action-add": lambda a, s: incidents.add_action(
+            s, a.actor, a.id, title=a.title, owner=a.owner, due_date=a.due
+        ).to_dict(),
+        "actions": lambda a, s: _dicts(incidents.list_actions(s, a.id, status=a.status)),
+        **{
+            name: (
+                lambda target: (
+                    lambda a, s: incidents.transition_action(s, a.actor, a.id, target).to_dict()
+                )
+            )(status)
+            for name, status in (("action-done", "done"), ("action-cancel", "cancelled"))
+        },
+        "overdue": lambda a, s: incidents.overdue_actions(s, a.on_date),
+        "summary": lambda a, s: incidents.incident_summary(s, a.from_date, a.to_date),
         "list": lambda a, s: _dicts(
             incidents.list_incidents(s, status=a.status, service_code=a.service)
         ),

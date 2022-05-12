@@ -83,6 +83,62 @@ class PossessionIncidentTests(ServiceTestCase):
         self.assertEqual(len(incidents.list_incidents(self.store, status="resolved")), 1)
         self.assertEqual(len(incidents.list_incidents(self.store, status="open")), 0)
 
+    def test_incident_actions_block_resolution_until_closed(self) -> None:
+        incident = self.report("signal", "major", 20, "signal failure")
+        action = incidents.add_action(
+            self.store,
+            "sam",
+            incident.id,
+            title="Inspect relay room",
+            owner="pat",
+            due_date="2026-12-20",
+        )
+        self.assertEqual(action.status, "open")
+        with self.assert_error("incident_open_actions"):
+            incidents.transition_incident(self.store, "pat", incident.id, "resolved")
+        overdue = incidents.overdue_actions(self.store, DAY)
+        self.assertEqual(len(overdue), 1)
+        self.assertEqual(overdue[0]["days_overdue"], 4)
+        self.assertEqual(overdue[0]["service"], "IC1")
+        done = incidents.transition_action(self.store, "pat", action.id, "done")
+        self.assertEqual(done.closed_by, "pat")
+        with self.assert_error("incident_action_closed"):
+            incidents.transition_action(self.store, "pat", action.id, "cancelled")
+        resolved = incidents.transition_incident(self.store, "pat", incident.id, "resolved")
+        self.assertEqual(resolved.status, "resolved")
+        with self.assert_error("incident_resolved"):
+            incidents.add_action(
+                self.store,
+                "sam",
+                incident.id,
+                title="Too late",
+                owner="pat",
+                due_date="2026-12-31",
+            )
+        self.assertEqual(len(incidents.list_actions(self.store, incident.id)), 1)
+        self.assertEqual(len(incidents.list_actions(self.store, incident.id, status="open")), 0)
+
+    def test_incident_summary_groups_delay_and_open_actions(self) -> None:
+        first = self.report("signal", "major", 20, "signal failure")
+        self.report("signal", "major", 10, "second failure")
+        self.report("weather", "minor", 5, "leaf fall")
+        incidents.add_action(
+            self.store,
+            "sam",
+            first.id,
+            title="Replace relay",
+            owner="pat",
+            due_date="2026-12-31",
+        )
+        summary = incidents.incident_summary(self.store, DAY, DAY)
+        self.assertEqual(summary["incidents"], 3)
+        self.assertEqual(summary["total_delay_min"], 35)
+        self.assertEqual(summary["open_actions"], 1)
+        signal = next(g for g in summary["groups"] if g["category"] == "signal")
+        self.assertEqual(signal["incidents"], 2)
+        self.assertEqual(signal["mean_delay_min"], 15.0)
+        self.assertEqual(signal["open_actions"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

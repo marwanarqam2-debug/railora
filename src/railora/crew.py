@@ -131,13 +131,13 @@ def roster_for(store: Store, service: timetable.Service) -> list[CrewMember]:
 
 
 def _duties(store: Store, member: CrewMember) -> list[tuple[timetable.Service, tuple[int, int]]]:
-    rows = store.fetchall(
+    duty_rows = store.fetchall(
         "SELECT s.id AS id FROM roster r JOIN services s ON s.id = r.service_id "
         "WHERE r.crew_id = ? AND s.status <> 'cancelled'",
         (member.id,),
     )
     duties = []
-    for service in timetable.services_by_ids(store, [row["id"] for row in rows]):
+    for service in timetable.services_by_ids(store, [row["id"] for row in duty_rows]):
         window = stock.service_window(service)
         if window is not None:
             duties.append((service, window))

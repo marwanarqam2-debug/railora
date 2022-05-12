@@ -141,13 +141,22 @@ def formation(store: Store, service: timetable.Service) -> list[StockUnit]:
     )
 
 
+_FORMATION_TOTALS = {
+    "seats": "SELECT COALESCE(SUM(u.seats), 0) AS total FROM formations f "
+    "JOIN stock_units u ON u.id = f.unit_id WHERE f.service_id = ?",
+    "capacity_kg": "SELECT COALESCE(SUM(u.capacity_kg), 0) AS total FROM formations f "
+    "JOIN stock_units u ON u.id = f.unit_id WHERE f.service_id = ?",
+}
+
+
+def _formation_total(store: Store, service: timetable.Service, measure: str) -> int:
+    # The measure selects a literal query from the closed table above;
+    # identifiers cannot be bound parameters, so no caller text reaches SQL.
+    return store.scalar_int(_FORMATION_TOTALS[measure], (service.id,), "total")
+
+
 def formation_seats(store: Store, service: timetable.Service) -> int:
-    row = store.fetchone(
-        "SELECT COALESCE(SUM(u.seats), 0) AS seats FROM formations f "
-        "JOIN stock_units u ON u.id = f.unit_id WHERE f.service_id = ?",
-        (service.id,),
-    )
-    return int(row["seats"]) if row else 0
+    return _formation_total(store, service, "seats")
 
 
 def _formation_after(store: Store, service_code: str, service_date: str) -> list[StockUnit]:
@@ -179,13 +188,13 @@ def assign_unit(
                     )
         window = service_window(service)
         if window is not None:
-            rows = store.fetchall(
+            other_service_rows = store.fetchall(
                 "SELECT s.id AS id FROM formations f "
                 "JOIN services s ON s.id = f.service_id "
                 "WHERE f.unit_id = ? AND f.service_id <> ? AND s.status <> 'cancelled'",
                 (unit.id, service.id),
             )
-            others = timetable.services_by_ids(store, [row["id"] for row in rows])
+            others = timetable.services_by_ids(store, [row["id"] for row in other_service_rows])
             for other in others:
                 other_window = service_window(other)
                 if other_window and window[0] < other_window[1] and other_window[0] < window[1]:
@@ -240,9 +249,4 @@ def unassign_unit(
 
 
 def formation_capacity_kg(store: Store, service: timetable.Service) -> int:
-    row = store.fetchone(
-        "SELECT COALESCE(SUM(u.capacity_kg), 0) AS capacity FROM formations f "
-        "JOIN stock_units u ON u.id = f.unit_id WHERE f.service_id = ?",
-        (service.id,),
-    )
-    return int(row["capacity"]) if row else 0
+    return _formation_total(store, service, "capacity_kg")

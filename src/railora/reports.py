@@ -85,7 +85,7 @@ def departure_board(
     """
     station = network.get_station(store, station_code)
     day = parse_date(service_date, field="date").isoformat()
-    rows = store.fetchall(
+    departure_rows = store.fetchall(
         "SELECT s.code AS code, s.kind AS kind, st.departure_min AS dep, "
         "st.platform AS platform, "
         "(SELECT st2.station_code FROM stops st2 WHERE st2.service_id = s.id "
@@ -96,7 +96,7 @@ def departure_board(
         "ORDER BY st.departure_min, s.code LIMIT ?",
         (station.code, day, after_min, limit + 1),
     )
-    truncated = len(rows) > limit
+    truncated = len(departure_rows) > limit
     board = [
         {
             "service": row["code"],
@@ -105,7 +105,7 @@ def departure_board(
             "platform": row["platform"],
             "destination": row["destination"],
         }
-        for row in rows[:limit]
+        for row in departure_rows[:limit]
     ]
     if truncated:
         board.append({"truncated": True, "shown": limit})
@@ -225,7 +225,7 @@ def punctuality(store: Store, from_date: str, to_date: str) -> dict[str, object]
 def possession_calendar(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Engineering possessions in a range, grouped by day with durations."""
     start, end = _date_range(from_date, to_date)
-    rows = store.fetchall(
+    possession_rows = store.fetchall(
         "SELECT p.id AS id, p.possession_date AS date, p.start_min AS start_min, "
         "p.end_min AS end_min, p.status AS status, p.reason AS reason, "
         "s.from_code AS from_code, s.to_code AS to_code "
@@ -236,7 +236,7 @@ def possession_calendar(store: Store, from_date: str, to_date: str) -> dict[str,
     )
     days: dict[str, list[dict[str, object]]] = {}
     minutes_by_status: dict[str, int] = {}
-    for row in rows:
+    for row in possession_rows:
         duration = int(row["end_min"]) - int(row["start_min"])
         minutes_by_status[row["status"]] = minutes_by_status.get(row["status"], 0) + duration
         days.setdefault(row["date"], []).append(
@@ -253,7 +253,7 @@ def possession_calendar(store: Store, from_date: str, to_date: str) -> dict[str,
     return {
         "from": start,
         "to": end,
-        "possessions": len(rows),
+        "possessions": len(possession_rows),
         "minutes_by_status": minutes_by_status,
         "days": [{"date": day, "possessions": entries} for day, entries in sorted(days.items())],
     }
