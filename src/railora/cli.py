@@ -139,6 +139,20 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "list": lambda a, s: _dicts(stock.list_units(s, status=a.status)),
         "status": lambda a, s: stock.set_unit_status(s, a.actor, a.code, a.status).to_dict(),
         "assign": lambda a, s: _dicts(stock.assign_unit(s, a.actor, a.service, a.date, a.unit)),
+        "maintenance-schedule": lambda a, s: stock.schedule_maintenance(
+            s, a.actor, a.unit, kind=a.kind, description=a.description, due_date=a.due
+        ).to_dict(),
+        "maintenance-list": lambda a, s: _dicts(
+            stock.list_maintenance(s, unit_code=a.unit, status=a.status)
+        ),
+        "maintenance-start": lambda a, s: stock.start_maintenance(
+            s, a.actor, a.id, on_date=a.on_date
+        ).to_dict(),
+        "maintenance-complete": lambda a, s: stock.complete_maintenance(
+            s, a.actor, a.id, on_date=a.on_date
+        ).to_dict(),
+        "maintenance-cancel": lambda a, s: stock.cancel_maintenance(s, a.actor, a.id).to_dict(),
+        "maintenance-overdue": lambda a, s: stock.overdue_maintenance(s, a.on_date),
         "unassign": lambda a, s: _dicts(stock.unassign_unit(s, a.actor, a.service, a.date, a.unit)),
     },
     "crew": {

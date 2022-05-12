@@ -54,7 +54,15 @@ running time implied by section speed limits.
 - `stock add CODE --kind locomotive|dmu|emu|coach|wagon --power diesel|electric|none --home STATION [--seats N] [--max-speed-kmh N]`
 - `stock list [--status STATUS]`
 - `stock status CODE available|maintenance|failed|withdrawn`
-- `stock assign|unassign SERVICE DATE UNIT`
+- `stock assign|unassign SERVICE DATE UNIT` — assignment is refused
+  on or after an open maintenance due date for the unit.
+- `stock maintenance-schedule UNIT --kind scheduled|unscheduled --description TEXT --due DATE`
+- `stock maintenance-list [--unit UNIT] [--status STATUS]`
+- `stock maintenance-start|maintenance-complete ID [--on DATE]` —
+  starting moves the unit to maintenance; completing returns it to
+  available (unless withdrawn meanwhile).
+- `stock maintenance-cancel ID`
+- `stock maintenance-overdue --on DATE`
 
 ## crew
 

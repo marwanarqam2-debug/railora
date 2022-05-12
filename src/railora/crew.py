@@ -338,6 +338,8 @@ def readiness(store: Store, service: timetable.Service) -> dict[str, object]:
     for role in REQUIRED_ROLES.get(service.kind, ("driver",)):
         if role not in present_roles:
             missing.append(role)
+    warnings = stock.maintenance_warnings(store, service)
+    missing.extend(f"maintenance due: {warning['unit']}" for warning in warnings)
     return {
         "service": service.code,
         "date": service.service_date,
@@ -346,4 +348,5 @@ def readiness(store: Store, service: timetable.Service) -> dict[str, object]:
         "units": [unit.code for unit in units],
         "seats": stock.formation_seats(store, service),
         "crew": [member.code for member in members],
+        "maintenance_warnings": warnings,
     }

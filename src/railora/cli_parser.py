@@ -128,6 +128,24 @@ def build_parser() -> argparse.ArgumentParser:
         sub = stock_cmd.add_parser(name, help=f"{name} a unit to a service formation")
         _args(sub, "service", "date")
         sub.add_argument("unit")
+    mschedule = stock_cmd.add_parser("maintenance-schedule", help="schedule maintenance for a unit")
+    mschedule.add_argument("unit")
+    mschedule.add_argument("--kind", default="scheduled")
+    mschedule.add_argument("--description", required=True)
+    mschedule.add_argument("--due", required=True, help="due date YYYY-MM-DD")
+    mlist = stock_cmd.add_parser("maintenance-list", help="list maintenance records")
+    mlist.add_argument("--unit", default=None)
+    _status(mlist)
+    for name in ("maintenance-start", "maintenance-complete"):
+        sub = stock_cmd.add_parser(name, help=f"{name} a maintenance record")
+        sub.add_argument("id", type=int)
+        sub.add_argument("--on", dest="on_date", default=None)
+    mcancel = stock_cmd.add_parser("maintenance-cancel", help="cancel a maintenance record")
+    mcancel.add_argument("id", type=int)
+    moverdue = stock_cmd.add_parser(
+        "maintenance-overdue", help="open maintenance past its due date"
+    )
+    moverdue.add_argument("--on", dest="on_date", required=True)
 
     crew_cmd = _group(commands, "crew", "crew and rostering")
     cadd = crew_cmd.add_parser("add", help="add a crew member")
