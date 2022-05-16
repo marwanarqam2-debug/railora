@@ -44,7 +44,7 @@ _ACTIVE = ("booked", "loaded", "in_transit")
 
 
 @dataclass(frozen=True)
-class Consignment:
+class Consignment(records.Record):
     id: int
     reference: str
     service_code: str
@@ -57,15 +57,13 @@ class Consignment:
     price_cents: int
     status: str
 
-    def to_dict(self) -> dict[str, object]:
-        return records.to_dict(
-            self,
-            drop=("id", "rate_cents_per_kg"),
-            extra={
-                "rate_per_kg": format_money(self.rate_cents_per_kg),
-                "price": format_money(self.price_cents),
-            },
-        )
+    presentation_drop = ("id", "rate_cents_per_kg")
+
+    def presentation_extra(self) -> dict[str, object]:
+        return {
+            "rate_per_kg": format_money(self.rate_cents_per_kg),
+            "price": format_money(self.price_cents),
+        }
 
 
 @dataclass(frozen=True)
@@ -314,9 +312,8 @@ def freight_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
 
 
 def list_consignments(
-    store: Store, service_code: str, service_date: str, *, status: str | None = None
+    store: Store, service: timetable.Service, *, status: str | None = None
 ) -> list[Consignment]:
-    service = timetable.get_service(store, service_code, service_date)
     wanted = require_choice(status, CONSIGNMENT_STATUSES, field="status") if status else None
     return store.query(
         _CONSIGNMENT_SELECT

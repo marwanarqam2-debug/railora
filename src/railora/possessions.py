@@ -28,7 +28,7 @@ _TRANSITIONS: Transitions = {
 
 
 @dataclass(frozen=True)
-class Possession:
+class Possession(records.Record):
     id: int
     section_id: int
     from_code: str
@@ -41,16 +41,14 @@ class Possession:
     created_by: str
     approved_by: str | None
 
-    def to_dict(self) -> dict[str, object]:
-        return records.to_dict(
-            self,
-            drop=("from_code", "to_code", "start_min", "end_min"),
-            extra={
-                "section": f"{self.from_code}-{self.to_code}",
-                "start": format_clock(self.start_min),
-                "end": format_clock(self.end_min),
-            },
-        )
+    presentation_drop = ("from_code", "to_code", "start_min", "end_min")
+
+    def presentation_extra(self) -> dict[str, object]:
+        return {
+            "section": f"{self.from_code}-{self.to_code}",
+            "start": format_clock(self.start_min),
+            "end": format_clock(self.end_min),
+        }
 
 
 _POSSESSION_SELECT = (

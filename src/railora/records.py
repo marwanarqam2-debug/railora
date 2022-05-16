@@ -12,7 +12,7 @@ from __future__ import annotations
 import dataclasses
 import secrets
 import sqlite3
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
 from railora.errors import NotFoundError, StorageError, ValidationError
 from railora.values import format_money
@@ -43,10 +43,26 @@ def require_found(row: sqlite3.Row | None, message: str, code: str) -> sqlite3.R
 
 
 class Record:
-    """Dataclass model whose presentation is the shared field mapping."""
+    """Dataclass model whose presentation is the shared field mapping.
+
+    A model customises presentation by declaring ``presentation_drop`` /
+    ``presentation_rename`` or overriding ``presentation_extra``; the
+    mapping itself stays in one place.
+    """
+
+    presentation_drop: ClassVar[tuple[str, ...]] = ()
+    presentation_rename: ClassVar[dict[str, str]] = {}
+
+    def presentation_extra(self) -> dict[str, object]:
+        return {}
 
     def to_dict(self) -> dict[str, object]:
-        return to_dict(self)
+        return to_dict(
+            self,
+            drop=self.presentation_drop,
+            rename=self.presentation_rename,
+            extra=self.presentation_extra(),
+        )
 
 
 def from_row(cls: type[T], row: sqlite3.Row, **overrides: Any) -> T:

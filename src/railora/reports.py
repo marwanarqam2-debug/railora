@@ -157,10 +157,8 @@ def network_overview(store: Store) -> dict[str, object]:
     }
 
 
-def service_load(store: Store, service_code: str, service_date: str) -> dict[str, object]:
+def service_load(store: Store, service: timetable.Service) -> dict[str, object]:
     """Seats sold against formation capacity for one service."""
-
-    service = timetable.get_service(store, service_code, service_date)
     seats = stock.formation_seats(store, service)
     row = store.fetchone(
         "SELECT COUNT(*) AS sold, "

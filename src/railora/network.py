@@ -13,6 +13,7 @@ from __future__ import annotations
 import heapq
 import sqlite3
 from dataclasses import dataclass
+from typing import ClassVar
 
 from railora import records
 from railora.errors import ConflictError, NotFoundError, ValidationError
@@ -31,7 +32,7 @@ class Station(records.Record):
 
 
 @dataclass(frozen=True)
-class Section:
+class Section(records.Record):
     id: int
     from_code: str
     to_code: str
@@ -52,12 +53,10 @@ class Section:
             return self.from_code
         raise ValidationError(f"station {code} is not an end of section {self.id}")
 
-    def to_dict(self) -> dict[str, object]:
-        return records.to_dict(
-            self,
-            rename={"from_code": "from", "to_code": "to"},
-            extra={"min_running_minutes": round(self.min_running_minutes, 2)},
-        )
+    presentation_rename: ClassVar[dict[str, str]] = {"from_code": "from", "to_code": "to"}
+
+    def presentation_extra(self) -> dict[str, object]:
+        return {"min_running_minutes": round(self.min_running_minutes, 2)}
 
 
 def _station_from_row(row: sqlite3.Row) -> Station:

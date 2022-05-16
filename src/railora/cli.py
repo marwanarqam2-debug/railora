@@ -195,7 +195,9 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
             travel_class=a.travel_class,
         ).to_dict(),
         "refund": lambda a, s: tickets.refund_ticket(s, a.actor, a.reference).to_dict(),
-        "list": lambda a, s: _dicts(tickets.list_tickets(s, a.service, a.date, status=a.status)),
+        "list": lambda a, s: _dicts(
+            tickets.list_tickets(s, timetable.get_service(s, a.service, a.date), status=a.status)
+        ),
         "show": lambda a, s: tickets.get_ticket(s, a.reference).to_dict(),
         "check-in": lambda a, s: tickets.check_in_ticket(s, a.actor, a.reference).to_dict(),
     },
@@ -230,7 +232,9 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
             rate_cents_per_kg=parse_money_cents(a.rate_per_kg, field="rate-per-kg"),
         ).to_dict(),
         "list": lambda a, s: _dicts(
-            freight.list_consignments(s, a.service, a.date, status=a.status)
+            freight.list_consignments(
+                s, timetable.get_service(s, a.service, a.date), status=a.status
+            )
         ),
         "show": lambda a, s: freight.get_consignment(s, a.reference).to_dict(),
         "events": lambda a, s: _dicts(freight.consignment_events(s, a.reference)),
@@ -337,7 +341,7 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "revenue": lambda a, s: reports.revenue_by_fare(s, service_date=a.date),
         "overview": lambda _a, s: reports.network_overview(s),
         "metrics": lambda _a, s: observability.metrics_text(s),
-        "load": lambda a, s: reports.service_load(s, a.service, a.date),
+        "load": lambda a, s: reports.service_load(s, timetable.get_service(s, a.service, a.date)),
         "punctuality": lambda a, s: reports.punctuality(s, a.from_date, a.to_date),
         "possessions": lambda a, s: reports.possession_calendar(s, a.from_date, a.to_date),
         "revenue-range": lambda a, s: reports.revenue_range(s, a.from_date, a.to_date),

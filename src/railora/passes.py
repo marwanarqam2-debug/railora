@@ -32,7 +32,7 @@ REFUND_FEE_PERCENT = 10
 
 
 @dataclass(frozen=True)
-class SeasonPass:
+class SeasonPass(records.Record):
     id: int
     reference: str
     fare_code: str
@@ -68,15 +68,13 @@ class SeasonPass:
             )
         return reasons
 
-    def to_dict(self) -> dict[str, object]:
-        return records.to_dict(
-            self,
-            drop=("id", "refund_cents"),
-            extra={
-                **records.money_pair(self.price_cents, self.refund_cents),
-                "duration_days": self.duration_days,
-            },
-        )
+    presentation_drop = ("id", "refund_cents")
+
+    def presentation_extra(self) -> dict[str, object]:
+        return {
+            **records.money_pair(self.price_cents, self.refund_cents),
+            "duration_days": self.duration_days,
+        }
 
 
 _SEASON_SELECT = (
