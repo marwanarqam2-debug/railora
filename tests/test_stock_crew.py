@@ -131,6 +131,54 @@ class StockCrewTests(ServiceTestCase):
         self.assertTrue(second["rest_ok"])
         self.assertEqual(sum(report["weekly_minutes"].values()), 60)
 
+    def schedule_maintenance(self, due: str = DAY) -> stock.MaintenanceRecord:
+        return stock.schedule_maintenance(
+            self.store,
+            "sam",
+            "DMU1",
+            kind="scheduled",
+            description="bogie inspection",
+            due_date=due,
+        )
+
+    def test_maintenance_due_blocks_assignment_and_readiness(self) -> None:
+        self.add_dmu()
+        record = self.schedule_maintenance()
+        with self.assert_error("maintenance_overdue"):
+            self.assign_unit()
+        # Assign before the due date is fine; readiness then warns when a
+        # later-due record is brought forward by scheduling another one.
+        stock.cancel_maintenance(self.store, "sam", record.id)
+        self.assign_unit()
+        self.schedule_maintenance(due="2026-12-24")
+        service = timetable.get_service(self.store, "IC1", DAY)
+        report = crew.readiness(self.store, service)
+        self.assertIn("maintenance due: DMU1", report["missing"])
+        self.assertEqual(report["maintenance_warnings"][0]["unit"], "DMU1")
+        overdue = stock.overdue_maintenance(self.store, "2026-12-26")
+        self.assertEqual(len(overdue), 1)
+        self.assertEqual(overdue[0]["days_overdue"], 2)
+
+    def test_maintenance_lifecycle_moves_unit_status(self) -> None:
+        self.add_dmu()
+        record = self.schedule_maintenance(due="2026-12-28")
+        started = stock.start_maintenance(self.store, "pat", record.id, on_date="2026-12-27")
+        self.assertEqual(started.status, "in_progress")
+        self.assertEqual(stock.get_unit(self.store, "DMU1").status, "maintenance")
+        with self.assert_error("maintenance_date_order"):
+            stock.complete_maintenance(self.store, "pat", record.id, on_date="2026-12-26")
+        completed = stock.complete_maintenance(self.store, "pat", record.id, on_date="2026-12-28")
+        self.assertEqual(completed.completed_on, "2026-12-28")
+        self.assertEqual(stock.get_unit(self.store, "DMU1").status, "available")
+        self.assertEqual(
+            len(stock.list_maintenance(self.store, unit_code="DMU1", status="completed")),
+            1,
+        )
+        second = self.schedule_maintenance(due="2027-01-10")
+        stock.start_maintenance(self.store, "pat", second.id, on_date="2027-01-09")
+        stock.cancel_maintenance(self.store, "pat", second.id)
+        self.assertEqual(stock.get_unit(self.store, "DMU1").status, "available")
+
 
 if __name__ == "__main__":
     unittest.main()
