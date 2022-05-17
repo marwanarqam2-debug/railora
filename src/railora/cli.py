@@ -55,6 +55,18 @@ def _service_stop(args: argparse.Namespace, store: Store) -> object:
     ).to_dict()
 
 
+def _service_transition(target: str) -> Handler:
+    return lambda a, s: scheduling.transition_service(s, a.actor, a.code, a.date, target).to_dict()
+
+
+def _possession_transition(target: str) -> Handler:
+    return lambda a, s: possessions.transition_possession(s, a.actor, a.id, target).to_dict()
+
+
+def _maintenance_transition(fn: Callable[..., object]) -> Handler:
+    return lambda a, s: fn(s, a.actor, a.id, on_date=a.on_date).to_dict()  # type: ignore[attr-defined]
+
+
 # Dispatch table: each leaf command maps to one domain call. Handlers are
 # deliberately one expression -- translation only, no derivation -- so the
 # table is the whole CLI surface and can be audited against the reference.
@@ -96,15 +108,9 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
             for svc in timetable.list_services(s, service_date=a.date, status=a.status)
         ],
         "show": lambda a, s: timetable.get_service(s, a.code, a.date).to_dict(),
-        "publish": lambda a, s: scheduling.transition_service(
-            s, a.actor, a.code, a.date, "published"
-        ).to_dict(),
-        "complete": lambda a, s: scheduling.transition_service(
-            s, a.actor, a.code, a.date, "completed"
-        ).to_dict(),
-        "cancel": lambda a, s: scheduling.transition_service(
-            s, a.actor, a.code, a.date, "cancelled"
-        ).to_dict(),
+        "publish": _service_transition("published"),
+        "complete": _service_transition("completed"),
+        "cancel": _service_transition("cancelled"),
         "conflicts": lambda a, s: scheduling.find_conflicts(
             s, timetable.get_service(s, a.code, a.date)
         ),
@@ -145,12 +151,8 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "maintenance-list": lambda a, s: _dicts(
             stock.list_maintenance(s, unit_code=a.unit, status=a.status)
         ),
-        "maintenance-start": lambda a, s: stock.start_maintenance(
-            s, a.actor, a.id, on_date=a.on_date
-        ).to_dict(),
-        "maintenance-complete": lambda a, s: stock.complete_maintenance(
-            s, a.actor, a.id, on_date=a.on_date
-        ).to_dict(),
+        "maintenance-start": _maintenance_transition(stock.start_maintenance),
+        "maintenance-complete": _maintenance_transition(stock.complete_maintenance),
         "maintenance-cancel": lambda a, s: stock.cancel_maintenance(s, a.actor, a.id).to_dict(),
         "maintenance-overdue": lambda a, s: stock.overdue_maintenance(s, a.on_date),
         "unassign": lambda a, s: _dicts(stock.unassign_unit(s, a.actor, a.service, a.date, a.unit)),
@@ -269,18 +271,10 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
             end_min=parse_clock(a.end, field="end"),
             reason=a.reason,
         ).to_dict(),
-        "approve": lambda a, s: possessions.transition_possession(
-            s, a.actor, a.id, "approved"
-        ).to_dict(),
-        "activate": lambda a, s: possessions.transition_possession(
-            s, a.actor, a.id, "active"
-        ).to_dict(),
-        "complete": lambda a, s: possessions.transition_possession(
-            s, a.actor, a.id, "completed"
-        ).to_dict(),
-        "cancel": lambda a, s: possessions.transition_possession(
-            s, a.actor, a.id, "cancelled"
-        ).to_dict(),
+        "approve": _possession_transition("approved"),
+        "activate": _possession_transition("active"),
+        "complete": _possession_transition("completed"),
+        "cancel": _possession_transition("cancelled"),
         "show": lambda a, s: possessions.get_possession(s, a.id).to_dict(),
         "conflicts": lambda a, s: possessions.possession_conflicts(
             s, possessions.get_possession(s, a.id)
