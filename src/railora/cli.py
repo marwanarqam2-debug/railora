@@ -155,6 +155,8 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "maintenance-complete": _maintenance_transition(stock.complete_maintenance),
         "maintenance-cancel": lambda a, s: stock.cancel_maintenance(s, a.actor, a.id).to_dict(),
         "maintenance-overdue": lambda a, s: stock.overdue_maintenance(s, a.on_date),
+        "maintenance-report": lambda a, s: stock.maintenance_report(s, a.from_date, a.to_date),
+        "show": lambda a, s: stock.get_unit(s, a.code).to_dict(),
         "unassign": lambda a, s: _dicts(stock.unassign_unit(s, a.actor, a.service, a.date, a.unit)),
     },
     "crew": {

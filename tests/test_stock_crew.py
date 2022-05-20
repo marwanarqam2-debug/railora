@@ -179,6 +179,18 @@ class StockCrewTests(ServiceTestCase):
         stock.cancel_maintenance(self.store, "pat", second.id)
         self.assertEqual(stock.get_unit(self.store, "DMU1").status, "available")
 
+    def test_maintenance_report_groups_and_duration(self) -> None:
+        self.add_dmu()
+        done = self.schedule_maintenance(due="2026-12-28")
+        stock.start_maintenance(self.store, "pat", done.id, on_date="2026-12-26")
+        stock.complete_maintenance(self.store, "pat", done.id, on_date="2026-12-28")
+        self.schedule_maintenance(due="2026-12-20")
+        report = stock.maintenance_report(self.store, "2026-12-01", "2026-12-31")
+        self.assertEqual(report["records"], 2)
+        self.assertEqual(report["overdue_at_range_end"], 1)
+        completed = next(g for g in report["groups"] if g["status"] == "completed")
+        self.assertEqual(completed["mean_duration_days"], 2.0)
+
 
 if __name__ == "__main__":
     unittest.main()

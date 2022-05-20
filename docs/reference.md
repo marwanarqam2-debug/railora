@@ -63,6 +63,9 @@ running time implied by section speed limits.
   available (unless withdrawn meanwhile).
 - `stock maintenance-cancel ID`
 - `stock maintenance-overdue --on DATE`
+- `stock maintenance-report --from DATE --to DATE` — by kind and
+  status, with mean completion duration and overdue-at-range-end.
+- `stock show CODE`
 
 ## crew
 

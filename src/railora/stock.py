@@ -19,6 +19,7 @@ from railora.errors import ConflictError, NotFoundError, StateError, Transitions
 from railora.store import Store, utc_now_iso
 from railora.values import (
     parse_date,
+    parse_date_range,
     require_choice,
     require_code,
     require_int_range,
@@ -486,3 +487,38 @@ def overdue_maintenance(store: Store, on_date: str) -> list[dict[str, object]]:
             "days_overdue": int(row["days_overdue"]),
         },
     )
+
+
+def maintenance_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+    """Maintenance due in a range by kind/status, with completion duration.
+
+    Attribution is the due date. Mean duration covers completed records
+    that have both start and completion dates; open records due before
+    the range end are counted separately as overdue at range end.
+    """
+    start, end = parse_date_range(from_date, to_date, max_days=366)
+    groups = store.query(
+        "SELECT kind, status, COUNT(*) AS records, "
+        "COALESCE(AVG(CASE WHEN status = 'completed' AND started_on IS NOT NULL "
+        "AND completed_on IS NOT NULL "
+        "THEN julianday(completed_on) - julianday(started_on) END), 0) "
+        "AS mean_duration_days, "
+        "SUM(status IN ('scheduled', 'in_progress') AND due_date < ?) AS overdue "
+        "FROM maintenance_records WHERE due_date BETWEEN ? AND ? "
+        "GROUP BY kind, status ORDER BY kind, status",
+        (end.isoformat(), start.isoformat(), end.isoformat()),
+        lambda row: {
+            "kind": row["kind"],
+            "status": row["status"],
+            "records": int(row["records"]),
+            "mean_duration_days": round(float(row["mean_duration_days"]), 1),
+            "overdue_at_range_end": int(row["overdue"] or 0),
+        },
+    )
+    return {
+        "from": start.isoformat(),
+        "to": end.isoformat(),
+        "groups": groups,
+        "records": sum(int(group["records"]) for group in groups),
+        "overdue_at_range_end": sum(int(group["overdue_at_range_end"]) for group in groups),
+    }

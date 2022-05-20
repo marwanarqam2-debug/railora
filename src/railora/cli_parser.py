@@ -159,6 +159,12 @@ def build_parser() -> argparse.ArgumentParser:
         "maintenance-overdue", help="open maintenance past its due date"
     )
     moverdue.add_argument("--on", dest="on_date", required=True)
+    mreport = stock_cmd.add_parser(
+        "maintenance-report", help="maintenance by kind and status over a range"
+    )
+    _range_args(mreport)
+    ushow = stock_cmd.add_parser("show", help="show one stock unit")
+    ushow.add_argument("code")
 
     crew_cmd = _group(commands, "crew", "crew and rostering")
     cadd = crew_cmd.add_parser("add", help="add a crew member")
