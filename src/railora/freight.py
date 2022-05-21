@@ -26,6 +26,7 @@ from railora.store import Store, utc_now_iso
 from railora.values import (
     format_money,
     parse_date_range,
+    range_fields,
     require_choice,
     require_int_range,
     require_text,
@@ -299,8 +300,7 @@ def freight_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
         },
     )
     return {
-        "from": start.isoformat(),
-        "to": end.isoformat(),
+        **range_fields(start, end),
         "groups": groups,
         "consignments": sum(int(group["consignments"]) for group in groups),
         "weight_kg": sum(int(group["weight_kg"]) for group in groups),

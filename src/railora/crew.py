@@ -21,6 +21,7 @@ from railora.store import Store, utc_now_iso
 from railora.values import (
     format_clock,
     parse_date_range,
+    range_fields,
     require_choice,
     require_code,
     require_text,
@@ -316,8 +317,7 @@ def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> d
     return {
         "crew": member.code,
         "role": member.role,
-        "from": start.isoformat(),
-        "to": end.isoformat(),
+        **range_fields(start, end),
         "duties": entries,
         "duty_count": len(entries),
         "total_minutes": total,
