@@ -75,8 +75,7 @@ class MaintenanceRecord(records.Record):
     closed_at: str | None
 
 
-def _unit_from_row(row: sqlite3.Row) -> StockUnit:
-    return records.from_row(StockUnit, row)
+_unit_from_row = records.row_factory(StockUnit)
 
 
 def add_unit(
@@ -332,8 +331,7 @@ _MAINTENANCE_SELECT = (
 )
 
 
-def _maintenance_from_row(row: sqlite3.Row) -> MaintenanceRecord:
-    return records.from_row(MaintenanceRecord, row)
+_maintenance_from_row = records.row_factory(MaintenanceRecord)
 
 
 def get_maintenance(store: Store, record_id: int) -> MaintenanceRecord:

@@ -11,7 +11,6 @@ physically possible.
 from __future__ import annotations
 
 import heapq
-import sqlite3
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -59,12 +58,10 @@ class Section(records.Record):
         return {"min_running_minutes": round(self.min_running_minutes, 2)}
 
 
-def _station_from_row(row: sqlite3.Row) -> Station:
-    return records.from_row(Station, row)
+_station_from_row = records.row_factory(Station)
 
 
-def _section_from_row(row: sqlite3.Row) -> Section:
-    return records.from_row(Section, row)
+_section_from_row = records.row_factory(Section)
 
 
 def add_station(

@@ -119,8 +119,7 @@ class Ticket(records.Record):
         return records.money_pair(self.price_cents, self.refund_cents)
 
 
-def _fare_from_row(row: sqlite3.Row) -> FareProduct:
-    return records.from_row(FareProduct, row)
+_fare_from_row = records.row_factory(FareProduct)
 
 
 def add_fare(

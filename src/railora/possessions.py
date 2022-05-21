@@ -9,7 +9,6 @@ the conflict is reported, not silently overridden.
 
 from __future__ import annotations
 
-import sqlite3
 from dataclasses import dataclass
 
 from railora import network, records, scheduling
@@ -57,8 +56,7 @@ _POSSESSION_SELECT = (
 )
 
 
-def _from_row(row: sqlite3.Row) -> Possession:
-    return records.from_row(Possession, row)
+_from_row = records.row_factory(Possession)
 
 
 def get_possession(store: Store, possession_id: int) -> Possession:

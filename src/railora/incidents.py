@@ -10,7 +10,6 @@ re-estimates honestly.
 
 from __future__ import annotations
 
-import sqlite3
 from dataclasses import dataclass
 
 from railora import network, records, timetable
@@ -70,8 +69,7 @@ _INCIDENT_SELECT = (
 )
 
 
-def _from_row(row: sqlite3.Row) -> Incident:
-    return records.from_row(Incident, row)
+_from_row = records.row_factory(Incident)
 
 
 def get_incident(store: Store, incident_id: int) -> Incident:
@@ -164,8 +162,7 @@ def _open_action_count(store: Store, incident_id: int) -> int:
     )
 
 
-def _action_from_row(row: sqlite3.Row) -> IncidentAction:
-    return records.from_row(IncidentAction, row)
+_action_from_row = records.row_factory(IncidentAction)
 
 
 def get_action(store: Store, action_id: int) -> IncidentAction:

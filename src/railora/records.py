@@ -12,6 +12,7 @@ from __future__ import annotations
 import dataclasses
 import secrets
 import sqlite3
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
 from railora.errors import NotFoundError, StorageError, ValidationError
@@ -82,6 +83,11 @@ def from_row(cls: type[T], row: sqlite3.Row, **overrides: Any) -> T:
                 value = bool(value)
             values[field.name] = value
     return cls(**values)
+
+
+def row_factory(cls: type[T]) -> Callable[[sqlite3.Row], T]:
+    """A ``store.query`` factory mapping rows to ``cls`` by field name."""
+    return lambda row: from_row(cls, row)
 
 
 # Field names whose presentation name differs, shared by every model that

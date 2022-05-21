@@ -16,7 +16,6 @@ ticket refunds do.
 
 from __future__ import annotations
 
-import sqlite3
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -82,8 +81,7 @@ _SEASON_SELECT = (
 )
 
 
-def _from_row(row: sqlite3.Row) -> SeasonPass:
-    return records.from_row(SeasonPass, row)
+_from_row = records.row_factory(SeasonPass)
 
 
 def get_pass(store: Store, reference: str) -> SeasonPass:

@@ -37,6 +37,14 @@ def _id(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("id", type=int)
 
 
+def _on(parser: argparse.ArgumentParser, *, required: bool = False) -> None:
+    parser.add_argument("--on", dest="on_date", required=required, default=None)
+
+
+def _note(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--note", default=None)
+
+
 def _range_args(
     parser: argparse.ArgumentParser,
     from_dest: str = "from_date",
@@ -152,13 +160,13 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("maintenance-start", "maintenance-complete"):
         sub = stock_cmd.add_parser(name, help=f"{name} a maintenance record")
         _id(sub)
-        sub.add_argument("--on", dest="on_date", default=None)
+        _on(sub)
     mcancel = stock_cmd.add_parser("maintenance-cancel", help="cancel a maintenance record")
     _id(mcancel)
     moverdue = stock_cmd.add_parser(
         "maintenance-overdue", help="open maintenance past its due date"
     )
-    moverdue.add_argument("--on", dest="on_date", required=True)
+    _on(moverdue, required=True)
     mreport = stock_cmd.add_parser(
         "maintenance-report", help="maintenance by kind and status over a range"
     )
@@ -246,14 +254,14 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("load", "depart", "deliver", "cancel"):
         sub = freight_cmd.add_parser(name, help=f"{name} a consignment")
         _args(sub, "reference")
-        sub.add_argument("--note", default=None, help="recorded on the event history")
+        _note(sub)
     for name in ("show", "events"):
         sub = freight_cmd.add_parser(name, help=f"{name} a consignment")
         _args(sub, "reference")
     gamend = freight_cmd.add_parser("amend", help="amend booked weight before loading")
     _args(gamend, "reference")
     gamend.add_argument("--weight-kg", type=int, required=True)
-    gamend.add_argument("--note", default=None)
+    _note(gamend)
     greport = freight_cmd.add_parser("report", help="freight by commodity and status")
     _range_args(greport)
     glist = freight_cmd.add_parser("list", help="list consignments for a service")
@@ -300,7 +308,7 @@ def build_parser() -> argparse.ArgumentParser:
         sub = inc_cmd.add_parser(name, help=f"{name} a follow-up action")
         _id(sub)
     ioverdue = inc_cmd.add_parser("overdue", help="open actions past their due date")
-    ioverdue.add_argument("--on", dest="on_date", required=True)
+    _on(ioverdue, required=True)
     isummary = inc_cmd.add_parser("summary", help="incidents by category and severity")
     _range_args(isummary)
 

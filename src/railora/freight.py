@@ -13,7 +13,6 @@ actually happened, not a reconstruction from the current status.
 from __future__ import annotations
 
 import json
-import sqlite3
 from dataclasses import dataclass
 
 from railora import records, stock, timetable
@@ -81,8 +80,7 @@ _CONSIGNMENT_SELECT = (
 )
 
 
-def _from_row(row: sqlite3.Row) -> Consignment:
-    return records.from_row(Consignment, row)
+_from_row = records.row_factory(Consignment)
 
 
 def get_consignment(store: Store, reference: str) -> Consignment:
