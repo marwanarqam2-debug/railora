@@ -19,6 +19,7 @@ from railora import (
     freight,
     incidents,
     interchange,
+    maintenance,
     network,
     observability,
     passes,
@@ -145,18 +146,26 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "list": lambda a, s: _dicts(stock.list_units(s, status=a.status)),
         "status": lambda a, s: stock.set_unit_status(s, a.actor, a.code, a.status).to_dict(),
         "assign": lambda a, s: _dicts(stock.assign_unit(s, a.actor, a.service, a.date, a.unit)),
-        "maintenance-schedule": lambda a, s: stock.schedule_maintenance(
+        "maintenance-schedule": lambda a, s: maintenance.schedule_maintenance(
             s, a.actor, a.unit, kind=a.kind, description=a.description, due_date=a.due
         ).to_dict(),
         "maintenance-list": lambda a, s: _dicts(
-            stock.list_maintenance(s, unit_code=a.unit, status=a.status)
+            maintenance.list_maintenance(s, unit_code=a.unit, status=a.status)
         ),
-        "maintenance-start": _maintenance_transition(stock.start_maintenance),
-        "maintenance-complete": _maintenance_transition(stock.complete_maintenance),
-        "maintenance-cancel": lambda a, s: stock.cancel_maintenance(s, a.actor, a.id).to_dict(),
-        "maintenance-overdue": lambda a, s: stock.overdue_maintenance(s, a.on_date),
-        "maintenance-report": lambda a, s: stock.maintenance_report(s, a.from_date, a.to_date),
+        "maintenance-start": _maintenance_transition(maintenance.start_maintenance),
+        "maintenance-complete": _maintenance_transition(maintenance.complete_maintenance),
+        "maintenance-cancel": lambda a, s: maintenance.cancel_maintenance(
+            s, a.actor, a.id
+        ).to_dict(),
+        "maintenance-overdue": lambda a, s: maintenance.overdue_maintenance(s, a.on_date),
+        "maintenance-report": lambda a, s: maintenance.maintenance_report(
+            s, a.from_date, a.to_date
+        ),
         "show": lambda a, s: stock.get_unit(s, a.code).to_dict(),
+        "maintenance-due": lambda a, s: maintenance.maintenance_due(
+            s, a.from_date, within_days=a.within_days
+        ),
+        "history": lambda a, s: stock.unit_history(s, a.code, limit=a.limit),
         "unassign": lambda a, s: _dicts(stock.unassign_unit(s, a.actor, a.service, a.date, a.unit)),
     },
     "crew": {

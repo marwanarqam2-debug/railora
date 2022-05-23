@@ -66,6 +66,10 @@ running time implied by section speed limits.
 - `stock maintenance-report --from DATE --to DATE` — by kind and
   status, with mean completion duration and overdue-at-range-end.
 - `stock show CODE`
+- `stock maintenance-due --from DATE [--within-days N]` — overdue
+  listed separately from upcoming, upcoming counted by home station.
+- `stock history CODE [--limit N]` — audit entries for the unit's
+  status, formation and maintenance changes, newest first.
 
 ## crew
 

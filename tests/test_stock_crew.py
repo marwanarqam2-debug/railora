@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import crew, stock, timetable
+from railora import crew, maintenance, stock, timetable
 from railora.errors import ConflictError, StateError
 from railora_fixtures import DAY, ServiceTestCase, build_service
 
@@ -131,8 +131,8 @@ class StockCrewTests(ServiceTestCase):
         self.assertTrue(second["rest_ok"])
         self.assertEqual(sum(report["weekly_minutes"].values()), 60)
 
-    def schedule_maintenance(self, due: str = DAY) -> stock.MaintenanceRecord:
-        return stock.schedule_maintenance(
+    def schedule_maintenance(self, due: str = DAY) -> maintenance.MaintenanceRecord:
+        return maintenance.schedule_maintenance(
             self.store,
             "sam",
             "DMU1",
@@ -148,48 +148,68 @@ class StockCrewTests(ServiceTestCase):
             self.assign_unit()
         # Assign before the due date is fine; readiness then warns when a
         # later-due record is brought forward by scheduling another one.
-        stock.cancel_maintenance(self.store, "sam", record.id)
+        maintenance.cancel_maintenance(self.store, "sam", record.id)
         self.assign_unit()
         self.schedule_maintenance(due="2026-12-24")
         service = timetable.get_service(self.store, "IC1", DAY)
         report = crew.readiness(self.store, service)
         self.assertIn("maintenance due: DMU1", report["missing"])
         self.assertEqual(report["maintenance_warnings"][0]["unit"], "DMU1")
-        overdue = stock.overdue_maintenance(self.store, "2026-12-26")
+        overdue = maintenance.overdue_maintenance(self.store, "2026-12-26")
         self.assertEqual(len(overdue), 1)
         self.assertEqual(overdue[0]["days_overdue"], 2)
 
     def test_maintenance_lifecycle_moves_unit_status(self) -> None:
         self.add_dmu()
         record = self.schedule_maintenance(due="2026-12-28")
-        started = stock.start_maintenance(self.store, "pat", record.id, on_date="2026-12-27")
+        started = maintenance.start_maintenance(self.store, "pat", record.id, on_date="2026-12-27")
         self.assertEqual(started.status, "in_progress")
         self.assertEqual(stock.get_unit(self.store, "DMU1").status, "maintenance")
         with self.assert_error("maintenance_date_order"):
-            stock.complete_maintenance(self.store, "pat", record.id, on_date="2026-12-26")
-        completed = stock.complete_maintenance(self.store, "pat", record.id, on_date="2026-12-28")
+            maintenance.complete_maintenance(self.store, "pat", record.id, on_date="2026-12-26")
+        completed = maintenance.complete_maintenance(
+            self.store, "pat", record.id, on_date="2026-12-28"
+        )
         self.assertEqual(completed.completed_on, "2026-12-28")
         self.assertEqual(stock.get_unit(self.store, "DMU1").status, "available")
         self.assertEqual(
-            len(stock.list_maintenance(self.store, unit_code="DMU1", status="completed")),
+            len(maintenance.list_maintenance(self.store, unit_code="DMU1", status="completed")),
             1,
         )
         second = self.schedule_maintenance(due="2027-01-10")
-        stock.start_maintenance(self.store, "pat", second.id, on_date="2027-01-09")
-        stock.cancel_maintenance(self.store, "pat", second.id)
+        maintenance.start_maintenance(self.store, "pat", second.id, on_date="2027-01-09")
+        maintenance.cancel_maintenance(self.store, "pat", second.id)
         self.assertEqual(stock.get_unit(self.store, "DMU1").status, "available")
 
     def test_maintenance_report_groups_and_duration(self) -> None:
         self.add_dmu()
         done = self.schedule_maintenance(due="2026-12-28")
-        stock.start_maintenance(self.store, "pat", done.id, on_date="2026-12-26")
-        stock.complete_maintenance(self.store, "pat", done.id, on_date="2026-12-28")
+        maintenance.start_maintenance(self.store, "pat", done.id, on_date="2026-12-26")
+        maintenance.complete_maintenance(self.store, "pat", done.id, on_date="2026-12-28")
         self.schedule_maintenance(due="2026-12-20")
-        report = stock.maintenance_report(self.store, "2026-12-01", "2026-12-31")
+        report = maintenance.maintenance_report(self.store, "2026-12-01", "2026-12-31")
         self.assertEqual(report["records"], 2)
         self.assertEqual(report["overdue_at_range_end"], 1)
         completed = next(g for g in report["groups"] if g["status"] == "completed")
         self.assertEqual(completed["mean_duration_days"], 2.0)
+
+    def test_maintenance_due_forecast_and_unit_history(self) -> None:
+        self.add_dmu()
+        self.assign_unit()
+        self.schedule_maintenance(due="2026-12-20")
+        self.schedule_maintenance(due="2027-01-05")
+        self.schedule_maintenance(due="2027-03-01")
+        forecast = maintenance.maintenance_due(self.store, DAY, within_days=14)
+        self.assertEqual(forecast["to"], "2027-01-07")
+        self.assertEqual(len(forecast["overdue"]), 1)
+        self.assertEqual(len(forecast["upcoming"]), 1)
+        self.assertEqual(forecast["upcoming"][0]["days_until_due"], 12)
+        self.assertEqual(forecast["upcoming_by_home_station"], {"ALP": 1})
+        history = stock.unit_history(self.store, "DMU1")
+        actions = [entry["action"] for entry in history["entries"]]
+        self.assertIn("stock.add", actions)
+        self.assertIn("formation.assign", actions)
+        self.assertIn("maintenance.schedule", actions)
 
 
 if __name__ == "__main__":

@@ -173,6 +173,14 @@ def build_parser() -> argparse.ArgumentParser:
     _range_args(mreport)
     ushow = stock_cmd.add_parser("show", help="show one stock unit")
     ushow.add_argument("code")
+    mdue = stock_cmd.add_parser(
+        "maintenance-due", help="maintenance due soon, grouped by home station"
+    )
+    mdue.add_argument("--from", dest="from_date", required=True)
+    mdue.add_argument("--within-days", type=int, default=30)
+    uhistory = stock_cmd.add_parser("history", help="audit history for one unit")
+    uhistory.add_argument("code")
+    uhistory.add_argument("--limit", type=int, default=100)
 
     crew_cmd = _group(commands, "crew", "crew and rostering")
     cadd = crew_cmd.add_parser("add", help="add a crew member")
