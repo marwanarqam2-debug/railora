@@ -90,6 +90,38 @@ def row_factory(cls: type[T]) -> Callable[[sqlite3.Row], T]:
     return lambda row: from_row(cls, row)
 
 
+def as_int(value: object) -> int:
+    """Extract an integer from a presentation dict, or fail as damage.
+
+    Report envelopes are ``dict[str, object]``; totals computed from their
+    groups go through here instead of ``int(...)`` on an object, so a
+    non-integer where an aggregate belongs is a typed storage error
+    rather than a silent coercion.
+    """
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise StorageError(f"database is inconsistent: expected integer, got {value!r}")
+    return value
+
+
+def dict_factory(
+    *fields: str, int_fields: tuple[str, ...] = ()
+) -> Callable[[sqlite3.Row], dict[str, object]]:
+    """A ``store.query`` factory presenting aliased columns as a dict.
+
+    Report queries alias every column to its presentation name, so the
+    mapping is just the field list; ``int_fields`` names the columns
+    SQLite may hand back as floats/None-free aggregates that must present
+    as integers. One home for what used to be a hand-written dict literal
+    per report.
+    """
+    ints = frozenset(int_fields)
+
+    def build(row: sqlite3.Row) -> dict[str, object]:
+        return {field: int(row[field]) if field in ints else row[field] for field in fields}
+
+    return build
+
+
 # Field names whose presentation name differs, shared by every model that
 # carries them; a model's own rename argument overrides these.
 _PRESENTATION_RENAMES = {

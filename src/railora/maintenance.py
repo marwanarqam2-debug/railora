@@ -200,15 +200,16 @@ def overdue_maintenance(store: Store, on_date: str) -> list[dict[str, object]]:
         "WHERE m.status IN ('scheduled', 'in_progress') AND m.due_date < ? "
         "ORDER BY m.due_date, m.id",
         (day, day),
-        lambda row: {
-            "id": int(row["id"]),
-            "unit": row["unit"],
-            "kind": row["kind"],
-            "description": row["description"],
-            "due_date": row["due_date"],
-            "status": row["status"],
-            "days_overdue": int(row["days_overdue"]),
-        },
+        records.dict_factory(
+            "id",
+            "unit",
+            "kind",
+            "description",
+            "due_date",
+            "status",
+            "days_overdue",
+            int_fields=("id", "days_overdue"),
+        ),
     )
 
 
@@ -231,9 +232,7 @@ def maintenance_report(store: Store, from_date: str, to_date: str) -> dict[str, 
         "GROUP BY kind, status ORDER BY kind, status",
         (end.isoformat(), start.isoformat(), end.isoformat()),
         lambda row: {
-            "kind": row["kind"],
-            "status": row["status"],
-            "records": int(row["records"]),
+            **records.dict_factory("kind", "status", "records", int_fields=("records",))(row),
             "mean_duration_days": round(float(row["mean_duration_days"]), 1),
             "overdue_at_range_end": int(row["overdue"] or 0),
         },
@@ -241,8 +240,10 @@ def maintenance_report(store: Store, from_date: str, to_date: str) -> dict[str, 
     return {
         **range_fields(start, end),
         "groups": groups,
-        "records": sum(int(group["records"]) for group in groups),
-        "overdue_at_range_end": sum(int(group["overdue_at_range_end"]) for group in groups),
+        "records": sum(records.as_int(group["records"]) for group in groups),
+        "overdue_at_range_end": sum(
+            records.as_int(group["overdue_at_range_end"]) for group in groups
+        ),
     }
 
 
@@ -265,20 +266,21 @@ def maintenance_due(store: Store, from_date: str, *, within_days: int = 30) -> d
         "WHERE m.status IN ('scheduled', 'in_progress') AND m.due_date <= ? "
         "ORDER BY m.due_date, u.home_station, u.code, m.id",
         (start.isoformat(), end.isoformat()),
-        lambda row: {
-            "id": int(row["id"]),
-            "unit": row["unit"],
-            "home_station": row["home_station"],
-            "unit_status": row["unit_status"],
-            "kind": row["kind"],
-            "description": row["description"],
-            "due_date": row["due_date"],
-            "status": row["status"],
-            "days_until_due": int(row["days_until_due"]),
-        },
+        records.dict_factory(
+            "id",
+            "unit",
+            "home_station",
+            "unit_status",
+            "kind",
+            "description",
+            "due_date",
+            "status",
+            "days_until_due",
+            int_fields=("id", "days_until_due"),
+        ),
     )
-    overdue = [entry for entry in entries if int(entry["days_until_due"]) < 0]
-    upcoming = [entry for entry in entries if int(entry["days_until_due"]) >= 0]
+    overdue = [entry for entry in entries if records.as_int(entry["days_until_due"]) < 0]
+    upcoming = [entry for entry in entries if records.as_int(entry["days_until_due"]) >= 0]
     by_depot: dict[str, int] = {}
     for entry in upcoming:
         depot = str(entry["home_station"])

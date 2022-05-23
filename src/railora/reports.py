@@ -213,8 +213,8 @@ def punctuality(store: Store, from_date: str, to_date: str) -> dict[str, object]
     return {
         **range_fields(start, end),
         "services_affected": len(services),
-        "incidents": sum(int(item["incidents"]) for item in services),
-        "total_delay_min": sum(int(item["total_delay_min"]) for item in services),
+        "incidents": sum(records.as_int(item["incidents"]) for item in services),
+        "total_delay_min": sum(records.as_int(item["total_delay_min"]) for item in services),
         "services": services,
     }
 

@@ -234,13 +234,7 @@ def maintenance_warnings(store: Store, service: timetable.Service) -> list[dict[
         "WHERE f.service_id = ? AND m.status IN ('scheduled', 'in_progress') "
         "AND m.due_date <= ? ORDER BY m.due_date, u.code",
         (service.id, service.service_date),
-        lambda row: {
-            "unit": row["unit"],
-            "kind": row["kind"],
-            "description": row["description"],
-            "due_date": row["due_date"],
-            "status": row["status"],
-        },
+        records.dict_factory("unit", "kind", "description", "due_date", "status"),
     )
 
 
@@ -313,14 +307,8 @@ def unit_history(store: Store, unit_code: str, *, limit: int = 100) -> dict[str,
         "OR (entity IN ('service', 'maintenance') AND detail = ?) "
         "ORDER BY id DESC LIMIT ?",
         (unit.code, unit.code, capped),
-        lambda row: {
-            "id": int(row["id"]),
-            "actor": row["actor"],
-            "action": row["action"],
-            "entity": row["entity"],
-            "entity_id": row["entity_id"],
-            "detail": row["detail"],
-            "at": row["at"],
-        },
+        records.dict_factory(
+            "id", "actor", "action", "entity", "entity_id", "detail", "at", int_fields=("id",)
+        ),
     )
     return {"unit": unit.code, "status": unit.status, "entries": entries}
