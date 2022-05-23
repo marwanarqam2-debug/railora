@@ -7,7 +7,7 @@ import json
 import logging
 import unittest
 
-from railora import observability
+from railora import incidents, maintenance, observability
 from railora.cli import main
 from railora_fixtures import ServiceTestCase
 
@@ -47,6 +47,35 @@ class ObservabilityTests(ServiceTestCase):
         )
         self.assertEqual(code, 0, err.getvalue())
         self.assertEqual(json.loads(out.getvalue())["status"], "ok")
+
+    def test_health_warnings_and_operational_metrics(self) -> None:
+        incident = self.report("signal", "major", 10, "signal failure")
+        incidents.add_action(
+            self.store,
+            "sam",
+            incident.id,
+            title="Inspect relay",
+            owner="pat",
+            due_date="2026-12-20",
+        )
+        self.add_dmu()
+        maintenance.schedule_maintenance(
+            self.store,
+            "sam",
+            "DMU1",
+            kind="scheduled",
+            description="bogie inspection",
+            due_date="2026-12-21",
+        )
+        result = observability.health(self.store, on_date="2026-12-24")
+        self.assertEqual(result["as_of"], "2026-12-24")
+        self.assertEqual(result["warnings"]["open_incident_actions"], 1)
+        self.assertEqual(result["warnings"]["overdue_incident_actions"], 1)
+        self.assertEqual(result["warnings"]["overdue_maintenance"], 1)
+        text = observability.metrics_text(self.store)
+        self.assertIn('railora_incident_actions_by_status{status="open"} 1', text)
+        self.assertIn('railora_maintenance_by_status{status="scheduled"} 1', text)
+        self.assertIn('railora_units_by_status{status="available"} 1', text)
 
 
 if __name__ == "__main__":

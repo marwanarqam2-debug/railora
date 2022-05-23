@@ -15,9 +15,11 @@ import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import date
 
 from railora import reports
 from railora.store import Store
+from railora.values import parse_date
 
 LOGGER_NAME = "railora"
 
@@ -73,10 +75,45 @@ def log_command(logger: logging.Logger, command: str) -> Iterator[dict[str, int 
         )
 
 
-def health(store: Store) -> dict[str, object]:
-    """Database integrity, schema version and headline counts."""
+def health(store: Store, *, on_date: str | None = None) -> dict[str, object]:
+    """Database integrity, schema, headline counts and operational warnings.
+
+    Warnings are counts an operator should act on -- open incident
+    follow-ups, overdue maintenance and possessions currently closing a
+    section -- evaluated as of ``on_date`` (today by default) so the
+    answer is reproducible in tests and automation.
+    """
+    day = parse_date(on_date, field="date") if on_date else date.today()
     integrity = store.integrity_check()
     overview = reports.network_overview(store)
+    warnings = {
+        "open_incident_actions": store.scalar_int(
+            "SELECT COUNT(*) AS n FROM incident_actions WHERE status = 'open'",
+            (),
+            "n",
+        ),
+        "overdue_incident_actions": store.scalar_int(
+            "SELECT COUNT(*) AS n FROM incident_actions WHERE status = 'open' AND due_date < ?",
+            (day.isoformat(),),
+            "n",
+        ),
+        "overdue_maintenance": store.scalar_int(
+            "SELECT COUNT(*) AS n FROM maintenance_records "
+            "WHERE status IN ('scheduled', 'in_progress') AND due_date < ?",
+            (day.isoformat(),),
+            "n",
+        ),
+        "active_possessions": store.scalar_int(
+            "SELECT COUNT(*) AS n FROM possessions WHERE status = 'active' AND possession_date = ?",
+            (day.isoformat(),),
+            "n",
+        ),
+        "units_in_maintenance": store.scalar_int(
+            "SELECT COUNT(*) AS n FROM stock_units WHERE status = 'maintenance'",
+            (),
+            "n",
+        ),
+    }
     return {
         "status": "ok" if integrity == "ok" else "degraded",
         "integrity": integrity,
@@ -84,6 +121,8 @@ def health(store: Store) -> dict[str, object]:
         "stations": overview["stations"],
         "services": overview["services"],
         "units_available": overview["units_available"],
+        "as_of": day.isoformat(),
+        "warnings": warnings,
     }
 
 
@@ -112,6 +151,30 @@ def metrics_text(store: Store) -> str:
         (
             "railora_incidents_by_status",
             "SELECT status, COUNT(*) AS n FROM incidents GROUP BY status ORDER BY status",
+        ),
+        (
+            "railora_incident_actions_by_status",
+            "SELECT status, COUNT(*) AS n FROM incident_actions GROUP BY status ORDER BY status",
+        ),
+        (
+            "railora_maintenance_by_status",
+            "SELECT status, COUNT(*) AS n FROM maintenance_records GROUP BY status ORDER BY status",
+        ),
+        (
+            "railora_consignments_by_status",
+            "SELECT status, COUNT(*) AS n FROM consignments GROUP BY status ORDER BY status",
+        ),
+        (
+            "railora_tickets_by_status",
+            "SELECT status, COUNT(*) AS n FROM tickets GROUP BY status ORDER BY status",
+        ),
+        (
+            "railora_possessions_by_status",
+            "SELECT status, COUNT(*) AS n FROM possessions GROUP BY status ORDER BY status",
+        ),
+        (
+            "railora_units_by_status",
+            "SELECT status, COUNT(*) AS n FROM stock_units GROUP BY status ORDER BY status",
         ),
     ):
         lines.append(f"# TYPE {metric} gauge")

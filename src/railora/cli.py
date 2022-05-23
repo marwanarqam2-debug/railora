@@ -364,7 +364,7 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
 
 def _dispatch(args: argparse.Namespace) -> Handler:
     if args.command == "health":
-        return lambda _a, s: observability.health(s)
+        return lambda a, s: observability.health(s, on_date=a.on_date)
     if args.command == "init":
         return lambda _a, s: {
             "database": str(s.path),

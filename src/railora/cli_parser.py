@@ -73,7 +73,10 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
 
     commands.add_parser("init", help="create or migrate the database")
-    commands.add_parser("health", help="database integrity and headline counts")
+    health_cmd = commands.add_parser(
+        "health", help="database integrity, counts and operational warnings"
+    )
+    _on(health_cmd)
 
     station = _group(commands, "station", "stations")
     add = station.add_parser("add", help="add a station")
