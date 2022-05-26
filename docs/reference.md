@@ -17,7 +17,8 @@ report the schema version.
 
 ## health
 
-`railora health` — database integrity, schema version and headline counts.
+`railora health [--on DATE]` — database integrity, schema version,
+headline counts and operational warning counts as of the date.
 
 ## station
 

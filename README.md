@@ -3,8 +3,9 @@
 Railora is a command-line tool for running a small railway network: stations
 and track sections, timetabled train services with platform and section
 conflict detection, rolling stock and formations, crew rostering with rest
-rules, tickets and fares, freight consignments, engineering possessions, and
-incident recording with delay propagation.
+rules, tickets, season passes and check-in, freight consignments with an
+event history, engineering possessions, incident follow-up actions, stock
+maintenance planning, and delay propagation.
 
 It stores everything in a single SQLite database file that you own. There is
 no server, no account, and no network access at runtime.
@@ -57,14 +58,20 @@ MIT. Copyright (c) 2022 Marwan Othman.
   stops; publishing refuses platform clashes, single-track conflicts,
   same-direction headway breaches and legs that break the speed limit.
 - **Stock and crew** — unit state machine, formations that refuse
-  unavailable, double-booked or non-electrified workings; crew route
-  qualifications, twelve-hour rest and duty limits; derived readiness.
+  unavailable, double-booked, non-electrified or maintenance-overdue
+  workings; maintenance scheduling, due-date forecasts and unit audit
+  history; crew route qualifications, twelve-hour rest and duty limits,
+  atomic roster replacement and duty reporting; derived readiness with
+  maintenance warnings.
 - **Commercial** — zone-based fares, ticket sales gated on remaining seats,
-  a refund ladder with segregation of duties on large refunds, and freight
-  consignments capped by wagon capacity.
+  leg-anchored check-in, 7/30/90-day season passes, a refund ladder with
+  segregation of duties on large refunds, and freight consignments capped
+  by wagon capacity with weight amendment and a full event history.
 - **Operations** — engineering possessions approved by a second person and
-  checked against published services; incidents with slack-aware delay
-  propagation; daily reports, departure boards and revenue summaries.
+  checked against published services (publishing through a possession is
+  refused); incidents with slack-aware delay propagation and follow-up
+  actions that block resolution while open; daily and range reports,
+  departure boards, punctuality, possession calendars and revenue.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.
@@ -95,3 +102,28 @@ midnight with explicit day offsets for overnight trains. Invalid input
 fails loudly with typed errors and stable codes — nothing is silently
 clamped, defaulted or skipped. See [docs/architecture.md](docs/architecture.md)
 and [docs/security.md](docs/security.md).
+
+## Operator notes
+
+- Back up the database file with `railora backup PATH`; restore refuses to
+  overwrite an existing database unless `--force` is given and verifies
+  integrity before swapping files.
+- `railora health --on DATE` reports integrity plus warning counts (open
+  and overdue incident actions, overdue maintenance, active possessions)
+  as of a stated date, so automation gets reproducible answers.
+- Every mutation names an `--actor` and writes its audit row in the same
+  transaction as the change. Enable strict actors when the registry should
+  gate who may mutate; viewers are read-only.
+- Schema migrations are append-only and applied atomically. A database
+  from a newer build is refused rather than guessed at.
+
+## Architecture in one paragraph
+
+Domain modules (`network`, `timetable`, `scheduling`, `stock`,
+`maintenance`, `crew`, `tickets`, `passes`, `freight`, `possessions`,
+`incidents`, `reports`) own the rules and write through one store choke
+point that enforces actor attribution, transactions and audit. The CLI is
+a thin dispatch table over those functions; presentation mapping, value
+parsing and date-range rules each have a single home. See
+[docs/architecture.md](docs/architecture.md) for the full picture and
+[docs/security.md](docs/security.md) for the trust model.
