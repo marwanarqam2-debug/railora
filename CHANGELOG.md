@@ -6,6 +6,29 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.17.0] - 2023-12-23
+
+### Added
+
+- Stock maintenance records (migration 10): `stock maintenance-schedule`,
+  `maintenance-list`, `maintenance-start`, `maintenance-complete`,
+  `maintenance-cancel`, `maintenance-overdue`, `maintenance-report` and
+  `maintenance-due`, with a due-date assignment guard, readiness
+  maintenance warnings and per-unit audit history (`stock history`).
+- Health operational warnings as of a date (`health --on DATE`) and
+  labelled Prometheus metrics for incident actions, maintenance,
+  consignments, tickets, possessions and units.
+- `compose.yaml` and a devcontainer for local development.
+
+### Changed
+
+- Report presentation dicts and aggregate totals go through shared
+  `records.dict_factory` / `records.as_int` helpers, deleting the
+  hand-written copies; filtered duplication is back under its ceiling.
+- Maintenance split into its own module at a real seam; README expanded
+  to the current feature surface.
+
+
 ## [0.16.0] - 2023-12-23
 
 ### Added
