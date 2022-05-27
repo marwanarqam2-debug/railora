@@ -181,6 +181,19 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
             crew.replace_crew(s, a.actor, a.service, a.date, a.old_crew, a.new_crew)
         ),
         "duties": lambda a, s: crew.duty_report(s, a.code, a.from_date, a.to_date),
+        "unavailable-add": lambda a, s: crew.add_unavailability(
+            s,
+            a.actor,
+            a.code,
+            kind=a.kind,
+            from_date=a.from_date,
+            to_date=a.to_date,
+            reason=a.reason,
+        ).to_dict(),
+        "unavailable-list": lambda a, s: _dicts(
+            crew.list_unavailability(s, crew_code=a.crew, status=a.status)
+        ),
+        "unavailable-cancel": lambda a, s: crew.cancel_unavailability(s, a.actor, a.id).to_dict(),
     },
     "fare": {
         "add": lambda a, s: tickets.add_fare(
