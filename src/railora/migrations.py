@@ -371,4 +371,30 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON maintenance_records(unit_id, status, due_date)",
         ),
     ),
+    (
+        11,
+        (
+            """
+            CREATE TABLE crew_unavailability (
+                id INTEGER PRIMARY KEY,
+                crew_id INTEGER NOT NULL
+                    REFERENCES crew_members(id) ON DELETE CASCADE,
+                kind TEXT NOT NULL
+                    CHECK (kind IN ('leave', 'sick', 'training', 'other')),
+                from_date TEXT NOT NULL,
+                to_date TEXT NOT NULL,
+                reason TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active'
+                    CHECK (status IN ('active', 'cancelled')),
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                cancelled_by TEXT,
+                cancelled_at TEXT,
+                CHECK (to_date >= from_date)
+            )
+            """,
+            "CREATE INDEX crew_unavailability_idx "
+            "ON crew_unavailability(crew_id, status, from_date, to_date)",
+        ),
+    ),
 )
