@@ -1,4 +1,4 @@
-"""Rolling stock units and the formations assigned to services.
+"""Rolling stock units, maintenance records and service formations.
 
 A unit can only work a service it can physically operate: it must be
 available (not in maintenance, failed or withdrawn), electric units need
@@ -17,7 +17,11 @@ from datetime import date
 from railora import network, records, scheduling, timetable
 from railora.errors import ConflictError, NotFoundError, StateError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
-from railora.values import require_choice, require_code, require_int_range
+from railora.values import (
+    require_choice,
+    require_code,
+    require_int_range,
+)
 
 UNIT_KINDS = ("locomotive", "dmu", "emu", "coach", "wagon")
 POWER_TYPES = ("diesel", "electric", "none")
@@ -44,8 +48,7 @@ class StockUnit(records.Record):
     status: str
 
 
-def _unit_from_row(row: sqlite3.Row) -> StockUnit:
-    return records.from_row(StockUnit, row)
+_unit_from_row = records.row_factory(StockUnit)
 
 
 def add_unit(
@@ -114,13 +117,16 @@ def list_units(store: Store, *, status: str | None = None) -> list[StockUnit]:
     )
 
 
+def apply_status_change(store: Store, who: str, unit: StockUnit, wanted: str) -> None:
+    require_transition(f"unit {unit.code}", unit.status, wanted, _TRANSITIONS)
+    store.execute("UPDATE stock_units SET status = ? WHERE id = ?", (wanted, unit.id))
+    store.audit(who, f"stock.{wanted}", "stock_unit", unit.code, f"{unit.status}->{wanted}")
+
+
 def set_unit_status(store: Store, actor: str | None, code: str, status: str) -> StockUnit:
     wanted = require_choice(status, UNIT_STATUSES, field="status")
     with store.mutation(actor) as who:
-        unit = get_unit(store, code)
-        require_transition(f"unit {unit.code}", unit.status, wanted, _TRANSITIONS)
-        store.execute("UPDATE stock_units SET status = ? WHERE id = ?", (wanted, unit.id))
-        store.audit(who, f"stock.{wanted}", "stock_unit", unit.code, f"{unit.status}->{wanted}")
+        apply_status_change(store, who, get_unit(store, code), wanted)
     return get_unit(store, code)
 
 
@@ -163,6 +169,75 @@ def _formation_after(store: Store, service_code: str, service_date: str) -> list
     return formation(store, timetable.get_service(store, service_code, service_date))
 
 
+def _check_assignable(store: Store, service: timetable.Service, unit: StockUnit) -> None:
+    """Availability, electrification, overlap and maintenance-due rules."""
+    if unit.status != "available":
+        raise StateError(
+            f"unit {unit.code} is {unit.status}, not available", code="unit_unavailable"
+        )
+    overdue = _open_maintenance_due(store, unit, service.service_date)
+    if overdue is not None:
+        raise ConflictError(
+            f"unit {unit.code} has {overdue['kind']} maintenance due "
+            f"{overdue['due_date']} ({overdue['description']}); complete or "
+            "cancel it before assigning on or after the due date",
+            code="maintenance_overdue",
+        )
+    if unit.power == "electric":
+        for traversal in scheduling.traversals(store, service):
+            section = network.get_section(store, traversal.section_id)
+            if not section.electrified:
+                raise ConflictError(
+                    f"electric unit {unit.code} cannot run {traversal.from_code}-"
+                    f"{traversal.to_code}: section is not electrified",
+                    code="section_not_electrified",
+                )
+    window = service_window(service)
+    if window is None:
+        return
+    other_service_rows = store.fetchall(
+        "SELECT s.id AS id FROM formations f "
+        "JOIN services s ON s.id = f.service_id "
+        "WHERE f.unit_id = ? AND f.service_id <> ? AND s.status <> 'cancelled'",
+        (unit.id, service.id),
+    )
+    others = timetable.services_by_ids(store, [row["id"] for row in other_service_rows])
+    for other in others:
+        other_window = service_window(other)
+        if other_window and window[0] < other_window[1] and other_window[0] < window[1]:
+            raise ConflictError(
+                f"unit {unit.code} already works {other.code} on "
+                f"{other.service_date} at an overlapping time",
+                code="unit_double_booked",
+            )
+
+
+def _open_maintenance_due(
+    store: Store, unit: StockUnit, service_date: str
+) -> dict[str, object] | None:
+    row = store.fetchone(
+        "SELECT kind, description, due_date FROM maintenance_records "
+        "WHERE unit_id = ? AND status IN ('scheduled', 'in_progress') "
+        "AND due_date <= ? ORDER BY due_date, id LIMIT 1",
+        (unit.id, service_date),
+    )
+    return dict(row) if row is not None else None
+
+
+def maintenance_warnings(store: Store, service: timetable.Service) -> list[dict[str, object]]:
+    """Open maintenance due on/before the service date for formed units."""
+    return store.query(
+        "SELECT u.code AS unit, m.kind AS kind, m.description AS description, "
+        "m.due_date AS due_date, m.status AS status "
+        "FROM formations f JOIN stock_units u ON u.id = f.unit_id "
+        "JOIN maintenance_records m ON m.unit_id = u.id "
+        "WHERE f.service_id = ? AND m.status IN ('scheduled', 'in_progress') "
+        "AND m.due_date <= ? ORDER BY m.due_date, u.code",
+        (service.id, service.service_date),
+        records.dict_factory("unit", "kind", "description", "due_date", "status"),
+    )
+
+
 def assign_unit(
     store: Store, actor: str | None, service_code: str, service_date: str, unit_code: str
 ) -> list[StockUnit]:
@@ -173,36 +248,7 @@ def assign_unit(
                 f"cannot assign stock to a {service.status} service", code="service_closed"
             )
         unit = get_unit(store, unit_code)
-        if unit.status != "available":
-            raise StateError(
-                f"unit {unit.code} is {unit.status}, not available", code="unit_unavailable"
-            )
-        if unit.power == "electric":
-            for traversal in scheduling.traversals(store, service):
-                section = network.get_section(store, traversal.section_id)
-                if not section.electrified:
-                    raise ConflictError(
-                        f"electric unit {unit.code} cannot run {traversal.from_code}-"
-                        f"{traversal.to_code}: section is not electrified",
-                        code="section_not_electrified",
-                    )
-        window = service_window(service)
-        if window is not None:
-            other_service_rows = store.fetchall(
-                "SELECT s.id AS id FROM formations f "
-                "JOIN services s ON s.id = f.service_id "
-                "WHERE f.unit_id = ? AND f.service_id <> ? AND s.status <> 'cancelled'",
-                (unit.id, service.id),
-            )
-            others = timetable.services_by_ids(store, [row["id"] for row in other_service_rows])
-            for other in others:
-                other_window = service_window(other)
-                if other_window and window[0] < other_window[1] and other_window[0] < window[1]:
-                    raise ConflictError(
-                        f"unit {unit.code} already works {other.code} on "
-                        f"{other.service_date} at an overlapping time",
-                        code="unit_double_booked",
-                    )
+        _check_assignable(store, service, unit)
         try:
             store.execute(
                 "INSERT INTO formations(service_id, unit_id) VALUES (?, ?)",
@@ -213,13 +259,7 @@ def assign_unit(
                 f"unit {unit.code} is already in the formation of {service.code}",
                 code="unit_already_assigned",
             ) from exc
-        store.audit(
-            who,
-            "formation.assign",
-            "service",
-            service.ref,
-            unit.code,
-        )
+        store.audit(who, "formation.assign", "service", service.ref, unit.code)
     return _formation_after(store, service_code, service_date)
 
 
@@ -250,3 +290,25 @@ def unassign_unit(
 
 def formation_capacity_kg(store: Store, service: timetable.Service) -> int:
     return _formation_total(store, service, "capacity_kg")
+
+
+def unit_history(store: Store, unit_code: str, *, limit: int = 100) -> dict[str, object]:
+    """Audit trail touching one unit: status, formation and maintenance.
+
+    Formation and maintenance audit rows name the service/record as the
+    entity and carry the unit code as the detail, so the history unions
+    both shapes instead of pretending one entity column tells the story.
+    """
+    unit = get_unit(store, unit_code)
+    capped = require_int_range(limit, field="limit", minimum=1, maximum=10000)
+    entries = store.query(
+        "SELECT id, actor, action, entity, entity_id, detail, at FROM audit_log "
+        "WHERE (entity = 'stock_unit' AND entity_id = ?) "
+        "OR (entity IN ('service', 'maintenance') AND detail = ?) "
+        "ORDER BY id DESC LIMIT ?",
+        (unit.code, unit.code, capped),
+        records.dict_factory(
+            "id", "actor", "action", "entity", "entity_id", "detail", "at", int_fields=("id",)
+        ),
+    )
+    return {"unit": unit.code, "status": unit.status, "entries": entries}

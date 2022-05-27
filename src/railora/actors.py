@@ -10,7 +10,6 @@ attribution hardening, not authentication -- see SECURITY.md.
 
 from __future__ import annotations
 
-import sqlite3
 from dataclasses import dataclass
 
 from railora import records
@@ -27,8 +26,7 @@ class Actor(records.Record):
     role: str
 
 
-def _from_row(row: sqlite3.Row) -> Actor:
-    return records.from_row(Actor, row)
+_from_row = records.row_factory(Actor)
 
 
 def _require_admin(store: Store, who: str) -> None:

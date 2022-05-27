@@ -33,6 +33,27 @@ def _status(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--status", default=None)
 
 
+def _id(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("id", type=int)
+
+
+def _on(parser: argparse.ArgumentParser, *, required: bool = False) -> None:
+    parser.add_argument("--on", dest="on_date", required=required, default=None)
+
+
+def _note(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--note", default=None)
+
+
+def _range_args(
+    parser: argparse.ArgumentParser,
+    from_dest: str = "from_date",
+    to_dest: str = "to_date",
+) -> None:
+    parser.add_argument("--from", dest=from_dest, required=True)
+    parser.add_argument("--to", dest=to_dest, required=True)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="railora",
@@ -52,7 +73,10 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
 
     commands.add_parser("init", help="create or migrate the database")
-    commands.add_parser("health", help="database integrity and headline counts")
+    health_cmd = commands.add_parser(
+        "health", help="database integrity, counts and operational warnings"
+    )
+    _on(health_cmd)
 
     station = _group(commands, "station", "stations")
     add = station.add_parser("add", help="add a station")
@@ -128,6 +152,38 @@ def build_parser() -> argparse.ArgumentParser:
         sub = stock_cmd.add_parser(name, help=f"{name} a unit to a service formation")
         _args(sub, "service", "date")
         sub.add_argument("unit")
+    mschedule = stock_cmd.add_parser("maintenance-schedule", help="schedule maintenance for a unit")
+    mschedule.add_argument("unit")
+    mschedule.add_argument("--kind", default="scheduled")
+    mschedule.add_argument("--description", required=True)
+    mschedule.add_argument("--due", required=True, help="due date YYYY-MM-DD")
+    mlist = stock_cmd.add_parser("maintenance-list", help="list maintenance records")
+    mlist.add_argument("--unit", default=None)
+    _status(mlist)
+    for name in ("maintenance-start", "maintenance-complete"):
+        sub = stock_cmd.add_parser(name, help=f"{name} a maintenance record")
+        _id(sub)
+        _on(sub)
+    mcancel = stock_cmd.add_parser("maintenance-cancel", help="cancel a maintenance record")
+    _id(mcancel)
+    moverdue = stock_cmd.add_parser(
+        "maintenance-overdue", help="open maintenance past its due date"
+    )
+    _on(moverdue, required=True)
+    mreport = stock_cmd.add_parser(
+        "maintenance-report", help="maintenance by kind and status over a range"
+    )
+    _range_args(mreport)
+    ushow = stock_cmd.add_parser("show", help="show one stock unit")
+    ushow.add_argument("code")
+    mdue = stock_cmd.add_parser(
+        "maintenance-due", help="maintenance due soon, grouped by home station"
+    )
+    mdue.add_argument("--from", dest="from_date", required=True)
+    mdue.add_argument("--within-days", type=int, default=30)
+    uhistory = stock_cmd.add_parser("history", help="audit history for one unit")
+    uhistory.add_argument("code")
+    uhistory.add_argument("--limit", type=int, default=100)
 
     crew_cmd = _group(commands, "crew", "crew and rostering")
     cadd = crew_cmd.add_parser("add", help="add a crew member")
@@ -149,8 +205,7 @@ def build_parser() -> argparse.ArgumentParser:
     _args(creplace, "service", "date", "old_crew", "new_crew")
     cduties = crew_cmd.add_parser("duties", help="duty and rest report for a member")
     cduties.add_argument("code")
-    cduties.add_argument("--from", dest="from_date", required=True)
-    cduties.add_argument("--to", dest="to_date", required=True)
+    _range_args(cduties)
 
     fare_cmd = _group(commands, "fare", "fare products")
     fadd = fare_cmd.add_parser("add", help="add a fare product")
@@ -210,17 +265,16 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("load", "depart", "deliver", "cancel"):
         sub = freight_cmd.add_parser(name, help=f"{name} a consignment")
         _args(sub, "reference")
-        sub.add_argument("--note", default=None, help="recorded on the event history")
+        _note(sub)
     for name in ("show", "events"):
         sub = freight_cmd.add_parser(name, help=f"{name} a consignment")
         _args(sub, "reference")
     gamend = freight_cmd.add_parser("amend", help="amend booked weight before loading")
     _args(gamend, "reference")
     gamend.add_argument("--weight-kg", type=int, required=True)
-    gamend.add_argument("--note", default=None)
+    _note(gamend)
     greport = freight_cmd.add_parser("report", help="freight by commodity and status")
-    greport.add_argument("--from", dest="from_date", required=True)
-    greport.add_argument("--to", dest="to_date", required=True)
+    _range_args(greport)
     glist = freight_cmd.add_parser("list", help="list consignments for a service")
     _args(glist, "service", "date")
     _status(glist)
@@ -234,7 +288,7 @@ def build_parser() -> argparse.ArgumentParser:
     ppropose.add_argument("--reason", required=True)
     for name in ("approve", "activate", "complete", "cancel", "conflicts", "show"):
         sub = poss_cmd.add_parser(name, help=f"{name} a possession")
-        sub.add_argument("id", type=int)
+        _id(sub)
     plist = poss_cmd.add_parser("list", help="list possessions")
     plist.add_argument("--date", default=None)
     _status(plist)
@@ -249,26 +303,25 @@ def build_parser() -> argparse.ArgumentParser:
     ireport.add_argument("--at-station", default=None)
     for name in ("investigate", "resolve", "show", "propagation"):
         sub = inc_cmd.add_parser(name, help=f"{name} an incident")
-        sub.add_argument("id", type=int)
+        _id(sub)
     ilist = inc_cmd.add_parser("list", help="list incidents")
     _status(ilist)
     ilist.add_argument("--service", default=None)
     iaction = inc_cmd.add_parser("action-add", help="add a follow-up action")
-    iaction.add_argument("id", type=int)
+    _id(iaction)
     iaction.add_argument("--title", required=True)
     iaction.add_argument("--owner", required=True)
     iaction.add_argument("--due", required=True, help="due date YYYY-MM-DD")
     iactions = inc_cmd.add_parser("actions", help="list follow-up actions")
-    iactions.add_argument("id", type=int)
+    _id(iactions)
     _status(iactions)
     for name in ("action-done", "action-cancel"):
         sub = inc_cmd.add_parser(name, help=f"{name} a follow-up action")
-        sub.add_argument("id", type=int)
+        _id(sub)
     ioverdue = inc_cmd.add_parser("overdue", help="open actions past their due date")
-    ioverdue.add_argument("--on", dest="on_date", required=True)
+    _on(ioverdue, required=True)
     isummary = inc_cmd.add_parser("summary", help="incidents by category and severity")
-    isummary.add_argument("--from", dest="from_date", required=True)
-    isummary.add_argument("--to", dest="to_date", required=True)
+    _range_args(isummary)
 
     report_cmd = _group(commands, "report", "operational reports")
     rdaily = report_cmd.add_parser("daily", help="daily operations summary")
@@ -289,8 +342,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("revenue-range", "daily net revenue over a range"),
     ):
         ranged = report_cmd.add_parser(name, help=help_text)
-        ranged.add_argument("--from", dest="from_date", required=True)
-        ranged.add_argument("--to", dest="to_date", required=True)
+        _range_args(ranged)
 
     export_cmd = commands.add_parser("export", help="export network as JSON or CSV")
     export_cmd.add_argument("path")

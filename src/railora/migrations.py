@@ -345,4 +345,30 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX incident_actions_idx ON incident_actions(incident_id, status, due_date)",
         ),
     ),
+    (
+        10,
+        (
+            """
+            CREATE TABLE maintenance_records (
+                id INTEGER PRIMARY KEY,
+                unit_id INTEGER NOT NULL
+                    REFERENCES stock_units(id) ON DELETE CASCADE,
+                kind TEXT NOT NULL CHECK (kind IN ('scheduled', 'unscheduled')),
+                description TEXT NOT NULL,
+                due_date TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'scheduled'
+                    CHECK (status IN ('scheduled', 'in_progress',
+                                      'completed', 'cancelled')),
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                started_on TEXT,
+                completed_on TEXT,
+                closed_by TEXT,
+                closed_at TEXT
+            )
+            """,
+            "CREATE INDEX maintenance_records_idx "
+            "ON maintenance_records(unit_id, status, due_date)",
+        ),
+    ),
 )

@@ -7,6 +7,7 @@ import unittest
 from dataclasses import dataclass
 
 from railora import records
+from railora.errors import StorageError
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,16 @@ class RecordTests(unittest.TestCase):
         widget = Widget(id=7, code="W1", active=False, tags=("x",))
         result = records.to_dict(widget, rename={"code": "label"}, drop=("id",), extra={"extra": 1})
         self.assertEqual(result, {"label": "W1", "active": False, "tags": ["x"], "extra": 1})
+
+    def test_dict_factory_presents_fields_and_ints(self) -> None:
+        factory = records.dict_factory("id", "code", int_fields=("id",))
+        self.assertEqual(factory(self.row()), {"id": 7, "code": "W1"})
+
+    def test_as_int_extracts_or_raises_storage_error(self) -> None:
+        self.assertEqual(records.as_int(3), 3)
+        for bad in (True, "3", 3.0, None):
+            with self.assertRaises(StorageError):
+                records.as_int(bad)
 
 
 if __name__ == "__main__":

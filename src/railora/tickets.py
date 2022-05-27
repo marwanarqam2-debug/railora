@@ -73,7 +73,7 @@ def _stop_datetime(service: timetable.Service, station_code: str, *, arrival: bo
 
 
 @dataclass(frozen=True)
-class FareProduct:
+class FareProduct(records.Record):
     id: int
     code: str
     name: str
@@ -88,19 +88,17 @@ class FareProduct:
             return percent_of(standard, self.first_class_percent)
         return standard
 
-    def to_dict(self) -> dict[str, object]:
-        return records.to_dict(
-            self,
-            drop=("base_cents", "per_zone_cents"),
-            extra={
-                "base": format_money(self.base_cents),
-                "per_zone": format_money(self.per_zone_cents),
-            },
-        )
+    presentation_drop = ("base_cents", "per_zone_cents")
+
+    def presentation_extra(self) -> dict[str, object]:
+        return {
+            "base": format_money(self.base_cents),
+            "per_zone": format_money(self.per_zone_cents),
+        }
 
 
 @dataclass(frozen=True)
-class Ticket:
+class Ticket(records.Record):
     id: int
     reference: str
     service_code: str
@@ -115,16 +113,13 @@ class Ticket:
     refund_cents: int | None
     checked_in_by: str | None = None
 
-    def to_dict(self) -> dict[str, object]:
-        return records.to_dict(
-            self,
-            drop=("id", "refund_cents"),
-            extra=records.money_pair(self.price_cents, self.refund_cents),
-        )
+    presentation_drop = ("id", "refund_cents")
+
+    def presentation_extra(self) -> dict[str, object]:
+        return records.money_pair(self.price_cents, self.refund_cents)
 
 
-def _fare_from_row(row: sqlite3.Row) -> FareProduct:
-    return records.from_row(FareProduct, row)
+_fare_from_row = records.row_factory(FareProduct)
 
 
 def add_fare(
@@ -385,9 +380,8 @@ def check_in_ticket(
 
 
 def list_tickets(
-    store: Store, service_code: str, service_date: str, *, status: str | None = None
+    store: Store, service: timetable.Service, *, status: str | None = None
 ) -> list[Ticket]:
-    service = timetable.get_service(store, service_code, service_date)
     return store.query(
         _TICKET_SELECT + "WHERE t.service_id = ? AND (? IS NULL OR t.status = ?) ORDER BY t.id",
         (service.id, status, status),

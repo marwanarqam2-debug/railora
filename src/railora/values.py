@@ -89,6 +89,14 @@ def parse_date_range(
     return start, end
 
 
+def range_fields(start: date | str, end: date | str) -> dict[str, object]:
+    """The ``from``/``to`` envelope every range report carries."""
+    return {
+        "from": start.isoformat() if isinstance(start, date) else start,
+        "to": end.isoformat() if isinstance(end, date) else end,
+    }
+
+
 def require_code(text: str, *, field: str = "code") -> str:
     """Validate a short speakable code such as a station or service code."""
     cleaned = text.strip().upper()

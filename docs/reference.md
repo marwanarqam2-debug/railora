@@ -17,7 +17,8 @@ report the schema version.
 
 ## health
 
-`railora health` — database integrity, schema version and headline counts.
+`railora health [--on DATE]` — database integrity, schema version,
+headline counts and operational warning counts as of the date.
 
 ## station
 
@@ -54,7 +55,22 @@ running time implied by section speed limits.
 - `stock add CODE --kind locomotive|dmu|emu|coach|wagon --power diesel|electric|none --home STATION [--seats N] [--max-speed-kmh N]`
 - `stock list [--status STATUS]`
 - `stock status CODE available|maintenance|failed|withdrawn`
-- `stock assign|unassign SERVICE DATE UNIT`
+- `stock assign|unassign SERVICE DATE UNIT` — assignment is refused
+  on or after an open maintenance due date for the unit.
+- `stock maintenance-schedule UNIT --kind scheduled|unscheduled --description TEXT --due DATE`
+- `stock maintenance-list [--unit UNIT] [--status STATUS]`
+- `stock maintenance-start|maintenance-complete ID [--on DATE]` —
+  starting moves the unit to maintenance; completing returns it to
+  available (unless withdrawn meanwhile).
+- `stock maintenance-cancel ID`
+- `stock maintenance-overdue --on DATE`
+- `stock maintenance-report --from DATE --to DATE` — by kind and
+  status, with mean completion duration and overdue-at-range-end.
+- `stock show CODE`
+- `stock maintenance-due --from DATE [--within-days N]` — overdue
+  listed separately from upcoming, upcoming counted by home station.
+- `stock history CODE [--limit N]` — audit entries for the unit's
+  status, formation and maintenance changes, newest first.
 
 ## crew
 

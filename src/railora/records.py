@@ -12,7 +12,8 @@ from __future__ import annotations
 import dataclasses
 import secrets
 import sqlite3
-from typing import TYPE_CHECKING, Any, TypeVar
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
 from railora.errors import NotFoundError, StorageError, ValidationError
 from railora.values import format_money
@@ -43,10 +44,26 @@ def require_found(row: sqlite3.Row | None, message: str, code: str) -> sqlite3.R
 
 
 class Record:
-    """Dataclass model whose presentation is the shared field mapping."""
+    """Dataclass model whose presentation is the shared field mapping.
+
+    A model customises presentation by declaring ``presentation_drop`` /
+    ``presentation_rename`` or overriding ``presentation_extra``; the
+    mapping itself stays in one place.
+    """
+
+    presentation_drop: ClassVar[tuple[str, ...]] = ()
+    presentation_rename: ClassVar[dict[str, str]] = {}
+
+    def presentation_extra(self) -> dict[str, object]:
+        return {}
 
     def to_dict(self) -> dict[str, object]:
-        return to_dict(self)
+        return to_dict(
+            self,
+            drop=self.presentation_drop,
+            rename=self.presentation_rename,
+            extra=self.presentation_extra(),
+        )
 
 
 def from_row(cls: type[T], row: sqlite3.Row, **overrides: Any) -> T:
@@ -66,6 +83,43 @@ def from_row(cls: type[T], row: sqlite3.Row, **overrides: Any) -> T:
                 value = bool(value)
             values[field.name] = value
     return cls(**values)
+
+
+def row_factory(cls: type[T]) -> Callable[[sqlite3.Row], T]:
+    """A ``store.query`` factory mapping rows to ``cls`` by field name."""
+    return lambda row: from_row(cls, row)
+
+
+def as_int(value: object) -> int:
+    """Extract an integer from a presentation dict, or fail as damage.
+
+    Report envelopes are ``dict[str, object]``; totals computed from their
+    groups go through here instead of ``int(...)`` on an object, so a
+    non-integer where an aggregate belongs is a typed storage error
+    rather than a silent coercion.
+    """
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise StorageError(f"database is inconsistent: expected integer, got {value!r}")
+    return value
+
+
+def dict_factory(
+    *fields: str, int_fields: tuple[str, ...] = ()
+) -> Callable[[sqlite3.Row], dict[str, object]]:
+    """A ``store.query`` factory presenting aliased columns as a dict.
+
+    Report queries alias every column to its presentation name, so the
+    mapping is just the field list; ``int_fields`` names the columns
+    SQLite may hand back as floats/None-free aggregates that must present
+    as integers. One home for what used to be a hand-written dict literal
+    per report.
+    """
+    ints = frozenset(int_fields)
+
+    def build(row: sqlite3.Row) -> dict[str, object]:
+        return {field: int(row[field]) if field in ints else row[field] for field in fields}
+
+    return build
 
 
 # Field names whose presentation name differs, shared by every model that

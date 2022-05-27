@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from railora import interchange, network, reports
+from railora import interchange, network, reports, timetable
 from railora.errors import StorageError, ValidationError
 from railora.store import Store
 from railora_fixtures import DAY, TicketingTestCase
@@ -33,7 +33,7 @@ class ReportInterchangeTests(TicketingTestCase):
         board = reports.departure_board(self.store, "ALP", DAY)
         self.assertEqual(board[0]["service"], "IC1")
         self.assertEqual(board[0]["destination"], "CRD")
-        load = reports.service_load(self.store, "IC1", DAY)
+        load = reports.service_load(self.store, timetable.get_service(self.store, "IC1", DAY))
         self.assertEqual(load["sold"], 2)
         self.assertEqual(load["remaining"], 8)
         self.assertEqual(load["load_percent"], 20.0)

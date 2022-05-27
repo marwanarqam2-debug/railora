@@ -10,7 +10,6 @@ re-estimates honestly.
 
 from __future__ import annotations
 
-import sqlite3
 from dataclasses import dataclass
 
 from railora import network, records, timetable
@@ -20,6 +19,7 @@ from railora.values import (
     format_clock,
     parse_date,
     parse_date_range,
+    range_fields,
     require_choice,
     require_int_range,
     require_text,
@@ -70,8 +70,7 @@ _INCIDENT_SELECT = (
 )
 
 
-def _from_row(row: sqlite3.Row) -> Incident:
-    return records.from_row(Incident, row)
+_from_row = records.row_factory(Incident)
 
 
 def get_incident(store: Store, incident_id: int) -> Incident:
@@ -164,8 +163,7 @@ def _open_action_count(store: Store, incident_id: int) -> int:
     )
 
 
-def _action_from_row(row: sqlite3.Row) -> IncidentAction:
-    return records.from_row(IncidentAction, row)
+_action_from_row = records.row_factory(IncidentAction)
 
 
 def get_action(store: Store, action_id: int) -> IncidentAction:
@@ -260,18 +258,19 @@ def overdue_actions(store: Store, on_date: str) -> list[dict[str, object]]:
         "WHERE a.status = 'open' AND a.due_date < ? "
         "ORDER BY a.due_date, a.id",
         (day, day),
-        lambda row: {
-            "id": int(row["id"]),
-            "incident_id": int(row["incident_id"]),
-            "title": row["title"],
-            "owner": row["owner"],
-            "due_date": row["due_date"],
-            "days_overdue": int(row["days_overdue"]),
-            "service": row["service"],
-            "date": row["date"],
-            "category": row["category"],
-            "severity": row["severity"],
-        },
+        records.dict_factory(
+            "id",
+            "incident_id",
+            "title",
+            "owner",
+            "due_date",
+            "days_overdue",
+            "service",
+            "date",
+            "category",
+            "severity",
+            int_fields=("id", "incident_id", "days_overdue"),
+        ),
     )
 
 
@@ -304,12 +303,11 @@ def incident_summary(store: Store, from_date: str, to_date: str) -> dict[str, ob
         },
     )
     return {
-        "from": start.isoformat(),
-        "to": end.isoformat(),
+        **range_fields(start, end),
         "groups": groups,
-        "incidents": sum(int(group["incidents"]) for group in groups),
-        "total_delay_min": sum(int(group["total_delay_min"]) for group in groups),
-        "open_actions": sum(int(group["open_actions"]) for group in groups),
+        "incidents": sum(records.as_int(group["incidents"]) for group in groups),
+        "total_delay_min": sum(records.as_int(group["total_delay_min"]) for group in groups),
+        "open_actions": sum(records.as_int(group["open_actions"]) for group in groups),
     }
 
 

@@ -13,7 +13,6 @@ actually happened, not a reconstruction from the current status.
 from __future__ import annotations
 
 import json
-import sqlite3
 from dataclasses import dataclass
 
 from railora import records, stock, timetable
@@ -27,6 +26,7 @@ from railora.store import Store, utc_now_iso
 from railora.values import (
     format_money,
     parse_date_range,
+    range_fields,
     require_choice,
     require_int_range,
     require_text,
@@ -44,7 +44,7 @@ _ACTIVE = ("booked", "loaded", "in_transit")
 
 
 @dataclass(frozen=True)
-class Consignment:
+class Consignment(records.Record):
     id: int
     reference: str
     service_code: str
@@ -57,15 +57,13 @@ class Consignment:
     price_cents: int
     status: str
 
-    def to_dict(self) -> dict[str, object]:
-        return records.to_dict(
-            self,
-            drop=("id", "rate_cents_per_kg"),
-            extra={
-                "rate_per_kg": format_money(self.rate_cents_per_kg),
-                "price": format_money(self.price_cents),
-            },
-        )
+    presentation_drop = ("id", "rate_cents_per_kg")
+
+    def presentation_extra(self) -> dict[str, object]:
+        return {
+            "rate_per_kg": format_money(self.rate_cents_per_kg),
+            "price": format_money(self.price_cents),
+        }
 
 
 @dataclass(frozen=True)
@@ -83,8 +81,7 @@ _CONSIGNMENT_SELECT = (
 )
 
 
-def _from_row(row: sqlite3.Row) -> Consignment:
-    return records.from_row(Consignment, row)
+_from_row = records.row_factory(Consignment)
 
 
 def get_consignment(store: Store, reference: str) -> Consignment:
@@ -303,20 +300,18 @@ def freight_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
         },
     )
     return {
-        "from": start.isoformat(),
-        "to": end.isoformat(),
+        **range_fields(start, end),
         "groups": groups,
-        "consignments": sum(int(group["consignments"]) for group in groups),
-        "weight_kg": sum(int(group["weight_kg"]) for group in groups),
-        "revenue_cents": sum(int(group["revenue_cents"]) for group in groups),
-        "revenue": format_money(sum(int(group["revenue_cents"]) for group in groups)),
+        "consignments": sum(records.as_int(group["consignments"]) for group in groups),
+        "weight_kg": sum(records.as_int(group["weight_kg"]) for group in groups),
+        "revenue_cents": sum(records.as_int(group["revenue_cents"]) for group in groups),
+        "revenue": format_money(sum(records.as_int(group["revenue_cents"]) for group in groups)),
     }
 
 
 def list_consignments(
-    store: Store, service_code: str, service_date: str, *, status: str | None = None
+    store: Store, service: timetable.Service, *, status: str | None = None
 ) -> list[Consignment]:
-    service = timetable.get_service(store, service_code, service_date)
     wanted = require_choice(status, CONSIGNMENT_STATUSES, field="status") if status else None
     return store.query(
         _CONSIGNMENT_SELECT

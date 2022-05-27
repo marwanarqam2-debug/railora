@@ -1,0 +1,13 @@
+# Run Railora with a persistent database volume.
+# Usage: docker compose run --rm railora init
+#        docker compose run --rm railora station list
+services:
+  railora:
+    build: .
+    image: railora:local
+    volumes:
+      - railora-data:/data
+    command: ["health"]
+
+volumes:
+  railora-data:

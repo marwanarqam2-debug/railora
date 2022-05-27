@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from railora import network, records, stock, timetable
 from railora.store import Store
-from railora.values import format_clock, format_money, parse_date, parse_date_range
+from railora.values import format_clock, format_money, parse_date, parse_date_range, range_fields
 
 
 def daily_summary(store: Store, service_date: str) -> dict[str, object]:
@@ -157,10 +157,8 @@ def network_overview(store: Store) -> dict[str, object]:
     }
 
 
-def service_load(store: Store, service_code: str, service_date: str) -> dict[str, object]:
+def service_load(store: Store, service: timetable.Service) -> dict[str, object]:
     """Seats sold against formation capacity for one service."""
-
-    service = timetable.get_service(store, service_code, service_date)
     seats = stock.formation_seats(store, service)
     row = store.fetchone(
         "SELECT COUNT(*) AS sold, "
@@ -213,11 +211,10 @@ def punctuality(store: Store, from_date: str, to_date: str) -> dict[str, object]
         },
     )
     return {
-        "from": start,
-        "to": end,
+        **range_fields(start, end),
         "services_affected": len(services),
-        "incidents": sum(int(item["incidents"]) for item in services),
-        "total_delay_min": sum(int(item["total_delay_min"]) for item in services),
+        "incidents": sum(records.as_int(item["incidents"]) for item in services),
+        "total_delay_min": sum(records.as_int(item["total_delay_min"]) for item in services),
         "services": services,
     }
 
@@ -251,8 +248,7 @@ def possession_calendar(store: Store, from_date: str, to_date: str) -> dict[str,
             }
         )
     return {
-        "from": start,
-        "to": end,
+        **range_fields(start, end),
         "possessions": len(possession_rows),
         "minutes_by_status": minutes_by_status,
         "days": [{"date": day, "possessions": entries} for day, entries in sorted(days.items())],
@@ -307,8 +303,7 @@ def revenue_range(store: Store, from_date: str, to_date: str) -> dict[str, objec
         )
     grand = sum(totals.values())
     return {
-        "from": start,
-        "to": end,
+        **range_fields(start, end),
         "days": days,
         "totals_cents": totals,
         "net_cents": grand,
