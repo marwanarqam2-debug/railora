@@ -59,15 +59,6 @@ class StockCrewTests(ServiceTestCase):
         with self.assertRaises(StateError):
             stock.set_unit_status(self.store, "sam", "DMU2", "failed")
 
-    def add_crew(self, code: str, role: str, qualify_all: bool = True) -> crew.CrewMember:
-        member = crew.add_member(
-            self.store, "sam", code, f"Name {code}", role=role, home_station="ALP"
-        )
-        if qualify_all:
-            for station in ("ALP", "BRK", "CRD"):
-                member = crew.qualify(self.store, "sam", code, station)
-        return member
-
     def test_qualification_required(self) -> None:
         self.add_crew("DRV1", "driver", qualify_all=False)
         crew.qualify(self.store, "sam", "DRV1", "ALP")
