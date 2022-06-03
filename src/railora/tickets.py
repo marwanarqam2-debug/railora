@@ -51,6 +51,14 @@ def zones_between(start: network.Station, end: network.Station) -> int:
     return abs(start.zone - end.zone) + 1
 
 
+def leg_price_cents(
+    fare: FareProduct, start: network.Station, end: network.Station, travel_class: str
+) -> tuple[int, int]:
+    """(zones, price) for one leg: the one pricing path quote/sell/change share."""
+    zones = zones_between(start, end)
+    return zones, fare.price_cents(zones, travel_class)
+
+
 def _stop_datetime(service: timetable.Service, station_code: str, *, arrival: bool) -> datetime:
     """Scheduled instant a service is at a station, as an aware datetime.
 
@@ -112,11 +120,17 @@ class Ticket(records.Record):
     sold_by: str
     refund_cents: int | None
     checked_in_by: str | None = None
+    class_change_cents: int = 0
 
-    presentation_drop = ("id", "refund_cents")
+    presentation_drop = ("id", "refund_cents", "class_change_cents")
 
     def presentation_extra(self) -> dict[str, object]:
-        return records.money_pair(self.price_cents, self.refund_cents)
+        return {
+            **records.money_pair(self.price_cents, self.refund_cents),
+            "class_change": format_money(self.class_change_cents),
+            "class_change_cents": self.class_change_cents,
+            "net_paid_cents": self.price_cents + self.class_change_cents,
+        }
 
 
 _fare_from_row = records.row_factory(FareProduct)
@@ -182,8 +196,7 @@ def quote(
     if start.code == end.code:
         raise ValidationError("origin and destination are the same station")
     chosen = require_choice(travel_class, TRAVEL_CLASSES, field="class")
-    zones = zones_between(start, end)
-    price = fare.price_cents(zones, chosen)
+    zones, price = leg_price_cents(fare, start, end, chosen)
     return {
         "fare": fare.code,
         "origin": start.code,
@@ -252,8 +265,7 @@ def sell_ticket(
                 f"service {service.code} is full ({sold}/{seats} seats sold)",
                 code="service_full",
             )
-        zones = zones_between(start, end)
-        price = fare.price_cents(zones, chosen)
+        _zones, price = leg_price_cents(fare, start, end, chosen)
         reference = records.new_reference(store, "tickets", "T")
         store.execute(
             "INSERT INTO tickets(reference, service_id, fare_id, origin_code, "
@@ -293,6 +305,16 @@ def refund_percent(minutes_before_departure: int) -> int:
     return 0
 
 
+def _require_sold_ticket(store: Store, reference: str, action: str) -> Ticket:
+    ticket = get_ticket(store, reference)
+    if ticket.status != "sold":
+        raise StateError(
+            f"ticket {ticket.reference} is {ticket.status}, not sold",
+            code=f"ticket_not_{action}",
+        )
+    return ticket
+
+
 def refund_ticket(
     store: Store,
     actor: str | None,
@@ -302,12 +324,7 @@ def refund_ticket(
 ) -> Ticket:
     moment = now if now is not None else datetime.now(timezone.utc)
     with store.mutation(actor) as who:
-        ticket = get_ticket(store, reference)
-        if ticket.status != "sold":
-            raise StateError(
-                f"ticket {ticket.reference} is {ticket.status}, not sold",
-                code="ticket_not_refundable",
-            )
+        ticket = _require_sold_ticket(store, reference, "refundable")
         fare = get_fare(store, ticket.fare_code)
         if not fare.refundable:
             raise ConflictError(f"fare {fare.code} is non-refundable", code="fare_non_refundable")
@@ -343,12 +360,7 @@ def check_in_ticket(
     """
     moment = now if now is not None else datetime.now(timezone.utc)
     with store.mutation(actor) as who:
-        ticket = get_ticket(store, reference)
-        if ticket.status != "sold":
-            raise StateError(
-                f"ticket {ticket.reference} is {ticket.status}, not sold",
-                code="ticket_not_checkable",
-            )
+        ticket = _require_sold_ticket(store, reference, "checkable")
         service = timetable.service_of(store, ticket)
         if service.status not in ("published", "completed"):
             raise StateError(
@@ -376,6 +388,80 @@ def check_in_ticket(
             (who, utc_now_iso(), ticket.id),
         )
         store.audit(who, "ticket.check_in", "ticket", ticket.reference, service.ref)
+    return get_ticket(store, reference)
+
+
+def change_ticket_class(
+    store: Store,
+    actor: str | None,
+    reference: str,
+    new_class: str,
+    *,
+    now: datetime | None = None,
+) -> Ticket:
+    """Upgrade or downgrade a sold ticket, settling the fare difference.
+
+    An upgrade charges the full difference between the classes for the
+    ticket's own leg. A downgrade refunds the difference through the
+    same published ladder as a refund, so changing down at the last
+    minute returns less than changing down early; non-refundable fares
+    cannot downgrade at all, and a large downgrade refund needs a
+    second person. The net adjustment accumulates in
+    ``class_change_cents`` so revenue reports can state what was
+    actually paid, while ``price_cents`` stays the original sale price.
+    """
+    chosen = require_choice(new_class, TRAVEL_CLASSES, field="class")
+    moment = now if now is not None else datetime.now(timezone.utc)
+    with store.mutation(actor) as who:
+        ticket = _require_sold_ticket(store, reference, "changeable")
+        if chosen == ticket.travel_class:
+            raise ValidationError(
+                f"ticket {ticket.reference} is already {chosen} class",
+                code="same_travel_class",
+            )
+        service = timetable.service_of(store, ticket)
+        if service.status != "published":
+            raise StateError(
+                f"class changes need a published service; {service.code} is {service.status}",
+                code="service_not_published",
+            )
+        departure_dt = _stop_datetime(service, ticket.origin_code, arrival=False)
+        if moment >= departure_dt:
+            raise ConflictError(
+                f"ticket {ticket.reference} departs at {departure_dt.isoformat()}; "
+                "class changes close at departure",
+                code="class_change_closed",
+            )
+        fare = get_fare(store, ticket.fare_code)
+        start = network.get_station(store, ticket.origin_code)
+        end = network.get_station(store, ticket.destination_code)
+        _zones, new_price = leg_price_cents(fare, start, end, chosen)
+        _zones, current_price = leg_price_cents(fare, start, end, ticket.travel_class)
+        difference = new_price - current_price
+        if difference > 0:
+            adjustment = difference
+        else:
+            if not fare.refundable:
+                raise ConflictError(
+                    f"fare {fare.code} is non-refundable; no downgrade refund",
+                    code="fare_non_refundable",
+                )
+            minutes_before = int((departure_dt - moment).total_seconds() // 60)
+            adjustment = -percent_of(-difference, refund_percent(minutes_before))
+            require_second_person(-adjustment, who, ticket.sold_by)
+        store.execute(
+            "UPDATE tickets SET travel_class = ?, "
+            "class_change_cents = class_change_cents + ?, "
+            "class_changed_by = ?, class_changed_at = ? WHERE id = ?",
+            (chosen, adjustment, who, utc_now_iso(), ticket.id),
+        )
+        store.audit(
+            who,
+            "ticket.class_change",
+            "ticket",
+            ticket.reference,
+            f"{ticket.travel_class}->{chosen} {format_money(adjustment)}",
+        )
     return get_ticket(store, reference)
 
 
