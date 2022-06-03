@@ -6,6 +6,26 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.18.0] - 2023-12-23
+
+### Added
+
+- Crew unavailability (migration 11): `crew unavailable-add`,
+  `crew unavailable-list` and `crew unavailable-cancel` for leave,
+  sickness, training and other absences. An absence overlapping a
+  rostered duty or another active absence is refused, and rostering
+  inside an active absence is refused.
+- A 60-hour ISO-week duty cap enforced on assign and replace, alongside
+  the existing qualification, overlap, rest and duty-length rules.
+  `crew duties` reports the cap and absences overlapping the range.
+
+### Changed
+
+- ISO-week and absence-overlap calculations have one shared home in the
+  crew module; tests share one `add_crew` fixture helper instead of
+  per-suite copies.
+
+
 ## [0.17.0] - 2023-12-23
 
 ### Added

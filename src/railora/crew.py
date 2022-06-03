@@ -30,11 +30,24 @@ from railora.values import (
 CREW_ROLES = ("driver", "conductor", "shunter")
 MIN_REST_MIN = 12 * 60
 MAX_DUTY_MIN = 12 * 60
+MAX_WEEKLY_MIN = 60 * 60
+UNAVAILABILITY_KINDS = ("leave", "sick", "training", "other")
+UNAVAILABILITY_STATUSES = ("active", "cancelled")
 REQUIRED_ROLES: dict[str, tuple[str, ...]] = {
     "passenger": ("driver", "conductor"),
     "freight": ("driver",),
     "empty": ("driver",),
 }
+
+
+def _week_key(day: date) -> tuple[int, int]:
+    """ISO (year, week) a duty counts toward for the weekly cap."""
+    iso = day.isocalendar()
+    return iso.year, iso.week
+
+
+def _overlaps_range(item: Unavailability, start: str, end: str) -> bool:
+    return item.from_date <= end and start <= item.to_date
 
 
 @dataclass(frozen=True)
@@ -45,6 +58,33 @@ class CrewMember(records.Record):
     role: str
     home_station: str
     qualifications: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Unavailability(records.Record):
+    id: int
+    crew_code: str
+    kind: str
+    from_date: str
+    to_date: str
+    reason: str
+    status: str
+    created_by: str
+
+    @property
+    def days(self) -> int:
+        start = date.fromisoformat(self.from_date)
+        return (date.fromisoformat(self.to_date) - start).days + 1
+
+    def presentation_extra(self) -> dict[str, object]:
+        return {"days": self.days}
+
+
+_UNAVAILABILITY_SELECT = (
+    "SELECT u.*, c.code AS crew_code FROM crew_unavailability u "
+    "JOIN crew_members c ON c.id = u.crew_id "
+)
+_unavailability_from_row = records.row_factory(Unavailability)
 
 
 def _members_from_rows(store: Store, rows: list[sqlite3.Row]) -> list[CrewMember]:
@@ -122,6 +162,96 @@ def qualify(store: Store, actor: str | None, code: str, station_code: str) -> Cr
     return get_member(store, code)
 
 
+def get_unavailability(store: Store, unavailability_id: int) -> Unavailability:
+    row = store.fetchone(_UNAVAILABILITY_SELECT + "WHERE u.id = ?", (unavailability_id,))
+    row = records.require_found(
+        row, f"unavailability {unavailability_id} does not exist", "unavailability_not_found"
+    )
+    return _unavailability_from_row(row)
+
+
+def list_unavailability(
+    store: Store, *, crew_code: str | None = None, status: str | None = None
+) -> list[Unavailability]:
+    wanted = require_choice(status, UNAVAILABILITY_STATUSES, field="status") if status else None
+    code = require_code(crew_code, field="crew code") if crew_code else None
+    if code is not None:
+        get_member(store, code)
+    return store.query(
+        _UNAVAILABILITY_SELECT + "WHERE (? IS NULL OR c.code = ?) AND (? IS NULL OR u.status = ?) "
+        "ORDER BY u.from_date, c.code, u.id",
+        (code, code, wanted, wanted),
+        _unavailability_from_row,
+    )
+
+
+def _active_unavailability(store: Store, member: CrewMember) -> list[Unavailability]:
+    return list_unavailability(store, crew_code=member.code, status="active")
+
+
+def add_unavailability(
+    store: Store,
+    actor: str | None,
+    crew_code: str,
+    *,
+    kind: str,
+    from_date: str,
+    to_date: str,
+    reason: str,
+) -> Unavailability:
+    """Record leave/sickness/training, refusing clashes with real duties.
+
+    An absence that overlaps a rostered duty is refused naming that
+    duty: the roster must be changed first, so the two records can
+    never disagree about whether the member was working.
+    """
+    chosen = require_choice(kind, UNAVAILABILITY_KINDS, field="kind")
+    start, end = parse_date_range(from_date, to_date, max_days=366)
+    why = require_text(reason, field="reason")
+    with store.mutation(actor) as who:
+        member = get_member(store, crew_code)
+        for existing in _active_unavailability(store, member):
+            if _overlaps_range(existing, start.isoformat(), end.isoformat()):
+                raise ConflictError(
+                    f"{member.code} already has {existing.kind} "
+                    f"{existing.from_date} to {existing.to_date}",
+                    code="unavailability_overlap",
+                )
+        for service, _window in _duties(store, member):
+            if start.isoformat() <= service.service_date <= end.isoformat():
+                raise ConflictError(
+                    f"{member.code} is rostered on {service.code} "
+                    f"on {service.service_date} inside that absence",
+                    code="crew_rostered_during_absence",
+                )
+        record_id = store.insert_id(
+            "INSERT INTO crew_unavailability(crew_id, kind, from_date, to_date, "
+            "reason, status, created_by, created_at) "
+            "VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
+            (member.id, chosen, start.isoformat(), end.isoformat(), why, who, utc_now_iso()),
+        )
+        store.audit(who, "crew.unavailable", "crew_member", member.code, chosen)
+    return get_unavailability(store, record_id)
+
+
+def cancel_unavailability(
+    store: Store, actor: str | None, unavailability_id: int
+) -> Unavailability:
+    with store.mutation(actor) as who:
+        record = get_unavailability(store, unavailability_id)
+        if record.status != "active":
+            raise StateError(
+                f"unavailability {record.id} is {record.status}", code="unavailability_closed"
+            )
+        store.execute(
+            "UPDATE crew_unavailability SET status = 'cancelled', "
+            "cancelled_by = ?, cancelled_at = ? WHERE id = ?",
+            (who, utc_now_iso(), record.id),
+        )
+        store.audit(who, "crew.available", "crew_member", record.crew_code, record.kind)
+    return get_unavailability(store, unavailability_id)
+
+
 def roster_for(store: Store, service: timetable.Service) -> list[CrewMember]:
     roster_rows = store.fetchall(
         "SELECT c.* FROM roster r JOIN crew_members c ON c.id = r.crew_id "
@@ -168,6 +298,25 @@ def _check_assignable(store: Store, service: timetable.Service, member: CrewMemb
             f"service {service.code} runs {window[1] - window[0]} minutes, over the "
             f"{MAX_DUTY_MIN}-minute duty limit",
             code="duty_too_long",
+        )
+    for absence in _active_unavailability(store, member):
+        if absence.from_date <= service.service_date <= absence.to_date:
+            raise ConflictError(
+                f"{member.code} is on {absence.kind} {absence.from_date} to {absence.to_date}",
+                code="crew_unavailable",
+            )
+    service_day = date.fromisoformat(service.service_date)
+    week = _week_key(service_day)
+    weekly = window[1] - window[0]
+    for other, other_window in _duties(store, member):
+        if other.id == service.id:
+            continue
+        if _week_key(date.fromisoformat(other.service_date)) == week:
+            weekly += other_window[1] - other_window[0]
+    if weekly > MAX_WEEKLY_MIN:
+        raise ConflictError(
+            f"{member.code} would reach {weekly} duty minutes that week; {MAX_WEEKLY_MIN} allowed",
+            code="weekly_duty_limit",
         )
     for other, other_window in _duties(store, member):
         if other.id == service.id:
@@ -300,8 +449,8 @@ def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> d
         minutes = window_end - window_start
         total += minutes
         longest = max(longest, minutes)
-        iso = day.isocalendar()
-        week = f"{iso.year}-W{iso.week:02d}"
+        iso_year, iso_week = _week_key(day)
+        week = f"{iso_year}-W{iso_week:02d}"
         weekly[week] = weekly.get(week, 0) + minutes
         entries.append(
             {
@@ -323,7 +472,13 @@ def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> d
         "total_minutes": total,
         "longest_duty_min": longest,
         "weekly_minutes": weekly,
+        "max_weekly_min": MAX_WEEKLY_MIN,
         "min_rest_min": MIN_REST_MIN,
+        "unavailability": [
+            item.to_dict()
+            for item in list_unavailability(store, crew_code=member.code)
+            if _overlaps_range(item, start.isoformat(), end.isoformat())
+        ],
     }
 
 

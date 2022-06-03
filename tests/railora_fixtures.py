@@ -121,6 +121,15 @@ class ServiceTestCase(RailoraTestCase):
     def assign_unit(self, code: str = "DMU1") -> list[stock.StockUnit]:
         return stock.assign_unit(self.store, "sam", "IC1", DAY, code)
 
+    def add_crew(self, code: str, role: str, qualify_all: bool = True) -> crew.CrewMember:
+        member = crew.add_member(
+            self.store, "sam", code, f"Name {code}", role=role, home_station="ALP"
+        )
+        if qualify_all:
+            for station in ("ALP", "BRK", "CRD"):
+                member = crew.qualify(self.store, "sam", code, station)
+        return member
+
     def assign_crew(self, code: str = "DRV1") -> list[crew.CrewMember]:
         return crew.assign_crew(self.store, "sam", "IC1", DAY, code)
 

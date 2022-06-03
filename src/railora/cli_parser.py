@@ -206,6 +206,18 @@ def build_parser() -> argparse.ArgumentParser:
     cduties = crew_cmd.add_parser("duties", help="duty and rest report for a member")
     cduties.add_argument("code")
     _range_args(cduties)
+    cunavail = crew_cmd.add_parser("unavailable-add", help="record crew unavailability")
+    cunavail.add_argument("code")
+    cunavail.add_argument("--kind", required=True, help="leave, sick, training or other")
+    _range_args(cunavail)
+    cunavail.add_argument("--reason", required=True)
+    cunavail_list = crew_cmd.add_parser("unavailable-list", help="list crew unavailability")
+    cunavail_list.add_argument("--crew", default=None)
+    _status(cunavail_list)
+    cunavail_cancel = crew_cmd.add_parser(
+        "unavailable-cancel", help="cancel a crew unavailability record"
+    )
+    _id(cunavail_cancel)
 
     fare_cmd = _group(commands, "fare", "fare products")
     fadd = fare_cmd.add_parser("add", help="add a fare product")

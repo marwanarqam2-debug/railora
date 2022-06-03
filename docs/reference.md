@@ -81,7 +81,13 @@ running time implied by section speed limits.
 - `crew readiness SERVICE DATE`
 - `crew unassign SERVICE DATE CREW`
 - `crew replace SERVICE DATE OLD_CREW NEW_CREW` — atomic, rule-checked swap.
-- `crew duties CODE --from DATE --to DATE` — duties, rest gaps, weekly totals.
+- `crew duties CODE --from DATE --to DATE` — duties, rest gaps, weekly totals
+  (60-hour weekly cap), and unavailability overlapping the range.
+- `crew unavailable-add CODE --kind leave|sick|training|other --from DATE --to DATE --reason TEXT`
+  — refused when it overlaps another active absence or a rostered duty;
+  rostering inside an active absence is refused.
+- `crew unavailable-list [--crew CODE] [--status STATUS]`
+- `crew unavailable-cancel ID`
 
 ## fare
 
