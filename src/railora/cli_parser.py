@@ -247,6 +247,9 @@ def build_parser() -> argparse.ArgumentParser:
     _args(tshow, "reference")
     tcheck = ticket_cmd.add_parser("check-in", help="check in a sold ticket")
     _args(tcheck, "reference")
+    tclass = ticket_cmd.add_parser("change-class", help="upgrade or downgrade a ticket")
+    _args(tclass, "reference")
+    tclass.add_argument("--class", dest="travel_class", required=True)
 
     pass_cmd = _group(commands, "pass", "season passes")
     psell = pass_cmd.add_parser("sell", help="sell a season pass")

@@ -103,6 +103,11 @@ running time implied by section speed limits.
 - `ticket show REFERENCE`
 - `ticket check-in REFERENCE` — inside the window from 180 minutes before
   origin departure to 30 minutes after destination arrival.
+- `ticket change-class REFERENCE --class standard|first` — sold tickets
+  only, before departure. Upgrades charge the full fare difference;
+  downgrades refund the difference through the refund ladder (large
+  refunds need a second person; non-refundable fares cannot downgrade).
+  The net adjustment is reported as `class_change` and counted in revenue.
 
 ## pass
 
