@@ -132,6 +132,43 @@ def _record_event(
     )
 
 
+def _insert_consignment(
+    store: Store,
+    *,
+    service_id: int,
+    origin_code: str,
+    destination_code: str,
+    commodity: str,
+    weight_kg: int,
+    rate_cents_per_kg: int,
+    booked_by: str,
+) -> tuple[int, str]:
+    """Insert one booked consignment and mint its reference.
+
+    Booking and splitting share this so a split-off part is a real
+    consignment in every respect, not a second-class row.
+    """
+    reference = records.new_reference(store, "consignments", "F")
+    consignment_id = store.insert_id(
+        "INSERT INTO consignments(reference, service_id, origin_code, destination_code, "
+        "commodity, weight_kg, rate_cents_per_kg, price_cents, status, booked_by, "
+        "booked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'booked', ?, ?)",
+        (
+            reference,
+            service_id,
+            origin_code,
+            destination_code,
+            commodity,
+            weight_kg,
+            rate_cents_per_kg,
+            weight_kg * rate_cents_per_kg,
+            booked_by,
+            utc_now_iso(),
+        ),
+    )
+    return consignment_id, reference
+
+
 def book_consignment(
     store: Store,
     actor: str | None,
@@ -163,23 +200,15 @@ def book_consignment(
         start, end = timetable.require_served_leg(store, service, origin, destination)
         _require_capacity(store, service, weight)
         price = weight * rate
-        reference = records.new_reference(store, "consignments", "F")
-        consignment_id = store.insert_id(
-            "INSERT INTO consignments(reference, service_id, origin_code, destination_code, "
-            "commodity, weight_kg, rate_cents_per_kg, price_cents, status, booked_by, "
-            "booked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'booked', ?, ?)",
-            (
-                reference,
-                service.id,
-                start.code,
-                end.code,
-                goods,
-                weight,
-                rate,
-                price,
-                who,
-                utc_now_iso(),
-            ),
+        consignment_id, reference = _insert_consignment(
+            store,
+            service_id=service.id,
+            origin_code=start.code,
+            destination_code=end.code,
+            commodity=goods,
+            weight_kg=weight,
+            rate_cents_per_kg=rate,
+            booked_by=who,
         )
         _record_event(store, consignment_id, "booked", who)
         store.audit(who, "freight.book", "consignment", reference, format_money(price))
@@ -231,18 +260,8 @@ def amend_weight(
     """Change the booked weight before loading, repricing at the same rate."""
     weight = require_int_range(weight_kg, field="weight_kg", minimum=1, maximum=200000)
     with store.mutation(actor) as who:
-        consignment = get_consignment(store, reference)
-        if consignment.status != "booked":
-            raise StateError(
-                f"only a booked consignment can be amended; this one is {consignment.status}",
-                code="consignment_not_amendable",
-            )
+        consignment = _require_booked(store, reference, "amended", "consignment_not_amendable")
         service = timetable.service_of(store, consignment)
-        if service.status not in ("draft", "published"):
-            raise StateError(
-                f"cannot amend freight on a {service.status} service",
-                code="service_closed",
-            )
         _require_capacity(store, service, weight, replacing_kg=consignment.weight_kg)
         price = weight * consignment.rate_cents_per_kg
         store.execute(
@@ -258,6 +277,125 @@ def amend_weight(
             f"{detail} {note.strip()}".strip(),
         )
         store.audit(who, "freight.amend", "consignment", consignment.reference, detail)
+    return get_consignment(store, reference)
+
+
+def _require_booked(
+    store: Store, reference: str, action: str, code: str = "consignment_not_booked"
+) -> Consignment:
+    consignment = get_consignment(store, reference)
+    if consignment.status != "booked":
+        raise StateError(
+            f"only a booked consignment can be {action}; this one is {consignment.status}",
+            code=code,
+        )
+    service = timetable.service_of(store, consignment)
+    if service.status not in ("draft", "published"):
+        raise StateError(
+            f"cannot {action} freight on a {service.status} service",
+            code="service_closed",
+        )
+    return consignment
+
+
+def split_consignment(
+    store: Store, actor: str | None, reference: str, split_weight_kg: int, *, note: str = ""
+) -> dict[str, object]:
+    """Split a booked consignment into two, conserving weight and price.
+
+    Both parts keep the original service, leg, commodity and rate, so
+    total booked weight (and therefore formation load) is unchanged;
+    each part reprices at the same rate and the two prices sum to the
+    original exactly. Both histories record the split.
+    """
+    split_weight = require_int_range(split_weight_kg, field="weight_kg", minimum=1, maximum=200000)
+    with store.mutation(actor) as who:
+        consignment = _require_booked(store, reference, "split")
+        if split_weight >= consignment.weight_kg:
+            raise ConflictError(
+                f"split weight {split_weight} kg must leave some of the "
+                f"{consignment.weight_kg} kg on {consignment.reference}",
+                code="split_weight_too_large",
+            )
+        remaining = consignment.weight_kg - split_weight
+        new_id, new_reference = _insert_consignment(
+            store,
+            service_id=timetable.service_of(store, consignment).id,
+            origin_code=consignment.origin_code,
+            destination_code=consignment.destination_code,
+            commodity=consignment.commodity,
+            weight_kg=split_weight,
+            rate_cents_per_kg=consignment.rate_cents_per_kg,
+            booked_by=who,
+        )
+        store.execute(
+            "UPDATE consignments SET weight_kg = ?, price_cents = ? WHERE id = ?",
+            (remaining, remaining * consignment.rate_cents_per_kg, consignment.id),
+        )
+        detail = f"split {split_weight}kg to {new_reference}"
+        _record_event(store, consignment.id, "amended", who, f"{detail} {note.strip()}".strip())
+        _record_event(
+            store,
+            new_id,
+            "booked",
+            who,
+            f"split from {consignment.reference} {note.strip()}".strip(),
+        )
+        store.audit(who, "freight.split", "consignment", consignment.reference, detail)
+    return {
+        "original": get_consignment(store, reference).to_dict(),
+        "split": get_consignment(store, new_reference).to_dict(),
+    }
+
+
+def merge_consignments(
+    store: Store, actor: str | None, reference: str, other_reference: str, *, note: str = ""
+) -> Consignment:
+    """Merge two booked consignments that are identical but for weight.
+
+    Same service, leg, commodity and rate are required; anything else
+    would silently reprice or reroute freight. The absorbed consignment
+    is cancelled with the merge on its history, never deleted, and
+    total booked weight is unchanged.
+    """
+    with store.mutation(actor) as who:
+        consignment = _require_booked(store, reference, "merged")
+        other = _require_booked(store, other_reference, "merged")
+        if consignment.id == other.id:
+            raise ConflictError("a consignment cannot merge with itself", code="merge_with_self")
+        mismatches = [
+            name
+            for name, mine, theirs in (
+                ("service", consignment.service_code, other.service_code),
+                ("date", consignment.service_date, other.service_date),
+                ("origin", consignment.origin_code, other.origin_code),
+                ("destination", consignment.destination_code, other.destination_code),
+                ("commodity", consignment.commodity, other.commodity),
+                ("rate", consignment.rate_cents_per_kg, other.rate_cents_per_kg),
+            )
+            if mine != theirs
+        ]
+        if mismatches:
+            raise ConflictError(
+                f"consignments differ in {', '.join(mismatches)}; cannot merge",
+                code="merge_mismatch",
+            )
+        weight = consignment.weight_kg + other.weight_kg
+        store.execute(
+            "UPDATE consignments SET weight_kg = ?, price_cents = ? WHERE id = ?",
+            (weight, weight * consignment.rate_cents_per_kg, consignment.id),
+        )
+        store.execute("UPDATE consignments SET status = 'cancelled' WHERE id = ?", (other.id,))
+        detail = f"merged {other.weight_kg}kg from {other.reference}"
+        _record_event(store, consignment.id, "amended", who, f"{detail} {note.strip()}".strip())
+        _record_event(
+            store,
+            other.id,
+            "cancelled",
+            who,
+            f"merged into {consignment.reference} {note.strip()}".strip(),
+        )
+        store.audit(who, "freight.merge", "consignment", consignment.reference, detail)
     return get_consignment(store, reference)
 
 
