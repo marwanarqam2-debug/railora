@@ -397,4 +397,12 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON crew_unavailability(crew_id, status, from_date, to_date)",
         ),
     ),
+    (
+        12,
+        (
+            "ALTER TABLE tickets ADD COLUMN class_change_cents INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE tickets ADD COLUMN class_changed_by TEXT",
+            "ALTER TABLE tickets ADD COLUMN class_changed_at TEXT",
+        ),
+    ),
 )

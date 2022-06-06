@@ -10,8 +10,11 @@ from railora_fixtures import DAY, ServiceTestCase
 
 
 class CrewAvailabilityTests(ServiceTestCase):
-    def test_absence_blocks_rostering_until_cancelled(self) -> None:
+    def setUp(self) -> None:
+        super().setUp()
         self.add_crew("DRV1", "driver")
+
+    def test_absence_blocks_rostering_until_cancelled(self) -> None:
         record = crew.add_unavailability(
             self.store,
             "sam",
@@ -31,7 +34,6 @@ class CrewAvailabilityTests(ServiceTestCase):
             crew.cancel_unavailability(self.store, "sam", record.id)
 
     def test_absence_refused_over_rostered_duty_and_overlap(self) -> None:
-        self.add_crew("DRV1", "driver")
         self.assign_crew()
         with self.assert_error("crew_rostered_during_absence"):
             crew.add_unavailability(
@@ -90,7 +92,6 @@ class CrewAvailabilityTests(ServiceTestCase):
         scheduling.transition_service(self.store, "sam", code, day, "published")
 
     def test_weekly_duty_cap_refuses_the_duty_that_crosses_it(self) -> None:
-        self.add_crew("DRV1", "driver")
         # Five 10.5-hour duties reach 52.5 hours; the sixth would reach
         # 63, crossing the 60-hour cap. Rest is 13.5 hours between
         # duties, so only the weekly cap can bite. 2022-12-14 is a

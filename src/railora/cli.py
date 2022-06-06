@@ -226,6 +226,9 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         ),
         "show": lambda a, s: tickets.get_ticket(s, a.reference).to_dict(),
         "check-in": lambda a, s: tickets.check_in_ticket(s, a.actor, a.reference).to_dict(),
+        "change-class": lambda a, s: tickets.change_ticket_class(
+            s, a.actor, a.reference, a.travel_class
+        ).to_dict(),
     },
     "pass": {
         "sell": lambda a, s: passes.sell_pass(

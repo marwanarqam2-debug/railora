@@ -6,6 +6,27 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.19.0] - 2023-12-23
+
+### Added
+
+- Ticket class changes (migration 12): `ticket change-class REFERENCE
+  --class standard|first` for sold tickets before departure. Upgrades
+  charge the full fare difference for the ticket's leg; downgrades
+  refund the difference through the published refund ladder, with
+  large refunds needing a second person and non-refundable fares
+  refusing downgrades. The net adjustment accumulates in
+  `class_change_cents`, is shown on the ticket, and is counted in
+  daily, by-fare and revenue-range reports.
+
+### Changed
+
+- Leg pricing (quote, sell, class change) and the sold-ticket guard
+  (refund, check-in, class change) each have one shared home; test
+  fixtures build freight stops from one table instead of repeated
+  calls.
+
+
 ## [0.18.0] - 2023-12-23
 
 ### Added
