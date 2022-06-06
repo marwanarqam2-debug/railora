@@ -19,9 +19,7 @@ from railora import network, records, stock, timetable
 from railora.errors import ConflictError, NotFoundError, StateError
 from railora.store import Store, utc_now_iso
 from railora.values import (
-    format_clock,
     parse_date_range,
-    range_fields,
     require_choice,
     require_code,
     require_text,
@@ -40,13 +38,13 @@ REQUIRED_ROLES: dict[str, tuple[str, ...]] = {
 }
 
 
-def _week_key(day: date) -> tuple[int, int]:
+def week_key(day: date) -> tuple[int, int]:
     """ISO (year, week) a duty counts toward for the weekly cap."""
     iso = day.isocalendar()
     return iso.year, iso.week
 
 
-def _overlaps_range(item: Unavailability, start: str, end: str) -> bool:
+def overlaps_range(item: Unavailability, start: str, end: str) -> bool:
     return item.from_date <= end and start <= item.to_date
 
 
@@ -211,13 +209,13 @@ def add_unavailability(
     with store.mutation(actor) as who:
         member = get_member(store, crew_code)
         for existing in _active_unavailability(store, member):
-            if _overlaps_range(existing, start.isoformat(), end.isoformat()):
+            if overlaps_range(existing, start.isoformat(), end.isoformat()):
                 raise ConflictError(
                     f"{member.code} already has {existing.kind} "
                     f"{existing.from_date} to {existing.to_date}",
                     code="unavailability_overlap",
                 )
-        for service, _window in _duties(store, member):
+        for service, _window in duties_for(store, member):
             if start.isoformat() <= service.service_date <= end.isoformat():
                 raise ConflictError(
                     f"{member.code} is rostered on {service.code} "
@@ -261,7 +259,7 @@ def roster_for(store: Store, service: timetable.Service) -> list[CrewMember]:
     return _members_from_rows(store, roster_rows)
 
 
-def _duties(store: Store, member: CrewMember) -> list[tuple[timetable.Service, tuple[int, int]]]:
+def duties_for(store: Store, member: CrewMember) -> list[tuple[timetable.Service, tuple[int, int]]]:
     duty_rows = store.fetchall(
         "SELECT s.id AS id FROM roster r JOIN services s ON s.id = r.service_id "
         "WHERE r.crew_id = ? AND s.status <> 'cancelled'",
@@ -306,19 +304,19 @@ def _check_assignable(store: Store, service: timetable.Service, member: CrewMemb
                 code="crew_unavailable",
             )
     service_day = date.fromisoformat(service.service_date)
-    week = _week_key(service_day)
+    week = week_key(service_day)
     weekly = window[1] - window[0]
-    for other, other_window in _duties(store, member):
+    for other, other_window in duties_for(store, member):
         if other.id == service.id:
             continue
-        if _week_key(date.fromisoformat(other.service_date)) == week:
+        if week_key(date.fromisoformat(other.service_date)) == week:
             weekly += other_window[1] - other_window[0]
     if weekly > MAX_WEEKLY_MIN:
         raise ConflictError(
             f"{member.code} would reach {weekly} duty minutes that week; {MAX_WEEKLY_MIN} allowed",
             code="weekly_duty_limit",
         )
-    for other, other_window in _duties(store, member):
+    for other, other_window in duties_for(store, member):
         if other.id == service.id:
             continue
         if window[0] < other_window[1] and other_window[0] < window[1]:
@@ -428,80 +426,3 @@ def replace_crew(
             )
         store.audit(who, "roster.replace", "service", service.ref, f"{old.code}->{new.code}")
     return _roster_after(store, service_code, service_date)
-
-
-def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> dict[str, object]:
-    """Duties, rest gaps and weekly totals for one member over a range."""
-    member = get_member(store, crew_code)
-    start, end = parse_date_range(from_date, to_date)
-    duties = sorted(_duties(store, member), key=lambda item: item[1][0])
-    entries: list[dict[str, object]] = []
-    weekly: dict[str, int] = {}
-    previous_end: int | None = None
-    total = 0
-    longest = 0
-    for service, (window_start, window_end) in duties:
-        rest_before = window_start - previous_end if previous_end is not None else None
-        previous_end = window_end
-        day = date.fromisoformat(service.service_date)
-        if not start <= day <= end:
-            continue
-        minutes = window_end - window_start
-        total += minutes
-        longest = max(longest, minutes)
-        iso_year, iso_week = _week_key(day)
-        week = f"{iso_year}-W{iso_week:02d}"
-        weekly[week] = weekly.get(week, 0) + minutes
-        entries.append(
-            {
-                "service": service.code,
-                "date": service.service_date,
-                "starts": format_clock(service.stops[0].start_min),
-                "ends": format_clock(service.stops[-1].end_min),
-                "minutes": minutes,
-                "rest_before_min": rest_before,
-                "rest_ok": rest_before is None or rest_before >= MIN_REST_MIN,
-            }
-        )
-    return {
-        "crew": member.code,
-        "role": member.role,
-        **range_fields(start, end),
-        "duties": entries,
-        "duty_count": len(entries),
-        "total_minutes": total,
-        "longest_duty_min": longest,
-        "weekly_minutes": weekly,
-        "max_weekly_min": MAX_WEEKLY_MIN,
-        "min_rest_min": MIN_REST_MIN,
-        "unavailability": [
-            item.to_dict()
-            for item in list_unavailability(store, crew_code=member.code)
-            if _overlaps_range(item, start.isoformat(), end.isoformat())
-        ],
-    }
-
-
-def readiness(store: Store, service: timetable.Service) -> dict[str, object]:
-    """Whether stock and crew make this service operable, and what is missing."""
-    units = stock.formation(store, service)
-    members = roster_for(store, service)
-    missing: list[str] = []
-    if not any(unit.kind in ("locomotive", "dmu", "emu") for unit in units):
-        missing.append("powered unit")
-    present_roles = {member.role for member in members}
-    for role in REQUIRED_ROLES.get(service.kind, ("driver",)):
-        if role not in present_roles:
-            missing.append(role)
-    warnings = stock.maintenance_warnings(store, service)
-    missing.extend(f"maintenance due: {warning['unit']}" for warning in warnings)
-    return {
-        "service": service.code,
-        "date": service.service_date,
-        "ready": not missing,
-        "missing": missing,
-        "units": [unit.code for unit in units],
-        "seats": stock.formation_seats(store, service),
-        "crew": [member.code for member in members],
-        "maintenance_warnings": warnings,
-    }
