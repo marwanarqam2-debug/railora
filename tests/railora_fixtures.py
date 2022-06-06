@@ -172,30 +172,19 @@ class TicketingTestCase(ServiceTestCase):
 def build_freight_service(store: Store, *, through_to_crd: bool = False) -> None:
     """Published FR1 freight service with a 10t wagon in its formation."""
     timetable.create_service(store, "sam", "FR1", DAY, kind="freight")
-    timetable.add_stop(
-        store, "sam", "FR1", DAY, "ALP", departure_min=parse_clock("20:00"), platform=3
-    )
+    stops = [("ALP", None, "20:00", 3), ("BRK", "20:20", "20:30" if through_to_crd else None, 2)]
     if through_to_crd:
+        stops.append(("CRD", "20:50", None, 1))
+    for station, arrival, departure, platform in stops:
         timetable.add_stop(
             store,
             "sam",
             "FR1",
             DAY,
-            "BRK",
-            arrival_min=parse_clock("20:20"),
-            departure_min=parse_clock("20:30"),
-            platform=2,
-        )
-        timetable.add_stop(store, "sam", "FR1", DAY, "CRD", arrival_min=parse_clock("20:50"))
-    else:
-        timetable.add_stop(
-            store,
-            "sam",
-            "FR1",
-            DAY,
-            "BRK",
-            arrival_min=parse_clock("20:20"),
-            platform=2,
+            station,
+            arrival_min=parse_clock(arrival) if arrival else None,
+            departure_min=parse_clock(departure) if departure else None,
+            platform=platform,
         )
     scheduling.transition_service(store, "sam", "FR1", DAY, "published")
     stock.add_unit(
