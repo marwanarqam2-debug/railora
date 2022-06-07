@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from railora import crew, incidents, network, scheduling, stock, tickets, timetable
+from railora import crew, freight, incidents, network, scheduling, stock, tickets, timetable
 from railora.errors import RailoraError
 from railora.store import Store
 from railora.values import parse_clock
@@ -167,6 +167,21 @@ class TicketingTestCase(ServiceTestCase):
 
     def sell(self, origin: str = "ALP", destination: str = "CRD") -> tickets.Ticket:
         return tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", origin, destination)
+
+    def book_freight(
+        self, *, weight_kg: int = 6000, commodity: str = "timber", rate: int = 12
+    ) -> freight.Consignment:
+        return freight.book_consignment(
+            self.store,
+            "sam",
+            "FR1",
+            DAY,
+            "ALP",
+            "CRD",
+            commodity=commodity,
+            weight_kg=weight_kg,
+            rate_cents_per_kg=rate,
+        )
 
 
 def build_freight_service(store: Store, *, through_to_crd: bool = False) -> None:

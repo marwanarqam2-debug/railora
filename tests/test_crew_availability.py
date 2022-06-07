@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import crew, scheduling, timetable
+from railora import crew, crew_reports, scheduling, timetable
 from railora.values import parse_clock
 from railora_fixtures import DAY, ServiceTestCase
 
@@ -66,7 +66,7 @@ class CrewAvailabilityTests(ServiceTestCase):
             )
         listed = crew.list_unavailability(self.store, crew_code="DRV1", status="active")
         self.assertEqual([item.kind for item in listed], ["training"])
-        report = crew.duty_report(self.store, "DRV1", DAY, "2026-12-31")
+        report = crew_reports.duty_report(self.store, "DRV1", DAY, "2026-12-31")
         self.assertEqual(report["max_weekly_min"], 3600)
         self.assertEqual(len(report["unavailability"]), 1)  # type: ignore[arg-type]
 

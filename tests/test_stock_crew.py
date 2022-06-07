@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import crew, maintenance, stock, timetable
+from railora import crew, crew_reports, maintenance, stock, timetable
 from railora.errors import ConflictError, StateError
 from railora_fixtures import DAY, ServiceTestCase, build_service
 
@@ -79,7 +79,7 @@ class StockCrewTests(ServiceTestCase):
 
     def test_readiness_derives_from_roster_and_formation(self) -> None:
         service = timetable.get_service(self.store, "IC1", DAY)
-        report = crew.readiness(self.store, service)
+        report = crew_reports.readiness(self.store, service)
         self.assertFalse(report["ready"])
         self.assertEqual(report["missing"], ["powered unit", "driver", "conductor"])
         self.add_dmu()
@@ -88,7 +88,7 @@ class StockCrewTests(ServiceTestCase):
         self.add_crew("CON1", "conductor")
         self.assign_crew()
         crew.assign_crew(self.store, "sam", "IC1", DAY, "CON1")
-        report = crew.readiness(self.store, service)
+        report = crew_reports.readiness(self.store, service)
         self.assertTrue(report["ready"])
         self.assertEqual(report["seats"], 120)
 
@@ -113,7 +113,7 @@ class StockCrewTests(ServiceTestCase):
         self.assign_crew()
         build_service(self.store, "IC10", dep="09:00", day="2026-12-25")
         crew.assign_crew(self.store, "sam", "IC10", "2026-12-25", "DRV1")
-        report = crew.duty_report(self.store, "DRV1", DAY, "2026-12-31")
+        report = crew_reports.duty_report(self.store, "DRV1", DAY, "2026-12-31")
         self.assertEqual(report["duty_count"], 2)
         self.assertEqual(report["total_minutes"], 60)
         self.assertEqual(report["longest_duty_min"], 30)
@@ -143,7 +143,7 @@ class StockCrewTests(ServiceTestCase):
         self.assign_unit()
         self.schedule_maintenance(due="2026-12-24")
         service = timetable.get_service(self.store, "IC1", DAY)
-        report = crew.readiness(self.store, service)
+        report = crew_reports.readiness(self.store, service)
         self.assertIn("maintenance due: DMU1", report["missing"])
         self.assertEqual(report["maintenance_warnings"][0]["unit"], "DMU1")
         overdue = maintenance.overdue_maintenance(self.store, "2026-12-26")
