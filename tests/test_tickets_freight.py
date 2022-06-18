@@ -11,21 +11,6 @@ from railora_fixtures import DAY, TicketingTestCase, build_freight_service
 
 
 class TicketFreightTests(TicketingTestCase):
-    def book_freight(
-        self, *, weight_kg: int = 6000, commodity: str = "timber", rate: int = 12
-    ) -> freight.Consignment:
-        return freight.book_consignment(
-            self.store,
-            "sam",
-            "FR1",
-            DAY,
-            "ALP",
-            "CRD",
-            commodity=commodity,
-            weight_kg=weight_kg,
-            rate_cents_per_kg=rate,
-        )
-
     def test_zone_pricing_and_first_class(self) -> None:
         # ALP zone1 -> CRD zone2 = 2 zones: 500 + 2*300 = 1100; first = 1650.
         quote = tickets.quote(self.store, "STD", "ALP", "CRD")

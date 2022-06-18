@@ -6,6 +6,27 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.20.0] - 2023-12-23
+
+### Added
+
+- Freight split and merge: `freight split REFERENCE --weight-kg N`
+  splits a booked consignment into two parts keeping service, leg,
+  commodity and rate, conserving total weight and price exactly, with
+  the split on both histories. `freight merge REFERENCE OTHER` merges
+  two booked consignments identical but for weight; the absorbed
+  consignment is cancelled with the merge on its history, never
+  deleted. Mismatched, loaded or self merges are refused.
+
+### Changed
+
+- Crew duty reporting and service readiness split into
+  `crew_reports.py` at the reporting seam, deleting them from the
+  rostering module. Consignment insertion and the booked-only guard
+  each have one shared home in the freight module; tests share one
+  `book_freight` fixture helper.
+
+
 ## [0.19.0] - 2023-12-23
 
 ### Added

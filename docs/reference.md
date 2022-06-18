@@ -129,6 +129,12 @@ running time implied by section speed limits.
 - `freight events REFERENCE` — booking, amendment and transition history.
 - `freight amend REFERENCE --weight-kg N [--note TEXT]` — booked only;
   reprices at the original rate and rechecks formation capacity.
+- `freight split REFERENCE --weight-kg N [--note TEXT]` — booked only;
+  both parts keep service, leg, commodity and rate, total weight and
+  price are conserved, and both histories record the split.
+- `freight merge REFERENCE OTHER_REFERENCE [--note TEXT]` — booked only,
+  identical service/leg/commodity/rate required; the absorbed
+  consignment is cancelled with the merge on its history, never deleted.
 - `freight report --from DATE --to DATE` — by commodity and status;
   revenue excludes cancelled consignments.
 - `freight list SERVICE DATE [--status STATUS]`

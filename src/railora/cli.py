@@ -16,6 +16,7 @@ from typing import TextIO
 from railora import (
     actors,
     crew,
+    crew_reports,
     freight,
     incidents,
     interchange,
@@ -175,12 +176,14 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "list": lambda a, s: _dicts(crew.list_members(s, role=a.role)),
         "qualify": lambda a, s: crew.qualify(s, a.actor, a.code, a.station).to_dict(),
         "assign": lambda a, s: _dicts(crew.assign_crew(s, a.actor, a.service, a.date, a.crew)),
-        "readiness": lambda a, s: crew.readiness(s, timetable.get_service(s, a.service, a.date)),
+        "readiness": lambda a, s: crew_reports.readiness(
+            s, timetable.get_service(s, a.service, a.date)
+        ),
         "unassign": lambda a, s: _dicts(crew.unassign_crew(s, a.actor, a.service, a.date, a.crew)),
         "replace": lambda a, s: _dicts(
             crew.replace_crew(s, a.actor, a.service, a.date, a.old_crew, a.new_crew)
         ),
-        "duties": lambda a, s: crew.duty_report(s, a.code, a.from_date, a.to_date),
+        "duties": lambda a, s: crew_reports.duty_report(s, a.code, a.from_date, a.to_date),
         "unavailable-add": lambda a, s: crew.add_unavailability(
             s,
             a.actor,
@@ -269,6 +272,12 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "events": lambda a, s: _dicts(freight.consignment_events(s, a.reference)),
         "amend": lambda a, s: freight.amend_weight(
             s, a.actor, a.reference, a.weight_kg, note=a.note or ""
+        ).to_dict(),
+        "split": lambda a, s: freight.split_consignment(
+            s, a.actor, a.reference, a.weight_kg, note=a.note or ""
+        ),
+        "merge": lambda a, s: freight.merge_consignments(
+            s, a.actor, a.reference, a.other_reference, note=a.note or ""
         ).to_dict(),
         "report": lambda a, s: freight.freight_report(s, a.from_date, a.to_date),
         **{
