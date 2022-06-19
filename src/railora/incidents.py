@@ -19,7 +19,6 @@ from railora.values import (
     format_clock,
     parse_date,
     parse_date_range,
-    range_fields,
     require_choice,
     require_int_range,
     require_text,
@@ -302,13 +301,9 @@ def incident_summary(store: Store, from_date: str, to_date: str) -> dict[str, ob
             "open_actions": int(row["open_actions"]),
         },
     )
-    return {
-        **range_fields(start, end),
-        "groups": groups,
-        "incidents": sum(records.as_int(group["incidents"]) for group in groups),
-        "total_delay_min": sum(records.as_int(group["total_delay_min"]) for group in groups),
-        "open_actions": sum(records.as_int(group["open_actions"]) for group in groups),
-    }
+    return records.grouped_range_report(
+        start, end, groups, ("incidents", "total_delay_min", "open_actions")
+    )
 
 
 def list_incidents(
