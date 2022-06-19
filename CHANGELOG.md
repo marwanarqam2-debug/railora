@@ -6,6 +6,28 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.21.0] - 2023-12-23
+
+### Added
+
+- Recurring possessions: `possession propose-series FROM TO --from
+  DATE --to DATE --weekdays 0,2,4 --start HH:MM --end HH:MM --reason
+  TEXT` proposes the same closure on chosen weekdays, atomically --
+  one occurrence clashing with an existing proposed/approved/active
+  closure refuses the whole series and names the date.
+- `possession impact ID` reports draft and published services
+  traversing during the window with tickets sold, freight booked,
+  crew rostered and units formed on them, exiting 1 when services
+  are affected.
+
+### Changed
+
+- Freight, incident and maintenance grouped range reports share one
+  envelope-and-totals helper; possession insertion, window validation
+  and section lookup each have one home shared by single and series
+  proposals. Tests share one possession-proposal fixture.
+
+
 ## [0.20.0] - 2023-12-23
 
 ### Added
