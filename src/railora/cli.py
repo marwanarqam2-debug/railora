@@ -318,6 +318,19 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "list": lambda a, s: _dicts(
             possessions.list_possessions(s, possession_date=a.date, status=a.status)
         ),
+        "impact": lambda a, s: possessions.possession_impact(s, a.id),
+        "propose-series": lambda a, s: possessions.propose_series(
+            s,
+            a.actor,
+            a.from_code,
+            a.to_code,
+            start_date=a.start_date,
+            end_date=a.end_date,
+            weekdays=tuple(int(day) for day in a.weekdays.split(",") if day.strip()),
+            start_min=parse_clock(a.start, field="start"),
+            end_min=parse_clock(a.end, field="end"),
+            reason=a.reason,
+        ),
     },
     "incident": {
         "report": lambda a, s: incidents.report_incident(
