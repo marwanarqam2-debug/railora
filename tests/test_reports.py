@@ -12,7 +12,6 @@ from railora import (
     reports,
     tickets,
 )
-from railora.values import parse_clock
 from railora_fixtures import DAY, TicketingTestCase, build_freight_service
 
 
@@ -34,16 +33,7 @@ class RangeReportTests(TicketingTestCase):
         self.assertEqual(empty["services"], [])
 
     def test_possession_calendar_groups_by_day(self) -> None:
-        proposed = possessions.propose_possession(
-            self.store,
-            "sam",
-            "ALP",
-            "BRK",
-            DAY,
-            start_min=parse_clock("22:00"),
-            end_min=parse_clock("23:30"),
-            reason="rail grinding",
-        )
+        proposed = self.propose_possession()
         possessions.transition_possession(self.store, "pat", proposed.id, "approved")
         calendar = reports.possession_calendar(self.store, DAY, "2026-12-31")
         self.assertEqual(calendar["possessions"], 1)

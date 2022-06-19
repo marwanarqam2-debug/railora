@@ -11,6 +11,10 @@ from railora_fixtures import DAY, TicketingTestCase, build_freight_service
 
 
 class TicketFreightTests(TicketingTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        build_freight_service(self.store, through_to_crd=True)
+
     def test_zone_pricing_and_first_class(self) -> None:
         # ALP zone1 -> CRD zone2 = 2 zones: 500 + 2*300 = 1100; first = 1650.
         quote = tickets.quote(self.store, "STD", "ALP", "CRD")
@@ -60,7 +64,6 @@ class TicketFreightTests(TicketingTestCase):
         self.assertEqual(refunded.refund_cents, 18000)
 
     def test_freight_booking_capacity_and_lifecycle(self) -> None:
-        build_freight_service(self.store, through_to_crd=True)
         consignment = self.book_freight()
         self.assertEqual(consignment.price_cents, 72000)
         with self.assert_error("freight_capacity_exceeded"):
@@ -88,7 +91,6 @@ class TicketFreightTests(TicketingTestCase):
             )
 
     def test_freight_events_amend_and_report(self) -> None:
-        build_freight_service(self.store, through_to_crd=True)
         consignment = self.book_freight(weight_kg=6000)
         # Growing to the full 10t wagon fits because the old 6t is replaced,
         # not double-counted; one more kilo does not.
@@ -115,7 +117,6 @@ class TicketFreightTests(TicketingTestCase):
         self.assertEqual(report["groups"][0]["status"], "loaded")
 
     def test_freight_report_excludes_cancelled_revenue(self) -> None:
-        build_freight_service(self.store, through_to_crd=True)
         kept = self.book_freight(weight_kg=1000)
         dropped = self.book_freight(weight_kg=2000, commodity="steel", rate=10)
         freight.transition_consignment(self.store, "sam", dropped.reference, "cancelled")
@@ -125,7 +126,6 @@ class TicketFreightTests(TicketingTestCase):
         self.assertEqual(report["revenue_cents"], kept.price_cents)
 
     def test_freight_transition_refuses_impossible_service_state(self) -> None:
-        build_freight_service(self.store, through_to_crd=True)
         consignment = self.book_freight(weight_kg=1000)
         scheduling.transition_service(self.store, "sam", "FR1", DAY, "completed")
         with self.assert_error("service_not_ready"):

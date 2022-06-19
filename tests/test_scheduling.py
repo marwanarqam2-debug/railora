@@ -22,16 +22,7 @@ class PossessionAwareTests(RailoraTestCase):
         )
 
     def approved_possession(self) -> possessions.Possession:
-        proposed = possessions.propose_possession(
-            self.store,
-            "sam",
-            "ALP",
-            "BRK",
-            DAY,
-            start_min=parse_clock("09:30"),
-            end_min=parse_clock("11:00"),
-            reason="rail grinding",
-        )
+        proposed = self.propose_possession("09:30", "11:00")
         return possessions.transition_possession(self.store, "pat", proposed.id, "approved")
 
     def test_publish_into_approved_possession_is_refused(self) -> None:

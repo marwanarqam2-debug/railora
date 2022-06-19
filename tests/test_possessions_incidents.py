@@ -6,39 +6,26 @@ import unittest
 
 from railora import incidents, possessions
 from railora.errors import StateError
-from railora.values import parse_clock
 from railora_fixtures import DAY, ServiceTestCase
 
 
 class PossessionIncidentTests(ServiceTestCase):
-    def propose(self, start: str = "22:00", end: str = "23:30") -> possessions.Possession:
-        return possessions.propose_possession(
-            self.store,
-            "sam",
-            "ALP",
-            "BRK",
-            DAY,
-            start_min=parse_clock(start),
-            end_min=parse_clock(end),
-            reason="rail grinding",
-        )
-
     def test_approval_needs_second_person(self) -> None:
-        possession = self.propose()
+        possession = self.propose_possession()
         with self.assert_error("segregation_of_duties"):
             possessions.transition_possession(self.store, "sam", possession.id, "approved")
         approved = possessions.transition_possession(self.store, "pat", possession.id, "approved")
         self.assertEqual(approved.approved_by, "pat")
 
     def test_possession_over_service_is_refused_at_approval(self) -> None:
-        possession = self.propose(start="09:05", end="10:00")
+        possession = self.propose_possession("09:05", "10:00")
         conflicts = possessions.possession_conflicts(self.store, possession)
         self.assertTrue(any(c["kind"] == "service" for c in conflicts))
         with self.assert_error("possession_conflict"):
             possessions.transition_possession(self.store, "pat", possession.id, "approved")
 
     def test_possession_lifecycle(self) -> None:
-        possession = self.propose()
+        possession = self.propose_possession()
         with self.assertRaises(StateError):
             possessions.transition_possession(self.store, "pat", possession.id, "active")
         possessions.transition_possession(self.store, "pat", possession.id, "approved")
@@ -47,17 +34,10 @@ class PossessionIncidentTests(ServiceTestCase):
         self.assertEqual(done.status, "completed")
 
     def test_overlapping_approved_possessions_conflict(self) -> None:
-        first = self.propose()
+        first = self.propose_possession()
         possessions.transition_possession(self.store, "pat", first.id, "approved")
-        second = possessions.propose_possession(
-            self.store,
-            "pat",
-            "BRK",
-            "ALP",
-            DAY,
-            start_min=parse_clock("23:00"),
-            end_min=parse_clock("23:59"),
-            reason="inspection",
+        second = self.propose_possession(
+            "23:00", "23:59", actor="pat", from_code="BRK", to_code="ALP", reason="inspection"
         )
         with self.assert_error("possession_conflict"):
             possessions.transition_possession(self.store, "sam", second.id, "approved")
