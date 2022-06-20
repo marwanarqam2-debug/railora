@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from railora import crew, stock, timetable
+from railora import crew, defects, stock, timetable
 from railora.store import Store
 from railora.values import format_clock, parse_date_range, range_fields
 
@@ -82,6 +82,12 @@ def readiness(store: Store, service: timetable.Service) -> dict[str, object]:
             missing.append(role)
     warnings = stock.maintenance_warnings(store, service)
     missing.extend(f"maintenance due: {warning['unit']}" for warning in warnings)
+    open_defects = defects.open_defects_for_service(store, service)
+    missing.extend(
+        f"open {item['severity']} defect: {item['unit']}"
+        for item in open_defects
+        if item["severity"] in defects.BLOCKING_SEVERITIES
+    )
     return {
         "service": service.code,
         "date": service.service_date,
@@ -91,4 +97,5 @@ def readiness(store: Store, service: timetable.Service) -> dict[str, object]:
         "seats": stock.formation_seats(store, service),
         "crew": [member.code for member in members],
         "maintenance_warnings": warnings,
+        "open_defects": open_defects,
     }

@@ -405,4 +405,27 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ALTER TABLE tickets ADD COLUMN class_changed_at TEXT",
         ),
     ),
+    (
+        13,
+        (
+            """
+            CREATE TABLE unit_defects (
+                id INTEGER PRIMARY KEY,
+                unit_id INTEGER NOT NULL
+                    REFERENCES stock_units(id) ON DELETE CASCADE,
+                severity TEXT NOT NULL
+                    CHECK (severity IN ('minor', 'major', 'critical')),
+                description TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open'
+                    CHECK (status IN ('open', 'resolved')),
+                reported_by TEXT NOT NULL,
+                reported_at TEXT NOT NULL,
+                resolved_by TEXT,
+                resolved_at TEXT,
+                resolution TEXT
+            )
+            """,
+            "CREATE INDEX unit_defects_idx ON unit_defects(unit_id, status, severity)",
+        ),
+    ),
 )
