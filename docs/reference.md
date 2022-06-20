@@ -143,6 +143,11 @@ running time implied by section speed limits.
 
 - `possession propose FROM TO DATE --start HH:MM --end HH:MM --reason TEXT`
 - `possession approve|activate|complete|cancel|show|conflicts ID`
+- `possession propose-series FROM TO --from DATE --to DATE [--weekdays 0,1,2] --start HH:MM --end HH:MM --reason TEXT`
+  — atomic: one clashing occurrence refuses the whole series.
+- `possession impact ID` — draft/published services traversing during
+  the window, with tickets sold, freight booked, crew rostered and
+  units formed on them; exit 1 when services are affected.
 - `possession list [--date DATE] [--status STATUS]`
 
 ## incident

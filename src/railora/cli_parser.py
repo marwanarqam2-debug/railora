@@ -308,9 +308,20 @@ def build_parser() -> argparse.ArgumentParser:
     ppropose.add_argument("--start", required=True, help="HH:MM")
     ppropose.add_argument("--end", required=True, help="HH:MM")
     ppropose.add_argument("--reason", required=True)
-    for name in ("approve", "activate", "complete", "cancel", "conflicts", "show"):
+    for name in ("approve", "activate", "complete", "cancel", "conflicts", "show", "impact"):
         sub = poss_cmd.add_parser(name, help=f"{name} a possession")
         _id(sub)
+    pseries = poss_cmd.add_parser("propose-series", help="propose a recurring section closure")
+    _args(pseries, "from_code", "to_code")
+    _range_args(pseries, "start_date", "end_date")
+    pseries.add_argument(
+        "--weekdays",
+        default="0,1,2,3,4,5,6",
+        help="comma-separated weekdays, 0=Monday (default every day)",
+    )
+    pseries.add_argument("--start", required=True, help="HH:MM")
+    pseries.add_argument("--end", required=True, help="HH:MM")
+    pseries.add_argument("--reason", required=True)
     plist = poss_cmd.add_parser("list", help="list possessions")
     plist.add_argument("--date", default=None)
     _status(plist)

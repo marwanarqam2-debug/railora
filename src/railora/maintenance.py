@@ -18,7 +18,6 @@ from railora.store import Store, utc_now_iso
 from railora.values import (
     parse_date,
     parse_date_range,
-    range_fields,
     require_choice,
     require_int_range,
     require_text,
@@ -237,14 +236,7 @@ def maintenance_report(store: Store, from_date: str, to_date: str) -> dict[str, 
             "overdue_at_range_end": int(row["overdue"] or 0),
         },
     )
-    return {
-        **range_fields(start, end),
-        "groups": groups,
-        "records": sum(records.as_int(group["records"]) for group in groups),
-        "overdue_at_range_end": sum(
-            records.as_int(group["overdue_at_range_end"]) for group in groups
-        ),
-    }
+    return records.grouped_range_report(start, end, groups, ("records", "overdue_at_range_end"))
 
 
 def maintenance_due(store: Store, from_date: str, *, within_days: int = 30) -> dict[str, object]:

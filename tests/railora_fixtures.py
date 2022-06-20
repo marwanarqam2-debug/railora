@@ -8,7 +8,17 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from railora import crew, freight, incidents, network, scheduling, stock, tickets, timetable
+from railora import (
+    crew,
+    freight,
+    incidents,
+    network,
+    possessions,
+    scheduling,
+    stock,
+    tickets,
+    timetable,
+)
 from railora.errors import RailoraError
 from railora.store import Store
 from railora.values import parse_clock
@@ -89,6 +99,28 @@ class RailoraTestCase(unittest.TestCase):
     def tearDown(self) -> None:
         self.store.close()
         self.tmp.cleanup()
+
+    def propose_possession(
+        self,
+        start: str = "22:00",
+        end: str = "23:30",
+        *,
+        day: str = DAY,
+        actor: str = "sam",
+        from_code: str = "ALP",
+        to_code: str = "BRK",
+        reason: str = "rail grinding",
+    ) -> possessions.Possession:
+        return possessions.propose_possession(
+            self.store,
+            actor,
+            from_code,
+            to_code,
+            day,
+            start_min=parse_clock(start),
+            end_min=parse_clock(end),
+            reason=reason,
+        )
 
     @contextmanager
     def assert_error(self, code: str) -> Iterator[None]:

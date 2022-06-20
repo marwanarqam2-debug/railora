@@ -13,10 +13,11 @@ import dataclasses
 import secrets
 import sqlite3
 from collections.abc import Callable
+from datetime import date
 from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
 from railora.errors import NotFoundError, StorageError, ValidationError
-from railora.values import format_money
+from railora.values import format_money, range_fields
 
 if TYPE_CHECKING:
     from railora.store import Store
@@ -101,6 +102,24 @@ def as_int(value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise StorageError(f"database is inconsistent: expected integer, got {value!r}")
     return value
+
+
+def grouped_range_report(
+    start: date | str,
+    end: date | str,
+    groups: list[dict[str, object]],
+    total_fields: tuple[str, ...],
+) -> dict[str, object]:
+    """Range envelope plus groups plus summed totals, one shared shape.
+
+    Freight, incident and maintenance range reports all present the
+    same envelope; totals go through :func:`as_int` so a non-integer
+    aggregate fails as storage damage instead of coercing silently.
+    """
+    report: dict[str, object] = {**range_fields(start, end), "groups": groups}
+    for field in total_fields:
+        report[field] = sum(as_int(group[field]) for group in groups)
+    return report
 
 
 def dict_factory(
