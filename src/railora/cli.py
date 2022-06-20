@@ -17,6 +17,7 @@ from railora import (
     actors,
     crew,
     crew_reports,
+    defects,
     freight,
     incidents,
     interchange,
@@ -168,6 +169,19 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         ),
         "history": lambda a, s: stock.unit_history(s, a.code, limit=a.limit),
         "unassign": lambda a, s: _dicts(stock.unassign_unit(s, a.actor, a.service, a.date, a.unit)),
+        "defect-report": lambda a, s: defects.report_defect(
+            s, a.actor, a.unit, severity=a.severity, description=a.description
+        ).to_dict(),
+        "defect-list": lambda a, s: _dicts(
+            defects.list_defects(s, unit_code=a.unit, status=a.status, severity=a.severity)
+        ),
+        "defect-resolve": lambda a, s: defects.resolve_defect(
+            s, a.actor, a.id, resolution=a.resolution
+        ).to_dict(),
+        "defect-summary": lambda a, s: defects.defect_report(s, a.from_date, a.to_date),
+        "defect-stale": lambda a, s: defects.stale_defects(
+            s, a.on_date, min_age_days=a.min_age_days
+        ),
     },
     "crew": {
         "add": lambda a, s: crew.add_member(
