@@ -12,7 +12,7 @@ from railora_fixtures import DAY, ServiceTestCase
 class CrewAvailabilityTests(ServiceTestCase):
     def setUp(self) -> None:
         super().setUp()
-        self.add_crew("DRV1", "driver")
+        self.add_driver()
 
     def test_absence_blocks_rostering_until_cancelled(self) -> None:
         record = crew.add_unavailability(

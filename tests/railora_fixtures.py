@@ -10,6 +10,8 @@ from pathlib import Path
 
 from railora import (
     crew,
+    crew_reports,
+    defects,
     freight,
     incidents,
     network,
@@ -148,6 +150,20 @@ class ServiceTestCase(RailoraTestCase):
             home_station="ALP",
             seats=seats,
             max_speed_kmh=120,
+        )
+
+    def add_driver(self, code: str = "DRV1") -> crew.CrewMember:
+        return self.add_crew(code, "driver")
+
+    def ic1_readiness(self) -> dict[str, object]:
+        service = timetable.get_service(self.store, "IC1", DAY)
+        return crew_reports.readiness(self.store, service)
+
+    def report_defect(
+        self, severity: str, description: str, code: str = "DMU1"
+    ) -> defects.UnitDefect:
+        return defects.report_defect(
+            self.store, "sam", code, severity=severity, description=description
         )
 
     def assign_unit(self, code: str = "DMU1") -> list[stock.StockUnit]:
