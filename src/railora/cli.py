@@ -149,13 +149,28 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "status": lambda a, s: stock.set_unit_status(s, a.actor, a.code, a.status).to_dict(),
         "assign": lambda a, s: _dicts(stock.assign_unit(s, a.actor, a.service, a.date, a.unit)),
         "maintenance-schedule": lambda a, s: maintenance.schedule_maintenance(
-            s, a.actor, a.unit, kind=a.kind, description=a.description, due_date=a.due
+            s,
+            a.actor,
+            a.unit,
+            kind=a.kind,
+            description=a.description,
+            due_date=a.due,
+            estimated_cents=parse_money_cents(a.estimate, field="estimate"),
         ).to_dict(),
         "maintenance-list": lambda a, s: _dicts(
             maintenance.list_maintenance(s, unit_code=a.unit, status=a.status)
         ),
         "maintenance-start": _maintenance_transition(maintenance.start_maintenance),
-        "maintenance-complete": _maintenance_transition(maintenance.complete_maintenance),
+        "maintenance-complete": lambda a, s: maintenance.complete_maintenance(
+            s,
+            a.actor,
+            a.id,
+            on_date=a.on_date,
+            actual_cents=(
+                parse_money_cents(a.actual, field="actual") if a.actual is not None else None
+            ),
+            parts_cents=parse_money_cents(a.parts, field="parts"),
+        ).to_dict(),
         "maintenance-cancel": lambda a, s: maintenance.cancel_maintenance(
             s, a.actor, a.id
         ).to_dict(),
@@ -167,6 +182,7 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         "maintenance-due": lambda a, s: maintenance.maintenance_due(
             s, a.from_date, within_days=a.within_days
         ),
+        "maintenance-costs": lambda a, s: maintenance.maintenance_costs(s, a.from_date, a.to_date),
         "history": lambda a, s: stock.unit_history(s, a.code, limit=a.limit),
         "unassign": lambda a, s: _dicts(stock.unassign_unit(s, a.actor, a.service, a.date, a.unit)),
         "defect-report": lambda a, s: defects.report_defect(

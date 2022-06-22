@@ -58,15 +58,22 @@ running time implied by section speed limits.
 - `stock assign|unassign SERVICE DATE UNIT` — assignment is refused
   on or after an open maintenance due date, or while a major/critical
   defect is open on the unit.
-- `stock maintenance-schedule UNIT --kind scheduled|unscheduled --description TEXT --due DATE`
+- `stock maintenance-schedule UNIT --kind scheduled|unscheduled --description TEXT --due DATE [--estimate AMOUNT]`
 - `stock maintenance-list [--unit UNIT] [--status STATUS]`
-- `stock maintenance-start|maintenance-complete ID [--on DATE]` —
-  starting moves the unit to maintenance; completing returns it to
-  available (unless withdrawn meanwhile).
+- `stock maintenance-start ID [--on DATE]` — starting moves the unit
+  to maintenance.
+- `stock maintenance-complete ID [--on DATE] [--actual AMOUNT]
+  [--parts AMOUNT]` — completing returns the unit to available
+  (unless withdrawn meanwhile); parts must not exceed the actual
+  cost, and labour and estimate variance are derived, never entered.
 - `stock maintenance-cancel ID`
 - `stock maintenance-overdue --on DATE`
 - `stock maintenance-report --from DATE --to DATE` — by kind and
-  status, with mean completion duration and overdue-at-range-end.
+  status, with mean completion duration, overdue-at-range-end and
+  estimate-vs-actual cost variance over priced completions.
+- `stock maintenance-costs --from DATE --to DATE` — completed cost
+  by unit (estimate, actual, parts, labour, variance), worst
+  variance first.
 - `stock show CODE`
 - `stock maintenance-due --from DATE [--within-days N]` — overdue
   listed separately from upcoming, upcoming counted by home station.
