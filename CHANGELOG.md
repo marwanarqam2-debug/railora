@@ -6,6 +6,24 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.22.0] - 2023-12-23
+
+### Added
+
+- Unit defects: `stock defect-report UNIT --severity
+  minor|major|critical --description TEXT`, `stock defect-list`,
+  `stock defect-resolve ID --resolution TEXT`, `stock defect-summary`
+  and `stock defect-stale --on DATE`. Open major/critical defects
+  block assignment and make readiness report the unit not ready;
+  minor defects are advisory warnings in readiness. Resolving keeps
+  the report and its resolution for audit.
+
+### Changed
+
+- Test fixtures share driver creation, IC1 readiness and defect
+  reporting instead of repeating the same seeding lines.
+
+
 ## [0.21.0] - 2023-12-23
 
 ### Added
