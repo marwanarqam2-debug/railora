@@ -175,6 +175,18 @@ def _check_assignable(store: Store, service: timetable.Service, unit: StockUnit)
         raise StateError(
             f"unit {unit.code} is {unit.status}, not available", code="unit_unavailable"
         )
+    blocking = store.fetchone(
+        "SELECT severity, description FROM unit_defects WHERE unit_id = ? "
+        "AND status = 'open' AND severity IN ('major', 'critical') "
+        "ORDER BY CASE severity WHEN 'critical' THEN 0 ELSE 1 END, id LIMIT 1",
+        (unit.id,),
+    )
+    if blocking is not None:
+        raise ConflictError(
+            f"unit {unit.code} has an open {blocking['severity']} defect "
+            f"({blocking['description']}); resolve it before assigning",
+            code="unit_defect_open",
+        )
     overdue = _open_maintenance_due(store, unit, service.service_date)
     if overdue is not None:
         raise ConflictError(

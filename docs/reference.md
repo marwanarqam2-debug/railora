@@ -56,7 +56,8 @@ running time implied by section speed limits.
 - `stock list [--status STATUS]`
 - `stock status CODE available|maintenance|failed|withdrawn`
 - `stock assign|unassign SERVICE DATE UNIT` — assignment is refused
-  on or after an open maintenance due date for the unit.
+  on or after an open maintenance due date, or while a major/critical
+  defect is open on the unit.
 - `stock maintenance-schedule UNIT --kind scheduled|unscheduled --description TEXT --due DATE`
 - `stock maintenance-list [--unit UNIT] [--status STATUS]`
 - `stock maintenance-start|maintenance-complete ID [--on DATE]` —
@@ -71,6 +72,16 @@ running time implied by section speed limits.
   listed separately from upcoming, upcoming counted by home station.
 - `stock history CODE [--limit N]` — audit entries for the unit's
   status, formation and maintenance changes, newest first.
+- `stock defect-report UNIT --severity minor|major|critical
+  --description TEXT` — open major/critical defects block assignment
+  and readiness; minor defects are advisory warnings.
+- `stock defect-list [--unit UNIT] [--status open|resolved]
+  [--severity SEVERITY]`
+- `stock defect-resolve ID --resolution TEXT`
+- `stock defect-summary --from DATE --to DATE` — by severity and
+  status, with the current open blocking count.
+- `stock defect-stale --on DATE [--min-age-days N]` — open defects
+  at least N days old, blocking ones first.
 
 ## crew
 

@@ -48,7 +48,7 @@ class PossessionSeriesTests(TicketingTestCase):
         self.sell()
         build_freight_service(self.store, through_to_crd=True)
         self.book_freight(weight_kg=3000)
-        self.add_crew("DRV1", "driver")
+        self.add_driver()
         self.assign_crew()
         # IC1 traverses ALP-BRK 09:00-09:15 and BRK-CRD 09:17-09:30;
         # FR1 traverses ALP-BRK 20:00-20:20. A 08:00-10:00 closure of

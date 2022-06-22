@@ -66,7 +66,7 @@ class StockCrewTests(ServiceTestCase):
             self.assign_crew()
 
     def test_rest_rule_across_days(self) -> None:
-        self.add_crew("DRV1", "driver")
+        self.add_driver()
         self.assign_crew()
         # Next duty 4 hours after IC1 ends (09:30): inside 12h rest.
         build_service(self.store, "IC9", dep="13:30")
@@ -78,22 +78,21 @@ class StockCrewTests(ServiceTestCase):
         self.assertEqual([m.code for m in members], ["DRV1"])
 
     def test_readiness_derives_from_roster_and_formation(self) -> None:
-        service = timetable.get_service(self.store, "IC1", DAY)
-        report = crew_reports.readiness(self.store, service)
+        report = self.ic1_readiness()
         self.assertFalse(report["ready"])
         self.assertEqual(report["missing"], ["powered unit", "driver", "conductor"])
         self.add_dmu()
         self.assign_unit()
-        self.add_crew("DRV1", "driver")
+        self.add_driver()
         self.add_crew("CON1", "conductor")
         self.assign_crew()
         crew.assign_crew(self.store, "sam", "IC1", DAY, "CON1")
-        report = crew_reports.readiness(self.store, service)
+        report = self.ic1_readiness()
         self.assertTrue(report["ready"])
         self.assertEqual(report["seats"], 120)
 
     def test_replace_and_unassign_crew(self) -> None:
-        self.add_crew("DRV1", "driver")
+        self.add_driver()
         self.add_crew("DRV2", "driver")
         self.add_crew("DRV3", "driver", qualify_all=False)
         self.assign_crew()
@@ -109,7 +108,7 @@ class StockCrewTests(ServiceTestCase):
         self.assertEqual(crew.unassign_crew(self.store, "sam", "IC1", DAY, "DRV2"), [])
 
     def test_duty_report_rest_and_weekly_totals(self) -> None:
-        self.add_crew("DRV1", "driver")
+        self.add_driver()
         self.assign_crew()
         build_service(self.store, "IC10", dep="09:00", day="2026-12-25")
         crew.assign_crew(self.store, "sam", "IC10", "2026-12-25", "DRV1")
@@ -142,8 +141,7 @@ class StockCrewTests(ServiceTestCase):
         maintenance.cancel_maintenance(self.store, "sam", record.id)
         self.assign_unit()
         self.schedule_maintenance(due="2026-12-24")
-        service = timetable.get_service(self.store, "IC1", DAY)
-        report = crew_reports.readiness(self.store, service)
+        report = self.ic1_readiness()
         self.assertIn("maintenance due: DMU1", report["missing"])
         self.assertEqual(report["maintenance_warnings"][0]["unit"], "DMU1")
         overdue = maintenance.overdue_maintenance(self.store, "2026-12-26")
