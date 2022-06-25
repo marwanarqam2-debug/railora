@@ -10,6 +10,7 @@ re-estimates honestly.
 
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import dataclass
 
 from railora import network, records, timetable
@@ -273,36 +274,71 @@ def overdue_actions(store: Store, on_date: str) -> list[dict[str, object]]:
     )
 
 
+def _summary_group(row: sqlite3.Row) -> dict[str, object]:
+    group = records.dict_factory(
+        "category",
+        "severity",
+        "status",
+        "incidents",
+        "total_delay_min",
+        "open_actions",
+        "claims",
+        "compensation_paid_cents",
+        int_fields=(
+            "incidents",
+            "total_delay_min",
+            "open_actions",
+            "claims",
+            "compensation_paid_cents",
+        ),
+    )(row)
+    group["mean_delay_min"] = round(float(row["mean_delay"]), 1)
+    return group
+
+
 def incident_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
-    """Incidents by category/severity/status with delay and action counts."""
+    """Incidents by category/severity/status with delay, action and claim counts."""
     start, end = parse_date_range(from_date, to_date, max_days=366)
     groups = store.query(
         "SELECT i.category AS category, i.severity AS severity, i.status AS status, "
-        "COUNT(*) AS incidents, COALESCE(SUM(i.delay_min), 0) AS total_delay, "
+        "COUNT(*) AS incidents, COALESCE(SUM(i.delay_min), 0) AS total_delay_min, "
         "COALESCE(AVG(i.delay_min), 0) AS mean_delay, "
         "(SELECT COUNT(*) FROM incident_actions a "
         " JOIN incidents i2 ON i2.id = a.incident_id "
         " JOIN services s2 ON s2.id = i2.service_id "
         " WHERE a.status = 'open' AND i2.category = i.category "
         " AND i2.severity = i.severity AND i2.status = i.status "
-        " AND s2.service_date BETWEEN ? AND ?) AS open_actions "
+        " AND s2.service_date BETWEEN ? AND ?) AS open_actions, "
+        "(SELECT COUNT(*) FROM compensation_claims c "
+        " JOIN incidents i3 ON i3.id = c.incident_id "
+        " JOIN services s3 ON s3.id = i3.service_id "
+        " WHERE c.status <> 'rejected' AND i3.category = i.category "
+        " AND i3.severity = i.severity AND i3.status = i.status "
+        " AND s3.service_date BETWEEN ? AND ?) AS claims, "
+        "(SELECT COALESCE(SUM(c.amount_cents), 0) FROM compensation_claims c "
+        " JOIN incidents i4 ON i4.id = c.incident_id "
+        " JOIN services s4 ON s4.id = i4.service_id "
+        " WHERE c.status = 'paid' AND i4.category = i.category "
+        " AND i4.severity = i.severity AND i4.status = i.status "
+        " AND s4.service_date BETWEEN ? AND ?) AS compensation_paid_cents "
         "FROM incidents i JOIN services s ON s.id = i.service_id "
         "WHERE s.service_date BETWEEN ? AND ? "
         "GROUP BY i.category, i.severity, i.status "
         "ORDER BY i.category, i.severity, i.status",
-        (start.isoformat(), end.isoformat(), start.isoformat(), end.isoformat()),
-        lambda row: {
-            "category": row["category"],
-            "severity": row["severity"],
-            "status": row["status"],
-            "incidents": int(row["incidents"]),
-            "total_delay_min": int(row["total_delay"]),
-            "mean_delay_min": round(float(row["mean_delay"]), 1),
-            "open_actions": int(row["open_actions"]),
-        },
+        (start.isoformat(), end.isoformat()) * 4,
+        _summary_group,
     )
     return records.grouped_range_report(
-        start, end, groups, ("incidents", "total_delay_min", "open_actions")
+        start,
+        end,
+        groups,
+        (
+            "incidents",
+            "total_delay_min",
+            "open_actions",
+            "claims",
+            "compensation_paid_cents",
+        ),
     )
 
 
