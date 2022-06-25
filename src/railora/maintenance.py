@@ -9,6 +9,8 @@ the formation write stay in one transaction.
 
 from __future__ import annotations
 
+import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
@@ -16,6 +18,7 @@ from railora import records, stock
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import (
+    format_money,
     parse_date,
     parse_date_range,
     require_choice,
@@ -47,6 +50,38 @@ class MaintenanceRecord(records.Record):
     completed_on: str | None
     closed_by: str | None
     closed_at: str | None
+    estimated_cents: int = 0
+    actual_cents: int | None = None
+    parts_cents: int = 0
+
+    @property
+    def labour_cents(self) -> int | None:
+        """Actual cost minus parts; None until an actual cost is recorded."""
+        if self.actual_cents is None:
+            return None
+        return self.actual_cents - self.parts_cents
+
+    @property
+    def variance_cents(self) -> int | None:
+        """Actual minus estimate (positive is over budget), once known."""
+        if self.actual_cents is None:
+            return None
+        return self.actual_cents - self.estimated_cents
+
+    presentation_drop = ("estimated_cents", "actual_cents", "parts_cents")
+
+    def presentation_extra(self) -> dict[str, object]:
+        return {
+            "estimated": format_money(self.estimated_cents),
+            "estimated_cents": self.estimated_cents,
+            "actual": format_money(self.actual_cents) if self.actual_cents is not None else None,
+            "actual_cents": self.actual_cents,
+            "parts": format_money(self.parts_cents),
+            "parts_cents": self.parts_cents,
+            "labour_cents": self.labour_cents,
+            "variance_cents": self.variance_cents,
+            "over_budget": bool(self.variance_cents and self.variance_cents > 0),
+        }
 
 
 _MAINTENANCE_SELECT = (
@@ -76,8 +111,12 @@ def schedule_maintenance(
     kind: str,
     description: str,
     due_date: str,
+    estimated_cents: int = 0,
 ) -> MaintenanceRecord:
     chosen_kind = require_choice(kind, MAINTENANCE_KINDS, field="kind")
+    estimate = require_int_range(
+        estimated_cents, field="estimated_cents", minimum=0, maximum=10000000
+    )
     text = require_text(description, field="description", max_length=500)
     due = parse_date(due_date, field="due date").isoformat()
     with store.mutation(actor) as who:
@@ -89,9 +128,9 @@ def schedule_maintenance(
             )
         record_id = store.insert_id(
             "INSERT INTO maintenance_records"
-            "(unit_id, kind, description, due_date, status, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, 'scheduled', ?, ?)",
-            (unit.id, chosen_kind, text, due, who, utc_now_iso()),
+            "(unit_id, kind, description, due_date, status, created_by, created_at, "
+            "estimated_cents) VALUES (?, ?, ?, ?, 'scheduled', ?, ?, ?)",
+            (unit.id, chosen_kind, text, due, who, utc_now_iso(), estimate),
         )
         store.audit(who, "maintenance.schedule", "maintenance", str(record_id), unit.code)
     return get_maintenance(store, record_id)
@@ -104,8 +143,25 @@ def _transition_maintenance(
     target: str,
     *,
     on_date: str | None = None,
+    actual_cents: int | None = None,
+    parts_cents: int = 0,
 ) -> MaintenanceRecord:
     day = parse_date(on_date, field="date") if on_date else date.today()
+    actual = (
+        require_int_range(actual_cents, field="actual_cents", minimum=0, maximum=10000000)
+        if actual_cents is not None
+        else None
+    )
+    parts = require_int_range(parts_cents, field="parts_cents", minimum=0, maximum=10000000)
+    if parts and actual is None:
+        raise ConflictError(
+            "parts cost needs an actual cost to be part of", code="maintenance_parts_without_actual"
+        )
+    if actual is not None and parts > actual:
+        raise ConflictError(
+            f"parts {format_money(parts)} exceed actual cost {format_money(actual)}",
+            code="maintenance_parts_exceed_actual",
+        )
     with store.mutation(actor) as who:
         record = get_maintenance(store, record_id)
         require_transition(
@@ -142,8 +198,9 @@ def _transition_maintenance(
                 )
             store.execute(
                 "UPDATE maintenance_records SET status = 'completed', "
-                "completed_on = ?, closed_by = ?, closed_at = ? WHERE id = ?",
-                (day.isoformat(), who, utc_now_iso(), record.id),
+                "completed_on = ?, closed_by = ?, closed_at = ?, "
+                "actual_cents = ?, parts_cents = ? WHERE id = ?",
+                (day.isoformat(), who, utc_now_iso(), actual, parts, record.id),
             )
             if unit.status == "maintenance":
                 stock.apply_status_change(store, who, unit, "available")
@@ -166,9 +223,23 @@ def start_maintenance(
 
 
 def complete_maintenance(
-    store: Store, actor: str | None, record_id: int, *, on_date: str | None = None
+    store: Store,
+    actor: str | None,
+    record_id: int,
+    *,
+    on_date: str | None = None,
+    actual_cents: int | None = None,
+    parts_cents: int = 0,
 ) -> MaintenanceRecord:
-    return _transition_maintenance(store, actor, record_id, "completed", on_date=on_date)
+    return _transition_maintenance(
+        store,
+        actor,
+        record_id,
+        "completed",
+        on_date=on_date,
+        actual_cents=actual_cents,
+        parts_cents=parts_cents,
+    )
 
 
 def cancel_maintenance(store: Store, actor: str | None, record_id: int) -> MaintenanceRecord:
@@ -188,6 +259,15 @@ def list_maintenance(
     )
 
 
+_ENTRY_FIELDS = ("id", "unit", "kind", "description", "due_date", "status")
+
+
+def _entry_factory(*extra: str) -> Callable[[sqlite3.Row], dict[str, object]]:
+    """Presentation factory for open-maintenance entries, shared by the
+    overdue list and the due forecast so their shapes cannot drift."""
+    return records.dict_factory(*_ENTRY_FIELDS, *extra, int_fields=("id", *extra))
+
+
 def overdue_maintenance(store: Store, on_date: str) -> list[dict[str, object]]:
     """Open maintenance due before ``on_date``, most overdue first."""
     day = parse_date(on_date, field="date").isoformat()
@@ -199,25 +279,45 @@ def overdue_maintenance(store: Store, on_date: str) -> list[dict[str, object]]:
         "WHERE m.status IN ('scheduled', 'in_progress') AND m.due_date < ? "
         "ORDER BY m.due_date, m.id",
         (day, day),
-        records.dict_factory(
-            "id",
-            "unit",
-            "kind",
-            "description",
-            "due_date",
-            "status",
-            "days_overdue",
-            int_fields=("id", "days_overdue"),
-        ),
+        _entry_factory("days_overdue"),
     )
 
 
+# Cost columns every maintenance money report presents, in one place so
+# the kind/status report and the by-unit report cannot drift apart.
+_COST_FIELDS = (
+    "estimated_cents",
+    "actual_cents",
+    "parts_cents",
+    "labour_cents",
+    "variance_cents",
+    "over_budget",
+)
+
+
+def _report_group(row: sqlite3.Row) -> dict[str, object]:
+    """One kind/status group: counts, duration and estimate-vs-actual."""
+    money = tuple(field for field in _COST_FIELDS if field != "labour_cents")
+    group = records.dict_factory(
+        "kind", "status", "records", *money, int_fields=("records", *money)
+    )(row)
+    group["mean_duration_days"] = round(float(row["mean_duration_days"]), 1)
+    group["overdue_at_range_end"] = int(row["overdue"] or 0)
+    group["labour_cents"] = records.as_int(group["actual_cents"]) - records.as_int(
+        group["parts_cents"]
+    )
+    return group
+
+
 def maintenance_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
-    """Maintenance due in a range by kind/status, with completion duration.
+    """Maintenance due in a range by kind/status, with cost variance.
 
     Attribution is the due date. Mean duration covers completed records
     that have both start and completion dates; open records due before
-    the range end are counted separately as overdue at range end.
+    the range end are counted separately as overdue at range end. Cost
+    sums cover records with an actual cost; variance is actual minus
+    estimate over those same records, so an unpriced completion never
+    flatters the variance by counting its estimate alone.
     """
     start, end = parse_date_range(from_date, to_date, max_days=366)
     groups = store.query(
@@ -226,17 +326,58 @@ def maintenance_report(store: Store, from_date: str, to_date: str) -> dict[str, 
         "AND completed_on IS NOT NULL "
         "THEN julianday(completed_on) - julianday(started_on) END), 0) "
         "AS mean_duration_days, "
-        "SUM(status IN ('scheduled', 'in_progress') AND due_date < ?) AS overdue "
+        "SUM(status IN ('scheduled', 'in_progress') AND due_date < ?) AS overdue, "
+        "COALESCE(SUM(CASE WHEN actual_cents IS NOT NULL THEN estimated_cents END), 0) "
+        "AS estimated_cents, "
+        "COALESCE(SUM(actual_cents), 0) AS actual_cents, "
+        "COALESCE(SUM(CASE WHEN actual_cents IS NOT NULL THEN parts_cents END), 0) "
+        "AS parts_cents, "
+        "COALESCE(SUM(actual_cents - estimated_cents), 0) AS variance_cents, "
+        "SUM(actual_cents IS NOT NULL AND actual_cents > estimated_cents) AS over_budget "
         "FROM maintenance_records WHERE due_date BETWEEN ? AND ? "
         "GROUP BY kind, status ORDER BY kind, status",
         (end.isoformat(), start.isoformat(), end.isoformat()),
-        lambda row: {
-            **records.dict_factory("kind", "status", "records", int_fields=("records",))(row),
-            "mean_duration_days": round(float(row["mean_duration_days"]), 1),
-            "overdue_at_range_end": int(row["overdue"] or 0),
-        },
+        _report_group,
     )
-    return records.grouped_range_report(start, end, groups, ("records", "overdue_at_range_end"))
+    return records.grouped_range_report(
+        start,
+        end,
+        groups,
+        ("records", "overdue_at_range_end", *_COST_FIELDS),
+    )
+
+
+def maintenance_costs(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+    """Completed maintenance cost by unit over a range, worst variance first.
+
+    Attribution is the completion date. Only records with an actual cost
+    count; a unit whose work was never priced does not appear, rather
+    than appearing at zero and looking cheap.
+    """
+    start, end = parse_date_range(from_date, to_date, max_days=366)
+    groups = store.query(
+        "SELECT u.code AS unit, COUNT(*) AS records, "
+        "SUM(m.estimated_cents) AS estimated_cents, "
+        "SUM(m.actual_cents) AS actual_cents, "
+        "SUM(m.parts_cents) AS parts_cents, "
+        "SUM(m.actual_cents - m.parts_cents) AS labour_cents, "
+        "SUM(m.actual_cents - m.estimated_cents) AS variance_cents, "
+        "SUM(m.actual_cents > m.estimated_cents) AS over_budget "
+        "FROM maintenance_records m JOIN stock_units u ON u.id = m.unit_id "
+        "WHERE m.status = 'completed' AND m.actual_cents IS NOT NULL "
+        "AND m.completed_on BETWEEN ? AND ? "
+        "GROUP BY u.code ORDER BY variance_cents DESC, u.code",
+        (start.isoformat(), end.isoformat()),
+        records.dict_factory(
+            "unit", "records", *_COST_FIELDS, int_fields=("records", *_COST_FIELDS)
+        ),
+    )
+    return records.grouped_range_report(
+        start,
+        end,
+        groups,
+        ("records", *_COST_FIELDS),
+    )
 
 
 def maintenance_due(store: Store, from_date: str, *, within_days: int = 30) -> dict[str, object]:

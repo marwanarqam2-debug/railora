@@ -428,4 +428,15 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX unit_defects_idx ON unit_defects(unit_id, status, severity)",
         ),
     ),
+    (
+        14,
+        (
+            "ALTER TABLE maintenance_records ADD COLUMN estimated_cents"
+            " INTEGER NOT NULL DEFAULT 0 CHECK (estimated_cents >= 0)",
+            "ALTER TABLE maintenance_records ADD COLUMN actual_cents"
+            " INTEGER CHECK (actual_cents IS NULL OR actual_cents >= 0)",
+            "ALTER TABLE maintenance_records ADD COLUMN parts_cents"
+            " INTEGER NOT NULL DEFAULT 0 CHECK (parts_cents >= 0)",
+        ),
+    ),
 )

@@ -6,6 +6,16 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.23.0] - 2023-12-23
+
+### Added
+- Maintenance estimate-vs-actual costs (migration 14): schedule with an
+  estimate, complete with actual and parts; labour and variance are
+  derived. The maintenance report gains cost variance over priced
+  completions, and `stock maintenance-costs` ranks completed cost by
+  unit, worst variance first.
+
+
 ## [0.22.0] - 2023-12-23
 
 ### Added

@@ -157,13 +157,22 @@ def build_parser() -> argparse.ArgumentParser:
     mschedule.add_argument("--kind", default="scheduled")
     mschedule.add_argument("--description", required=True)
     mschedule.add_argument("--due", required=True, help="due date YYYY-MM-DD")
+    mschedule.add_argument("--estimate", default="0.00", help="estimated cost, e.g. 450.00")
     mlist = stock_cmd.add_parser("maintenance-list", help="list maintenance records")
     mlist.add_argument("--unit", default=None)
     _status(mlist)
-    for name in ("maintenance-start", "maintenance-complete"):
-        sub = stock_cmd.add_parser(name, help=f"{name} a maintenance record")
-        _id(sub)
-        _on(sub)
+    mstart = stock_cmd.add_parser(
+        "maintenance-start", help="maintenance-start a maintenance record"
+    )
+    _id(mstart)
+    _on(mstart)
+    mcomplete = stock_cmd.add_parser(
+        "maintenance-complete", help="maintenance-complete a maintenance record"
+    )
+    _id(mcomplete)
+    _on(mcomplete)
+    mcomplete.add_argument("--actual", default=None, help="actual cost, e.g. 512.30")
+    mcomplete.add_argument("--parts", default="0.00", help="parts share of actual, e.g. 200.00")
     mcancel = stock_cmd.add_parser("maintenance-cancel", help="cancel a maintenance record")
     _id(mcancel)
     moverdue = stock_cmd.add_parser(
@@ -174,6 +183,10 @@ def build_parser() -> argparse.ArgumentParser:
         "maintenance-report", help="maintenance by kind and status over a range"
     )
     _range_args(mreport)
+    mcosts = stock_cmd.add_parser(
+        "maintenance-costs", help="completed maintenance cost by unit over a range"
+    )
+    _range_args(mcosts)
     ushow = stock_cmd.add_parser("show", help="show one stock unit")
     ushow.add_argument("code")
     mdue = stock_cmd.add_parser(
