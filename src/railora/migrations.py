@@ -439,4 +439,32 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             " INTEGER NOT NULL DEFAULT 0 CHECK (parts_cents >= 0)",
         ),
     ),
+    (
+        15,
+        (
+            """
+            CREATE TABLE compensation_claims (
+                id INTEGER PRIMARY KEY,
+                incident_id INTEGER NOT NULL
+                    REFERENCES incidents(id) ON DELETE CASCADE,
+                ticket_id INTEGER NOT NULL REFERENCES tickets(id),
+                delay_min INTEGER NOT NULL CHECK (delay_min >= 30),
+                percent INTEGER NOT NULL CHECK (percent IN (25, 50, 100)),
+                amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+                status TEXT NOT NULL DEFAULT 'filed'
+                    CHECK (status IN ('filed', 'approved', 'rejected', 'paid')),
+                filed_by TEXT NOT NULL,
+                filed_at TEXT NOT NULL,
+                decided_by TEXT,
+                decided_at TEXT,
+                decision_note TEXT NOT NULL DEFAULT '',
+                paid_by TEXT,
+                paid_at TEXT
+            )
+            """,
+            "CREATE INDEX compensation_claims_idx ON compensation_claims(incident_id, status)",
+            "CREATE UNIQUE INDEX compensation_live_ticket_idx "
+            "ON compensation_claims(ticket_id) WHERE status <> 'rejected'",
+        ),
+    ),
 )

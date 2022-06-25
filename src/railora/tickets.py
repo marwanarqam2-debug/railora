@@ -122,6 +122,11 @@ class Ticket(records.Record):
     checked_in_by: str | None = None
     class_change_cents: int = 0
 
+    @property
+    def net_paid_cents(self) -> int:
+        """What the passenger actually paid: price plus class adjustment."""
+        return self.price_cents + self.class_change_cents
+
     presentation_drop = ("id", "refund_cents", "class_change_cents")
 
     def presentation_extra(self) -> dict[str, object]:
@@ -129,7 +134,7 @@ class Ticket(records.Record):
             **records.money_pair(self.price_cents, self.refund_cents),
             "class_change": format_money(self.class_change_cents),
             "class_change_cents": self.class_change_cents,
-            "net_paid_cents": self.price_cents + self.class_change_cents,
+            "net_paid_cents": self.net_paid_cents,
         }
 
 
