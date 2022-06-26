@@ -386,6 +386,20 @@ def build_parser() -> argparse.ArgumentParser:
     _on(ioverdue, required=True)
     isummary = inc_cmd.add_parser("summary", help="incidents by category and severity")
     _range_args(isummary)
+    iclaim = inc_cmd.add_parser("claim-file", help="file a delay-compensation claim")
+    _id(iclaim)
+    iclaim.add_argument("reference", help="ticket reference")
+    iclaims = inc_cmd.add_parser("claim-list", help="list compensation claims")
+    iclaims.add_argument("--incident", type=int, default=None)
+    _status(iclaims)
+    for name in ("claim-approve", "claim-reject", "claim-pay"):
+        sub = inc_cmd.add_parser(name, help=f"{name} a compensation claim")
+        _id(sub)
+        _note(sub)
+    iclaim_report = inc_cmd.add_parser(
+        "claim-report", help="compensation claims by status over a range"
+    )
+    _range_args(iclaim_report)
 
     report_cmd = _group(commands, "report", "operational reports")
     rdaily = report_cmd.add_parser("daily", help="daily operations summary")
