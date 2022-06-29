@@ -467,4 +467,28 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON compensation_claims(ticket_id) WHERE status <> 'rejected'",
         ),
     ),
+    (
+        16,
+        (
+            """
+            CREATE TABLE pass_freezes (
+                id INTEGER PRIMARY KEY,
+                pass_id INTEGER NOT NULL
+                    REFERENCES season_passes(id) ON DELETE CASCADE,
+                from_date TEXT NOT NULL,
+                to_date TEXT NOT NULL,
+                days INTEGER NOT NULL CHECK (days BETWEEN 1 AND 90),
+                reason TEXT NOT NULL,
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                CHECK (to_date >= from_date)
+            )
+            """,
+            "CREATE INDEX pass_freezes_idx ON pass_freezes(pass_id, from_date, to_date)",
+            "ALTER TABLE season_passes ADD COLUMN extension_cents"
+            " INTEGER NOT NULL DEFAULT 0 CHECK (extension_cents >= 0)",
+            "ALTER TABLE season_passes ADD COLUMN extended_days"
+            " INTEGER NOT NULL DEFAULT 0 CHECK (extended_days >= 0)",
+        ),
+    ),
 )
