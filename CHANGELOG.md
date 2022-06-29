@@ -6,6 +6,17 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.24.0] - 2023-12-23
+
+### Added
+- Delay-compensation claims (migration 15): 30/60/120-minute delays
+  pay 25/50/100% of net paid, one live claim per ticket on the
+  incident's own service, second-person gates at approval and payment
+  for large amounts, and a claim report separating filed exposure,
+  approved commitment and paid cash. Incident summary now carries
+  claim counts and compensation paid.
+
+
 ## [0.23.0] - 2023-12-23
 
 ### Added

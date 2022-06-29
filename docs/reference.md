@@ -179,7 +179,15 @@ running time implied by section speed limits.
 - `incident action-done|action-cancel ACTION_ID`
 - `incident overdue --on DATE` — open actions past due, oldest first.
 - `incident summary --from DATE --to DATE` — by category, severity
-  and status, with delay and open-action counts.
+  and status, with delay, open-action and compensation-claim counts.
+- `incident claim-file ID TICKET_REFERENCE` — delay compensation on
+  the published ladder: 30+ minutes pays 25% of net paid, 60+ pays
+  50%, 120+ pays 100%. One live claim per ticket, same service only.
+- `incident claim-list [--incident ID] [--status STATUS]`
+- `incident claim-approve|claim-reject|claim-pay CLAIM_ID [--note TEXT]`
+  — large amounts need a second person at approval and again at payment.
+- `incident claim-report --from DATE --to DATE` — filed exposure,
+  approved commitment and paid cash stated separately.
 
 ## report
 

@@ -15,6 +15,7 @@ from typing import TextIO
 
 from railora import (
     actors,
+    compensation,
     crew,
     crew_reports,
     defects,
@@ -398,6 +399,25 @@ _COMMANDS: dict[str, dict[str, Handler]] = {
         },
         "overdue": lambda a, s: incidents.overdue_actions(s, a.on_date),
         "summary": lambda a, s: incidents.incident_summary(s, a.from_date, a.to_date),
+        "claim-file": lambda a, s: compensation.file_claim(s, a.actor, a.id, a.reference).to_dict(),
+        "claim-list": lambda a, s: _dicts(
+            compensation.list_claims(s, incident_id=a.incident, status=a.status)
+        ),
+        **{
+            name: (
+                lambda target: (
+                    lambda a, s: compensation.transition_claim(
+                        s, a.actor, a.id, target, note=a.note or ""
+                    ).to_dict()
+                )
+            )(status)
+            for name, status in (
+                ("claim-approve", "approved"),
+                ("claim-reject", "rejected"),
+                ("claim-pay", "paid"),
+            )
+        },
+        "claim-report": lambda a, s: compensation.compensation_report(s, a.from_date, a.to_date),
         "list": lambda a, s: _dicts(
             incidents.list_incidents(s, status=a.status, service_code=a.service)
         ),
