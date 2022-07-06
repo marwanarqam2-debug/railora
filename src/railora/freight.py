@@ -22,6 +22,7 @@ from railora.errors import (
     Transitions,
     require_transition,
 )
+from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_money,
@@ -84,13 +85,13 @@ _from_row = records.row_factory(Consignment)
 
 
 def get_consignment(store: Store, reference: str) -> Consignment:
-    row = store.fetchone(
-        _CONSIGNMENT_SELECT + "WHERE c.reference = ?", (reference.strip().upper(),)
+    return get_one(
+        store,
+        _CONSIGNMENT_SELECT + "WHERE c.reference = ?",
+        reference.strip().upper(),
+        _from_row,
+        "consignment",
     )
-    row = records.require_found(
-        row, f"consignment {reference} does not exist", "consignment_not_found"
-    )
-    return _from_row(row)
 
 
 def booked_weight_kg(store: Store, service: timetable.Service) -> int:

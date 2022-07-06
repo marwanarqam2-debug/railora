@@ -44,6 +44,25 @@ def require_found(row: sqlite3.Row | None, message: str, code: str) -> sqlite3.R
     return row
 
 
+def get_one(
+    store: Store,
+    query: str,
+    key: object,
+    factory: Callable[[sqlite3.Row], T],
+    what: str,
+    code: str | None = None,
+) -> T:
+    """Fetch one entity by its single key, or raise its not-found error.
+
+    Every domain getter was the same fetch/require/map trio with the
+    same wording; this is the one home for it, so a getter is now just
+    its query, its factory and what it was looking for.
+    """
+    message = f"{what} {key} does not exist"
+    error_code = code or f"{what.replace(' ', '_')}_not_found"
+    return factory(require_found(store.fetchone(query, (key,)), message, error_code))
+
+
 class Record:
     """Dataclass model whose presentation is the shared field mapping.
 

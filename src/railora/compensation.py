@@ -20,6 +20,7 @@ from dataclasses import dataclass
 
 from railora import incidents, records, tickets
 from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import format_money, parse_date_range, percent_of, require_choice
 
@@ -98,11 +99,14 @@ def _audit_claim(
 
 
 def get_claim(store: Store, claim_id: int) -> CompensationClaim:
-    row = store.fetchone(_CLAIM_SELECT + "WHERE c.id = ?", (claim_id,))
-    row = records.require_found(
-        row, f"compensation claim {claim_id} does not exist", "claim_not_found"
+    return get_one(
+        store,
+        _CLAIM_SELECT + "WHERE c.id = ?",
+        claim_id,
+        _from_row,
+        "compensation claim",
+        "claim_not_found",
     )
-    return _from_row(row)
 
 
 def file_claim(

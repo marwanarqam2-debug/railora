@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 from railora import network, records, timetable
 from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_clock,
@@ -74,9 +75,7 @@ _from_row = records.row_factory(Incident)
 
 
 def get_incident(store: Store, incident_id: int) -> Incident:
-    row = store.fetchone(_INCIDENT_SELECT + "WHERE i.id = ?", (incident_id,))
-    row = records.require_found(row, f"incident {incident_id} does not exist", "incident_not_found")
-    return _from_row(row)
+    return get_one(store, _INCIDENT_SELECT + "WHERE i.id = ?", incident_id, _from_row, "incident")
 
 
 def report_incident(
@@ -167,11 +166,13 @@ _action_from_row = records.row_factory(IncidentAction)
 
 
 def get_action(store: Store, action_id: int) -> IncidentAction:
-    row = store.fetchone("SELECT * FROM incident_actions WHERE id = ?", (action_id,))
-    row = records.require_found(
-        row, f"incident action {action_id} does not exist", "incident_action_not_found"
+    return get_one(
+        store,
+        "SELECT * FROM incident_actions WHERE id = ?",
+        action_id,
+        _action_from_row,
+        "incident action",
     )
-    return _action_from_row(row)
 
 
 def add_action(
@@ -274,23 +275,18 @@ def overdue_actions(store: Store, on_date: str) -> list[dict[str, object]]:
     )
 
 
+_SUMMARY_FIELDS = (
+    "incidents",
+    "total_delay_min",
+    "open_actions",
+    "claims",
+    "compensation_paid_cents",
+)
+
+
 def _summary_group(row: sqlite3.Row) -> dict[str, object]:
     group = records.dict_factory(
-        "category",
-        "severity",
-        "status",
-        "incidents",
-        "total_delay_min",
-        "open_actions",
-        "claims",
-        "compensation_paid_cents",
-        int_fields=(
-            "incidents",
-            "total_delay_min",
-            "open_actions",
-            "claims",
-            "compensation_paid_cents",
-        ),
+        "category", "severity", "status", *_SUMMARY_FIELDS, int_fields=_SUMMARY_FIELDS
     )(row)
     group["mean_delay_min"] = round(float(row["mean_delay"]), 1)
     return group
@@ -328,18 +324,7 @@ def incident_summary(store: Store, from_date: str, to_date: str) -> dict[str, ob
         (start.isoformat(), end.isoformat()) * 4,
         _summary_group,
     )
-    return records.grouped_range_report(
-        start,
-        end,
-        groups,
-        (
-            "incidents",
-            "total_delay_min",
-            "open_actions",
-            "claims",
-            "compensation_paid_cents",
-        ),
-    )
+    return records.grouped_range_report(start, end, groups, _SUMMARY_FIELDS)
 
 
 def list_incidents(

@@ -15,6 +15,7 @@ from datetime import timedelta
 
 from railora import network, records, scheduling, timetable
 from railora.errors import ConflictError, Transitions, ValidationError, require_transition
+from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_clock,
@@ -69,11 +70,9 @@ _from_row = records.row_factory(Possession)
 
 
 def get_possession(store: Store, possession_id: int) -> Possession:
-    row = store.fetchone(_POSSESSION_SELECT + "WHERE p.id = ?", (possession_id,))
-    row = records.require_found(
-        row, f"possession {possession_id} does not exist", "possession_not_found"
+    return get_one(
+        store, _POSSESSION_SELECT + "WHERE p.id = ?", possession_id, _from_row, "possession"
     )
-    return _from_row(row)
 
 
 def _validated_window(start_min: int, end_min: int) -> tuple[int, int]:

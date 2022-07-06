@@ -16,6 +16,7 @@ from datetime import date
 
 from railora import records, stock, timetable, values
 from railora.errors import StateError, require_transition
+from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
 SEVERITIES = ("minor", "major", "critical")
@@ -47,9 +48,7 @@ _DEFECT_SELECT = (
 
 
 def get_defect(store: Store, defect_id: int) -> UnitDefect:
-    row = store.fetchone(_DEFECT_SELECT + "WHERE d.id = ?", (defect_id,))
-    row = records.require_found(row, f"defect {defect_id} does not exist", "defect_not_found")
-    return _defect_from_row(row)
+    return get_one(store, _DEFECT_SELECT + "WHERE d.id = ?", defect_id, _defect_from_row, "defect")
 
 
 def report_defect(

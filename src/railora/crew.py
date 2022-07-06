@@ -17,6 +17,7 @@ from datetime import date
 
 from railora import network, records, stock, timetable
 from railora.errors import ConflictError, NotFoundError, StateError
+from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
     parse_date_range,
@@ -161,11 +162,13 @@ def qualify(store: Store, actor: str | None, code: str, station_code: str) -> Cr
 
 
 def get_unavailability(store: Store, unavailability_id: int) -> Unavailability:
-    row = store.fetchone(_UNAVAILABILITY_SELECT + "WHERE u.id = ?", (unavailability_id,))
-    row = records.require_found(
-        row, f"unavailability {unavailability_id} does not exist", "unavailability_not_found"
+    return get_one(
+        store,
+        _UNAVAILABILITY_SELECT + "WHERE u.id = ?",
+        unavailability_id,
+        _unavailability_from_row,
+        "unavailability",
     )
-    return _unavailability_from_row(row)
 
 
 def list_unavailability(

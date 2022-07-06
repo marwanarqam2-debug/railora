@@ -16,6 +16,7 @@ from typing import ClassVar
 
 from railora import records
 from railora.errors import ConflictError, NotFoundError, ValidationError
+from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import parse_date, require_code, require_int_range, require_text
 
@@ -106,9 +107,9 @@ def add_station(
 
 def get_station(store: Store, code: str) -> Station:
     wanted = require_code(code, field="station code")
-    row = store.fetchone("SELECT * FROM stations WHERE code = ?", (wanted,))
-    row = records.require_found(row, f"station {wanted} does not exist", "station_not_found")
-    return _station_from_row(row)
+    return get_one(
+        store, "SELECT * FROM stations WHERE code = ?", wanted, _station_from_row, "station"
+    )
 
 
 def list_stations(store: Store, *, zone: int | None = None) -> list[Station]:
@@ -161,9 +162,9 @@ def add_section(
 
 
 def get_section(store: Store, section_id: int) -> Section:
-    row = store.fetchone("SELECT * FROM sections WHERE id = ?", (section_id,))
-    row = records.require_found(row, f"section {section_id} does not exist", "section_not_found")
-    return _section_from_row(row)
+    return get_one(
+        store, "SELECT * FROM sections WHERE id = ?", section_id, _section_from_row, "section"
+    )
 
 
 def list_sections(store: Store, *, station: str | None = None) -> list[Section]:
