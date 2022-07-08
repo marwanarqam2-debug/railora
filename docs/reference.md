@@ -135,7 +135,16 @@ running time implied by section speed limits.
 - `pass list [--status STATUS] [--valid-on DATE]`
 - `pass validate REFERENCE ORIGIN DESTINATION --on DATE` — exit 1 with
   reasons when the pass does not cover the journey.
-- `pass refund REFERENCE` — pro-rata by unused days, 10% fee once started.
+- `pass refund REFERENCE` — pro-rata by unused travel days, 10% fee
+  once started; frozen days in the future do not count as unused.
+- `pass freeze REFERENCE --from DATE --days N --reason TEXT` — frozen
+  days do not cover travel and the end date shifts by the frozen
+  length; freezes may not overlap or exceed the travel days bought.
+- `pass freezes REFERENCE`
+- `pass extend REFERENCE --days 7|30|90` — priced at the same season
+  multiple as a new pass for that period; expired passes cannot extend.
+- `pass report --from DATE --to DATE` — passes starting in the range
+  by class, with extension money, refunds and frozen days apart.
 
 ## freight
 
