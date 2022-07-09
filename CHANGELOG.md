@@ -6,6 +6,20 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.25.0] - 2023-12-23
+
+### Added
+- Season pass freeze/extend/report (migration 16): frozen days block
+  travel and shift the end date, extensions price at the published
+  season multiple, refunds count travel days only, and `pass report`
+  separates extension money, refunds and frozen days by class.
+
+### Changed
+- CLI dispatch table split into `cli_commands.py`; domain getters
+  share one `records.get_one` lookup instead of repeating the
+  fetch/require/map trio in every module.
+
+
 ## [0.24.0] - 2023-12-23
 
 ### Added
