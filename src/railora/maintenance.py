@@ -16,6 +16,7 @@ from datetime import date
 
 from railora import records, stock
 from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_money,
@@ -94,13 +95,14 @@ _maintenance_from_row = records.row_factory(MaintenanceRecord)
 
 
 def get_maintenance(store: Store, record_id: int) -> MaintenanceRecord:
-    row = store.fetchone(_MAINTENANCE_SELECT + "WHERE m.id = ?", (record_id,))
-    row = records.require_found(
-        row,
-        f"maintenance record {record_id} does not exist",
+    return get_one(
+        store,
+        _MAINTENANCE_SELECT + "WHERE m.id = ?",
+        record_id,
+        _maintenance_from_row,
+        "maintenance record",
         "maintenance_not_found",
     )
-    return _maintenance_from_row(row)
 
 
 def schedule_maintenance(
