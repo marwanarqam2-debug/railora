@@ -6,6 +6,16 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.26.0] - 2023-12-23
+
+### Added
+- Freight delivery proof and demurrage (migration 17): delivery
+  requires who received the goods and on what evidence, on a stated
+  date; storage past two free days after the service date is charged
+  per started day per tonne, frozen on the consignment and stated
+  apart in the freight report.
+
+
 ## [0.25.0] - 2023-12-23
 
 ### Added
