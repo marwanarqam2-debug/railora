@@ -323,6 +323,15 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             s, a.actor, a.reference, a.other_reference, note=a.note or ""
         ).to_dict(),
         "report": lambda a, s: freight.freight_report(s, a.from_date, a.to_date),
+        "deliver": lambda a, s: freight.deliver_consignment(
+            s,
+            a.actor,
+            a.reference,
+            received_by=a.received_by,
+            proof=a.proof,
+            on_date=a.on_date,
+            note=a.note or "",
+        ).to_dict(),
         **{
             name: (
                 lambda target: (
@@ -334,7 +343,6 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             for name, status in (
                 ("load", "loaded"),
                 ("depart", "in_transit"),
-                ("deliver", "delivered"),
                 ("cancel", "cancelled"),
             )
         },

@@ -320,10 +320,16 @@ def build_parser() -> argparse.ArgumentParser:
     gbook.add_argument("--commodity", required=True)
     gbook.add_argument("--weight-kg", type=int, required=True)
     gbook.add_argument("--rate-per-kg", required=True, help="rate per kg, e.g. 0.12")
-    for name in ("load", "depart", "deliver", "cancel"):
+    for name in ("load", "depart", "cancel"):
         sub = freight_cmd.add_parser(name, help=f"{name} a consignment")
         _args(sub, "reference")
         _note(sub)
+    gdeliver = freight_cmd.add_parser("deliver", help="deliver against proof of receipt")
+    _args(gdeliver, "reference")
+    gdeliver.add_argument("--received-by", required=True, help="who signed for the goods")
+    gdeliver.add_argument("--proof", required=True, help="evidence, e.g. POD-1234")
+    _on(gdeliver)
+    _note(gdeliver)
     for name in ("show", "events"):
         sub = freight_cmd.add_parser(name, help=f"{name} a consignment")
         _args(sub, "reference")
