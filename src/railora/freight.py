@@ -8,14 +8,21 @@ amended while still booked, repricing and rechecking capacity. Every
 booking, amendment and transition appends an event row in the same
 transaction, so the history a customer is shown is the history that
 actually happened, not a reconstruction from the current status.
+
+Delivery needs proof: who received the goods and on what evidence, on a
+stated date. Storage beyond two free days after the service date is
+charged as demurrage per started day per tonne (rounded up), computed
+at delivery and frozen on the consignment.
 """
 
 from __future__ import annotations
 
+import datetime
 import json
+import sqlite3
 from dataclasses import dataclass
 
-from railora import records, stock, timetable
+from railora import records, stock, timetable, values
 from railora.errors import (
     ConflictError,
     StateError,
@@ -24,13 +31,6 @@ from railora.errors import (
 )
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
-from railora.values import (
-    format_money,
-    parse_date_range,
-    require_choice,
-    require_int_range,
-    require_text,
-)
 
 CONSIGNMENT_STATUSES = ("booked", "loaded", "in_transit", "delivered", "cancelled")
 _TRANSITIONS: Transitions = {
@@ -41,6 +41,8 @@ _TRANSITIONS: Transitions = {
     "cancelled": (),
 }
 _ACTIVE = ("booked", "loaded", "in_transit")
+DEMURRAGE_FREE_DAYS = 2
+DEMURRAGE_CENTS_PER_TONNE_DAY = 150
 
 
 @dataclass(frozen=True)
@@ -56,13 +58,25 @@ class Consignment(records.Record):
     rate_cents_per_kg: int
     price_cents: int
     status: str
+    delivered_on: str | None = None
+    delivered_to: str | None = None
+    delivery_proof: str | None = None
+    demurrage_cents: int = 0
 
-    presentation_drop = ("id", "rate_cents_per_kg")
+    @property
+    def total_cents(self) -> int:
+        """Freight price plus any demurrage charged at delivery."""
+        return self.price_cents + self.demurrage_cents
+
+    presentation_drop = ("id", "rate_cents_per_kg", "demurrage_cents")
 
     def presentation_extra(self) -> dict[str, object]:
         return {
-            "rate_per_kg": format_money(self.rate_cents_per_kg),
-            "price": format_money(self.price_cents),
+            "rate_per_kg": values.format_money(self.rate_cents_per_kg),
+            "price": values.format_money(self.price_cents),
+            "demurrage": values.format_money(self.demurrage_cents),
+            "demurrage_cents": self.demurrage_cents,
+            "total_cents": self.total_cents,
         }
 
 
@@ -181,9 +195,9 @@ def book_consignment(
     weight_kg: int,
     rate_cents_per_kg: int,
 ) -> Consignment:
-    goods = require_text(commodity, field="commodity")
-    weight = require_int_range(weight_kg, field="weight_kg", minimum=1, maximum=200000)
-    rate = require_int_range(
+    goods = values.require_text(commodity, field="commodity")
+    weight = values.require_int_range(weight_kg, field="weight_kg", minimum=1, maximum=200000)
+    rate = values.require_int_range(
         rate_cents_per_kg, field="rate_cents_per_kg", minimum=0, maximum=100000
     )
     with store.mutation(actor) as who:
@@ -211,7 +225,7 @@ def book_consignment(
             booked_by=who,
         )
         _record_event(store, consignment_id, "booked", who)
-        store.audit(who, "freight.book", "consignment", reference, format_money(price))
+        store.audit(who, "freight.book", "consignment", reference, values.format_money(price))
     return get_consignment(store, reference)
 
 
@@ -229,7 +243,12 @@ _SERVICE_STATES: dict[str, tuple[str, ...]] = {
 def transition_consignment(
     store: Store, actor: str | None, reference: str, target: str, *, note: str = ""
 ) -> Consignment:
-    wanted = require_choice(target, CONSIGNMENT_STATUSES, field="status")
+    wanted = values.require_choice(target, CONSIGNMENT_STATUSES, field="status")
+    if wanted == "delivered":
+        raise StateError(
+            "delivery needs proof of receipt; use the deliver command",
+            code="delivery_proof_required",
+        )
     with store.mutation(actor) as who:
         consignment = get_consignment(store, reference)
         require_transition(
@@ -254,11 +273,72 @@ def transition_consignment(
     return get_consignment(store, reference)
 
 
+def demurrage_cents(weight_kg: int, service_date: str, delivered_on: datetime.date) -> int:
+    """Storage charge past the free days, per started day per tonne."""
+    held_days = (delivered_on - datetime.date.fromisoformat(service_date)).days
+    chargeable = max(0, held_days - DEMURRAGE_FREE_DAYS)
+    tonnes = (weight_kg + 999) // 1000
+    return chargeable * tonnes * DEMURRAGE_CENTS_PER_TONNE_DAY
+
+
+def deliver_consignment(
+    store: Store,
+    actor: str | None,
+    reference: str,
+    *,
+    received_by: str,
+    proof: str,
+    on_date: str | None = None,
+    note: str = "",
+) -> Consignment:
+    """Deliver an in-transit consignment against proof of receipt.
+
+    The delivery date may not precede the service date. Demurrage for
+    storage past the free days is computed here and frozen on the row;
+    the event history carries the receiver and proof so the customer
+    can be shown exactly who signed for the goods.
+    """
+    receiver = values.require_text(received_by, field="received_by", max_length=120)
+    evidence = values.require_text(proof, field="proof", max_length=200)
+    day = values.parse_date(on_date, field="date") if on_date else datetime.date.today()
+    with store.mutation(actor) as who:
+        consignment = get_consignment(store, reference)
+        require_transition(
+            f"consignment {consignment.reference}",
+            consignment.status,
+            "delivered",
+            _TRANSITIONS,
+        )
+        service = timetable.service_of(store, consignment)
+        if service.status not in _SERVICE_STATES["delivered"]:
+            raise StateError(
+                f"cannot deliver freight while service {service.code} is {service.status}",
+                code="service_not_ready",
+            )
+        if day.isoformat() < service.service_date:
+            raise ConflictError(
+                f"delivery date {day} is before service date {service.service_date}",
+                code="delivery_before_service",
+            )
+        charge = demurrage_cents(consignment.weight_kg, service.service_date, day)
+        store.execute(
+            "UPDATE consignments SET status = 'delivered', delivered_on = ?, "
+            "delivered_to = ?, delivery_proof = ?, demurrage_cents = ? WHERE id = ?",
+            (day.isoformat(), receiver, evidence, charge, consignment.id),
+        )
+        detail = f"received by {receiver}; proof {evidence}"
+        if charge:
+            detail += f"; demurrage {values.format_money(charge)}"
+        _record_event(store, consignment.id, "delivered", who, f"{detail} {note.strip()}".strip())
+        store.audit(who, "freight.delivered", "consignment", consignment.reference, detail)
+    return get_consignment(store, reference)
+
+
 def amend_weight(
     store: Store, actor: str | None, reference: str, weight_kg: int, *, note: str = ""
 ) -> Consignment:
     """Change the booked weight before loading, repricing at the same rate."""
-    weight = require_int_range(weight_kg, field="weight_kg", minimum=1, maximum=200000)
+    weight = values.require_int_range(weight_kg, field="weight_kg", minimum=1, maximum=200000)
     with store.mutation(actor) as who:
         consignment = _require_booked(store, reference, "amended", "consignment_not_amendable")
         service = timetable.service_of(store, consignment)
@@ -308,7 +388,9 @@ def split_consignment(
     each part reprices at the same rate and the two prices sum to the
     original exactly. Both histories record the split.
     """
-    split_weight = require_int_range(split_weight_kg, field="weight_kg", minimum=1, maximum=200000)
+    split_weight = values.require_int_range(
+        split_weight_kg, field="weight_kg", minimum=1, maximum=200000
+    )
     with store.mutation(actor) as who:
         consignment = _require_booked(store, reference, "split")
         if split_weight >= consignment.weight_kg:
@@ -411,6 +493,17 @@ def consignment_events(store: Store, reference: str) -> list[ConsignmentEvent]:
     )
 
 
+_FREIGHT_REPORT_FIELDS = ("consignments", "weight_kg", "revenue_cents", "demurrage_cents")
+
+
+def _report_group(row: sqlite3.Row) -> dict[str, object]:
+    group = records.dict_factory(
+        "commodity", "status", *_FREIGHT_REPORT_FIELDS, int_fields=_FREIGHT_REPORT_FIELDS
+    )(row)
+    group["revenue"] = values.format_money(records.as_int(group["revenue_cents"]))
+    return group
+
+
 def freight_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Consignments, weight and revenue by commodity and status over a range.
 
@@ -418,36 +511,34 @@ def freight_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
     status so cancelled tonnage is visible rather than silently dropped.
     Attribution is the service date, matching the revenue-range report.
     """
-    start, end = parse_date_range(from_date, to_date, max_days=366)
+    start, end = values.parse_date_range(from_date, to_date, max_days=366)
     groups = store.query(
         "SELECT c.commodity AS commodity, c.status AS status, COUNT(*) AS consignments, "
         "COALESCE(SUM(c.weight_kg), 0) AS weight_kg, "
         "COALESCE(SUM(CASE WHEN c.status = 'cancelled' THEN 0 ELSE c.price_cents END), 0) "
-        "AS revenue_cents "
+        "AS revenue_cents, "
+        "COALESCE(SUM(c.demurrage_cents), 0) AS demurrage_cents "
         "FROM consignments c JOIN services s ON s.id = c.service_id "
         "WHERE s.service_date BETWEEN ? AND ? "
         "GROUP BY c.commodity, c.status ORDER BY c.commodity, c.status",
         (start.isoformat(), end.isoformat()),
-        lambda row: {
-            "commodity": row["commodity"],
-            "status": row["status"],
-            "consignments": int(row["consignments"]),
-            "weight_kg": int(row["weight_kg"]),
-            "revenue": format_money(int(row["revenue_cents"])),
-            "revenue_cents": int(row["revenue_cents"]),
-        },
+        _report_group,
     )
     report = records.grouped_range_report(
-        start, end, groups, ("consignments", "weight_kg", "revenue_cents")
+        start,
+        end,
+        groups,
+        ("consignments", "weight_kg", "revenue_cents", "demurrage_cents"),
     )
-    report["revenue"] = format_money(records.as_int(report["revenue_cents"]))
+    report["revenue"] = values.format_money(records.as_int(report["revenue_cents"]))
+    report["demurrage"] = values.format_money(records.as_int(report["demurrage_cents"]))
     return report
 
 
 def list_consignments(
     store: Store, service: timetable.Service, *, status: str | None = None
 ) -> list[Consignment]:
-    wanted = require_choice(status, CONSIGNMENT_STATUSES, field="status") if status else None
+    wanted = values.require_choice(status, CONSIGNMENT_STATUSES, field="status") if status else None
     return store.query(
         _CONSIGNMENT_SELECT
         + "WHERE c.service_id = ? AND (? IS NULL OR c.status = ?) ORDER BY c.id",

@@ -491,4 +491,14 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             " INTEGER NOT NULL DEFAULT 0 CHECK (extended_days >= 0)",
         ),
     ),
+    (
+        17,
+        (
+            "ALTER TABLE consignments ADD COLUMN delivered_on TEXT",
+            "ALTER TABLE consignments ADD COLUMN delivered_to TEXT",
+            "ALTER TABLE consignments ADD COLUMN delivery_proof TEXT",
+            "ALTER TABLE consignments ADD COLUMN demurrage_cents"
+            " INTEGER NOT NULL DEFAULT 0 CHECK (demurrage_cents >= 0)",
+        ),
+    ),
 )
