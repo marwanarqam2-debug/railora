@@ -102,6 +102,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     route = commands.add_parser("route", help="shortest route between two stations")
     _args(route, "origin", "destination")
+    journey = commands.add_parser("journey", help="plan direct and one-change journeys")
+    _args(journey, "origin", "destination")
+    journey.add_argument("date")
+    journey.add_argument("--after", default=None, help="earliest departure HH:MM")
+    journey.add_argument("--max-changes", type=int, default=1, help="0 or 1")
+    journey.add_argument("--min-connection", type=int, default=10, help="minutes")
+    journey.add_argument("--limit", type=int, default=10)
 
     service = _group(commands, "service", "timetabled services")
     screate = service.add_parser("create", help="create a draft service")
