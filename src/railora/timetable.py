@@ -75,6 +75,10 @@ class Service:
     status: str
     stops: tuple[Stop, ...] = ()
 
+    def identity_fields(self) -> dict[str, object]:
+        """The service/date pair every report row about a service carries."""
+        return {"service": self.code, "date": self.service_date}
+
     @property
     def ref(self) -> str:
         """Audit-trail identity of one dated service, e.g. ``IC1@2026-12-24``."""

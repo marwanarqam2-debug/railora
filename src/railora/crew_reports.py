@@ -41,8 +41,7 @@ def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> d
         weekly[week] = weekly.get(week, 0) + minutes
         entries.append(
             {
-                "service": service.code,
-                "date": service.service_date,
+                **service.identity_fields(),
                 "starts": format_clock(service.stops[0].start_min),
                 "ends": format_clock(service.stops[-1].end_min),
                 "minutes": minutes,
@@ -89,8 +88,7 @@ def readiness(store: Store, service: timetable.Service) -> dict[str, object]:
         if item["severity"] in defects.BLOCKING_SEVERITIES
     )
     return {
-        "service": service.code,
-        "date": service.service_date,
+        **service.identity_fields(),
         "ready": not missing,
         "missing": missing,
         "units": [unit.code for unit in units],
