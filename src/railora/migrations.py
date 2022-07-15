@@ -3,10 +3,14 @@
 Each migration is applied atomically, statement by statement, exactly once,
 in version order. Never edit a shipped migration; append the next one.
 Splitting this declaration out of the store keeps the store focused on
-connection, transaction and audit behaviour.
+connection, transaction and audit behaviour. Migrations from version
+10 live in :mod:`railora.migrations_late` so neither file grows into
+a god file; the combined tuple is still applied in version order.
 """
 
 from __future__ import annotations
+
+from railora.migrations_late import LATE_MIGRATIONS
 
 # Each migration is applied atomically, statement by statement, exactly once.
 # Never edit a shipped migration; append the next one.
@@ -345,160 +349,6 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX incident_actions_idx ON incident_actions(incident_id, status, due_date)",
         ),
     ),
-    (
-        10,
-        (
-            """
-            CREATE TABLE maintenance_records (
-                id INTEGER PRIMARY KEY,
-                unit_id INTEGER NOT NULL
-                    REFERENCES stock_units(id) ON DELETE CASCADE,
-                kind TEXT NOT NULL CHECK (kind IN ('scheduled', 'unscheduled')),
-                description TEXT NOT NULL,
-                due_date TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'scheduled'
-                    CHECK (status IN ('scheduled', 'in_progress',
-                                      'completed', 'cancelled')),
-                created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                started_on TEXT,
-                completed_on TEXT,
-                closed_by TEXT,
-                closed_at TEXT
-            )
-            """,
-            "CREATE INDEX maintenance_records_idx "
-            "ON maintenance_records(unit_id, status, due_date)",
-        ),
-    ),
-    (
-        11,
-        (
-            """
-            CREATE TABLE crew_unavailability (
-                id INTEGER PRIMARY KEY,
-                crew_id INTEGER NOT NULL
-                    REFERENCES crew_members(id) ON DELETE CASCADE,
-                kind TEXT NOT NULL
-                    CHECK (kind IN ('leave', 'sick', 'training', 'other')),
-                from_date TEXT NOT NULL,
-                to_date TEXT NOT NULL,
-                reason TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'active'
-                    CHECK (status IN ('active', 'cancelled')),
-                created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                cancelled_by TEXT,
-                cancelled_at TEXT,
-                CHECK (to_date >= from_date)
-            )
-            """,
-            "CREATE INDEX crew_unavailability_idx "
-            "ON crew_unavailability(crew_id, status, from_date, to_date)",
-        ),
-    ),
-    (
-        12,
-        (
-            "ALTER TABLE tickets ADD COLUMN class_change_cents INTEGER NOT NULL DEFAULT 0",
-            "ALTER TABLE tickets ADD COLUMN class_changed_by TEXT",
-            "ALTER TABLE tickets ADD COLUMN class_changed_at TEXT",
-        ),
-    ),
-    (
-        13,
-        (
-            """
-            CREATE TABLE unit_defects (
-                id INTEGER PRIMARY KEY,
-                unit_id INTEGER NOT NULL
-                    REFERENCES stock_units(id) ON DELETE CASCADE,
-                severity TEXT NOT NULL
-                    CHECK (severity IN ('minor', 'major', 'critical')),
-                description TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open'
-                    CHECK (status IN ('open', 'resolved')),
-                reported_by TEXT NOT NULL,
-                reported_at TEXT NOT NULL,
-                resolved_by TEXT,
-                resolved_at TEXT,
-                resolution TEXT
-            )
-            """,
-            "CREATE INDEX unit_defects_idx ON unit_defects(unit_id, status, severity)",
-        ),
-    ),
-    (
-        14,
-        (
-            "ALTER TABLE maintenance_records ADD COLUMN estimated_cents"
-            " INTEGER NOT NULL DEFAULT 0 CHECK (estimated_cents >= 0)",
-            "ALTER TABLE maintenance_records ADD COLUMN actual_cents"
-            " INTEGER CHECK (actual_cents IS NULL OR actual_cents >= 0)",
-            "ALTER TABLE maintenance_records ADD COLUMN parts_cents"
-            " INTEGER NOT NULL DEFAULT 0 CHECK (parts_cents >= 0)",
-        ),
-    ),
-    (
-        15,
-        (
-            """
-            CREATE TABLE compensation_claims (
-                id INTEGER PRIMARY KEY,
-                incident_id INTEGER NOT NULL
-                    REFERENCES incidents(id) ON DELETE CASCADE,
-                ticket_id INTEGER NOT NULL REFERENCES tickets(id),
-                delay_min INTEGER NOT NULL CHECK (delay_min >= 30),
-                percent INTEGER NOT NULL CHECK (percent IN (25, 50, 100)),
-                amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
-                status TEXT NOT NULL DEFAULT 'filed'
-                    CHECK (status IN ('filed', 'approved', 'rejected', 'paid')),
-                filed_by TEXT NOT NULL,
-                filed_at TEXT NOT NULL,
-                decided_by TEXT,
-                decided_at TEXT,
-                decision_note TEXT NOT NULL DEFAULT '',
-                paid_by TEXT,
-                paid_at TEXT
-            )
-            """,
-            "CREATE INDEX compensation_claims_idx ON compensation_claims(incident_id, status)",
-            "CREATE UNIQUE INDEX compensation_live_ticket_idx "
-            "ON compensation_claims(ticket_id) WHERE status <> 'rejected'",
-        ),
-    ),
-    (
-        16,
-        (
-            """
-            CREATE TABLE pass_freezes (
-                id INTEGER PRIMARY KEY,
-                pass_id INTEGER NOT NULL
-                    REFERENCES season_passes(id) ON DELETE CASCADE,
-                from_date TEXT NOT NULL,
-                to_date TEXT NOT NULL,
-                days INTEGER NOT NULL CHECK (days BETWEEN 1 AND 90),
-                reason TEXT NOT NULL,
-                created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                CHECK (to_date >= from_date)
-            )
-            """,
-            "CREATE INDEX pass_freezes_idx ON pass_freezes(pass_id, from_date, to_date)",
-            "ALTER TABLE season_passes ADD COLUMN extension_cents"
-            " INTEGER NOT NULL DEFAULT 0 CHECK (extension_cents >= 0)",
-            "ALTER TABLE season_passes ADD COLUMN extended_days"
-            " INTEGER NOT NULL DEFAULT 0 CHECK (extended_days >= 0)",
-        ),
-    ),
-    (
-        17,
-        (
-            "ALTER TABLE consignments ADD COLUMN delivered_on TEXT",
-            "ALTER TABLE consignments ADD COLUMN delivered_to TEXT",
-            "ALTER TABLE consignments ADD COLUMN delivery_proof TEXT",
-            "ALTER TABLE consignments ADD COLUMN demurrage_cents"
-            " INTEGER NOT NULL DEFAULT 0 CHECK (demurrage_cents >= 0)",
-        ),
-    ),
 )
+
+MIGRATIONS = MIGRATIONS + LATE_MIGRATIONS
