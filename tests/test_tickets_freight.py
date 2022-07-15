@@ -70,11 +70,20 @@ class TicketFreightTests(TicketingTestCase):
             self.book_freight(weight_kg=5000, commodity="steel", rate=10)
         with self.assertRaises(StateError):
             freight.transition_consignment(self.store, "sam", consignment.reference, "delivered")
-        for target in ("loaded", "in_transit", "delivered"):
+        for target in ("loaded", "in_transit"):
             consignment = freight.transition_consignment(
                 self.store, "sam", consignment.reference, target
             )
+        consignment = freight.deliver_consignment(
+            self.store,
+            "sam",
+            consignment.reference,
+            received_by="Ada Lovelace",
+            proof="POD-1",
+            on_date=DAY,
+        )
         self.assertEqual(consignment.status, "delivered")
+        self.assertEqual(consignment.demurrage_cents, 0)
 
     def test_freight_on_passenger_service_refused(self) -> None:
         with self.assertRaises(ConflictError):
