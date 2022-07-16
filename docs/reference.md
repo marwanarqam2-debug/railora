@@ -202,6 +202,14 @@ running time implied by section speed limits.
 - `incident claim-report --from DATE --to DATE` — filed exposure,
   approved commitment and paid cash stated separately.
 
+## journey
+
+- `journey ORIGIN DESTINATION DATE [--after HH:MM] [--max-changes 0|1]
+  [--min-connection N] [--limit N]` — direct and one-change itineraries
+  on published passenger services, earliest arrival first; a change is
+  only offered when the connection respects the minimum connection
+  time. Exit 1 when the list is truncated by the limit.
+
 ## report
 
 - `report daily DATE`

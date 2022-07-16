@@ -13,11 +13,12 @@ import sys
 from collections.abc import Sequence
 from typing import TextIO
 
-from railora import interchange, network, observability
+from railora import interchange, journeys, network, observability
 from railora.cli_commands import COMMANDS, Handler
 from railora.cli_parser import build_parser
 from railora.errors import RailoraError
 from railora.store import Store
+from railora.values import parse_clock
 
 
 def _dispatch(args: argparse.Namespace) -> Handler:
@@ -29,6 +30,17 @@ def _dispatch(args: argparse.Namespace) -> Handler:
             "schema_version": s.schema_version,
             "status": "ready",
         }
+    if args.command == "journey":
+        return lambda a, s: journeys.plan_journey(
+            s,
+            a.origin,
+            a.destination,
+            a.date,
+            earliest_min=parse_clock(a.after, field="after") if a.after else 0,
+            max_changes=a.max_changes,
+            min_connection_min=a.min_connection,
+            limit=a.limit,
+        )
     if args.command == "route":
         return lambda a, s: network.find_route(s, a.origin, a.destination).to_dict()
     if args.command == "export":

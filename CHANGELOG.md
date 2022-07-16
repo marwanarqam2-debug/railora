@@ -6,6 +6,20 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.27.0] - 2023-12-23
+
+### Added
+- Journey planner: direct and one-change itineraries on published
+  passenger services, earliest arrival first, with a minimum
+  connection time a change must respect; `journey` command.
+- Departure board rebuilt on the planner's published-services listing
+  so board and planner cannot disagree.
+
+### Changed
+- Migrations split at version 10 into `migrations_late.py`; combined
+  tuple applied in version order, shipped migrations untouched.
+
+
 ## [0.26.0] - 2023-12-23
 
 ### Added
