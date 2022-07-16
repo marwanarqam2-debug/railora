@@ -30,8 +30,9 @@ def daily_summary(store: Store, service_date: str) -> dict[str, object]:
             "SELECT "
             "(SELECT COUNT(*) FROM tickets t JOIN services s ON s.id = t.service_id "
             " WHERE s.service_date = ? AND t.status IN ('sold', 'used', 'refunded')) AS tickets, "
-            "(SELECT COALESCE(SUM(t.price_cents + t.class_change_cents "
+            "(SELECT COALESCE(SUM(p.paid_cents "
             "- COALESCE(t.refund_cents, 0)), 0) FROM tickets t "
+            "JOIN ticket_paid p ON p.id = t.id "
             " JOIN services s ON s.id = t.service_id "
             " WHERE s.service_date = ? "
             "AND t.status IN ('sold', 'used', 'refunded')) AS ticket_net, "
@@ -109,9 +110,10 @@ def revenue_by_fare(store: Store, *, service_date: str | None = None) -> list[di
     day = parse_date(service_date, field="date").isoformat() if service_date else None
     return store.query(
         "SELECT f.code AS fare, COUNT(*) AS tickets, "
-        "COALESCE(SUM(t.price_cents + t.class_change_cents), 0) AS gross, "
+        "COALESCE(SUM(p.paid_cents), 0) AS gross, "
         "COALESCE(SUM(t.refund_cents), 0) AS refunds "
-        "FROM tickets t JOIN fare_products f ON f.id = t.fare_id "
+        "FROM tickets t JOIN ticket_paid p ON p.id = t.id "
+        "JOIN fare_products f ON f.id = t.fare_id "
         "JOIN services s ON s.id = t.service_id "
         "WHERE (? IS NULL OR s.service_date = ?) "
         "GROUP BY f.code ORDER BY f.code",
@@ -258,9 +260,10 @@ def revenue_range(store: Store, from_date: str, to_date: str) -> dict[str, objec
     queries = {
         "tickets": (
             "SELECT s.service_date AS day, "
-            "COALESCE(SUM(t.price_cents + t.class_change_cents), 0) "
+            "COALESCE(SUM(p.paid_cents), 0) "
             "- COALESCE(SUM(t.refund_cents), 0) AS net "
-            "FROM tickets t JOIN services s ON s.id = t.service_id "
+            "FROM tickets t JOIN ticket_paid p ON p.id = t.id "
+            "JOIN services s ON s.id = t.service_id "
             "WHERE s.service_date BETWEEN ? AND ? GROUP BY s.service_date"
         ),
         "freight": (

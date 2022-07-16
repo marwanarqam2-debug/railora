@@ -24,6 +24,8 @@ from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_money,
+    minutes_between,
+    moment_or_now,
     percent_of,
     require_choice,
     require_code,
@@ -60,7 +62,7 @@ def leg_price_cents(
     return zones, fare.price_cents(zones, travel_class)
 
 
-def _stop_datetime(service: timetable.Service, station_code: str, *, arrival: bool) -> datetime:
+def stop_datetime(service: timetable.Service, station_code: str, *, arrival: bool) -> datetime:
     """Scheduled instant a service is at a station, as an aware datetime.
 
     One home for the minutes-since-midnight to instant conversion that
@@ -122,19 +124,23 @@ class Ticket(records.Record):
     refund_cents: int | None
     checked_in_by: str | None = None
     class_change_cents: int = 0
+    exchange_fee_cents: int = 0
+    exchanged_from: str | None = None
 
     @property
     def net_paid_cents(self) -> int:
         """What the passenger actually paid: price plus class adjustment."""
         return self.price_cents + self.class_change_cents
 
-    presentation_drop = ("id", "refund_cents", "class_change_cents")
+    presentation_drop = ("id", "refund_cents", "class_change_cents", "exchange_fee_cents")
 
     def presentation_extra(self) -> dict[str, object]:
         return {
             **records.money_pair(self.price_cents, self.refund_cents),
             "class_change": format_money(self.class_change_cents),
             "class_change_cents": self.class_change_cents,
+            "exchange_fee": format_money(self.exchange_fee_cents),
+            "exchange_fee_cents": self.exchange_fee_cents,
             "net_paid_cents": self.net_paid_cents,
         }
 
@@ -238,6 +244,35 @@ def get_ticket(store: Store, reference: str) -> Ticket:
     )
 
 
+def require_published_passenger(service: timetable.Service, action: str) -> None:
+    """Tickets and exchanges need a published passenger service."""
+    if service.kind != "passenger":
+        raise ConflictError(
+            f"service {service.code} is a {service.kind} service; no tickets",
+            code="not_passenger_service",
+        )
+    if service.status != "published":
+        raise StateError(
+            f"{action} need a published service; {service.code} is {service.status}",
+            code="service_not_published",
+        )
+
+
+def ensure_seat_available(store: Store, service: timetable.Service) -> None:
+    """Refuse when formation seats are already sold or used."""
+    seats = stock.formation_seats(store, service)
+    sold = store.scalar_int(
+        "SELECT COUNT(*) AS n FROM tickets WHERE service_id = ? AND status IN ('sold', 'used')",
+        (service.id,),
+        "n",
+    )
+    if sold >= seats:
+        raise ConflictError(
+            f"service {service.code} is full ({sold}/{seats} seats sold)",
+            code="service_full",
+        )
+
+
 def sell_ticket(
     store: Store,
     actor: str | None,
@@ -252,29 +287,10 @@ def sell_ticket(
     chosen = require_choice(travel_class, TRAVEL_CLASSES, field="class")
     with store.mutation(actor) as who:
         service = timetable.get_service(store, service_code, service_date)
-        if service.kind != "passenger":
-            raise ConflictError(
-                f"service {service.code} is a {service.kind} service; no tickets",
-                code="not_passenger_service",
-            )
-        if service.status != "published":
-            raise StateError(
-                f"tickets need a published service; {service.code} is {service.status}",
-                code="service_not_published",
-            )
+        require_published_passenger(service, "tickets")
         fare = get_fare(store, fare_code)
         start, end = timetable.require_served_leg(store, service, origin, destination)
-        seats = stock.formation_seats(store, service)
-        sold = store.scalar_int(
-            "SELECT COUNT(*) AS n FROM tickets WHERE service_id = ? AND status IN ('sold', 'used')",
-            (service.id,),
-            "n",
-        )
-        if sold >= seats:
-            raise ConflictError(
-                f"service {service.code} is full ({sold}/{seats} seats sold)",
-                code="service_full",
-            )
+        ensure_seat_available(store, service)
         _zones, price = leg_price_cents(fare, start, end, chosen)
         reference = records.new_reference(store, "tickets", "T")
         store.execute(
@@ -315,7 +331,7 @@ def refund_percent(minutes_before_departure: int) -> int:
     return 0
 
 
-def _require_sold_ticket(store: Store, reference: str, action: str) -> Ticket:
+def require_sold_ticket(store: Store, reference: str, action: str) -> Ticket:
     ticket = get_ticket(store, reference)
     if ticket.status != "sold":
         raise StateError(
@@ -332,15 +348,15 @@ def refund_ticket(
     *,
     now: datetime | None = None,
 ) -> Ticket:
-    moment = now if now is not None else datetime.now(timezone.utc)
+    refund_moment = moment_or_now(now)
     with store.mutation(actor) as who:
-        ticket = _require_sold_ticket(store, reference, "refundable")
+        ticket = require_sold_ticket(store, reference, "refundable")
         fare = get_fare(store, ticket.fare_code)
         if not fare.refundable:
             raise ConflictError(f"fare {fare.code} is non-refundable", code="fare_non_refundable")
         service = timetable.service_of(store, ticket)
-        departure_dt = _stop_datetime(service, ticket.origin_code, arrival=False)
-        minutes_before = int((departure_dt - moment).total_seconds() // 60)
+        departure_dt = stop_datetime(service, ticket.origin_code, arrival=False)
+        minutes_before = minutes_between(departure_dt, refund_moment)
         percent = refund_percent(minutes_before)
         refund = percent_of(ticket.price_cents, percent)
         require_second_person(refund, who, ticket.sold_by)
@@ -368,27 +384,27 @@ def check_in_ticket(
     Outside it the answer is a typed refusal, never a silent acceptance
     that would let yesterday's ticket travel today.
     """
-    moment = now if now is not None else datetime.now(timezone.utc)
+    check_in_moment = moment_or_now(now)
     with store.mutation(actor) as who:
-        ticket = _require_sold_ticket(store, reference, "checkable")
+        ticket = require_sold_ticket(store, reference, "checkable")
         service = timetable.service_of(store, ticket)
         if service.status not in ("published", "completed"):
             raise StateError(
                 f"cannot check in on a {service.status} service",
                 code="service_not_published",
             )
-        opens = _stop_datetime(service, ticket.origin_code, arrival=False) - timedelta(
+        opens = stop_datetime(service, ticket.origin_code, arrival=False) - timedelta(
             minutes=CHECK_IN_OPENS_MIN
         )
-        closes = _stop_datetime(service, ticket.destination_code, arrival=True) + timedelta(
+        closes = stop_datetime(service, ticket.destination_code, arrival=True) + timedelta(
             minutes=CHECK_IN_GRACE_MIN
         )
-        if moment < opens:
+        if check_in_moment < opens:
             raise ConflictError(
                 f"check-in for {ticket.reference} opens at {opens.isoformat()}",
                 code="checkin_not_open",
             )
-        if moment > closes:
+        if check_in_moment > closes:
             raise ConflictError(
                 f"check-in for {ticket.reference} closed at {closes.isoformat()}",
                 code="checkin_closed",
@@ -421,9 +437,9 @@ def change_ticket_class(
     actually paid, while ``price_cents`` stays the original sale price.
     """
     chosen = require_choice(new_class, TRAVEL_CLASSES, field="class")
-    moment = now if now is not None else datetime.now(timezone.utc)
+    change_moment = moment_or_now(now)
     with store.mutation(actor) as who:
-        ticket = _require_sold_ticket(store, reference, "changeable")
+        ticket = require_sold_ticket(store, reference, "changeable")
         if chosen == ticket.travel_class:
             raise ValidationError(
                 f"ticket {ticket.reference} is already {chosen} class",
@@ -435,8 +451,8 @@ def change_ticket_class(
                 f"class changes need a published service; {service.code} is {service.status}",
                 code="service_not_published",
             )
-        departure_dt = _stop_datetime(service, ticket.origin_code, arrival=False)
-        if moment >= departure_dt:
+        departure_dt = stop_datetime(service, ticket.origin_code, arrival=False)
+        if change_moment >= departure_dt:
             raise ConflictError(
                 f"ticket {ticket.reference} departs at {departure_dt.isoformat()}; "
                 "class changes close at departure",
@@ -456,7 +472,7 @@ def change_ticket_class(
                     f"fare {fare.code} is non-refundable; no downgrade refund",
                     code="fare_non_refundable",
                 )
-            minutes_before = int((departure_dt - moment).total_seconds() // 60)
+            minutes_before = minutes_between(departure_dt, change_moment)
             adjustment = -percent_of(-difference, refund_percent(minutes_before))
             require_second_person(-adjustment, who, ticket.sold_by)
         store.execute(
