@@ -165,4 +165,17 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             " INTEGER NOT NULL DEFAULT 0 CHECK (demurrage_cents >= 0)",
         ),
     ),
+    (
+        18,
+        (
+            "ALTER TABLE tickets ADD COLUMN exchange_fee_cents"
+            " INTEGER NOT NULL DEFAULT 0 CHECK (exchange_fee_cents >= 0)",
+            "ALTER TABLE tickets ADD COLUMN exchanged_from TEXT",
+            "ALTER TABLE tickets ADD COLUMN exchanged_by TEXT",
+            "ALTER TABLE tickets ADD COLUMN exchanged_at TEXT",
+            "CREATE VIEW ticket_paid AS SELECT id, "
+            "price_cents + class_change_cents + exchange_fee_cents AS paid_cents "
+            "FROM tickets",
+        ),
+    ),
 )

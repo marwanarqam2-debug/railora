@@ -10,7 +10,7 @@ smuggle ambiguity into a bare number.
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 
 from railora.errors import ValidationError
@@ -146,3 +146,13 @@ def percent_of(cents: int, percent: int) -> int:
     if numerator >= 0:
         return (numerator + 50) // 100
     return -((-numerator + 50) // 100)
+
+
+def moment_or_now(now: datetime | None) -> datetime:
+    """The injected instant for tests, or the real clock in production."""
+    return now if now is not None else datetime.now(timezone.utc)
+
+
+def minutes_between(later: datetime, earlier: datetime) -> int:
+    """Whole minutes from earlier to later, for departure ladders."""
+    return int((later - earlier).total_seconds() // 60)

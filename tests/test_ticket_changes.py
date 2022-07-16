@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
-from railora import reports, tickets
-from railora_fixtures import DAY, TicketingTestCase
-
-DEPARTURE = datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc)
+from railora import tickets
+from railora_fixtures import DAY, IC1_DEPARTURE, TicketingTestCase
 
 
 class TicketChangeTests(TicketingTestCase):
@@ -20,7 +18,7 @@ class TicketChangeTests(TicketingTestCase):
             actor,
             ticket.reference,
             new_class,
-            now=DEPARTURE - timedelta(hours=hours_before),
+            now=IC1_DEPARTURE - timedelta(hours=hours_before),
         )
 
     def sell_first(self, fare_code: str) -> tickets.Ticket:
@@ -35,10 +33,7 @@ class TicketChangeTests(TicketingTestCase):
         self.assertEqual(changed.travel_class, "first")
         self.assertEqual(changed.class_change_cents, 550)
         self.assertEqual(changed.to_dict()["net_paid_cents"], 1650)
-        revenue = reports.revenue_by_fare(self.store, service_date=DAY)
-        self.assertEqual(revenue[0]["net_cents"], 1650)
-        daily = reports.daily_summary(self.store, DAY)
-        self.assertEqual(daily["ticket_revenue_cents"], 1650)
+        self.assert_ticket_revenue(1650)
         with self.assert_error("same_travel_class"):
             self.change(ticket, "first", hours_before=72)
 
@@ -57,7 +52,7 @@ class TicketChangeTests(TicketingTestCase):
         with self.assert_error("class_change_closed"):
             self.change(ticket, "first", hours_before=0)
         tickets.refund_ticket(
-            self.store, "sam", ticket.reference, now=DEPARTURE - timedelta(hours=72)
+            self.store, "sam", ticket.reference, now=IC1_DEPARTURE - timedelta(hours=72)
         )
         with self.assert_error("ticket_not_changeable"):
             self.change(ticket, "first", hours_before=72)

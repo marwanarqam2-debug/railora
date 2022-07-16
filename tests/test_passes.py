@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import unittest
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 
 from railora import passes, tickets
-from railora_fixtures import DAY, TicketingTestCase
-
-DEPARTURE = datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc)
+from railora_fixtures import DAY, IC1_DEPARTURE, TicketingTestCase
 
 
 class CheckInPassTests(TicketingTestCase):
@@ -18,10 +16,10 @@ class CheckInPassTests(TicketingTestCase):
         ticket = self.sell()
         with self.assert_error("checkin_not_open"):
             tickets.check_in_ticket(
-                self.store, "sam", ticket.reference, now=DEPARTURE - timedelta(minutes=181)
+                self.store, "sam", ticket.reference, now=IC1_DEPARTURE - timedelta(minutes=181)
             )
         checked = tickets.check_in_ticket(
-            self.store, "pat", ticket.reference, now=DEPARTURE - timedelta(minutes=30)
+            self.store, "pat", ticket.reference, now=IC1_DEPARTURE - timedelta(minutes=30)
         )
         self.assertEqual(checked.status, "used")
         self.assertEqual(checked.checked_in_by, "pat")
@@ -29,17 +27,17 @@ class CheckInPassTests(TicketingTestCase):
         with self.assert_error("service_full"):
             self.sell(destination="BRK")
         with self.assert_error("ticket_not_checkable"):
-            tickets.check_in_ticket(self.store, "sam", ticket.reference, now=DEPARTURE)
+            tickets.check_in_ticket(self.store, "sam", ticket.reference, now=IC1_DEPARTURE)
 
     def test_check_in_closes_after_arrival_grace(self) -> None:
         ticket = self.sell(destination="BRK")
         # BRK arrival 09:15, grace to 09:45.
         with self.assert_error("checkin_closed"):
             tickets.check_in_ticket(
-                self.store, "sam", ticket.reference, now=DEPARTURE + timedelta(minutes=46)
+                self.store, "sam", ticket.reference, now=IC1_DEPARTURE + timedelta(minutes=46)
             )
         checked = tickets.check_in_ticket(
-            self.store, "sam", ticket.reference, now=DEPARTURE + timedelta(minutes=45)
+            self.store, "sam", ticket.reference, now=IC1_DEPARTURE + timedelta(minutes=45)
         )
         self.assertEqual(checked.status, "used")
 

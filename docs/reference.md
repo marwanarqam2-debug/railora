@@ -126,6 +126,11 @@ running time implied by section speed limits.
   downgrades refund the difference through the refund ladder (large
   refunds need a second person; non-refundable fares cannot downgrade).
   The net adjustment is reported as `class_change` and counted in revenue.
+- `ticket exchange REFERENCE SERVICE DATE` — move a sold ticket to
+  another published passenger service for the same leg, fare and
+  class, while seats remain. Free 48+ hours before departure on
+  refundable fares, otherwise a flat 5.00 fee accumulates on the
+  ticket; the original service is remembered. Closes at departure.
 
 ## pass
 

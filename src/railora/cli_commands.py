@@ -19,6 +19,7 @@ from railora import (
     crew,
     crew_reports,
     defects,
+    exchanges,
     freight,
     incidents,
     maintenance,
@@ -266,6 +267,9 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         "check-in": lambda a, s: tickets.check_in_ticket(s, a.actor, a.reference).to_dict(),
         "change-class": lambda a, s: tickets.change_ticket_class(
             s, a.actor, a.reference, a.travel_class
+        ).to_dict(),
+        "exchange": lambda a, s: exchanges.exchange_ticket(
+            s, a.actor, a.reference, a.service, a.date
         ).to_dict(),
     },
     "pass": {
