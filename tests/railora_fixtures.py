@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 from railora import (
@@ -22,10 +23,14 @@ from railora import (
     timetable,
 )
 from railora.errors import RailoraError
+from railora.reports import daily_summary, revenue_by_fare
 from railora.store import Store
 from railora.values import parse_clock
 
 DAY = "2026-12-24"
+# IC1 departs ALP at 09:00 UTC on DAY; refund/check-in/exchange ladders
+# are all measured against this instant.
+IC1_DEPARTURE = datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc)
 
 
 def build_network(store: Store) -> None:
@@ -212,6 +217,13 @@ class TicketingTestCase(ServiceTestCase):
         # ServiceTestCase.setUp and start from the bare database.
         RailoraTestCase.setUp(self)
         build_ticketing(self.store, seats=self.seats)
+
+    def assert_ticket_revenue(self, cents: int) -> None:
+        """Fare revenue and the daily summary must agree on ticket money."""
+        revenue = revenue_by_fare(self.store, service_date=DAY)
+        self.assertEqual(revenue[0]["net_cents"], cents)
+        daily = daily_summary(self.store, DAY)
+        self.assertEqual(daily["ticket_revenue_cents"], cents)
 
     def sell(self, origin: str = "ALP", destination: str = "CRD") -> tickets.Ticket:
         return tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", origin, destination)
