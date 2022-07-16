@@ -6,6 +6,16 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.28.0] - 2023-12-23
+
+### Added
+- Ticket exchange (migration 18): move a sold ticket to another
+  published passenger service for the same leg, fare and class while
+  seats remain; free 48+ hours before departure on refundable fares,
+  otherwise a flat fee accumulates on the ticket and in revenue via
+  the new `ticket_paid` view. Original service remembered.
+
+
 ## [0.27.0] - 2023-12-23
 
 ### Added
