@@ -178,4 +178,41 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "FROM tickets",
         ),
     ),
+    (
+        19,
+        (
+            """
+            CREATE TABLE station_facilities (
+                id INTEGER PRIMARY KEY,
+                station_code TEXT NOT NULL REFERENCES stations(code),
+                code TEXT NOT NULL,
+                kind TEXT NOT NULL CHECK (kind IN ('lift', 'ramp', 'waiting_room',
+                    'toilets', 'cafe', 'ticket_office', 'parking',
+                    'cycle_storage', 'help_point', 'left_luggage')),
+                name TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open'
+                    CHECK (status IN ('open', 'closed', 'maintenance')),
+                capacity INTEGER NOT NULL DEFAULT 0 CHECK (capacity >= 0),
+                step_free INTEGER NOT NULL DEFAULT 0 CHECK (step_free IN (0, 1)),
+                opens_min INTEGER CHECK (opens_min IS NULL
+                    OR opens_min BETWEEN 0 AND 1439),
+                closes_min INTEGER CHECK (closes_min IS NULL
+                    OR closes_min BETWEEN 1 AND 1440),
+                inspection_interval_days INTEGER NOT NULL DEFAULT 90
+                    CHECK (inspection_interval_days BETWEEN 1 AND 3650),
+                last_inspected_on TEXT,
+                next_inspection_due TEXT,
+                closure_reason TEXT,
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE (station_code, code),
+                CHECK ((opens_min IS NULL) = (closes_min IS NULL)),
+                CHECK (closes_min IS NULL OR closes_min > opens_min)
+            )
+            """,
+            "CREATE INDEX station_facilities_idx ON station_facilities(station_code, status, kind)",
+            "CREATE INDEX station_facilities_due_idx "
+            "ON station_facilities(next_inspection_due, status)",
+        ),
+    ),
 )
