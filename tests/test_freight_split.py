@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import freight
+from railora import freight, freight_reports
 from railora_fixtures import DAY, TicketingTestCase, build_freight_service
 
 
@@ -25,10 +25,13 @@ class FreightSplitTests(TicketingTestCase):
         self.assertEqual(kept.price_cents + split.price_cents, original.price_cents)
         self.assertEqual(split.commodity, "timber")
         self.assertEqual(
-            [event.status for event in freight.consignment_events(self.store, kept.reference)],
+            [
+                event.status
+                for event in freight_reports.consignment_events(self.store, kept.reference)
+            ],
             ["booked", "amended"],
         )
-        split_events = freight.consignment_events(self.store, split.reference)
+        split_events = freight_reports.consignment_events(self.store, split.reference)
         self.assertIn(f"split from {original.reference}", split_events[0].note)
         with self.assert_error("split_weight_too_large"):
             freight.split_consignment(self.store, "pat", kept.reference, 3500)
@@ -40,9 +43,9 @@ class FreightSplitTests(TicketingTestCase):
         self.assertEqual((merged.weight_kg, merged.price_cents), (6000, 72000))
         absorbed = freight.get_consignment(self.store, second.reference)
         self.assertEqual(absorbed.status, "cancelled")
-        events = freight.consignment_events(self.store, second.reference)
+        events = freight_reports.consignment_events(self.store, second.reference)
         self.assertIn(f"merged into {first.reference}", events[-1].note)
-        report = freight.freight_report(self.store, DAY, DAY)
+        report = freight_reports.freight_report(self.store, DAY, DAY)
         self.assertEqual(report["revenue_cents"], 72000)
 
     def test_merge_refuses_mismatches_self_and_loaded(self) -> None:

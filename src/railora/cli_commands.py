@@ -21,6 +21,7 @@ from railora import (
     defects,
     exchanges,
     freight,
+    freight_reports,
     incidents,
     maintenance,
     network,
@@ -311,12 +312,12 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             rate_cents_per_kg=parse_money_cents(a.rate_per_kg, field="rate-per-kg"),
         ).to_dict(),
         "list": _listed(
-            lambda a, s: freight.list_consignments(
+            lambda a, s: freight_reports.list_consignments(
                 s, timetable.get_service(s, a.service, a.date), status=a.status
             )
         ),
         "show": lambda a, s: freight.get_consignment(s, a.reference).to_dict(),
-        "events": lambda a, s: _dicts(freight.consignment_events(s, a.reference)),
+        "events": lambda a, s: _dicts(freight_reports.consignment_events(s, a.reference)),
         "amend": lambda a, s: freight.amend_weight(
             s, a.actor, a.reference, a.weight_kg, note=a.note or ""
         ).to_dict(),
@@ -326,7 +327,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         "merge": lambda a, s: freight.merge_consignments(
             s, a.actor, a.reference, a.other_reference, note=a.note or ""
         ).to_dict(),
-        "report": lambda a, s: freight.freight_report(s, a.from_date, a.to_date),
+        "report": lambda a, s: freight_reports.freight_report(s, a.from_date, a.to_date),
         "deliver": lambda a, s: freight.deliver_consignment(
             s,
             a.actor,

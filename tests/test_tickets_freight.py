@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from railora import freight, scheduling, tickets
+from railora import freight, freight_reports, scheduling, tickets
 from railora.errors import ConflictError, StateError
 from railora_fixtures import DAY, TicketingTestCase, build_freight_service
 
@@ -114,12 +114,12 @@ class TicketFreightTests(TicketingTestCase):
         )
         with self.assert_error("consignment_not_amendable"):
             freight.amend_weight(self.store, "pat", consignment.reference, 9000)
-        events = freight.consignment_events(self.store, consignment.reference)
+        events = freight_reports.consignment_events(self.store, consignment.reference)
         self.assertEqual([event.status for event in events], ["booked", "amended", "loaded"])
         self.assertEqual(events[1].actor, "pat")
         self.assertIn("6000kg->10000kg", events[1].note)
         self.assertEqual(events[2].note, "bay 2")
-        report = freight.freight_report(self.store, DAY, DAY)
+        report = freight_reports.freight_report(self.store, DAY, DAY)
         self.assertEqual(report["consignments"], 1)
         self.assertEqual(report["weight_kg"], 10000)
         self.assertEqual(report["revenue_cents"], 120000)
@@ -129,7 +129,7 @@ class TicketFreightTests(TicketingTestCase):
         kept = self.book_freight(weight_kg=1000)
         dropped = self.book_freight(weight_kg=2000, commodity="steel", rate=10)
         freight.transition_consignment(self.store, "sam", dropped.reference, "cancelled")
-        report = freight.freight_report(self.store, DAY, DAY)
+        report = freight_reports.freight_report(self.store, DAY, DAY)
         self.assertEqual(report["consignments"], 2)
         self.assertEqual(report["weight_kg"], 3000)
         self.assertEqual(report["revenue_cents"], kept.price_cents)
