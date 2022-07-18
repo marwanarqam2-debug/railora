@@ -25,6 +25,23 @@ headline counts and operational warning counts as of the date.
 - `station add CODE NAME --platforms N [--zone N] [--step-free] [--opened-on YYYY-MM-DD]`
 - `station list [--zone N]`
 - `station show CODE`
+- `station facility-add STATION CODE --kind lift|ramp|waiting_room|toilets|cafe|ticket_office|parking|cycle_storage|help_point|left_luggage --name NAME [--capacity N] [--step-free] [--opens HH:MM --closes HH:MM] [--inspection-days N] [--inspected-on DATE]`
+- `station facility-list [--station CODE] [--status STATUS] [--kind KIND]`
+- `station facility-show STATION CODE`
+- `station facility-close STATION CODE --reason TEXT [--status closed|maintenance]`
+  — a planned closure is refused when it would remove the last open
+  lift/ramp from a station advertised as step-free.
+- `station facility-reopen STATION CODE`
+- `station facility-inspect STATION CODE --on DATE [--outcome pass|fail]
+  [--interval-days N]` — a failure sends the facility to maintenance
+  (even when that removes step-free access; the gap is then reported),
+  a pass after a failure reopens it, and the next due date moves by the
+  inspection interval.
+- `station facility-overdue --on DATE` — inspections past due, oldest first.
+- `station facility-access STATION` — advertised step-free status against
+  the open lifts/ramps that actually provide it.
+- `station facility-report` — facilities by kind and status, with
+  step-free access gaps named.
 
 ## section
 
