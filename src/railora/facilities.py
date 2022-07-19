@@ -69,6 +69,11 @@ class Facility(records.Record):
 
     presentation_drop = ("id", "opens_min", "closes_min")
 
+    @property
+    def ref(self) -> str:
+        """Station-qualified identity used in audit rows and messages."""
+        return f"{self.station_code}/{self.code}"
+
     def presentation_extra(self) -> dict[str, object]:
         return {
             "opens": format_clock(self.opens_min) if self.opens_min is not None else None,
@@ -233,7 +238,7 @@ def transition_facility(
     with store.mutation(actor) as who:
         facility = get_facility(store, station_code, code)
         require_transition(
-            f"facility {facility.station_code}/{facility.code}",
+            f"facility {facility.ref}",
             facility.status,
             wanted,
             _TRANSITIONS,
@@ -248,7 +253,7 @@ def transition_facility(
             who,
             f"facility.{wanted}",
             "facility",
-            f"{facility.station_code}/{facility.code}",
+            facility.ref,
             why or f"{facility.status}->{wanted}",
         )
     return get_facility(store, station_code, code)
@@ -307,7 +312,7 @@ def inspect_facility(
             who,
             "facility.inspect",
             "facility",
-            f"{facility.station_code}/{facility.code}",
+            facility.ref,
             f"{result} on {day.isoformat()}; next due {due.isoformat()}",
         )
     return get_facility(store, station_code, code)
