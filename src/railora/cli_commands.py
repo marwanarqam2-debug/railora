@@ -20,7 +20,9 @@ from railora import (
     crew_reports,
     defects,
     exchanges,
+    facilities,
     freight,
+    freight_reports,
     incidents,
     maintenance,
     network,
@@ -91,6 +93,42 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         ).to_dict(),
         "list": lambda a, s: _dicts(network.list_stations(s, zone=a.zone)),
         "show": lambda a, s: network.get_station(s, a.code).to_dict(),
+        "facility-add": lambda a, s: facilities.add_facility(
+            s,
+            a.actor,
+            a.station,
+            a.code,
+            kind=a.kind,
+            name=a.name,
+            capacity=a.capacity,
+            step_free=a.step_free,
+            opens_min=parse_clock(a.opens, field="opens") if a.opens else None,
+            closes_min=parse_clock(a.closes, field="closes") if a.closes else None,
+            inspection_interval_days=a.inspection_days,
+            last_inspected_on=a.inspected_on,
+        ).to_dict(),
+        "facility-list": lambda a, s: _dicts(
+            facilities.list_facilities(s, station_code=a.station, status=a.status, kind=a.kind)
+        ),
+        "facility-show": lambda a, s: facilities.get_facility(s, a.station, a.code).to_dict(),
+        "facility-close": lambda a, s: facilities.transition_facility(
+            s, a.actor, a.station, a.code, a.status, reason=a.reason
+        ).to_dict(),
+        "facility-reopen": lambda a, s: facilities.transition_facility(
+            s, a.actor, a.station, a.code, "open"
+        ).to_dict(),
+        "facility-inspect": lambda a, s: facilities.inspect_facility(
+            s,
+            a.actor,
+            a.station,
+            a.code,
+            on_date=a.on_date,
+            outcome=a.outcome,
+            interval_days=a.interval_days,
+        ).to_dict(),
+        "facility-overdue": lambda a, s: facilities.overdue_inspections(s, a.on_date),
+        "facility-access": lambda a, s: facilities.station_accessibility(s, a.station),
+        "facility-report": lambda _a, s: facilities.facility_report(s),
     },
     "section": {
         "add": lambda a, s: network.add_section(
@@ -311,12 +349,12 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             rate_cents_per_kg=parse_money_cents(a.rate_per_kg, field="rate-per-kg"),
         ).to_dict(),
         "list": _listed(
-            lambda a, s: freight.list_consignments(
+            lambda a, s: freight_reports.list_consignments(
                 s, timetable.get_service(s, a.service, a.date), status=a.status
             )
         ),
         "show": lambda a, s: freight.get_consignment(s, a.reference).to_dict(),
-        "events": lambda a, s: _dicts(freight.consignment_events(s, a.reference)),
+        "events": lambda a, s: _dicts(freight_reports.consignment_events(s, a.reference)),
         "amend": lambda a, s: freight.amend_weight(
             s, a.actor, a.reference, a.weight_kg, note=a.note or ""
         ).to_dict(),
@@ -326,7 +364,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         "merge": lambda a, s: freight.merge_consignments(
             s, a.actor, a.reference, a.other_reference, note=a.note or ""
         ).to_dict(),
-        "report": lambda a, s: freight.freight_report(s, a.from_date, a.to_date),
+        "report": lambda a, s: freight_reports.freight_report(s, a.from_date, a.to_date),
         "deliver": lambda a, s: freight.deliver_consignment(
             s,
             a.actor,

@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from datetime import date
 
-from railora import freight
+from railora import freight, freight_reports
 from railora_fixtures import DAY, TicketingTestCase, build_freight_service
 
 
@@ -40,7 +40,7 @@ class DemurrageTests(TicketingTestCase):
         self.assertEqual(delivered.total_cents, delivered.price_cents + 2700)
         self.assertEqual(delivered.delivered_to, "Ada Lovelace")
         self.assertEqual(delivered.delivery_proof, "POD-42")
-        events = freight.consignment_events(self.store, delivered.reference)
+        events = freight_reports.consignment_events(self.store, delivered.reference)
         self.assertIn("demurrage 27.00", events[-1].note)
 
     def test_tonnes_round_up_and_free_period_is_free(self) -> None:
@@ -68,7 +68,7 @@ class DemurrageTests(TicketingTestCase):
 
     def test_report_states_demurrage_apart(self) -> None:
         self.deliver(self.in_transit().reference, "2026-12-29")
-        report = freight.freight_report(self.store, DAY, DAY)
+        report = freight_reports.freight_report(self.store, DAY, DAY)
         self.assertEqual(report["demurrage_cents"], 2700)
         self.assertEqual(report["demurrage"], "27.00")
         self.assertEqual(report["revenue_cents"], 72000)

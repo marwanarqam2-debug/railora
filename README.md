@@ -5,7 +5,8 @@ and track sections, timetabled train services with platform and section
 conflict detection, rolling stock and formations, crew rostering with rest
 rules, tickets, season passes and check-in, freight consignments with an
 event history, engineering possessions, incident follow-up actions, stock
-maintenance planning, and delay propagation.
+maintenance planning, station facilities with inspection clocks, and
+delay propagation.
 
 It stores everything in a single SQLite database file that you own. There is
 no server, no account, and no network access at runtime.
@@ -51,8 +52,10 @@ MIT. Copyright (c) 2022 Marwan Othman.
 
 ## What it models
 
-- **Network** — stations with platforms and fare zones; track sections with
-  length, track count, speed limit and electrification; shortest-route
+- **Network** — stations with platforms and fare zones; station facilities
+  (lifts, waiting rooms, parking) with opening hours, inspection due dates
+  and a guard that keeps advertised step-free access real; track sections
+  with length, track count, speed limit and electrification; shortest-route
   finding with minimum running times.
 - **Timetable** — draft/published/completed/cancelled services with ordered
   stops; publishing refuses platform clashes, single-track conflicts,

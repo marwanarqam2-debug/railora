@@ -6,6 +6,27 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.29.0] - 2023-12-23
+
+### Added
+
+- Station facilities (migration 19): lifts, ramps, waiting rooms,
+  toilets, cafes, ticket offices, parking, cycle storage, help points
+  and left luggage, with capacity, opening hours and inspection
+  intervals. A planned closure is refused when it would remove the
+  last open lift/ramp from a station advertised as step-free; a failed
+  inspection still closes the facility and the access gap is reported
+  until a pass reopens it. Overdue inspections, per-station
+  accessibility and a kind/status facility report are included, with
+  matching `station facility-*` commands.
+
+### Changed
+
+- Freight read models (event history, range report, listings) split
+  into `freight_reports.py` at the read seam; `freight.py` drops from
+  547 to 480 lines.
+
+
 ## [0.28.0] - 2023-12-23
 
 ### Added
