@@ -250,10 +250,11 @@ def possession_calendar(store: Store, from_date: str, to_date: str) -> dict[str,
 
 
 def revenue_range(store: Store, from_date: str, to_date: str) -> dict[str, object]:
-    """Daily net revenue across tickets, freight and season passes.
+    """Daily net revenue across tickets, freight, passes and penalties.
 
     Ticket revenue is attributed to the service date, freight to its
-    service date, and passes to the first day of validity; refunds are
+    service date, passes to the first day of validity, and paid penalty
+    notices (penalty plus late fee) to their service date; refunds are
     deducted on the same attribution so a day's net is reproducible.
     """
     start, end = _date_range(from_date, to_date)
@@ -277,13 +278,20 @@ def revenue_range(store: Store, from_date: str, to_date: str) -> dict[str, objec
             "COALESCE(SUM(price_cents), 0) - COALESCE(SUM(refund_cents), 0) AS net "
             "FROM season_passes WHERE valid_from BETWEEN ? AND ? GROUP BY valid_from"
         ),
+        "penalties": (
+            "SELECT s.service_date AS day, "
+            "COALESCE(SUM(p.amount_cents + p.late_fee_cents), 0) AS net "
+            "FROM penalty_notices p JOIN services s ON s.id = p.service_id "
+            "WHERE s.service_date BETWEEN ? AND ? AND p.status = 'paid' "
+            "GROUP BY s.service_date"
+        ),
     }
     by_day: dict[str, dict[str, int]] = {}
     for stream, query in queries.items():
         for row in store.fetchall(query, (start, end)):
             by_day.setdefault(row["day"], {})[stream] = int(row["net"])
     days = []
-    totals = {"tickets": 0, "freight": 0, "passes": 0}
+    totals = dict.fromkeys(queries, 0)
     for day in sorted(by_day):
         streams = {name: by_day[day].get(name, 0) for name in totals}
         for name, value in streams.items():

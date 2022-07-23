@@ -211,6 +211,7 @@ _REFERENCE_QUERIES = {
     "tickets": "SELECT id FROM tickets WHERE reference = ?",
     "consignments": "SELECT id FROM consignments WHERE reference = ?",
     "season_passes": "SELECT id FROM season_passes WHERE reference = ?",
+    "penalty_notices": "SELECT id FROM penalty_notices WHERE reference = ?",
 }
 
 

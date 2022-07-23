@@ -215,4 +215,44 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON station_facilities(next_inspection_due, status)",
         ),
     ),
+    (
+        20,
+        (
+            """
+            CREATE TABLE penalty_notices (
+                id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
+                service_id INTEGER NOT NULL REFERENCES services(id),
+                station_code TEXT NOT NULL REFERENCES stations(code),
+                fare_id INTEGER NOT NULL REFERENCES fare_products(id),
+                origin_code TEXT NOT NULL REFERENCES stations(code),
+                destination_code TEXT NOT NULL REFERENCES stations(code),
+                travel_class TEXT NOT NULL CHECK (travel_class IN ('standard', 'first')),
+                reason TEXT NOT NULL CHECK (reason IN ('no_ticket', 'invalid_ticket',
+                    'expired_pass', 'wrong_class', 'overstay')),
+                passenger_name TEXT NOT NULL,
+                fare_cents INTEGER NOT NULL CHECK (fare_cents >= 0),
+                amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+                late_fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (late_fee_cents >= 0),
+                status TEXT NOT NULL DEFAULT 'issued'
+                    CHECK (status IN ('issued', 'appealed', 'upheld',
+                                      'cancelled', 'paid')),
+                issued_on TEXT NOT NULL,
+                due_on TEXT NOT NULL,
+                issued_by TEXT NOT NULL,
+                issued_at TEXT NOT NULL,
+                appeal_reason TEXT,
+                appealed_on TEXT,
+                decided_by TEXT,
+                decided_on TEXT,
+                decision_note TEXT,
+                paid_by TEXT,
+                paid_on TEXT,
+                CHECK (due_on >= issued_on)
+            )
+            """,
+            "CREATE INDEX penalty_notices_service_idx ON penalty_notices(service_id, status)",
+            "CREATE INDEX penalty_notices_due_idx ON penalty_notices(due_on, status)",
+        ),
+    ),
 )
