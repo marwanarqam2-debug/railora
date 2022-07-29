@@ -28,6 +28,7 @@ from railora import (
     network,
     observability,
     passes,
+    penalties,
     possessions,
     reports,
     scheduling,
@@ -309,6 +310,40 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         "exchange": lambda a, s: exchanges.exchange_ticket(
             s, a.actor, a.reference, a.service, a.date
         ).to_dict(),
+        "penalty-issue": lambda a, s: penalties.issue_notice(
+            s,
+            a.actor,
+            a.service,
+            a.date,
+            a.fare,
+            a.origin,
+            a.destination,
+            station=a.station,
+            reason=a.reason,
+            passenger_name=a.passenger,
+            travel_class=a.travel_class,
+            on_date=a.on_date,
+        ).to_dict(),
+        "penalty-list": lambda a, s: _dicts(
+            penalties.list_notices(s, status=a.status, service_code=a.service)
+        ),
+        "penalty-show": lambda a, s: penalties.get_notice(s, a.reference).to_dict(),
+        "penalty-appeal": lambda a, s: penalties.appeal_notice(
+            s, a.actor, a.reference, reason=a.reason, on_date=a.on_date
+        ).to_dict(),
+        "penalty-decide": lambda a, s: penalties.decide_appeal(
+            s,
+            a.actor,
+            a.reference,
+            decision=a.decision,
+            on_date=a.on_date,
+            note=a.note or "",
+        ).to_dict(),
+        "penalty-pay": lambda a, s: penalties.pay_notice(
+            s, a.actor, a.reference, on_date=a.on_date
+        ).to_dict(),
+        "penalty-overdue": lambda a, s: penalties.overdue_notices(s, a.on_date),
+        "penalty-report": lambda a, s: penalties.penalty_report(s, a.from_date, a.to_date),
     },
     "pass": {
         "sell": lambda a, s: passes.sell_pass(
