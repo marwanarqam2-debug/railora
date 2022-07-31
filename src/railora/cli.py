@@ -14,7 +14,8 @@ from collections.abc import Sequence
 from typing import TextIO
 
 from railora import interchange, journeys, network, observability
-from railora.cli_commands import COMMANDS, Handler
+from railora.cli_commands import COMMANDS
+from railora.cli_handlers import Handler
 from railora.cli_parser import build_parser
 from railora.errors import RailoraError
 from railora.store import Store

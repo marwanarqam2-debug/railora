@@ -18,18 +18,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from railora import network, records, tickets, timetable
+from railora import network, records, tickets, timetable, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
-from railora.values import (
-    format_money,
-    parse_date,
-    parse_date_range,
-    percent_of,
-    require_choice,
-    require_text,
-)
 
 # reason -> (floor cents, multiple of the leg fare), the greater applies.
 PENALTY_RULES: dict[str, tuple[int, int]] = {
@@ -96,16 +88,12 @@ class PenaltyNotice(records.Record):
     presentation_drop = ("id", "fare_cents", "amount_cents", "late_fee_cents")
 
     def presentation_extra(self) -> dict[str, object]:
-        return {
-            "fare": format_money(self.fare_cents),
-            "fare_cents": self.fare_cents,
-            "amount": format_money(self.amount_cents),
-            "amount_cents": self.amount_cents,
-            "late_fee": format_money(self.late_fee_cents),
-            "late_fee_cents": self.late_fee_cents,
-            "total": format_money(self.total_cents),
-            "total_cents": self.total_cents,
-        }
+        return records.money_presentation(
+            fare=self.fare_cents,
+            amount=self.amount_cents,
+            late_fee=self.late_fee_cents,
+            total=self.total_cents,
+        )
 
 
 _PENALTY_SELECT = (
@@ -137,19 +125,19 @@ def issue_notice(
     actor: str | None,
     service_code: str,
     service_date: str,
+    station: str,
     fare_code: str,
     origin: str,
     destination: str,
     *,
-    station: str,
     reason: str,
     passenger_name: str,
     travel_class: str = "standard",
     on_date: str | None = None,
 ) -> PenaltyNotice:
-    chosen_reason = require_choice(reason, PENALTY_REASONS, field="reason")
-    chosen_class = require_choice(travel_class, tickets.TRAVEL_CLASSES, field="class")
-    passenger = require_text(passenger_name, field="passenger_name", max_length=120)
+    chosen_reason = values.require_choice(reason, PENALTY_REASONS, field="reason")
+    chosen_class = values.require_choice(travel_class, tickets.TRAVEL_CLASSES, field="class")
+    passenger = values.require_text(passenger_name, field="passenger_name", max_length=120)
     with store.mutation(actor) as who:
         service = timetable.get_service(store, service_code, service_date)
         tickets.require_published_passenger(service, "penalty notices")
@@ -162,7 +150,7 @@ def issue_notice(
                 code="penalty_station_not_served",
             )
         issued = (
-            parse_date(on_date, field="issued date")
+            values.parse_date(on_date, field="issued date")
             if on_date
             else date.fromisoformat(service.service_date)
         )
@@ -210,7 +198,7 @@ def issue_notice(
             ),
         )
         notice = get_notice(store, reference)
-        _audit(store, who, "issue", notice, f"{chosen_reason} {format_money(amount)}")
+        _audit(store, who, "issue", notice, f"{chosen_reason} {values.format_money(amount)}")
     return get_notice(store, reference)
 
 
@@ -218,8 +206,8 @@ def appeal_notice(
     store: Store, actor: str | None, reference: str, *, reason: str, on_date: str
 ) -> PenaltyNotice:
     """Appeal inside the window; payment waits for the decision."""
-    why = require_text(reason, field="appeal reason")
-    day = parse_date(on_date, field="appeal date")
+    why = values.require_text(reason, field="appeal reason")
+    day = values.parse_date(on_date, field="appeal date")
     with store.mutation(actor) as who:
         notice = get_notice(store, reference)
         require_transition(
@@ -255,8 +243,8 @@ def decide_appeal(
     note: str = "",
 ) -> PenaltyNotice:
     """Uphold or cancel an appealed notice; never the issuer deciding."""
-    wanted = require_choice(decision, ("upheld", "cancelled"), field="decision")
-    day = parse_date(on_date, field="decision date")
+    wanted = values.require_choice(decision, ("upheld", "cancelled"), field="decision")
+    day = values.parse_date(on_date, field="decision date")
     with store.mutation(actor) as who:
         notice = get_notice(store, reference)
         require_transition(
@@ -282,7 +270,7 @@ def decide_appeal(
 
 def pay_notice(store: Store, actor: str | None, reference: str, *, on_date: str) -> PenaltyNotice:
     """Pay an issued/upheld notice; late payment freezes the late fee."""
-    day = parse_date(on_date, field="payment date")
+    day = values.parse_date(on_date, field="payment date")
     with store.mutation(actor) as who:
         notice = get_notice(store, reference)
         if notice.status not in ("issued", "upheld"):
@@ -296,7 +284,7 @@ def pay_notice(store: Store, actor: str | None, reference: str, *, on_date: str)
                 code="penalty_pay_before_issue",
             )
         late_fee = (
-            percent_of(notice.amount_cents, LATE_FEE_PERCENT)
+            values.percent_of(notice.amount_cents, LATE_FEE_PERCENT)
             if day.isoformat() > notice.due_on
             else 0
         )
@@ -311,7 +299,7 @@ def pay_notice(store: Store, actor: str | None, reference: str, *, on_date: str)
             who,
             "pay",
             notice,
-            format_money(notice.amount_cents + late_fee),
+            values.format_money(notice.amount_cents + late_fee),
         )
     return get_notice(store, reference)
 
@@ -319,15 +307,16 @@ def pay_notice(store: Store, actor: str | None, reference: str, *, on_date: str)
 def list_notices(
     store: Store, *, status: str | None = None, service_code: str | None = None
 ) -> list[PenaltyNotice]:
-    wanted = require_choice(status, PENALTY_STATUSES, field="status") if status else None
+    wanted = values.require_choice(status, PENALTY_STATUSES, field="status") if status else None
+    wanted_service = service_code.upper() if service_code else None
     return store.query(
         _PENALTY_SELECT
         + "WHERE (? IS NULL OR p.status = ?) AND (? IS NULL OR s.code = ?) ORDER BY p.id",
         (
             wanted,
             wanted,
-            service_code.upper() if service_code else None,
-            service_code.upper() if service_code else None,
+            wanted_service,
+            wanted_service,
         ),
         _from_row,
     )
@@ -335,21 +324,17 @@ def list_notices(
 
 def overdue_notices(store: Store, on_date: str) -> list[dict[str, object]]:
     """Unpaid notices past their due date, with the late fee they now carry."""
-    day = parse_date(on_date, field="date")
+    day = values.parse_date(on_date, field="date")
     notices = store.query(
         _PENALTY_SELECT
         + "WHERE p.status IN ('issued', 'upheld') AND p.due_on < ? ORDER BY p.due_on, p.id",
         (day.isoformat(),),
         _from_row,
     )
-    return [
-        {
-            **notice.to_dict(),
-            "days_overdue": (day - date.fromisoformat(notice.due_on)).days,
-            "late_fee_if_paid_cents": percent_of(notice.amount_cents, LATE_FEE_PERCENT),
-        }
-        for notice in notices
-    ]
+    entries = records.overdue_entries(notices, day, lambda notice: notice.due_on)
+    for entry, notice in zip(entries, notices, strict=True):
+        entry["late_fee_if_paid_cents"] = values.percent_of(notice.amount_cents, LATE_FEE_PERCENT)
+    return entries
 
 
 def penalty_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
@@ -358,7 +343,7 @@ def penalty_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
     Issued exposure, cancelled write-offs and paid cash (penalty plus
     late fee) are stated separately, like compensation exposure.
     """
-    start, end = parse_date_range(from_date, to_date, max_days=366)
+    start, end = values.parse_date_range(from_date, to_date, max_days=366)
     groups = store.query(
         "SELECT p.reason AS reason, p.status AS status, COUNT(*) AS notices, "
         "COALESCE(SUM(p.amount_cents), 0) AS amount_cents, "
@@ -391,6 +376,6 @@ def penalty_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
     )
     report["paid_cents"] = paid
     report["outstanding_cents"] = outstanding
-    report["paid"] = format_money(paid)
-    report["outstanding"] = format_money(outstanding)
+    report["paid"] = values.format_money(paid)
+    report["outstanding"] = values.format_money(outstanding)
     return report
