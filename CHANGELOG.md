@@ -6,6 +6,27 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.30.0] - 2023-12-23
+
+### Added
+
+- Penalty fares (migration 20): notices for no/invalid ticket, expired
+  pass, wrong class and overstay, priced at the greater of a published
+  floor and a multiple of the leg fare, due in 21 days. Fourteen-day
+  appeal window decided by someone other than the issuer; upholding
+  extends the due date. Late payment adds a frozen 50% fee, large
+  payments need a second person, and paid penalties join the revenue
+  range report as their own stream. Overdue listing and a
+  reason/status report state paid cash and outstanding exposure apart.
+
+### Changed
+
+- Commercial CLI declaration and dispatch (fare, ticket, pass,
+  freight) split into their own modules at the commercial seam, with
+  shared parser/handler helpers; money presentation and overdue-entry
+  mapping now have one home in `records`.
+
+
 ## [0.29.0] - 2023-12-23
 
 ### Added
