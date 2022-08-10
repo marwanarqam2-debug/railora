@@ -69,10 +69,7 @@ class CompensationClaim(records.Record):
     presentation_drop = ("amount_cents",)
 
     def presentation_extra(self) -> dict[str, object]:
-        return {
-            "amount": format_money(self.amount_cents),
-            "amount_cents": self.amount_cents,
-        }
+        return records.money_presentation(amount=self.amount_cents)
 
 
 _CLAIM_SELECT = (

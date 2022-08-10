@@ -14,7 +14,7 @@ cycle stands, waiting-room seats) and left at zero where it does not.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import timedelta
 
 from railora import network, records
 from railora.errors import ConflictError, Transitions, require_transition
@@ -327,17 +327,10 @@ def overdue_inspections(store: Store, on_date: str) -> list[dict[str, object]]:
         "ORDER BY next_inspection_due, station_code, code",
         (day.isoformat(),),
     )
-    overdue: list[dict[str, object]] = []
-    for row in rows:
-        facility = _from_row(row)
-        due = date.fromisoformat(str(facility.next_inspection_due))
-        overdue.append(
-            {
-                **facility.to_dict(),
-                "days_overdue": (day - due).days,
-            }
-        )
-    return overdue
+    facilities = [_from_row(row) for row in rows]
+    return records.overdue_entries(
+        facilities, day, lambda facility: str(facility.next_inspection_due)
+    )
 
 
 def station_accessibility(store: Store, station_code: str) -> dict[str, object]:

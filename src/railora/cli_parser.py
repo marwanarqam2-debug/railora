@@ -10,48 +10,31 @@ from __future__ import annotations
 import argparse
 
 from railora import __version__
-
-
-def _group(
-    commands: argparse._SubParsersAction[argparse.ArgumentParser],
-    name: str,
-    help_text: str,
-) -> argparse._SubParsersAction[argparse.ArgumentParser]:
-    """One command group whose leaf dest is ``<name>_command``."""
-    return commands.add_parser(name, help=help_text).add_subparsers(
-        dest=f"{name}_command", required=True
-    )
-
-
-def _args(parser: argparse.ArgumentParser, *names: str) -> None:
-    """Positional arguments in order, e.g. ``_args(sub, "code", "date")``."""
-    for name in names:
-        parser.add_argument(name)
-
-
-def _status(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--status", default=None)
-
-
-def _id(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("id", type=int)
-
-
-def _on(parser: argparse.ArgumentParser, *, required: bool = False) -> None:
-    parser.add_argument("--on", dest="on_date", required=required, default=None)
-
-
-def _note(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--note", default=None)
-
-
-def _range_args(
-    parser: argparse.ArgumentParser,
-    from_dest: str = "from_date",
-    to_dest: str = "to_date",
-) -> None:
-    parser.add_argument("--from", dest=from_dest, required=True)
-    parser.add_argument("--to", dest=to_dest, required=True)
+from railora.cli_parser_commercial import add_commercial_commands
+from railora.cli_parser_helpers import (
+    args as _args,
+)
+from railora.cli_parser_helpers import (
+    group as _group,
+)
+from railora.cli_parser_helpers import (
+    id_arg as _id,
+)
+from railora.cli_parser_helpers import (
+    note as _note,
+)
+from railora.cli_parser_helpers import (
+    on as _on,
+)
+from railora.cli_parser_helpers import (
+    range_args as _range_args,
+)
+from railora.cli_parser_helpers import (
+    status as _status,
+)
+from railora.cli_parser_helpers import (
+    weekdays as _weekdays,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -165,11 +148,7 @@ def build_parser() -> argparse.ArgumentParser:
     _args(srepeat, "code", "date")
     srepeat.add_argument("--from", dest="start_date", required=True)
     srepeat.add_argument("--to", dest="end_date", required=True)
-    srepeat.add_argument(
-        "--weekdays",
-        default="0,1,2,3,4,5,6",
-        help="comma-separated weekdays, 0=Monday (default every day)",
-    )
+    _weekdays(srepeat)
 
     stock_cmd = _group(commands, "stock", "rolling stock")
     uadd = stock_cmd.add_parser("add", help="add a stock unit")
@@ -286,108 +265,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _id(cunavail_cancel)
 
-    fare_cmd = _group(commands, "fare", "fare products")
-    fadd = fare_cmd.add_parser("add", help="add a fare product")
-    _args(fadd, "code", "name")
-    fadd.add_argument("--base", required=True, help="base price, e.g. 5.00")
-    fadd.add_argument("--per-zone", required=True, help="per-zone price, e.g. 3.00")
-    fadd.add_argument("--first-percent", type=int, default=150)
-    fadd.add_argument("--non-refundable", action="store_true")
-    fare_cmd.add_parser("list", help="list fare products")
-    fquote = fare_cmd.add_parser("quote", help="quote a fare between stations")
-    _args(fquote, "fare", "origin")
-    fquote.add_argument("destination")
-    fquote.add_argument("--class", dest="travel_class", default="standard")
-
-    ticket_cmd = _group(commands, "ticket", "ticket sales")
-    tsell = ticket_cmd.add_parser("sell", help="sell a ticket")
-    _args(tsell, "service", "date")
-    _args(tsell, "fare", "origin")
-    tsell.add_argument("destination")
-    tsell.add_argument("--class", dest="travel_class", default="standard")
-    trefund = ticket_cmd.add_parser("refund", help="refund a ticket")
-    _args(trefund, "reference")
-    tlist = ticket_cmd.add_parser("list", help="list tickets for a service")
-    _args(tlist, "service", "date")
-    _status(tlist)
-    tshow = ticket_cmd.add_parser("show", help="show one ticket")
-    _args(tshow, "reference")
-    tcheck = ticket_cmd.add_parser("check-in", help="check in a sold ticket")
-    _args(tcheck, "reference")
-    tclass = ticket_cmd.add_parser("change-class", help="upgrade or downgrade a ticket")
-    _args(tclass, "reference")
-    tclass.add_argument("--class", dest="travel_class", required=True)
-    texchange = ticket_cmd.add_parser("exchange", help="move a ticket to another service")
-    _args(texchange, "reference", "service")
-    texchange.add_argument("date")
-
-    pass_cmd = _group(commands, "pass", "season passes")
-    psell = pass_cmd.add_parser("sell", help="sell a season pass")
-    _args(psell, "fare", "origin")
-    psell.add_argument("destination")
-    psell.add_argument("--from", dest="valid_from", required=True, help="first valid date")
-    psell.add_argument("--days", type=int, required=True, help="7, 30 or 90")
-    psell.add_argument("--class", dest="travel_class", default="standard")
-    pshow = pass_cmd.add_parser("show", help="show one season pass")
-    _args(pshow, "reference")
-    plist = pass_cmd.add_parser("list", help="list season passes")
-    _status(plist)
-    plist.add_argument("--valid-on", default=None, help="only passes valid on DATE")
-    pvalidate = pass_cmd.add_parser("validate", help="check a pass covers a journey")
-    _args(pvalidate, "reference", "origin")
-    pvalidate.add_argument("destination")
-    pvalidate.add_argument("--on", dest="on_date", required=True, help="travel date")
-    prefund = pass_cmd.add_parser("refund", help="refund a season pass")
-    _args(prefund, "reference")
-    pfreeze = pass_cmd.add_parser("freeze", help="freeze a season pass for some days")
-    _args(pfreeze, "reference")
-    pfreeze.add_argument("--from", dest="from_date", required=True, help="first frozen date")
-    pfreeze.add_argument("--days", type=int, required=True, help="frozen days, 1 to 90")
-    pfreeze.add_argument("--reason", required=True)
-    pfreezes = pass_cmd.add_parser("freezes", help="list a pass's freezes")
-    _args(pfreezes, "reference")
-    pextend = pass_cmd.add_parser("extend", help="extend a season pass")
-    _args(pextend, "reference")
-    pextend.add_argument("--days", type=int, required=True, help="7, 30 or 90")
-    preport = pass_cmd.add_parser("report", help="season passes by class over a range")
-    _range_args(preport)
-
-    freight_cmd = _group(commands, "freight", "freight consignments")
-    gbook = freight_cmd.add_parser("book", help="book a consignment")
-    _args(gbook, "service", "date")
-    _args(gbook, "origin", "destination")
-    gbook.add_argument("--commodity", required=True)
-    gbook.add_argument("--weight-kg", type=int, required=True)
-    gbook.add_argument("--rate-per-kg", required=True, help="rate per kg, e.g. 0.12")
-    for name in ("load", "depart", "cancel"):
-        sub = freight_cmd.add_parser(name, help=f"{name} a consignment")
-        _args(sub, "reference")
-        _note(sub)
-    gdeliver = freight_cmd.add_parser("deliver", help="deliver against proof of receipt")
-    _args(gdeliver, "reference")
-    gdeliver.add_argument("--received-by", required=True, help="who signed for the goods")
-    gdeliver.add_argument("--proof", required=True, help="evidence, e.g. POD-1234")
-    _on(gdeliver)
-    _note(gdeliver)
-    for name in ("show", "events"):
-        sub = freight_cmd.add_parser(name, help=f"{name} a consignment")
-        _args(sub, "reference")
-    gamend = freight_cmd.add_parser("amend", help="amend booked weight before loading")
-    _args(gamend, "reference")
-    gamend.add_argument("--weight-kg", type=int, required=True)
-    _note(gamend)
-    gsplit = freight_cmd.add_parser("split", help="split a booked consignment in two")
-    _args(gsplit, "reference")
-    gsplit.add_argument("--weight-kg", type=int, required=True)
-    _note(gsplit)
-    gmerge = freight_cmd.add_parser("merge", help="merge two identical booked consignments")
-    _args(gmerge, "reference", "other_reference")
-    _note(gmerge)
-    greport = freight_cmd.add_parser("report", help="freight by commodity and status")
-    _range_args(greport)
-    glist = freight_cmd.add_parser("list", help="list consignments for a service")
-    _args(glist, "service", "date")
-    _status(glist)
+    add_commercial_commands(commands)
 
     poss_cmd = _group(commands, "possession", "engineering possessions")
     ppropose = poss_cmd.add_parser("propose", help="propose a section closure")
@@ -402,11 +280,7 @@ def build_parser() -> argparse.ArgumentParser:
     pseries = poss_cmd.add_parser("propose-series", help="propose a recurring section closure")
     _args(pseries, "from_code", "to_code")
     _range_args(pseries, "start_date", "end_date")
-    pseries.add_argument(
-        "--weekdays",
-        default="0,1,2,3,4,5,6",
-        help="comma-separated weekdays, 0=Monday (default every day)",
-    )
+    _weekdays(pseries)
     pseries.add_argument("--start", required=True, help="HH:MM")
     pseries.add_argument("--end", required=True, help="HH:MM")
     pseries.add_argument("--reason", required=True)

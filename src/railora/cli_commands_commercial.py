@@ -1,0 +1,172 @@
+"""Commercial dispatch: fares, tickets, passes and freight handlers.
+
+Split from :mod:`railora.cli_commands` at the same commercial seam as
+the parser declaration, so each dispatch file stays readable whole.
+Handlers remain one expression each -- translation only.
+"""
+
+from __future__ import annotations
+
+from railora import exchanges, freight, freight_reports, passes, penalties, tickets, timetable
+from railora.cli_handlers import Handler, dicts, listed
+from railora.values import parse_money_cents
+
+
+def _freight_weight(fn: object) -> Handler:
+    """Amend/split handlers: same weight-and-note shape, different rule."""
+    return lambda a, s: fn(  # type: ignore[operator]
+        s, a.actor, a.reference, a.weight_kg, note=a.note or ""
+    )
+
+
+COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
+    "fare": {
+        "add": lambda a, s: tickets.add_fare(
+            s,
+            a.actor,
+            a.code,
+            a.name,
+            base_cents=parse_money_cents(a.base, field="base"),
+            per_zone_cents=parse_money_cents(a.per_zone, field="per-zone"),
+            first_class_percent=a.first_percent,
+            refundable=not a.non_refundable,
+        ).to_dict(),
+        "list": lambda _a, s: dicts(tickets.list_fares(s)),
+        "quote": lambda a, s: tickets.quote(s, a.fare, a.origin, a.destination, a.travel_class),
+    },
+    "ticket": {
+        "sell": lambda a, s: tickets.sell_ticket(
+            s,
+            a.actor,
+            a.service,
+            a.date,
+            a.fare,
+            a.origin,
+            a.destination,
+            travel_class=a.travel_class,
+        ).to_dict(),
+        "refund": lambda a, s: tickets.refund_ticket(s, a.actor, a.reference).to_dict(),
+        "list": listed(
+            lambda a, s: tickets.list_tickets(
+                s, timetable.get_service(s, a.service, a.date), status=a.status
+            )
+        ),
+        "show": lambda a, s: tickets.get_ticket(s, a.reference).to_dict(),
+        "check-in": lambda a, s: tickets.check_in_ticket(s, a.actor, a.reference).to_dict(),
+        "change-class": lambda a, s: tickets.change_ticket_class(
+            s, a.actor, a.reference, a.travel_class
+        ).to_dict(),
+        "exchange": lambda a, s: exchanges.exchange_ticket(
+            s, a.actor, a.reference, a.service, a.date
+        ).to_dict(),
+        "penalty-issue": lambda a, s: penalties.issue_notice(
+            s,
+            a.actor,
+            a.service,
+            a.date,
+            a.station,
+            a.fare,
+            a.origin,
+            a.destination,
+            reason=a.reason,
+            passenger_name=a.passenger,
+            travel_class=a.travel_class,
+            on_date=a.on_date,
+        ).to_dict(),
+        "penalty-list": lambda a, s: dicts(
+            penalties.list_notices(s, status=a.status, service_code=a.service)
+        ),
+        "penalty-show": lambda a, s: penalties.get_notice(s, a.reference).to_dict(),
+        "penalty-appeal": lambda a, s: penalties.appeal_notice(
+            s, a.actor, a.reference, reason=a.reason, on_date=a.on_date
+        ).to_dict(),
+        "penalty-decide": lambda a, s: penalties.decide_appeal(
+            s,
+            a.actor,
+            a.reference,
+            decision=a.decision,
+            on_date=a.on_date,
+            note=a.note or "",
+        ).to_dict(),
+        "penalty-pay": lambda a, s: penalties.pay_notice(
+            s, a.actor, a.reference, on_date=a.on_date
+        ).to_dict(),
+        "penalty-overdue": lambda a, s: penalties.overdue_notices(s, a.on_date),
+        "penalty-report": lambda a, s: penalties.penalty_report(s, a.from_date, a.to_date),
+    },
+    "pass": {
+        "sell": lambda a, s: passes.sell_pass(
+            s,
+            a.actor,
+            a.fare,
+            a.origin,
+            a.destination,
+            valid_from=a.valid_from,
+            duration_days=a.days,
+            travel_class=a.travel_class,
+        ).to_dict(),
+        "show": lambda a, s: passes.get_pass(s, a.reference).to_dict(),
+        "list": lambda a, s: dicts(passes.list_passes(s, status=a.status, valid_on=a.valid_on)),
+        "validate": lambda a, s: passes.validate_pass(
+            s, a.reference, on_date=a.on_date, origin=a.origin, destination=a.destination
+        ),
+        "refund": lambda a, s: passes.refund_pass(s, a.actor, a.reference).to_dict(),
+        "freeze": lambda a, s: passes.freeze_pass(
+            s, a.actor, a.reference, from_date=a.from_date, days=a.days, reason=a.reason
+        ).to_dict(),
+        "freezes": lambda a, s: dicts(passes.list_freezes(s, a.reference)),
+        "extend": lambda a, s: passes.extend_pass(
+            s, a.actor, a.reference, duration_days=a.days
+        ).to_dict(),
+        "report": lambda a, s: passes.pass_report(s, a.from_date, a.to_date),
+    },
+    "freight": {
+        "book": lambda a, s: freight.book_consignment(
+            s,
+            a.actor,
+            a.service,
+            a.date,
+            a.origin,
+            a.destination,
+            commodity=a.commodity,
+            weight_kg=a.weight_kg,
+            rate_cents_per_kg=parse_money_cents(a.rate_per_kg, field="rate-per-kg"),
+        ).to_dict(),
+        "list": listed(
+            lambda a, s: freight_reports.list_consignments(
+                s, timetable.get_service(s, a.service, a.date), status=a.status
+            )
+        ),
+        "show": lambda a, s: freight.get_consignment(s, a.reference).to_dict(),
+        "events": lambda a, s: dicts(freight_reports.consignment_events(s, a.reference)),
+        "amend": lambda a, s: _freight_weight(freight.amend_weight)(a, s).to_dict(),  # type: ignore[attr-defined]
+        "split": _freight_weight(freight.split_consignment),
+        "merge": lambda a, s: freight.merge_consignments(
+            s, a.actor, a.reference, a.other_reference, note=a.note or ""
+        ).to_dict(),
+        "report": lambda a, s: freight_reports.freight_report(s, a.from_date, a.to_date),
+        "deliver": lambda a, s: freight.deliver_consignment(
+            s,
+            a.actor,
+            a.reference,
+            received_by=a.received_by,
+            proof=a.proof,
+            on_date=a.on_date,
+            note=a.note or "",
+        ).to_dict(),
+        **{
+            name: (
+                lambda target: (
+                    lambda a, s: freight.transition_consignment(
+                        s, a.actor, a.reference, target, note=a.note or ""
+                    ).to_dict()
+                )
+            )(status)
+            for name, status in (
+                ("load", "loaded"),
+                ("depart", "in_transit"),
+                ("cancel", "cancelled"),
+            )
+        },
+    },
+}

@@ -19,35 +19,21 @@ from railora import (
     crew,
     crew_reports,
     defects,
-    exchanges,
     facilities,
-    freight,
-    freight_reports,
     incidents,
     maintenance,
     network,
     observability,
-    passes,
     possessions,
     reports,
     scheduling,
     stock,
-    tickets,
     timetable,
 )
+from railora.cli_commands_commercial import COMMERCIAL_COMMANDS
+from railora.cli_handlers import Handler, dicts, listed, parse_weekdays
 from railora.store import Store
 from railora.values import parse_clock, parse_money_cents
-
-Handler = Callable[[argparse.Namespace, Store], object]
-
-
-def _dicts(items: list) -> list[dict[str, object]]:  # type: ignore[type-arg]
-    return [item.to_dict() for item in items]
-
-
-def _listed(fn: Callable[[argparse.Namespace, Store], list]) -> Handler:  # type: ignore[type-arg]
-    """A list handler: run the domain listing, present every row."""
-    return lambda a, s: _dicts(fn(a, s))
 
 
 def _service_stop(args: argparse.Namespace, store: Store) -> object:
@@ -66,6 +52,11 @@ def _service_stop(args: argparse.Namespace, store: Store) -> object:
 
 def _service_transition(target: str) -> Handler:
     return lambda a, s: scheduling.transition_service(s, a.actor, a.code, a.date, target).to_dict()
+
+
+def _possession_window(args: argparse.Namespace) -> tuple[int, int]:
+    """Start/end clock options as minutes, shared by propose and series."""
+    return parse_clock(args.start, field="start"), parse_clock(args.end, field="end")
 
 
 def _possession_transition(target: str) -> Handler:
@@ -91,7 +82,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             step_free=a.step_free,
             opened_on=a.opened_on,
         ).to_dict(),
-        "list": lambda a, s: _dicts(network.list_stations(s, zone=a.zone)),
+        "list": lambda a, s: dicts(network.list_stations(s, zone=a.zone)),
         "show": lambda a, s: network.get_station(s, a.code).to_dict(),
         "facility-add": lambda a, s: facilities.add_facility(
             s,
@@ -107,7 +98,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             inspection_interval_days=a.inspection_days,
             last_inspected_on=a.inspected_on,
         ).to_dict(),
-        "facility-list": lambda a, s: _dicts(
+        "facility-list": lambda a, s: dicts(
             facilities.list_facilities(s, station_code=a.station, status=a.status, kind=a.kind)
         ),
         "facility-show": lambda a, s: facilities.get_facility(s, a.station, a.code).to_dict(),
@@ -141,7 +132,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             max_speed_kmh=a.max_speed_kmh,
             electrified=a.electrified,
         ).to_dict(),
-        "list": lambda a, s: _dicts(network.list_sections(s, station=a.station)),
+        "list": lambda a, s: dicts(network.list_sections(s, station=a.station)),
     },
     "service": {
         "create": lambda a, s: timetable.create_service(
@@ -172,7 +163,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             a.date,
             start_date=a.start_date,
             end_date=a.end_date,
-            weekdays=tuple(int(day) for day in a.weekdays.split(",") if day.strip()),
+            weekdays=parse_weekdays(a.weekdays),
         ),
     },
     "stock": {
@@ -187,9 +178,9 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             capacity_kg=a.capacity_kg,
             max_speed_kmh=a.max_speed_kmh,
         ).to_dict(),
-        "list": lambda a, s: _dicts(stock.list_units(s, status=a.status)),
+        "list": lambda a, s: dicts(stock.list_units(s, status=a.status)),
         "status": lambda a, s: stock.set_unit_status(s, a.actor, a.code, a.status).to_dict(),
-        "assign": lambda a, s: _dicts(stock.assign_unit(s, a.actor, a.service, a.date, a.unit)),
+        "assign": lambda a, s: dicts(stock.assign_unit(s, a.actor, a.service, a.date, a.unit)),
         "maintenance-schedule": lambda a, s: maintenance.schedule_maintenance(
             s,
             a.actor,
@@ -199,7 +190,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             due_date=a.due,
             estimated_cents=parse_money_cents(a.estimate, field="estimate"),
         ).to_dict(),
-        "maintenance-list": lambda a, s: _dicts(
+        "maintenance-list": lambda a, s: dicts(
             maintenance.list_maintenance(s, unit_code=a.unit, status=a.status)
         ),
         "maintenance-start": _maintenance_transition(maintenance.start_maintenance),
@@ -226,11 +217,11 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         ),
         "maintenance-costs": lambda a, s: maintenance.maintenance_costs(s, a.from_date, a.to_date),
         "history": lambda a, s: stock.unit_history(s, a.code, limit=a.limit),
-        "unassign": lambda a, s: _dicts(stock.unassign_unit(s, a.actor, a.service, a.date, a.unit)),
+        "unassign": lambda a, s: dicts(stock.unassign_unit(s, a.actor, a.service, a.date, a.unit)),
         "defect-report": lambda a, s: defects.report_defect(
             s, a.actor, a.unit, severity=a.severity, description=a.description
         ).to_dict(),
-        "defect-list": lambda a, s: _dicts(
+        "defect-list": lambda a, s: dicts(
             defects.list_defects(s, unit_code=a.unit, status=a.status, severity=a.severity)
         ),
         "defect-resolve": lambda a, s: defects.resolve_defect(
@@ -245,14 +236,14 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         "add": lambda a, s: crew.add_member(
             s, a.actor, a.code, a.name, role=a.role, home_station=a.home
         ).to_dict(),
-        "list": lambda a, s: _dicts(crew.list_members(s, role=a.role)),
+        "list": lambda a, s: dicts(crew.list_members(s, role=a.role)),
         "qualify": lambda a, s: crew.qualify(s, a.actor, a.code, a.station).to_dict(),
-        "assign": lambda a, s: _dicts(crew.assign_crew(s, a.actor, a.service, a.date, a.crew)),
+        "assign": lambda a, s: dicts(crew.assign_crew(s, a.actor, a.service, a.date, a.crew)),
         "readiness": lambda a, s: crew_reports.readiness(
             s, timetable.get_service(s, a.service, a.date)
         ),
-        "unassign": lambda a, s: _dicts(crew.unassign_crew(s, a.actor, a.service, a.date, a.crew)),
-        "replace": lambda a, s: _dicts(
+        "unassign": lambda a, s: dicts(crew.unassign_crew(s, a.actor, a.service, a.date, a.crew)),
+        "replace": lambda a, s: dicts(
             crew.replace_crew(s, a.actor, a.service, a.date, a.old_crew, a.new_crew)
         ),
         "duties": lambda a, s: crew_reports.duty_report(s, a.code, a.from_date, a.to_date),
@@ -265,130 +256,12 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             to_date=a.to_date,
             reason=a.reason,
         ).to_dict(),
-        "unavailable-list": lambda a, s: _dicts(
+        "unavailable-list": lambda a, s: dicts(
             crew.list_unavailability(s, crew_code=a.crew, status=a.status)
         ),
         "unavailable-cancel": lambda a, s: crew.cancel_unavailability(s, a.actor, a.id).to_dict(),
     },
-    "fare": {
-        "add": lambda a, s: tickets.add_fare(
-            s,
-            a.actor,
-            a.code,
-            a.name,
-            base_cents=parse_money_cents(a.base, field="base"),
-            per_zone_cents=parse_money_cents(a.per_zone, field="per-zone"),
-            first_class_percent=a.first_percent,
-            refundable=not a.non_refundable,
-        ).to_dict(),
-        "list": lambda _a, s: _dicts(tickets.list_fares(s)),
-        "quote": lambda a, s: tickets.quote(s, a.fare, a.origin, a.destination, a.travel_class),
-    },
-    "ticket": {
-        "sell": lambda a, s: tickets.sell_ticket(
-            s,
-            a.actor,
-            a.service,
-            a.date,
-            a.fare,
-            a.origin,
-            a.destination,
-            travel_class=a.travel_class,
-        ).to_dict(),
-        "refund": lambda a, s: tickets.refund_ticket(s, a.actor, a.reference).to_dict(),
-        "list": _listed(
-            lambda a, s: tickets.list_tickets(
-                s, timetable.get_service(s, a.service, a.date), status=a.status
-            )
-        ),
-        "show": lambda a, s: tickets.get_ticket(s, a.reference).to_dict(),
-        "check-in": lambda a, s: tickets.check_in_ticket(s, a.actor, a.reference).to_dict(),
-        "change-class": lambda a, s: tickets.change_ticket_class(
-            s, a.actor, a.reference, a.travel_class
-        ).to_dict(),
-        "exchange": lambda a, s: exchanges.exchange_ticket(
-            s, a.actor, a.reference, a.service, a.date
-        ).to_dict(),
-    },
-    "pass": {
-        "sell": lambda a, s: passes.sell_pass(
-            s,
-            a.actor,
-            a.fare,
-            a.origin,
-            a.destination,
-            valid_from=a.valid_from,
-            duration_days=a.days,
-            travel_class=a.travel_class,
-        ).to_dict(),
-        "show": lambda a, s: passes.get_pass(s, a.reference).to_dict(),
-        "list": lambda a, s: _dicts(passes.list_passes(s, status=a.status, valid_on=a.valid_on)),
-        "validate": lambda a, s: passes.validate_pass(
-            s, a.reference, on_date=a.on_date, origin=a.origin, destination=a.destination
-        ),
-        "refund": lambda a, s: passes.refund_pass(s, a.actor, a.reference).to_dict(),
-        "freeze": lambda a, s: passes.freeze_pass(
-            s, a.actor, a.reference, from_date=a.from_date, days=a.days, reason=a.reason
-        ).to_dict(),
-        "freezes": lambda a, s: _dicts(passes.list_freezes(s, a.reference)),
-        "extend": lambda a, s: passes.extend_pass(
-            s, a.actor, a.reference, duration_days=a.days
-        ).to_dict(),
-        "report": lambda a, s: passes.pass_report(s, a.from_date, a.to_date),
-    },
-    "freight": {
-        "book": lambda a, s: freight.book_consignment(
-            s,
-            a.actor,
-            a.service,
-            a.date,
-            a.origin,
-            a.destination,
-            commodity=a.commodity,
-            weight_kg=a.weight_kg,
-            rate_cents_per_kg=parse_money_cents(a.rate_per_kg, field="rate-per-kg"),
-        ).to_dict(),
-        "list": _listed(
-            lambda a, s: freight_reports.list_consignments(
-                s, timetable.get_service(s, a.service, a.date), status=a.status
-            )
-        ),
-        "show": lambda a, s: freight.get_consignment(s, a.reference).to_dict(),
-        "events": lambda a, s: _dicts(freight_reports.consignment_events(s, a.reference)),
-        "amend": lambda a, s: freight.amend_weight(
-            s, a.actor, a.reference, a.weight_kg, note=a.note or ""
-        ).to_dict(),
-        "split": lambda a, s: freight.split_consignment(
-            s, a.actor, a.reference, a.weight_kg, note=a.note or ""
-        ),
-        "merge": lambda a, s: freight.merge_consignments(
-            s, a.actor, a.reference, a.other_reference, note=a.note or ""
-        ).to_dict(),
-        "report": lambda a, s: freight_reports.freight_report(s, a.from_date, a.to_date),
-        "deliver": lambda a, s: freight.deliver_consignment(
-            s,
-            a.actor,
-            a.reference,
-            received_by=a.received_by,
-            proof=a.proof,
-            on_date=a.on_date,
-            note=a.note or "",
-        ).to_dict(),
-        **{
-            name: (
-                lambda target: (
-                    lambda a, s: freight.transition_consignment(
-                        s, a.actor, a.reference, target, note=a.note or ""
-                    ).to_dict()
-                )
-            )(status)
-            for name, status in (
-                ("load", "loaded"),
-                ("depart", "in_transit"),
-                ("cancel", "cancelled"),
-            )
-        },
-    },
+    **COMMERCIAL_COMMANDS,
     "possession": {
         "propose": lambda a, s: possessions.propose_possession(
             s,
@@ -396,8 +269,8 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             a.from_code,
             a.to_code,
             a.date,
-            start_min=parse_clock(a.start, field="start"),
-            end_min=parse_clock(a.end, field="end"),
+            start_min=_possession_window(a)[0],
+            end_min=_possession_window(a)[1],
             reason=a.reason,
         ).to_dict(),
         "approve": _possession_transition("approved"),
@@ -408,7 +281,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         "conflicts": lambda a, s: possessions.possession_conflicts(
             s, possessions.get_possession(s, a.id)
         ),
-        "list": _listed(
+        "list": listed(
             lambda a, s: possessions.list_possessions(s, possession_date=a.date, status=a.status)
         ),
         "impact": lambda a, s: possessions.possession_impact(s, a.id),
@@ -419,9 +292,9 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             a.to_code,
             start_date=a.start_date,
             end_date=a.end_date,
-            weekdays=tuple(int(day) for day in a.weekdays.split(",") if day.strip()),
-            start_min=parse_clock(a.start, field="start"),
-            end_min=parse_clock(a.end, field="end"),
+            weekdays=parse_weekdays(a.weekdays),
+            start_min=_possession_window(a)[0],
+            end_min=_possession_window(a)[1],
             reason=a.reason,
         ),
     },
@@ -450,7 +323,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         "action-add": lambda a, s: incidents.add_action(
             s, a.actor, a.id, title=a.title, owner=a.owner, due_date=a.due
         ).to_dict(),
-        "actions": lambda a, s: _dicts(incidents.list_actions(s, a.id, status=a.status)),
+        "actions": lambda a, s: dicts(incidents.list_actions(s, a.id, status=a.status)),
         **{
             name: (
                 lambda target: (
@@ -462,7 +335,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         "overdue": lambda a, s: incidents.overdue_actions(s, a.on_date),
         "summary": lambda a, s: incidents.incident_summary(s, a.from_date, a.to_date),
         "claim-file": lambda a, s: compensation.file_claim(s, a.actor, a.id, a.reference).to_dict(),
-        "claim-list": lambda a, s: _dicts(
+        "claim-list": lambda a, s: dicts(
             compensation.list_claims(s, incident_id=a.incident, status=a.status)
         ),
         **{
@@ -480,7 +353,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             )
         },
         "claim-report": lambda a, s: compensation.compensation_report(s, a.from_date, a.to_date),
-        "list": _listed(
+        "list": listed(
             lambda a, s: incidents.list_incidents(s, status=a.status, service_code=a.service)
         ),
     },
@@ -503,7 +376,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
     },
     "actor": {
         "register": lambda a, s: actors.register_actor(s, a.actor, a.name, role=a.role).to_dict(),
-        "list": lambda _a, s: _dicts(actors.list_actors(s)),
+        "list": lambda _a, s: dicts(actors.list_actors(s)),
         "strict": lambda a, s: actors.set_strict_actors(s, a.actor, enabled=a.state == "on"),
     },
     "audit": {

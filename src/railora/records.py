@@ -173,6 +173,37 @@ _PRESENTATION_RENAMES = {
 }
 
 
+def money_presentation(**fields: int) -> dict[str, object]:
+    """Formatted + cents pairs for money fields, one shared shape.
+
+    ``money_presentation(amount=2200)`` presents ``amount: "22.00"`` and
+    ``amount_cents: 2200``; models with several money fields declare them
+    once here instead of repeating the pair per field.
+    """
+    presented: dict[str, object] = {}
+    for name, cents in fields.items():
+        presented[name] = format_money(cents)
+        presented[f"{name}_cents"] = cents
+    return presented
+
+
+def overdue_entries(
+    items: list[T], day: date, due_on: Callable[[T], str]
+) -> list[dict[str, object]]:
+    """Presentation dicts for overdue items, with days overdue derived.
+
+    Facilities and penalty notices both list what is past its due date;
+    the day count is computed here so the two lists cannot disagree
+    about what "overdue" means.
+    """
+    entries: list[dict[str, object]] = []
+    for item in items:
+        entry = item.to_dict()  # type: ignore[attr-defined]
+        entry["days_overdue"] = (day - date.fromisoformat(due_on(item))).days
+        entries.append(entry)
+    return entries
+
+
 def money_pair(price_cents: int, refund_cents: int | None) -> dict[str, object]:
     """Formatted price/refund extras shared by tickets and season passes."""
     return {
@@ -211,6 +242,7 @@ _REFERENCE_QUERIES = {
     "tickets": "SELECT id FROM tickets WHERE reference = ?",
     "consignments": "SELECT id FROM consignments WHERE reference = ?",
     "season_passes": "SELECT id FROM season_passes WHERE reference = ?",
+    "penalty_notices": "SELECT id FROM penalty_notices WHERE reference = ?",
 }
 
 

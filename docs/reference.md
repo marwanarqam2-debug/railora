@@ -148,6 +148,25 @@ running time implied by section speed limits.
   class, while seats remain. Free 48+ hours before departure on
   refundable fares, otherwise a flat 5.00 fee accumulates on the
   ticket; the original service is remembered. Closes at departure.
+- `ticket penalty-issue SERVICE DATE FARE ORIGIN DESTINATION --station CODE
+  --reason no_ticket|invalid_ticket|expired_pass|wrong_class|overstay
+  --passenger NAME [--class standard|first] [--on DATE]` — priced at the
+  greater of a published floor and a multiple of the leg fare, due in
+  21 days; one live notice per passenger, service and reason.
+- `ticket penalty-list [--status STATUS] [--service CODE]`
+- `ticket penalty-show REFERENCE`
+- `ticket penalty-appeal REFERENCE --reason TEXT --on DATE` — within
+  14 days of issue; payment waits for the decision.
+- `ticket penalty-decide REFERENCE --decision upheld|cancelled --on DATE
+  [--note TEXT]` — decided by someone other than the issuer; upholding
+  extends the due date.
+- `ticket penalty-pay REFERENCE --on DATE` — paying after the due date
+  adds a 50% late fee; large payments need a second person.
+- `ticket penalty-overdue --on DATE` — unpaid notices past due, with the
+  late fee payment would now carry.
+- `ticket penalty-report --from DATE --to DATE` — by reason and status,
+  paid cash and outstanding exposure stated separately. Paid penalties
+  join `report revenue-range` as their own stream.
 
 ## pass
 
@@ -242,7 +261,7 @@ running time implied by section speed limits.
 - `report punctuality --from DATE --to DATE` — incident delay by service.
 - `report possessions --from DATE --to DATE` — closure calendar by day.
 - `report revenue-range --from DATE --to DATE` — daily net revenue across
-  tickets, freight and season passes.
+  tickets, freight, season passes and paid penalty notices.
 - `report metrics` — Prometheus text gauges.
 
 ## export / import / backup / restore
