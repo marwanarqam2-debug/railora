@@ -363,11 +363,24 @@ def possession_impact(store: Store, possession_id: int) -> dict[str, object]:
             "possession impact aggregate",
         )
         totals = {name: int(row[name]) for name in totals}
+    cost_row = records.require_row(
+        store.fetchone(
+            "SELECT "
+            "(SELECT COALESCE(SUM(amount_cents), 0) FROM possession_estimates "
+            " WHERE possession_id = ? AND status = 'approved') AS estimate_cents, "
+            "(SELECT COALESCE(SUM(amount_cents), 0) FROM possession_cost_entries "
+            " WHERE possession_id = ?) AS actual_cents",
+            (possession.id, possession.id),
+        ),
+        "possession cost aggregate",
+    )
     return {
         "possession": possession.to_dict(),
         "services_affected": len(affected),
         "services": affected,
         **totals,
+        "cost_estimate_cents": int(cost_row["estimate_cents"]),
+        "cost_actual_cents": int(cost_row["actual_cents"]),
         "partial": bool(affected),
     }
 
