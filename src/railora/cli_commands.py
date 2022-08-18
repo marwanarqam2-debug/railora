@@ -24,6 +24,7 @@ from railora import (
     maintenance,
     network,
     observability,
+    possession_costs,
     possessions,
     reports,
     scheduling,
@@ -285,6 +286,29 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             lambda a, s: possessions.list_possessions(s, possession_date=a.date, status=a.status)
         ),
         "impact": lambda a, s: possessions.possession_impact(s, a.id),
+        "cost-estimate": lambda a, s: possession_costs.add_estimate(
+            s,
+            a.actor,
+            a.id,
+            category=a.category,
+            amount_cents=parse_money_cents(a.amount, field="amount"),
+        ).to_dict(),
+        "cost-approve": lambda a, s: possession_costs.approve_estimate(s, a.actor, a.id).to_dict(),
+        "cost-record": lambda a, s: possession_costs.record_cost(
+            s,
+            a.actor,
+            a.id,
+            category=a.category,
+            amount_cents=parse_money_cents(a.amount, field="amount"),
+            description=a.description,
+            on_date=a.on_date,
+        ).to_dict(),
+        "cost-list": lambda a, s: {
+            "estimates": dicts(possession_costs.list_estimates(s, a.id)),
+            "entries": dicts(possession_costs.list_entries(s, a.id)),
+        },
+        "cost-summary": lambda a, s: possession_costs.cost_summary(s, a.id),
+        "cost-report": lambda a, s: possession_costs.cost_report(s, a.from_date, a.to_date),
         "propose-series": lambda a, s: possessions.propose_series(
             s,
             a.actor,
