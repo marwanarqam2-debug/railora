@@ -279,13 +279,13 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """
             CREATE TABLE possession_cost_entries (
                 id INTEGER PRIMARY KEY,
+                entry_date TEXT NOT NULL,
                 possession_id INTEGER NOT NULL
                     REFERENCES possessions(id) ON DELETE CASCADE,
                 category TEXT NOT NULL CHECK (category IN ('labour', 'materials',
                     'plant', 'compensation', 'other')),
                 amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
                 description TEXT NOT NULL,
-                entry_date TEXT NOT NULL,
                 recorded_by TEXT NOT NULL,
                 recorded_at TEXT NOT NULL
             )

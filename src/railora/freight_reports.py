@@ -46,8 +46,8 @@ def freight_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
     status so cancelled tonnage is visible rather than silently dropped.
     Attribution is the service date, matching the revenue-range report.
     """
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
-    groups = store.query(
+    start, end, groups = records.range_groups(
+        store,
         "SELECT c.commodity AS commodity, c.status AS status, COUNT(*) AS consignments, "
         "COALESCE(SUM(c.weight_kg), 0) AS weight_kg, "
         "COALESCE(SUM(CASE WHEN c.status = 'cancelled' THEN 0 ELSE c.price_cents END), 0) "
@@ -56,8 +56,9 @@ def freight_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
         "FROM consignments c JOIN services s ON s.id = c.service_id "
         "WHERE s.service_date BETWEEN ? AND ? "
         "GROUP BY c.commodity, c.status ORDER BY c.commodity, c.status",
-        (start.isoformat(), end.isoformat()),
-        _report_group,
+        from_date,
+        to_date,
+        factory=_report_group,
     )
     report = records.grouped_range_report(
         start,

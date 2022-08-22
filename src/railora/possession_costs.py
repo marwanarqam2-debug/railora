@@ -17,6 +17,7 @@ cents and as a percentage of the estimate.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import cast
 
 from railora import possessions, records, values
 from railora.errors import ConflictError, StateError
@@ -31,7 +32,7 @@ _RECORDABLE = ("approved", "active", "completed")
 
 
 @dataclass(frozen=True)
-class CostEstimate(records.Record):
+class CostEstimate(records.AmountRecord):
     id: int
     possession_id: int
     category: str
@@ -40,14 +41,9 @@ class CostEstimate(records.Record):
     created_by: str
     approved_by: str | None
 
-    presentation_drop = ("amount_cents",)
-
-    def presentation_extra(self) -> dict[str, object]:
-        return records.money_presentation(amount=self.amount_cents)
-
 
 @dataclass(frozen=True)
-class CostEntry(records.Record):
+class CostEntry(records.AmountRecord):
     id: int
     possession_id: int
     category: str
@@ -55,11 +51,6 @@ class CostEntry(records.Record):
     description: str
     entry_date: str
     recorded_by: str
-
-    presentation_drop = ("amount_cents",)
-
-    def presentation_extra(self) -> dict[str, object]:
-        return records.money_presentation(amount=self.amount_cents)
 
 
 _estimate_from_row = records.row_factory(CostEstimate)
@@ -73,6 +64,35 @@ def _category(category: str) -> str:
 def _amount(amount_cents: int) -> int:
     return values.require_int_range(
         amount_cents, field="amount_cents", minimum=1, maximum=100000000
+    )
+
+
+def _require_estimable(possession: possessions.Possession) -> None:
+    if possession.status not in _ESTIMABLE:
+        raise StateError(
+            f"cannot estimate costs for a {possession.status} possession",
+            code="possession_not_estimable",
+        )
+
+
+def _draft_estimate(store: Store, possession_id: int, category: str) -> CostEstimate | None:
+    row = store.fetchone(
+        "SELECT * FROM possession_estimates WHERE possession_id = ? "
+        "AND category = ? AND status = 'draft'",
+        (possession_id, category),
+    )
+    return _estimate_from_row(row) if row is not None else None
+
+
+def _audit_cost(
+    store: Store, who: str, action: str, possession_id: int, category: str, amount: int
+) -> None:
+    store.audit(
+        who,
+        f"possession.cost_{action}",
+        "possession",
+        str(possession_id),
+        f"{category} {values.format_money(amount)}",
     )
 
 
@@ -104,20 +124,12 @@ def add_estimate(
     amount = _amount(amount_cents)
     with store.mutation(actor) as who:
         possession = possessions.get_possession(store, possession_id)
-        if possession.status not in _ESTIMABLE:
-            raise StateError(
-                f"cannot estimate costs for a {possession.status} possession",
-                code="possession_not_estimable",
-            )
-        draft = store.fetchone(
-            "SELECT id FROM possession_estimates WHERE possession_id = ? "
-            "AND category = ? AND status = 'draft'",
-            (possession.id, chosen),
-        )
+        _require_estimable(possession)
+        draft = _draft_estimate(store, possession.id, chosen)
         if draft is not None:
             raise ConflictError(
                 f"possession {possession.id} already has a draft {chosen} "
-                f"estimate ({draft['id']}); approve it before drafting another",
+                f"estimate ({draft.id}); approve it before drafting another",
                 code="estimate_draft_exists",
             )
         estimate_id = store.insert_id(
@@ -125,13 +137,7 @@ def add_estimate(
             "status, created_by, created_at) VALUES (?, ?, ?, 'draft', ?, ?)",
             (possession.id, chosen, amount, who, utc_now_iso()),
         )
-        store.audit(
-            who,
-            "possession.cost_estimate",
-            "possession",
-            str(possession.id),
-            f"{chosen} {values.format_money(amount)}",
-        )
+        _audit_cost(store, who, "estimate", possession.id, chosen, amount)
     return get_estimate(store, estimate_id)
 
 
@@ -153,12 +159,7 @@ def approve_estimate(store: Store, actor: str | None, estimate_id: int) -> CostE
                 "a cost estimate must be approved by someone other than its creator",
                 code="segregation_of_duties",
             )
-        possession = possessions.get_possession(store, estimate.possession_id)
-        if possession.status not in _ESTIMABLE:
-            raise StateError(
-                f"cannot approve costs for a {possession.status} possession",
-                code="possession_not_estimable",
-            )
+        _require_estimable(possessions.get_possession(store, estimate.possession_id))
         store.execute(
             "UPDATE possession_estimates SET status = 'superseded' "
             "WHERE possession_id = ? AND category = ? AND status = 'approved'",
@@ -169,12 +170,8 @@ def approve_estimate(store: Store, actor: str | None, estimate_id: int) -> CostE
             "approved_at = ? WHERE id = ?",
             (who, utc_now_iso(), estimate.id),
         )
-        store.audit(
-            who,
-            "possession.cost_approve",
-            "possession",
-            str(estimate.possession_id),
-            f"{estimate.category} {values.format_money(estimate.amount_cents)}",
+        _audit_cost(
+            store, who, "approve", estimate.possession_id, estimate.category, estimate.amount_cents
         )
     return get_estimate(store, estimate_id)
 
@@ -241,13 +238,7 @@ def record_cost(
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (possession.id, chosen, amount, what, day, who, utc_now_iso()),
         )
-        store.audit(
-            who,
-            "possession.cost_record",
-            "possession",
-            str(possession.id),
-            f"{chosen} {values.format_money(amount)}",
-        )
+        _audit_cost(store, who, "record", possession.id, chosen, amount)
     return get_one(
         store,
         "SELECT * FROM possession_cost_entries WHERE id = ?",
@@ -258,22 +249,35 @@ def record_cost(
     )
 
 
-def list_estimates(store: Store, possession_id: int) -> list[CostEstimate]:
+def _list_for_possession(
+    store: Store, possession_id: int, table: str, factory: object
+) -> list[object]:
     possessions.get_possession(store, possession_id)
-    return store.query(
-        "SELECT * FROM possession_estimates WHERE possession_id = ? ORDER BY id",
-        (possession_id,),
-        _estimate_from_row,
-    )
+    queries = {
+        "possession_estimates": "SELECT * FROM possession_estimates "
+        "WHERE possession_id = ? ORDER BY id",
+        "possession_cost_entries": "SELECT * FROM possession_cost_entries "
+        "WHERE possession_id = ? ORDER BY id",
+    }
+    return store.query(queries[table], (possession_id,), factory)  # type: ignore[arg-type]
+
+
+def list_estimates(store: Store, possession_id: int) -> list[CostEstimate]:
+    rows = _list_for_possession(store, possession_id, "possession_estimates", _estimate_from_row)
+    return cast("list[CostEstimate]", rows)
 
 
 def list_entries(store: Store, possession_id: int) -> list[CostEntry]:
-    possessions.get_possession(store, possession_id)
-    return store.query(
-        "SELECT * FROM possession_cost_entries WHERE possession_id = ? ORDER BY id",
-        (possession_id,),
-        _entry_from_row,
-    )
+    rows = _list_for_possession(store, possession_id, "possession_cost_entries", _entry_from_row)
+    return cast("list[CostEntry]", rows)
+
+
+def _totals(estimate_cents: int, actual_cents: int) -> dict[str, object]:
+    """Money presentation plus variance: the summary/report envelope."""
+    return {
+        **records.money_presentation(estimate=estimate_cents, actual=actual_cents),
+        **records.variance_fields(estimate_cents, actual_cents),
+    }
 
 
 def cost_summary(store: Store, possession_id: int) -> dict[str, object]:
@@ -285,13 +289,9 @@ def cost_summary(store: Store, possession_id: int) -> dict[str, object]:
     overrun: list[str] = []
     for category in COST_CATEGORIES:
         estimate = _approved_estimate(store, possession.id, category)
-        draft_row = store.fetchone(
-            "SELECT amount_cents FROM possession_estimates WHERE possession_id = ? "
-            "AND category = ? AND status = 'draft'",
-            (possession.id, category),
-        )
+        draft = _draft_estimate(store, possession.id, category)
         actual = _actual_total(store, possession.id, category)
-        if estimate is None and draft_row is None and actual == 0:
+        if estimate is None and draft is None and actual == 0:
             continue
         estimated = estimate.amount_cents if estimate is not None else 0
         total_estimate += estimated
@@ -301,24 +301,14 @@ def cost_summary(store: Store, possession_id: int) -> dict[str, object]:
         categories.append(
             {
                 "category": category,
-                **records.money_presentation(estimate=estimated, actual=actual),
-                "draft_cents": int(draft_row["amount_cents"]) if draft_row else None,
-                "variance_cents": actual - estimated,
-                "variance_percent": (
-                    round((actual - estimated) / estimated * 100, 1) if estimated else None
-                ),
+                **_totals(estimated, actual),
+                "draft_cents": draft.amount_cents if draft else None,
             }
         )
     return {
         "possession": possession.to_dict(),
         "categories": categories,
-        **records.money_presentation(estimate=total_estimate, actual=total_actual),
-        "variance_cents": total_actual - total_estimate,
-        "variance_percent": (
-            round((total_actual - total_estimate) / total_estimate * 100, 1)
-            if total_estimate
-            else None
-        ),
+        **_totals(total_estimate, total_actual),
         "overrun_categories": overrun,
         "partial": bool(overrun),
     }
@@ -326,30 +316,37 @@ def cost_summary(store: Store, possession_id: int) -> dict[str, object]:
 
 def cost_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Approved estimates and actuals by category over a possession range."""
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
-    estimate_rows = store.fetchall(
+    start, end, estimate_rows = records.range_groups(
+        store,
         "SELECT e.category AS category, COALESCE(SUM(e.amount_cents), 0) AS cents, "
         "COUNT(DISTINCT e.possession_id) AS possessions "
         "FROM possession_estimates e JOIN possessions p ON p.id = e.possession_id "
         "WHERE e.status = 'approved' AND p.possession_date BETWEEN ? AND ? "
         "GROUP BY e.category",
-        (start.isoformat(), end.isoformat()),
+        from_date,
+        to_date,
+        "category",
+        "cents",
+        "possessions",
+        int_fields=("cents", "possessions"),
     )
-    actual_rows = store.fetchall(
+    _, _, actual_rows = records.range_groups(
+        store,
         "SELECT c.category AS category, COALESCE(SUM(c.amount_cents), 0) AS cents "
         "FROM possession_cost_entries c JOIN possessions p ON p.id = c.possession_id "
         "WHERE p.possession_date BETWEEN ? AND ? GROUP BY c.category",
-        (start.isoformat(), end.isoformat()),
+        from_date,
+        to_date,
+        "category",
+        "cents",
+        int_fields=("cents",),
     )
-    estimates = {row["category"]: int(row["cents"]) for row in estimate_rows}
-    actuals = {row["category"]: int(row["cents"]) for row in actual_rows}
+    estimates = {str(row["category"]): records.as_int(row["cents"]) for row in estimate_rows}
+    actuals = {str(row["category"]): records.as_int(row["cents"]) for row in actual_rows}
     groups = [
         {
             "category": category,
-            **records.money_presentation(
-                estimate=estimates.get(category, 0), actual=actuals.get(category, 0)
-            ),
-            "variance_cents": actuals.get(category, 0) - estimates.get(category, 0),
+            **_totals(estimates.get(category, 0), actuals.get(category, 0)),
         }
         for category in COST_CATEGORIES
         if category in estimates or category in actuals
@@ -359,7 +356,6 @@ def cost_report(store: Store, from_date: str, to_date: str) -> dict[str, object]
     return {
         **values.range_fields(start, end),
         "groups": groups,
-        **records.money_presentation(estimate=total_estimate, actual=total_actual),
-        "variance_cents": total_actual - total_estimate,
-        "possessions_costed": sum(int(row["possessions"]) for row in estimate_rows),
+        **_totals(total_estimate, total_actual),
+        "possessions_costed": sum(records.as_int(row["possessions"]) for row in estimate_rows),
     }

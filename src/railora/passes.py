@@ -32,7 +32,6 @@ from railora.store import Store, utc_now_iso
 from railora.values import (
     format_money,
     parse_date,
-    parse_date_range,
     percent_of,
     require_choice,
     require_int_range,
@@ -453,8 +452,8 @@ def pass_report(store: Store, from_date: str, to_date: str) -> dict[str, object]
     came from keeping passes alive versus selling new ones; frozen days
     are the total freeze length on those passes whenever it falls.
     """
-    start, end = parse_date_range(from_date, to_date, max_days=366)
-    groups = store.query(
+    start, end, groups = records.range_groups(
+        store,
         "SELECT p.travel_class AS class, COUNT(*) AS passes, "
         "SUM(p.price_cents) AS price_cents, "
         "SUM(p.extension_cents) AS extension_cents, "
@@ -467,8 +466,12 @@ def pass_report(store: Store, from_date: str, to_date: str) -> dict[str, object]
         " AND p2.valid_from BETWEEN ? AND ?) AS frozen_days "
         "FROM season_passes p WHERE p.valid_from BETWEEN ? AND ? "
         "GROUP BY p.travel_class ORDER BY p.travel_class",
-        (start.isoformat(), end.isoformat(), start.isoformat(), end.isoformat()),
-        records.dict_factory("class", *_PASS_REPORT_FIELDS, int_fields=_PASS_REPORT_FIELDS),
+        from_date,
+        to_date,
+        "class",
+        *_PASS_REPORT_FIELDS,
+        int_fields=_PASS_REPORT_FIELDS,
+        range_repeats=2,
     )
     report = records.grouped_range_report(start, end, groups, _PASS_REPORT_FIELDS)
     report["net_cents"] = (

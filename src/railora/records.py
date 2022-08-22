@@ -17,7 +17,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
 from railora.errors import NotFoundError, StorageError, ValidationError
-from railora.values import format_money, range_fields
+from railora.values import format_money, parse_date_range, range_fields
 
 if TYPE_CHECKING:
     from railora.store import Store
@@ -123,6 +123,31 @@ def as_int(value: object) -> int:
     return value
 
 
+def range_groups(
+    store: Store,
+    sql: str,
+    from_date: str,
+    to_date: str,
+    *fields: str,
+    int_fields: tuple[str, ...] = (),
+    range_repeats: int = 1,
+    max_days: int | None = 366,
+    factory: Callable[[sqlite3.Row], dict[str, object]] | None = None,
+) -> tuple[date, date, list[dict[str, object]]]:
+    """Grouped rows for a date-range report, range parsed once here.
+
+    Every range report was the same parse/query/dict-factory trio with
+    its own SQL; the SQL and field list stay with the caller, the
+    plumbing lives here. ``range_repeats`` covers queries whose range
+    placeholders appear in a subquery as well as the outer WHERE.
+    """
+    start, end = parse_date_range(from_date, to_date, max_days=max_days)
+    params = (start.isoformat(), end.isoformat()) * range_repeats
+    row_factory = factory or dict_factory(*fields, int_fields=int_fields)
+    groups = store.query(sql, params, row_factory)
+    return start, end, groups
+
+
 def grouped_range_report(
     start: date | str,
     end: date | str,
@@ -171,6 +196,25 @@ _PRESENTATION_RENAMES = {
     "destination_code": "destination",
     "travel_class": "class",
 }
+
+
+class AmountRecord(Record):
+    """Record whose one money field is ``amount_cents``, presented paired."""
+
+    amount_cents: int
+    presentation_drop = ("amount_cents",)
+
+    def presentation_extra(self) -> dict[str, object]:
+        return money_presentation(amount=self.amount_cents)
+
+
+def variance_fields(estimate_cents: int, actual_cents: int) -> dict[str, object]:
+    """Derived variance of actual against estimate, cents and percent."""
+    variance = actual_cents - estimate_cents
+    return {
+        "variance_cents": variance,
+        "variance_percent": (round(variance / estimate_cents * 100, 1) if estimate_cents else None),
+    }
 
 
 def money_presentation(**fields: int) -> dict[str, object]:
