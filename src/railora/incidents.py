@@ -20,7 +20,6 @@ from railora.store import Store, utc_now_iso
 from railora.values import (
     format_clock,
     parse_date,
-    parse_date_range,
     require_choice,
     require_int_range,
     require_text,
@@ -294,8 +293,8 @@ def _summary_group(row: sqlite3.Row) -> dict[str, object]:
 
 def incident_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Incidents by category/severity/status with delay, action and claim counts."""
-    start, end = parse_date_range(from_date, to_date, max_days=366)
-    groups = store.query(
+    start, end, groups = records.range_groups(
+        store,
         "SELECT i.category AS category, i.severity AS severity, i.status AS status, "
         "COUNT(*) AS incidents, COALESCE(SUM(i.delay_min), 0) AS total_delay_min, "
         "COALESCE(AVG(i.delay_min), 0) AS mean_delay, "
@@ -321,8 +320,10 @@ def incident_summary(store: Store, from_date: str, to_date: str) -> dict[str, ob
         "WHERE s.service_date BETWEEN ? AND ? "
         "GROUP BY i.category, i.severity, i.status "
         "ORDER BY i.category, i.severity, i.status",
-        (start.isoformat(), end.isoformat()) * 4,
-        _summary_group,
+        from_date,
+        to_date,
+        range_repeats=4,
+        factory=_summary_group,
     )
     return records.grouped_range_report(start, end, groups, _SUMMARY_FIELDS)
 

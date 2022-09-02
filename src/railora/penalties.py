@@ -343,23 +343,22 @@ def penalty_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
     Issued exposure, cancelled write-offs and paid cash (penalty plus
     late fee) are stated separately, like compensation exposure.
     """
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
-    groups = store.query(
+    start, end, groups = records.range_groups(
+        store,
         "SELECT p.reason AS reason, p.status AS status, COUNT(*) AS notices, "
         "COALESCE(SUM(p.amount_cents), 0) AS amount_cents, "
         "COALESCE(SUM(p.late_fee_cents), 0) AS late_fee_cents "
         "FROM penalty_notices p JOIN services s ON s.id = p.service_id "
         "WHERE s.service_date BETWEEN ? AND ? "
         "GROUP BY p.reason, p.status ORDER BY p.reason, p.status",
-        (start.isoformat(), end.isoformat()),
-        records.dict_factory(
-            "reason",
-            "status",
-            "notices",
-            "amount_cents",
-            "late_fee_cents",
-            int_fields=("notices", "amount_cents", "late_fee_cents"),
-        ),
+        from_date,
+        to_date,
+        "reason",
+        "status",
+        "notices",
+        "amount_cents",
+        "late_fee_cents",
+        int_fields=("notices", "amount_cents", "late_fee_cents"),
     )
     report = records.grouped_range_report(
         start, end, groups, ("notices", "amount_cents", "late_fee_cents")

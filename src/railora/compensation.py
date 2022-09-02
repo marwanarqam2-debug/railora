@@ -22,7 +22,7 @@ from railora import incidents, records, tickets
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
-from railora.values import format_money, parse_date_range, percent_of, require_choice
+from railora.values import format_money, percent_of, require_choice
 
 # (minimum delay minutes, percent of net paid), checked in order.
 COMPENSATION_LADDER: tuple[tuple[int, int], ...] = (
@@ -48,7 +48,7 @@ def compensation_percent(delay_min: int) -> int:
 
 
 @dataclass(frozen=True)
-class CompensationClaim(records.Record):
+class CompensationClaim(records.AmountRecord):
     id: int
     incident_id: int
     ticket_reference: str
@@ -65,11 +65,6 @@ class CompensationClaim(records.Record):
     decision_note: str
     paid_by: str | None
     paid_at: str | None
-
-    presentation_drop = ("amount_cents",)
-
-    def presentation_extra(self) -> dict[str, object]:
-        return records.money_presentation(amount=self.amount_cents)
 
 
 _CLAIM_SELECT = (
@@ -206,8 +201,8 @@ def compensation_report(store: Store, from_date: str, to_date: str) -> dict[str,
     shows exposure (filed), commitment (approved) and cash out (paid)
     without blending them into one misleading total.
     """
-    start, end = parse_date_range(from_date, to_date, max_days=366)
-    groups = store.query(
+    start, end, groups = records.range_groups(
+        store,
         "SELECT c.status AS status, COUNT(*) AS claims, "
         "COALESCE(SUM(c.amount_cents), 0) AS amount_cents "
         "FROM compensation_claims c "
@@ -215,10 +210,12 @@ def compensation_report(store: Store, from_date: str, to_date: str) -> dict[str,
         "JOIN services s ON s.id = i.service_id "
         "WHERE s.service_date BETWEEN ? AND ? "
         "GROUP BY c.status ORDER BY c.status",
-        (start.isoformat(), end.isoformat()),
-        records.dict_factory(
-            "status", "claims", "amount_cents", int_fields=("claims", "amount_cents")
-        ),
+        from_date,
+        to_date,
+        "status",
+        "claims",
+        "amount_cents",
+        int_fields=("claims", "amount_cents"),
     )
     report = records.grouped_range_report(start, end, groups, ("claims", "amount_cents"))
     by_status = {str(group["status"]): records.as_int(group["amount_cents"]) for group in groups}

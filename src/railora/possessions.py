@@ -13,18 +13,10 @@ import json
 from dataclasses import dataclass
 from datetime import timedelta
 
-from railora import network, records, scheduling, timetable
+from railora import network, records, scheduling, timetable, values
 from railora.errors import ConflictError, Transitions, ValidationError, require_transition
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
-from railora.values import (
-    format_clock,
-    parse_date,
-    parse_date_range,
-    require_choice,
-    require_int_range,
-    require_text,
-)
 
 POSSESSION_STATUSES = ("proposed", "approved", "active", "completed", "cancelled")
 _TRANSITIONS: Transitions = {
@@ -55,8 +47,8 @@ class Possession(records.Record):
     def presentation_extra(self) -> dict[str, object]:
         return {
             "section": f"{self.from_code}-{self.to_code}",
-            "start": format_clock(self.start_min),
-            "end": format_clock(self.end_min),
+            "start": values.format_clock(self.start_min),
+            "end": values.format_clock(self.end_min),
         }
 
 
@@ -76,8 +68,8 @@ def get_possession(store: Store, possession_id: int) -> Possession:
 
 
 def _validated_window(start_min: int, end_min: int) -> tuple[int, int]:
-    start = require_int_range(start_min, field="start", minimum=0, maximum=2879)
-    end = require_int_range(end_min, field="end", minimum=0, maximum=2879)
+    start = values.require_int_range(start_min, field="start", minimum=0, maximum=2879)
+    end = values.require_int_range(end_min, field="end", minimum=0, maximum=2879)
     if end <= start:
         raise ValidationError("possession end must be after its start")
     return start, end
@@ -125,8 +117,8 @@ def propose_possession(
     reason: str,
 ) -> Possession:
     start, end = _validated_window(start_min, end_min)
-    day = parse_date(possession_date, field="possession date").isoformat()
-    why = require_text(reason, field="reason")
+    day = values.parse_date(possession_date, field="possession date").isoformat()
+    why = values.require_text(reason, field="reason")
     with store.mutation(actor) as who:
         section = _section_for(store, from_code, to_code)
         possession_id = _insert_possession(
@@ -177,7 +169,7 @@ def possession_conflicts(store: Store, possession: Possession) -> list[dict[str,
 def transition_possession(
     store: Store, actor: str | None, possession_id: int, target: str
 ) -> Possession:
-    wanted = require_choice(target, POSSESSION_STATUSES, field="status")
+    wanted = values.require_choice(target, POSSESSION_STATUSES, field="status")
     with store.mutation(actor) as who:
         possession = get_possession(store, possession_id)
         require_transition(f"possession {possession.id}", possession.status, wanted, _TRANSITIONS)
@@ -244,8 +236,8 @@ def propose_series(
     on its own merits, with the usual second-person rule.
     """
     start, end = _validated_window(start_min, end_min)
-    first_day, last_day = parse_date_range(start_date, end_date, max_days=366)
-    why = require_text(reason, field="reason")
+    first_day, last_day = values.parse_date_range(start_date, end_date, max_days=366)
+    why = values.require_text(reason, field="reason")
     chosen = sorted(set(weekdays))
     if not chosen or any(day < 0 or day > 6 for day in chosen):
         raise ValidationError(
@@ -339,8 +331,8 @@ def possession_impact(store: Store, possession_id: int) -> dict[str, object]:
                         "status": service.status,
                         "kind": service.kind,
                         "traverses": f"{traversal.from_code}-{traversal.to_code}",
-                        "from": format_clock(traversal.start_min),
-                        "to": format_clock(traversal.end_min),
+                        "from": values.format_clock(traversal.start_min),
+                        "to": values.format_clock(traversal.end_min),
                     }
                 )
                 break
@@ -363,11 +355,24 @@ def possession_impact(store: Store, possession_id: int) -> dict[str, object]:
             "possession impact aggregate",
         )
         totals = {name: int(row[name]) for name in totals}
+    cost_row = records.require_row(
+        store.fetchone(
+            "SELECT "
+            "(SELECT COALESCE(SUM(amount_cents), 0) FROM possession_estimates "
+            " WHERE possession_id = ? AND status = 'approved') AS estimate_cents, "
+            "(SELECT COALESCE(SUM(amount_cents), 0) FROM possession_cost_entries "
+            " WHERE possession_id = ?) AS actual_cents",
+            (possession.id, possession.id),
+        ),
+        "possession cost aggregate",
+    )
     return {
         "possession": possession.to_dict(),
         "services_affected": len(affected),
         "services": affected,
         **totals,
+        "cost_estimate_cents": int(cost_row["estimate_cents"]),
+        "cost_actual_cents": int(cost_row["actual_cents"]),
         "partial": bool(affected),
     }
 
@@ -376,11 +381,11 @@ def list_possessions(
     store: Store, *, possession_date: str | None = None, status: str | None = None
 ) -> list[Possession]:
     day = (
-        parse_date(possession_date, field="possession date").isoformat()
+        values.parse_date(possession_date, field="possession date").isoformat()
         if possession_date
         else None
     )
-    wanted = require_choice(status, POSSESSION_STATUSES, field="status") if status else None
+    wanted = values.require_choice(status, POSSESSION_STATUSES, field="status") if status else None
     return store.query(
         _POSSESSION_SELECT + "WHERE (? IS NULL OR p.possession_date = ?) "
         "AND (? IS NULL OR p.status = ?) ORDER BY p.possession_date, p.start_min",

@@ -221,6 +221,19 @@ running time implied by section speed limits.
   the window, with tickets sold, freight booked, crew rostered and
   units formed on them; exit 1 when services are affected.
 - `possession list [--date DATE] [--status STATUS]`
+- `possession cost-estimate ID --category labour|materials|plant|compensation|other --amount AMOUNT`
+  — one live draft per category.
+- `possession cost-approve ESTIMATE_ID` — approved by someone other than
+  the estimate's creator; supersedes the category's previous budget.
+- `possession cost-record ID --category CATEGORY --amount AMOUNT
+  --description TEXT [--on DATE]` — actuals need an approved estimate
+  for the category and may not exceed 120% of it; re-estimate first.
+- `possession cost-list ID` — estimates and recorded entries.
+- `possession cost-summary ID` — estimate vs actual by category with
+  derived variance and overrun categories named.
+- `possession cost-report --from DATE --to DATE` — approved estimates
+  and actuals by category over the possession dates in range.
+  `possession impact` also states the approved estimate and actuals.
 
 ## incident
 

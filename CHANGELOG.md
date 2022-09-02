@@ -6,6 +6,27 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.31.0] - 2023-12-23
+
+### Added
+- Possession costing: category estimates (labour, materials, plant,
+  compensation, other) drafted while a possession is proposed, approved
+  or active, approved by a second person, with newer approved estimates
+  superseding older ones per category.
+- Actual cost entries against approved categories only, capped at 120%
+  of the approved estimate until the work is re-estimated and
+  re-approved; completed possessions still record late actuals.
+- `possession cost-estimate/cost-approve/cost-record/cost-list/
+  cost-summary/cost-report` commands; cost summary and report derive
+  variance in cents and percent and flag overrun categories, and
+  possession impact now carries estimate and actual cost totals.
+
+### Changed
+- Shared amount-record, variance and date-range report helpers replace
+  per-module copies across compensation, defects, freight, incidents,
+  maintenance, passes, penalties and possession costing.
+
+
 ## [0.30.0] - 2023-12-23
 
 ### Added

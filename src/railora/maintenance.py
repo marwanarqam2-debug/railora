@@ -356,8 +356,8 @@ def maintenance_costs(store: Store, from_date: str, to_date: str) -> dict[str, o
     count; a unit whose work was never priced does not appear, rather
     than appearing at zero and looking cheap.
     """
-    start, end = parse_date_range(from_date, to_date, max_days=366)
-    groups = store.query(
+    start, end, groups = records.range_groups(
+        store,
         "SELECT u.code AS unit, COUNT(*) AS records, "
         "SUM(m.estimated_cents) AS estimated_cents, "
         "SUM(m.actual_cents) AS actual_cents, "
@@ -369,10 +369,12 @@ def maintenance_costs(store: Store, from_date: str, to_date: str) -> dict[str, o
         "WHERE m.status = 'completed' AND m.actual_cents IS NOT NULL "
         "AND m.completed_on BETWEEN ? AND ? "
         "GROUP BY u.code ORDER BY variance_cents DESC, u.code",
-        (start.isoformat(), end.isoformat()),
-        records.dict_factory(
-            "unit", "records", *_COST_FIELDS, int_fields=("records", *_COST_FIELDS)
-        ),
+        from_date,
+        to_date,
+        "unit",
+        "records",
+        *_COST_FIELDS,
+        int_fields=("records", *_COST_FIELDS),
     )
     return records.grouped_range_report(
         start,

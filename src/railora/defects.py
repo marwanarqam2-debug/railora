@@ -142,16 +142,20 @@ def open_defects_for_service(store: Store, service: timetable.Service) -> list[d
 
 def defect_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Defects reported in a range, grouped by severity and status."""
-    start, end = values.parse_date_range(from_date, to_date)
-    groups = store.query(
+    start, end, groups = records.range_groups(
+        store,
         "SELECT severity, status, COUNT(*) AS defects, "
         "COUNT(DISTINCT unit_id) AS units FROM unit_defects "
         "WHERE substr(reported_at, 1, 10) BETWEEN ? AND ? "
         "GROUP BY severity, status ORDER BY severity, status",
-        (start.isoformat(), end.isoformat()),
-        records.dict_factory(
-            "severity", "status", "defects", "units", int_fields=("defects", "units")
-        ),
+        from_date,
+        to_date,
+        "severity",
+        "status",
+        "defects",
+        "units",
+        int_fields=("defects", "units"),
+        max_days=None,
     )
     report = records.grouped_range_report(start, end, groups, ("defects",))
     report["open_blocking"] = store.scalar_int(

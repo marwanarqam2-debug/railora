@@ -255,4 +255,43 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX penalty_notices_due_idx ON penalty_notices(due_on, status)",
         ),
     ),
+    (
+        21,
+        (
+            """
+            CREATE TABLE possession_estimates (
+                id INTEGER PRIMARY KEY,
+                possession_id INTEGER NOT NULL
+                    REFERENCES possessions(id) ON DELETE CASCADE,
+                category TEXT NOT NULL CHECK (category IN ('labour', 'materials',
+                    'plant', 'compensation', 'other')),
+                amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+                status TEXT NOT NULL DEFAULT 'draft'
+                    CHECK (status IN ('draft', 'approved', 'superseded')),
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                approved_by TEXT,
+                approved_at TEXT
+            )
+            """,
+            "CREATE INDEX possession_estimates_idx "
+            "ON possession_estimates(possession_id, category, status)",
+            """
+            CREATE TABLE possession_cost_entries (
+                id INTEGER PRIMARY KEY,
+                entry_date TEXT NOT NULL,
+                possession_id INTEGER NOT NULL
+                    REFERENCES possessions(id) ON DELETE CASCADE,
+                category TEXT NOT NULL CHECK (category IN ('labour', 'materials',
+                    'plant', 'compensation', 'other')),
+                amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+                description TEXT NOT NULL,
+                recorded_by TEXT NOT NULL,
+                recorded_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX possession_cost_entries_idx "
+            "ON possession_cost_entries(possession_id, category)",
+        ),
+    ),
 )

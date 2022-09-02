@@ -370,11 +370,7 @@ def refund_ticket(
 
 
 def check_in_ticket(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    *,
-    now: datetime | None = None,
+    store: Store, actor: str | None, reference: str, *, at: datetime | None = None
 ) -> Ticket:
     """Mark a sold ticket used, inside its check-in window only.
 
@@ -384,7 +380,7 @@ def check_in_ticket(
     Outside it the answer is a typed refusal, never a silent acceptance
     that would let yesterday's ticket travel today.
     """
-    check_in_moment = moment_or_now(now)
+    check_in_moment = moment_or_now(at)
     with store.mutation(actor) as who:
         ticket = require_sold_ticket(store, reference, "checkable")
         service = timetable.service_of(store, ticket)
