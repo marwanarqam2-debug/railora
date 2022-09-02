@@ -276,7 +276,7 @@ def duties_for(store: Store, member: CrewMember) -> list[tuple[timetable.Service
     return duties
 
 
-def _check_assignable(store: Store, service: timetable.Service, member: CrewMember) -> None:
+def check_assignable(store: Store, service: timetable.Service, member: CrewMember) -> None:
     """Qualification, duty-length, overlap and rest rules for one rostering.
 
     Shared by assign and replace so a swap can never smuggle in a member
@@ -354,7 +354,7 @@ def assign_crew(
     with store.mutation(actor) as who:
         service = _open_service(store, service_code, service_date)
         member = get_member(store, crew_code)
-        _check_assignable(store, service, member)
+        check_assignable(store, service, member)
         try:
             store.execute(
                 "INSERT INTO roster(service_id, crew_id) VALUES (?, ?)",
@@ -418,7 +418,7 @@ def replace_crew(
                     f"{new.code} is already rostered on {service.code}",
                     code="crew_already_rostered",
                 )
-            _check_assignable(store, service, new)
+            check_assignable(store, service, new)
             store.execute(
                 "DELETE FROM roster WHERE service_id = ? AND crew_id = ?",
                 (service.id, old.id),

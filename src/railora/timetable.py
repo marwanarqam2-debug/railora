@@ -79,6 +79,10 @@ class Service:
         """The service/date pair every report row about a service carries."""
         return {"service": self.code, "date": self.service_date}
 
+    def summary_fields(self) -> dict[str, object]:
+        """Identity plus kind/status, for planning reports over services."""
+        return {**self.identity_fields(), "kind": self.kind, "status": self.status}
+
     @property
     def ref(self) -> str:
         """Audit-trail identity of one dated service, e.g. ``IC1@2026-12-24``."""

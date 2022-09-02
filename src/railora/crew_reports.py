@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from railora import crew, defects, stock, timetable
+from railora import crew, crew_coverage, defects, stock, timetable
 from railora.store import Store
 from railora.values import format_clock, parse_date_range, range_fields
 
@@ -75,10 +75,7 @@ def readiness(store: Store, service: timetable.Service) -> dict[str, object]:
     missing: list[str] = []
     if not any(unit.kind in ("locomotive", "dmu", "emu") for unit in units):
         missing.append("powered unit")
-    present_roles = {member.role for member in members}
-    for role in crew.REQUIRED_ROLES.get(service.kind, ("driver",)):
-        if role not in present_roles:
-            missing.append(role)
+    missing.extend(crew_coverage.missing_roles(store, service))
     warnings = stock.maintenance_warnings(store, service)
     missing.extend(f"maintenance due: {warning['unit']}" for warning in warnings)
     open_defects = defects.open_defects_for_service(store, service)
