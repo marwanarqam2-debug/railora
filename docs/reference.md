@@ -123,6 +123,15 @@ running time implied by section speed limits.
   rostering inside an active absence is refused.
 - `crew unavailable-list [--crew CODE] [--status STATUS]`
 - `crew unavailable-cancel ID`
+- `crew coverage-gaps --from DATE --to DATE` — uncovered required roles on
+  draft/published services, with eligible-candidate counts and best fill.
+- `crew coverage-candidates SERVICE DATE ROLE` — every member of the role,
+  eligible first (home at origin, lightest week, widest rest margin);
+  ineligible members carry the rostering rule that refuses them.
+- `crew coverage-fill SERVICE DATE ROLE [--crew CODE]` — roster the named
+  member or the best candidate into a missing role, rule-checked.
+- `crew coverage-auto --from DATE --to DATE` — fill every gap in order,
+  re-ranking after each assignment; unfillable gaps report their reason.
 
 ## fare
 

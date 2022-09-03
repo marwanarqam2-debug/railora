@@ -260,6 +260,15 @@ def build_parser() -> argparse.ArgumentParser:
     cunavail_list = crew_cmd.add_parser("unavailable-list", help="list crew unavailability")
     cunavail_list.add_argument("--crew", default=None)
     _status(cunavail_list)
+    cgaps = crew_cmd.add_parser("coverage-gaps", help="uncovered roles in a range")
+    _range_args(cgaps)
+    ccand = crew_cmd.add_parser("coverage-candidates", help="ranked members for a gap")
+    _args(ccand, "service", "date", "role")
+    cfill = crew_cmd.add_parser("coverage-fill", help="roster a member into a gap")
+    _args(cfill, "service", "date", "role")
+    cfill.add_argument("--crew", default=None, help="named member; default best candidate")
+    cauto = crew_cmd.add_parser("coverage-auto", help="fill every gap in a range")
+    _range_args(cauto)
     cunavail_cancel = crew_cmd.add_parser(
         "unavailable-cancel", help="cancel a crew unavailability record"
     )
