@@ -108,6 +108,17 @@ def require_code(text: str, *, field: str = "code") -> str:
     return cleaned
 
 
+def normalise_reference(reference: str) -> str:
+    """Canonical form of a customer-facing reference: trimmed, upper case."""
+    return reference.strip().upper()
+
+
+def require_distinct_stations(origin_code: str, destination_code: str) -> None:
+    """Refuse a journey, fare or route from a station to itself."""
+    if origin_code == destination_code:
+        raise ValidationError("origin and destination are the same station")
+
+
 def require_text(text: str, *, field: str, max_length: int = 200) -> str:
     cleaned = " ".join(text.split())
     if not cleaned:

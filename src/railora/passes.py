@@ -31,9 +31,11 @@ from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_money,
+    normalise_reference,
     parse_date,
     percent_of,
     require_choice,
+    require_distinct_stations,
     require_int_range,
     require_text,
 )
@@ -142,8 +144,7 @@ def _pass_price(
     fare = tickets.get_fare(store, fare_code)
     first = network.get_station(store, origin)
     second = network.get_station(store, destination)
-    if first.code == second.code:
-        raise ValidationError("origin and destination are the same station")
+    require_distinct_stations(first.code, second.code)
     single = fare.price_cents(tickets.zones_between(first, second), travel_class)
     return single * SEASON_MULTIPLIERS[duration_days], fare.id, first.code, second.code
 
@@ -197,7 +198,7 @@ def get_pass(store: Store, reference: str) -> SeasonPass:
     return get_one(
         store,
         _SEASON_SELECT + "WHERE p.reference = ?",
-        reference.strip().upper(),
+        normalise_reference(reference),
         _from_row,
         "season pass",
         "pass_not_found",

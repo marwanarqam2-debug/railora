@@ -32,7 +32,7 @@ from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
 CONSIGNMENT_STATUSES = ("booked", "loaded", "in_transit", "delivered", "cancelled")
-_TRANSITIONS: Transitions = {
+_CONSIGNMENT_TRANSITIONS: Transitions = {
     "booked": ("loaded", "cancelled"),
     "loaded": ("in_transit",),
     "in_transit": ("delivered",),
@@ -101,7 +101,7 @@ def get_consignment(store: Store, reference: str) -> Consignment:
     return get_one(
         store,
         CONSIGNMENT_SELECT + "WHERE c.reference = ?",
-        reference.strip().upper(),
+        values.normalise_reference(reference),
         consignment_from_row,
         "consignment",
     )
@@ -239,6 +239,22 @@ _SERVICE_STATES: dict[str, tuple[str, ...]] = {
 }
 
 
+def _service_in_state(
+    store: Store,
+    consignment: Consignment,
+    states: tuple[str, ...],
+    action: str,
+    code: str = "service_not_ready",
+) -> timetable.Service:
+    """The consignment's service, refusing states the action cannot run in."""
+    service = timetable.service_of(store, consignment)
+    if service.status not in states:
+        raise StateError(
+            f"cannot {action} while service {service.code} is {service.status}", code=code
+        )
+    return service
+
+
 def transition_consignment(
     store: Store, actor: str | None, reference: str, target: str, *, note: str = ""
 ) -> Consignment:
@@ -251,15 +267,14 @@ def transition_consignment(
     with store.mutation(actor) as who:
         consignment = get_consignment(store, reference)
         require_transition(
-            f"consignment {consignment.reference}", consignment.status, wanted, _TRANSITIONS
+            f"consignment {consignment.reference}",
+            consignment.status,
+            wanted,
+            _CONSIGNMENT_TRANSITIONS,
         )
-        service = timetable.service_of(store, consignment)
-        if service.status not in _SERVICE_STATES[wanted]:
-            raise StateError(
-                f"cannot move a consignment to {wanted} while service "
-                f"{service.code} is {service.status}",
-                code="service_not_ready",
-            )
+        _service_in_state(
+            store, consignment, _SERVICE_STATES[wanted], f"move a consignment to {wanted}"
+        )
         store.execute("UPDATE consignments SET status = ? WHERE id = ?", (wanted, consignment.id))
         _record_event(store, consignment.id, wanted, who, note.strip())
         store.audit(
@@ -306,14 +321,11 @@ def deliver_consignment(
             f"consignment {consignment.reference}",
             consignment.status,
             "delivered",
-            _TRANSITIONS,
+            _CONSIGNMENT_TRANSITIONS,
         )
-        service = timetable.service_of(store, consignment)
-        if service.status not in _SERVICE_STATES["delivered"]:
-            raise StateError(
-                f"cannot deliver freight while service {service.code} is {service.status}",
-                code="service_not_ready",
-            )
+        service = _service_in_state(
+            store, consignment, _SERVICE_STATES["delivered"], "deliver freight"
+        )
         if day.isoformat() < service.service_date:
             raise ConflictError(
                 f"delivery date {day} is before service date {service.service_date}",
@@ -339,8 +351,9 @@ def amend_weight(
     """Change the booked weight before loading, repricing at the same rate."""
     weight = values.require_int_range(weight_kg, field="weight_kg", minimum=1, maximum=200000)
     with store.mutation(actor) as who:
-        consignment = _require_booked(store, reference, "amended", "consignment_not_amendable")
-        service = timetable.service_of(store, consignment)
+        consignment, service = _require_booked(
+            store, reference, "amended", "consignment_not_amendable"
+        )
         _require_capacity(store, service, weight, replacing_kg=consignment.weight_kg)
         price = weight * consignment.rate_cents_per_kg
         store.execute(
@@ -361,20 +374,17 @@ def amend_weight(
 
 def _require_booked(
     store: Store, reference: str, action: str, code: str = "consignment_not_booked"
-) -> Consignment:
+) -> tuple[Consignment, timetable.Service]:
     consignment = get_consignment(store, reference)
     if consignment.status != "booked":
         raise StateError(
             f"only a booked consignment can be {action}; this one is {consignment.status}",
             code=code,
         )
-    service = timetable.service_of(store, consignment)
-    if service.status not in ("draft", "published"):
-        raise StateError(
-            f"cannot {action} freight on a {service.status} service",
-            code="service_closed",
-        )
-    return consignment
+    service = _service_in_state(
+        store, consignment, ("draft", "published"), f"{action} freight", code="service_closed"
+    )
+    return consignment, service
 
 
 def split_consignment(
@@ -391,7 +401,7 @@ def split_consignment(
         split_weight_kg, field="weight_kg", minimum=1, maximum=200000
     )
     with store.mutation(actor) as who:
-        consignment = _require_booked(store, reference, "split")
+        consignment, service = _require_booked(store, reference, "split")
         if split_weight >= consignment.weight_kg:
             raise ConflictError(
                 f"split weight {split_weight} kg must leave some of the "
@@ -401,7 +411,7 @@ def split_consignment(
         remaining = consignment.weight_kg - split_weight
         new_id, new_reference = _insert_consignment(
             store,
-            service_id=timetable.service_of(store, consignment).id,
+            service_id=service.id,
             origin_code=consignment.origin_code,
             destination_code=consignment.destination_code,
             commodity=consignment.commodity,
@@ -440,8 +450,8 @@ def merge_consignments(
     total booked weight is unchanged.
     """
     with store.mutation(actor) as who:
-        consignment = _require_booked(store, reference, "merged")
-        other = _require_booked(store, other_reference, "merged")
+        consignment, _service = _require_booked(store, reference, "merged")
+        other, _other_service = _require_booked(store, other_reference, "merged")
         if consignment.id == other.id:
             raise ConflictError("a consignment cannot merge with itself", code="merge_with_self")
         mismatches = [

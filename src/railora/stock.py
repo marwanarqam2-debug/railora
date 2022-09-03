@@ -27,7 +27,7 @@ from railora.values import (
 UNIT_KINDS = ("locomotive", "dmu", "emu", "coach", "wagon")
 POWER_TYPES = ("diesel", "electric", "none")
 UNIT_STATUSES = ("available", "maintenance", "failed", "withdrawn")
-_TRANSITIONS: Transitions = {
+_UNIT_TRANSITIONS: Transitions = {
     "available": ("maintenance", "failed", "withdrawn"),
     "maintenance": ("available", "withdrawn"),
     "failed": ("maintenance", "withdrawn"),
@@ -119,7 +119,7 @@ def list_units(store: Store, *, status: str | None = None) -> list[StockUnit]:
 
 
 def apply_status_change(store: Store, who: str, unit: StockUnit, wanted: str) -> None:
-    require_transition(f"unit {unit.code}", unit.status, wanted, _TRANSITIONS)
+    require_transition(f"unit {unit.code}", unit.status, wanted, _UNIT_TRANSITIONS)
     store.execute("UPDATE stock_units SET status = ? WHERE id = ?", (wanted, unit.id))
     store.audit(who, f"stock.{wanted}", "stock_unit", unit.code, f"{unit.status}->{wanted}")
 

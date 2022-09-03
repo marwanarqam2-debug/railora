@@ -23,7 +23,7 @@ from railora.values import format_clock, require_choice
 
 PLATFORM_BUFFER_MIN = 3
 HEADWAY_MIN = 3
-_TRANSITIONS: Transitions = {
+_SERVICE_TRANSITIONS: Transitions = {
     "draft": ("published", "cancelled"),
     "published": ("completed", "cancelled"),
     "completed": (),
@@ -242,7 +242,7 @@ def transition_service(
     wanted = require_choice(target, timetable.SERVICE_STATUSES, field="status")
     with store.mutation(actor) as who:
         service = timetable.get_service(store, code, service_date)
-        require_transition(f"service {service.code}", service.status, wanted, _TRANSITIONS)
+        require_transition(f"service {service.code}", service.status, wanted, _SERVICE_TRANSITIONS)
         if wanted == "published":
             if len(service.stops) < 2:
                 raise StateError(

@@ -19,7 +19,7 @@ from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
 POSSESSION_STATUSES = ("proposed", "approved", "active", "completed", "cancelled")
-_TRANSITIONS: Transitions = {
+_POSSESSION_TRANSITIONS: Transitions = {
     "proposed": ("approved", "cancelled"),
     "approved": ("active", "cancelled"),
     "active": ("completed",),
@@ -172,7 +172,9 @@ def transition_possession(
     wanted = values.require_choice(target, POSSESSION_STATUSES, field="status")
     with store.mutation(actor) as who:
         possession = get_possession(store, possession_id)
-        require_transition(f"possession {possession.id}", possession.status, wanted, _TRANSITIONS)
+        require_transition(
+            f"possession {possession.id}", possession.status, wanted, _POSSESSION_TRANSITIONS
+        )
         if wanted == "approved":
             if who == possession.created_by:
                 raise ConflictError(

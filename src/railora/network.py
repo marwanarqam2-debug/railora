@@ -18,7 +18,13 @@ from railora import records
 from railora.errors import ConflictError, NotFoundError, ValidationError
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
-from railora.values import parse_date, require_code, require_int_range, require_text
+from railora.values import (
+    parse_date,
+    require_code,
+    require_distinct_stations,
+    require_int_range,
+    require_text,
+)
 
 
 @dataclass(frozen=True)
@@ -209,8 +215,7 @@ def find_route(store: Store, origin: str, destination: str) -> Route:
     """Shortest route by distance; ties break toward fewer sections."""
     start = get_station(store, origin).code
     goal = get_station(store, destination).code
-    if start == goal:
-        raise ValidationError("origin and destination are the same station")
+    require_distinct_stations(start, goal)
     adjacency: dict[str, list[Section]] = {}
     for section in list_sections(store):
         adjacency.setdefault(section.from_code, []).append(section)

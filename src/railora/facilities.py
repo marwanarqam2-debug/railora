@@ -43,7 +43,7 @@ FACILITY_KINDS = (
 FACILITY_STATUSES = ("open", "closed", "maintenance")
 # Kinds whose absence removes step-free access from a station.
 STEP_FREE_KINDS = ("lift", "ramp")
-_TRANSITIONS: Transitions = {
+_FACILITY_TRANSITIONS: Transitions = {
     "open": ("closed", "maintenance"),
     "closed": ("open", "maintenance"),
     "maintenance": ("open", "closed"),
@@ -241,7 +241,7 @@ def transition_facility(
             f"facility {facility.ref}",
             facility.status,
             wanted,
-            _TRANSITIONS,
+            _FACILITY_TRANSITIONS,
         )
         if wanted != "open":
             _require_step_free_survives(store, facility)
