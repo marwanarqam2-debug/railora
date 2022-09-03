@@ -26,9 +26,11 @@ from railora.values import (
     format_money,
     minutes_between,
     moment_or_now,
+    normalise_reference,
     percent_of,
     require_choice,
     require_code,
+    require_distinct_stations,
     require_int_range,
     require_text,
 )
@@ -205,8 +207,7 @@ def quote(
     fare = get_fare(store, fare_code)
     start = network.get_station(store, origin)
     end = network.get_station(store, destination)
-    if start.code == end.code:
-        raise ValidationError("origin and destination are the same station")
+    require_distinct_stations(start.code, end.code)
     chosen = require_choice(travel_class, TRAVEL_CLASSES, field="class")
     zones, price = leg_price_cents(fare, start, end, chosen)
     return {
@@ -238,7 +239,7 @@ def get_ticket(store: Store, reference: str) -> Ticket:
     return get_one(
         store,
         _TICKET_SELECT + "WHERE t.reference = ?",
-        reference.strip().upper(),
+        normalise_reference(reference),
         _ticket_from_row,
         "ticket",
     )

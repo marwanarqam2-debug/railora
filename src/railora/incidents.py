@@ -29,7 +29,7 @@ INCIDENT_CATEGORIES = ("signal", "track", "stock", "crew", "weather", "other")
 SEVERITIES = ("minor", "major", "critical")
 INCIDENT_STATUSES = ("open", "investigating", "resolved")
 ACTION_STATUSES = ("open", "done", "cancelled")
-_TRANSITIONS: Transitions = {
+_INCIDENT_TRANSITIONS: Transitions = {
     "open": ("investigating", "resolved"),
     "investigating": ("resolved",),
     "resolved": (),
@@ -127,7 +127,9 @@ def transition_incident(store: Store, actor: str | None, incident_id: int, targe
     wanted = require_choice(target, INCIDENT_STATUSES, field="status")
     with store.mutation(actor) as who:
         incident = get_incident(store, incident_id)
-        require_transition(f"incident {incident.id}", incident.status, wanted, _TRANSITIONS)
+        require_transition(
+            f"incident {incident.id}", incident.status, wanted, _INCIDENT_TRANSITIONS
+        )
         if wanted == "resolved":
             open_actions = _open_action_count(store, incident.id)
             if open_actions:

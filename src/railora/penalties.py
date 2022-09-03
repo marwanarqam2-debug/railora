@@ -33,7 +33,7 @@ PENALTY_RULES: dict[str, tuple[int, int]] = {
 }
 PENALTY_REASONS = tuple(PENALTY_RULES)
 PENALTY_STATUSES = ("issued", "appealed", "upheld", "cancelled", "paid")
-_TRANSITIONS: Transitions = {
+_PENALTY_TRANSITIONS: Transitions = {
     "issued": ("appealed", "paid"),
     "appealed": ("upheld", "cancelled"),
     "upheld": ("paid",),
@@ -109,7 +109,7 @@ def get_notice(store: Store, reference: str) -> PenaltyNotice:
     return get_one(
         store,
         _PENALTY_SELECT + "WHERE p.reference = ?",
-        reference.strip().upper(),
+        values.normalise_reference(reference),
         _from_row,
         "penalty notice",
         "penalty_not_found",
@@ -211,7 +211,7 @@ def appeal_notice(
     with store.mutation(actor) as who:
         notice = get_notice(store, reference)
         require_transition(
-            f"penalty notice {notice.reference}", notice.status, "appealed", _TRANSITIONS
+            f"penalty notice {notice.reference}", notice.status, "appealed", _PENALTY_TRANSITIONS
         )
         deadline = date.fromisoformat(notice.issued_on) + timedelta(days=APPEAL_WINDOW_DAYS)
         if day > deadline:
@@ -248,7 +248,7 @@ def decide_appeal(
     with store.mutation(actor) as who:
         notice = get_notice(store, reference)
         require_transition(
-            f"penalty notice {notice.reference}", notice.status, wanted, _TRANSITIONS
+            f"penalty notice {notice.reference}", notice.status, wanted, _PENALTY_TRANSITIONS
         )
         if who == notice.issued_by:
             raise ConflictError(

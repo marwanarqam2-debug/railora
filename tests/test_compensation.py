@@ -14,13 +14,15 @@ class CompensationTests(TicketingTestCase):
     def incident(self, delay: int) -> incidents.Incident:
         return self.report("signal", "major", delay, "points failure")
 
+    def claim(self, delay: int = 60) -> compensation.CompensationClaim:
+        return compensation.file_claim(
+            self.store, "sam", self.incident(delay).id, self.sell().reference
+        )
+
     def test_ladder_amounts_from_net_paid(self) -> None:
         for delay, percent, amount in ((30, 25, 275), (75, 50, 550), (180, 100, 1100)):
             with self.subTest(delay=delay):
-                ticket = self.sell()
-                claim = compensation.file_claim(
-                    self.store, "sam", self.incident(delay).id, ticket.reference
-                )
+                claim = self.claim(delay)
                 self.assertEqual((claim.percent, claim.amount_cents), (percent, amount))
                 self.assertEqual(claim.to_dict()["amount"], f"{amount // 100}.{amount % 100:02d}")
 
@@ -54,8 +56,7 @@ class CompensationTests(TicketingTestCase):
         self.assertNotEqual(refiled.id, claim.id)
 
     def test_approve_pay_flow_and_illegal_jumps(self) -> None:
-        ticket = self.sell()
-        claim = compensation.file_claim(self.store, "sam", self.incident(60).id, ticket.reference)
+        claim = self.claim()
         with self.assert_error("illegal_transition"):
             compensation.transition_claim(self.store, "pat", claim.id, "paid")
         approved = compensation.transition_claim(self.store, "pat", claim.id, "approved")

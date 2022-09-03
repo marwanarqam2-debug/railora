@@ -17,6 +17,7 @@ from railora import (
     actors,
     compensation,
     crew,
+    crew_coverage,
     crew_reports,
     defects,
     facilities,
@@ -261,6 +262,12 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             crew.list_unavailability(s, crew_code=a.crew, status=a.status)
         ),
         "unavailable-cancel": lambda a, s: crew.cancel_unavailability(s, a.actor, a.id).to_dict(),
+        "coverage-gaps": lambda a, s: crew_coverage.coverage_gaps(s, a.from_date, a.to_date),
+        "coverage-candidates": lambda a, s: crew_coverage.candidates(s, a.service, a.date, a.role),
+        "coverage-fill": lambda a, s: crew_coverage.fill_gap(
+            s, a.actor, a.service, a.date, a.role, crew_code=a.crew
+        ),
+        "coverage-auto": lambda a, s: crew_coverage.auto_fill(s, a.actor, a.from_date, a.to_date),
     },
     **COMMERCIAL_COMMANDS,
     "possession": {

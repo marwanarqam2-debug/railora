@@ -31,7 +31,7 @@ COMPENSATION_LADDER: tuple[tuple[int, int], ...] = (
     (30, 25),
 )
 CLAIM_STATUSES = ("filed", "approved", "rejected", "paid")
-_TRANSITIONS: Transitions = {
+_CLAIM_TRANSITIONS: Transitions = {
     "filed": ("approved", "rejected"),
     "approved": ("paid",),
     "rejected": (),
@@ -159,7 +159,9 @@ def transition_claim(
     wanted = require_choice(target, CLAIM_STATUSES, field="status")
     with store.mutation(actor) as who:
         claim = get_claim(store, claim_id)
-        require_transition(f"compensation claim {claim.id}", claim.status, wanted, _TRANSITIONS)
+        require_transition(
+            f"compensation claim {claim.id}", claim.status, wanted, _CLAIM_TRANSITIONS
+        )
         if wanted == "approved":
             tickets.require_second_person(claim.amount_cents, who, claim.filed_by)
         if wanted == "paid" and claim.decided_by is not None:

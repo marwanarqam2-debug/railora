@@ -18,9 +18,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import network, timetable
-from railora.errors import ValidationError
 from railora.store import Store
-from railora.values import format_clock, parse_date, require_int_range
+from railora.values import format_clock, parse_date, require_distinct_stations, require_int_range
 
 DEFAULT_MIN_CONNECTION_MIN = 10
 MAX_ITINERARIES = 10
@@ -138,8 +137,7 @@ def plan_journey(
     """Direct and one-change itineraries between two stations on a date."""
     start_station = network.get_station(store, origin)
     end_station = network.get_station(store, destination)
-    if start_station.code == end_station.code:
-        raise ValidationError("origin and destination are the same station")
+    require_distinct_stations(start_station.code, end_station.code)
     day = parse_date(service_date, field="date").isoformat()
     earliest = require_int_range(earliest_min, field="earliest", minimum=0, maximum=2879)
     changes_allowed = require_int_range(max_changes, field="max_changes", minimum=0, maximum=1)
