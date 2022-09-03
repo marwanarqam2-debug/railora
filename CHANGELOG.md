@@ -6,6 +6,28 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.32.0] - 2023-12-23
+
+### Added
+- Crew coverage planning: uncovered required roles on draft and
+  published services over a range, with eligible-candidate counts and
+  the best fill per gap.
+- Candidate ranking for a missing role using exactly the rostering
+  rules (qualification, unavailability, duty length, weekly cap,
+  overlap, rest); eligible members rank by home station at the origin,
+  lightest week and widest rest margin, ineligible members carry the
+  refusing rule.
+- `crew coverage-gaps/coverage-candidates/coverage-fill/coverage-auto`
+  commands; auto-fill re-ranks after each assignment and reports gaps
+  nobody eligible can cover instead of skipping them.
+
+### Changed
+- Service readiness derives missing crew roles from the shared
+  coverage calculation.
+- Shared route/reference validation helpers and domain-named
+  transition tables replace per-module copies.
+
+
 ## [0.31.0] - 2023-12-23
 
 ### Added
