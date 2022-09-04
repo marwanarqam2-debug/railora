@@ -294,4 +294,33 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON possession_cost_entries(possession_id, category)",
         ),
     ),
+    (
+        22,
+        (
+            """
+            CREATE TABLE waitlist_entries (
+                id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
+                service_id INTEGER NOT NULL REFERENCES services(id),
+                fare_id INTEGER NOT NULL REFERENCES fare_products(id),
+                origin_code TEXT NOT NULL REFERENCES stations(code),
+                destination_code TEXT NOT NULL REFERENCES stations(code),
+                travel_class TEXT NOT NULL
+                    CHECK (travel_class IN ('standard', 'first')),
+                passenger_name TEXT NOT NULL,
+                price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+                status TEXT NOT NULL DEFAULT 'waiting'
+                    CHECK (status IN ('waiting', 'promoted', 'cancelled', 'expired')),
+                joined_on TEXT NOT NULL,
+                expires_on TEXT NOT NULL,
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                promoted_ticket TEXT,
+                CHECK (expires_on >= joined_on)
+            )
+            """,
+            "CREATE INDEX waitlist_entries_service_idx ON waitlist_entries(service_id, status, id)",
+            "CREATE INDEX waitlist_entries_expiry_idx ON waitlist_entries(status, expires_on)",
+        ),
+    ),
 )

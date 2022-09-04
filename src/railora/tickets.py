@@ -259,17 +259,24 @@ def require_published_passenger(service: timetable.Service, action: str) -> None
         )
 
 
-def ensure_seat_available(store: Store, service: timetable.Service) -> None:
-    """Refuse when formation seats are already sold or used."""
+def seat_availability(store: Store, service: timetable.Service) -> dict[str, object]:
+    """Formation seats, sold/used tickets and the seats still sellable."""
     seats = stock.formation_seats(store, service)
     sold = store.scalar_int(
         "SELECT COUNT(*) AS n FROM tickets WHERE service_id = ? AND status IN ('sold', 'used')",
         (service.id,),
         "n",
     )
-    if sold >= seats:
+    return {"seats": seats, "sold": sold, "available": max(seats - sold, 0)}
+
+
+def ensure_seat_available(store: Store, service: timetable.Service) -> None:
+    """Refuse when formation seats are already sold or used."""
+    availability = seat_availability(store, service)
+    if records.as_int(availability["available"]) == 0:
         raise ConflictError(
-            f"service {service.code} is full ({sold}/{seats} seats sold)",
+            f"service {service.code} is full "
+            f"({availability['sold']}/{availability['seats']} seats sold)",
             code="service_full",
         )
 
