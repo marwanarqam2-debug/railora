@@ -7,7 +7,16 @@ Handlers remain one expression each -- translation only.
 
 from __future__ import annotations
 
-from railora import exchanges, freight, freight_reports, passes, penalties, tickets, timetable
+from railora import (
+    exchanges,
+    freight,
+    freight_reports,
+    passes,
+    penalties,
+    tickets,
+    timetable,
+    waitlist,
+)
 from railora.cli_handlers import Handler, dicts, listed
 from railora.values import parse_money_cents
 
@@ -93,6 +102,29 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
         ).to_dict(),
         "penalty-overdue": lambda a, s: penalties.overdue_notices(s, a.on_date),
         "penalty-report": lambda a, s: penalties.penalty_report(s, a.from_date, a.to_date),
+        "waitlist-join": lambda a, s: waitlist.join_waitlist(
+            s,
+            a.actor,
+            a.service,
+            a.date,
+            a.fare,
+            a.origin,
+            a.destination,
+            passenger_name=a.passenger,
+            travel_class=a.travel_class,
+            joined_on=a.on_date,
+            expires_on=a.expires,
+        ).to_dict(),
+        "waitlist-list": lambda a, s: dicts(
+            waitlist.list_entries(s, service_code=a.service, service_date=a.date, status=a.status)
+        ),
+        "waitlist-show": lambda a, s: waitlist.get_entry(s, a.reference).to_dict(),
+        "waitlist-cancel": lambda a, s: waitlist.cancel_entry(s, a.actor, a.reference).to_dict(),
+        "waitlist-promote": lambda a, s: waitlist.promote_available(
+            s, a.actor, a.service, a.date, on_date=a.on_date
+        ),
+        "waitlist-expire": lambda a, s: waitlist.expire_entries(s, a.actor, on_date=a.on_date),
+        "waitlist-report": lambda a, s: waitlist.waitlist_report(s, a.from_date, a.to_date),
     },
     "pass": {
         "sell": lambda a, s: passes.sell_pass(
