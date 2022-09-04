@@ -18,7 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from railora import network, records, tickets, timetable, values
+from railora import network, records, tickets, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
@@ -137,12 +137,14 @@ def issue_notice(
 ) -> PenaltyNotice:
     chosen_reason = values.require_choice(reason, PENALTY_REASONS, field="reason")
     chosen_class = values.require_choice(travel_class, tickets.TRAVEL_CLASSES, field="class")
-    passenger = values.require_text(passenger_name, field="passenger_name", max_length=120)
+    passenger = values.require_passenger_name(passenger_name)
     with store.mutation(actor) as who:
-        service = timetable.get_service(store, service_code, service_date)
-        tickets.require_published_passenger(service, "penalty notices")
-        fare = tickets.get_fare(store, fare_code)
-        start, end = timetable.require_served_leg(store, service, origin, destination)
+        service = tickets.published_passenger_service(
+            store, service_code, service_date, "penalty notices"
+        )
+        fare, start, end, fare_cents = tickets.priced_leg(
+            store, service, fare_code, origin, destination, chosen_class
+        )
         caught_at = network.get_station(store, station)
         if caught_at.code not in {stop.station_code for stop in service.stops}:
             raise ConflictError(
@@ -170,7 +172,6 @@ def issue_notice(
                 f"{passenger} already has a live {chosen_reason} notice on {service.code}",
                 code="penalty_already_issued",
             )
-        _zones, fare_cents = tickets.leg_price_cents(fare, start, end, chosen_class)
         amount = penalty_amount_cents(chosen_reason, fare_cents)
         reference = records.new_reference(store, "penalty_notices", "P")
         due = issued + timedelta(days=PAYMENT_WINDOW_DAYS)
@@ -343,7 +344,7 @@ def penalty_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
     Issued exposure, cancelled write-offs and paid cash (penalty plus
     late fee) are stated separately, like compensation exposure.
     """
-    start, end, groups = records.range_groups(
+    penalty_summary, groups = records.range_report(
         store,
         "SELECT p.reason AS reason, p.status AS status, COUNT(*) AS notices, "
         "COALESCE(SUM(p.amount_cents), 0) AS amount_cents, "
@@ -359,9 +360,7 @@ def penalty_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
         "amount_cents",
         "late_fee_cents",
         int_fields=("notices", "amount_cents", "late_fee_cents"),
-    )
-    report = records.grouped_range_report(
-        start, end, groups, ("notices", "amount_cents", "late_fee_cents")
+        total_fields=("notices", "amount_cents", "late_fee_cents"),
     )
     paid = sum(
         records.as_int(group["amount_cents"]) + records.as_int(group["late_fee_cents"])
@@ -373,8 +372,8 @@ def penalty_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
         for group in groups
         if group["status"] in ("issued", "appealed", "upheld")
     )
-    report["paid_cents"] = paid
-    report["outstanding_cents"] = outstanding
-    report["paid"] = values.format_money(paid)
-    report["outstanding"] = values.format_money(outstanding)
-    return report
+    penalty_summary["paid_cents"] = paid
+    penalty_summary["outstanding_cents"] = outstanding
+    penalty_summary["paid"] = values.format_money(paid)
+    penalty_summary["outstanding"] = values.format_money(outstanding)
+    return penalty_summary

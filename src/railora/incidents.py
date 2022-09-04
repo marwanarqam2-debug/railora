@@ -295,7 +295,7 @@ def _summary_group(row: sqlite3.Row) -> dict[str, object]:
 
 def incident_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Incidents by category/severity/status with delay, action and claim counts."""
-    start, end, groups = records.range_groups(
+    incident_report, _groups = records.range_report(
         store,
         "SELECT i.category AS category, i.severity AS severity, i.status AS status, "
         "COUNT(*) AS incidents, COALESCE(SUM(i.delay_min), 0) AS total_delay_min, "
@@ -326,8 +326,9 @@ def incident_summary(store: Store, from_date: str, to_date: str) -> dict[str, ob
         to_date,
         range_repeats=4,
         factory=_summary_group,
+        total_fields=_SUMMARY_FIELDS,
     )
-    return records.grouped_range_report(start, end, groups, _SUMMARY_FIELDS)
+    return incident_report
 
 
 def list_incidents(

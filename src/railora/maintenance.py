@@ -356,7 +356,7 @@ def maintenance_costs(store: Store, from_date: str, to_date: str) -> dict[str, o
     count; a unit whose work was never priced does not appear, rather
     than appearing at zero and looking cheap.
     """
-    start, end, groups = records.range_groups(
+    cost_summary, _groups = records.range_report(
         store,
         "SELECT u.code AS unit, COUNT(*) AS records, "
         "SUM(m.estimated_cents) AS estimated_cents, "
@@ -375,13 +375,9 @@ def maintenance_costs(store: Store, from_date: str, to_date: str) -> dict[str, o
         "records",
         *_COST_FIELDS,
         int_fields=("records", *_COST_FIELDS),
+        total_fields=("records", *_COST_FIELDS),
     )
-    return records.grouped_range_report(
-        start,
-        end,
-        groups,
-        ("records", *_COST_FIELDS),
-    )
+    return cost_summary
 
 
 def maintenance_due(store: Store, from_date: str, *, within_days: int = 30) -> dict[str, object]:

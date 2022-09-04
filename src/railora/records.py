@@ -13,6 +13,7 @@ import dataclasses
 import secrets
 import sqlite3
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
@@ -84,6 +85,22 @@ class Record:
             rename=self.presentation_rename,
             extra=self.presentation_extra(),
         )
+
+
+@dataclass(frozen=True)
+class LegRecord(Record):
+    """A priced leg on one service: the shape tickets and waitlist share."""
+
+    id: int
+    reference: str
+    service_code: str
+    service_date: str
+    fare_code: str
+    origin_code: str
+    destination_code: str
+    travel_class: str
+    price_cents: int
+    status: str
 
 
 def from_row(cls: type[T], row: sqlite3.Row, **overrides: Any) -> T:
@@ -164,6 +181,33 @@ def grouped_range_report(
     for field in total_fields:
         report[field] = sum(as_int(group[field]) for group in groups)
     return report
+
+
+def range_report(
+    store: Store,
+    sql: str,
+    from_date: str,
+    to_date: str,
+    *fields: str,
+    total_fields: tuple[str, ...],
+    int_fields: tuple[str, ...] = (),
+    range_repeats: int = 1,
+    max_days: int | None = 366,
+    factory: Callable[[sqlite3.Row], dict[str, object]] | None = None,
+) -> tuple[dict[str, object], list[dict[str, object]]]:
+    """A grouped range report and its groups, for callers adding derivations."""
+    start, end, groups = range_groups(
+        store,
+        sql,
+        from_date,
+        to_date,
+        *fields,
+        int_fields=int_fields,
+        range_repeats=range_repeats,
+        max_days=max_days,
+        factory=factory,
+    )
+    return grouped_range_report(start, end, groups, total_fields), groups
 
 
 def dict_factory(

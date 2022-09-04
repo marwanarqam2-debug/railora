@@ -453,7 +453,7 @@ def pass_report(store: Store, from_date: str, to_date: str) -> dict[str, object]
     came from keeping passes alive versus selling new ones; frozen days
     are the total freeze length on those passes whenever it falls.
     """
-    start, end, groups = records.range_groups(
+    pass_summary, _groups = records.range_report(
         store,
         "SELECT p.travel_class AS class, COUNT(*) AS passes, "
         "SUM(p.price_cents) AS price_cents, "
@@ -473,11 +473,11 @@ def pass_report(store: Store, from_date: str, to_date: str) -> dict[str, object]
         *_PASS_REPORT_FIELDS,
         int_fields=_PASS_REPORT_FIELDS,
         range_repeats=2,
+        total_fields=_PASS_REPORT_FIELDS,
     )
-    report = records.grouped_range_report(start, end, groups, _PASS_REPORT_FIELDS)
-    report["net_cents"] = (
-        records.as_int(report["price_cents"])
-        + records.as_int(report["extension_cents"])
-        - records.as_int(report["refund_cents"])
+    pass_summary["net_cents"] = (
+        records.as_int(pass_summary["price_cents"])
+        + records.as_int(pass_summary["extension_cents"])
+        - records.as_int(pass_summary["refund_cents"])
     )
-    return report
+    return pass_summary

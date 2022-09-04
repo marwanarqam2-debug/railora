@@ -14,7 +14,7 @@ behind it.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 from railora import records, tickets, timetable, values
@@ -27,18 +27,8 @@ _LIVE = ("waiting",)
 
 
 @dataclass(frozen=True)
-class WaitlistEntry(records.Record):
-    id: int
-    reference: str
-    service_code: str
-    service_date: str
-    fare_code: str
-    origin_code: str
-    destination_code: str
-    travel_class: str
+class WaitlistEntry(records.LegRecord):
     passenger_name: str
-    price_cents: int
-    status: str
     joined_on: str
     expires_on: str
     created_by: str
@@ -84,7 +74,7 @@ def _with_position(store: Store, entry: WaitlistEntry) -> WaitlistEntry:
         (entry.service_code, entry.service_date, entry.id),
         "n",
     )
-    return WaitlistEntry(**{**entry.__dict__, "position": ahead + 1})
+    return replace(entry, position=ahead + 1)
 
 
 def join_waitlist(
@@ -92,31 +82,32 @@ def join_waitlist(
     actor: str | None,
     service_code: str,
     service_date: str,
+    passenger_name: str,
     fare_code: str,
     origin: str,
     destination: str,
     *,
-    passenger_name: str,
     travel_class: str = "standard",
     joined_on: str | None = None,
     expires_on: str | None = None,
 ) -> WaitlistEntry:
     """Queue for a full service at the fare quoted today."""
     chosen = values.require_choice(travel_class, tickets.TRAVEL_CLASSES, field="class")
-    passenger = values.require_text(passenger_name, field="passenger_name", max_length=120)
+    passenger = values.require_passenger_name(passenger_name)
     joined = values.parse_date(joined_on, field="joined date") if joined_on else date.today()
     with store.mutation(actor) as who:
-        service = timetable.get_service(store, service_code, service_date)
-        tickets.require_published_passenger(service, "waitlist entries")
+        service = tickets.published_passenger_service(
+            store, service_code, service_date, "waitlist entries"
+        )
         availability = tickets.seat_availability(store, service)
         if records.as_int(availability["available"]) > 0:
             raise ConflictError(
                 f"service {service.code} still has seats; sell a ticket instead",
                 code="service_not_full",
             )
-        fare = tickets.get_fare(store, fare_code)
-        start, end = timetable.require_served_leg(store, service, origin, destination)
-        _zones, price = tickets.leg_price_cents(fare, start, end, chosen)
+        fare, start, end, price = tickets.priced_leg(
+            store, service, fare_code, origin, destination, chosen
+        )
         service_day = date.fromisoformat(service.service_date)
         expires = values.parse_date(expires_on, field="expiry date") if expires_on else service_day
         if expires < joined:
@@ -136,18 +127,18 @@ def join_waitlist(
             )
         reference = records.new_reference(store, "waitlist_entries", "W")
         store.execute(
-            "INSERT INTO waitlist_entries(reference, service_id, fare_id, origin_code, "
-            "destination_code, travel_class, passenger_name, price_cents, status, "
+            "INSERT INTO waitlist_entries(passenger_name, status, reference, service_id, "
+            "fare_id, origin_code, destination_code, travel_class, price_cents, "
             "joined_on, expires_on, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'waiting', ?, ?, ?, ?)",
+            "VALUES (?, 'waiting', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
+                passenger,
                 reference,
                 service.id,
                 fare.id,
                 start.code,
                 end.code,
                 chosen,
-                passenger,
                 price,
                 joined.isoformat(),
                 expires.isoformat(),
@@ -208,6 +199,12 @@ def expire_entries(store: Store, actor: str | None, *, on_date: str) -> dict[str
     return {"on": day.isoformat(), "expired": references, "expired_count": len(references)}
 
 
+def _waiting(store: Store, service: timetable.Service) -> list[WaitlistEntry]:
+    return list_entries(
+        store, service_code=service.code, service_date=service.service_date, status="waiting"
+    )
+
+
 def promote_available(
     store: Store, actor: str | None, service_code: str, service_date: str, *, on_date: str
 ) -> dict[str, object]:
@@ -225,9 +222,7 @@ def promote_available(
     tickets.require_published_passenger(service, "waitlist promotion")
     promoted: list[dict[str, object]] = []
     while records.as_int(tickets.seat_availability(store, service)["available"]) > 0:
-        waiting = list_entries(
-            store, service_code=service.code, service_date=service.service_date, status="waiting"
-        )
+        waiting = _waiting(store, service)
         if not waiting:
             break
         entry = waiting[0]
@@ -263,9 +258,7 @@ def promote_available(
                 "charged_cents": ticket.price_cents,
             }
         )
-    remaining = list_entries(
-        store, service_code=service.code, service_date=service.service_date, status="waiting"
-    )
+    remaining = _waiting(store, service)
     return {
         **service.identity_fields(),
         "promoted": promoted,
@@ -277,7 +270,7 @@ def promote_available(
 
 def waitlist_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Entries by status and class over a service-date range, with conversion."""
-    start, end, groups = records.range_groups(
+    waitlist_summary, groups = records.range_report(
         store,
         "SELECT w.status AS status, w.travel_class AS class, COUNT(*) AS entries, "
         "COALESCE(SUM(w.price_cents), 0) AS quoted_cents "
@@ -291,17 +284,17 @@ def waitlist_report(store: Store, from_date: str, to_date: str) -> dict[str, obj
         "entries",
         "quoted_cents",
         int_fields=("entries", "quoted_cents"),
+        total_fields=("entries", "quoted_cents"),
     )
-    report = records.grouped_range_report(start, end, groups, ("entries", "quoted_cents"))
-    total = records.as_int(report["entries"])
+    total = records.as_int(waitlist_summary["entries"])
     promoted = sum(
         records.as_int(group["entries"]) for group in groups if group["status"] == "promoted"
     )
     waiting = sum(
         records.as_int(group["entries"]) for group in groups if group["status"] == "waiting"
     )
-    report["promoted"] = promoted
-    report["still_waiting"] = waiting
-    report["conversion_percent"] = round(promoted / total * 100, 1) if total else None
-    report["partial"] = waiting > 0
-    return report
+    waitlist_summary["promoted"] = promoted
+    waitlist_summary["still_waiting"] = waiting
+    waitlist_summary["conversion_percent"] = round(promoted / total * 100, 1) if total else None
+    waitlist_summary["partial"] = waiting > 0
+    return waitlist_summary

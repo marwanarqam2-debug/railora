@@ -146,18 +146,18 @@ def list_members(store: Store, *, role: str | None = None) -> list[CrewMember]:
 def qualify(store: Store, actor: str | None, code: str, station_code: str) -> CrewMember:
     with store.mutation(actor) as who:
         member = get_member(store, code)
-        station = network.get_station(store, station_code)
+        station_code = network.require_station_code(store, station_code)
         try:
             store.execute(
                 "INSERT INTO crew_qualifications(crew_id, station_code) VALUES (?, ?)",
-                (member.id, station.code),
+                (member.id, station_code),
             )
         except sqlite3.IntegrityError as exc:
             raise ConflictError(
-                f"{member.code} is already qualified for {station.code}",
+                f"{member.code} is already qualified for {station_code}",
                 code="already_qualified",
             ) from exc
-        store.audit(who, "crew.qualify", "crew_member", member.code, station.code)
+        store.audit(who, "crew.qualify", "crew_member", member.code, station_code)
     return get_member(store, code)
 
 

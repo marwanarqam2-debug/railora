@@ -119,6 +119,11 @@ def require_distinct_stations(origin_code: str, destination_code: str) -> None:
         raise ValidationError("origin and destination are the same station")
 
 
+def require_passenger_name(text: str) -> str:
+    """A passenger name as printed on notices and waitlist entries."""
+    return require_text(text, field="passenger_name", max_length=120)
+
+
 def require_text(text: str, *, field: str, max_length: int = 200) -> str:
     cleaned = " ".join(text.split())
     if not cleaned:

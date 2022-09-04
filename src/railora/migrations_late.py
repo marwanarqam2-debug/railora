@@ -300,6 +300,9 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """
             CREATE TABLE waitlist_entries (
                 id INTEGER PRIMARY KEY,
+                passenger_name TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'waiting'
+                    CHECK (status IN ('waiting', 'promoted', 'cancelled', 'expired')),
                 reference TEXT NOT NULL UNIQUE,
                 service_id INTEGER NOT NULL REFERENCES services(id),
                 fare_id INTEGER NOT NULL REFERENCES fare_products(id),
@@ -307,10 +310,7 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 destination_code TEXT NOT NULL REFERENCES stations(code),
                 travel_class TEXT NOT NULL
                     CHECK (travel_class IN ('standard', 'first')),
-                passenger_name TEXT NOT NULL,
                 price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-                status TEXT NOT NULL DEFAULT 'waiting'
-                    CHECK (status IN ('waiting', 'promoted', 'cancelled', 'expired')),
                 joined_on TEXT NOT NULL,
                 expires_on TEXT NOT NULL,
                 created_by TEXT NOT NULL,

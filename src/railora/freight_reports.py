@@ -46,7 +46,7 @@ def freight_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
     status so cancelled tonnage is visible rather than silently dropped.
     Attribution is the service date, matching the revenue-range report.
     """
-    start, end, groups = records.range_groups(
+    freight_summary, _groups = records.range_report(
         store,
         "SELECT c.commodity AS commodity, c.status AS status, COUNT(*) AS consignments, "
         "COALESCE(SUM(c.weight_kg), 0) AS weight_kg, "
@@ -59,16 +59,15 @@ def freight_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
         from_date,
         to_date,
         factory=_report_group,
+        total_fields=("consignments", "weight_kg", "revenue_cents", "demurrage_cents"),
     )
-    report = records.grouped_range_report(
-        start,
-        end,
-        groups,
-        ("consignments", "weight_kg", "revenue_cents", "demurrage_cents"),
+    freight_summary["revenue"] = values.format_money(
+        records.as_int(freight_summary["revenue_cents"])
     )
-    report["revenue"] = values.format_money(records.as_int(report["revenue_cents"]))
-    report["demurrage"] = values.format_money(records.as_int(report["demurrage_cents"]))
-    return report
+    freight_summary["demurrage"] = values.format_money(
+        records.as_int(freight_summary["demurrage_cents"])
+    )
+    return freight_summary
 
 
 def list_consignments(
