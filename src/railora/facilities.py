@@ -134,13 +134,13 @@ def add_facility(
     )
     due = inspected + timedelta(days=interval) if inspected else None
     with store.mutation(actor) as who:
-        station = network.get_station(store, station_code)
+        station_code = network.require_station_code(store, station_code)
         if store.fetchone(
             "SELECT id FROM station_facilities WHERE station_code = ? AND code = ?",
-            (station.code, facility_code),
+            (station_code, facility_code),
         ):
             raise ConflictError(
-                f"facility {facility_code} already exists at {station.code}",
+                f"facility {facility_code} already exists at {station_code}",
                 code="facility_exists",
             )
         store.execute(
@@ -149,7 +149,7 @@ def add_facility(
             "last_inspected_on, next_inspection_due, created_by, created_at) "
             "VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                station.code,
+                station_code,
                 facility_code,
                 chosen_kind,
                 facility_name,
@@ -164,19 +164,19 @@ def add_facility(
                 utc_now_iso(),
             ),
         )
-        store.audit(who, "facility.add", "facility", f"{station.code}/{facility_code}", chosen_kind)
+        store.audit(who, "facility.add", "facility", f"{station_code}/{facility_code}", chosen_kind)
     return get_facility(store, station_code, facility_code)
 
 
 def get_facility(store: Store, station_code: str, code: str) -> Facility:
-    station = network.get_station(store, station_code)
+    station_code = network.require_station_code(store, station_code)
     wanted = require_code(code, field="facility code")
     row = store.fetchone(
-        _FACILITY_SELECT + "WHERE station_code = ? AND code = ?", (station.code, wanted)
+        _FACILITY_SELECT + "WHERE station_code = ? AND code = ?", (station_code, wanted)
     )
     return _from_row(
         records.require_found(
-            row, f"facility {wanted} at {station.code} does not exist", "facility_not_found"
+            row, f"facility {wanted} at {station_code} does not exist", "facility_not_found"
         )
     )
 
@@ -188,7 +188,7 @@ def list_facilities(
     status: str | None = None,
     kind: str | None = None,
 ) -> list[Facility]:
-    station = network.get_station(store, station_code).code if station_code else None
+    station = network.require_station_code(store, station_code) if station_code else None
     wanted_status = require_choice(status, FACILITY_STATUSES, field="status") if status else None
     wanted_kind = require_choice(kind, FACILITY_KINDS, field="kind") if kind else None
     return store.query(

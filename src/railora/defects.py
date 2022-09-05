@@ -142,7 +142,7 @@ def open_defects_for_service(store: Store, service: timetable.Service) -> list[d
 
 def defect_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Defects reported in a range, grouped by severity and status."""
-    start, end, groups = records.range_groups(
+    defect_summary, _groups = records.range_report(
         store,
         "SELECT severity, status, COUNT(*) AS defects, "
         "COUNT(DISTINCT unit_id) AS units FROM unit_defects "
@@ -156,15 +156,15 @@ def defect_report(store: Store, from_date: str, to_date: str) -> dict[str, objec
         "units",
         int_fields=("defects", "units"),
         max_days=None,
+        total_fields=("defects",),
     )
-    report = records.grouped_range_report(start, end, groups, ("defects",))
-    report["open_blocking"] = store.scalar_int(
+    defect_summary["open_blocking"] = store.scalar_int(
         "SELECT COUNT(*) AS total FROM unit_defects "
         "WHERE status = 'open' AND severity IN ('major', 'critical')",
         (),
         "total",
     )
-    return report
+    return defect_summary
 
 
 def stale_defects(store: Store, on_date: str, *, min_age_days: int = 7) -> dict[str, object]:

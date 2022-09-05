@@ -176,6 +176,18 @@ running time implied by section speed limits.
 - `ticket penalty-report --from DATE --to DATE` — by reason and status,
   paid cash and outstanding exposure stated separately. Paid penalties
   join `report revenue-range` as their own stream.
+- `ticket waitlist-join SERVICE DATE FARE ORIGIN DESTINATION --passenger NAME
+  [--class standard|first] [--expires DATE] [--on DATE]` — queue for a full
+  service at today's quoted fare; refused while seats remain, and one live
+  entry per passenger, leg and class.
+- `ticket waitlist-list [--service CODE] [--date DATE] [--status STATUS]` —
+  queue order with positions.
+- `ticket waitlist-show REFERENCE` / `ticket waitlist-cancel REFERENCE`
+- `ticket waitlist-promote SERVICE DATE --on DATE` — expire stale entries,
+  then promote oldest waiting entries into free seats as ordinary tickets.
+- `ticket waitlist-expire --on DATE` — expire entries past their expiry date.
+- `ticket waitlist-report --from DATE --to DATE` — by status and class, with
+  conversion percent and quoted money.
 
 ## pass
 

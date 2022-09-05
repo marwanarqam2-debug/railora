@@ -111,17 +111,7 @@ class FareProduct(records.Record):
 
 
 @dataclass(frozen=True)
-class Ticket(records.Record):
-    id: int
-    reference: str
-    service_code: str
-    service_date: str
-    fare_code: str
-    origin_code: str
-    destination_code: str
-    travel_class: str
-    price_cents: int
-    status: str
+class Ticket(records.LegRecord):
     sold_by: str
     refund_cents: int | None
     checked_in_by: str | None = None
@@ -259,17 +249,48 @@ def require_published_passenger(service: timetable.Service, action: str) -> None
         )
 
 
-def ensure_seat_available(store: Store, service: timetable.Service) -> None:
-    """Refuse when formation seats are already sold or used."""
+def published_passenger_service(
+    store: Store, service_code: str, service_date: str, action: str
+) -> timetable.Service:
+    """The dated service, refusing anything tickets cannot be sold on."""
+    service = timetable.get_service(store, service_code, service_date)
+    require_published_passenger(service, action)
+    return service
+
+
+def priced_leg(
+    store: Store,
+    service: timetable.Service,
+    fare_code: str,
+    origin: str,
+    destination: str,
+    travel_class: str,
+) -> tuple[FareProduct, network.Station, network.Station, int]:
+    """Fare, served leg and price: the shared opening of every leg sale."""
+    fare = get_fare(store, fare_code)
+    start, end = timetable.require_served_leg(store, service, origin, destination)
+    _zones, price = leg_price_cents(fare, start, end, travel_class)
+    return fare, start, end, price
+
+
+def seat_availability(store: Store, service: timetable.Service) -> dict[str, object]:
+    """Formation seats, sold/used tickets and the seats still sellable."""
     seats = stock.formation_seats(store, service)
     sold = store.scalar_int(
         "SELECT COUNT(*) AS n FROM tickets WHERE service_id = ? AND status IN ('sold', 'used')",
         (service.id,),
         "n",
     )
-    if sold >= seats:
+    return {"seats": seats, "sold": sold, "available": max(seats - sold, 0)}
+
+
+def ensure_seat_available(store: Store, service: timetable.Service) -> None:
+    """Refuse when formation seats are already sold or used."""
+    availability = seat_availability(store, service)
+    if records.as_int(availability["available"]) == 0:
         raise ConflictError(
-            f"service {service.code} is full ({sold}/{seats} seats sold)",
+            f"service {service.code} is full "
+            f"({availability['sold']}/{availability['seats']} seats sold)",
             code="service_full",
         )
 
@@ -287,12 +308,9 @@ def sell_ticket(
 ) -> Ticket:
     chosen = require_choice(travel_class, TRAVEL_CLASSES, field="class")
     with store.mutation(actor) as who:
-        service = timetable.get_service(store, service_code, service_date)
-        require_published_passenger(service, "tickets")
-        fare = get_fare(store, fare_code)
-        start, end = timetable.require_served_leg(store, service, origin, destination)
+        service = published_passenger_service(store, service_code, service_date, "tickets")
+        fare, start, end, price = priced_leg(store, service, fare_code, origin, destination, chosen)
         ensure_seat_available(store, service)
-        _zones, price = leg_price_cents(fare, start, end, chosen)
         reference = records.new_reference(store, "tickets", "T")
         store.execute(
             "INSERT INTO tickets(reference, service_id, fare_id, origin_code, "

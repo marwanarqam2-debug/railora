@@ -118,6 +118,11 @@ def get_station(store: Store, code: str) -> Station:
     )
 
 
+def require_station_code(store: Store, code: str) -> str:
+    """The canonical code of an existing station, for foreign-key use."""
+    return get_station(store, code).code
+
+
 def list_stations(store: Store, *, zone: int | None = None) -> list[Station]:
     return store.query(
         "SELECT * FROM stations WHERE (? IS NULL OR zone = ?) ORDER BY code",

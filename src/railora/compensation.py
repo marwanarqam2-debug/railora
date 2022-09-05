@@ -203,7 +203,7 @@ def compensation_report(store: Store, from_date: str, to_date: str) -> dict[str,
     shows exposure (filed), commitment (approved) and cash out (paid)
     without blending them into one misleading total.
     """
-    start, end, groups = records.range_groups(
+    claims_summary, groups = records.range_report(
         store,
         "SELECT c.status AS status, COUNT(*) AS claims, "
         "COALESCE(SUM(c.amount_cents), 0) AS amount_cents "
@@ -218,10 +218,10 @@ def compensation_report(store: Store, from_date: str, to_date: str) -> dict[str,
         "claims",
         "amount_cents",
         int_fields=("claims", "amount_cents"),
+        total_fields=("claims", "amount_cents"),
     )
-    report = records.grouped_range_report(start, end, groups, ("claims", "amount_cents"))
     by_status = {str(group["status"]): records.as_int(group["amount_cents"]) for group in groups}
-    report["exposure_cents"] = by_status.get("filed", 0)
-    report["committed_cents"] = by_status.get("approved", 0)
-    report["paid_cents"] = by_status.get("paid", 0)
-    return report
+    claims_summary["exposure_cents"] = by_status.get("filed", 0)
+    claims_summary["committed_cents"] = by_status.get("approved", 0)
+    claims_summary["paid_cents"] = by_status.get("paid", 0)
+    return claims_summary
