@@ -6,6 +6,25 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.33.0] - 2023-12-23
+
+### Added
+- Ticket waitlist for full services (migration 22): join at the fare
+  quoted today, refused while seats remain, one live entry per
+  passenger, leg and class, with queue positions and an expiry date no
+  later than the service date.
+- FIFO promotion into free seats as ordinary tickets, expiring stale
+  entries first; cancel, expiry sweep and a status/class report with
+  conversion percent.
+- `ticket waitlist-join/list/show/cancel/promote/expire/report`
+  commands; shared seat-availability calculation for sales and the
+  waitlist.
+
+### Changed
+- Shared leg-sale, range-report and station-code helpers replace
+  per-module copies across tickets, penalties, reports and facilities.
+
+
 ## [0.32.0] - 2023-12-23
 
 ### Added
