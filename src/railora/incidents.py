@@ -130,6 +130,19 @@ def transition_incident(store: Store, actor: str | None, incident_id: int, targe
         require_transition(
             f"incident {incident.id}", incident.status, wanted, _INCIDENT_TRANSITIONS
         )
+        if wanted == "resolved" and incident.severity == "critical":
+            approved = store.scalar_int(
+                "SELECT COUNT(*) AS n FROM incident_reviews "
+                "WHERE incident_id = ? AND status = 'approved'",
+                (incident.id,),
+                "n",
+            )
+            if not approved:
+                raise ConflictError(
+                    f"critical incident {incident.id} needs an approved "
+                    "root-cause review before resolving",
+                    code="incident_review_required",
+                )
         if wanted == "resolved":
             open_actions = _open_action_count(store, incident.id)
             if open_actions:

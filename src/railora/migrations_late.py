@@ -323,4 +323,33 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX waitlist_entries_expiry_idx ON waitlist_entries(status, expires_on)",
         ),
     ),
+    (
+        23,
+        (
+            """
+            CREATE TABLE incident_reviews (
+                id INTEGER PRIMARY KEY,
+                incident_id INTEGER NOT NULL UNIQUE
+                    REFERENCES incidents(id) ON DELETE CASCADE,
+                status TEXT NOT NULL DEFAULT 'draft'
+                    CHECK (status IN ('draft', 'submitted', 'approved', 'returned')),
+                root_cause_category TEXT CHECK (root_cause_category IN (
+                    'equipment', 'infrastructure', 'human_factors', 'process',
+                    'external', 'undetermined')),
+                root_cause TEXT,
+                contributing_factors TEXT,
+                lessons TEXT,
+                opened_by TEXT NOT NULL,
+                opened_at TEXT NOT NULL,
+                submitted_by TEXT,
+                submitted_at TEXT,
+                decided_by TEXT,
+                decided_at TEXT,
+                decision_note TEXT
+            )
+            """,
+            "CREATE INDEX incident_reviews_status_idx "
+            "ON incident_reviews(status, root_cause_category)",
+        ),
+    ),
 )

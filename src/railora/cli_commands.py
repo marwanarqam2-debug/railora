@@ -21,6 +21,7 @@ from railora import (
     crew_reports,
     defects,
     facilities,
+    incident_reviews,
     incidents,
     maintenance,
     network,
@@ -365,6 +366,28 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         },
         "overdue": lambda a, s: incidents.overdue_actions(s, a.on_date),
         "summary": lambda a, s: incidents.incident_summary(s, a.from_date, a.to_date),
+        "review-open": lambda a, s: incident_reviews.open_review(s, a.actor, a.id).to_dict(),
+        "review-findings": lambda a, s: incident_reviews.record_findings(
+            s,
+            a.actor,
+            a.id,
+            root_cause_category=a.root_cause_category,
+            root_cause=a.root_cause,
+            contributing_factors=a.contributing_factors,
+            lessons=a.lessons,
+        ).to_dict(),
+        "review-submit": lambda a, s: incident_reviews.submit_review(s, a.actor, a.id).to_dict(),
+        "review-show": lambda a, s: incident_reviews.get_review(s, a.id).to_dict(),
+        "review-decide": lambda a, s: incident_reviews.decide_review(
+            s, a.actor, a.id, decision=a.decision, note=a.note or ""
+        ).to_dict(),
+        "review-list": lambda a, s: dicts(
+            incident_reviews.list_reviews(
+                s, status=a.status, root_cause_category=a.root_cause_category
+            )
+        ),
+        "review-queue": lambda _a, s: incident_reviews.review_queue(s),
+        "recurrence": lambda a, s: incident_reviews.recurrence_report(s, a.from_date, a.to_date),
         "claim-file": lambda a, s: compensation.file_claim(s, a.actor, a.id, a.reference).to_dict(),
         "claim-list": lambda a, s: dicts(
             compensation.list_claims(s, incident_id=a.incident, status=a.status)
