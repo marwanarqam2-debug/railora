@@ -268,6 +268,20 @@ running time implied by section speed limits.
 - `incident overdue --on DATE` — open actions past due, oldest first.
 - `incident summary --from DATE --to DATE` — by category, severity
   and status, with delay, open-action and compensation-claim counts.
+- `incident review-open INCIDENT_ID` — open the one root-cause review an
+  incident may have (investigating or resolved incidents only).
+- `incident review-findings REVIEW_ID --root-cause-category equipment|
+  infrastructure|human_factors|process|external|undetermined
+  --root-cause TEXT [--contributing-factors TEXT] --lessons TEXT`
+- `incident review-submit REVIEW_ID` / `incident review-show REVIEW_ID`
+- `incident review-decide REVIEW_ID --decision approved|returned [--note TEXT]`
+  — decided by someone other than the submitter; returning needs a note.
+  A critical incident cannot resolve until its review is approved.
+- `incident review-list [--status STATUS] [--root-cause-category CATEGORY]`
+- `incident review-queue` — major/critical incidents without an approved
+  review, critical first.
+- `incident recurrence --from DATE --to DATE` — approved root causes by
+  category with delay totals and recurring causes flagged.
 - `incident claim-file ID TICKET_REFERENCE` — delay compensation on
   the published ladder: 30+ minutes pays 25% of net paid, 60+ pays
   50%, 120+ pays 100%. One live claim per ticket, same service only.

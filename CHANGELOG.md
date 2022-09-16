@@ -6,6 +6,19 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.34.0] - 2023-12-23
+
+### Added
+- Incident root-cause reviews (migration 23): one review per incident,
+  findings with root-cause category, contributing factors and lessons,
+  submission and second-person approval or return with a note.
+- A critical incident cannot resolve until its review is approved;
+  major incidents are queued for review without being gated.
+- `incident review-open/findings/submit/show/decide/list/queue` and
+  `incident recurrence` commands; recurrence groups approved causes
+  with delay totals and flags repeated root causes.
+
+
 ## [0.33.0] - 2023-12-23
 
 ### Added
