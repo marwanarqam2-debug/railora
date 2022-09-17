@@ -213,6 +213,8 @@ def add_commercial_commands(commands: SubParsers) -> None:
     range_args(gstatement)
     ginv_report = freight_cmd.add_parser("invoice-report", help="invoices by customer/status")
     range_args(ginv_report)
+    ginv_aging = freight_cmd.add_parser("invoice-aging", help="open balances by age")
+    on(ginv_aging, required=True)
     glist = freight_cmd.add_parser("list", help="list consignments for a service")
     args(glist, "service", "date")
     status(glist)

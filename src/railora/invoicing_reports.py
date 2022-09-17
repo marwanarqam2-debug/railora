@@ -94,3 +94,40 @@ def invoicing_report(store: Store, from_date: str, to_date: str) -> dict[str, ob
         "balance_cents": sum(invoice.balance_cents for invoice in invoices),
         "partial": any(invoice.status in invoicing.OPEN_INVOICES for invoice in invoices),
     }
+
+
+def invoice_aging(store: Store, on_date: str) -> dict[str, object]:
+    """Open balances bucketed by how far past due they are on a date.
+
+    Buckets are current (not yet due), 1-30, 31-60, 61-90 and over 90
+    days overdue, so credit control can see whether arrears are fresh
+    or stale at a glance. Draft and void invoices carry no receivable
+    and are excluded.
+    """
+    day = values.parse_date(on_date, field="date")
+    buckets = {"current": 0, "1_30": 0, "31_60": 0, "61_90": 0, "over_90": 0}
+    counts = dict.fromkeys(buckets, 0)
+    for invoice in invoicing.list_invoices(store):
+        if invoice.status not in invoicing.OPEN_INVOICES or not invoice.due_on:
+            continue
+        overdue_days = (day - date.fromisoformat(invoice.due_on)).days
+        if overdue_days <= 0:
+            bucket = "current"
+        elif overdue_days <= 30:
+            bucket = "1_30"
+        elif overdue_days <= 60:
+            bucket = "31_60"
+        elif overdue_days <= 90:
+            bucket = "61_90"
+        else:
+            bucket = "over_90"
+        buckets[bucket] += invoice.balance_cents
+        counts[bucket] += 1
+    return {
+        "on": day.isoformat(),
+        "buckets_cents": buckets,
+        "bucket_counts": counts,
+        "total_open_cents": sum(buckets.values()),
+        "overdue_cents": sum(buckets.values()) - buckets["current"],
+        "partial": buckets["over_90"] > 0,
+    }

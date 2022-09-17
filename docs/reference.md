@@ -249,6 +249,8 @@ running time implied by section speed limits.
 - `freight invoice-overdue --on DATE`
 - `freight customer-statement CUSTOMER --from DATE --to DATE`
 - `freight invoice-report --from DATE --to DATE`
+- `freight invoice-aging --on DATE` — open balances in current, 1-30,
+  31-60, 61-90 and over-90-days-overdue buckets.
 
 ## possession
 

@@ -231,6 +231,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
         "invoice-report": lambda a, s: invoicing_reports.invoicing_report(
             s, a.from_date, a.to_date
         ),
+        "invoice-aging": lambda a, s: invoicing_reports.invoice_aging(s, a.on_date),
         "deliver": lambda a, s: freight.deliver_consignment(
             s,
             a.actor,
