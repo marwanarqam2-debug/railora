@@ -332,6 +332,7 @@ _REFERENCE_QUERIES = {
     "season_passes": "SELECT id FROM season_passes WHERE reference = ?",
     "penalty_notices": "SELECT id FROM penalty_notices WHERE reference = ?",
     "waitlist_entries": "SELECT id FROM waitlist_entries WHERE reference = ?",
+    "freight_invoices": "SELECT id FROM freight_invoices WHERE reference = ?",
 }
 
 

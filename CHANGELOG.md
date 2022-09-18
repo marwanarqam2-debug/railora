@@ -6,6 +6,20 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.35.0] - 2023-12-23
+
+### Added
+- Freight customers with credit limits, payment terms and suspension
+  (migration 24).
+- Freight invoicing over delivered consignments at frozen totals:
+  draft, issue within credit limit, part payments, second-person
+  credit notes, and voiding unpaid invoices to release consignments.
+- `freight customer-*`, `freight invoice-*` and
+  `freight customer-statement` commands, with overdue listing,
+  customer statements, range reports and aging buckets. Balances are
+  derived from lines, payments and credit notes, never stored.
+
+
 ## [0.34.0] - 2023-12-23
 
 ### Added

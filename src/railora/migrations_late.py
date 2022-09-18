@@ -352,4 +352,68 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON incident_reviews(status, root_cause_category)",
         ),
     ),
+    (
+        24,
+        (
+            """
+            CREATE TABLE freight_customers (
+                code TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                credit_limit_cents INTEGER NOT NULL CHECK (credit_limit_cents >= 0),
+                terms_days INTEGER NOT NULL DEFAULT 30
+                    CHECK (terms_days BETWEEN 0 AND 90),
+                status TEXT NOT NULL DEFAULT 'active'
+                    CHECK (status IN ('active', 'suspended')),
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE freight_invoices (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                customer_code TEXT NOT NULL REFERENCES freight_customers(code),
+                status TEXT NOT NULL DEFAULT 'draft'
+                    CHECK (status IN ('draft', 'issued', 'part_paid', 'paid', 'void')),
+                issued_on TEXT,
+                due_on TEXT,
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                voided_by TEXT,
+                voided_at TEXT,
+                void_reason TEXT,
+                CHECK (due_on IS NULL OR issued_on IS NULL OR due_on >= issued_on)
+            )
+            """,
+            """
+            CREATE TABLE freight_invoice_lines (
+                id INTEGER PRIMARY KEY, invoice_id INTEGER NOT NULL
+                    REFERENCES freight_invoices(id) ON DELETE CASCADE,
+                consignment_id INTEGER NOT NULL REFERENCES consignments(id),
+                amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+                description TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE freight_payments (
+                id INTEGER PRIMARY KEY, invoice_id INTEGER NOT NULL REFERENCES freight_invoices(id),
+                amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+                paid_on TEXT NOT NULL,
+                method TEXT NOT NULL
+                    CHECK (method IN ('cash', 'card', 'bank_transfer')),
+                recorded_by TEXT NOT NULL,
+                recorded_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE freight_credit_notes (
+                id INTEGER PRIMARY KEY, invoice_id INTEGER NOT NULL REFERENCES freight_invoices(id),
+                amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+                reason TEXT NOT NULL,
+                issued_on TEXT NOT NULL,
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX freight_invoices_customer_idx ON freight_invoices(customer_code, status)",
+            "CREATE INDEX freight_invoice_lines_consignment_idx "
+            "ON freight_invoice_lines(consignment_id)",
+        ),
+    ),
 )

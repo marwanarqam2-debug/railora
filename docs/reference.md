@@ -231,6 +231,26 @@ running time implied by section speed limits.
 - `freight report --from DATE --to DATE` — by commodity and status;
   revenue excludes cancelled consignments, demurrage stated apart.
 - `freight list SERVICE DATE [--status STATUS]`
+- `freight customer-add CODE NAME --credit-limit AMOUNT [--terms-days N]`
+- `freight customer-list [--status STATUS]`
+- `freight customer-suspend|customer-reactivate CODE`
+- `freight invoice-create CUSTOMER REFERENCE...` — draft over delivered,
+  not-yet-invoiced consignments at their frozen totals.
+- `freight invoice-issue REFERENCE [--on DATE]` — within the customer's
+  credit limit; due date follows their terms.
+- `freight invoice-show REFERENCE` — lines, payments and credit notes.
+- `freight invoice-list [--customer CODE] [--status STATUS]`
+- `freight invoice-void REFERENCE --reason TEXT` — unpaid only, second
+  person for issued invoices; releases consignments to re-invoice.
+- `freight invoice-pay REFERENCE --amount AMOUNT [--method cash|card|
+  bank_transfer] [--on DATE]` — part payments allowed, overpayment refused.
+- `freight invoice-credit REFERENCE --amount AMOUNT --reason TEXT [--on DATE]`
+  — never by the invoice creator, never beyond the balance.
+- `freight invoice-overdue --on DATE`
+- `freight customer-statement CUSTOMER --from DATE --to DATE`
+- `freight invoice-report --from DATE --to DATE`
+- `freight invoice-aging --on DATE` — open balances in current, 1-30,
+  31-60, 61-90 and over-90-days-overdue buckets.
 
 ## possession
 

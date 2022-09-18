@@ -11,6 +11,8 @@ from railora import (
     exchanges,
     freight,
     freight_reports,
+    invoicing,
+    invoicing_reports,
     passes,
     penalties,
     tickets,
@@ -26,6 +28,11 @@ def _freight_weight(fn: object) -> Handler:
     return lambda a, s: fn(  # type: ignore[operator]
         s, a.actor, a.reference, a.weight_kg, note=a.note or ""
     )
+
+
+def _customer_status(status: str) -> Handler:
+    """Suspend/reactivate handlers: same shape, different target status."""
+    return lambda a, s: invoicing.set_customer_status(s, a.actor, a.code, status).to_dict()
 
 
 COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
@@ -177,6 +184,54 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             s, a.actor, a.reference, a.other_reference, note=a.note or ""
         ).to_dict(),
         "report": lambda a, s: freight_reports.freight_report(s, a.from_date, a.to_date),
+        "customer-add": lambda a, s: invoicing.add_customer(
+            s,
+            a.actor,
+            a.code,
+            a.name,
+            credit_limit_cents=parse_money_cents(a.credit_limit, field="credit-limit"),
+            terms_days=a.terms_days,
+        ).to_dict(),
+        "customer-list": lambda a, s: dicts(invoicing.list_customers(s, status=a.status)),
+        "customer-suspend": _customer_status("suspended"),
+        "customer-reactivate": _customer_status("active"),
+        "invoice-create": lambda a, s: invoicing.create_invoice(
+            s, a.actor, a.customer, a.references
+        ).to_dict(),
+        "invoice-issue": lambda a, s: invoicing.issue_invoice(
+            s, a.actor, a.reference, issued_on=a.on_date
+        ).to_dict(),
+        "invoice-show": lambda a, s: invoicing.invoice_detail(s, a.reference),
+        "invoice-list": lambda a, s: dicts(
+            invoicing.list_invoices(s, customer_code=a.customer, status=a.status)
+        ),
+        "invoice-void": lambda a, s: invoicing.void_invoice(
+            s, a.actor, a.reference, reason=a.reason
+        ).to_dict(),
+        "invoice-pay": lambda a, s: invoicing.record_payment(
+            s,
+            a.actor,
+            a.reference,
+            amount_cents=parse_money_cents(a.amount, field="amount"),
+            paid_on=a.on_date,
+            method=a.method,
+        ).to_dict(),
+        "invoice-credit": lambda a, s: invoicing.credit_note(
+            s,
+            a.actor,
+            a.reference,
+            amount_cents=parse_money_cents(a.amount, field="amount"),
+            reason=a.reason,
+            issued_on=a.on_date,
+        ).to_dict(),
+        "invoice-overdue": lambda a, s: invoicing_reports.overdue_invoices(s, a.on_date),
+        "customer-statement": lambda a, s: invoicing_reports.customer_statement(
+            s, a.customer, a.from_date, a.to_date
+        ),
+        "invoice-report": lambda a, s: invoicing_reports.invoicing_report(
+            s, a.from_date, a.to_date
+        ),
+        "invoice-aging": lambda a, s: invoicing_reports.invoice_aging(s, a.on_date),
         "deliver": lambda a, s: freight.deliver_consignment(
             s,
             a.actor,
