@@ -6,6 +6,19 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.36.0] - 2023-12-23
+
+### Added
+- Crew payroll (migration 25): versioned hourly rates per role with an
+  overtime percentage, effective-dated so old duties keep old rates.
+- Payslips generated from rostered duties in a period, with minutes
+  past 40 hours in an ISO week priced at the overtime rate and a
+  per-duty base/overtime split.
+- `crew pay-rate-add/list`, `crew payslip-generate/show/list`,
+  `crew payslip-approve/pay/void` and `crew payroll-report` commands;
+  approval is segregated from generation and only drafts regenerate.
+
+
 ## [0.35.0] - 2023-12-23
 
 ### Added

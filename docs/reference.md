@@ -132,6 +132,17 @@ running time implied by section speed limits.
   member or the best candidate into a missing role, rule-checked.
 - `crew coverage-auto --from DATE --to DATE` — fill every gap in order,
   re-ranking after each assignment; unfillable gaps report their reason.
+- `crew pay-rate-add ROLE --hourly AMOUNT [--overtime-percent N] --from DATE`
+  — versioned hourly rate; old duties keep the rate in force on their date.
+- `crew pay-rate-list [--role ROLE]`
+- `crew payslip-generate CODE --from DATE --to DATE` — draft payslip pricing
+  every rostered duty in the period; minutes past 40 hours in an ISO week
+  earn the overtime percentage. Only drafts regenerate.
+- `crew payslip-show ID` — duty lines with base/overtime split.
+- `crew payslip-list [--crew CODE] [--status STATUS]`
+- `crew payslip-approve|payslip-pay|payslip-void ID` — approval by someone
+  other than the generator.
+- `crew payroll-report --from DATE --to DATE` — by role and status.
 
 ## fare
 

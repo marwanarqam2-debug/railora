@@ -26,6 +26,7 @@ from railora import (
     maintenance,
     network,
     observability,
+    payroll,
     possession_costs,
     possessions,
     reports,
@@ -269,6 +270,26 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             s, a.actor, a.service, a.date, a.role, crew_code=a.crew
         ),
         "coverage-auto": lambda a, s: crew_coverage.auto_fill(s, a.actor, a.from_date, a.to_date),
+        "pay-rate-add": lambda a, s: payroll.add_rate(
+            s,
+            a.actor,
+            a.role,
+            hourly_cents=parse_money_cents(a.hourly, field="hourly"),
+            overtime_percent=a.overtime_percent,
+            effective_from=a.effective_from,
+        ).to_dict(),
+        "pay-rate-list": lambda a, s: dicts(payroll.list_rates(s, role=a.role)),
+        "payslip-generate": lambda a, s: payroll.generate_payslip(
+            s, a.actor, a.code, a.from_date, a.to_date
+        ).to_dict(),
+        "payslip-show": lambda a, s: payroll.payslip_detail(s, a.id),
+        "payslip-list": lambda a, s: dicts(
+            payroll.list_payslips(s, crew_code=a.crew, status=a.status)
+        ),
+        "payslip-approve": lambda a, s: payroll.approve_payslip(s, a.actor, a.id).to_dict(),
+        "payslip-pay": lambda a, s: payroll.pay_payslip(s, a.actor, a.id).to_dict(),
+        "payslip-void": lambda a, s: payroll.void_payslip(s, a.actor, a.id).to_dict(),
+        "payroll-report": lambda a, s: payroll.payroll_report(s, a.from_date, a.to_date),
     },
     **COMMERCIAL_COMMANDS,
     "possession": {

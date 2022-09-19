@@ -416,4 +416,52 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON freight_invoice_lines(consignment_id)",
         ),
     ),
+    (
+        25,
+        (
+            """
+            CREATE TABLE crew_pay_rates (
+                id INTEGER PRIMARY KEY, role TEXT NOT NULL
+                    CHECK (role IN ('driver', 'conductor', 'shunter')),
+                hourly_cents INTEGER NOT NULL CHECK (hourly_cents > 0),
+                overtime_percent INTEGER NOT NULL DEFAULT 150
+                    CHECK (overtime_percent BETWEEN 100 AND 400),
+                effective_from TEXT NOT NULL,
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                UNIQUE (role, effective_from)
+            )
+            """,
+            """
+            CREATE TABLE crew_payslips (
+                id INTEGER PRIMARY KEY, crew_code TEXT NOT NULL
+                    REFERENCES crew_members(code),
+                role TEXT NOT NULL,
+                period_start TEXT NOT NULL, period_end TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'draft'
+                    CHECK (status IN ('draft', 'approved', 'paid', 'void')),
+                duty_minutes INTEGER NOT NULL CHECK (duty_minutes >= 0),
+                overtime_minutes INTEGER NOT NULL CHECK (overtime_minutes >= 0),
+                gross_cents INTEGER NOT NULL CHECK (gross_cents >= 0),
+                generated_by TEXT NOT NULL, generated_at TEXT NOT NULL,
+                approved_by TEXT, paid_by TEXT, voided_by TEXT,
+                UNIQUE (crew_code, period_start, period_end),
+                CHECK (period_end >= period_start)
+            )
+            """,
+            """
+            CREATE TABLE crew_payslip_lines (
+                id INTEGER PRIMARY KEY, payslip_id INTEGER NOT NULL
+                    REFERENCES crew_payslips(id) ON DELETE CASCADE,
+                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
+                minutes INTEGER NOT NULL CHECK (minutes > 0),
+                base_minutes INTEGER NOT NULL CHECK (base_minutes >= 0),
+                overtime_minutes INTEGER NOT NULL CHECK (overtime_minutes >= 0),
+                hourly_cents INTEGER NOT NULL CHECK (hourly_cents > 0),
+                overtime_percent INTEGER NOT NULL,
+                amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0)
+            )
+            """,
+            "CREATE INDEX crew_payslips_period_idx ON crew_payslips(period_start, status)",
+        ),
+    ),
 )
