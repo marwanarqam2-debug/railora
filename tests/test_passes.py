@@ -13,13 +13,16 @@ class CheckInPassTests(TicketingTestCase):
     seats = 1
 
     def test_check_in_window_and_seat_stays_sold(self) -> None:
-        ticket = self.sell()
+        checked_ticket = self.sell()
         with self.assert_error("checkin_not_open"):
             tickets.check_in_ticket(
-                self.store, "sam", ticket.reference, at=IC1_DEPARTURE - timedelta(minutes=181)
+                self.store,
+                "sam",
+                checked_ticket.reference,
+                at=IC1_DEPARTURE - timedelta(minutes=181),
             )
         checked = tickets.check_in_ticket(
-            self.store, "pat", ticket.reference, at=IC1_DEPARTURE - timedelta(minutes=30)
+            self.store, "pat", checked_ticket.reference, at=IC1_DEPARTURE - timedelta(minutes=30)
         )
         self.assertEqual(checked.status, "used")
         self.assertEqual(checked.checked_in_by, "pat")
@@ -27,7 +30,7 @@ class CheckInPassTests(TicketingTestCase):
         with self.assert_error("service_full"):
             self.sell(destination="BRK")
         with self.assert_error("ticket_not_checkable"):
-            tickets.check_in_ticket(self.store, "sam", ticket.reference, at=IC1_DEPARTURE)
+            tickets.check_in_ticket(self.store, "sam", checked_ticket.reference, at=IC1_DEPARTURE)
 
     def test_check_in_closes_after_arrival_grace(self) -> None:
         ticket = self.sell(destination="BRK")

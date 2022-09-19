@@ -96,8 +96,8 @@ class PossessionCostTests(ServiceTestCase):
         # Re-estimating and re-approving raises the cap.
         self.estimate(amount=200000)
         self.record(amount=50000)
-        summary = self.summary()
-        self.assertEqual(summary["actual_cents"], 170000)
+        cap_summary = self.summary()
+        self.assertEqual(cap_summary["actual_cents"], 170000)
 
     def test_summary_variance_and_overrun_categories(self) -> None:
         self.estimate(category="labour", amount=100000)
@@ -105,13 +105,13 @@ class PossessionCostTests(ServiceTestCase):
         self.approve_possession()
         self.record(category="labour", amount=110000)
         self.record(category="plant", amount=40000)
-        summary = self.summary()
-        self.assertEqual(summary["estimate_cents"], 150000)
-        self.assertEqual(summary["actual_cents"], 150000)
-        self.assertEqual(summary["variance_cents"], 0)
-        self.assertEqual(summary["overrun_categories"], ["labour"])
-        self.assertTrue(summary["partial"])
-        labour = summary["categories"][0]
+        variance_summary = self.summary()
+        self.assertEqual(variance_summary["estimate_cents"], 150000)
+        self.assertEqual(variance_summary["actual_cents"], 150000)
+        self.assertEqual(variance_summary["variance_cents"], 0)
+        self.assertEqual(variance_summary["overrun_categories"], ["labour"])
+        self.assertTrue(variance_summary["partial"])
+        labour = variance_summary["categories"][0]
         self.assertEqual(labour["variance_percent"], 10.0)
 
     def test_completed_possession_still_records_costs(self) -> None:

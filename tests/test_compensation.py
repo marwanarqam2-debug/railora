@@ -27,9 +27,11 @@ class CompensationTests(TicketingTestCase):
                 self.assertEqual(claim.to_dict()["amount"], f"{amount // 100}.{amount % 100:02d}")
 
     def test_below_threshold_and_wrong_service_refused(self) -> None:
-        ticket = self.sell()
+        refused_ticket = self.sell()
         with self.assert_error("claim_below_threshold"):
-            compensation.file_claim(self.store, "sam", self.incident(29).id, ticket.reference)
+            compensation.file_claim(
+                self.store, "sam", self.incident(29).id, refused_ticket.reference
+            )
         build_service(self.store, "IC2", day="2026-12-25", publish=True)
         other = incidents.report_incident(
             self.store,
@@ -42,7 +44,7 @@ class CompensationTests(TicketingTestCase):
             description="no driver",
         )
         with self.assert_error("claim_wrong_service"):
-            compensation.file_claim(self.store, "sam", other.id, ticket.reference)
+            compensation.file_claim(self.store, "sam", other.id, refused_ticket.reference)
 
     def test_one_live_claim_and_refile_after_rejection(self) -> None:
         ticket = self.sell()
