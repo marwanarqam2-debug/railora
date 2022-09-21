@@ -62,6 +62,17 @@ running time implied by section speed limits.
 - `service publish|complete|cancel CODE DATE`
 - `service copy CODE DATE NEW_CODE NEW_DATE`
 - `service repeat CODE DATE --from DATE --to DATE [--weekdays 0,1,2,3,4]`
+- `service pattern-create CODE [--kind passenger|freight|empty]
+  [--weekdays 0,1,2,3,4] --valid-from DATE --valid-to DATE` — standing
+  weekday timetable for a service code.
+- `service pattern-stop CODE STATION [--arr HH:MM] [--dep HH:MM]
+  [--day-offset N] [--platform N]` — same structural rules as draft stops.
+- `service pattern-show CODE` / `service pattern-list [--status STATUS]`
+- `service pattern-activate|pattern-deactivate CODE`
+- `service pattern-generate CODE --from DATE --to DATE` — draft services
+  for matching weekdays inside validity; existing dates are skipped.
+- `service pattern-coverage CODE` — expected dates vs generated, by status.
+- `service pattern-clone CODE NEW_CODE --valid-from DATE --valid-to DATE`
 - `service conflicts CODE DATE` — platform, section and possession
   conflicts with published services and approved closures that day.
 - `service validate CODE DATE` — every structural and conflict problem
