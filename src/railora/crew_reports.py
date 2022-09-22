@@ -14,7 +14,7 @@ from datetime import date
 
 from railora import crew, crew_coverage, defects, stock, timetable
 from railora.store import Store
-from railora.values import format_clock, parse_date_range, range_fields
+from railora.values import format_clock, parse_date_range, range_entry
 
 
 def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> dict[str, object]:
@@ -40,32 +40,32 @@ def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> d
         week = f"{iso_year}-W{iso_week:02d}"
         weekly[week] = weekly.get(week, 0) + minutes
         entries.append(
-            {
-                **service.identity_fields(),
-                "starts": format_clock(service.stops[0].start_min),
-                "ends": format_clock(service.stops[-1].end_min),
-                "minutes": minutes,
-                "rest_before_min": rest_before,
-                "rest_ok": rest_before is None or rest_before >= crew.MIN_REST_MIN,
-            }
+            service.entry(
+                starts=format_clock(service.stops[0].start_min),
+                ends=format_clock(service.stops[-1].end_min),
+                minutes=minutes,
+                rest_before_min=rest_before,
+                rest_ok=rest_before is None or rest_before >= crew.MIN_REST_MIN,
+            )
         )
-    return {
-        "crew": member.code,
-        "role": member.role,
-        **range_fields(start, end),
-        "duties": entries,
-        "duty_count": len(entries),
-        "total_minutes": total,
-        "longest_duty_min": longest,
-        "weekly_minutes": weekly,
-        "max_weekly_min": crew.MAX_WEEKLY_MIN,
-        "min_rest_min": crew.MIN_REST_MIN,
-        "unavailability": [
+    return range_entry(
+        start,
+        end,
+        crew=member.code,
+        role=member.role,
+        duties=entries,
+        duty_count=len(entries),
+        total_minutes=total,
+        longest_duty_min=longest,
+        weekly_minutes=weekly,
+        max_weekly_min=crew.MAX_WEEKLY_MIN,
+        min_rest_min=crew.MIN_REST_MIN,
+        unavailability=[
             item.to_dict()
             for item in crew.list_unavailability(store, crew_code=member.code)
             if crew.overlaps_range(item, start.isoformat(), end.isoformat())
         ],
-    }
+    )
 
 
 def readiness(store: Store, service: timetable.Service) -> dict[str, object]:
@@ -84,13 +84,12 @@ def readiness(store: Store, service: timetable.Service) -> dict[str, object]:
         for item in open_defects
         if item["severity"] in defects.BLOCKING_SEVERITIES
     )
-    return {
-        **service.identity_fields(),
-        "ready": not missing,
-        "missing": missing,
-        "units": [unit.code for unit in units],
-        "seats": stock.formation_seats(store, service),
-        "crew": [member.code for member in members],
-        "maintenance_warnings": warnings,
-        "open_defects": open_defects,
-    }
+    return service.entry(
+        ready=not missing,
+        missing=missing,
+        units=[unit.code for unit in units],
+        seats=stock.formation_seats(store, service),
+        crew=[member.code for member in members],
+        maintenance_warnings=warnings,
+        open_defects=open_defects,
+    )

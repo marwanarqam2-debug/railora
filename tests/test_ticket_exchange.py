@@ -54,20 +54,20 @@ class TicketExchangeTests(TicketingTestCase):
         self.assertEqual(moved.exchange_fee_cents, exchanges.EXCHANGE_FEE_CENTS)
 
     def test_same_service_and_departed_guards(self) -> None:
-        ticket = self.sell()
+        guarded_ticket = self.sell()
         with self.assert_error("same_service"):
             exchanges.exchange_ticket(
                 self.store,
                 "sam",
-                ticket.reference,
+                guarded_ticket.reference,
                 "IC1",
                 DAY,
                 now=IC1_DEPARTURE - timedelta(hours=72),
             )
         with self.assert_error("exchange_closed"):
-            self.exchange(ticket, hours_before=0)
+            self.exchange(guarded_ticket, hours_before=0)
         refunded = tickets.refund_ticket(
-            self.store, "sam", ticket.reference, now=IC1_DEPARTURE - timedelta(hours=72)
+            self.store, "sam", guarded_ticket.reference, now=IC1_DEPARTURE - timedelta(hours=72)
         )
         with self.assert_error("ticket_not_exchangeable"):
             self.exchange(refunded, hours_before=72)

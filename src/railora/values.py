@@ -97,6 +97,11 @@ def range_fields(start: date | str, end: date | str) -> dict[str, object]:
     }
 
 
+def range_entry(start: date | str, end: date | str, **extra: object) -> dict[str, object]:
+    """Range envelope plus report fields, as one dict."""
+    return {**range_fields(start, end), **extra}
+
+
 def require_code(text: str, *, field: str = "code") -> str:
     """Validate a short speakable code such as a station or service code."""
     cleaned = text.strip().upper()

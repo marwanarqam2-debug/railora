@@ -353,9 +353,10 @@ def cost_report(store: Store, from_date: str, to_date: str) -> dict[str, object]
     ]
     total_estimate = sum(estimates.values())
     total_actual = sum(actuals.values())
-    return {
-        **values.range_fields(start, end),
-        "groups": groups,
+    return values.range_entry(
+        start,
+        end,
+        groups=groups,
         **_totals(total_estimate, total_actual),
-        "possessions_costed": sum(records.as_int(row["possessions"]) for row in estimate_rows),
-    }
+        possessions_costed=sum(records.as_int(row["possessions"]) for row in estimate_rows),
+    )
