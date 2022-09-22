@@ -234,6 +234,64 @@ def create_service(
     return _service_from_row(row)
 
 
+def validate_next_stop(
+    store: Store,
+    previous: Stop | None,
+    station_code: str,
+    *,
+    arrival_min: int | None,
+    departure_min: int | None,
+    platform: int,
+) -> tuple[network.Station, int]:
+    """Validate appending a stop after ``previous``; shared by services
+    and service patterns so their structural rules can never drift."""
+    if arrival_min is None and departure_min is None:
+        raise ValidationError("a stop needs an arrival, a departure, or both")
+    for label, value in (("arrival", arrival_min), ("departure", departure_min)):
+        if value is not None:
+            require_int_range(value, field=label, minimum=0, maximum=2879)
+    if arrival_min is not None and departure_min is not None and departure_min < arrival_min:
+        raise ValidationError("departure must not be before arrival at the same stop")
+    platform_number = require_int_range(platform, field="platform", minimum=1, maximum=40)
+    station = network.get_station(store, station_code)
+    if platform_number > station.platforms:
+        raise ValidationError(
+            f"station {station.code} has {station.platforms} platforms; "
+            f"platform {platform_number} does not exist"
+        )
+    if previous is not None:
+        if previous.station_code == station.code:
+            raise ValidationError("consecutive stops at the same station are not a journey")
+        if previous.departure_min is None:
+            raise ValidationError(
+                "the previous stop has no departure, so the service cannot continue"
+            )
+        first_time = arrival_min if arrival_min is not None else departure_min
+        if first_time is None:  # pragma: no cover - guarded above
+            raise ValidationError("a stop needs an arrival, a departure, or both")
+        if first_time <= previous.departure_min:
+            raise ValidationError(
+                "stop times must increase along the service; "
+                f"{station.code} at {format_clock(first_time)} is not after "
+                f"{previous.station_code} departure {format_clock(previous.departure_min)}"
+            )
+        section = network.section_between(store, previous.station_code, station.code)
+        if section is None:
+            raise ConflictError(
+                f"no track section connects {previous.station_code} and {station.code}",
+                code="no_section",
+            )
+        scheduled = first_time - previous.departure_min
+        if scheduled < section.min_running_minutes:
+            raise ConflictError(
+                f"{previous.station_code} to {station.code} needs at least "
+                f"{section.min_running_minutes:.1f} minutes at the speed limit; "
+                f"the timetable allows {scheduled}",
+                code="running_time_too_short",
+            )
+    return station, platform_number
+
+
 def add_stop(
     store: Store,
     actor: str | None,
@@ -245,14 +303,6 @@ def add_stop(
     departure_min: int | None = None,
     platform: int = 1,
 ) -> Service:
-    if arrival_min is None and departure_min is None:
-        raise ValidationError("a stop needs an arrival, a departure, or both")
-    for label, value in (("arrival", arrival_min), ("departure", departure_min)):
-        if value is not None:
-            require_int_range(value, field=label, minimum=0, maximum=2879)
-    if arrival_min is not None and departure_min is not None and departure_min < arrival_min:
-        raise ValidationError("departure must not be before arrival at the same stop")
-    platform_number = require_int_range(platform, field="platform", minimum=1, maximum=40)
     with store.mutation(actor) as who:
         service = get_service(store, code, service_date)
         if service.status != "draft":
@@ -260,44 +310,14 @@ def add_stop(
                 f"stops can only change while {service.code} is a draft (it is {service.status})",
                 code="service_not_draft",
             )
-        station = network.get_station(store, station_code)
-        if platform_number > station.platforms:
-            raise ValidationError(
-                f"station {station.code} has {station.platforms} platforms; "
-                f"platform {platform_number} does not exist"
-            )
-        if service.stops:
-            previous = service.stops[-1]
-            if previous.station_code == station.code:
-                raise ValidationError("consecutive stops at the same station are not a journey")
-            if previous.departure_min is None:
-                raise ValidationError(
-                    "the previous stop has no departure, so the service cannot continue"
-                )
-            # One of the two is set: add_stop refused a stop with neither.
-            first_time = arrival_min if arrival_min is not None else departure_min
-            if first_time is None:  # pragma: no cover - guarded above
-                raise ValidationError("a stop needs an arrival, a departure, or both")
-            if first_time <= previous.departure_min:
-                raise ValidationError(
-                    "stop times must increase along the service; "
-                    f"{station.code} at {format_clock(first_time)} is not after "
-                    f"{previous.station_code} departure {format_clock(previous.departure_min)}"
-                )
-            section = network.section_between(store, previous.station_code, station.code)
-            if section is None:
-                raise ConflictError(
-                    f"no track section connects {previous.station_code} and {station.code}",
-                    code="no_section",
-                )
-            scheduled = first_time - previous.departure_min
-            if scheduled < section.min_running_minutes:
-                raise ConflictError(
-                    f"{previous.station_code} to {station.code} needs at least "
-                    f"{section.min_running_minutes:.1f} minutes at the speed limit; "
-                    f"the timetable allows {scheduled}",
-                    code="running_time_too_short",
-                )
+        station, platform_number = validate_next_stop(
+            store,
+            service.stops[-1] if service.stops else None,
+            station_code,
+            arrival_min=arrival_min,
+            departure_min=departure_min,
+            platform=platform,
+        )
         seq = len(service.stops) + 1
         store.execute(
             "INSERT INTO stops(service_id, seq, station_code, arrival_min, departure_min, "

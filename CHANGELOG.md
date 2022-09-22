@@ -6,6 +6,23 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.37.0] - 2023-12-23
+
+### Added
+- Weekday service patterns (migration 26): standing timetable for a
+  service code with kind, weekdays, validity window and ordered stops
+  under the same structural rules as draft services.
+- `service pattern-create/stop/show/list/activate/deactivate`,
+  `service pattern-generate` materialising draft services for matching
+  weekdays inside validity (existing dates skipped), `pattern-coverage`
+  expected-vs-generated counts, and `pattern-clone` for seasonal
+  variants.
+
+### Changed
+- Stop-sequence validation and several CLI argument shapes are shared
+  helpers instead of per-command copies.
+
+
 ## [0.36.0] - 2023-12-23
 
 ### Added

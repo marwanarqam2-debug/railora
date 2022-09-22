@@ -464,4 +464,34 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX crew_payslips_period_idx ON crew_payslips(period_start, status)",
         ),
     ),
+    (
+        26,
+        (
+            """
+            CREATE TABLE service_patterns (
+                code TEXT PRIMARY KEY,
+                kind TEXT NOT NULL DEFAULT 'passenger'
+                    CHECK (kind IN ('passenger', 'freight', 'empty')),
+                weekdays TEXT NOT NULL,
+                valid_from TEXT NOT NULL, valid_to TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active'
+                    CHECK (status IN ('active', 'inactive')),
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                CHECK (valid_to >= valid_from)
+            )
+            """,
+            """
+            CREATE TABLE pattern_stops (
+                pattern_code TEXT NOT NULL
+                    REFERENCES service_patterns(code) ON DELETE CASCADE,
+                seq INTEGER NOT NULL CHECK (seq >= 1),
+                station_code TEXT NOT NULL REFERENCES stations(code),
+                arrival_min INTEGER, departure_min INTEGER,
+                platform INTEGER NOT NULL DEFAULT 1 CHECK (platform >= 1),
+                PRIMARY KEY (pattern_code, seq),
+                CHECK (arrival_min IS NOT NULL OR departure_min IS NOT NULL)
+            )
+            """,
+        ),
+    ),
 )

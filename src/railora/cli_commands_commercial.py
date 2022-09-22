@@ -23,6 +23,14 @@ from railora.cli_handlers import Handler, dicts, listed
 from railora.values import parse_money_cents
 
 
+def _amount_cents(args: object) -> dict[str, int]:
+    return {"amount_cents": parse_money_cents(args.amount, field="amount")}  # type: ignore[attr-defined]
+
+
+def _travel_class(args: object) -> dict[str, str]:
+    return {"travel_class": args.travel_class}  # type: ignore[attr-defined]
+
+
 def _freight_weight(fn: object) -> Handler:
     """Amend/split handlers: same weight-and-note shape, different rule."""
     return lambda a, s: fn(  # type: ignore[operator]
@@ -59,7 +67,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             a.fare,
             a.origin,
             a.destination,
-            travel_class=a.travel_class,
+            **_travel_class(a),
         ).to_dict(),
         "refund": lambda a, s: tickets.refund_ticket(s, a.actor, a.reference).to_dict(),
         "list": listed(
@@ -86,7 +94,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             a.destination,
             reason=a.reason,
             passenger_name=a.passenger,
-            travel_class=a.travel_class,
+            **_travel_class(a),
             on_date=a.on_date,
         ).to_dict(),
         "penalty-list": lambda a, s: dicts(
@@ -118,7 +126,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             a.fare,
             a.origin,
             a.destination,
-            travel_class=a.travel_class,
+            **_travel_class(a),
             joined_on=a.on_date,
             expires_on=a.expires,
         ).to_dict(),
@@ -142,7 +150,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             a.destination,
             valid_from=a.valid_from,
             duration_days=a.days,
-            travel_class=a.travel_class,
+            **_travel_class(a),
         ).to_dict(),
         "show": lambda a, s: passes.get_pass(s, a.reference).to_dict(),
         "list": lambda a, s: dicts(passes.list_passes(s, status=a.status, valid_on=a.valid_on)),
@@ -212,7 +220,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             s,
             a.actor,
             a.reference,
-            amount_cents=parse_money_cents(a.amount, field="amount"),
+            **_amount_cents(a),
             paid_on=a.on_date,
             method=a.method,
         ).to_dict(),
@@ -220,7 +228,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             s,
             a.actor,
             a.reference,
-            amount_cents=parse_money_cents(a.amount, field="amount"),
+            **_amount_cents(a),
             reason=a.reason,
             issued_on=a.on_date,
         ).to_dict(),

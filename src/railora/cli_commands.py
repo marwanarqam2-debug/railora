@@ -26,6 +26,7 @@ from railora import (
     maintenance,
     network,
     observability,
+    patterns,
     payroll,
     possession_costs,
     possessions,
@@ -40,17 +41,34 @@ from railora.store import Store
 from railora.values import parse_clock, parse_money_cents
 
 
-def _service_stop(args: argparse.Namespace, store: Store) -> object:
+def _stop_times(args: argparse.Namespace) -> dict[str, int | None]:
     offset = args.day_offset * 24 * 60
+    return {
+        "arrival_min": parse_clock(args.arr, field="arrival") + offset if args.arr else None,
+        "departure_min": parse_clock(args.dep, field="departure") + offset if args.dep else None,
+    }
+
+
+def _service_stop(args: argparse.Namespace, store: Store) -> object:
     return timetable.add_stop(
         store,
         args.actor,
         args.code,
         args.date,
         args.station,
-        arrival_min=parse_clock(args.arr, field="arrival") + offset if args.arr else None,
-        departure_min=parse_clock(args.dep, field="departure") + offset if args.dep else None,
         platform=args.platform,
+        **_stop_times(args),
+    ).to_dict()
+
+
+def _pattern_stop(args: argparse.Namespace, store: Store) -> object:
+    return patterns.add_pattern_stop(
+        store,
+        args.actor,
+        args.code,
+        args.station,
+        platform=args.platform,
+        **_stop_times(args),
     ).to_dict()
 
 
@@ -58,9 +76,19 @@ def _service_transition(target: str) -> Handler:
     return lambda a, s: scheduling.transition_service(s, a.actor, a.code, a.date, target).to_dict()
 
 
-def _possession_window(args: argparse.Namespace) -> tuple[int, int]:
+def _possession_window(args: argparse.Namespace) -> dict[str, int]:
     """Start/end clock options as minutes, shared by propose and series."""
-    return parse_clock(args.start, field="start"), parse_clock(args.end, field="end")
+    return {
+        "start_min": parse_clock(args.start, field="start"),
+        "end_min": parse_clock(args.end, field="end"),
+    }
+
+
+def _category_amount(args: argparse.Namespace) -> dict[str, object]:
+    return {
+        "category": args.category,
+        "amount_cents": parse_money_cents(args.amount, field="amount"),
+    }
 
 
 def _possession_transition(target: str) -> Handler:
@@ -168,6 +196,31 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             start_date=a.start_date,
             end_date=a.end_date,
             weekdays=parse_weekdays(a.weekdays),
+        ),
+        "pattern-create": lambda a, s: patterns.create_pattern(
+            s,
+            a.actor,
+            a.code,
+            kind=a.kind,
+            weekdays=parse_weekdays(a.weekdays) or [0, 1, 2, 3, 4],
+            valid_from=a.valid_from,
+            valid_to=a.valid_to,
+        ).to_dict(),
+        "pattern-stop": _pattern_stop,
+        "pattern-show": lambda a, s: patterns.get_pattern(s, a.code).to_dict(),
+        "pattern-list": lambda a, s: dicts(patterns.list_patterns(s, status=a.status)),
+        "pattern-activate": lambda a, s: patterns.set_pattern_status(
+            s, a.actor, a.code, "active"
+        ).to_dict(),
+        "pattern-deactivate": lambda a, s: patterns.set_pattern_status(
+            s, a.actor, a.code, "inactive"
+        ).to_dict(),
+        "pattern-coverage": lambda a, s: patterns.pattern_coverage(s, a.code),
+        "pattern-clone": lambda a, s: patterns.clone_pattern(
+            s, a.actor, a.code, a.new_code, valid_from=a.valid_from, valid_to=a.valid_to
+        ).to_dict(),
+        "pattern-generate": lambda a, s: patterns.generate_services(
+            s, a.actor, a.code, a.from_date, a.to_date
         ),
     },
     "stock": {
@@ -299,8 +352,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             a.from_code,
             a.to_code,
             a.date,
-            start_min=_possession_window(a)[0],
-            end_min=_possession_window(a)[1],
+            **_possession_window(a),
             reason=a.reason,
         ).to_dict(),
         "approve": _possession_transition("approved"),
@@ -319,16 +371,14 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             s,
             a.actor,
             a.id,
-            category=a.category,
-            amount_cents=parse_money_cents(a.amount, field="amount"),
+            **_category_amount(a),  # type: ignore[arg-type]
         ).to_dict(),
         "cost-approve": lambda a, s: possession_costs.approve_estimate(s, a.actor, a.id).to_dict(),
         "cost-record": lambda a, s: possession_costs.record_cost(
             s,
             a.actor,
             a.id,
-            category=a.category,
-            amount_cents=parse_money_cents(a.amount, field="amount"),
+            **_category_amount(a),  # type: ignore[arg-type]
             description=a.description,
             on_date=a.on_date,
         ).to_dict(),
@@ -346,8 +396,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             start_date=a.start_date,
             end_date=a.end_date,
             weekdays=parse_weekdays(a.weekdays),
-            start_min=_possession_window(a)[0],
-            end_min=_possession_window(a)[1],
+            **_possession_window(a),
             reason=a.reason,
         ),
     },
