@@ -333,6 +333,7 @@ _REFERENCE_QUERIES = {
     "penalty_notices": "SELECT id FROM penalty_notices WHERE reference = ?",
     "waitlist_entries": "SELECT id FROM waitlist_entries WHERE reference = ?",
     "freight_invoices": "SELECT id FROM freight_invoices WHERE reference = ?",
+    "group_bookings": "SELECT id FROM group_bookings WHERE reference = ?",
 }
 
 

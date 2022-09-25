@@ -11,6 +11,7 @@ from railora import (
     exchanges,
     freight,
     freight_reports,
+    groups,
     invoicing,
     invoicing_reports,
     passes,
@@ -21,6 +22,10 @@ from railora import (
 )
 from railora.cli_handlers import Handler, dicts, listed
 from railora.values import parse_money_cents
+
+
+def _leg_args(args: object) -> tuple[str, str, str, str, str]:
+    return (args.service, args.date, args.fare, args.origin, args.destination)  # type: ignore[attr-defined]
 
 
 def _amount_cents(args: object) -> dict[str, int]:
@@ -60,14 +65,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
     },
     "ticket": {
         "sell": lambda a, s: tickets.sell_ticket(
-            s,
-            a.actor,
-            a.service,
-            a.date,
-            a.fare,
-            a.origin,
-            a.destination,
-            **_travel_class(a),
+            s, a.actor, *_leg_args(a), **_travel_class(a)
         ).to_dict(),
         "refund": lambda a, s: tickets.refund_ticket(s, a.actor, a.reference).to_dict(),
         "list": listed(
@@ -140,6 +138,36 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
         ),
         "waitlist-expire": lambda a, s: waitlist.expire_entries(s, a.actor, on_date=a.on_date),
         "waitlist-report": lambda a, s: waitlist.waitlist_report(s, a.from_date, a.to_date),
+        "group-create": lambda a, s: groups.create_group(
+            s,
+            a.actor,
+            a.service,
+            a.organiser,
+            a.date,
+            a.fare,
+            a.origin,
+            a.destination,
+            group_name=a.name,
+            seats=a.seats,
+            travel_class=a.travel_class,
+            hold_expires_on=a.hold_expires,
+        ).to_dict(),
+        "group-member-add": lambda a, s: groups.add_member(s, a.actor, a.reference, a.passenger),
+        "group-member-remove": lambda a, s: groups.remove_member(
+            s, a.actor, a.reference, a.passenger
+        ),
+        "group-confirm": lambda a, s: groups.confirm_group(
+            s, a.actor, a.reference, on_date=a.on_date
+        ).to_dict(),
+        "group-pay": lambda a, s: groups.pay_group(s, a.actor, a.reference).to_dict(),
+        "group-cancel": lambda a, s: groups.cancel_group(s, a.actor, a.reference).to_dict(),
+        "group-show": lambda a, s: groups.group_detail(s, a.reference),
+        "group-check-in": lambda a, s: groups.check_in_group(s, a.actor, a.reference),
+        "group-list": lambda a, s: dicts(
+            groups.list_groups(s, status=a.status, service_code=a.service)
+        ),
+        "group-report": lambda a, s: groups.group_report(s, a.from_date, a.to_date),
+        "group-occupancy": lambda a, s: groups.group_occupancy(s, a.service, a.date),
     },
     "pass": {
         "sell": lambda a, s: passes.sell_pass(

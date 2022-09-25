@@ -281,7 +281,18 @@ def seat_availability(store: Store, service: timetable.Service) -> dict[str, obj
         (service.id,),
         "n",
     )
-    return {"seats": seats, "sold": sold, "available": max(seats - sold, 0)}
+    reserved = store.scalar_int(
+        "SELECT COALESCE(SUM(seats_requested), 0) AS n FROM group_bookings "
+        "WHERE service_id = ? AND status = 'confirmed'",
+        (service.id,),
+        "n",
+    )
+    return {
+        "seats": seats,
+        "sold": sold,
+        "group_reserved": reserved,
+        "available": max(seats - sold - reserved, 0),
+    }
 
 
 def ensure_seat_available(store: Store, service: timetable.Service) -> None:

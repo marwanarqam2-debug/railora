@@ -307,7 +307,8 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 service_id INTEGER NOT NULL REFERENCES services(id),
                 fare_id INTEGER NOT NULL REFERENCES fare_products(id),
                 origin_code TEXT NOT NULL REFERENCES stations(code),
-                destination_code TEXT NOT NULL REFERENCES stations(code),
+                destination_code TEXT NOT NULL
+                    REFERENCES stations(code),
                 travel_class TEXT NOT NULL
                     CHECK (travel_class IN ('standard', 'first')),
                 price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
@@ -492,6 +493,43 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (arrival_min IS NOT NULL OR departure_min IS NOT NULL)
             )
             """,
+        ),
+    ),
+    (
+        27,
+        (
+            """
+            CREATE TABLE group_bookings (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                service_id INTEGER NOT NULL REFERENCES services(id),
+                fare_id INTEGER NOT NULL REFERENCES fare_products(id),
+                origin_code TEXT NOT NULL REFERENCES stations(code),
+                destination_code TEXT NOT NULL REFERENCES stations(code),
+                travel_class TEXT NOT NULL
+                    CHECK (travel_class IN ('standard', 'first')),
+                organiser TEXT NOT NULL, group_name TEXT NOT NULL,
+                seats_requested INTEGER NOT NULL CHECK (seats_requested >= 2),
+                price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+                discount_percent INTEGER NOT NULL DEFAULT 0
+                    CHECK (discount_percent BETWEEN 0 AND 90),
+                status TEXT NOT NULL DEFAULT 'enquiry'
+                    CHECK (status IN ('enquiry', 'confirmed', 'paid', 'cancelled')),
+                hold_expires_on TEXT, paid_cents INTEGER,
+                paid_by TEXT, paid_at TEXT, cancelled_by TEXT, cancelled_at TEXT,
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE group_members (
+                id INTEGER PRIMARY KEY, group_id INTEGER NOT NULL
+                    REFERENCES group_bookings(id) ON DELETE CASCADE,
+                passenger_name TEXT NOT NULL,
+                ticket_reference TEXT,
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX group_bookings_service_idx ON group_bookings(service_id, status)",
+            "CREATE INDEX group_members_group_idx ON group_members(group_id)",
         ),
     ),
 )
