@@ -6,6 +6,25 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.38.0] - 2023-12-23
+
+### Added
+- Group bookings (migration 27): enquiry priced at today's fare with
+  block-size discount tiers (10+ seats 10%, 20+ 20%, 50+ 30%), named
+  members, confirmation reserving the block against remaining
+  capacity, and payment issuing one ticket per member at the
+  discounted total. Cancelling a paid group refunds member tickets;
+  bulk check-in and occupancy reporting included.
+- `ticket group-create/member-add/member-remove/confirm/pay/cancel/
+  show/check-in/list/report/occupancy` commands. Confirmed group
+  reservations are subtracted in shared seat availability, so
+  individual sales and the waitlist see the same capacity.
+
+### Changed
+- Service-entry and range-entry report shapes are shared helpers
+  instead of per-report dict spreads.
+
+
 ## [0.37.0] - 2023-12-23
 
 ### Added

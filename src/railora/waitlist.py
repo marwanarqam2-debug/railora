@@ -259,13 +259,12 @@ def promote_available(
             }
         )
     remaining = _waiting(store, service)
-    return {
-        **service.identity_fields(),
-        "promoted": promoted,
-        "promoted_count": len(promoted),
-        "still_waiting": len(remaining),
-        "availability": tickets.seat_availability(store, service),
-    }
+    return service.entry(
+        promoted=promoted,
+        promoted_count=len(promoted),
+        still_waiting=len(remaining),
+        availability=tickets.seat_availability(store, service),
+    )
 
 
 def waitlist_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:

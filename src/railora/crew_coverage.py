@@ -171,15 +171,16 @@ def coverage_gaps(store: Store, from_date: str, to_date: str) -> dict[str, objec
                 }
             )
         gaps.append({**service.summary_fields(), "missing_roles": roles})
-    return {
-        **values.range_fields(start, end),
-        "services": services,
-        "uncovered_services": len(gaps),
-        "gaps": sum(by_role.values()),
-        "gaps_by_role": by_role,
-        "partial": bool(gaps),
-        "entries": gaps,
-    }
+    return values.range_entry(
+        start,
+        end,
+        services=services,
+        uncovered_services=len(gaps),
+        gaps=sum(by_role.values()),
+        gaps_by_role=by_role,
+        partial=bool(gaps),
+        entries=gaps,
+    )
 
 
 def fill_gap(
@@ -216,13 +217,12 @@ def fill_gap(
         chosen = str(best["crew"])
     roster = crew.assign_crew(store, actor, service_code, service_date, chosen)
     refreshed = timetable.get_service(store, service_code, service_date)
-    return {
-        **service.identity_fields(),
-        "role": wanted,
-        "assigned": chosen,
-        "roster": [member.code for member in roster],
-        "remaining_missing_roles": missing_roles(store, refreshed),
-    }
+    return service.entry(
+        role=wanted,
+        assigned=chosen,
+        roster=[member.code for member in roster],
+        remaining_missing_roles=missing_roles(store, refreshed),
+    )
 
 
 def auto_fill(store: Store, actor: str | None, from_date: str, to_date: str) -> dict[str, object]:
@@ -238,18 +238,19 @@ def auto_fill(store: Store, actor: str | None, from_date: str, to_date: str) -> 
     unfilled: list[dict[str, object]] = []
     for service, missing in uncovered:
         for role in missing:
-            outcome: dict[str, object] = {**service.identity_fields(), "role": role}
+            outcome: dict[str, object] = service.entry(role=role)
             try:
                 result = fill_gap(store, actor, service.code, service.service_date, role)
             except RailoraError as exc:
                 unfilled.append({**outcome, "reason": exc.code, "reason_message": str(exc)})
             else:
                 filled.append({**outcome, "assigned": result["assigned"]})
-    return {
-        **values.range_fields(start, end),
-        "filled": filled,
-        "filled_count": len(filled),
-        "unfilled": unfilled,
-        "unfilled_count": len(unfilled),
-        "partial": bool(unfilled),
-    }
+    return values.range_entry(
+        start,
+        end,
+        filled=filled,
+        filled_count=len(filled),
+        unfilled=unfilled,
+        unfilled_count=len(unfilled),
+        partial=bool(unfilled),
+    )

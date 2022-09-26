@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from railora import journeys, network, records, stock, timetable
 from railora.store import Store
-from railora.values import format_clock, format_money, parse_date, parse_date_range, range_fields
+from railora.values import format_clock, format_money, parse_date, parse_date_range, range_entry
 
 
 def daily_summary(store: Store, service_date: str) -> dict[str, object]:
@@ -163,14 +163,13 @@ def service_load(store: Store, service: timetable.Service) -> dict[str, object]:
     )
     sold = int(row["sold"]) if row else 0
     checked_in = int(row["checked_in"]) if row else 0
-    return {
-        **service.identity_fields(),
-        "seats": seats,
-        "sold": sold,
-        "checked_in": checked_in,
-        "remaining": max(0, seats - sold),
-        "load_percent": round(sold / seats * 100, 1) if seats else None,
-    }
+    return service.entry(
+        seats=seats,
+        sold=sold,
+        checked_in=checked_in,
+        remaining=max(0, seats - sold),
+        load_percent=round(sold / seats * 100, 1) if seats else None,
+    )
 
 
 def _date_range(from_date: str, to_date: str) -> tuple[str, str]:
@@ -204,13 +203,14 @@ def punctuality(store: Store, from_date: str, to_date: str) -> dict[str, object]
             "unresolved": int(row["unresolved"]),
         },
     )
-    return {
-        **range_fields(start, end),
-        "services_affected": len(services),
-        "incidents": sum(records.as_int(item["incidents"]) for item in services),
-        "total_delay_min": sum(records.as_int(item["total_delay_min"]) for item in services),
-        "services": services,
-    }
+    return range_entry(
+        start,
+        end,
+        services_affected=len(services),
+        incidents=sum(records.as_int(item["incidents"]) for item in services),
+        total_delay_min=sum(records.as_int(item["total_delay_min"]) for item in services),
+        services=services,
+    )
 
 
 def possession_calendar(store: Store, from_date: str, to_date: str) -> dict[str, object]:
@@ -241,12 +241,13 @@ def possession_calendar(store: Store, from_date: str, to_date: str) -> dict[str,
                 "reason": row["reason"],
             }
         )
-    return {
-        **range_fields(start, end),
-        "possessions": len(possession_rows),
-        "minutes_by_status": minutes_by_status,
-        "days": [{"date": day, "possessions": entries} for day, entries in sorted(days.items())],
-    }
+    return range_entry(
+        start,
+        end,
+        possessions=len(possession_rows),
+        minutes_by_status=minutes_by_status,
+        days=[{"date": day, "possessions": entries} for day, entries in sorted(days.items())],
+    )
 
 
 def revenue_range(store: Store, from_date: str, to_date: str) -> dict[str, object]:
@@ -306,10 +307,11 @@ def revenue_range(store: Store, from_date: str, to_date: str) -> dict[str, objec
             }
         )
     grand = sum(totals.values())
-    return {
-        **range_fields(start, end),
-        "days": days,
-        "totals_cents": totals,
-        "net_cents": grand,
-        "net": format_money(grand),
-    }
+    return range_entry(
+        start,
+        end,
+        days=days,
+        totals_cents=totals,
+        net_cents=grand,
+        net=format_money(grand),
+    )

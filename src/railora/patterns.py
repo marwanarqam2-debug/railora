@@ -242,14 +242,15 @@ def generate_services(
                     platform=stop.platform,
                 )
             created.append(day.isoformat())
-    return {
-        "pattern": generating.code,
-        **values.range_fields(start, end),
-        "created": created,
-        "created_count": len(created),
-        "skipped_existing": skipped,
-        "partial": bool(skipped),
-    }
+    return values.range_entry(
+        start,
+        end,
+        pattern=generating.code,
+        created=created,
+        created_count=len(created),
+        skipped_existing=skipped,
+        partial=bool(skipped),
+    )
 
 
 def pattern_coverage(store: Store, code: str) -> dict[str, object]:

@@ -351,11 +351,12 @@ def payroll_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
             records.as_int(group["overtime_minutes"]) + slip.overtime_minutes
         )
         group["gross_cents"] = records.as_int(group["gross_cents"]) + slip.gross_cents
-    return {
-        **values.range_fields(start, end),
-        "groups": [groups[key] for key in sorted(groups)],
-        "payslips": len(slips),
-        "gross_cents": sum(slip.gross_cents for slip in slips),
-        "paid_cents": sum(slip.gross_cents for slip in slips if slip.status == "paid"),
-        "partial": any(slip.status in ("draft", "approved") for slip in slips),
-    }
+    return values.range_entry(
+        start,
+        end,
+        groups=[groups[key] for key in sorted(groups)],
+        payslips=len(slips),
+        gross_cents=sum(slip.gross_cents for slip in slips),
+        paid_cents=sum(slip.gross_cents for slip in slips if slip.status == "paid"),
+        partial=any(slip.status in ("draft", "approved") for slip in slips),
+    )

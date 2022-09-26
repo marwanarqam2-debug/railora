@@ -210,6 +210,20 @@ running time implied by section speed limits.
 - `ticket waitlist-expire --on DATE` — expire entries past their expiry date.
 - `ticket waitlist-report --from DATE --to DATE` — by status and class, with
   conversion percent and quoted money.
+- `ticket group-create SERVICE DATE FARE ORIGIN DESTINATION --organiser NAME
+  --name TEXT --seats N [--class standard|first] [--hold-expires DATE]` —
+  enquiry priced at today's fare; discount tiers 10+ seats 10%, 20+ 20%,
+  50+ 30%.
+- `ticket group-member-add|group-member-remove REFERENCE --passenger NAME`
+- `ticket group-confirm REFERENCE [--on DATE]` — reserves the block against
+  remaining capacity; individual sales see the reservation.
+- `ticket group-pay REFERENCE` — every seat named first; issues one ticket
+  per member at the discounted total.
+- `ticket group-cancel REFERENCE` — paid groups refund member tickets.
+- `ticket group-show REFERENCE` / `ticket group-check-in REFERENCE`
+- `ticket group-list [--status STATUS] [--service CODE]`
+- `ticket group-report --from DATE --to DATE`
+- `ticket group-occupancy SERVICE DATE` — individual vs group seat commitment.
 
 ## pass
 

@@ -22,12 +22,12 @@ class StockDefectTests(ServiceTestCase):
         self.add_dmu()
         self.assign_unit()
         self.report_defect("minor", "cab light")
-        report = self.ic1_readiness()
-        self.assertEqual(len(report["open_defects"]), 1)  # type: ignore[arg-type]
-        self.assertFalse(any("defect" in item for item in report["missing"]))  # type: ignore[union-attr]
+        advisory_report = self.ic1_readiness()
+        self.assertEqual(len(advisory_report["open_defects"]), 1)  # type: ignore[arg-type]
+        self.assertFalse(any("defect" in item for item in advisory_report["missing"]))  # type: ignore[union-attr]
         self.report_defect("critical", "axle crack")
-        report = self.ic1_readiness()
-        self.assertIn("open critical defect: DMU1", report["missing"])  # type: ignore[operator]
+        advisory_report = self.ic1_readiness()
+        self.assertIn("open critical defect: DMU1", advisory_report["missing"])  # type: ignore[operator]
 
     def test_withdrawn_unit_and_bad_severity_refused(self) -> None:
         self.add_dmu()
