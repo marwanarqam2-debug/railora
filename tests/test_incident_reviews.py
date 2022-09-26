@@ -107,7 +107,7 @@ class IncidentReviewTests(ServiceTestCase):
         self.assertEqual(queue["queued"], 1)
         self.assertEqual(queue["critical_queued"], 0)
         major_resolved = self.resolve(incident)
-        self.assertEqual(major_resolved.status, "major_resolved")
+        self.assertEqual(major_resolved.status, "resolved")
         self.assertEqual(incident_reviews.review_queue(self.store)["queued"], 1)
 
     def test_queue_orders_critical_first(self) -> None:
