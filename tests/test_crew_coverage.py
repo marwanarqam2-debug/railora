@@ -17,16 +17,16 @@ class CrewCoverageTests(ServiceTestCase):
 
     def test_gaps_report_missing_roles_and_best_candidate(self) -> None:
         self.add_driver()
-        report = self.gaps()
-        self.assertEqual(report["services"], 1)
-        self.assertEqual(report["uncovered_services"], 1)
-        self.assertEqual(report["gaps"], 2)
-        self.assertEqual(report["gaps_by_role"], {"driver": 1, "conductor": 1})
-        roles = report["entries"][0]["missing_roles"]  # type: ignore[index]
+        gaps_report = self.gaps()
+        self.assertEqual(gaps_report["services"], 1)
+        self.assertEqual(gaps_report["uncovered_services"], 1)
+        self.assertEqual(gaps_report["gaps"], 2)
+        self.assertEqual(gaps_report["gaps_by_role"], {"driver": 1, "conductor": 1})
+        roles = gaps_report["entries"][0]["missing_roles"]  # type: ignore[index]
         self.assertEqual(roles[0]["best_candidate"], "DRV1")
         self.assertEqual(roles[0]["eligible_candidates"], 1)
         self.assertIsNone(roles[1]["best_candidate"])
-        self.assertTrue(report["partial"])
+        self.assertTrue(gaps_report["partial"])
 
     def test_covered_and_cancelled_services_leave_no_gap(self) -> None:
         self.add_driver()

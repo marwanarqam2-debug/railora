@@ -5,15 +5,11 @@ from __future__ import annotations
 import unittest
 
 from railora import freight, invoicing, invoicing_reports
-from railora_fixtures import DAY, TicketingTestCase, build_freight_service
+from railora_fixtures import DAY, FreightTestCase
 
 
-class FreightInvoicingTests(TicketingTestCase):
+class FreightInvoicingTests(FreightTestCase):
     seats = 10
-
-    def setUp(self) -> None:
-        super().setUp()
-        build_freight_service(self.store, through_to_crd=True)
 
     def booked(self, weight_kg: int = 1000) -> freight.Consignment:
         return self.book_freight(weight_kg=weight_kg, commodity="grain", rate=10)

@@ -244,6 +244,14 @@ class TicketingTestCase(ServiceTestCase):
         )
 
 
+class FreightTestCase(TicketingTestCase):
+    """Ticketing stage plus published FR1 freight through to CRD."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        build_freight_service(self.store, through_to_crd=True)
+
+
 def build_freight_service(store: Store, *, through_to_crd: bool = False) -> None:
     """Published FR1 freight service with a 10t wagon in its formation."""
     timetable.create_service(store, "sam", "FR1", DAY, kind="freight")

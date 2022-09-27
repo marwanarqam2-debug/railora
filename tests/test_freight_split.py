@@ -5,14 +5,10 @@ from __future__ import annotations
 import unittest
 
 from railora import freight, freight_reports
-from railora_fixtures import DAY, TicketingTestCase, build_freight_service
+from railora_fixtures import DAY, FreightTestCase
 
 
-class FreightSplitTests(TicketingTestCase):
-    def setUp(self) -> None:
-        super().setUp()
-        build_freight_service(self.store, through_to_crd=True)
-
+class FreightSplitTests(FreightTestCase):
     def test_split_conserves_weight_price_and_history(self) -> None:
         original = self.book_freight(weight_kg=6000)
         result = freight.split_consignment(
