@@ -115,6 +115,20 @@ running time implied by section speed limits.
 - `stock defect-resolve ID --resolution TEXT`
 - `stock defect-summary --from DATE --to DATE` — by severity and
   status, with the current open blocking count.
+- `stock component-install UNIT KIND SERIAL --installed-on DATE
+  [--life-km N] [--life-days N]` — serialised part (engine, bogie, brake,
+  wheelset, door, hvac, battery) with a mileage and/or calendar life.
+- `stock component-remove ID --removed-on DATE`
+- `stock component-inspect ID --inspected-on DATE [--extend-days N]`
+- `stock component-replace ID SERIAL --on DATE [--life-km N] [--life-days N]`
+- `stock component-show ID [--on DATE]` — derived worked kilometres from
+  formation services and remaining life.
+- `stock component-list [--unit UNIT] [--status STATUS] [--kind KIND] [--on DATE]`
+- `stock component-due --on DATE` — overdue and due-soon components.
+- `stock component-report --on DATE` — installed by kind and health.
+- `stock component-horizon --on DATE [--within-days N]` — calendar-life
+  components expiring inside the horizon.
+- `stock component-summary UNIT [--on DATE]` — worst health and next expiry.
 - `stock defect-stale --on DATE [--min-age-days N]` — open defects
   at least N days old, blocking ones first.
 

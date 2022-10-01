@@ -532,4 +532,30 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX group_members_group_idx ON group_members(group_id)",
         ),
     ),
+    (
+        28,
+        (
+            """
+            CREATE TABLE unit_components (
+                id INTEGER PRIMARY KEY, unit_id INTEGER NOT NULL
+                    REFERENCES stock_units(id),
+                kind TEXT NOT NULL CHECK (kind IN (
+                    'engine', 'bogie', 'brake', 'wheelset', 'door', 'hvac', 'battery')),
+                serial TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'installed'
+                    CHECK (status IN ('installed', 'removed')),
+                installed_on TEXT NOT NULL, removed_on TEXT,
+                life_km INTEGER CHECK (life_km IS NULL OR life_km > 0),
+                life_days INTEGER CHECK (life_days IS NULL OR life_days > 0),
+                inspected_on TEXT,
+                installed_by TEXT NOT NULL, installed_at TEXT NOT NULL,
+                removed_by TEXT,
+                CHECK (life_km IS NOT NULL OR life_days IS NOT NULL),
+                CHECK (removed_on IS NULL OR removed_on >= installed_on)
+            )
+            """,
+            "CREATE INDEX unit_components_unit_idx ON unit_components(unit_id, status)",
+            "CREATE INDEX unit_components_serial_idx ON unit_components(serial, status)",
+        ),
+    ),
 )
