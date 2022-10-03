@@ -60,3 +60,9 @@ def weekdays(parser: argparse.ArgumentParser) -> None:
         default="0,1,2,3,4,5,6",
         help="comma-separated weekdays, 0=Monday (default every day)",
     )
+
+
+def life_args(parser: argparse.ArgumentParser) -> None:
+    """Component life-limit options shared by install and replace."""
+    parser.add_argument("--life-km", type=int, default=None)
+    parser.add_argument("--life-days", type=int, default=None)

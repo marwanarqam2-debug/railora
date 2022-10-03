@@ -36,11 +36,11 @@ class PossessionAwareTests(RailoraTestCase):
     def test_validate_reports_every_problem_at_once(self) -> None:
         self.approved_possession()
         service = self.draft_ic2()
-        report = scheduling.validate_service(self.store, service)
-        self.assertFalse(report["valid"])
-        self.assertTrue(report["partial"])
-        self.assertEqual(len(report["conflicts"]), 1)
-        self.assertIn("possession", report["problems"][0])
+        validation_report = scheduling.validate_service(self.store, service)
+        self.assertFalse(validation_report["valid"])
+        self.assertTrue(validation_report["partial"])
+        self.assertEqual(len(validation_report["conflicts"]), 1)
+        self.assertIn("possession", validation_report["problems"][0])
 
     def test_validate_incomplete_draft(self) -> None:
         timetable.create_service(self.store, "sam", "IC9", DAY)

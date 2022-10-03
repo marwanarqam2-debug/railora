@@ -1,10 +1,4 @@
-"""Schema migrations from version 10 onward.
-
-Append-only, exactly like the early migrations in
-:mod:`railora.migrations`: never edit a shipped migration, append the
-next one here. The split exists only to keep each declaration file
-readable; application order is the combined tuple in migrations.py.
-"""
+"""Schema migrations from version 10 onward (append-only; see migrations.py)."""
 
 from __future__ import annotations
 
@@ -505,17 +499,16 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 fare_id INTEGER NOT NULL REFERENCES fare_products(id),
                 origin_code TEXT NOT NULL REFERENCES stations(code),
                 destination_code TEXT NOT NULL REFERENCES stations(code),
-                travel_class TEXT NOT NULL
-                    CHECK (travel_class IN ('standard', 'first')),
+                travel_class TEXT NOT NULL CHECK (travel_class IN ('standard', 'first')),
                 organiser TEXT NOT NULL, group_name TEXT NOT NULL,
                 seats_requested INTEGER NOT NULL CHECK (seats_requested >= 2),
                 price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
                 discount_percent INTEGER NOT NULL DEFAULT 0
                     CHECK (discount_percent BETWEEN 0 AND 90),
-                status TEXT NOT NULL DEFAULT 'enquiry'
-                    CHECK (status IN ('enquiry', 'confirmed', 'paid', 'cancelled')),
-                hold_expires_on TEXT, paid_cents INTEGER,
-                paid_by TEXT, paid_at TEXT, cancelled_by TEXT, cancelled_at TEXT,
+                status TEXT NOT NULL DEFAULT 'enquiry' CHECK (
+                    status IN ('enquiry', 'confirmed', 'paid', 'cancelled')),
+                hold_expires_on TEXT, paid_cents INTEGER, paid_by TEXT, paid_at TEXT,
+                cancelled_by TEXT, cancelled_at TEXT,
                 created_by TEXT NOT NULL, created_at TEXT NOT NULL
             )
             """,
@@ -523,13 +516,35 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE group_members (
                 id INTEGER PRIMARY KEY, group_id INTEGER NOT NULL
                     REFERENCES group_bookings(id) ON DELETE CASCADE,
-                passenger_name TEXT NOT NULL,
-                ticket_reference TEXT,
+                passenger_name TEXT NOT NULL, ticket_reference TEXT,
                 created_by TEXT NOT NULL, created_at TEXT NOT NULL
             )
             """,
             "CREATE INDEX group_bookings_service_idx ON group_bookings(service_id, status)",
             "CREATE INDEX group_members_group_idx ON group_members(group_id)",
+        ),
+    ),
+    (
+        28,
+        (
+            """
+            CREATE TABLE unit_components (
+                id INTEGER PRIMARY KEY, unit_id INTEGER NOT NULL REFERENCES stock_units(id),
+                kind TEXT NOT NULL CHECK (kind IN (
+                    'engine', 'bogie', 'brake', 'wheelset', 'door', 'hvac', 'battery')),
+                serial TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'installed'
+                    CHECK (status IN ('installed', 'removed')),
+                installed_on TEXT NOT NULL, removed_on TEXT, life_km INTEGER
+                    CHECK (life_km IS NULL OR life_km > 0),
+                life_days INTEGER CHECK (life_days IS NULL OR life_days > 0),
+                inspected_on TEXT, removed_by TEXT,
+                installed_by TEXT NOT NULL, installed_at TEXT NOT NULL,
+                CHECK (life_km IS NOT NULL OR life_days IS NOT NULL),
+                CHECK (removed_on IS NULL OR removed_on >= installed_on)
+            )
+            """,
+            "CREATE INDEX unit_components_unit_idx ON unit_components(unit_id, status)",
+            "CREATE INDEX unit_components_serial_idx ON unit_components(serial, status)",
         ),
     ),
 )

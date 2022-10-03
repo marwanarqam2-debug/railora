@@ -139,15 +139,15 @@ class FacilityTests(RailoraTestCase):
     def test_report_groups_capacity_and_access_gaps(self) -> None:
         self.add("BRK", "PARK1", "parking", capacity=80)
         self.add("ALP", "WAIT1", "waiting_room", capacity=40)
-        report = facilities.facility_report(self.store)
-        self.assertEqual((report["facilities"], report["capacity"]), (2, 120))
+        facility_report = facilities.facility_report(self.store)
+        self.assertEqual((facility_report["facilities"], facility_report["capacity"]), (2, 120))
         # ALP advertises step-free but has no lift/ramp at all.
-        self.assertEqual(report["step_free_access_gaps"], ["ALP"])
-        self.assertTrue(report["partial"])
+        self.assertEqual(facility_report["step_free_access_gaps"], ["ALP"])
+        self.assertTrue(facility_report["partial"])
         self.add_lift()
-        report = facilities.facility_report(self.store)
-        self.assertEqual(report["step_free_access_gaps"], [])
-        self.assertFalse(report["partial"])
+        facility_report = facilities.facility_report(self.store)
+        self.assertEqual(facility_report["step_free_access_gaps"], [])
+        self.assertFalse(facility_report["partial"])
 
     def test_list_filters_and_unknown_facility(self) -> None:
         self.add_lift()

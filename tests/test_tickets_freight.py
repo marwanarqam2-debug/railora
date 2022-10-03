@@ -7,14 +7,10 @@ from datetime import datetime, timedelta, timezone
 
 from railora import freight, freight_reports, scheduling, tickets
 from railora.errors import ConflictError, StateError
-from railora_fixtures import DAY, TicketingTestCase, build_freight_service
+from railora_fixtures import DAY, FreightTestCase
 
 
-class TicketFreightTests(TicketingTestCase):
-    def setUp(self) -> None:
-        super().setUp()
-        build_freight_service(self.store, through_to_crd=True)
-
+class TicketFreightTests(FreightTestCase):
     def test_zone_pricing_and_first_class(self) -> None:
         # ALP zone1 -> CRD zone2 = 2 zones: 500 + 2*300 = 1100; first = 1650.
         quote = tickets.quote(self.store, "STD", "ALP", "CRD")

@@ -6,6 +6,19 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.39.0] - 2023-12-23
+
+### Added
+- Unit components (migration 28): serialised parts (engine, bogie,
+  brake, wheelset, door, hvac, battery) installed on a unit with
+  kilometre and/or calendar life limits. Worked mileage is derived
+  from formation services and section lengths, never typed in.
+- `stock component-install/remove/inspect/replace/show/list/due/
+  report/horizon/summary` commands, with overdue/due-soon health,
+  inspection calendar extension, atomic replacement, expiry horizon
+  and per-unit worst-health summary.
+
+
 ## [0.38.0] - 2023-12-23
 
 ### Added

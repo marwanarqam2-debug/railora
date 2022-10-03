@@ -6,14 +6,10 @@ import unittest
 from datetime import date
 
 from railora import freight, freight_reports
-from railora_fixtures import DAY, TicketingTestCase, build_freight_service
+from railora_fixtures import DAY, FreightTestCase
 
 
-class DemurrageTests(TicketingTestCase):
-    def setUp(self) -> None:
-        super().setUp()
-        build_freight_service(self.store, through_to_crd=True)
-
+class DemurrageTests(FreightTestCase):
     def in_transit(self, weight_kg: int = 6000) -> freight.Consignment:
         consignment = self.book_freight(weight_kg=weight_kg)
         for target in ("loaded", "in_transit"):

@@ -112,12 +112,12 @@ class WaitlistTests(TicketingTestCase):
         self.join()
         self.join("Kim Park")
         self.refund_and_promote(sold[0])
-        report = waitlist.waitlist_report(self.store, DAY, DAY)
-        self.assertEqual(report["entries"], 2)
-        self.assertEqual(report["promoted"], 1)
-        self.assertEqual(report["still_waiting"], 1)
-        self.assertEqual(report["conversion_percent"], 50.0)
-        self.assertTrue(report["partial"])
+        conversion_report = waitlist.waitlist_report(self.store, DAY, DAY)
+        self.assertEqual(conversion_report["entries"], 2)
+        self.assertEqual(conversion_report["promoted"], 1)
+        self.assertEqual(conversion_report["still_waiting"], 1)
+        self.assertEqual(conversion_report["conversion_percent"], 50.0)
+        self.assertTrue(conversion_report["partial"])
 
 
 if __name__ == "__main__":

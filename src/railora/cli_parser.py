@@ -21,6 +21,9 @@ from railora.cli_parser_helpers import (
     id_arg as _id,
 )
 from railora.cli_parser_helpers import (
+    life_args as _life_args,
+)
+from railora.cli_parser_helpers import (
     note as _note,
 )
 from railora.cli_parser_helpers import (
@@ -257,6 +260,42 @@ def build_parser() -> argparse.ArgumentParser:
     dstale = stock_cmd.add_parser("defect-stale", help="open defects older than a floor")
     _on(dstale, required=True)
     dstale.add_argument("--min-age-days", type=int, default=7)
+    cinstall = stock_cmd.add_parser("component-install", help="install a unit component")
+    _args(cinstall, "unit", "kind", "serial")
+    cinstall.add_argument("--installed-on", required=True)
+    _life_args(cinstall)
+    cremove = stock_cmd.add_parser("component-remove", help="remove a unit component")
+    _id(cremove)
+    cremove.add_argument("--removed-on", required=True)
+    cinspect = stock_cmd.add_parser("component-inspect", help="inspect a unit component")
+    _id(cinspect)
+    cinspect.add_argument("--inspected-on", required=True)
+    cinspect.add_argument("--extend-days", type=int, default=0)
+    creplace = stock_cmd.add_parser("component-replace", help="replace a unit component")
+    _id(creplace)
+    creplace.add_argument("serial")
+    _on(creplace, required=True)
+    _life_args(creplace)
+    cshow = stock_cmd.add_parser("component-show", help="show a component with life left")
+    _id(cshow)
+    _on(cshow)
+    clist = stock_cmd.add_parser("component-list", help="list unit components")
+    clist.add_argument("--unit", default=None)
+    _status(clist)
+    clist.add_argument("--kind", default=None)
+    _on(clist)
+    for name, help_text in (
+        ("component-due", "components overdue or due soon"),
+        ("component-report", "components by kind and health"),
+    ):
+        sub = stock_cmd.add_parser(name, help=help_text)
+        _on(sub, required=True)
+    chorizon = stock_cmd.add_parser("component-horizon", help="calendar-life expiry horizon")
+    _on(chorizon, required=True)
+    chorizon.add_argument("--within-days", type=int, default=90)
+    csummary = stock_cmd.add_parser("component-summary", help="one unit's component health")
+    csummary.add_argument("unit")
+    _on(csummary)
 
     crew_cmd = _group(commands, "crew", "crew and rostering")
     cadd = crew_cmd.add_parser("add", help="add a crew member")

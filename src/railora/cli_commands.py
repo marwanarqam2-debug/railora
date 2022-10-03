@@ -16,6 +16,7 @@ from collections.abc import Callable
 from railora import (
     actors,
     compensation,
+    components,
     crew,
     crew_coverage,
     crew_reports,
@@ -285,6 +286,45 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             s, a.actor, a.id, resolution=a.resolution
         ).to_dict(),
         "defect-summary": lambda a, s: defects.defect_report(s, a.from_date, a.to_date),
+        "component-install": lambda a, s: components.install_component(
+            s,
+            a.actor,
+            a.unit,
+            a.kind,
+            a.serial,
+            installed_on=a.installed_on,
+            life_km=a.life_km,
+            life_days=a.life_days,
+        ),
+        "component-remove": lambda a, s: components.remove_component(
+            s, a.actor, a.id, removed_on=a.removed_on
+        ),
+        "component-inspect": lambda a, s: components.inspect_component(
+            s, a.actor, a.id, inspected_on=a.inspected_on, extend_days=a.extend_days
+        ),
+        "component-replace": lambda a, s: components.replace_component(
+            s,
+            a.actor,
+            a.id,
+            a.serial,
+            on_date=a.on_date,
+            life_km=a.life_km,
+            life_days=a.life_days,
+        ),
+        "component-show": lambda a, s: components.component_view(
+            s, components.get_component(s, a.id), on_date=a.on_date
+        ),
+        "component-list": lambda a, s: components.list_components(
+            s, unit_code=a.unit, status=a.status, kind=a.kind, on_date=a.on_date
+        ),
+        "component-due": lambda a, s: components.components_due(s, a.on_date),
+        "component-report": lambda a, s: components.component_report(s, a.on_date),
+        "component-horizon": lambda a, s: components.expiry_horizon(
+            s, a.on_date, within_days=a.within_days
+        ),
+        "component-summary": lambda a, s: components.unit_component_summary(
+            s, a.unit, on_date=a.on_date
+        ),
         "defect-stale": lambda a, s: defects.stale_defects(
             s, a.on_date, min_age_days=a.min_age_days
         ),
