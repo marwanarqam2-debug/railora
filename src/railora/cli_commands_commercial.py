@@ -14,6 +14,7 @@ from railora import (
     groups,
     invoicing,
     invoicing_reports,
+    loyalty,
     passes,
     penalties,
     tickets,
@@ -168,6 +169,30 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
         ),
         "group-report": lambda a, s: groups.group_report(s, a.from_date, a.to_date),
         "group-occupancy": lambda a, s: groups.group_occupancy(s, a.service, a.date),
+    },
+    "loyalty": {
+        "enrol": lambda a, s: loyalty.enrol_member(
+            s, a.actor, a.code, a.name, email=a.email, joined_on=a.joined_on
+        ).to_dict(),
+        "suspend": lambda a, s: loyalty.set_member_status(
+            s, a.actor, a.code, status="suspended"
+        ).to_dict(),
+        "reactivate": lambda a, s: loyalty.set_member_status(
+            s, a.actor, a.code, status="active"
+        ).to_dict(),
+        "balance": lambda a, s: loyalty.points_balance(s, a.code, on_date=a.on_date),
+        "earn": lambda a, s: loyalty.earn_points(
+            s, a.actor, a.code, a.reference, earned_on=a.earned_on
+        ),
+        "redeem": lambda a, s: loyalty.redeem_points(
+            s, a.actor, a.code, points=a.points, redeemed_on=a.redeemed_on
+        ).to_dict(),
+        "voucher-apply": lambda a, s: loyalty.apply_voucher(
+            s, a.actor, a.reference, a.ticket, applied_on=a.applied_on
+        ),
+        "voucher-show": lambda a, s: loyalty.get_voucher(s, a.reference).to_dict(),
+        "list": lambda a, s: loyalty.list_members(s, status=a.status, on_date=a.on_date),
+        "report": lambda a, s: loyalty.loyalty_report(s, on_date=a.on_date),
     },
     "pass": {
         "sell": lambda a, s: passes.sell_pass(
