@@ -11,6 +11,7 @@ a god file; the combined tuple is still applied in version order.
 from __future__ import annotations
 
 from railora.migrations_late import LATE_MIGRATIONS
+from railora.migrations_latest import LATEST_MIGRATIONS
 
 # Each migration is applied atomically, statement by statement, exactly once.
 # Never edit a shipped migration; append the next one.
@@ -351,4 +352,4 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     ),
 )
 
-MIGRATIONS = MIGRATIONS + LATE_MIGRATIONS
+MIGRATIONS = MIGRATIONS + LATE_MIGRATIONS + LATEST_MIGRATIONS

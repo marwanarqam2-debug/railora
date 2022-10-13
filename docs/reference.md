@@ -168,6 +168,18 @@ running time implied by section speed limits.
 - `crew payslip-approve|payslip-pay|payslip-void ID` — approval by someone
   other than the generator.
 - `crew payroll-report --from DATE --to DATE` — by role and status.
+- `crew cert-grant CODE KIND --issued-on DATE --valid-days N --issuer NAME`
+  — kinds medical/traction/route/safety/first_aid; a live certificate of
+  the kind blocks a second grant.
+- `crew cert-renew ID --renewed-on DATE --valid-days N` — extends from
+  the current expiry when renewed early.
+- `crew cert-revoke ID --reason TEXT`
+- `crew cert-list [--crew CODE] [--kind KIND] [--on DATE]`
+- `crew cert-compliance CODE [--on DATE]` — role requirements held/gaps.
+- `crew cert-gaps [--on DATE]` — members who may not work their role.
+- `crew cert-horizon --on DATE [--within-days N]`
+- `crew cert-report [--on DATE]`
+- `crew cert-matrix [--on DATE]` — required kinds per role, satisfied counts.
 
 ## fare
 

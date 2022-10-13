@@ -290,9 +290,9 @@ def build_parser() -> argparse.ArgumentParser:
     ):
         sub = stock_cmd.add_parser(name, help=help_text)
         _on(sub, required=True)
-    chorizon = stock_cmd.add_parser("component-horizon", help="calendar-life expiry horizon")
-    _on(chorizon, required=True)
-    chorizon.add_argument("--within-days", type=int, default=90)
+    cert_horizon = stock_cmd.add_parser("component-horizon", help="calendar-life expiry horizon")
+    _on(cert_horizon, required=True)
+    cert_horizon.add_argument("--within-days", type=int, default=90)
     csummary = stock_cmd.add_parser("component-summary", help="one unit's component health")
     csummary.add_argument("unit")
     _on(csummary)
@@ -355,6 +355,35 @@ def build_parser() -> argparse.ArgumentParser:
         _id(sub)
     cpayroll = crew_cmd.add_parser("payroll-report", help="payslips by role and status")
     _range_args(cpayroll)
+    cert_grant = crew_cmd.add_parser("cert-grant", help="grant a crew certificate")
+    _args(cert_grant, "code", "kind")
+    cert_grant.add_argument("--issued-on", required=True)
+    cert_grant.add_argument("--valid-days", type=int, required=True)
+    cert_grant.add_argument("--issuer", required=True)
+    cert_renew = crew_cmd.add_parser("cert-renew", help="renew a crew certificate")
+    _id(cert_renew)
+    cert_renew.add_argument("--renewed-on", required=True)
+    cert_renew.add_argument("--valid-days", type=int, required=True)
+    cert_revoke = crew_cmd.add_parser("cert-revoke", help="revoke a crew certificate")
+    _id(cert_revoke)
+    cert_revoke.add_argument("--reason", required=True)
+    cert_list = crew_cmd.add_parser("cert-list", help="list crew certificates")
+    cert_list.add_argument("--crew", default=None)
+    cert_list.add_argument("--kind", default=None)
+    cert_list.add_argument("--on", dest="on_date", default=None)
+    cert_comp = crew_cmd.add_parser("cert-compliance", help="role certificate standing")
+    _args(cert_comp, "code")
+    cert_comp.add_argument("--on", dest="on_date", default=None)
+    for name, help_text in (
+        ("cert-gaps", "members blocked by missing certificates"),
+        ("cert-report", "certificates by kind and state"),
+        ("cert-matrix", "required certificates by role"),
+    ):
+        sub = crew_cmd.add_parser(name, help=help_text)
+        sub.add_argument("--on", dest="on_date", default=None)
+    cert_horizon = crew_cmd.add_parser("cert-horizon", help="certificates expiring soon")
+    cert_horizon.add_argument("--on", dest="on_date", required=True)
+    cert_horizon.add_argument("--within-days", type=int, default=90)
     cunavail_cancel = crew_cmd.add_parser(
         "unavailable-cancel", help="cancel a crew unavailability record"
     )
