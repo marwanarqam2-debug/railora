@@ -6,6 +6,23 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.40.0] - 2023-12-23
+
+### Added
+- Crew certifications (migration 29): medical, traction, route,
+  safety and first-aid certificates with expiry, early renewal
+  extending from current expiry, and revocation. Role requirements
+  (driver/conductor/shunter) derive compliance, blocked-member gaps,
+  expiry horizon, report and requirement matrix.
+- `crew cert-grant/renew/revoke/list/compliance/gaps/horizon/report/
+  matrix` commands.
+
+### Changed
+- Crew command dispatch split into `cli_commands_crew.py` and schema
+  migrations from version 29 into `migrations_latest.py`, both forced
+  by the 550-line module ceiling.
+
+
 ## [0.39.0] - 2023-12-23
 
 ### Added
