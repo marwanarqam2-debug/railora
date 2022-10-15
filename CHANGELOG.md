@@ -6,6 +6,19 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.41.0] - 2023-12-23
+
+### Added
+- Passenger loyalty (migration 30): enrolment, points lots earned
+  from presented tickets (one point per whole dollar of net fare,
+  doubled in first class, once per ticket, expiring after a year),
+  derived balance/tier, oldest-first redemption from 100 points into
+  vouchers worth one cent per point, single voucher application
+  capped at ticket price, member listing and liability report.
+- `loyalty enrol/suspend/reactivate/earn/balance/redeem/
+  voucher-apply/voucher-show/list/report` commands.
+
+
 ## [0.40.0] - 2023-12-23
 
 ### Added
