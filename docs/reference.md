@@ -251,6 +251,23 @@ running time implied by section speed limits.
 - `ticket group-report --from DATE --to DATE`
 - `ticket group-occupancy SERVICE DATE` — individual vs group seat commitment.
 
+## loyalty
+
+- `loyalty enrol CODE NAME --email EMAIL --joined-on DATE`
+- `loyalty suspend|reactivate CODE`
+- `loyalty earn CODE TICKET --earned-on DATE` — one point per whole
+  dollar of net fare, doubled in first class, once per ticket; lots
+  expire after a year.
+- `loyalty balance CODE [--on DATE]` — live balance, lifetime, tier,
+  expiring points and lots.
+- `loyalty redeem CODE --points N --redeemed-on DATE` — minimum 100,
+  oldest lots first, mints a voucher worth one cent per point.
+- `loyalty voucher-apply REFERENCE TICKET --applied-on DATE` — discount
+  capped at the ticket's net price; voucher then spent.
+- `loyalty voucher-show REFERENCE`
+- `loyalty list [--status STATUS] [--on DATE]`
+- `loyalty report [--on DATE]` — tiers and outstanding liability.
+
 ## pass
 
 - `pass sell FARE ORIGIN DESTINATION --from DATE --days 7|30|90 [--class standard|first]`
