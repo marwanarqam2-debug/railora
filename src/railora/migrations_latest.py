@@ -67,4 +67,43 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX loyalty_vouchers_member_idx ON loyalty_vouchers(member_id, status)",
         ),
     ),
+    (
+        31,
+        (
+            """
+            CREATE TABLE catering_items (
+                id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                category TEXT NOT NULL CHECK (category IN (
+                    'drink', 'food', 'snack', 'meal')),
+                price_cents INTEGER NOT NULL CHECK (price_cents > 0),
+                active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+                created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE catering_orders (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                ticket_reference TEXT NOT NULL,
+                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'placed' CHECK (status IN (
+                    'placed', 'prepared', 'delivered', 'cancelled')),
+                placed_on TEXT NOT NULL, placed_by TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE catering_lines (
+                id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL
+                    REFERENCES catering_orders(id) ON DELETE CASCADE,
+                item_code TEXT NOT NULL REFERENCES catering_items(code),
+                qty INTEGER NOT NULL CHECK (qty BETWEEN 1 AND 10),
+                unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents > 0),
+                UNIQUE (order_id, item_code)
+            )
+            """,
+            "CREATE INDEX catering_orders_service_idx "
+            "ON catering_orders(service_code, service_date, status)",
+        ),
+    ),
 )

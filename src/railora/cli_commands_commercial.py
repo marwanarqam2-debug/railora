@@ -8,6 +8,7 @@ Handlers remain one expression each -- translation only.
 from __future__ import annotations
 
 from railora import (
+    catering,
     exchanges,
     freight,
     freight_reports,
@@ -193,6 +194,52 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
         "voucher-show": lambda a, s: loyalty.get_voucher(s, a.reference).to_dict(),
         "list": lambda a, s: loyalty.list_members(s, status=a.status, on_date=a.on_date),
         "report": lambda a, s: loyalty.loyalty_report(s, on_date=a.on_date),
+    },
+    "catering": {
+        "item-add": lambda a, s: catering.add_item(
+            s,
+            a.actor,
+            a.code,
+            a.name,
+            category=a.category,
+            price_cents=parse_money_cents(a.price, field="price"),
+        ).to_dict(),
+        "item-list": lambda a, s: dicts(
+            catering.list_items(s, category=a.category, active_only=a.active_only)
+        ),
+        "item-deactivate": lambda a, s: catering.set_item_active(
+            s, a.actor, a.code, active=False
+        ).to_dict(),
+        "item-activate": lambda a, s: catering.set_item_active(
+            s, a.actor, a.code, active=True
+        ).to_dict(),
+        "item-reprice": lambda a, s: catering.reprice_item(
+            s,
+            a.actor,
+            a.code,
+            price_cents=parse_money_cents(a.price, field="price"),
+        ).to_dict(),
+        "order-place": lambda a, s: catering.place_order(
+            s, a.actor, a.reference, placed_on=a.placed_on
+        ).to_dict(),
+        "line-add": lambda a, s: catering.add_line(s, a.actor, a.reference, a.code, qty=a.qty),
+        "line-remove": lambda a, s: catering.remove_line(s, a.actor, a.reference, a.code),
+        "order-prepare": lambda a, s: catering.transition_order(
+            s, a.actor, a.reference, status="prepared"
+        ).to_dict(),
+        "order-deliver": lambda a, s: catering.transition_order(
+            s, a.actor, a.reference, status="delivered"
+        ).to_dict(),
+        "order-cancel": lambda a, s: catering.transition_order(
+            s, a.actor, a.reference, status="cancelled"
+        ).to_dict(),
+        "order-show": lambda a, s: catering.order_detail(s, a.reference),
+        "order-list": lambda a, s: catering.list_orders(
+            s, service_code=a.service, service_date=a.date, status=a.status
+        ),
+        "manifest": lambda a, s: catering.service_manifest(s, a.service, a.date),
+        "report": lambda a, s: catering.catering_report(s, a.from_date, a.to_date),
+        "popular": lambda a, s: catering.popular_items(s, limit=a.limit, on_date=a.on_date),
     },
     "pass": {
         "sell": lambda a, s: passes.sell_pass(
