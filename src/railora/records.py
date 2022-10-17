@@ -336,6 +336,7 @@ _REFERENCE_QUERIES = {
     "group_bookings": "SELECT id FROM group_bookings WHERE reference = ?",
     "loyalty_vouchers": "SELECT id FROM loyalty_vouchers WHERE reference = ?",
     "catering_orders": "SELECT id FROM catering_orders WHERE reference = ?",
+    "lost_property": "SELECT id FROM lost_property WHERE reference = ?",
 }
 
 
