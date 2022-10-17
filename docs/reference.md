@@ -268,6 +268,23 @@ running time implied by section speed limits.
 - `loyalty list [--status STATUS] [--on DATE]`
 - `loyalty report [--on DATE]` — tiers and outstanding liability.
 
+## catering
+
+- `catering item-add CODE NAME --category drink|food|snack|meal --price AMOUNT`
+- `catering item-list [--category CATEGORY] [--active-only]`
+- `catering item-deactivate|item-activate CODE`
+- `catering item-reprice CODE --price AMOUNT` — placed orders keep
+  their frozen line prices.
+- `catering order-place TICKET --placed-on DATE` — not after the
+  service date, never for a refunded ticket.
+- `catering line-add REFERENCE CODE [--qty N]` / `line-remove REFERENCE CODE`
+  — lines change only while the order is placed; repeats merge.
+- `catering order-prepare|order-deliver|order-cancel|order-show REFERENCE`
+- `catering order-list [--service CODE] [--date DATE] [--status STATUS]`
+- `catering manifest SERVICE DATE` — trolley load by item.
+- `catering report --from DATE --to DATE`
+- `catering popular [--limit N] [--on DATE]`
+
 ## pass
 
 - `pass sell FARE ORIGIN DESTINATION --from DATE --days 7|30|90 [--class standard|first]`

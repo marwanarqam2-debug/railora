@@ -6,6 +6,19 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.42.0] - 2023-12-23
+
+### Added
+- Onboard catering (migration 31): menu items by category with
+  activation and repricing, orders placed against a sold ticket with
+  frozen line prices, merging lines, placed/prepared/delivered/
+  cancelled lifecycle, per-service trolley manifest, status/category
+  report and popular delivered items.
+- `catering item-add/list/deactivate/activate/reprice`,
+  `order-place/show/list/prepare/deliver/cancel`, `line-add/remove`,
+  `manifest`, `report` and `popular` commands.
+
+
 ## [0.41.0] - 2023-12-23
 
 ### Added
