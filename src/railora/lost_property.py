@@ -257,7 +257,8 @@ def dispose_item(
         _require_stored(disposed_item, "be disposed of")
         if disposal_day.isoformat() <= disposed_item.retention_until:
             raise StateError(
-                f"item {disposed_item.reference} must be kept until {disposed_item.retention_until}",
+                f"item {disposed_item.reference} must be kept until "
+                f"{disposed_item.retention_until}",
                 code="lost_property_retention",
             )
         if disposed_item.estimated_value_cents >= VALUABLE_CENTS and (
