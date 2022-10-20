@@ -106,4 +106,30 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON catering_orders(service_code, service_date, status)",
         ),
     ),
+    (
+        32,
+        (
+            """
+            CREATE TABLE lost_property (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                category TEXT NOT NULL CHECK (category IN (
+                    'bag', 'clothing', 'electronics', 'documents',
+                    'keys', 'umbrella', 'jewellery', 'other')),
+                description TEXT NOT NULL,
+                found_at_station TEXT NOT NULL REFERENCES stations(code),
+                found_on TEXT NOT NULL, service_code TEXT,
+                estimated_value_cents INTEGER NOT NULL DEFAULT 0
+                    CHECK (estimated_value_cents >= 0),
+                status TEXT NOT NULL DEFAULT 'stored' CHECK (status IN (
+                    'stored', 'claim_pending', 'returned', 'disposed')),
+                registered_by TEXT NOT NULL, claimed_by TEXT, claim_proof TEXT,
+                returned_on TEXT, identification TEXT,
+                disposed_on TEXT, disposal_method TEXT,
+                created_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX lost_property_status_idx ON lost_property(status, found_on)",
+            "CREATE INDEX lost_property_station_idx ON lost_property(found_at_station, category)",
+        ),
+    ),
 )

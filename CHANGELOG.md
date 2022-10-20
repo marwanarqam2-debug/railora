@@ -6,6 +6,18 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.43.0] - 2023-12-23
+
+### Added
+- Lost property (migration 32): found-item registration by category
+  and station, claims with proof, segregated claim decisions with
+  identification on return, 90-day retention before disposal,
+  witnessed disposal of valuables, retention-due list, public search
+  that never exposes descriptions, and category reporting.
+- `station lost-register/list/show/claim/decide/dispose/due/search/
+  report` commands.
+
+
 ## [0.42.0] - 2023-12-23
 
 ### Added

@@ -21,6 +21,7 @@ from railora import (
     facilities,
     incident_reviews,
     incidents,
+    lost_property,
     maintenance,
     network,
     observability,
@@ -150,6 +151,50 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         "facility-overdue": lambda a, s: facilities.overdue_inspections(s, a.on_date),
         "facility-access": lambda a, s: facilities.station_accessibility(s, a.station),
         "facility-report": lambda _a, s: facilities.facility_report(s),
+        "lost-register": lambda a, s: lost_property.register_item(
+            s,
+            a.actor,
+            a.category,
+            a.description,
+            found_at_station=a.station,
+            found_on=a.found_on,
+            service_code=a.service,
+            estimated_value_cents=(parse_money_cents(a.value, field="value") if a.value else 0),
+        ).to_dict(),
+        "lost-list": lambda a, s: dicts(
+            lost_property.list_items(s, status=a.status, category=a.category, station=a.station)
+        ),
+        "lost-show": lambda a, s: lost_property.get_item(s, a.reference).to_dict(),
+        "lost-claim": lambda a, s: lost_property.lodge_claim(
+            s,
+            a.actor,
+            a.reference,
+            claimant=a.claimant,
+            proof=a.proof,
+            claimed_on=a.claimed_on,
+        ).to_dict(),
+        "lost-decide": lambda a, s: lost_property.decide_claim(
+            s,
+            a.actor,
+            a.reference,
+            approve=a.approve,
+            decided_on=a.decided_on,
+            identification=a.identification,
+            reason=a.reason,
+        ).to_dict(),
+        "lost-dispose": lambda a, s: lost_property.dispose_item(
+            s,
+            a.actor,
+            a.reference,
+            disposed_on=a.disposed_on,
+            method=a.method,
+            witness=a.witness,
+        ).to_dict(),
+        "lost-due": lambda a, s: lost_property.retention_due(s, on_date=a.on_date),
+        "lost-search": lambda a, s: lost_property.search_items(
+            s, category=a.category, station=a.station
+        ),
+        "lost-report": lambda a, s: lost_property.lost_property_report(s, a.from_date, a.to_date),
     },
     "section": {
         "add": lambda a, s: network.add_section(

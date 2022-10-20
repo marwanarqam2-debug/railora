@@ -42,6 +42,21 @@ headline counts and operational warning counts as of the date.
   the open lifts/ramps that actually provide it.
 - `station facility-report` — facilities by kind and status, with
   step-free access gaps named.
+- `station lost-register CATEGORY --description TEXT --station CODE
+  --found-on DATE [--service CODE] [--value AMOUNT]`
+- `station lost-list [--status STATUS] [--category CATEGORY] [--station CODE]`
+- `station lost-show REFERENCE`
+- `station lost-claim REFERENCE --claimant NAME --proof TEXT --claimed-on DATE`
+- `station lost-decide REFERENCE [--approve] --decided-on DATE
+  [--identification TEXT] [--reason TEXT]` — decider differs from the
+  person who registered the item; approval needs identification.
+- `station lost-dispose REFERENCE --disposed-on DATE --method METHOD
+  [--witness NAME]` — only after 90 days' retention; valuables need a
+  witness.
+- `station lost-due --on DATE`
+- `station lost-search CATEGORY [--station CODE]` — public search,
+  descriptions never shown.
+- `station lost-report --from DATE --to DATE`
 
 ## section
 
