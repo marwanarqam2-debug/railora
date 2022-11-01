@@ -38,7 +38,10 @@ from railora.cli_parser_helpers import (
 from railora.cli_parser_helpers import (
     weekdays as _weekdays,
 )
-from railora.cli_parser_station import add_lost_property_commands
+from railora.cli_parser_station import (
+    add_assistance_commands,
+    add_lost_property_commands,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -106,6 +109,7 @@ def build_parser() -> argparse.ArgumentParser:
     _on(foverdue, required=True)
     station.add_parser("facility-report", help="facilities by kind and status, with access gaps")
     add_lost_property_commands(station)
+    add_assistance_commands(station)
 
     section = _group(commands, "section", "track sections")
     sadd = section.add_parser("add", help="add a track section")
