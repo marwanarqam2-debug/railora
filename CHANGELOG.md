@@ -6,6 +6,22 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.44.0] - 2023-12-24
+
+### Added
+- Passenger assistance (migration 33): ramp, wheelchair-space,
+  guidance, luggage and boarding bookings against a ticket, with
+  leg/direction validation, duplicate-live-kind refusal, staff
+  assignment on confirmation, completion/cancellation/no-show,
+  station day list, pending horizon and completion reporting.
+- `station assist-request/show/confirm/complete/cancel/no-show/list/
+  day/report/pending` commands.
+
+### Changed
+- Station command dispatch split into `cli_commands_station.py`,
+  forced by the 550-line module ceiling.
+
+
 ## [0.43.0] - 2023-12-23
 
 ### Added
