@@ -57,6 +57,17 @@ headline counts and operational warning counts as of the date.
 - `station lost-search CATEGORY [--station CODE]` — public search,
   descriptions never shown.
 - `station lost-report --from DATE --to DATE`
+- `station assist-request TICKET KIND --passenger NAME --from-station CODE
+  --to-station CODE --requested-on DATE [--notes TEXT]` — kinds ramp,
+  wheelchair_space, guidance, luggage, boarding; stations must be stops
+  on the ticket's leg.
+- `station assist-show REFERENCE`
+- `station assist-confirm REFERENCE --staff NAME`
+- `station assist-complete|assist-cancel|assist-no-show REFERENCE`
+- `station assist-list [--date DATE] [--station CODE] [--status STATUS]`
+- `station assist-day STATION DATE` — boardings/alightings needing staff.
+- `station assist-report --from DATE --to DATE`
+- `station assist-pending --on DATE [--within-days N]`
 
 ## section
 

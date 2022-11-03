@@ -132,4 +132,27 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX lost_property_station_idx ON lost_property(found_at_station, category)",
         ),
     ),
+    (
+        33,
+        (
+            """
+            CREATE TABLE assistance_bookings (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                ticket_reference TEXT NOT NULL,
+                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
+                kind TEXT NOT NULL CHECK (kind IN (
+                    'ramp', 'wheelchair_space', 'guidance', 'luggage', 'boarding')),
+                from_station TEXT NOT NULL REFERENCES stations(code),
+                to_station TEXT NOT NULL REFERENCES stations(code),
+                passenger_name TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN (
+                    'requested', 'confirmed', 'completed', 'cancelled', 'no_show')),
+                requested_on TEXT NOT NULL, assigned_staff TEXT,
+                completed_by TEXT, created_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX assistance_day_idx ON assistance_bookings(service_date, status)",
+            "CREATE INDEX assistance_ticket_idx ON assistance_bookings(ticket_reference, kind)",
+        ),
+    ),
 )
