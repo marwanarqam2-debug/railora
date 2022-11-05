@@ -338,6 +338,7 @@ _REFERENCE_QUERIES = {
     "catering_orders": "SELECT id FROM catering_orders WHERE reference = ?",
     "lost_property": "SELECT id FROM lost_property WHERE reference = ?",
     "assistance_bookings": "SELECT id FROM assistance_bookings WHERE reference = ?",
+    "bike_reservations": "SELECT id FROM bike_reservations WHERE reference = ?",
 }
 
 
