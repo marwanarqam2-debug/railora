@@ -8,6 +8,7 @@ Handlers remain one expression each -- translation only.
 from __future__ import annotations
 
 from railora import (
+    bicycles,
     catering,
     exchanges,
     freight,
@@ -28,6 +29,12 @@ from railora.values import parse_money_cents
 
 def _leg_args(args: object) -> tuple[str, str, str, str, str]:
     return (args.service, args.date, args.fare, args.origin, args.destination)  # type: ignore[attr-defined]
+
+
+def _bike_transition(status: str) -> Handler:
+    return lambda a, s: bicycles.transition_reservation(
+        s, a.actor, a.reference, status=status
+    ).to_dict()
 
 
 def _amount_cents(args: object) -> dict[str, int]:
@@ -170,6 +177,36 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
         ),
         "group-report": lambda a, s: groups.group_report(s, a.from_date, a.to_date),
         "group-occupancy": lambda a, s: groups.group_occupancy(s, a.service, a.date),
+        "bike-capacity": lambda a, s: bicycles.set_capacity(
+            s, a.actor, a.service, a.date, spaces=a.spaces
+        ),
+        "bike-spaces": lambda a, s: bicycles.capacity_view(s, a.service, a.date),
+        "bike-reserve": lambda a, s: bicycles.reserve_bike(
+            s,
+            a.actor,
+            a.reference,
+            booked_on=a.booked_on,
+            fee_cents=(
+                parse_money_cents(a.fee, field="fee") if a.fee else bicycles.DEFAULT_FEE_CENTS
+            ),
+        ).to_dict(),
+        "bike-check-in": _bike_transition("checked_in"),
+        "bike-cancel": _bike_transition("cancelled"),
+        "bike-no-show": _bike_transition("no_show"),
+        "bike-show": lambda a, s: bicycles.get_reservation(s, a.reference).to_dict(),
+        "bike-summary": lambda a, s: bicycles.service_bike_summary(s, a.service, a.date),
+        "bike-leg": lambda a, s: bicycles.leg_availability(
+            s, a.service, a.date, a.origin, a.destination
+        ),
+        "bike-list": lambda a, s: dicts(
+            bicycles.list_reservations(
+                s, service_code=a.service, service_date=a.date, status=a.status
+            )
+        ),
+        "bike-report": lambda a, s: bicycles.bike_report(s, a.from_date, a.to_date),
+        "bike-full": lambda a, s: bicycles.full_services(
+            s, on_date=a.on_date, within_days=a.within_days
+        ),
     },
     "loyalty": {
         "enrol": lambda a, s: loyalty.enrol_member(

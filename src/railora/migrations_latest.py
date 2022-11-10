@@ -155,4 +155,30 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX assistance_ticket_idx ON assistance_bookings(ticket_reference, kind)",
         ),
     ),
+    (
+        34,
+        (
+            """
+            CREATE TABLE bike_capacity (
+                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
+                spaces INTEGER NOT NULL CHECK (spaces BETWEEN 0 AND 100),
+                PRIMARY KEY (service_code, service_date)
+            )
+            """,
+            """
+            CREATE TABLE bike_reservations (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                ticket_reference TEXT NOT NULL,
+                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
+                origin_code TEXT NOT NULL, destination_code TEXT NOT NULL,
+                fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0),
+                status TEXT NOT NULL DEFAULT 'reserved' CHECK (status IN (
+                    'reserved', 'checked_in', 'cancelled', 'no_show')),
+                booked_on TEXT NOT NULL, created_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX bike_reservations_service_idx "
+            "ON bike_reservations(service_code, service_date, status)",
+        ),
+    ),
 )

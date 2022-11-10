@@ -6,6 +6,18 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.45.0] - 2023-12-24
+
+### Added
+- Bicycle reservations (migration 34): explicit per-service bike
+  capacity, reservations tied to a ticket with frozen fee, capacity
+  checked against overlapping legs so freed segments resell,
+  check-in/cancellation/no-show lifecycle, leg availability, service
+  summary, full-service horizon and fee reporting.
+- `ticket bike-capacity/spaces/reserve/check-in/cancel/no-show/show/
+  summary/leg/list/report/full` commands.
+
+
 ## [0.44.0] - 2023-12-24
 
 ### Added

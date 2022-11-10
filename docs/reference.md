@@ -276,6 +276,18 @@ running time implied by section speed limits.
 - `ticket group-list [--status STATUS] [--service CODE]`
 - `ticket group-report --from DATE --to DATE`
 - `ticket group-occupancy SERVICE DATE` — individual vs group seat commitment.
+- `ticket bike-capacity SERVICE DATE --spaces N` — set bicycle spaces
+  for one service date (never below live bookings).
+- `ticket bike-spaces SERVICE DATE`
+- `ticket bike-reserve TICKET --booked-on DATE [--fee AMOUNT]` — one
+  space per ticket; capacity checked against overlapping legs, so a
+  space freed mid-journey can be resold.
+- `ticket bike-check-in|bike-cancel|bike-no-show|bike-show REFERENCE`
+- `ticket bike-summary SERVICE DATE`
+- `ticket bike-leg SERVICE DATE ORIGIN DESTINATION` — free spaces on a leg.
+- `ticket bike-list [--service CODE] [--date DATE] [--status STATUS]`
+- `ticket bike-report --from DATE --to DATE`
+- `ticket bike-full --on DATE [--within-days N]`
 
 ## loyalty
 
