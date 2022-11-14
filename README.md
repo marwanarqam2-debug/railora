@@ -73,8 +73,11 @@ MIT. Copyright (c) 2022 Marwan Othman.
 - **Operations** — engineering possessions approved by a second person and
   checked against published services (publishing through a possession is
   refused); incidents with slack-aware delay propagation and follow-up
-  actions that block resolution while open; daily and range reports,
-  departure boards, punctuality, possession calendars and revenue.
+  actions that block resolution while open; disruption management with
+  declared events, validated service alterations (cancel, short-turn,
+  divert, retime), passenger notices and compensation exposure; daily
+  and range reports, departure boards, punctuality, possession
+  calendars and revenue.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.

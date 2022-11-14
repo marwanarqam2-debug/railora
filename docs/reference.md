@@ -445,6 +445,41 @@ running time implied by section speed limits.
 - `incident claim-report --from DATE --to DATE` — filed exposure,
   approved commitment and paid cash stated separately.
 
+## disruption
+
+- `disruption declare --cause CAUSE --severity minor|major|severe
+  --title TEXT --on DATE --at HH:MM [--station CODE]
+  [--section-from CODE --section-to CODE] [--expected-end HH:MM]` —
+  causes: signal_failure, track_defect, stock_failure, crew_shortage,
+  weather, trespass, level_crossing, power_failure, other. One live
+  disruption per cause at one location.
+- `disruption activate|show|summary|eligibility REFERENCE` — summary
+  gives duration, services affected and the alteration mix; eligibility
+  prices delay-ladder compensation on cancelled/retimed services.
+- `disruption resolve REFERENCE --on DATE --at HH:MM` — stamps the end
+  (never before declaration) and withdraws planned alterations.
+- `disruption cancel REFERENCE` — only before activation.
+- `disruption list [--status STATUS] [--cause CAUSE]
+  [--severity SEVERITY] [--date DATE]`
+- `disruption affected REFERENCE [--date DATE]` — published services
+  touching the location, flagging ones already altered.
+- `disruption alter REFERENCE SERVICE DATE --kind
+  cancel|short_turn|divert|retime [--at-station CODE] [--via CODE]
+  [--delay-min N] [--note TEXT]` — published, affected services only;
+  one live alteration per dated service; retimes are checked against
+  approved possessions.
+- `disruption alterations [--disruption REFERENCE] [--service CODE]
+  [--status STATUS]`
+- `disruption alteration-apply|alteration-withdraw|alteration-show
+  REFERENCE` — applying a cancellation cancels the service itself.
+- `disruption notice REFERENCE --channel station|onboard|online
+  --message TEXT --on DATE --at HH:MM [--station CODE]`
+- `disruption notices REFERENCE [--status STATUS]`
+- `disruption notice-withdraw REFERENCE`
+- `disruption board STATION --on DATE` — live notices for a station.
+- `disruption report --from DATE --to DATE` — by cause, severity and
+  status, with resolved durations and cancellation counts.
+
 ## journey
 
 - `journey ORIGIN DESTINATION DATE [--after HH:MM] [--max-changes 0|1]

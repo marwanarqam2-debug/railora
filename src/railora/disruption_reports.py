@@ -184,8 +184,7 @@ def station_notices(store: Store, station: str, *, on_date: str) -> dict[str, ob
         "LEFT JOIN sections s ON s.id = d.section_id "
         "WHERE n.status = 'issued' AND d.status IN ('declared', 'active') "
         "AND n.issued_on <= ? AND d.declared_on <= ? "
-        "AND (n.station_code = ? OR d.station_code = ? "
-        "OR s.from_code = ? OR s.to_code = ?) "
+        "AND (n.station_code = ? OR d.station_code = ? OR s.from_code = ? OR s.to_code = ?) "
         "ORDER BY n.issued_on, n.issued_min, n.reference",
         (board_day, board_day, board_station, board_station, board_station, board_station),
     )
@@ -216,11 +215,12 @@ def disruption_report(store: Store, from_date: str, to_date: str) -> dict[str, o
     report_start, report_end = values.parse_date_range(from_date, to_date)
     if (report_end - report_start).days > 366:
         raise ValidationError("disruption report range must be at most 366 days")
+    range_bounds = (report_start.isoformat(), report_end.isoformat())
     range_rows = store.fetchall(
         "SELECT cause, severity, status, COUNT(*) AS n FROM disruptions "
         "WHERE declared_on >= ? AND declared_on <= ? "
         "GROUP BY cause, severity, status ORDER BY cause, severity, status",
-        (report_start.isoformat(), report_end.isoformat()),
+        range_bounds,
     )
     groups = [
         {
@@ -239,11 +239,11 @@ def disruption_report(store: Store, from_date: str, to_date: str) -> dict[str, o
     ]
     total_duration = sum(event.duration_min or 0 for event in resolved)
     alteration_rows = store.fetchall(
-        "SELECT a.kind AS kind, COUNT(*) AS n FROM disruption_alterations a "
-        "JOIN disruptions d ON d.id = a.disruption_id "
-        "WHERE d.declared_on >= ? AND d.declared_on <= ? AND a.status <> 'withdrawn' "
-        "GROUP BY a.kind ORDER BY a.kind",
-        (report_start.isoformat(), report_end.isoformat()),
+        "SELECT alt.kind AS kind, COUNT(*) AS n FROM disruption_alterations alt "
+        "JOIN disruptions dis ON dis.id = alt.disruption_id "
+        "WHERE dis.declared_on >= ? AND dis.declared_on <= ? AND alt.status <> 'withdrawn' "
+        "GROUP BY alt.kind ORDER BY alt.kind",
+        range_bounds,
     )
     return {
         **values.range_entry(report_start, report_end),

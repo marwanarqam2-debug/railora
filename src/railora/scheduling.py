@@ -19,6 +19,7 @@ square of it.
 
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import dataclass
 
 from railora import network, timetable
@@ -165,6 +166,19 @@ def find_conflicts(store: Store, service: timetable.Service) -> list[dict[str, o
     return conflicts
 
 
+def approved_possessions(store: Store, possession_date: str) -> list[sqlite3.Row]:
+    """Approved/active possession rows for one date, earliest first.
+
+    Shared by conflict detection and disruption retime validation so
+    the closure window query exists exactly once.
+    """
+    return store.fetchall(
+        "SELECT * FROM possessions WHERE possession_date = ? "
+        "AND status IN ('approved', 'active') ORDER BY start_min",
+        (possession_date,),
+    )
+
+
 def possession_conflicts_for(
     store: Store, service: timetable.Service, sections: SectionMap | None = None
 ) -> list[dict[str, object]]:
@@ -172,11 +186,7 @@ def possession_conflicts_for(
     mine = traversals(store, service, sections)
     if not mine:
         return []
-    possession_rows = store.fetchall(
-        "SELECT * FROM possessions WHERE possession_date = ? "
-        "AND status IN ('approved', 'active') ORDER BY start_min",
-        (service.service_date,),
-    )
+    possession_rows = approved_possessions(store, service.service_date)
     conflicts: list[dict[str, object]] = []
     for row in possession_rows:
         for traversal in mine:

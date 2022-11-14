@@ -171,25 +171,25 @@ def declare_disruption(
                     code="section_not_found",
                 )
             section_id = pinned_section.id
-        duplicate = store.fetchone(
+        live_duplicate = store.fetchone(
             "SELECT reference FROM disruptions WHERE cause = ? "
             "AND status IN ('declared', 'active') "
             "AND station_code IS ? AND section_id IS ?",
             (declared_cause, station_code, section_id),
         )
-        if duplicate is not None:
+        if live_duplicate is not None:
             raise ConflictError(
-                f"live disruption {duplicate['reference']} already covers "
+                f"live disruption {live_duplicate['reference']} already covers "
                 f"{declared_cause} at that location",
                 code="disruption_duplicate",
             )
-        reference = records.new_reference(store, "disruptions", "D")
+        declared_reference = records.new_reference(store, "disruptions", "D")
         store.insert_id(
             "INSERT INTO disruptions(reference, cause, severity, title, station_code, "
             "section_id, declared_on, declared_min, expected_end_min, declared_by, "
             "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                reference,
+                declared_reference,
                 declared_cause,
                 declared_severity,
                 declared_title,
@@ -202,15 +202,16 @@ def declare_disruption(
                 utc_now_iso(),
             ),
         )
-        store.audit(who, "disruption.declare", "disruption", reference, declared_title)
-    return get_disruption(store, reference)
+        store.audit(who, "disruption.declare", "disruption", declared_reference, declared_title)
+    return get_disruption(store, declared_reference)
 
 
 def get_disruption(store: Store, reference: str) -> Disruption:
+    wanted_disruption = values.normalise_reference(reference)
     return get_one(
         store,
         _DISRUPTION_SELECT + "WHERE d.reference = ?",
-        values.normalise_reference(reference),
+        wanted_disruption,
         _disruption_from_row,
         "disruption",
     )

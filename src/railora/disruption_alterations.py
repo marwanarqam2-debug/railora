@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import disruptions, network, records, scheduling, timetable, values
-from railora.disruptions import get_disruption, service_affected
+from railora.disruptions import Disruption, get_disruption, service_affected
 from railora.errors import (
     ConflictError,
     NotFoundError,
@@ -90,7 +90,7 @@ def _check_alteration_shape(
     delay_min: int,
 ) -> tuple[str | None, str | None, int]:
     """Kind-specific shape: what each alteration must and must not carry."""
-    stop_codes = [stop.station_code for stop in service.stops]
+    stop_codes = [called.station_code for called in service.stops]
     if kind == "retime":
         if at_station is not None or via_station is not None:
             raise ValidationError("a retime carries a delay, not a station")
@@ -136,11 +136,7 @@ def _check_alteration_shape(
 
 def _check_retime_possessions(store: Store, service: timetable.Service, delay_min: int) -> None:
     """A retimed service must not be pushed into an approved possession."""
-    possession_rows = store.fetchall(
-        "SELECT * FROM possessions WHERE possession_date = ? "
-        "AND status IN ('approved', 'active') ORDER BY start_min",
-        (service.service_date,),
-    )
+    possession_rows = scheduling.approved_possessions(store, service.service_date)
     if not possession_rows:
         return
     for leg in scheduling.traversals(store, service):
@@ -161,6 +157,15 @@ def _check_retime_possessions(store: Store, service: timetable.Service, delay_mi
                 )
 
 
+def _require_live(parent: Disruption) -> None:
+    """Refuse new alterations/notices once the event has closed."""
+    if not parent.live:
+        raise StateError(
+            f"disruption {parent.reference} is {parent.status}; nothing new attaches",
+            code="disruption_not_live",
+        )
+
+
 def add_alteration(
     store: Store,
     actor: str | None,
@@ -179,38 +184,34 @@ def add_alteration(
     alteration_note = values.require_text(note, field="note", max_length=300) if note else ""
     with store.mutation(actor) as who:
         parent = get_disruption(store, reference)
-        if not parent.live:
+        _require_live(parent)
+        altered_service = timetable.get_service(store, service_code, service_date)
+        if altered_service.status != "published":
             raise StateError(
-                f"disruption {parent.reference} is {parent.status}; no new alterations",
-                code="disruption_not_live",
-            )
-        target_service = timetable.get_service(store, service_code, service_date)
-        if target_service.status != "published":
-            raise StateError(
-                f"service {target_service.code} is {target_service.status}; "
+                f"service {altered_service.code} is {altered_service.status}; "
                 "only published services are altered",
                 code="alteration_service_not_published",
             )
-        if target_service.service_date < parent.declared_on:
+        if altered_service.service_date < parent.declared_on:
             raise ValidationError("an alteration cannot predate its disruption")
-        if not service_affected(parent, target_service, network.sections_by_pair(store)):
+        if not service_affected(parent, altered_service, network.sections_by_pair(store)):
             raise ConflictError(
-                f"service {target_service.code} does not touch the disruption location",
+                f"service {altered_service.code} does not touch the disruption location",
                 code="alteration_service_unaffected",
             )
         live_alteration = store.fetchone(
             "SELECT reference FROM disruption_alterations WHERE service_code = ? "
             "AND service_date = ? AND status IN ('planned', 'applied')",
-            (target_service.code, target_service.service_date),
+            (altered_service.code, altered_service.service_date),
         )
         if live_alteration is not None:
             raise ConflictError(
-                f"service {target_service.code} already has live alteration "
+                f"service {altered_service.code} already has live alteration "
                 f"{live_alteration['reference']}",
                 code="alteration_conflict",
             )
         shaped_at, shaped_via, shaped_delay = _check_alteration_shape(
-            store, target_service, alteration_kind, at_station, via_station, delay_min
+            store, altered_service, alteration_kind, at_station, via_station, delay_min
         )
         alteration_reference = records.new_reference(store, "disruption_alterations", "A")
         store.insert_id(
@@ -220,8 +221,8 @@ def add_alteration(
             (
                 alteration_reference,
                 parent.id,
-                target_service.code,
-                target_service.service_date,
+                altered_service.code,
+                altered_service.service_date,
                 alteration_kind,
                 shaped_at,
                 shaped_via,
@@ -236,16 +237,17 @@ def add_alteration(
             "disruption.alter",
             "disruption",
             parent.reference,
-            f"{alteration_kind} {target_service.ref}",
+            f"{alteration_kind} {altered_service.ref}",
         )
     return get_alteration(store, alteration_reference)
 
 
 def get_alteration(store: Store, reference: str) -> Alteration:
+    wanted_alteration = values.normalise_reference(reference)
     return get_one(
         store,
         _ALTERATION_SELECT + "WHERE a.reference = ?",
-        values.normalise_reference(reference),
+        wanted_alteration,
         _alteration_from_row,
         "alteration",
     )
@@ -342,11 +344,7 @@ def issue_notice(
         raise ValidationError("a station notice needs the station it is shown at")
     with store.mutation(actor) as who:
         parent_notice = get_disruption(store, reference)
-        if not parent_notice.live:
-            raise StateError(
-                f"disruption {parent_notice.reference} is {parent_notice.status}; no new notices",
-                code="disruption_not_live",
-            )
+        _require_live(parent_notice)
         if disruptions.moment(notice_day.isoformat(), notice_clock) < disruptions.moment(
             parent_notice.declared_on, parent_notice.declared_min
         ):
@@ -374,10 +372,11 @@ def issue_notice(
 
 
 def get_notice(store: Store, reference: str) -> Notice:
+    wanted_notice = values.normalise_reference(reference)
     return get_one(
         store,
         _NOTICE_SELECT + "WHERE n.reference = ?",
-        values.normalise_reference(reference),
+        wanted_notice,
         _notice_from_row,
         "notice",
     )

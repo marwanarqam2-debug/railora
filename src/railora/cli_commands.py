@@ -33,6 +33,7 @@ from railora import (
 )
 from railora.cli_commands_commercial import COMMERCIAL_COMMANDS
 from railora.cli_commands_crew import CREW_COMMANDS
+from railora.cli_commands_disruption import DISRUPTION_COMMANDS
 from railora.cli_commands_station import STATION_COMMANDS
 from railora.cli_handlers import Handler, dicts, listed, parse_weekdays
 from railora.store import Store
@@ -278,6 +279,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         ),
     },
     "crew": CREW_COMMANDS,
+    "disruption": DISRUPTION_COMMANDS,
     **COMMERCIAL_COMMANDS,
     "possession": {
         "propose": lambda a, s: possessions.propose_possession(
