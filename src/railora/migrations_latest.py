@@ -181,4 +181,73 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON bike_reservations(service_code, service_date, status)",
         ),
     ),
+    (
+        35,
+        (
+            """
+            CREATE TABLE disruptions (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                cause TEXT NOT NULL CHECK (cause IN (
+                    'signal_failure', 'track_defect', 'stock_failure',
+                    'crew_shortage', 'weather', 'trespass', 'level_crossing',
+                    'power_failure', 'other')),
+                severity TEXT NOT NULL CHECK (severity IN ('minor', 'major', 'severe')),
+                status TEXT NOT NULL DEFAULT 'declared' CHECK (status IN (
+                    'declared', 'active', 'resolved', 'cancelled')),
+                title TEXT NOT NULL,
+                station_code TEXT REFERENCES stations(code),
+                section_id INTEGER REFERENCES sections(id),
+                declared_on TEXT NOT NULL,
+                declared_min INTEGER NOT NULL CHECK (declared_min BETWEEN 0 AND 1439),
+                expected_end_min INTEGER CHECK (expected_end_min BETWEEN 0 AND 2879),
+                resolved_on TEXT,
+                resolved_min INTEGER CHECK (resolved_min BETWEEN 0 AND 1439),
+                declared_by TEXT NOT NULL, resolved_by TEXT,
+                created_at TEXT NOT NULL,
+                CHECK ((resolved_on IS NULL) = (resolved_min IS NULL))
+            )
+            """,
+            """
+            CREATE TABLE disruption_alterations (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                disruption_id INTEGER NOT NULL
+                    REFERENCES disruptions(id) ON DELETE CASCADE,
+                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
+                kind TEXT NOT NULL CHECK (kind IN (
+                    'cancel', 'short_turn', 'divert', 'retime')),
+                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
+                    'planned', 'applied', 'withdrawn')),
+                at_station TEXT REFERENCES stations(code),
+                via_station TEXT REFERENCES stations(code),
+                delay_min INTEGER NOT NULL DEFAULT 0
+                    CHECK (delay_min BETWEEN 0 AND 720),
+                note TEXT NOT NULL DEFAULT '',
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE disruption_notices (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                disruption_id INTEGER NOT NULL
+                    REFERENCES disruptions(id) ON DELETE CASCADE,
+                channel TEXT NOT NULL CHECK (channel IN (
+                    'station', 'onboard', 'online')),
+                station_code TEXT REFERENCES stations(code),
+                message TEXT NOT NULL,
+                issued_on TEXT NOT NULL,
+                issued_min INTEGER NOT NULL CHECK (issued_min BETWEEN 0 AND 1439),
+                status TEXT NOT NULL DEFAULT 'issued' CHECK (status IN (
+                    'issued', 'withdrawn')),
+                issued_by TEXT NOT NULL, created_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX disruptions_live_idx ON disruptions(status, declared_on)",
+            "CREATE INDEX disruption_alterations_service_idx "
+            "ON disruption_alterations(service_code, service_date, status)",
+            "CREATE INDEX disruption_alterations_parent_idx "
+            "ON disruption_alterations(disruption_id, status)",
+            "CREATE INDEX disruption_notices_parent_idx "
+            "ON disruption_notices(disruption_id, status)",
+        ),
+    ),
 )
