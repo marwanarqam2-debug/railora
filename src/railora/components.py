@@ -66,18 +66,17 @@ def _unit_distance_m(store: Store, unit_code: str, start: str, end: str | None) 
         "AND s.service_date >= ? AND (? IS NULL OR s.service_date <= ?)",
         (unit_code, start, end, end),
     )
+    # Batched: services with stops in two queries, sections in one,
+    # however many formations the window holds -- no query per service
+    # or per leg.
+    worked_services = timetable.services_by_ids(store, [row["service_id"] for row in rows])
+    mileage_sections = network.sections_by_pair(store)
     total = 0
-    for row in rows:
-        service_rows = store.fetchall(
-            "SELECT code, service_date FROM services WHERE id = ?", (row["service_id"],)
-        )
-        service = timetable.get_service(
-            store, service_rows[0]["code"], service_rows[0]["service_date"]
-        )
-        for first, second in zip(service.stops, service.stops[1:], strict=False):
-            section = network.section_between(store, first.station_code, second.station_code)
-            if section is not None:
-                total += section.length_m
+    for worked in worked_services:
+        for first, second in zip(worked.stops, worked.stops[1:], strict=False):
+            leg_section = mileage_sections.get((first.station_code, second.station_code))
+            if leg_section is not None:
+                total += leg_section.length_m
     return total
 
 

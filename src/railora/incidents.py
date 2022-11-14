@@ -369,6 +369,7 @@ def delay_propagation(store: Store, incident: Incident) -> list[dict[str, object
         0,
     )
     delay = float(incident.delay_min)
+    propagation_sections = network.sections_by_pair(store)
     estimates: list[dict[str, object]] = []
     for index in range(start_index, len(stops)):
         stop = stops[index]
@@ -382,13 +383,17 @@ def delay_propagation(store: Store, incident: Incident) -> list[dict[str, object
             }
         )
         if index + 1 < len(stops):
-            delay = max(0.0, delay - _leg_slack(store, stop, stops[index + 1]))
+            delay = max(0.0, delay - _leg_slack(propagation_sections, stop, stops[index + 1]))
     return estimates
 
 
-def _leg_slack(store: Store, stop: timetable.Stop, following: timetable.Stop) -> float:
+def _leg_slack(
+    sections: dict[tuple[str, str], network.Section],
+    stop: timetable.Stop,
+    following: timetable.Stop,
+) -> float:
     """Recovery slack on one leg: scheduled running minus the speed minimum."""
-    section = network.section_between(store, stop.station_code, following.station_code)
+    section = sections.get((stop.station_code, following.station_code))
     if section is None or stop.departure_min is None:
         return 0.0
     scheduled_running = following.start_min - stop.departure_min
