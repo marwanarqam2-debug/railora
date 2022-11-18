@@ -101,12 +101,8 @@ def list_defects(
     status: str | None = None,
     severity: str | None = None,
 ) -> list[UnitDefect]:
-    wanted_status = (
-        values.require_choice(status, DEFECT_STATUSES, field="status") if status else None
-    )
-    wanted_severity = (
-        values.require_choice(severity, SEVERITIES, field="severity") if severity else None
-    )
+    wanted_status = values.choice_or_none(status, DEFECT_STATUSES, field="status")
+    wanted_severity = values.choice_or_none(severity, SEVERITIES, field="severity")
     unit = stock.get_unit(store, unit_code) if unit_code else None
     return store.query(
         _DEFECT_SELECT + "WHERE (? IS NULL OR u.code = ?) AND (? IS NULL OR d.status = ?) "

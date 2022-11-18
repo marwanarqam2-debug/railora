@@ -200,18 +200,12 @@ def list_certifications(
     on_date: str | None = None,
 ) -> list[dict[str, object]]:
     as_of = _standing_day(on_date)
-    clauses: list[str] = []
-    params: list[object] = []
-    if crew_code is not None:
-        clauses.append("c.crew_id = ?")
-        params.append(crew.get_member(store, crew_code).id)
-    if kind is not None:
-        clauses.append("c.kind = ?")
-        params.append(values.require_choice(kind, CERT_KINDS, field="kind"))
-    where = ("WHERE " + " AND ".join(clauses) + " ") if clauses else ""
+    cert_crew_id = crew.get_member(store, crew_code).id if crew_code else None
+    cert_kind = values.choice_or_none(kind, CERT_KINDS, field="kind")
     listed_certs = store.query(
-        _CERT_SELECT + where + "ORDER BY m.code, c.kind, c.expires_on",
-        tuple(params),
+        _CERT_SELECT + "WHERE (? IS NULL OR c.crew_id = ?) AND (? IS NULL OR c.kind = ?) "
+        "ORDER BY m.code, c.kind, c.expires_on",
+        (cert_crew_id, cert_crew_id, cert_kind, cert_kind),
         _cert_from_row,
     )
     return [cert.view(as_of) for cert in listed_certs]

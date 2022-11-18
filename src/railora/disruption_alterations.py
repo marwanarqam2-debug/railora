@@ -260,12 +260,8 @@ def list_alterations(
     service_code: str | None = None,
     status: str | None = None,
 ) -> list[Alteration]:
-    wanted_status = (
-        values.require_choice(status, ALTERATION_STATUSES, field="status") if status else None
-    )
-    wanted_service = (
-        values.require_code(service_code, field="service code") if service_code else None
-    )
+    wanted_status = values.choice_or_none(status, ALTERATION_STATUSES, field="status")
+    wanted_service = values.code_or_none(service_code, field="service code")
     wanted_parent = (
         values.normalise_reference(disruption_reference) if disruption_reference else None
     )
@@ -383,9 +379,7 @@ def get_notice(store: Store, reference: str) -> Notice:
 
 
 def list_notices(store: Store, reference: str, *, status: str | None = None) -> list[Notice]:
-    wanted_notice_status = (
-        values.require_choice(status, ("issued", "withdrawn"), field="status") if status else None
-    )
+    wanted_notice_status = values.choice_or_none(status, ("issued", "withdrawn"), field="status")
     parent_for_notices = get_disruption(store, reference)
     return store.query(
         _NOTICE_SELECT + "WHERE n.disruption_id = ? AND (? IS NULL OR n.status = ?) "

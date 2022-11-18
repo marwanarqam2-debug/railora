@@ -225,16 +225,10 @@ def list_disruptions(
     severity: str | None = None,
     on_date: str | None = None,
 ) -> list[Disruption]:
-    wanted_status = (
-        values.require_choice(status, DISRUPTION_STATUSES, field="status") if status else None
-    )
-    wanted_cause = values.require_choice(cause, DISRUPTION_CAUSES, field="cause") if cause else None
-    wanted_severity = (
-        values.require_choice(severity, DISRUPTION_SEVERITIES, field="severity")
-        if severity
-        else None
-    )
-    wanted_day = values.parse_date(on_date, field="on date").isoformat() if on_date else None
+    wanted_status = values.choice_or_none(status, DISRUPTION_STATUSES, field="status")
+    wanted_cause = values.choice_or_none(cause, DISRUPTION_CAUSES, field="cause")
+    wanted_severity = values.choice_or_none(severity, DISRUPTION_SEVERITIES, field="severity")
+    wanted_day = values.date_or_none(on_date, field="on date")
     return store.query(
         _DISRUPTION_SELECT + "WHERE (? IS NULL OR d.status = ?) AND (? IS NULL OR d.cause = ?) "
         "AND (? IS NULL OR d.severity = ?) AND (? IS NULL OR d.declared_on = ?) "

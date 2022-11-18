@@ -153,6 +153,25 @@ def require_choice(value: str, choices: tuple[str, ...], *, field: str) -> str:
     return cleaned
 
 
+def choice_or_none(value: str | None, choices: tuple[str, ...], *, field: str) -> str | None:
+    """An optional list filter: validated when given, None when absent.
+
+    List functions bind the result twice into a nullable-parameter
+    WHERE clause instead of assembling SQL per filter combination.
+    """
+    return require_choice(value, choices, field=field) if value else None
+
+
+def date_or_none(value: str | None, *, field: str) -> str | None:
+    """An optional date filter as ISO text, or None when absent."""
+    return parse_date(value, field=field).isoformat() if value else None
+
+
+def code_or_none(value: str | None, *, field: str) -> str | None:
+    """An optional code filter, canonicalised, or None when absent."""
+    return require_code(value, field=field) if value else None
+
+
 def percent_of(cents: int, percent: int) -> int:
     """Return ``percent`` of a cent amount (may exceed 100 for multipliers),
     rounding half up to a whole cent.

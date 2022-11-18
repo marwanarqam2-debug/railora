@@ -297,10 +297,8 @@ def list_components(
     kind: str | None = None,
     on_date: str | None = None,
 ) -> list[dict[str, object]]:
-    wanted_status = (
-        values.require_choice(status, COMPONENT_STATUSES, field="status") if status else None
-    )
-    wanted_kind = values.require_choice(kind, COMPONENT_KINDS, field="kind") if kind else None
+    wanted_status = values.choice_or_none(status, COMPONENT_STATUSES, field="status")
+    wanted_kind = values.choice_or_none(kind, COMPONENT_KINDS, field="kind")
     rows = store.query(
         _COMPONENT_SELECT + "WHERE (? IS NULL OR u.code = ?) AND (? IS NULL OR c.status = ?) "
         "AND (? IS NULL OR c.kind = ?) ORDER BY u.code, c.kind, c.serial",

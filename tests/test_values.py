@@ -7,6 +7,9 @@ from datetime import date
 
 from railora.errors import RailoraError, ValidationError, require_actor
 from railora.values import (
+    choice_or_none,
+    code_or_none,
+    date_or_none,
     format_clock,
     format_money,
     parse_clock,
@@ -117,6 +120,27 @@ class ErrorContractTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(RailoraError) as caught:
                 require_actor(bad)
             self.assertEqual(caught.exception.code, "actor_required")
+
+
+class OptionalFilterTests(unittest.TestCase):
+    """Nullable list filters: validated when given, None when absent."""
+
+    def test_choice_or_none_validates_only_when_present(self) -> None:
+        self.assertIsNone(choice_or_none(None, ("open", "done"), field="status"))
+        self.assertIsNone(choice_or_none("", ("open", "done"), field="status"))
+        self.assertEqual(choice_or_none(" Open ", ("open", "done"), field="status"), "open")
+        with self.assertRaises(ValidationError):
+            choice_or_none("pending", ("open", "done"), field="status")
+
+    def test_date_and_code_or_none_canonicalise(self) -> None:
+        self.assertIsNone(date_or_none(None, field="service date"))
+        self.assertEqual(date_or_none("2026-12-24", field="service date"), "2026-12-24")
+        with self.assertRaises(ValidationError):
+            date_or_none("24/12/2026", field="service date")
+        self.assertIsNone(code_or_none(None, field="service code"))
+        self.assertEqual(code_or_none(" ic1 ", field="service code"), "IC1")
+        with self.assertRaises(ValidationError):
+            code_or_none("1C1", field="service code")
 
 
 if __name__ == "__main__":
