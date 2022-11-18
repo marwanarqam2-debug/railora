@@ -10,6 +10,7 @@ lines may only change while it is still placed.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import date
 
@@ -142,16 +143,12 @@ def reprice_item(store: Store, actor: str | None, code: str, *, price_cents: int
 def list_items(
     store: Store, *, category: str | None = None, active_only: bool = False
 ) -> list[CateringItem]:
-    item_filters: list[str] = []
-    item_params: list[object] = []
-    if category is not None:
-        item_filters.append("category = ?")
-        item_params.append(values.require_choice(category, ITEM_CATEGORIES, field="category"))
-    if active_only:
-        item_filters.append("active = 1")
-    where = ("WHERE " + " AND ".join(item_filters) + " ") if item_filters else ""
+    menu_category = values.choice_or_none(category, ITEM_CATEGORIES, field="category")
     return store.query(
-        _ITEM_SELECT + where + "ORDER BY category, code", tuple(item_params), _item_from_row
+        _ITEM_SELECT + "WHERE (? IS NULL OR category = ?) AND (? = 0 OR active = 1) "
+        "ORDER BY category, code",
+        (menu_category, menu_category, int(active_only)),
+        _item_from_row,
     )
 
 
@@ -165,30 +162,33 @@ def get_order(store: Store, reference: str) -> CateringOrder:
     )
 
 
-def _order_lines(store: Store, order: CateringOrder) -> list[dict[str, object]]:
-    rows = store.fetchall(
-        "SELECT item_code, qty, unit_price_cents FROM catering_lines "
-        "WHERE order_id = ? ORDER BY item_code",
-        (order.id,),
+def _lines_by_order(
+    store: Store, orders: list[CateringOrder]
+) -> dict[int, list[dict[str, object]]]:
+    """Lines for many orders in one query, grouped by order id."""
+    grouped: dict[int, list[dict[str, object]]] = {order.id: [] for order in orders}
+    if not orders:
+        return grouped
+    line_rows = store.fetchall(
+        "SELECT order_id, item_code, qty, unit_price_cents FROM catering_lines "
+        "WHERE order_id IN (SELECT value FROM json_each(?)) ORDER BY item_code",
+        (json.dumps([order.id for order in orders]),),
     )
-    detail_lines: list[dict[str, object]] = []
-    for row in rows:
-        qty = int(row["qty"])
-        unit = int(row["unit_price_cents"])
-        detail_lines.append(
+    for row in line_rows:
+        line_qty = int(row["qty"])
+        line_unit = int(row["unit_price_cents"])
+        grouped[int(row["order_id"])].append(
             {
                 "item": str(row["item_code"]),
-                "qty": qty,
-                "unit_price_cents": unit,
-                "line_total_cents": qty * unit,
+                "qty": line_qty,
+                "unit_price_cents": line_unit,
+                "line_total_cents": line_qty * line_unit,
             }
         )
-    return detail_lines
+    return grouped
 
 
-def order_detail(store: Store, reference: str) -> dict[str, object]:
-    order = get_order(store, reference)
-    lines = _order_lines(store, order)
+def _detail_for(order: CateringOrder, lines: list[dict[str, object]]) -> dict[str, object]:
     total = sum(records.as_int(line["line_total_cents"]) for line in lines)
     return {
         **order.to_dict(),
@@ -197,6 +197,11 @@ def order_detail(store: Store, reference: str) -> dict[str, object]:
         "total": values.format_money(total),
         "item_count": sum(records.as_int(line["qty"]) for line in lines),
     }
+
+
+def order_detail(store: Store, reference: str) -> dict[str, object]:
+    order = get_order(store, reference)
+    return _detail_for(order, _lines_by_order(store, [order])[order.id])
 
 
 def place_order(
@@ -325,7 +330,7 @@ def transition_order(
                 f"order {moving_order.reference} cannot move {moving_order.status} -> {wanted}",
                 code="catering_order_transition",
             )
-        if wanted == "prepared" and not _order_lines(store, moving_order):
+        if wanted == "prepared" and not _lines_by_order(store, [moving_order])[moving_order.id]:
             raise StateError(
                 f"order {moving_order.reference} has no lines to prepare",
                 code="catering_order_empty",
@@ -350,24 +355,17 @@ def list_orders(
     service_date: str | None = None,
     status: str | None = None,
 ) -> list[dict[str, object]]:
-    order_filters: list[str] = []
-    order_params: list[object] = []
-    if service_code is not None:
-        order_filters.append("service_code = ?")
-        order_params.append(values.require_code(service_code, field="service code"))
-    if service_date is not None:
-        order_filters.append("service_date = ?")
-        order_params.append(values.parse_date(service_date, field="service date").isoformat())
-    if status is not None:
-        order_filters.append("status = ?")
-        order_params.append(values.require_choice(status, tuple(ORDER_TRANSITIONS), field="status"))
-    where = ("WHERE " + " AND ".join(order_filters) + " ") if order_filters else ""
+    order_service = values.code_or_none(service_code, field="service code")
+    order_day = values.date_or_none(service_date, field="service date")
+    order_status = values.choice_or_none(status, tuple(ORDER_TRANSITIONS), field="status")
     orders = store.query(
-        _ORDER_SELECT + where + "ORDER BY service_date, reference",
-        tuple(order_params),
+        _ORDER_SELECT + "WHERE (? IS NULL OR service_code = ?) AND (? IS NULL OR service_date = ?) "
+        "AND (? IS NULL OR status = ?) ORDER BY service_date, reference",
+        (order_service, order_service, order_day, order_day, order_status, order_status),
         _order_from_row,
     )
-    return [order_detail(store, order.reference) for order in orders]
+    lines_by_order = _lines_by_order(store, orders)
+    return [_detail_for(order, lines_by_order[order.id]) for order in orders]
 
 
 def service_manifest(store: Store, service_code: str, service_date: str) -> dict[str, object]:
@@ -389,26 +387,24 @@ def service_manifest(store: Store, service_code: str, service_date: str) -> dict
 
 
 def catering_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
-    start, end = values.parse_date_range(from_date, to_date)
-    grouped_rows = store.fetchall(
+    start, end, groups = records.range_groups(
+        store,
         "SELECT o.status AS status, i.category AS category, "
-        "SUM(l.qty) AS qty, SUM(l.qty * l.unit_price_cents) AS total "
+        "SUM(l.qty) AS qty, SUM(l.qty * l.unit_price_cents) AS total_cents "
         "FROM catering_orders o "
         "JOIN catering_lines l ON l.order_id = o.id "
         "JOIN catering_items i ON i.code = l.item_code "
         "WHERE o.placed_on >= ? AND o.placed_on <= ? "
         "GROUP BY o.status, i.category ORDER BY o.status, i.category",
-        (start.isoformat(), end.isoformat()),
+        from_date,
+        to_date,
+        "status",
+        "category",
+        "qty",
+        "total_cents",
+        int_fields=("qty", "total_cents"),
+        max_days=None,
     )
-    groups: list[dict[str, object]] = [
-        {
-            "status": str(row["status"]),
-            "category": str(row["category"]),
-            "qty": int(row["qty"]),
-            "total_cents": int(row["total"]),
-        }
-        for row in grouped_rows
-    ]
     delivered_total = sum(
         records.as_int(group["total_cents"]) for group in groups if group["status"] == "delivered"
     )

@@ -23,8 +23,10 @@ Rules that hold across the codebase:
 - **SQL values are always bound parameters.** Identifiers reach SQL text
   only through a closed allowlist helper that raises a typed error otherwise.
   Optional filters are nullable bound parameters, not assembled SQL.
-- **No queries in loops.** Reference checks are batched; aggregation happens
-  in SQL where SQL can aggregate.
+- **No queries in loops.** Whole-timetable scans preload one section map
+  (`network.sections_by_pair`) and resolve every leg from it; reference
+  checks are batched (`json_each`); aggregation happens in SQL where SQL
+  can aggregate.
 - **Money is integer USD cents**, parsed exactly with `Decimal`; fractional
   cents are refused. Clock times are minutes since midnight with an explicit
   day offset for overnight working.

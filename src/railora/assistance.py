@@ -194,24 +194,22 @@ def list_bookings(
     station: str | None = None,
     status: str | None = None,
 ) -> list[AssistanceBooking]:
-    booking_filters: list[str] = []
-    booking_bound: list[object] = []
-    if service_date is not None:
-        booking_filters.append("service_date = ?")
-        booking_bound.append(values.parse_date(service_date, field="service date").isoformat())
-    if station is not None:
-        station_code = network.require_station_code(store, station)
-        booking_filters.append("(from_station = ? OR to_station = ?)")
-        booking_bound.extend([station_code, station_code])
-    if status is not None:
-        booking_filters.append("status = ?")
-        booking_bound.append(
-            values.require_choice(status, tuple(ASSISTANCE_TRANSITIONS), field="status")
-        )
-    where = ("WHERE " + " AND ".join(booking_filters) + " ") if booking_filters else ""
+    booking_day = values.date_or_none(service_date, field="service date")
+    booking_station = network.require_station_code(store, station) if station else None
+    booking_status = values.choice_or_none(status, tuple(ASSISTANCE_TRANSITIONS), field="status")
     return store.query(
-        _BOOKING_SELECT + where + "ORDER BY service_date, reference",
-        tuple(booking_bound),
+        _BOOKING_SELECT + "WHERE (? IS NULL OR service_date = ?) "
+        "AND (? IS NULL OR from_station = ? OR to_station = ?) "
+        "AND (? IS NULL OR status = ?) ORDER BY service_date, reference",
+        (
+            booking_day,
+            booking_day,
+            booking_station,
+            booking_station,
+            booking_station,
+            booking_status,
+            booking_status,
+        ),
         _booking_from_row,
     )
 

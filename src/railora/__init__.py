@@ -1,5 +1,5 @@
 """Railora: rail network operations from the command line."""
 
-__version__ = "0.45.0"
+__version__ = "0.46.0"
 
 __all__ = ["__version__"]

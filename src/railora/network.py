@@ -200,6 +200,20 @@ def section_between(store: Store, first: str, second: str) -> Section | None:
     return _section_from_row(row) if row is not None else None
 
 
+def sections_by_pair(store: Store) -> dict[tuple[str, str], Section]:
+    """Every section keyed by both station orders, loaded in one query.
+
+    Whole-timetable scans (conflict detection, mileage, delay
+    propagation) resolve each leg from this map instead of issuing a
+    ``section_between`` query per leg.
+    """
+    pair_map: dict[tuple[str, str], Section] = {}
+    for section in list_sections(store):
+        pair_map[(section.from_code, section.to_code)] = section
+        pair_map[(section.to_code, section.from_code)] = section
+    return pair_map
+
+
 @dataclass(frozen=True)
 class Route:
     stations: tuple[str, ...]

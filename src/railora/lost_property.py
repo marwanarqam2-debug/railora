@@ -135,27 +135,22 @@ def list_items(
     category: str | None = None,
     station: str | None = None,
 ) -> list[FoundItem]:
-    filters: list[str] = []
-    bound: list[object] = []
-    if status is not None:
-        filters.append("status = ?")
-        bound.append(
-            values.require_choice(
-                status,
-                ("stored", "claim_pending", "returned", "disposed"),
-                field="status",
-            )
-        )
-    if category is not None:
-        filters.append("category = ?")
-        bound.append(values.require_choice(category, ITEM_CATEGORIES, field="category"))
-    if station is not None:
-        filters.append("found_at_station = ?")
-        bound.append(network.require_station_code(store, station))
-    where = ("WHERE " + " AND ".join(filters) + " ") if filters else ""
+    found_status = values.choice_or_none(
+        status, ("stored", "claim_pending", "returned", "disposed"), field="status"
+    )
+    found_category = values.choice_or_none(category, ITEM_CATEGORIES, field="category")
+    found_station = network.require_station_code(store, station) if station else None
     return store.query(
-        _ITEM_SELECT + where + "ORDER BY found_on, reference",
-        tuple(bound),
+        _ITEM_SELECT + "WHERE (? IS NULL OR status = ?) AND (? IS NULL OR category = ?) "
+        "AND (? IS NULL OR found_at_station = ?) ORDER BY found_on, reference",
+        (
+            found_status,
+            found_status,
+            found_category,
+            found_category,
+            found_station,
+            found_station,
+        ),
         _item_from_row,
     )
 

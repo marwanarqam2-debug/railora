@@ -249,41 +249,32 @@ def list_reservations(
     service_date: str | None = None,
     status: str | None = None,
 ) -> list[BikeReservation]:
-    bike_filters: list[str] = []
-    bike_bound: list[object] = []
-    if service_code is not None:
-        bike_filters.append("service_code = ?")
-        bike_bound.append(values.require_code(service_code, field="service code"))
-    if service_date is not None:
-        bike_filters.append("service_date = ?")
-        bike_bound.append(values.parse_date(service_date, field="service date").isoformat())
-    if status is not None:
-        bike_filters.append("status = ?")
-        bike_bound.append(values.require_choice(status, tuple(BIKE_TRANSITIONS), field="status"))
-    bike_where = ("WHERE " + " AND ".join(bike_filters) + " ") if bike_filters else ""
+    bike_service = values.code_or_none(service_code, field="service code")
+    bike_day = values.date_or_none(service_date, field="service date")
+    bike_status = values.choice_or_none(status, tuple(BIKE_TRANSITIONS), field="status")
     return store.query(
-        _RESERVATION_SELECT + bike_where + "ORDER BY service_date, reference",
-        tuple(bike_bound),
+        _RESERVATION_SELECT
+        + "WHERE (? IS NULL OR service_code = ?) AND (? IS NULL OR service_date = ?) "
+        "AND (? IS NULL OR status = ?) ORDER BY service_date, reference",
+        (bike_service, bike_service, bike_day, bike_day, bike_status, bike_status),
         _reservation_from_row,
     )
 
 
 def bike_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
-    bike_start, bike_end = values.parse_date_range(from_date, to_date)
-    status_rows = store.fetchall(
-        "SELECT status, COUNT(*) AS n, COALESCE(SUM(fee_cents), 0) AS total "
-        "FROM bike_reservations WHERE service_date >= ? AND service_date <= ? "
-        "GROUP BY status ORDER BY status",
-        (bike_start.isoformat(), bike_end.isoformat()),
+    bike_start, bike_end, status_groups = records.range_groups(
+        store,
+        "SELECT status, COUNT(*) AS reservations, "
+        "COALESCE(SUM(fee_cents), 0) AS fee_cents FROM bike_reservations "
+        "WHERE service_date >= ? AND service_date <= ? GROUP BY status ORDER BY status",
+        from_date,
+        to_date,
+        "status",
+        "reservations",
+        "fee_cents",
+        int_fields=("reservations", "fee_cents"),
+        max_days=None,
     )
-    status_groups: list[dict[str, object]] = [
-        {
-            "status": str(row["status"]),
-            "reservations": int(row["n"]),
-            "fee_cents": int(row["total"]),
-        }
-        for row in status_rows
-    ]
     earned = sum(
         records.as_int(group["fee_cents"])
         for group in status_groups
@@ -307,16 +298,28 @@ def full_services(store: Store, *, on_date: str, within_days: int = 7) -> dict[s
         "WHERE service_date >= ? AND service_date <= ? ORDER BY service_date",
         (horizon_from.isoformat(), horizon_to.isoformat()),
     )
+    # One query for every live reservation in the horizon, grouped in
+    # memory -- not one query per capacity row.
+    live_counts: dict[tuple[str, str], int] = {}
+    for live_row in store.fetchall(
+        "SELECT service_code, service_date, COUNT(*) AS n FROM bike_reservations "
+        "WHERE service_date >= ? AND service_date <= ? "
+        "AND status IN ('reserved', 'checked_in') GROUP BY service_code, service_date",
+        (horizon_from.isoformat(), horizon_to.isoformat()),
+    ):
+        live_counts[(str(live_row["service_code"]), str(live_row["service_date"]))] = int(
+            live_row["n"]
+        )
     full: list[dict[str, object]] = []
     for row in capacity_rows:
-        full_live = _live_reservations(store, str(row["service_code"]), str(row["service_date"]))
-        if full_live and len(full_live) >= int(row["spaces"]):
+        live_here = live_counts.get((str(row["service_code"]), str(row["service_date"])), 0)
+        if live_here and live_here >= int(row["spaces"]):
             full.append(
                 {
                     "service": str(row["service_code"]),
                     "date": str(row["service_date"]),
                     "spaces": int(row["spaces"]),
-                    "live_reservations": len(full_live),
+                    "live_reservations": live_here,
                 }
             )
     return {

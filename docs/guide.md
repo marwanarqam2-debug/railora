@@ -168,6 +168,26 @@ railora --db network.db incident propagation 1
 railora --db network.db incident list --status open
 ```
 
+## Disruption management
+
+When something breaks, declare a disruption pinned to a station, a
+section, or the whole network. It moves declared -> active -> resolved,
+and while it is live operators attach service alterations (cancel,
+short-turn, divert, retime) and passenger notices to the reference the
+declaration returns. Alterations are validated against the published
+timetable: a short-turn must name an intermediate stop, a diversion
+must have a route, and a retime must not push a service into an
+approved possession. Resolving withdraws alterations still only
+planned, and the compensation ladder prices the exposure on cancelled
+or retimed services.
+
+```bash
+railora --db network.db --actor sam disruption declare --cause signal_failure --severity major --title "Signal failure at Alpine Central" --on 2022-12-24 --at 08:30 --station ALP --expected-end 11:00
+railora --db network.db disruption list --status declared
+railora --db network.db disruption board ALP --on 2022-12-24
+railora --db network.db disruption alterations --status planned
+```
+
 ## Reports, export and backup
 
 ```bash

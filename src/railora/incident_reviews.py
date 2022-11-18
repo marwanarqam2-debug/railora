@@ -202,15 +202,9 @@ def decide_review(
 def list_reviews(
     store: Store, *, status: str | None = None, root_cause_category: str | None = None
 ) -> list[IncidentReview]:
-    wanted_status = (
-        values.require_choice(status, REVIEW_STATUSES, field="status") if status else None
-    )
-    wanted_category = (
-        values.require_choice(
-            root_cause_category, ROOT_CAUSE_CATEGORIES, field="root cause category"
-        )
-        if root_cause_category
-        else None
+    wanted_status = values.choice_or_none(status, REVIEW_STATUSES, field="status")
+    wanted_category = values.choice_or_none(
+        root_cause_category, ROOT_CAUSE_CATEGORIES, field="root cause category"
     )
     return store.query(
         "SELECT * FROM incident_reviews WHERE (? IS NULL OR status = ?) "

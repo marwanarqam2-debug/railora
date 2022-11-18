@@ -107,13 +107,12 @@ def enrol_member(
                 f"loyalty member {member_code} or that email is already enrolled",
                 code="loyalty_member_exists",
             )
-        member_id = store.insert_id(
+        store.insert_id(
             "INSERT INTO loyalty_members(code, name, email, joined_on, created_at) "
             "VALUES (?, ?, ?, ?, ?)",
             (member_code, display_name, contact, joined.isoformat(), utc_now_iso()),
         )
         store.audit(who, "loyalty.enrol", "loyalty_member", member_code, contact)
-    _ = member_id
     return get_member(store, member_code)
 
 

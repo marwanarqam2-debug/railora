@@ -11,33 +11,16 @@ import argparse
 
 from railora import __version__
 from railora.cli_parser_commercial import add_commercial_commands
-from railora.cli_parser_helpers import (
-    args as _args,
-)
-from railora.cli_parser_helpers import (
-    group as _group,
-)
-from railora.cli_parser_helpers import (
-    id_arg as _id,
-)
-from railora.cli_parser_helpers import (
-    life_args as _life_args,
-)
-from railora.cli_parser_helpers import (
-    note as _note,
-)
-from railora.cli_parser_helpers import (
-    on as _on,
-)
-from railora.cli_parser_helpers import (
-    range_args as _range_args,
-)
-from railora.cli_parser_helpers import (
-    status as _status,
-)
-from railora.cli_parser_helpers import (
-    weekdays as _weekdays,
-)
+from railora.cli_parser_disruption import add_disruption_commands
+from railora.cli_parser_helpers import args as _args
+from railora.cli_parser_helpers import group as _group
+from railora.cli_parser_helpers import id_arg as _id
+from railora.cli_parser_helpers import life_args as _life_args
+from railora.cli_parser_helpers import note as _note
+from railora.cli_parser_helpers import on as _on
+from railora.cli_parser_helpers import range_args as _range_args
+from railora.cli_parser_helpers import status as _status
+from railora.cli_parser_helpers import weekdays as _weekdays
 from railora.cli_parser_station import (
     add_assistance_commands,
     add_lost_property_commands,
@@ -396,6 +379,7 @@ def build_parser() -> argparse.ArgumentParser:
     _id(cunavail_cancel)
 
     add_commercial_commands(commands)
+    add_disruption_commands(commands)
 
     poss_cmd = _group(commands, "possession", "engineering possessions")
     ppropose = poss_cmd.add_parser("propose", help="propose a section closure")

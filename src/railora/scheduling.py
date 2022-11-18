@@ -10,10 +10,16 @@ single-track occupation, same-direction headway, or an approved
 engineering possession closing a traversed section. The same checks
 back ``validate_service``, which reports every problem at once instead
 of failing on the first.
+
+Section lookups are batched: one ``sections_by_pair`` query serves a
+whole conflict scan, however many services and legs it examines, so
+publishing cost grows with the timetable it checks, not with the
+square of it.
 """
 
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import dataclass
 
 from railora import network, timetable
@@ -29,6 +35,7 @@ _SERVICE_TRANSITIONS: Transitions = {
     "completed": (),
     "cancelled": (),
 }
+SectionMap = dict[tuple[str, str], network.Section]
 
 
 @dataclass(frozen=True)
@@ -40,12 +47,22 @@ class Traversal:
     start_min: int
     end_min: int
     tracks: int
+    electrified: bool
 
 
-def traversals(store: Store, service: timetable.Service) -> list[Traversal]:
+def traversals(
+    store: Store, service: timetable.Service, sections: SectionMap | None = None
+) -> list[Traversal]:
+    """Legs of ``service`` that run over a known section, in stop order.
+
+    Callers scanning many services pass one preloaded ``sections`` map;
+    a lone caller lets this load the map once for its own legs. Either
+    way there is no query per leg.
+    """
+    leg_sections = network.sections_by_pair(store) if sections is None else sections
     result: list[Traversal] = []
     for previous, current in zip(service.stops, service.stops[1:], strict=False):
-        section = network.section_between(store, previous.station_code, current.station_code)
+        section = leg_sections.get((previous.station_code, current.station_code))
         if section is None or previous.departure_min is None:
             continue
         result.append(
@@ -57,6 +74,7 @@ def traversals(store: Store, service: timetable.Service) -> list[Traversal]:
                 start_min=previous.departure_min,
                 end_min=current.start_min,
                 tracks=section.tracks,
+                electrified=section.electrified,
             )
         )
     return result
@@ -68,8 +86,56 @@ def overlaps(
     return first_start < second_end + buffer and second_start < first_end + buffer
 
 
+def _platform_clashes(
+    service: timetable.Service, other: timetable.Service
+) -> list[dict[str, object]]:
+    clashes: list[dict[str, object]] = []
+    for stop in service.stops:
+        for other_stop in other.stops:
+            same_platform = (
+                stop.station_code == other_stop.station_code
+                and stop.platform == other_stop.platform
+            )
+            if same_platform and overlaps(
+                stop.start_min,
+                stop.end_min,
+                other_stop.start_min,
+                other_stop.end_min,
+                PLATFORM_BUFFER_MIN,
+            ):
+                clashes.append(
+                    {
+                        "kind": "platform",
+                        "station": stop.station_code,
+                        "platform": stop.platform,
+                        "with_service": other.code,
+                        "detail": (
+                            f"{service.code} and {other.code} both need platform "
+                            f"{stop.platform} at {stop.station_code} within "
+                            f"{PLATFORM_BUFFER_MIN} minutes"
+                        ),
+                    }
+                )
+    return clashes
+
+
+def _section_clash_reason(mine: Traversal, theirs: Traversal) -> str | None:
+    """Why two traversals of one section clash, or None when they coexist."""
+    if mine.tracks == 1:
+        if overlaps(mine.start_min, mine.end_min, theirs.start_min, theirs.end_min, 0):
+            return "single-track section occupied in both directions at once"
+        return None
+    if mine.from_code == theirs.from_code and overlaps(
+        mine.start_min, mine.end_min, theirs.start_min, theirs.end_min, HEADWAY_MIN
+    ):
+        return f"same-direction headway under {HEADWAY_MIN} minutes"
+    return None
+
+
 def find_conflicts(store: Store, service: timetable.Service) -> list[dict[str, object]]:
     """Conflicts between ``service`` and other published services that day."""
+    scan_sections = network.sections_by_pair(store)
+    my_legs = traversals(store, service, scan_sections)
     conflicts: list[dict[str, object]] = []
     others = [
         other
@@ -79,55 +145,13 @@ def find_conflicts(store: Store, service: timetable.Service) -> list[dict[str, o
         if other.id != service.id
     ]
     for other in others:
-        for stop in service.stops:
-            for other_stop in other.stops:
-                if (
-                    stop.station_code == other_stop.station_code
-                    and stop.platform == other_stop.platform
-                    and overlaps(
-                        stop.start_min,
-                        stop.end_min,
-                        other_stop.start_min,
-                        other_stop.end_min,
-                        PLATFORM_BUFFER_MIN,
-                    )
-                ):
-                    conflicts.append(
-                        {
-                            "kind": "platform",
-                            "station": stop.station_code,
-                            "platform": stop.platform,
-                            "with_service": other.code,
-                            "detail": (
-                                f"{service.code} and {other.code} both need platform "
-                                f"{stop.platform} at {stop.station_code} within "
-                                f"{PLATFORM_BUFFER_MIN} minutes"
-                            ),
-                        }
-                    )
-        for mine in traversals(store, service):
-            for theirs in traversals(store, other):
+        conflicts.extend(_platform_clashes(service, other))
+        for mine in my_legs:
+            for theirs in traversals(store, other, scan_sections):
                 if mine.section_id != theirs.section_id:
                     continue
-                same_direction = mine.from_code == theirs.from_code
-                if mine.tracks == 1:
-                    clash = overlaps(
-                        mine.start_min, mine.end_min, theirs.start_min, theirs.end_min, 0
-                    )
-                    reason = "single-track section occupied in both directions at once"
-                elif same_direction:
-                    clash = overlaps(
-                        mine.start_min,
-                        mine.end_min,
-                        theirs.start_min,
-                        theirs.end_min,
-                        HEADWAY_MIN,
-                    )
-                    reason = f"same-direction headway under {HEADWAY_MIN} minutes"
-                else:
-                    clash = False
-                    reason = ""
-                if clash:
+                reason = _section_clash_reason(mine, theirs)
+                if reason is not None:
                     conflicts.append(
                         {
                             "kind": "section",
@@ -138,20 +162,31 @@ def find_conflicts(store: Store, service: timetable.Service) -> list[dict[str, o
                             "detail": f"{service.code} and {other.code}: {reason}",
                         }
                     )
-    conflicts.extend(possession_conflicts_for(store, service))
+    conflicts.extend(possession_conflicts_for(store, service, scan_sections))
     return conflicts
 
 
-def possession_conflicts_for(store: Store, service: timetable.Service) -> list[dict[str, object]]:
-    """Approved/active possessions closing a section this service traverses."""
-    mine = traversals(store, service)
-    if not mine:
-        return []
-    possession_rows = store.fetchall(
+def approved_possessions(store: Store, possession_date: str) -> list[sqlite3.Row]:
+    """Approved/active possession rows for one date, earliest first.
+
+    Shared by conflict detection and disruption retime validation so
+    the closure window query exists exactly once.
+    """
+    return store.fetchall(
         "SELECT * FROM possessions WHERE possession_date = ? "
         "AND status IN ('approved', 'active') ORDER BY start_min",
-        (service.service_date,),
+        (possession_date,),
     )
+
+
+def possession_conflicts_for(
+    store: Store, service: timetable.Service, sections: SectionMap | None = None
+) -> list[dict[str, object]]:
+    """Approved/active possessions closing a section this service traverses."""
+    mine = traversals(store, service, sections)
+    if not mine:
+        return []
+    possession_rows = approved_possessions(store, service.service_date)
     conflicts: list[dict[str, object]] = []
     for row in possession_rows:
         for traversal in mine:
@@ -188,12 +223,14 @@ def services_traversing(
     """Published services traversing a section inside a window.
 
     The possession side of the same question ``find_conflicts`` asks
-    from the service side, sharing the traversal and overlap logic.
+    from the service side, sharing the traversal and overlap logic and
+    the one preloaded section map.
     """
+    window_sections = network.sections_by_pair(store)
     conflicts: list[dict[str, object]] = []
     services = timetable.list_services(store, service_date=service_date, status="published")
     for service in services:
-        for traversal in traversals(store, service):
+        for traversal in traversals(store, service, window_sections):
             if traversal.section_id != section_id:
                 continue
             if overlaps(traversal.start_min, traversal.end_min, start_min, end_min, 0):

@@ -339,6 +339,9 @@ _REFERENCE_QUERIES = {
     "lost_property": "SELECT id FROM lost_property WHERE reference = ?",
     "assistance_bookings": "SELECT id FROM assistance_bookings WHERE reference = ?",
     "bike_reservations": "SELECT id FROM bike_reservations WHERE reference = ?",
+    "disruptions": "SELECT id FROM disruptions WHERE reference = ?",
+    "disruption_alterations": "SELECT id FROM disruption_alterations WHERE reference = ?",
+    "disruption_notices": "SELECT id FROM disruption_notices WHERE reference = ?",
 }
 
 

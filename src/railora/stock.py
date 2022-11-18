@@ -198,8 +198,7 @@ def _check_assignable(store: Store, service: timetable.Service, unit: StockUnit)
         )
     if unit.power == "electric":
         for traversal in scheduling.traversals(store, service):
-            section = network.get_section(store, traversal.section_id)
-            if not section.electrified:
+            if not traversal.electrified:
                 raise ConflictError(
                     f"electric unit {unit.code} cannot run {traversal.from_code}-"
                     f"{traversal.to_code}: section is not electrified",
