@@ -6,6 +6,39 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.46.0] - 2023-12-24
+
+### Added
+
+- Disruption management (schema 35): declared events with cause,
+  severity and a station/section/network location through a
+  declared -> active -> resolved lifecycle; service alterations
+  (cancel, short-turn, divert, retime) validated against the published
+  timetable, diversion routes and approved possessions, one live
+  alteration per dated service, applying a cancellation cancels the
+  service; passenger information notices with a station board;
+  summary, affected-services, range reporting and compensation-ladder
+  exposure for cancelled/retimed services. New `disruption` CLI group
+  declared and dispatched from its own modules, guide examples and
+  full reference entries.
+
+### Fixed
+
+- Verified v0.43.0 grade findings: whole-timetable scans no longer
+  query per leg. One `network.sections_by_pair` map serves conflict
+  detection, possession impact, delay propagation and component
+  mileage; traversals carry electrification so stock assignment needs
+  no per-leg section fetch; regression tests forbid the per-leg entry
+  points during scans while pinning conflict behaviour. The dead
+  loyalty `member_id` assignment is removed and the ten single-name
+  parser import blocks are consolidated.
+- Optional list filters are nullable bound parameters everywhere, as
+  the architecture doc states, instead of assembled SQL in assistance,
+  bicycles, catering, lost property and certifications; catering
+  order lines and the bicycle full-services horizon are batched into
+  one query each.
+
+
 ## [0.45.0] - 2023-12-24
 
 ### Added
