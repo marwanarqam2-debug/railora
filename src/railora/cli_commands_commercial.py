@@ -19,6 +19,7 @@ from railora import (
     loyalty,
     passes,
     penalties,
+    ticket_changes,
     tickets,
     timetable,
     waitlist,
@@ -76,15 +77,15 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
         "sell": lambda a, s: tickets.sell_ticket(
             s, a.actor, *_leg_args(a), **_travel_class(a)
         ).to_dict(),
-        "refund": lambda a, s: tickets.refund_ticket(s, a.actor, a.reference).to_dict(),
+        "refund": lambda a, s: ticket_changes.refund_ticket(s, a.actor, a.reference).to_dict(),
         "list": listed(
             lambda a, s: tickets.list_tickets(
                 s, timetable.get_service(s, a.service, a.date), status=a.status
             )
         ),
         "show": lambda a, s: tickets.get_ticket(s, a.reference).to_dict(),
-        "check-in": lambda a, s: tickets.check_in_ticket(s, a.actor, a.reference).to_dict(),
-        "change-class": lambda a, s: tickets.change_ticket_class(
+        "check-in": lambda a, s: ticket_changes.check_in_ticket(s, a.actor, a.reference).to_dict(),
+        "change-class": lambda a, s: ticket_changes.change_ticket_class(
             s, a.actor, a.reference, a.travel_class
         ).to_dict(),
         "exchange": lambda a, s: exchanges.exchange_ticket(

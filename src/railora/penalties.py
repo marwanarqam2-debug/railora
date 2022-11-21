@@ -18,7 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from railora import network, records, tickets, values
+from railora import network, records, ticket_changes, tickets, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
@@ -289,7 +289,7 @@ def pay_notice(store: Store, actor: str | None, reference: str, *, on_date: str)
             if day.isoformat() > notice.due_on
             else 0
         )
-        tickets.require_second_person(notice.amount_cents + late_fee, who, notice.issued_by)
+        ticket_changes.require_second_person(notice.amount_cents + late_fee, who, notice.issued_by)
         store.execute(
             "UPDATE penalty_notices SET status = 'paid', late_fee_cents = ?, "
             "paid_by = ?, paid_on = ? WHERE id = ?",

@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from railora import records, tickets, values
+from railora import records, ticket_changes, tickets, values
 from railora.errors import ConflictError, StateError, ValidationError
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
@@ -284,7 +284,7 @@ def pay_group(store: Store, actor: str | None, reference: str) -> GroupBooking:
                 f"{paying.seats_requested} travellers; name every seat before payment",
                 code="group_members_incomplete",
             )
-        tickets.require_second_person(paying.total_cents, who, paying.created_by)
+        ticket_changes.require_second_person(paying.total_cents, who, paying.created_by)
         store.execute(
             "UPDATE group_bookings SET status = 'paid', paid_cents = ?, paid_by = ?, "
             "paid_at = ? WHERE id = ?",
@@ -327,7 +327,7 @@ def cancel_group(store: Store, actor: str | None, reference: str) -> GroupBookin
             for member in _members(store, cancelling.id):
                 ticket_reference = member["ticket_reference"]
                 if ticket_reference:
-                    tickets.refund_ticket(store, who, str(ticket_reference))
+                    ticket_changes.refund_ticket(store, who, str(ticket_reference))
         store.execute(
             "UPDATE group_bookings SET status = 'cancelled', cancelled_by = ?, "
             "cancelled_at = ? WHERE id = ?",
@@ -353,7 +353,7 @@ def check_in_group(
     checked: list[str] = []
     for member in _members(store, checking.id):
         ticket_reference = str(member["ticket_reference"])
-        tickets.check_in_ticket(store, actor, ticket_reference, at=moment)
+        ticket_changes.check_in_ticket(store, actor, ticket_reference, at=moment)
         checked.append(ticket_reference)
     return {"group": checking.reference, "checked_in": checked, "count": len(checked)}
 

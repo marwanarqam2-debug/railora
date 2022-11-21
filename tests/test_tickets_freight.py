@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from railora import freight, freight_reports, scheduling, tickets
+from railora import freight, freight_reports, scheduling, ticket_changes, tickets
 from railora.errors import ConflictError, StateError
 from railora_fixtures import DAY, FreightTestCase
 
@@ -32,29 +32,29 @@ class TicketFreightTests(FreightTestCase):
             self.sell("CRD", "ALP")
 
     def test_refund_ladder(self) -> None:
-        self.assertEqual(tickets.refund_percent(72 * 60), 90)
-        self.assertEqual(tickets.refund_percent(30 * 60), 75)
-        self.assertEqual(tickets.refund_percent(5 * 60), 50)
-        self.assertEqual(tickets.refund_percent(30), 0)
+        self.assertEqual(ticket_changes.refund_percent(72 * 60), 90)
+        self.assertEqual(ticket_changes.refund_percent(30 * 60), 75)
+        self.assertEqual(ticket_changes.refund_percent(5 * 60), 50)
+        self.assertEqual(ticket_changes.refund_percent(30), 0)
         ladder_ticket = self.sell()
         departure = datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc)
-        refunded = tickets.refund_ticket(
+        refunded = ticket_changes.refund_ticket(
             self.store, "sam", ladder_ticket.reference, now=departure - timedelta(hours=72)
         )
         self.assertEqual(refunded.refund_cents, 990)
         self.assertEqual(refunded.status, "refunded")
         with self.assertRaises(StateError):
-            tickets.refund_ticket(self.store, "sam", ladder_ticket.reference)
+            ticket_changes.refund_ticket(self.store, "sam", ladder_ticket.reference)
 
     def test_large_refund_needs_second_person(self) -> None:
         tickets.add_fare(self.store, "sam", "EXP", "Expensive", base_cents=20000, per_zone_cents=0)
         ticket = tickets.sell_ticket(self.store, "sam", "IC1", DAY, "EXP", "ALP", "CRD")
         departure = datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc)
         with self.assert_error("segregation_of_duties"):
-            tickets.refund_ticket(
+            ticket_changes.refund_ticket(
                 self.store, "sam", ticket.reference, now=departure - timedelta(hours=72)
             )
-        refunded = tickets.refund_ticket(
+        refunded = ticket_changes.refund_ticket(
             self.store, "pat", ticket.reference, now=departure - timedelta(hours=72)
         )
         self.assertEqual(refunded.refund_cents, 18000)

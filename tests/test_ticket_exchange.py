@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from datetime import timedelta
 
-from railora import exchanges, stock, tickets
+from railora import exchanges, stock, ticket_changes, tickets
 from railora_fixtures import DAY, IC1_DEPARTURE, TicketingTestCase, build_service
 
 
@@ -66,7 +66,7 @@ class TicketExchangeTests(TicketingTestCase):
             )
         with self.assert_error("exchange_closed"):
             self.exchange(guarded_ticket, hours_before=0)
-        refunded = tickets.refund_ticket(
+        refunded = ticket_changes.refund_ticket(
             self.store, "sam", guarded_ticket.reference, now=IC1_DEPARTURE - timedelta(hours=72)
         )
         with self.assert_error("ticket_not_exchangeable"):

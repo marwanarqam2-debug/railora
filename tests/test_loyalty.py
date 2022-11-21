@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from typing import Any
 
-from railora import loyalty, tickets
+from railora import loyalty, ticket_changes, tickets
 from railora.errors import RailoraError
 from railora_fixtures import DAY, TicketingTestCase
 
@@ -66,7 +66,7 @@ class LoyaltyTests(TicketingTestCase):
             self.earn(presented.reference)
         self.assertEqual(caught.exception.code, "loyalty_ticket_credited")
         refunded = self.sell()
-        tickets.refund_ticket(self.store, "sam", refunded.reference)
+        ticket_changes.refund_ticket(self.store, "sam", refunded.reference)
         with self.assertRaises(RailoraError) as caught:
             self.earn(refunded.reference)
         self.assertEqual(caught.exception.code, "loyalty_ticket_refunded")

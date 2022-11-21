@@ -25,7 +25,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from railora import network, records, tickets
+from railora import network, records, ticket_changes, tickets
 from railora.errors import ConflictError, StateError, ValidationError
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
@@ -311,7 +311,7 @@ def refund_pass(
             unused_days = (end - moment).days + 1 - future_frozen
             pro_rata = season_pass.paid_cents * unused_days // season_pass.travel_days
             refund = pro_rata - percent_of(pro_rata, REFUND_FEE_PERCENT)
-        tickets.require_second_person(refund, who, season_pass.sold_by)
+        ticket_changes.require_second_person(refund, who, season_pass.sold_by)
         store.execute(
             "UPDATE season_passes SET status = 'refunded', refund_cents = ?, "
             "refunded_by = ?, refunded_at = ? WHERE id = ?",
