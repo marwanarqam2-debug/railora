@@ -22,10 +22,7 @@ from railora.cli_parser_operations import (
     add_operations_commands,
     add_stock_crew_commands,
 )
-from railora.cli_parser_station import (
-    add_assistance_commands,
-    add_lost_property_commands,
-)
+from railora.cli_parser_station import add_station_commands
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -52,48 +49,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _on(health_cmd)
 
-    station = _group(commands, "station", "stations")
-    add = station.add_parser("add", help="add a station")
-    _args(add, "code", "name")
-    add.add_argument("--platforms", type=int, required=True)
-    add.add_argument("--zone", type=int, default=1)
-    add.add_argument("--step-free", action="store_true")
-    add.add_argument("--opened-on", default=None)
-    listing = station.add_parser("list", help="list stations")
-    listing.add_argument("--zone", type=int, default=None)
-    show = station.add_parser("show", help="show one station")
-    show.add_argument("code")
-    fadd = station.add_parser("facility-add", help="add a station facility")
-    _args(fadd, "station", "code")
-    fadd.add_argument("--kind", required=True)
-    fadd.add_argument("--name", required=True)
-    fadd.add_argument("--capacity", type=int, default=0)
-    fadd.add_argument("--step-free", action="store_true")
-    fadd.add_argument("--opens", default=None, help="opening time HH:MM")
-    fadd.add_argument("--closes", default=None, help="closing time HH:MM")
-    fadd.add_argument("--inspection-days", type=int, default=90)
-    fadd.add_argument("--inspected-on", default=None, help="last inspection YYYY-MM-DD")
-    flist = station.add_parser("facility-list", help="list station facilities")
-    flist.add_argument("--station", default=None)
-    _status(flist)
-    flist.add_argument("--kind", default=None)
-    for name in ("facility-show", "facility-reopen", "facility-access"):
-        sub = station.add_parser(name, help=f"{name} for a station facility")
-        _args(sub, "station", "code") if name != "facility-access" else sub.add_argument("station")
-    fclose = station.add_parser("facility-close", help="close a facility or send it to maintenance")
-    _args(fclose, "station", "code")
-    fclose.add_argument("--reason", required=True)
-    fclose.add_argument("--status", default="closed", help="closed or maintenance")
-    finspect = station.add_parser("facility-inspect", help="record a facility inspection")
-    _args(finspect, "station", "code")
-    _on(finspect, required=True)
-    finspect.add_argument("--outcome", default="pass", help="pass or fail")
-    finspect.add_argument("--interval-days", type=int, default=None)
-    foverdue = station.add_parser("facility-overdue", help="facilities past inspection due date")
-    _on(foverdue, required=True)
-    station.add_parser("facility-report", help="facilities by kind and status, with access gaps")
-    add_lost_property_commands(station)
-    add_assistance_commands(station)
+    add_station_commands(commands)
 
     section = _group(commands, "section", "track sections")
     sadd = section.add_parser("add", help="add a track section")
