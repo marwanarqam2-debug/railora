@@ -342,6 +342,7 @@ _REFERENCE_QUERIES = {
     "disruptions": "SELECT id FROM disruptions WHERE reference = ?",
     "disruption_alterations": "SELECT id FROM disruption_alterations WHERE reference = ?",
     "disruption_notices": "SELECT id FROM disruption_notices WHERE reference = ?",
+    "denied_boardings": "SELECT id FROM denied_boardings WHERE reference = ?",
 }
 
 

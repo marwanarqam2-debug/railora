@@ -17,7 +17,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
-from railora import network, records, stock, timetable
+from railora import inventory, network, records, stock, timetable
 from railora.errors import ConflictError, StateError
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
@@ -102,6 +102,7 @@ class Ticket(records.LegRecord):
     class_change_cents: int = 0
     exchange_fee_cents: int = 0
     exchanged_from: str | None = None
+    bucket_code: str | None = None
 
     @property
     def net_paid_cents(self) -> int:
@@ -300,17 +301,21 @@ def sell_ticket(
     destination: str,
     *,
     travel_class: str = "standard",
+    bucket_code: str | None = None,
 ) -> Ticket:
     chosen = require_choice(travel_class, TRAVEL_CLASSES, field="class")
     with store.mutation(actor) as who:
         service = published_passenger_service(store, service_code, service_date, "tickets")
         fare, start, end, price = priced_leg(store, service, fare_code, origin, destination, chosen)
-        ensure_seat_available(store, service)
+        # Inventory, when set for this class, is the seat control (it may
+        # deliberately overbook the formation); otherwise formation seats.
+        if not inventory.check_sale(store, service, chosen, bucket_code):
+            ensure_seat_available(store, service)
         reference = records.new_reference(store, "tickets", "T")
         store.execute(
             "INSERT INTO tickets(reference, service_id, fare_id, origin_code, "
-            "destination_code, travel_class, price_cents, status, sold_by, sold_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, 'sold', ?, ?)",
+            "destination_code, travel_class, price_cents, status, sold_by, sold_at, "
+            "bucket_code) VALUES (?, ?, ?, ?, ?, ?, ?, 'sold', ?, ?, ?)",
             (
                 reference,
                 service.id,
@@ -321,6 +326,7 @@ def sell_ticket(
                 price,
                 who,
                 utc_now_iso(),
+                bucket_code.strip().upper() if bucket_code else None,
             ),
         )
         store.audit(who, "ticket.sell", "ticket", reference, format_money(price))

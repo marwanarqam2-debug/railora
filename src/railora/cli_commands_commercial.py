@@ -14,6 +14,7 @@ from railora import (
     freight,
     freight_reports,
     groups,
+    inventory,
     invoicing,
     invoicing_reports,
     loyalty,
@@ -75,7 +76,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
     },
     "ticket": {
         "sell": lambda a, s: tickets.sell_ticket(
-            s, a.actor, *_leg_args(a), **_travel_class(a)
+            s, a.actor, *_leg_args(a), bucket_code=a.bucket, **_travel_class(a)
         ).to_dict(),
         "refund": lambda a, s: ticket_changes.refund_ticket(s, a.actor, a.reference).to_dict(),
         "list": listed(
@@ -401,5 +402,58 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
                 ("cancel", "cancelled"),
             )
         },
+    },
+    "inventory": {
+        "set": lambda a, s: inventory.set_inventory(
+            s,
+            a.actor,
+            a.service,
+            a.date,
+            capacity=a.capacity,
+            overbook_allowance=a.overbook,
+            **_travel_class(a),
+        ),
+        "show": lambda a, s: inventory.inventory_view(s, a.service, a.date, **_travel_class(a)),
+        "list": lambda a, s: inventory.list_inventory(
+            s, service_code=a.service, service_date=a.date, status=a.status
+        ),
+        "bucket-set": lambda a, s: inventory.set_bucket(
+            s,
+            a.actor,
+            a.service,
+            a.date,
+            a.bucket,
+            rank=a.rank,
+            booking_limit=a.limit,
+            **_travel_class(a),
+        ),
+        **{
+            name: (
+                lambda target, bucket: (
+                    lambda a, s: inventory.set_status(
+                        s,
+                        a.actor,
+                        a.service,
+                        a.date,
+                        status=target,
+                        bucket_code=a.bucket if bucket else None,
+                        **_travel_class(a),
+                    )
+                )
+            )(status, name.startswith("bucket-"))
+            for name, status in (
+                ("open", "open"),
+                ("close", "closed"),
+                ("bucket-open", "open"),
+                ("bucket-close", "closed"),
+            )
+        },
+        "yield-report": lambda a, s: inventory.yield_report(s, a.from_date, a.to_date),
+        "denied-board": lambda a, s: inventory.record_denied_boarding(
+            s,
+            a.actor,
+            a.reference,
+            compensation_cents=parse_money_cents(a.compensation, field="compensation"),
+        ),
     },
 }
