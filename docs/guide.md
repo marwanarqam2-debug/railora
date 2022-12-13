@@ -123,6 +123,26 @@ railora --db network.db --actor sam ticket sell IC1 2022-12-24 STD ALP BRK
 railora --db network.db ticket list IC1 2022-12-24
 ```
 
+Seat inventory controls how many seats each class may sell. Capacity
+defaults to the formation's seats, with an overbook allowance of at
+most a fifth on top. Fare buckets nest by rank: a lower bucket's
+booking limit caps sales in that bucket and every bucket below it, so
+cheap seats cannot eat seats protected for full-fare demand. Sales
+name their bucket, refunds release the seat, and the yield report
+states load factor, revenue per available seat and the bucket mix.
+When an oversold service leaves a ticket holder behind, denied
+boarding records the compensation (large amounts need a second
+person, as with refunds).
+
+```bash
+railora --db network.db --actor sam inventory set IC1 2022-12-24 --overbook 12
+railora --db network.db --actor sam inventory bucket-set IC1 2022-12-24 FULL --rank 1 --limit 132
+railora --db network.db --actor sam inventory bucket-set IC1 2022-12-24 CHEAP --rank 2 --limit 40
+railora --db network.db --actor sam ticket sell IC1 2022-12-24 STD ALP BRK --bucket CHEAP
+railora --db network.db inventory show IC1 2022-12-24
+railora --db network.db inventory yield-report --from 2022-12-24 --to 2022-12-24
+```
+
 A season pass covers unlimited travel between two stations, in either
 direction, for 7, 30 or 90 days, priced at 8, 24 or 60 single fares.
 Validation answers with the reasons a pass does not cover a journey:
