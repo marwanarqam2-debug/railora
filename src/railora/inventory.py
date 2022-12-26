@@ -459,7 +459,7 @@ def yield_report(store: Store, from_date: str, to_date: str) -> dict[str, object
         entry_buckets = cast("list[dict[str, object]]", entry["buckets"])
         for bucket in entry_buckets:
             name = str(bucket["bucket"])
-            mix[name] = mix.get(name, 0) + int(bucket["sold"])
+            mix[name] = mix.get(name, 0) + records.as_int(bucket["sold"])
     totals = _yield_fields(capacity, sold, revenue)
     return {
         **values.range_entry(start, end),
