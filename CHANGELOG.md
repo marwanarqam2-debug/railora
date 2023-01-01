@@ -6,6 +6,32 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.47.0] - 2023-12-24
+
+### Added
+- Seat inventory per service date and travel class: capacity set
+  explicitly or from formation seats (never below seats already
+  sold), an overbook allowance of at most a fifth of capacity, and
+  open/close controls for a class or a single bucket.
+- Nested fare buckets: rank 1 is the highest fare, each lower rank's
+  booking limit caps sales in that bucket and every bucket below it,
+  so cheap seats cannot eat protected full-fare seats. Ticket sales
+  name their bucket (`ticket sell --bucket`), draw from its nested
+  limit, and refunds release the seat again; inventory, when set,
+  supersedes the formation seat count so deliberate overbooking works.
+- Denied-boarding compensation on oversold services, once per ticket,
+  with a second person required for large amounts.
+- Yield report: load factor, revenue per available seat, bucket mix
+  and oversold count per inventory (schema v36).
+
+### Changed
+- After-sale ticket changes (refunds, check-in, class changes) moved
+  from `tickets.py` to `ticket_changes.py`; operations and station
+  parser groups moved out of `cli_parser.py` (531 -> 135 lines) into
+  `cli_parser_operations.py` and `cli_parser_station.py`, restoring
+  overall deletions to the 20-25% band.
+
+
 ## [0.46.0] - 2023-12-24
 
 ### Added
