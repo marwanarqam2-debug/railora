@@ -250,4 +250,55 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON disruption_notices(disruption_id, status)",
         ),
     ),
+    (
+        36,
+        (
+            """
+            CREATE TABLE seat_inventory (
+                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
+                travel_class TEXT NOT NULL
+                    CHECK (travel_class IN ('standard', 'first')),
+                capacity INTEGER NOT NULL CHECK (capacity >= 0),
+                overbook_allowance INTEGER NOT NULL DEFAULT 0
+                    CHECK (overbook_allowance >= 0),
+                status TEXT NOT NULL DEFAULT 'open'
+                    CHECK (status IN ('open', 'closed')),
+                updated_by TEXT NOT NULL, updated_at TEXT NOT NULL,
+                PRIMARY KEY (service_code, service_date, travel_class)
+            )
+            """,
+            """
+            CREATE TABLE fare_buckets (
+                id INTEGER PRIMARY KEY,
+                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
+                travel_class TEXT NOT NULL
+                    CHECK (travel_class IN ('standard', 'first')),
+                bucket_code TEXT NOT NULL,
+                rank INTEGER NOT NULL CHECK (rank BETWEEN 1 AND 20),
+                booking_limit INTEGER NOT NULL CHECK (booking_limit >= 0),
+                status TEXT NOT NULL DEFAULT 'open'
+                    CHECK (status IN ('open', 'closed')),
+                UNIQUE (service_code, service_date, travel_class, bucket_code),
+                UNIQUE (service_code, service_date, travel_class, rank)
+            )
+            """,
+            """
+            CREATE TABLE denied_boardings (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                ticket_reference TEXT NOT NULL UNIQUE,
+                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
+                travel_class TEXT NOT NULL
+                    CHECK (travel_class IN ('standard', 'first')),
+                compensation_cents INTEGER NOT NULL
+                    CHECK (compensation_cents >= 0),
+                recorded_by TEXT NOT NULL, recorded_at TEXT NOT NULL
+            )
+            """,
+            "ALTER TABLE tickets ADD COLUMN bucket_code TEXT",
+            "CREATE INDEX fare_buckets_service_idx ON fare_buckets"
+            "(service_code, service_date, travel_class, rank)",
+            "CREATE INDEX denied_boardings_service_idx ON denied_boardings"
+            "(service_code, service_date)",
+        ),
+    ),
 )

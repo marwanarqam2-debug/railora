@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from datetime import date, timedelta
 
-from railora import passes, tickets
+from railora import passes, ticket_changes
 from railora_fixtures import DAY, IC1_DEPARTURE, TicketingTestCase
 
 
@@ -15,13 +15,13 @@ class CheckInPassTests(TicketingTestCase):
     def test_check_in_window_and_seat_stays_sold(self) -> None:
         checked_ticket = self.sell()
         with self.assert_error("checkin_not_open"):
-            tickets.check_in_ticket(
+            ticket_changes.check_in_ticket(
                 self.store,
                 "sam",
                 checked_ticket.reference,
                 at=IC1_DEPARTURE - timedelta(minutes=181),
             )
-        checked = tickets.check_in_ticket(
+        checked = ticket_changes.check_in_ticket(
             self.store, "pat", checked_ticket.reference, at=IC1_DEPARTURE - timedelta(minutes=30)
         )
         self.assertEqual(checked.status, "used")
@@ -30,16 +30,18 @@ class CheckInPassTests(TicketingTestCase):
         with self.assert_error("service_full"):
             self.sell(destination="BRK")
         with self.assert_error("ticket_not_checkable"):
-            tickets.check_in_ticket(self.store, "sam", checked_ticket.reference, at=IC1_DEPARTURE)
+            ticket_changes.check_in_ticket(
+                self.store, "sam", checked_ticket.reference, at=IC1_DEPARTURE
+            )
 
     def test_check_in_closes_after_arrival_grace(self) -> None:
         ticket = self.sell(destination="BRK")
         # BRK arrival 09:15, grace to 09:45.
         with self.assert_error("checkin_closed"):
-            tickets.check_in_ticket(
+            ticket_changes.check_in_ticket(
                 self.store, "sam", ticket.reference, at=IC1_DEPARTURE + timedelta(minutes=46)
             )
-        checked = tickets.check_in_ticket(
+        checked = ticket_changes.check_in_ticket(
             self.store, "sam", ticket.reference, at=IC1_DEPARTURE + timedelta(minutes=45)
         )
         self.assertEqual(checked.status, "used")

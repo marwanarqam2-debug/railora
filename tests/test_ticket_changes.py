@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from datetime import timedelta
 
-from railora import tickets
+from railora import ticket_changes, tickets
 from railora_fixtures import DAY, IC1_DEPARTURE, TicketingTestCase
 
 
@@ -13,7 +13,7 @@ class TicketChangeTests(TicketingTestCase):
     def change(
         self, ticket: tickets.Ticket, new_class: str, *, hours_before: int, actor: str = "sam"
     ) -> tickets.Ticket:
-        return tickets.change_ticket_class(
+        return ticket_changes.change_ticket_class(
             self.store,
             actor,
             ticket.reference,
@@ -51,7 +51,7 @@ class TicketChangeTests(TicketingTestCase):
         ticket = self.sell()
         with self.assert_error("class_change_closed"):
             self.change(ticket, "first", hours_before=0)
-        tickets.refund_ticket(
+        ticket_changes.refund_ticket(
             self.store, "sam", ticket.reference, now=IC1_DEPARTURE - timedelta(hours=72)
         )
         with self.assert_error("ticket_not_changeable"):

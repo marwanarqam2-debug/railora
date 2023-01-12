@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import assistance, tickets
+from railora import assistance, ticket_changes
 from railora.errors import RailoraError
 from railora_fixtures import DAY, TicketingTestCase
 
@@ -75,7 +75,7 @@ class AssistanceTests(TicketingTestCase):
             self.book(held_ticket.reference, "luggage", "BRK")
         self.assertEqual(caught.exception.code, "assistance_duplicate")
         refunded = self.sell()
-        tickets.refund_ticket(self.store, "sam", refunded.reference)
+        ticket_changes.refund_ticket(self.store, "sam", refunded.reference)
         with self.assertRaises(RailoraError) as caught:
             self.book(refunded.reference, "ramp", "CRD")
         self.assertEqual(caught.exception.code, "assistance_ticket_refunded")

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import tickets, waitlist
+from railora import ticket_changes, tickets, waitlist
 from railora_fixtures import DAY, TicketingTestCase
 
 
@@ -13,7 +13,7 @@ class WaitlistTests(TicketingTestCase):
         return [self.sell(), self.sell()]
 
     def refund_and_promote(self, ticket: tickets.Ticket) -> dict[str, object]:
-        tickets.refund_ticket(self.store, "sam", ticket.reference)
+        ticket_changes.refund_ticket(self.store, "sam", ticket.reference)
         return waitlist.promote_available(self.store, "sam", "IC1", DAY, on_date=DAY)
 
     def join(self, passenger: str = "Jo Bloggs", **kwargs: object) -> waitlist.WaitlistEntry:
@@ -100,7 +100,7 @@ class WaitlistTests(TicketingTestCase):
         sold = self.fill()
         stale = self.join(expires_on=DAY)
         live = self.join("Kim Park")
-        tickets.refund_ticket(self.store, "sam", sold[0].reference)
+        ticket_changes.refund_ticket(self.store, "sam", sold[0].reference)
         result = waitlist.promote_available(self.store, "sam", "IC1", DAY, on_date="2026-12-25")
         # Both entries expired on the service date, so nobody promotes.
         self.assertEqual(result["promoted_count"], 0)

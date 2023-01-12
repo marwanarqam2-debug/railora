@@ -215,7 +215,9 @@ running time implied by section speed limits.
 
 ## ticket
 
-- `ticket sell SERVICE DATE FARE ORIGIN DESTINATION [--class standard|first]`
+- `ticket sell SERVICE DATE FARE ORIGIN DESTINATION [--class standard|first]
+  [--bucket CODE]` — the bucket is required once fare buckets exist for
+  the class, and the sale draws from that bucket's nested limit.
 - `ticket refund REFERENCE`
 - `ticket list SERVICE DATE [--status STATUS]`
 - `ticket show REFERENCE`
@@ -288,6 +290,28 @@ running time implied by section speed limits.
 - `ticket bike-list [--service CODE] [--date DATE] [--status STATUS]`
 - `ticket bike-report --from DATE --to DATE`
 - `ticket bike-full --on DATE [--within-days N]`
+
+## inventory
+
+- `inventory set SERVICE DATE [--class standard|first] [--capacity N]
+  [--overbook N]` — capacity defaults to formation seats; overbook is
+  at most a fifth of capacity, and capacity never drops below seats
+  already sold or below an existing bucket limit.
+- `inventory show SERVICE DATE [--class standard|first]` — capacity,
+  sell-through, load factor, revenue and per-bucket nested remaining.
+- `inventory list [--service CODE] [--date DATE] [--status STATUS]`
+- `inventory bucket-set SERVICE DATE BUCKET --rank N --limit N
+  [--class standard|first]` — rank 1 is the highest fare; limits must
+  nest (never rise as rank falls) and stay within capacity plus
+  overbook allowance.
+- `inventory open|close SERVICE DATE [--class standard|first]` and
+  `inventory bucket-open|bucket-close SERVICE DATE BUCKET
+  [--class standard|first]` — closed inventory or buckets refuse sales.
+- `inventory yield-report --from DATE --to DATE` — per-inventory load
+  factor, revenue per available seat, bucket mix and oversold count.
+- `inventory denied-board REFERENCE --compensation AMOUNT` — only on
+  an oversold service, once per ticket; large compensation needs a
+  second person.
 
 ## loyalty
 

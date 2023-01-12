@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import incidents, records, tickets
+from railora import incidents, records, ticket_changes, tickets
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
@@ -163,9 +163,9 @@ def transition_claim(
             f"compensation claim {claim.id}", claim.status, wanted, _CLAIM_TRANSITIONS
         )
         if wanted == "approved":
-            tickets.require_second_person(claim.amount_cents, who, claim.filed_by)
+            ticket_changes.require_second_person(claim.amount_cents, who, claim.filed_by)
         if wanted == "paid" and claim.decided_by is not None:
-            tickets.require_second_person(claim.amount_cents, who, claim.decided_by)
+            ticket_changes.require_second_person(claim.amount_cents, who, claim.decided_by)
         if wanted in ("approved", "rejected"):
             store.execute(
                 "UPDATE compensation_claims SET status = ?, decided_by = ?, "

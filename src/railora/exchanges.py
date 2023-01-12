@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from railora import tickets, timetable
+from railora import ticket_changes, tickets, timetable
 from railora.errors import ConflictError, ValidationError
 from railora.store import Store, utc_now_iso
 from railora.values import format_money, minutes_between, moment_or_now
@@ -46,7 +46,7 @@ def exchange_ticket(
     """Move a sold ticket to another service for the same leg and fare."""
     exchange_moment = moment_or_now(now)
     with store.mutation(actor) as who:
-        ticket = tickets.require_sold_ticket(store, reference, "exchangeable")
+        ticket = ticket_changes.require_sold_ticket(store, reference, "exchangeable")
         original = timetable.service_of(store, ticket)
         target = timetable.get_service(store, new_service_code, new_service_date)
         if target.id == original.id:
