@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import freight, invoicing, invoicing_reports
+from railora import freight, freight_changes, invoicing, invoicing_reports
 from railora_fixtures import DAY, FreightTestCase
 
 
@@ -18,7 +18,7 @@ class FreightInvoicingTests(FreightTestCase):
         consignment = self.booked()
         freight.transition_consignment(self.store, "sam", consignment.reference, "loaded")
         freight.transition_consignment(self.store, "sam", consignment.reference, "in_transit")
-        return freight.deliver_consignment(
+        return freight_changes.deliver_consignment(
             self.store,
             "sam",
             consignment.reference,

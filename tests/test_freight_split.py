@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import unittest
 
-from railora import freight, freight_reports
+from railora import freight, freight_changes, freight_reports
 from railora_fixtures import DAY, FreightTestCase
 
 
 class FreightSplitTests(FreightTestCase):
     def test_split_conserves_weight_price_and_history(self) -> None:
         original = self.book_freight(weight_kg=6000)
-        result = freight.split_consignment(
+        result = freight_changes.split_consignment(
             self.store, "pat", original.reference, 2500, note="two wagons"
         )
         kept = freight.get_consignment(self.store, original.reference)
@@ -30,12 +30,14 @@ class FreightSplitTests(FreightTestCase):
         split_events = freight_reports.consignment_events(self.store, split.reference)
         self.assertIn(f"split from {original.reference}", split_events[0].note)
         with self.assert_error("split_weight_too_large"):
-            freight.split_consignment(self.store, "pat", kept.reference, 3500)
+            freight_changes.split_consignment(self.store, "pat", kept.reference, 3500)
 
     def test_merge_recombines_and_cancels_the_absorbed_part(self) -> None:
         first = self.book_freight(weight_kg=4000)
         second = self.book_freight(weight_kg=2000)
-        merged = freight.merge_consignments(self.store, "pat", first.reference, second.reference)
+        merged = freight_changes.merge_consignments(
+            self.store, "pat", first.reference, second.reference
+        )
         self.assertEqual((merged.weight_kg, merged.price_cents), (6000, 72000))
         absorbed = freight.get_consignment(self.store, second.reference)
         self.assertEqual(absorbed.status, "cancelled")
@@ -48,14 +50,14 @@ class FreightSplitTests(FreightTestCase):
         first = self.book_freight(weight_kg=1000)
         steel = self.book_freight(weight_kg=1000, commodity="steel")
         with self.assert_error("merge_mismatch"):
-            freight.merge_consignments(self.store, "pat", first.reference, steel.reference)
+            freight_changes.merge_consignments(self.store, "pat", first.reference, steel.reference)
         with self.assert_error("merge_with_self"):
-            freight.merge_consignments(self.store, "pat", first.reference, first.reference)
+            freight_changes.merge_consignments(self.store, "pat", first.reference, first.reference)
         freight.transition_consignment(self.store, "sam", first.reference, "loaded")
         with self.assert_error("consignment_not_booked"):
-            freight.split_consignment(self.store, "pat", first.reference, 100)
+            freight_changes.split_consignment(self.store, "pat", first.reference, 100)
         with self.assert_error("consignment_not_booked"):
-            freight.merge_consignments(self.store, "pat", steel.reference, first.reference)
+            freight_changes.merge_consignments(self.store, "pat", steel.reference, first.reference)
 
 
 if __name__ == "__main__":

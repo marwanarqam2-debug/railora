@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from datetime import date
 
-from railora import freight, freight_reports
+from railora import freight, freight_changes, freight_reports
 from railora_fixtures import DAY, FreightTestCase
 
 
@@ -19,7 +19,7 @@ class DemurrageTests(FreightTestCase):
         return consignment
 
     def deliver(self, reference: str, on_date: str) -> freight.Consignment:
-        return freight.deliver_consignment(
+        return freight_changes.deliver_consignment(
             self.store,
             "sam",
             reference,
@@ -40,8 +40,8 @@ class DemurrageTests(FreightTestCase):
         self.assertIn("demurrage 27.00", events[-1].note)
 
     def test_tonnes_round_up_and_free_period_is_free(self) -> None:
-        self.assertEqual(freight.demurrage_cents(1, DAY, date(2026, 12, 26)), 0)
-        self.assertEqual(freight.demurrage_cents(1001, DAY, date(2026, 12, 27)), 300)
+        self.assertEqual(freight_changes.demurrage_cents(1, DAY, date(2026, 12, 26)), 0)
+        self.assertEqual(freight_changes.demurrage_cents(1001, DAY, date(2026, 12, 27)), 300)
         delivered = self.deliver(self.in_transit(weight_kg=1000).reference, "2026-12-26")
         self.assertEqual(delivered.demurrage_cents, 0)
 
@@ -52,7 +52,7 @@ class DemurrageTests(FreightTestCase):
         with self.assert_error("delivery_before_service"):
             self.deliver(consignment.reference, "2026-12-23")
         with self.assertRaises(Exception) as caught:
-            freight.deliver_consignment(
+            freight_changes.deliver_consignment(
                 self.store,
                 "sam",
                 consignment.reference,

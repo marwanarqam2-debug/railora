@@ -12,6 +12,7 @@ from railora import (
     catering,
     exchanges,
     freight,
+    freight_changes,
     freight_reports,
     groups,
     inventory,
@@ -325,9 +326,9 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
         ),
         "show": lambda a, s: freight.get_consignment(s, a.reference).to_dict(),
         "events": lambda a, s: dicts(freight_reports.consignment_events(s, a.reference)),
-        "amend": lambda a, s: _freight_weight(freight.amend_weight)(a, s).to_dict(),  # type: ignore[attr-defined]
-        "split": _freight_weight(freight.split_consignment),
-        "merge": lambda a, s: freight.merge_consignments(
+        "amend": lambda a, s: _freight_weight(freight_changes.amend_weight)(a, s).to_dict(),  # type: ignore[attr-defined]
+        "split": _freight_weight(freight_changes.split_consignment),
+        "merge": lambda a, s: freight_changes.merge_consignments(
             s, a.actor, a.reference, a.other_reference, note=a.note or ""
         ).to_dict(),
         "report": lambda a, s: freight_reports.freight_report(s, a.from_date, a.to_date),
@@ -379,7 +380,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             s, a.from_date, a.to_date
         ),
         "invoice-aging": lambda a, s: invoicing_reports.invoice_aging(s, a.on_date),
-        "deliver": lambda a, s: freight.deliver_consignment(
+        "deliver": lambda a, s: freight_changes.deliver_consignment(
             s,
             a.actor,
             a.reference,
