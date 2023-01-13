@@ -13,11 +13,8 @@ starts returns in full; once started, a ten percent administration
 fee applies, and large refunds need a second person, exactly as
 ticket refunds do.
 
-A pass may be frozen for a stated number of days inside its validity:
-the frozen days do not cover travel and the end date shifts by exactly
-the frozen length, so no paid travel day is lost. A pass may also be
-extended by a further 7/30/90 days at the same published multiple of
-the single fare as a new pass for that period.
+Freezing and extending a pass after sale live in
+:mod:`railora.pass_changes`, split at that post-sale seam.
 """
 
 from __future__ import annotations
@@ -36,8 +33,6 @@ from railora.values import (
     percent_of,
     require_choice,
     require_distinct_stations,
-    require_int_range,
-    require_text,
 )
 
 # duration in days -> price as a multiple of the single fare.
@@ -128,7 +123,7 @@ class PassFreeze(records.Record):
     created_at: str
 
 
-def _pass_price(
+def pass_price(
     store: Store,
     fare_code: str,
     origin: str,
@@ -149,7 +144,7 @@ def _pass_price(
     return single * SEASON_MULTIPLIERS[duration_days], fare.id, first.code, second.code
 
 
-def _require_duration(duration_days: int) -> int:
+def require_duration(duration_days: int) -> int:
     if duration_days not in SEASON_MULTIPLIERS:
         choices = ", ".join(str(days) for days in sorted(SEASON_MULTIPLIERS))
         raise ValidationError(
@@ -159,7 +154,7 @@ def _require_duration(duration_days: int) -> int:
     return duration_days
 
 
-def _require_not_expired(season_pass: SeasonPass, moment: date) -> None:
+def require_not_expired(season_pass: SeasonPass, moment: date) -> None:
     if moment > date.fromisoformat(season_pass.valid_to):
         raise ConflictError(
             f"season pass {season_pass.reference} expired on {season_pass.valid_to}",
@@ -167,7 +162,7 @@ def _require_not_expired(season_pass: SeasonPass, moment: date) -> None:
         )
 
 
-def _active_pass(store: Store, reference: str, action: str) -> SeasonPass:
+def active_pass(store: Store, reference: str, action: str) -> SeasonPass:
     season_pass = get_pass(store, reference)
     _require_active(season_pass, action)
     return season_pass
@@ -216,11 +211,11 @@ def sell_pass(
     duration_days: int,
     travel_class: str = "standard",
 ) -> SeasonPass:
-    _require_duration(duration_days)
+    require_duration(duration_days)
     chosen = require_choice(travel_class, tickets.TRAVEL_CLASSES, field="class")
     start = parse_date(valid_from, field="valid_from")
     with store.mutation(actor) as who:
-        price, fare_id, first_code, second_code = _pass_price(
+        price, fare_id, first_code, second_code = pass_price(
             store, fare_code, origin, destination, chosen, duration_days
         )
         reference = records.new_reference(store, "season_passes", "P")
@@ -241,7 +236,7 @@ def sell_pass(
                 utc_now_iso(),
             ),
         )
-        _audit_pass(store, who, "sell", reference, format_money(price))
+        audit_pass(store, who, "sell", reference, format_money(price))
     return get_pass(store, reference)
 
 
@@ -298,7 +293,7 @@ def refund_pass(
             )
         start = date.fromisoformat(season_pass.valid_from)
         end = date.fromisoformat(season_pass.valid_to)
-        _require_not_expired(season_pass, moment)
+        require_not_expired(season_pass, moment)
         if moment <= start:
             refund = season_pass.paid_cents
         else:
@@ -317,121 +312,12 @@ def refund_pass(
             "refunded_by = ?, refunded_at = ? WHERE id = ?",
             (refund, who, utc_now_iso(), season_pass.id),
         )
-        _audit_pass(store, who, "refund", season_pass.reference, format_money(refund))
+        audit_pass(store, who, "refund", season_pass.reference, format_money(refund))
     return get_pass(store, reference)
 
 
-def _audit_pass(store: Store, who: str, action: str, reference: str, detail: str) -> None:
+def audit_pass(store: Store, who: str, action: str, reference: str, detail: str) -> None:
     store.audit(who, f"pass.{action}", "season_pass", reference, detail)
-
-
-def _shift_validity(store: Store, season_pass: SeasonPass, days: int) -> None:
-    """Move the end date out by ``days``; freeze and extend share this."""
-    shifted = date.fromisoformat(season_pass.valid_to) + timedelta(days=days)
-    store.execute(
-        "UPDATE season_passes SET valid_to = ? WHERE id = ?",
-        (shifted.isoformat(), season_pass.id),
-    )
-
-
-def freeze_pass(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    *,
-    from_date: str,
-    days: int,
-    reason: str,
-) -> SeasonPass:
-    """Freeze a pass for ``days`` from a date inside its validity.
-
-    The end date shifts by exactly the frozen length. Freezes may not
-    overlap each other, and total frozen days may not exceed the travel
-    days originally bought plus extensions -- a pass cannot be frozen
-    for longer than it was ever valid to travel.
-    """
-    start = parse_date(from_date, field="from_date")
-    length = require_int_range(days, field="days", minimum=1, maximum=90)
-    text = require_text(reason, field="reason", max_length=200)
-    end = start + timedelta(days=length - 1)
-    with store.mutation(actor) as who:
-        season_pass = _active_pass(store, reference, "freeze")
-        if start.isoformat() < season_pass.valid_from or end.isoformat() > season_pass.valid_to:
-            raise ConflictError(
-                f"freeze {start} to {end} is outside validity "
-                f"{season_pass.valid_from} to {season_pass.valid_to}",
-                code="freeze_outside_validity",
-            )
-        overlap = store.scalar_int(
-            "SELECT COUNT(*) AS n FROM pass_freezes WHERE pass_id = ? "
-            "AND from_date <= ? AND to_date >= ?",
-            (season_pass.id, end.isoformat(), start.isoformat()),
-            "n",
-        )
-        if overlap:
-            raise ConflictError(
-                f"season pass {season_pass.reference} is already frozen then",
-                code="freeze_overlap",
-            )
-        if season_pass.frozen_days + length > season_pass.travel_days:
-            raise ConflictError(
-                f"freezing {length} more days exceeds the "
-                f"{season_pass.travel_days} travel days bought",
-                code="freeze_too_long",
-            )
-        store.execute(
-            "INSERT INTO pass_freezes(pass_id, from_date, to_date, days, reason, "
-            "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (season_pass.id, start.isoformat(), end.isoformat(), length, text, who, utc_now_iso()),
-        )
-        _shift_validity(store, season_pass, length)
-        _audit_pass(store, who, "freeze", season_pass.reference, f"{start} +{length}d")
-    return get_pass(store, reference)
-
-
-def list_freezes(store: Store, reference: str) -> list[PassFreeze]:
-    season_pass = get_pass(store, reference)
-    return store.query(
-        "SELECT z.*, p.reference AS pass_reference FROM pass_freezes z "
-        "JOIN season_passes p ON p.id = z.pass_id WHERE z.pass_id = ? "
-        "ORDER BY z.from_date, z.id",
-        (season_pass.id,),
-        records.row_factory(PassFreeze),
-    )
-
-
-def extend_pass(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    *,
-    duration_days: int,
-    today: date | None = None,
-) -> SeasonPass:
-    """Extend validity by 7/30/90 days at the published season multiple."""
-    _require_duration(duration_days)
-    moment = today if today is not None else date.today()
-    with store.mutation(actor) as who:
-        season_pass = _active_pass(store, reference, "extend")
-        _require_not_expired(season_pass, moment)
-        price, _fare_id, _origin, _destination = _pass_price(
-            store,
-            season_pass.fare_code,
-            season_pass.origin_code,
-            season_pass.destination_code,
-            season_pass.travel_class,
-            duration_days,
-        )
-        _shift_validity(store, season_pass, duration_days)
-        store.execute(
-            "UPDATE season_passes SET extension_cents = extension_cents + ?, "
-            "extended_days = extended_days + ? WHERE id = ?",
-            (price, duration_days, season_pass.id),
-        )
-        _audit_pass(
-            store, who, "extend", season_pass.reference, f"+{duration_days}d {format_money(price)}"
-        )
-    return get_pass(store, reference)
 
 
 _PASS_REPORT_FIELDS = (

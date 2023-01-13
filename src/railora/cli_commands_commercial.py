@@ -19,6 +19,7 @@ from railora import (
     invoicing,
     invoicing_reports,
     loyalty,
+    pass_changes,
     passes,
     penalties,
     ticket_changes,
@@ -298,11 +299,11 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             s, a.reference, on_date=a.on_date, origin=a.origin, destination=a.destination
         ),
         "refund": lambda a, s: passes.refund_pass(s, a.actor, a.reference).to_dict(),
-        "freeze": lambda a, s: passes.freeze_pass(
+        "freeze": lambda a, s: pass_changes.freeze_pass(
             s, a.actor, a.reference, from_date=a.from_date, days=a.days, reason=a.reason
         ).to_dict(),
-        "freezes": lambda a, s: dicts(passes.list_freezes(s, a.reference)),
-        "extend": lambda a, s: passes.extend_pass(
+        "freezes": lambda a, s: dicts(pass_changes.list_freezes(s, a.reference)),
+        "extend": lambda a, s: pass_changes.extend_pass(
             s, a.actor, a.reference, duration_days=a.days
         ).to_dict(),
         "report": lambda a, s: passes.pass_report(s, a.from_date, a.to_date),

@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from datetime import date
 
-from railora import passes
+from railora import pass_changes, passes
 from railora_fixtures import DAY, TicketingTestCase
 
 
@@ -21,7 +21,7 @@ class PassFreezeExtendTests(TicketingTestCase):
         )
 
     def freeze(self, reference: str, from_date: str, days: int) -> passes.SeasonPass:
-        return passes.freeze_pass(
+        return pass_changes.freeze_pass(
             self.store, "sam", reference, from_date=from_date, days=days, reason="holiday"
         )
 
@@ -39,7 +39,7 @@ class PassFreezeExtendTests(TicketingTestCase):
         self.assertIn("frozen 2027-01-01 to 2027-01-10", during["reasons"])
         self.assertTrue(self.validate(self.season.reference, "2027-01-30")["valid"])
         self.assertEqual(passes.list_passes(self.store, valid_on="2027-01-05"), [])
-        freezes = passes.list_freezes(self.store, self.season.reference)
+        freezes = pass_changes.list_freezes(self.store, self.season.reference)
         self.assertEqual([(f.days, f.reason) for f in freezes], [(10, "holiday")])
 
     def test_freeze_overlap_outside_and_too_long_refused(self) -> None:
@@ -54,7 +54,7 @@ class PassFreezeExtendTests(TicketingTestCase):
                 self.freeze(self.season.reference, from_date, days)
 
     def test_extend_prices_like_a_new_pass(self) -> None:
-        extended = passes.extend_pass(
+        extended = pass_changes.extend_pass(
             self.store, "sam", self.season.reference, duration_days=7, today=date(2027, 1, 1)
         )
         # A week is 8 singles at 800 = 6400 on top of the 19200 paid.
@@ -62,15 +62,15 @@ class PassFreezeExtendTests(TicketingTestCase):
         self.assertEqual(extended.paid_cents, 25600)
         self.assertEqual((extended.valid_to, extended.extended_days), ("2027-01-29", 7))
         with self.assert_error("bad_duration"):
-            passes.extend_pass(self.store, "sam", self.season.reference, duration_days=14)
+            pass_changes.extend_pass(self.store, "sam", self.season.reference, duration_days=14)
         with self.assert_error("pass_expired"):
-            passes.extend_pass(
+            pass_changes.extend_pass(
                 self.store, "sam", self.season.reference, duration_days=7, today=date(2027, 2, 1)
             )
 
     def test_pass_report_separates_extension_and_freeze_money(self) -> None:
         self.freeze(self.season.reference, "2027-01-01", 10)
-        passes.extend_pass(
+        pass_changes.extend_pass(
             self.store, "sam", self.season.reference, duration_days=7, today=date(2027, 1, 1)
         )
         report = passes.pass_report(self.store, DAY, DAY)
