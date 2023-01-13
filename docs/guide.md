@@ -262,3 +262,30 @@ partial exit status.
 railora --db network.db --actor sam service copy IC1 2022-12-24 IC1 2022-12-25
 railora --db network.db service list --date 2022-12-25
 ```
+
+## Roster periods, templates and swaps
+
+A roster period carries the duty-rule limits its dates are judged by
+(duty span, rest, weekly and consecutive-day caps, night limits, and
+optionally current certificates), moves draft -> published -> locked,
+and once locked freezes every roster inside it. Weekly templates plan
+a member's pattern (`D` day, `N` night, `O` off, `.` unplanned,
+Monday first); adherence and fatigue are derived from the actual
+roster. `roster-check` dry-runs every rule for a prospective duty and
+reports all violations at once, and a duty swap is requested, then
+approved by someone other than the requester after revalidation.
+
+```bash
+railora --db network.db --actor sam crew add DRV2 "Dev Driver" --role driver --home ALP
+railora --db network.db --actor sam crew qualify DRV2 ALP
+railora --db network.db --actor sam crew qualify DRV2 BRK
+railora --db network.db --actor sam crew roster-period-create RP1 "Christmas week" --from 2022-12-21 --to 2022-12-27 --max-consecutive-days 5
+railora --db network.db --actor sam crew roster-template-create WK1 Weekdays --role driver --pattern DDDD.OO
+railora --db network.db --actor sam crew roster-template-assign RP1 WK1 DRV1
+railora --db network.db --actor sam crew roster-period-publish RP1
+railora --db network.db crew roster-check IC1 2022-12-24 DRV2
+railora --db network.db --actor sam crew swap-request IC1 2022-12-24 DRV1 DRV2 --reason "family event"
+railora --db network.db crew swap-list --status requested
+railora --db network.db crew fatigue-report --from 2022-12-21 --to 2022-12-27
+railora --db network.db --actor pat crew roster-period-lock RP1
+```

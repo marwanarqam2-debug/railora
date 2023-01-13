@@ -206,6 +206,41 @@ running time implied by section speed limits.
 - `crew cert-horizon --on DATE [--within-days N]`
 - `crew cert-report [--on DATE]`
 - `crew cert-matrix [--on DATE]` — required kinds per role, satisfied counts.
+- `crew roster-period-create CODE NAME --from DATE --to DATE
+  [--max-duty-min N] [--min-rest-min N] [--weekly-cap-min N]
+  [--max-consecutive-days N] [--max-night-duties N]
+  [--require-certificates]` — a planning horizon carrying the duty-rule
+  limits its dates are judged by; defaults are the railway-wide limits
+  (12h duty, 12h rest, 60h week, 6 consecutive days, 3 night duties).
+  An expired or revoked required certificate blocks a duty even without
+  a period; a certifying period also blocks never-granted certificates.
+- `crew roster-period-list [--status STATUS]`
+- `crew roster-period-show CODE` — period with template members and
+  uncovered-role counts.
+- `crew roster-period-publish CODE` — draft -> published.
+- `crew roster-period-lock CODE` — published -> locked; a locked period
+  freezes assign/unassign/replace and approved swaps inside its dates.
+- `crew roster-template-create CODE NAME --role ROLE --pattern DDDD.OO`
+  — seven marks, Monday first: D day, N night, O off, . unplanned.
+- `crew roster-template-list [--role ROLE]`
+- `crew roster-template-assign PERIOD TEMPLATE CREW` — one template per
+  member per period, role must match.
+- `crew roster-template-adherence PERIOD` — planned pattern against the
+  actual roster, mismatches named by date.
+- `crew roster-check SERVICE DATE CREW` — dry-run every rostering rule;
+  all typed violations at once, exit 1 when ineligible.
+- `crew swap-request SERVICE DATE FROM_CREW TO_CREW --reason TEXT` —
+  same-role handover request; current violations ride along, the binding
+  judgement is revalidation at approval.
+- `crew swap-list [--status STATUS] [--crew CODE]`
+- `crew swap-approve REFERENCE [--note TEXT]` — decider differs from
+  requester; revalidates the incoming member, then swaps atomically.
+- `crew swap-reject REFERENCE [--note TEXT]` / `crew swap-cancel REFERENCE`
+- `crew fatigue-report --from DATE --to DATE` — transparent fatigue
+  score per member (duty hours, night duties, consecutive run, weekly
+  excess) with payslip minutes priced in the range.
+- `crew escalation-report --from DATE --to DATE --on DATE` — uncovered
+  duties ranked critical/high/medium/low by days until the service.
 
 ## fare
 
