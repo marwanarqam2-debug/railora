@@ -301,4 +301,81 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "(service_code, service_date)",
         ),
     ),
+    (
+        37,
+        (
+            """
+            CREATE TABLE roster_periods (
+                id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                starts_on TEXT NOT NULL, ends_on TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'draft'
+                    CHECK (status IN ('draft', 'published', 'locked')),
+                max_duty_min INTEGER NOT NULL DEFAULT 720
+                    CHECK (max_duty_min BETWEEN 60 AND 960),
+                min_rest_min INTEGER NOT NULL DEFAULT 720
+                    CHECK (min_rest_min BETWEEN 0 AND 1440),
+                weekly_cap_min INTEGER NOT NULL DEFAULT 3600
+                    CHECK (weekly_cap_min BETWEEN 60 AND 5040),
+                max_consecutive_days INTEGER NOT NULL DEFAULT 6
+                    CHECK (max_consecutive_days BETWEEN 1 AND 14),
+                max_night_duties INTEGER NOT NULL DEFAULT 3
+                    CHECK (max_night_duties BETWEEN 0 AND 7),
+                require_certificates INTEGER NOT NULL DEFAULT 0
+                    CHECK (require_certificates IN (0, 1)),
+                created_by TEXT NOT NULL, published_by TEXT,
+                locked_by TEXT, created_at TEXT NOT NULL,
+                CHECK (ends_on >= starts_on)
+            )
+            """,
+            """
+            CREATE TABLE roster_templates (
+                id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                role TEXT NOT NULL
+                    CHECK (role IN ('driver', 'conductor', 'shunter')),
+                pattern TEXT NOT NULL CHECK (length(pattern) = 7),
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE roster_template_members (
+                id INTEGER PRIMARY KEY,
+                period_id INTEGER NOT NULL
+                    REFERENCES roster_periods(id) ON DELETE CASCADE,
+                template_id INTEGER NOT NULL
+                    REFERENCES roster_templates(id) ON DELETE CASCADE,
+                crew_id INTEGER NOT NULL
+                    REFERENCES crew_members(id) ON DELETE CASCADE,
+                assigned_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                UNIQUE (period_id, crew_id)
+            )
+            """,
+            """
+            CREATE TABLE duty_swap_requests (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
+                from_crew_id INTEGER NOT NULL
+                    REFERENCES crew_members(id) ON DELETE CASCADE,
+                to_crew_id INTEGER NOT NULL
+                    REFERENCES crew_members(id) ON DELETE CASCADE,
+                reason TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'requested'
+                    CHECK (status IN (
+                        'requested', 'approved', 'rejected', 'cancelled')),
+                requested_by TEXT NOT NULL, decided_by TEXT,
+                decision_note TEXT, created_at TEXT NOT NULL,
+                decided_at TEXT,
+                CHECK (from_crew_id <> to_crew_id)
+            )
+            """,
+            "CREATE INDEX roster_periods_range_idx ON roster_periods(starts_on, ends_on, status)",
+            "CREATE INDEX roster_template_members_period_idx "
+            "ON roster_template_members(period_id, template_id)",
+            "CREATE INDEX duty_swap_requests_service_idx "
+            "ON duty_swap_requests(service_code, service_date, status)",
+            "CREATE INDEX duty_swap_requests_crew_idx "
+            "ON duty_swap_requests(from_crew_id, to_crew_id, status)",
+        ),
+    ),
 )

@@ -14,17 +14,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from railora import crew, records, values
+from railora import crew, duty_rules, records, values
 from railora.errors import ConflictError, StateError, ValidationError
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
 CERT_KINDS = ("medical", "traction", "route", "safety", "first_aid")
-REQUIRED_CERTS: dict[str, tuple[str, ...]] = {
-    "driver": ("medical", "traction", "safety"),
-    "conductor": ("medical", "safety", "first_aid"),
-    "shunter": ("safety", "route"),
-}
+# The requirement table lives with the duty-rules engine that enforces
+# it at rostering time; re-exported here for compliance callers.
+REQUIRED_CERTS = duty_rules.REQUIRED_CERTS
 DUE_SOON_DAYS = 60
 
 
