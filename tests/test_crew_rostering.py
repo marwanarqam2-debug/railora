@@ -111,9 +111,9 @@ class RosteringTests(ServiceTestCase):
         monday = date(2026, 12, 21)
         for offset in range(6):
             day = (monday + timedelta(days=offset)).isoformat()
-            build_service(self.store, f"DC{offset}", dep="09:00", day=day, publish=True)
+            build_service(self.store, f"DC{offset}", dep="09:00", day=day)
             crew.assign_crew(self.store, "sam", f"DC{offset}", day, "DRV1")
-        build_service(self.store, "DC6", dep="09:00", day="2026-12-27", publish=True)
+        build_service(self.store, "DC6", dep="09:00", day="2026-12-27")
         with self.assert_error("consecutive_duty_limit"):
             crew.assign_crew(self.store, "sam", "DC6", "2026-12-27", "DRV1")
         self.add_second_driver()
@@ -137,7 +137,8 @@ class RosteringTests(ServiceTestCase):
         template = rostering.create_template(
             self.store, "sam", "WK1", "Weekdays", role="driver", pattern="DDDDDOO"
         )
-        self.assertEqual((template.day_duties, template.off_days), (5, 2))
+        shown = template.to_dict()
+        self.assertEqual((shown["day_duties"], shown["off_days"]), (5, 2))
         with self.assert_error("bad_roster_pattern"):
             rostering.create_template(
                 self.store, "sam", "WK2", "Bad", role="driver", pattern="DDDXOOO"

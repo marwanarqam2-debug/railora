@@ -304,7 +304,7 @@ def escalation_report(
     judged_on = values.parse_date(on_date, field="on date")
     gaps = crew_coverage.coverage_gaps(store, from_date, to_date)
     ranked_gaps: list[dict[str, object]] = []
-    for gap in gaps["ranked_gaps"]:  # type: ignore[attr-defined]
+    for gap in gaps["entries"]:  # type: ignore[attr-defined]
         if not isinstance(gap, dict):
             continue
         days_until = (date.fromisoformat(str(gap["date"])) - judged_on).days
@@ -340,6 +340,6 @@ def escalation_report(
         on_date=judged_on.isoformat(),
         uncovered_services=len(ranked_gaps),
         by_escalation=by_level,
-        ranked_gaps=ranked_gaps,
+        entries=ranked_gaps,
         partial=bool(ranked_gaps),
     )
