@@ -30,10 +30,10 @@ class RosteringTests(ServiceTestCase):
         )
 
     def add_second_driver(self) -> crew.CrewMember:
-        return self.add_second_driver()
+        return self.add_crew("DRV2", "driver")
 
     def add_conductor(self) -> crew.CrewMember:
-        return self.add_conductor()
+        return self.add_crew("CON1", "conductor")
 
     def certify(self, code: str = "DRV1") -> None:
         for kind in ("medical", "traction", "safety"):
