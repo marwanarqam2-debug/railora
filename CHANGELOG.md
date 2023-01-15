@@ -6,6 +6,40 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.48.0] - 2023-12-24
+
+### Added
+- Duty rules engine (`duty_rules.py`): every rostering rule -- route
+  qualification, certificate currency, duty span, unavailability,
+  weekly cap, overlap, rest, consecutive-day and night-duty limits --
+  evaluated as typed violations in refusal priority order. Assignment
+  still refuses on the first violation with its historical code;
+  `crew roster-check` reports all of them at once. An expired or
+  revoked required certificate now blocks a rostered duty.
+- Roster periods (schema v37): draft -> published -> locked planning
+  horizons carrying per-period rule limits and an optional
+  certifying requirement; a locked period freezes assign, unassign,
+  replace and approved swaps inside its dates.
+- Weekly roster templates (D/N/O/. pattern, Monday first) assigned per
+  member per period, with derived pattern-versus-actual adherence.
+- Duty swap requests: same-role handover asked by one actor, approved
+  or rejected by another after full rule revalidation at approval
+  time, then swapped atomically; cancellable while requested.
+- Fatigue report (transparent score from duty hours, night duties,
+  consecutive run and weekly excess, with payslip minutes alongside)
+  and uncovered-duty escalation ranked by days until the service.
+
+### Changed
+- Post-booking freight changes (delivery/demurrage, weight amendment,
+  split, merge) moved from `freight.py` (490 -> 286 lines) to
+  `freight_changes.py`; post-sale pass freeze/extend moved from
+  `passes.py` (483 -> 371 lines) to `pass_changes.py`. Callers updated;
+  no behaviour change.
+- Crew assignment rules moved out of `crew.py` into the duty-rules
+  engine; the certificate requirement table lives there too and is
+  re-exported by `certifications.py`.
+
+
 ## [0.47.0] - 2023-12-24
 
 ### Added
