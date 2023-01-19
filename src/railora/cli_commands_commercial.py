@@ -12,12 +12,14 @@ from railora import (
     catering,
     exchanges,
     freight,
+    freight_changes,
     freight_reports,
     groups,
     inventory,
     invoicing,
     invoicing_reports,
     loyalty,
+    pass_changes,
     passes,
     penalties,
     ticket_changes,
@@ -297,11 +299,11 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             s, a.reference, on_date=a.on_date, origin=a.origin, destination=a.destination
         ),
         "refund": lambda a, s: passes.refund_pass(s, a.actor, a.reference).to_dict(),
-        "freeze": lambda a, s: passes.freeze_pass(
+        "freeze": lambda a, s: pass_changes.freeze_pass(
             s, a.actor, a.reference, from_date=a.from_date, days=a.days, reason=a.reason
         ).to_dict(),
-        "freezes": lambda a, s: dicts(passes.list_freezes(s, a.reference)),
-        "extend": lambda a, s: passes.extend_pass(
+        "freezes": lambda a, s: dicts(pass_changes.list_freezes(s, a.reference)),
+        "extend": lambda a, s: pass_changes.extend_pass(
             s, a.actor, a.reference, duration_days=a.days
         ).to_dict(),
         "report": lambda a, s: passes.pass_report(s, a.from_date, a.to_date),
@@ -325,9 +327,9 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
         ),
         "show": lambda a, s: freight.get_consignment(s, a.reference).to_dict(),
         "events": lambda a, s: dicts(freight_reports.consignment_events(s, a.reference)),
-        "amend": lambda a, s: _freight_weight(freight.amend_weight)(a, s).to_dict(),  # type: ignore[attr-defined]
-        "split": _freight_weight(freight.split_consignment),
-        "merge": lambda a, s: freight.merge_consignments(
+        "amend": lambda a, s: _freight_weight(freight_changes.amend_weight)(a, s).to_dict(),  # type: ignore[attr-defined]
+        "split": _freight_weight(freight_changes.split_consignment),
+        "merge": lambda a, s: freight_changes.merge_consignments(
             s, a.actor, a.reference, a.other_reference, note=a.note or ""
         ).to_dict(),
         "report": lambda a, s: freight_reports.freight_report(s, a.from_date, a.to_date),
@@ -379,7 +381,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             s, a.from_date, a.to_date
         ),
         "invoice-aging": lambda a, s: invoicing_reports.invoice_aging(s, a.on_date),
-        "deliver": lambda a, s: freight.deliver_consignment(
+        "deliver": lambda a, s: freight_changes.deliver_consignment(
             s,
             a.actor,
             a.reference,

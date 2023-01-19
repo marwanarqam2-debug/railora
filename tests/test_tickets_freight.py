@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from railora import freight, freight_reports, scheduling, ticket_changes, tickets
+from railora import freight, freight_changes, freight_reports, scheduling, ticket_changes, tickets
 from railora.errors import ConflictError, StateError
 from railora_fixtures import DAY, FreightTestCase
 
@@ -70,7 +70,7 @@ class TicketFreightTests(FreightTestCase):
             consignment = freight.transition_consignment(
                 self.store, "sam", consignment.reference, target
             )
-        consignment = freight.deliver_consignment(
+        consignment = freight_changes.deliver_consignment(
             self.store,
             "sam",
             consignment.reference,
@@ -99,17 +99,17 @@ class TicketFreightTests(FreightTestCase):
         consignment = self.book_freight(weight_kg=6000)
         # Growing to the full 10t wagon fits because the old 6t is replaced,
         # not double-counted; one more kilo does not.
-        amended = freight.amend_weight(
+        amended = freight_changes.amend_weight(
             self.store, "pat", consignment.reference, 10000, note="reweighed"
         )
         self.assertEqual(amended.price_cents, 120000)
         with self.assert_error("freight_capacity_exceeded"):
-            freight.amend_weight(self.store, "pat", consignment.reference, 10001)
+            freight_changes.amend_weight(self.store, "pat", consignment.reference, 10001)
         freight.transition_consignment(
             self.store, "sam", consignment.reference, "loaded", note="bay 2"
         )
         with self.assert_error("consignment_not_amendable"):
-            freight.amend_weight(self.store, "pat", consignment.reference, 9000)
+            freight_changes.amend_weight(self.store, "pat", consignment.reference, 9000)
         events = freight_reports.consignment_events(self.store, consignment.reference)
         self.assertEqual([event.status for event in events], ["booked", "amended", "loaded"])
         self.assertEqual(events[1].actor, "pat")

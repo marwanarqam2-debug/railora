@@ -343,6 +343,7 @@ _REFERENCE_QUERIES = {
     "disruption_alterations": "SELECT id FROM disruption_alterations WHERE reference = ?",
     "disruption_notices": "SELECT id FROM disruption_notices WHERE reference = ?",
     "denied_boardings": "SELECT id FROM denied_boardings WHERE reference = ?",
+    "duty_swap_requests": "SELECT id FROM duty_swap_requests WHERE reference = ?",
 }
 
 

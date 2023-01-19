@@ -236,6 +236,56 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
     )
     _id(cunavail_cancel)
 
+    period_create = crew_cmd.add_parser("roster-period-create", help="open a roster period")
+    _args(period_create, "code", "name")
+    _range_args(period_create, "starts_on", "ends_on")
+    for flag in (
+        "max-duty-min",
+        "min-rest-min",
+        "weekly-cap-min",
+        "max-consecutive-days",
+        "max-night-duties",
+    ):
+        period_create.add_argument(f"--{flag}", type=int, default=None)
+    period_create.add_argument("--require-certificates", action="store_true")
+    period_list = crew_cmd.add_parser("roster-period-list", help="list roster periods")
+    _status(period_list)
+    for name, help_text in (
+        ("roster-period-show", "roster period with coverage summary"),
+        ("roster-period-publish", "publish a draft roster period"),
+        ("roster-period-lock", "lock a published roster period"),
+        ("roster-template-adherence", "template pattern against actual roster"),
+    ):
+        sub = crew_cmd.add_parser(name, help=help_text)
+        sub.add_argument("code")
+    template_create = crew_cmd.add_parser("roster-template-create", help="define a weekly pattern")
+    _args(template_create, "code", "name")
+    template_create.add_argument("--role", required=True)
+    template_create.add_argument("--pattern", required=True, help="7 marks Mon-first: D N O .")
+    template_list = crew_cmd.add_parser("roster-template-list", help="list roster templates")
+    template_list.add_argument("--role", default=None)
+    template_assign = crew_cmd.add_parser("roster-template-assign", help="template a member")
+    _args(template_assign, "period", "template", "crew")
+    roster_check = crew_cmd.add_parser("roster-check", help="dry-run rostering rules")
+    _args(roster_check, "service", "date", "crew")
+    swap_request = crew_cmd.add_parser("swap-request", help="request a duty swap")
+    _args(swap_request, "service", "date", "from_crew", "to_crew")
+    swap_request.add_argument("--reason", required=True)
+    swap_list = crew_cmd.add_parser("swap-list", help="list duty swap requests")
+    _status(swap_list)
+    swap_list.add_argument("--crew", default=None)
+    for name in ("swap-approve", "swap-reject"):
+        sub = crew_cmd.add_parser(name, help=f"{name} a duty swap")
+        sub.add_argument("reference")
+        _note(sub)
+    swap_cancel = crew_cmd.add_parser("swap-cancel", help="cancel a duty swap request")
+    swap_cancel.add_argument("reference")
+    fatigue = crew_cmd.add_parser("fatigue-report", help="fatigue score by member")
+    _range_args(fatigue)
+    escalation = crew_cmd.add_parser("escalation-report", help="uncovered duties by urgency")
+    _range_args(escalation)
+    _on(escalation, required=True)
+
 
 def add_operations_commands(commands: SubParsers) -> None:
     """Declare possession, incident, report, export, actor and audit groups."""

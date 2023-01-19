@@ -63,9 +63,11 @@ MIT. Copyright (c) 2022 Marwan Othman.
 - **Stock and crew** — unit state machine, formations that refuse
   unavailable, double-booked, non-electrified or maintenance-overdue
   workings; maintenance scheduling, due-date forecasts and unit audit
-  history; crew route qualifications, twelve-hour rest and duty limits,
-  atomic roster replacement and duty reporting; derived readiness with
-  maintenance warnings.
+  history; crew route qualifications and a duty-rules engine (duty span,
+  rest, weekly/consecutive/night caps, certificate currency) returning
+  typed violations, roster periods that tighten limits and lock rosters,
+  weekly templates with adherence, approved duty swaps, fatigue and
+  uncovered-duty escalation; derived readiness with maintenance warnings.
 - **Commercial** — zone-based fares, ticket sales gated on remaining seats,
   leg-anchored check-in, 7/30/90-day season passes, a refund ladder with
   segregation of duties on large refunds, and freight consignments capped

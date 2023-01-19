@@ -1,8 +1,17 @@
-"""Crew command dispatch: roster, coverage, payroll, certifications."""
+"""Crew command dispatch: roster, coverage, payroll, certifications, rostering."""
 
 from __future__ import annotations
 
-from railora import certifications, crew, crew_coverage, crew_reports, payroll, timetable
+from railora import (
+    certifications,
+    crew,
+    crew_coverage,
+    crew_reports,
+    payroll,
+    roster_swaps,
+    rostering,
+    timetable,
+)
 from railora.cli_handlers import Handler, dicts
 from railora.values import parse_money_cents
 
@@ -83,4 +92,42 @@ CREW_COMMANDS: dict[str, Handler] = {
     ),
     "cert-report": lambda a, s: certifications.certification_report(s, on_date=a.on_date),
     "cert-matrix": lambda a, s: certifications.requirement_matrix(s, on_date=a.on_date),
+    "roster-period-create": lambda a, s: rostering.create_period(
+        s,
+        a.actor,
+        a.code,
+        a.name,
+        starts_on=a.starts_on,
+        ends_on=a.ends_on,
+        require_certificates=a.require_certificates,
+        max_duty_min=a.max_duty_min,
+        min_rest_min=a.min_rest_min,
+        weekly_cap_min=a.weekly_cap_min,
+        max_consecutive_days=a.max_consecutive_days,
+        max_night_duties=a.max_night_duties,
+    ).to_dict(),
+    "roster-period-list": lambda a, s: dicts(rostering.list_periods(s, status=a.status)),
+    "roster-period-show": lambda a, s: rostering.period_detail(s, a.code),
+    "roster-period-publish": lambda a, s: rostering.publish_period(s, a.actor, a.code).to_dict(),
+    "roster-period-lock": lambda a, s: rostering.lock_period(s, a.actor, a.code).to_dict(),
+    "roster-template-create": lambda a, s: rostering.create_template(
+        s, a.actor, a.code, a.name, role=a.role, pattern=a.pattern
+    ).to_dict(),
+    "roster-template-list": lambda a, s: dicts(rostering.list_templates(s, role=a.role)),
+    "roster-template-assign": lambda a, s: rostering.assign_template(
+        s, a.actor, a.period, a.template, a.crew
+    ),
+    "roster-template-adherence": lambda a, s: rostering.template_adherence(s, a.code),
+    "roster-check": lambda a, s: roster_swaps.roster_check(s, a.service, a.date, a.crew),
+    "swap-request": lambda a, s: roster_swaps.request_swap(
+        s, a.actor, a.service, a.date, a.from_crew, a.to_crew, reason=a.reason
+    ),
+    "swap-list": lambda a, s: roster_swaps.list_swaps(s, status=a.status, crew_code=a.crew),
+    "swap-approve": lambda a, s: roster_swaps.approve_swap(s, a.actor, a.reference, note=a.note),
+    "swap-reject": lambda a, s: roster_swaps.reject_swap(s, a.actor, a.reference, note=a.note),
+    "swap-cancel": lambda a, s: roster_swaps.cancel_swap(s, a.actor, a.reference),
+    "fatigue-report": lambda a, s: roster_swaps.fatigue_report(s, a.from_date, a.to_date),
+    "escalation-report": lambda a, s: roster_swaps.escalation_report(
+        s, a.from_date, a.to_date, on_date=a.on_date
+    ),
 }

@@ -9,15 +9,14 @@ booking, amendment and transition appends an event row in the same
 transaction, so the history a customer is shown is the history that
 actually happened, not a reconstruction from the current status.
 
-Delivery needs proof: who received the goods and on what evidence, on a
-stated date. Storage beyond two free days after the service date is
-charged as demurrage per started day per tonne (rounded up), computed
-at delivery and frozen on the consignment.
+Post-booking changes -- delivery against proof (with demurrage),
+weight amendment, splitting and merging -- live in
+:mod:`railora.freight_changes`, split at that seam so this module
+stays the booking and status-ladder core.
 """
 
 from __future__ import annotations
 
-import datetime
 import json
 from dataclasses import dataclass
 
@@ -32,7 +31,7 @@ from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
 CONSIGNMENT_STATUSES = ("booked", "loaded", "in_transit", "delivered", "cancelled")
-_CONSIGNMENT_TRANSITIONS: Transitions = {
+CONSIGNMENT_TRANSITIONS: Transitions = {
     "booked": ("loaded", "cancelled"),
     "loaded": ("in_transit",),
     "in_transit": ("delivered",),
@@ -116,7 +115,7 @@ def booked_weight_kg(store: Store, service: timetable.Service) -> int:
     )
 
 
-def _require_capacity(
+def require_capacity(
     store: Store, service: timetable.Service, weight: int, *, replacing_kg: int = 0
 ) -> None:
     """Refuse a booking/amendment that would overload the formation.
@@ -135,7 +134,7 @@ def _require_capacity(
         )
 
 
-def _record_event(
+def record_event(
     store: Store, consignment_id: int, status: str, actor: str, note: str = ""
 ) -> None:
     store.execute(
@@ -145,7 +144,7 @@ def _record_event(
     )
 
 
-def _insert_consignment(
+def insert_consignment(
     store: Store,
     *,
     service_id: int,
@@ -211,9 +210,9 @@ def book_consignment(
                 f"cannot book freight on a {service.status} service", code="service_closed"
             )
         start, end = timetable.require_served_leg(store, service, origin, destination)
-        _require_capacity(store, service, weight)
+        require_capacity(store, service, weight)
         price = weight * rate
-        consignment_id, reference = _insert_consignment(
+        consignment_id, reference = insert_consignment(
             store,
             service_id=service.id,
             origin_code=start.code,
@@ -223,7 +222,7 @@ def book_consignment(
             rate_cents_per_kg=rate,
             booked_by=who,
         )
-        _record_event(store, consignment_id, "booked", who)
+        record_event(store, consignment_id, "booked", who)
         store.audit(who, "freight.book", "consignment", reference, values.format_money(price))
     return get_consignment(store, reference)
 
@@ -231,7 +230,7 @@ def book_consignment(
 # Which service statuses each consignment move may happen under. Loading
 # onto a completed train or departing on a draft are operational nonsense
 # the status ladder alone would happily allow.
-_SERVICE_STATES: dict[str, tuple[str, ...]] = {
+SERVICE_STATES: dict[str, tuple[str, ...]] = {
     "loaded": ("draft", "published"),
     "in_transit": ("published",),
     "delivered": ("published", "completed"),
@@ -239,7 +238,7 @@ _SERVICE_STATES: dict[str, tuple[str, ...]] = {
 }
 
 
-def _service_in_state(
+def service_in_state(
     store: Store,
     consignment: Consignment,
     states: tuple[str, ...],
@@ -270,13 +269,13 @@ def transition_consignment(
             f"consignment {consignment.reference}",
             consignment.status,
             wanted,
-            _CONSIGNMENT_TRANSITIONS,
+            CONSIGNMENT_TRANSITIONS,
         )
-        _service_in_state(
-            store, consignment, _SERVICE_STATES[wanted], f"move a consignment to {wanted}"
+        service_in_state(
+            store, consignment, SERVICE_STATES[wanted], f"move a consignment to {wanted}"
         )
         store.execute("UPDATE consignments SET status = ? WHERE id = ?", (wanted, consignment.id))
-        _record_event(store, consignment.id, wanted, who, note.strip())
+        record_event(store, consignment.id, wanted, who, note.strip())
         store.audit(
             who,
             f"freight.{wanted}",
@@ -284,207 +283,4 @@ def transition_consignment(
             consignment.reference,
             f"{consignment.status}->{wanted}",
         )
-    return get_consignment(store, reference)
-
-
-def demurrage_cents(weight_kg: int, service_date: str, delivered_on: datetime.date) -> int:
-    """Storage charge past the free days, per started day per tonne."""
-    held_days = (delivered_on - datetime.date.fromisoformat(service_date)).days
-    chargeable = max(0, held_days - DEMURRAGE_FREE_DAYS)
-    tonnes = (weight_kg + 999) // 1000
-    return chargeable * tonnes * DEMURRAGE_CENTS_PER_TONNE_DAY
-
-
-def deliver_consignment(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    *,
-    received_by: str,
-    proof: str,
-    on_date: str | None = None,
-    note: str = "",
-) -> Consignment:
-    """Deliver an in-transit consignment against proof of receipt.
-
-    The delivery date may not precede the service date. Demurrage for
-    storage past the free days is computed here and frozen on the row;
-    the event history carries the receiver and proof so the customer
-    can be shown exactly who signed for the goods.
-    """
-    receiver = values.require_text(received_by, field="received_by", max_length=120)
-    evidence = values.require_text(proof, field="proof", max_length=200)
-    day = values.parse_date(on_date, field="date") if on_date else datetime.date.today()
-    with store.mutation(actor) as who:
-        consignment = get_consignment(store, reference)
-        require_transition(
-            f"consignment {consignment.reference}",
-            consignment.status,
-            "delivered",
-            _CONSIGNMENT_TRANSITIONS,
-        )
-        service = _service_in_state(
-            store, consignment, _SERVICE_STATES["delivered"], "deliver freight"
-        )
-        if day.isoformat() < service.service_date:
-            raise ConflictError(
-                f"delivery date {day} is before service date {service.service_date}",
-                code="delivery_before_service",
-            )
-        charge = demurrage_cents(consignment.weight_kg, service.service_date, day)
-        store.execute(
-            "UPDATE consignments SET status = 'delivered', delivered_on = ?, "
-            "delivered_to = ?, delivery_proof = ?, demurrage_cents = ? WHERE id = ?",
-            (day.isoformat(), receiver, evidence, charge, consignment.id),
-        )
-        detail = f"received by {receiver}; proof {evidence}"
-        if charge:
-            detail += f"; demurrage {values.format_money(charge)}"
-        _record_event(store, consignment.id, "delivered", who, f"{detail} {note.strip()}".strip())
-        store.audit(who, "freight.delivered", "consignment", consignment.reference, detail)
-    return get_consignment(store, reference)
-
-
-def amend_weight(
-    store: Store, actor: str | None, reference: str, weight_kg: int, *, note: str = ""
-) -> Consignment:
-    """Change the booked weight before loading, repricing at the same rate."""
-    weight = values.require_int_range(weight_kg, field="weight_kg", minimum=1, maximum=200000)
-    with store.mutation(actor) as who:
-        consignment, service = _require_booked(
-            store, reference, "amended", "consignment_not_amendable"
-        )
-        _require_capacity(store, service, weight, replacing_kg=consignment.weight_kg)
-        price = weight * consignment.rate_cents_per_kg
-        store.execute(
-            "UPDATE consignments SET weight_kg = ?, price_cents = ? WHERE id = ?",
-            (weight, price, consignment.id),
-        )
-        detail = f"{consignment.weight_kg}kg->{weight}kg"
-        _record_event(
-            store,
-            consignment.id,
-            "amended",
-            who,
-            f"{detail} {note.strip()}".strip(),
-        )
-        store.audit(who, "freight.amend", "consignment", consignment.reference, detail)
-    return get_consignment(store, reference)
-
-
-def _require_booked(
-    store: Store, reference: str, action: str, code: str = "consignment_not_booked"
-) -> tuple[Consignment, timetable.Service]:
-    consignment = get_consignment(store, reference)
-    if consignment.status != "booked":
-        raise StateError(
-            f"only a booked consignment can be {action}; this one is {consignment.status}",
-            code=code,
-        )
-    service = _service_in_state(
-        store, consignment, ("draft", "published"), f"{action} freight", code="service_closed"
-    )
-    return consignment, service
-
-
-def split_consignment(
-    store: Store, actor: str | None, reference: str, split_weight_kg: int, *, note: str = ""
-) -> dict[str, object]:
-    """Split a booked consignment into two, conserving weight and price.
-
-    Both parts keep the original service, leg, commodity and rate, so
-    total booked weight (and therefore formation load) is unchanged;
-    each part reprices at the same rate and the two prices sum to the
-    original exactly. Both histories record the split.
-    """
-    split_weight = values.require_int_range(
-        split_weight_kg, field="weight_kg", minimum=1, maximum=200000
-    )
-    with store.mutation(actor) as who:
-        consignment, service = _require_booked(store, reference, "split")
-        if split_weight >= consignment.weight_kg:
-            raise ConflictError(
-                f"split weight {split_weight} kg must leave some of the "
-                f"{consignment.weight_kg} kg on {consignment.reference}",
-                code="split_weight_too_large",
-            )
-        remaining = consignment.weight_kg - split_weight
-        new_id, new_reference = _insert_consignment(
-            store,
-            service_id=service.id,
-            origin_code=consignment.origin_code,
-            destination_code=consignment.destination_code,
-            commodity=consignment.commodity,
-            weight_kg=split_weight,
-            rate_cents_per_kg=consignment.rate_cents_per_kg,
-            booked_by=who,
-        )
-        store.execute(
-            "UPDATE consignments SET weight_kg = ?, price_cents = ? WHERE id = ?",
-            (remaining, remaining * consignment.rate_cents_per_kg, consignment.id),
-        )
-        detail = f"split {split_weight}kg to {new_reference}"
-        _record_event(store, consignment.id, "amended", who, f"{detail} {note.strip()}".strip())
-        _record_event(
-            store,
-            new_id,
-            "booked",
-            who,
-            f"split from {consignment.reference} {note.strip()}".strip(),
-        )
-        store.audit(who, "freight.split", "consignment", consignment.reference, detail)
-    return {
-        "original": get_consignment(store, reference).to_dict(),
-        "split": get_consignment(store, new_reference).to_dict(),
-    }
-
-
-def merge_consignments(
-    store: Store, actor: str | None, reference: str, other_reference: str, *, note: str = ""
-) -> Consignment:
-    """Merge two booked consignments that are identical but for weight.
-
-    Same service, leg, commodity and rate are required; anything else
-    would silently reprice or reroute freight. The absorbed consignment
-    is cancelled with the merge on its history, never deleted, and
-    total booked weight is unchanged.
-    """
-    with store.mutation(actor) as who:
-        consignment, _service = _require_booked(store, reference, "merged")
-        other, _other_service = _require_booked(store, other_reference, "merged")
-        if consignment.id == other.id:
-            raise ConflictError("a consignment cannot merge with itself", code="merge_with_self")
-        mismatches = [
-            name
-            for name, mine, theirs in (
-                ("service", consignment.service_code, other.service_code),
-                ("date", consignment.service_date, other.service_date),
-                ("origin", consignment.origin_code, other.origin_code),
-                ("destination", consignment.destination_code, other.destination_code),
-                ("commodity", consignment.commodity, other.commodity),
-                ("rate", consignment.rate_cents_per_kg, other.rate_cents_per_kg),
-            )
-            if mine != theirs
-        ]
-        if mismatches:
-            raise ConflictError(
-                f"consignments differ in {', '.join(mismatches)}; cannot merge",
-                code="merge_mismatch",
-            )
-        weight = consignment.weight_kg + other.weight_kg
-        store.execute(
-            "UPDATE consignments SET weight_kg = ?, price_cents = ? WHERE id = ?",
-            (weight, weight * consignment.rate_cents_per_kg, consignment.id),
-        )
-        store.execute("UPDATE consignments SET status = 'cancelled' WHERE id = ?", (other.id,))
-        detail = f"merged {other.weight_kg}kg from {other.reference}"
-        _record_event(store, consignment.id, "amended", who, f"{detail} {note.strip()}".strip())
-        _record_event(
-            store,
-            other.id,
-            "cancelled",
-            who,
-            f"merged into {consignment.reference} {note.strip()}".strip(),
-        )
-        store.audit(who, "freight.merge", "consignment", consignment.reference, detail)
     return get_consignment(store, reference)
