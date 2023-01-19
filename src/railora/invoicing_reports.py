@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from railora import invoicing, records, values
+from railora import invoicing, invoicing_customers, records, values
 from railora.store import Store
 
 
@@ -49,7 +49,7 @@ def customer_statement(
     store: Store, customer_code: str, from_date: str, to_date: str
 ) -> dict[str, object]:
     """A customer's invoices in a range with outstanding and headroom."""
-    customer = invoicing.get_customer(store, customer_code)
+    customer = invoicing_customers.get_customer(store, customer_code)
     envelope, invoices = _issued_between(store, from_date, to_date, customer.code)
     outstanding = invoicing.outstanding_cents(store, customer.code)
     return {

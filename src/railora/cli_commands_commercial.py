@@ -17,6 +17,7 @@ from railora import (
     groups,
     inventory,
     invoicing,
+    invoicing_customers,
     invoicing_reports,
     loyalty,
     pass_changes,
@@ -58,7 +59,9 @@ def _freight_weight(fn: object) -> Handler:
 
 def _customer_status(status: str) -> Handler:
     """Suspend/reactivate handlers: same shape, different target status."""
-    return lambda a, s: invoicing.set_customer_status(s, a.actor, a.code, status).to_dict()
+    return lambda a, s: invoicing_customers.set_customer_status(
+        s, a.actor, a.code, status
+    ).to_dict()
 
 
 COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
@@ -333,7 +336,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             s, a.actor, a.reference, a.other_reference, note=a.note or ""
         ).to_dict(),
         "report": lambda a, s: freight_reports.freight_report(s, a.from_date, a.to_date),
-        "customer-add": lambda a, s: invoicing.add_customer(
+        "customer-add": lambda a, s: invoicing_customers.add_customer(
             s,
             a.actor,
             a.code,
@@ -341,7 +344,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             credit_limit_cents=parse_money_cents(a.credit_limit, field="credit-limit"),
             terms_days=a.terms_days,
         ).to_dict(),
-        "customer-list": lambda a, s: dicts(invoicing.list_customers(s, status=a.status)),
+        "customer-list": lambda a, s: dicts(invoicing_customers.list_customers(s, status=a.status)),
         "customer-suspend": _customer_status("suspended"),
         "customer-reactivate": _customer_status("active"),
         "invoice-create": lambda a, s: invoicing.create_invoice(
