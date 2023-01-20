@@ -46,6 +46,7 @@ class Section(records.Record):
     tracks: int
     max_speed_kmh: int
     electrified: bool
+    freight_capacity_kg: int = 2000000
 
     @property
     def min_running_minutes(self) -> float:
@@ -230,13 +231,26 @@ class Route:
         }
 
 
-def find_route(store: Store, origin: str, destination: str) -> Route:
-    """Shortest route by distance; ties break toward fewer sections."""
+def find_route(
+    store: Store,
+    origin: str,
+    destination: str,
+    *,
+    blocked_section_ids: frozenset[int] = frozenset(),
+) -> Route:
+    """Shortest route by distance; ties break toward fewer sections.
+
+    ``blocked_section_ids`` are treated as absent from the graph --
+    freight routing passes sections closed by a possession or out of
+    daily capacity, so one Dijkstra serves both questions.
+    """
     start = get_station(store, origin).code
     goal = get_station(store, destination).code
     require_distinct_stations(start, goal)
     adjacency: dict[str, list[Section]] = {}
     for section in list_sections(store):
+        if section.id in blocked_section_ids:
+            continue
         adjacency.setdefault(section.from_code, []).append(section)
         adjacency.setdefault(section.to_code, []).append(section)
     # (distance, hops, station) heap; parents recorded on first settlement.
