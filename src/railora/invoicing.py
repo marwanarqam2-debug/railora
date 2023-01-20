@@ -103,6 +103,21 @@ def outstanding_cents(store: Store, customer_code: str, *, excluding_id: int = 0
     )
 
 
+def draft_invoice(store: Store, actor: str, customer_code: str) -> tuple[int, str]:
+    """Insert one draft invoice header; lines are the caller's to add.
+
+    Consignment invoicing and delivered-flow billing share this so a
+    draft is a draft in every respect, whichever freight it bills.
+    """
+    reference = records.new_reference(store, "freight_invoices", "I")
+    invoice_id = store.insert_id(
+        "INSERT INTO freight_invoices(reference, customer_code, status, created_by, "
+        "created_at) VALUES (?, ?, 'draft', ?, ?)",
+        (reference, customer_code, actor, utc_now_iso()),
+    )
+    return invoice_id, reference
+
+
 def create_invoice(
     store: Store, actor: str | None, customer_code: str, consignment_references: list[str]
 ) -> FreightInvoice:
@@ -133,12 +148,7 @@ def create_invoice(
                     f"invoice {invoiced['reference']}",
                     code="consignment_already_invoiced",
                 )
-        reference = records.new_reference(store, "freight_invoices", "I")
-        invoice_id = store.insert_id(
-            "INSERT INTO freight_invoices(reference, customer_code, status, created_by, "
-            "created_at) VALUES (?, ?, 'draft', ?, ?)",
-            (reference, customer.code, who, utc_now_iso()),
-        )
+        invoice_id, reference = draft_invoice(store, who, customer.code)
         for consignment in consignments:
             store.execute(
                 "INSERT INTO freight_invoice_lines(invoice_id, consignment_id, amount_cents, "
@@ -343,9 +353,11 @@ def invoice_detail(store: Store, reference: str) -> dict[str, object]:
     invoice = get_invoice(store, reference)
     lines = _invoice_rows(
         store,
-        "SELECT c.reference AS consignment, l.amount_cents AS amount_cents, "
-        "l.description AS description FROM freight_invoice_lines l "
-        "JOIN consignments c ON c.id = l.consignment_id",
+        "SELECT c.reference AS consignment, f.reference AS flow, "
+        "l.amount_cents AS amount_cents, l.description AS description "
+        "FROM freight_invoice_lines l "
+        "LEFT JOIN consignments c ON c.id = l.consignment_id "
+        "LEFT JOIN freight_flows f ON f.id = l.flow_id",
         invoice.id,
         order_by="l.id",
     )

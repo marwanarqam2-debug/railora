@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from railora.cli_parser_helpers import args, group, note, on, range_args, status
+from railora.freight_flows import FLOW_STATUSES
 
 if TYPE_CHECKING:
     from railora.cli_parser_helpers import SubParsers
@@ -97,3 +98,56 @@ def add_freight_commands(commands: SubParsers) -> None:
     glist = freight_cmd.add_parser("list", help="list consignments for a service")
     args(glist, "service", "date")
     status(glist)
+
+    tadd = freight_cmd.add_parser("terminal-add", help="open a freight terminal")
+    args(tadd, "code", "station", "name")
+    tadd.add_argument("--capacity-kg", type=int, required=True, help="handling kg per day")
+    tadd.add_argument("--handling-fee", default=None, help="per tonne, e.g. 2.50")
+    tadd.add_argument("--dwell-fee", default=None, help="per tonne-day, e.g. 1.00")
+    tlist = freight_cmd.add_parser("terminal-list", help="list freight terminals")
+    status(tlist)
+    for name in ("terminal-close", "terminal-reopen"):
+        sub = freight_cmd.add_parser(name, help=f"{name} a freight terminal")
+        args(sub, "code")
+    scap = freight_cmd.add_parser("section-capacity", help="set daily freight kg on a section")
+    args(scap, "origin", "destination")
+    scap.add_argument("--capacity-kg", type=int, required=True)
+    fplan = freight_cmd.add_parser("flow-plan", help="plan a multi-leg freight flow")
+    args(fplan, "origin", "destination")
+    fplan.add_argument("--commodity", required=True)
+    fplan.add_argument("--weight-kg", type=int, required=True)
+    fplan.add_argument("--rate-per-tonne-km", required=True, help="rate, e.g. 0.05")
+    fplan.add_argument("--hazard", default="none", help="dangerous-goods class")
+    fplan.add_argument("--customer", default=None)
+    on(fplan, required=True)
+    flist = freight_cmd.add_parser("flow-list", help="list freight flows")
+    flist.add_argument("--status", default=None, help=f"one of {', '.join(FLOW_STATUSES)}")
+    on(flist)
+    for name in ("flow-show", "flow-invoice"):
+        sub = freight_cmd.add_parser(name, help=f"{name} a freight flow")
+        args(sub, "reference")
+    freroute = freight_cmd.add_parser("flow-reroute", help="reroute around closures")
+    args(freroute, "reference")
+    note(freroute)
+    for name in ("flow-depart", "flow-arrive", "flow-deliver", "flow-cancel"):
+        sub = freight_cmd.add_parser(name, help=f"{name} a freight flow")
+        args(sub, "reference")
+        note(sub)
+    for name in ("flow-hub-arrive", "flow-hub-depart"):
+        sub = freight_cmd.add_parser(name, help=f"{name} at a hub terminal")
+        args(sub, "reference", "terminal")
+        on(sub, required=True)
+        note(sub)
+    freport = freight_cmd.add_parser("flow-report", help="corridors, hubs, bottlenecks")
+    range_args(freport)
+    lcreate = freight_cmd.add_parser("load-create", help="open a wagonload consolidation")
+    args(lcreate, "origin", "destination")
+    lcreate.add_argument("--capacity-kg", type=int, required=True)
+    on(lcreate, required=True)
+    ladd = freight_cmd.add_parser("load-add", help="consolidate a flow into a load")
+    args(ladd, "reference", "flow")
+    for name in ("load-seal", "load-depart", "load-cancel", "load-show"):
+        sub = freight_cmd.add_parser(name, help=f"{name} a wagonload")
+        args(sub, "reference")
+    llist = freight_cmd.add_parser("load-list", help="list wagonloads")
+    status(llist)

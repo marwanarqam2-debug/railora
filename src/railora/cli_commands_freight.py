@@ -10,7 +10,11 @@ from __future__ import annotations
 from railora import (
     freight,
     freight_changes,
+    freight_flow_reports,
+    freight_flows,
+    freight_loads,
     freight_reports,
+    freight_terminals,
     invoicing,
     invoicing_customers,
     invoicing_reports,
@@ -32,6 +36,30 @@ def _customer_status(status: str) -> Handler:
     return lambda a, s: invoicing_customers.set_customer_status(
         s, a.actor, a.code, status
     ).to_dict()
+
+
+def _fee_cents(text: str | None, field: str) -> int:
+    return parse_money_cents(text, field=field) if text else 0
+
+
+def _terminal_status(status: str) -> Handler:
+    return lambda a, s: freight_terminals.set_terminal_status(s, a.actor, a.code, status).to_dict()
+
+
+def _flow_transition(status: str) -> Handler:
+    return lambda a, s: freight_flows.transition_flow(
+        s, a.actor, a.reference, status, note=a.note or ""
+    ).to_dict()
+
+
+def _hub_event(kind: str) -> Handler:
+    return lambda a, s: freight_flows.record_hub_event(
+        s, a.actor, a.reference, a.terminal, kind, event_on=a.on_date, note=a.note or ""
+    )
+
+
+def _load_transition(status: str) -> Handler:
+    return lambda a, s: freight_loads.transition_load(s, a.actor, a.reference, status).to_dict()
 
 
 FREIGHT_COMMANDS: dict[str, Handler] = {
@@ -128,4 +156,58 @@ FREIGHT_COMMANDS: dict[str, Handler] = {
             ("cancel", "cancelled"),
         )
     },
+    "terminal-add": lambda a, s: freight_terminals.add_terminal(
+        s,
+        a.actor,
+        a.code,
+        a.station,
+        a.name,
+        handling_capacity_kg=a.capacity_kg,
+        handling_fee_cents_per_tonne=_fee_cents(a.handling_fee, "handling-fee"),
+        dwell_fee_cents_per_tonne_day=_fee_cents(a.dwell_fee, "dwell-fee"),
+    ).to_dict(),
+    "terminal-list": lambda a, s: dicts(freight_terminals.list_terminals(s, status=a.status)),
+    "terminal-close": _terminal_status("closed"),
+    "terminal-reopen": _terminal_status("active"),
+    "section-capacity": lambda a, s: freight_terminals.set_section_capacity(
+        s, a.actor, a.origin, a.destination, capacity_kg=a.capacity_kg
+    ),
+    "flow-plan": lambda a, s: freight_flows.plan_flow(
+        s,
+        a.actor,
+        a.origin,
+        a.destination,
+        commodity=a.commodity,
+        weight_kg=a.weight_kg,
+        rate_cents_per_tonne_km=parse_money_cents(a.rate_per_tonne_km, field="rate-per-tonne-km"),
+        planned_on=a.on_date,
+        hazard_class=a.hazard,
+        customer_code=a.customer,
+    ).to_dict(),
+    "flow-list": lambda a, s: dicts(
+        freight_flows.list_flows(s, status=a.status, planned_on=a.on_date)
+    ),
+    "flow-show": lambda a, s: freight_flows.flow_detail(s, a.reference),
+    "flow-reroute": lambda a, s: freight_flows.reroute_flow(
+        s, a.actor, a.reference, reason=a.note or ""
+    ).to_dict(),
+    "flow-depart": _flow_transition("in_transit"),
+    "flow-arrive": _flow_transition("arrived"),
+    "flow-deliver": _flow_transition("delivered"),
+    "flow-cancel": _flow_transition("cancelled"),
+    "flow-hub-arrive": _hub_event("hub_arrived"),
+    "flow-hub-depart": _hub_event("hub_departed"),
+    "flow-invoice": lambda a, s: freight_loads.invoice_flow(s, a.actor, a.reference).to_dict(),
+    "flow-report": lambda a, s: freight_flow_reports.flow_report(s, a.from_date, a.to_date),
+    "load-create": lambda a, s: freight_loads.create_load(
+        s, a.actor, a.origin, a.destination, planned_on=a.on_date, capacity_kg=a.capacity_kg
+    ).to_dict(),
+    "load-add": lambda a, s: freight_loads.add_flow_to_load(
+        s, a.actor, a.reference, a.flow
+    ).to_dict(),
+    "load-seal": _load_transition("sealed"),
+    "load-depart": _load_transition("departed"),
+    "load-cancel": _load_transition("cancelled"),
+    "load-show": lambda a, s: freight_loads.load_detail(s, a.reference),
+    "load-list": lambda a, s: dicts(freight_loads.list_loads(s, status=a.status)),
 }
