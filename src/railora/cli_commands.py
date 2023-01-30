@@ -30,6 +30,7 @@ from railora import (
     scheduling,
     stock,
     timetable,
+    timetable_repeat,
 )
 from railora.cli_commands_commercial import COMMERCIAL_COMMANDS
 from railora.cli_commands_crew import CREW_COMMANDS
@@ -135,10 +136,10 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         "validate": lambda a, s: scheduling.validate_service(
             s, timetable.get_service(s, a.code, a.date)
         ),
-        "copy": lambda a, s: timetable.copy_service(
+        "copy": lambda a, s: timetable_repeat.copy_service(
             s, a.actor, a.code, a.date, a.new_code, a.new_date
         ).to_dict(),
-        "repeat": lambda a, s: timetable.repeat_service(
+        "repeat": lambda a, s: timetable_repeat.repeat_service(
             s,
             a.actor,
             a.code,
