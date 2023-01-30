@@ -211,7 +211,7 @@ def transition_load(store: Store, actor: str | None, reference: str, target: str
                     store, flow_id, "in_transit", who, note=f"load {load.reference}"
                 )
         store.audit(who, f"freight.load_{wanted}", "freight_load", load.reference, wanted)
-    return get_load(store, reference)
+    return get_load(store, load.reference)
 
 
 def load_detail(store: Store, reference: str) -> dict[str, object]:
@@ -240,15 +240,15 @@ def invoice_flow(store: Store, actor: str | None, reference: str) -> invoicing.F
             raise ConflictError(
                 f"flow {flow.reference} has no customer to bill", code="flow_no_customer"
             )
-        already = store.fetchone(
+        invoiced_row = store.fetchone(
             "SELECT i.reference AS reference FROM freight_invoice_lines l "
             "JOIN freight_invoices i ON i.id = l.invoice_id "
             "WHERE l.flow_id = ? AND i.status <> 'void'",
             (flow.id,),
         )
-        if already is not None:
+        if invoiced_row is not None:
             raise ConflictError(
-                f"flow {flow.reference} is already on invoice {already['reference']}",
+                f"flow {flow.reference} is already on invoice {invoiced_row['reference']}",
                 code="flow_already_invoiced",
             )
         amount = flow.total_cents + freight_flows.dwell_cents(store, flow)

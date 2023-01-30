@@ -136,6 +136,7 @@ def _handled_kg(
     store: Store, terminal: FreightTerminal, planned_on: str, *, exclude_flow_id: int = 0
 ) -> int:
     """Tonnage a terminal already handles that day, hub passes included once."""
+    station = terminal.station_code
     return store.scalar_int(
         "SELECT COALESCE(SUM(weight_kg), 0) AS kg FROM freight_flows "
         "WHERE planned_on = ? AND status <> 'cancelled' AND id <> ? AND ("
@@ -146,8 +147,8 @@ def _handled_kg(
             exclude_flow_id,
             terminal.code,
             terminal.code,
-            terminal.station_code,
-            terminal.station_code,
+            station,
+            station,
         ),
         "kg",
     )
@@ -172,12 +173,12 @@ def _route_and_price(
             destination.station_code,
             blocked_section_ids=frozenset(blocked),
         )
-    except NotFoundError as exc:
+    except NotFoundError as missing:
         raise ConflictError(
             f"no freight route from {origin.code} to {destination.code} on {planned_on}: "
             "every path is possessed or out of capacity",
             code="flow_no_route",
-        ) from exc
+        ) from missing
     terminals = freight_terminals.terminals_by_station(store)
     tonnes = math.ceil(weight_kg / 1000)
     handling = 0
@@ -245,7 +246,7 @@ def plan_flow(
     customer_code: str | None = None,
 ) -> FreightFlow:
     """Plan and route one multi-leg flow, freezing its price."""
-    goods = values.require_text(commodity, field="commodity")
+    cargo = values.require_text(commodity, field="commodity")
     weight = values.int_range(weight_kg, "weight_kg", 1, 2000000)
     rate = values.int_range(rate_cents_per_tonne_km, "rate_cents_per_tonne_km", 0, 1000000)
     hazard = values.require_choice(hazard_class, HAZARD_CLASSES, field="hazard_class")
@@ -277,7 +278,7 @@ def plan_flow(
                 customer,
                 origin.code,
                 destination.code,
-                goods,
+                cargo,
                 hazard,
                 weight,
                 rate,
@@ -324,8 +325,8 @@ def reroute_flow(
             exclude_flow_id=flow.id,
         )
         current = [
-            int(row["section_id"])
-            for row in store.fetchall(
+            int(leg_row["section_id"])
+            for leg_row in store.fetchall(
                 "SELECT section_id FROM freight_flow_legs WHERE flow_id = ? ORDER BY seq",
                 (flow.id,),
             )
@@ -351,7 +352,7 @@ def reroute_flow(
             flow.reference,
             f"via {'-'.join(route.stations)} {reason.strip()}".strip(),
         )
-    return get_flow(store, reference)
+    return get_flow(store, flow.reference)
 
 
 def flow_legs(store: Store, flow_id: int) -> list[dict[str, object]]:
@@ -515,4 +516,4 @@ def transition_flow(
             flow.reference,
             f"{flow.status}->{wanted}",
         )
-    return get_flow(store, reference)
+    return get_flow(store, flow.reference)

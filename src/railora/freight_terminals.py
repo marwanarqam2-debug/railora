@@ -79,17 +79,17 @@ def add_terminal(
         dwell_fee_cents_per_tonne_day, "dwell_fee_cents_per_tonne_day", 0, 1000000
     )
     with store.mutation(actor) as who:
-        station = network.get_station(store, station_code)
+        host = network.get_station(store, station_code)
         if store.fetchone("SELECT code FROM freight_terminals WHERE code = ?", (terminal_code,)):
             raise ConflictError(
                 f"freight terminal {terminal_code} already exists", code="terminal_exists"
             )
-        clash = store.fetchone(
-            "SELECT code FROM freight_terminals WHERE station_code = ?", (station.code,)
+        host_clash = store.fetchone(
+            "SELECT code FROM freight_terminals WHERE station_code = ?", (host.code,)
         )
-        if clash is not None:
+        if host_clash is not None:
             raise ConflictError(
-                f"station {station.code} already hosts terminal {clash['code']}",
+                f"station {host.code} already hosts terminal {host_clash['code']}",
                 code="station_has_terminal",
             )
         store.execute(
@@ -98,7 +98,7 @@ def add_terminal(
             "created_at) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?)",
             (
                 terminal_code,
-                station.code,
+                host.code,
                 terminal_name,
                 capacity,
                 handling_fee,
@@ -107,7 +107,7 @@ def add_terminal(
                 utc_now_iso(),
             ),
         )
-        store.audit(who, "freight.terminal_add", "freight_terminal", terminal_code, station.code)
+        store.audit(who, "freight.terminal_add", "freight_terminal", terminal_code, host.code)
     return get_terminal(store, terminal_code)
 
 
@@ -141,24 +141,25 @@ def set_section_capacity(
     """Set a section's daily freight capacity; zero closes it to flows."""
     capacity = values.int_range(capacity_kg, "capacity_kg", 0, 100000000)
     with store.mutation(actor) as who:
-        first = network.get_station(store, from_code)
-        second = network.get_station(store, to_code)
-        section = network.section_between(store, first.code, second.code)
-        if section is None:
+        origin_station = network.get_station(store, from_code)
+        destination_station = network.get_station(store, to_code)
+        leg_section = network.section_between(store, origin_station.code, destination_station.code)
+        if leg_section is None:
             raise ConflictError(
-                f"no track section connects {first.code} and {second.code}", code="no_section"
+                f"no track section connects {origin_station.code} and {destination_station.code}",
+                code="no_section",
             )
         store.execute(
-            "UPDATE sections SET freight_capacity_kg = ? WHERE id = ?", (capacity, section.id)
+            "UPDATE sections SET freight_capacity_kg = ? WHERE id = ?", (capacity, leg_section.id)
         )
         store.audit(
             who,
             "freight.section_capacity",
             "section",
-            str(section.id),
-            f"{first.code}-{second.code} {capacity}kg/day",
+            str(leg_section.id),
+            f"{origin_station.code}-{destination_station.code} {capacity}kg/day",
         )
-        updated = network.get_section(store, section.id)
+        updated = network.get_section(store, leg_section.id)
     return updated.to_dict()
 
 

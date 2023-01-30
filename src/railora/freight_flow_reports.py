@@ -30,7 +30,7 @@ def flow_report(store: Store, from_date: str, to_date: str) -> dict[str, object]
     corridors: dict[tuple[str, str], dict[str, object]] = {}
     hub_kg: dict[str, int] = {}
     section_kg: dict[int, int] = {}
-    terminals = freight_terminals.terminals_by_station(store)
+    terminals = {t.station_code: t for t in freight_terminals.list_terminals(store)}
     for flow in flows:
         corridor = corridors.setdefault(
             (flow.origin_terminal, flow.destination_terminal),
@@ -48,9 +48,9 @@ def flow_report(store: Store, from_date: str, to_date: str) -> dict[str, object]
         legs = freight_flows.flow_legs(store, flow.id)
         stations = freight_flows.route_stations(legs)
         for station_code in stations:
-            terminal = terminals.get(station_code)
-            if terminal is not None:
-                hub_kg[terminal.code] = hub_kg.get(terminal.code, 0) + flow.weight_kg
+            hub_terminal = terminals.get(station_code)
+            if hub_terminal is not None:
+                hub_kg[hub_terminal.code] = hub_kg.get(hub_terminal.code, 0) + flow.weight_kg
         for leg in legs:
             section_id = records.as_int(leg["section_id"])
             section_kg[section_id] = section_kg.get(section_id, 0) + flow.weight_kg
@@ -76,14 +76,14 @@ def flow_report(store: Store, from_date: str, to_date: str) -> dict[str, object]
         bottlenecks.append(
             {
                 "section_id": section.id,
-                "section": f"{section.from_code}-{section.to_code}",
+                "section": "-".join((section.from_code, section.to_code)),
                 "weight_kg": used,
                 "capacity_kg": capacity,
                 "utilization_percent": _percent(used, capacity),
             }
         )
     bottlenecks.sort(key=lambda entry: -float(str(entry["utilization_percent"])))
-    revenue = sum(flow.total_cents for flow in flows)
+    flow_revenue = sum(flow.total_cents for flow in flows)
     return {
         **values.range_fields(start, end),
         "corridors": [corridors[key] for key in sorted(corridors)],
@@ -91,8 +91,8 @@ def flow_report(store: Store, from_date: str, to_date: str) -> dict[str, object]
         "bottlenecks": bottlenecks,
         "flows": len(flows),
         "weight_kg": sum(flow.weight_kg for flow in flows),
-        "revenue_cents": revenue,
-        "revenue": values.format_money(revenue),
+        "revenue_cents": flow_revenue,
+        "revenue": values.format_money(flow_revenue),
         "dwell_cents": sum(freight_flows.dwell_cents(store, flow) for flow in flows),
         "partial": any(float(str(entry["utilization_percent"])) > 100 for entry in bottlenecks),
     }
