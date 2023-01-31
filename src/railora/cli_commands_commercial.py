@@ -10,6 +10,7 @@ from __future__ import annotations
 from railora import (
     bicycles,
     catering,
+    catering_menu,
     exchanges,
     groups,
     inventory,
@@ -217,7 +218,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
         "report": lambda a, s: loyalty.loyalty_report(s, on_date=a.on_date),
     },
     "catering": {
-        "item-add": lambda a, s: catering.add_item(
+        "item-add": lambda a, s: catering_menu.add_item(
             s,
             a.actor,
             a.code,
@@ -226,15 +227,15 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             price_cents=parse_money_cents(a.price, field="price"),
         ).to_dict(),
         "item-list": lambda a, s: dicts(
-            catering.list_items(s, category=a.category, active_only=a.active_only)
+            catering_menu.list_items(s, category=a.category, active_only=a.active_only)
         ),
-        "item-deactivate": lambda a, s: catering.set_item_active(
+        "item-deactivate": lambda a, s: catering_menu.set_item_active(
             s, a.actor, a.code, active=False
         ).to_dict(),
-        "item-activate": lambda a, s: catering.set_item_active(
+        "item-activate": lambda a, s: catering_menu.set_item_active(
             s, a.actor, a.code, active=True
         ).to_dict(),
-        "item-reprice": lambda a, s: catering.reprice_item(
+        "item-reprice": lambda a, s: catering_menu.reprice_item(
             s,
             a.actor,
             a.code,

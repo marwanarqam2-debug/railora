@@ -1,11 +1,13 @@
-"""Onboard catering: menu items and orders against a ticket.
+"""Onboard catering orders against a ticket.
 
 An order belongs to one sold ticket, so catering follows the passenger
 onto the service they actually travel on. Line prices are frozen from
 the menu at ordering time; later menu changes never rewrite an order
 already placed. Totals are derived from lines, never stored. An order
 moves placed -> prepared -> delivered, or is cancelled before delivery;
-lines may only change while it is still placed.
+lines may only change while it is still placed. The menu itself lives
+in :mod:`railora.catering_menu`, split at that seam; its names are
+re-exported here so existing callers keep one import.
 """
 
 from __future__ import annotations
@@ -15,11 +17,17 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import records, tickets, values
-from railora.errors import ConflictError, StateError, ValidationError
+from railora.catering_menu import ITEM_CATEGORIES as ITEM_CATEGORIES
+from railora.catering_menu import CateringItem as CateringItem
+from railora.catering_menu import add_item as add_item
+from railora.catering_menu import get_item
+from railora.catering_menu import list_items as list_items
+from railora.catering_menu import reprice_item as reprice_item
+from railora.catering_menu import set_item_active as set_item_active
+from railora.errors import StateError, ValidationError
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
-ITEM_CATEGORIES = ("drink", "food", "snack", "meal")
 ORDER_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "placed": ("prepared", "cancelled"),
     "prepared": ("delivered", "cancelled"),
@@ -27,19 +35,6 @@ ORDER_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "cancelled": (),
 }
 MAX_LINE_QTY = 10
-
-
-@dataclass(frozen=True)
-class CateringItem(records.Record):
-    id: int
-    code: str
-    name: str
-    category: str
-    price_cents: int
-    active: bool = True
-
-    def presentation_extra(self) -> dict[str, object]:
-        return {"price": values.format_money(self.price_cents)}
 
 
 @dataclass(frozen=True)
@@ -54,102 +49,11 @@ class CateringOrder(records.Record):
     placed_by: str
 
 
-_item_from_row = records.row_factory(CateringItem)
 _order_from_row = records.row_factory(CateringOrder)
-_ITEM_SELECT = "SELECT id, code, name, category, price_cents, active FROM catering_items "
 _ORDER_SELECT = (
     "SELECT id, reference, ticket_reference, service_code, service_date, "
     "status, placed_on, placed_by FROM catering_orders "
 )
-
-
-def add_item(
-    store: Store,
-    actor: str | None,
-    code: str,
-    name: str,
-    *,
-    category: str,
-    price_cents: int,
-) -> CateringItem:
-    item_code = values.require_code(code, field="item code")
-    display = values.require_text(name, field="name", max_length=120)
-    chosen = values.require_choice(category, ITEM_CATEGORIES, field="category")
-    price = values.require_int_range(price_cents, field="price_cents", minimum=1, maximum=10**7)
-    with store.mutation(actor) as who:
-        clash = store.fetchone("SELECT id FROM catering_items WHERE code = ?", (item_code,))
-        if clash is not None:
-            raise ConflictError(
-                f"catering item {item_code} already exists", code="catering_item_exists"
-            )
-        store.insert_id(
-            "INSERT INTO catering_items(code, name, category, price_cents, created_at) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (item_code, display, chosen, price, utc_now_iso()),
-        )
-        store.audit(who, "catering.item_add", "catering_item", item_code, display)
-    return get_item(store, item_code)
-
-
-def get_item(store: Store, code: str) -> CateringItem:
-    return get_one(
-        store,
-        _ITEM_SELECT + "WHERE code = ?",
-        values.require_code(code, field="item code"),
-        _item_from_row,
-        "catering item",
-    )
-
-
-def set_item_active(store: Store, actor: str | None, code: str, *, active: bool) -> CateringItem:
-    with store.mutation(actor) as who:
-        item = get_item(store, code)
-        if item.active == active:
-            raise StateError(
-                f"catering item {item.code} is already {'active' if active else 'inactive'}",
-                code="catering_item_unchanged",
-            )
-        store.execute(
-            "UPDATE catering_items SET active = ? WHERE id = ?",
-            (1 if active else 0, item.id),
-        )
-        store.audit(
-            who,
-            "catering.item_active",
-            "catering_item",
-            item.code,
-            "active" if active else "inactive",
-        )
-    return get_item(store, code)
-
-
-def reprice_item(store: Store, actor: str | None, code: str, *, price_cents: int) -> CateringItem:
-    new_price = values.require_int_range(price_cents, field="price_cents", minimum=1, maximum=10**7)
-    with store.mutation(actor) as who:
-        priced_item = get_item(store, code)
-        store.execute(
-            "UPDATE catering_items SET price_cents = ? WHERE id = ?", (new_price, priced_item.id)
-        )
-        store.audit(
-            who,
-            "catering.item_reprice",
-            "catering_item",
-            priced_item.code,
-            f"{priced_item.price_cents} -> {new_price}",
-        )
-    return get_item(store, code)
-
-
-def list_items(
-    store: Store, *, category: str | None = None, active_only: bool = False
-) -> list[CateringItem]:
-    menu_category = values.choice_or_none(category, ITEM_CATEGORIES, field="category")
-    return store.query(
-        _ITEM_SELECT + "WHERE (? IS NULL OR category = ?) AND (? = 0 OR active = 1) "
-        "ORDER BY category, code",
-        (menu_category, menu_category, int(active_only)),
-        _item_from_row,
-    )
 
 
 def get_order(store: Store, reference: str) -> CateringOrder:
