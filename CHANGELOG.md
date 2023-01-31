@@ -6,6 +6,49 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.49.0] - 2023-12-24
+
+### Added
+- Freight network flows (schema v38): terminals with daily handling
+  capacity, handling fees and dwell fees; multi-leg flows routed over
+  track sections by shortest distance, avoiding sections closed by an
+  approved/active possession on the planned day or out of daily
+  freight capacity (`freight section-capacity`, zero closes a
+  section). Price is tonne-kilometres plus handling at every active
+  terminal touched, frozen at planning; `flow-reroute` replans around
+  new closures and reprices. Hub arrival/departure events record
+  dwell, charged per tonne-day past the first free day. Dangerous
+  goods classes (none/flammable/corrosive/toxic/explosive) are
+  introduced with flows, existing freight having only free-text
+  commodity.
+- Wagonload consolidation: flows on one corridor and day join a load
+  up to capacity with dangerous-goods segregation enforced; sealing
+  freezes membership and departing moves every member flow to in
+  transit. A delivered flow bills through freight invoicing at price
+  plus handling plus dwell (`flow-invoice`); invoice lines now bill
+  a consignment or a flow.
+- Flow report: tonnage and revenue by terminal corridor, hub
+  handling against daily capacity, and bottleneck sections against
+  their daily freight capacity. Flow status counts join the metrics
+  endpoint.
+- CLI: `freight terminal-*`, `section-capacity`, `flow-*` and
+  `load-*` commands, documented in the guide and reference.
+
+### Changed
+- Genuine module splits at real seams, moved code deleted from its
+  old home in the same commits: freight customers out of
+  `invoicing.py` into `invoicing_customers.py`; freight parser and
+  dispatch out of the commercial CLI files into
+  `cli_parser_freight.py` / `cli_commands_freight.py`; service copy
+  and repeat out of `timetable.py` into `timetable_repeat.py`;
+  possession and incident dispatch out of `cli_commands.py` into
+  `cli_commands_operations.py`; catering menu items out of
+  `catering.py` into `catering_menu.py`. Re-exports keep existing
+  import surfaces where callers relied on them.
+- `network.find_route` accepts blocked section ids, so one Dijkstra
+  serves passenger routing and constrained freight routing.
+
+
 ## [0.48.0] - 2023-12-24
 
 ### Added

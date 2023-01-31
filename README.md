@@ -70,8 +70,11 @@ MIT. Copyright (c) 2022 Marwan Othman.
   uncovered-duty escalation; derived readiness with maintenance warnings.
 - **Commercial** — zone-based fares, ticket sales gated on remaining seats,
   leg-anchored check-in, 7/30/90-day season passes, a refund ladder with
-  segregation of duties on large refunds, and freight consignments capped
-  by wagon capacity with weight amendment and a full event history.
+  segregation of duties on large refunds, freight consignments capped
+  by wagon capacity with weight amendment and a full event history, and
+  multi-leg freight flows between terminals routed around possessions
+  and section capacity, consolidated into wagonloads and billed
+  through freight invoicing.
 - **Operations** — engineering possessions approved by a second person and
   checked against published services (publishing through a possession is
   refused); incidents with slack-aware delay propagation and follow-up

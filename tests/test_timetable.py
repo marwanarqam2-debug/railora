@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import network, scheduling, timetable
+from railora import network, scheduling, timetable, timetable_repeat
 from railora.errors import ConflictError, StateError, ValidationError
 from railora.values import parse_clock
 from railora_fixtures import RailoraTestCase, ServiceTestCase
@@ -145,14 +145,14 @@ if __name__ == "__main__":
 
 class RepeatTests(ServiceTestCase):
     def test_copy_service_as_draft(self) -> None:
-        copied = timetable.copy_service(self.store, "sam", "IC1", DAY, "IC1", "2026-12-25")
+        copied = timetable_repeat.copy_service(self.store, "sam", "IC1", DAY, "IC1", "2026-12-25")
         self.assertEqual(copied.status, "draft")
         self.assertEqual(len(copied.stops), 3)
         self.assertEqual(copied.origin, "ALP")
 
     def test_repeat_weekdays_skips_existing_as_partial(self) -> None:
         # 2022-12-24 is a Thursday; repeat Thu/Fri over two weeks.
-        result = timetable.repeat_service(
+        result = timetable_repeat.repeat_service(
             self.store,
             "sam",
             "IC1",

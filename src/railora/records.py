@@ -344,6 +344,8 @@ _REFERENCE_QUERIES = {
     "disruption_notices": "SELECT id FROM disruption_notices WHERE reference = ?",
     "denied_boardings": "SELECT id FROM denied_boardings WHERE reference = ?",
     "duty_swap_requests": "SELECT id FROM duty_swap_requests WHERE reference = ?",
+    "freight_flows": "SELECT id FROM freight_flows WHERE reference = ?",
+    "freight_loads": "SELECT id FROM freight_loads WHERE reference = ?",
 }
 
 
@@ -361,3 +363,8 @@ def new_reference(store: Store, table: str, prefix: str) -> str:
         reference = prefix + secrets.token_hex(4).upper()
         if store.fetchone(query, (reference,)) is None:
             return reference
+
+
+def dict_rows(store: Store, sql: str, params: tuple[object, ...]) -> list[dict[str, object]]:
+    """Query rows as plain dicts, for detail views assembled from joins."""
+    return [dict(row) for row in store.fetchall(sql, params)]

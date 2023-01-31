@@ -1,4 +1,4 @@
-"""Freight customers and invoicing: credit, bills, payments, credit notes.
+"""Freight invoicing: bills, payments and credit notes against credit.
 
 Delivered consignments become invoice lines at their frozen total
 (price plus demurrage). An invoice is drafted, then issued against
@@ -8,7 +8,10 @@ issued new bills. Payments and credit notes reduce the balance;
 neither may exceed it, so an invoice can never go negative. Voiding
 is a second-person act on an unpaid invoice and releases its
 consignments for re-invoicing. Balances are always derived from
-lines, payments and credit notes, never stored.
+lines, payments and credit notes, never stored. The customers whose
+credit limits gate issuing live in :mod:`railora.invoicing_customers`,
+split at that seam; their names are re-exported here so existing
+callers keep one import for the whole invoicing surface.
 """
 
 from __future__ import annotations
@@ -18,27 +21,18 @@ from datetime import date, timedelta
 
 from railora import freight, records, values
 from railora.errors import ConflictError, StateError, ValidationError
+from railora.invoicing_customers import CUSTOMER_STATUSES as CUSTOMER_STATUSES
+from railora.invoicing_customers import FreightCustomer as FreightCustomer
+from railora.invoicing_customers import add_customer as add_customer
+from railora.invoicing_customers import get_customer
+from railora.invoicing_customers import list_customers as list_customers
+from railora.invoicing_customers import set_customer_status as set_customer_status
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
-CUSTOMER_STATUSES = ("active", "suspended")
 INVOICE_STATUSES = ("draft", "issued", "part_paid", "paid", "void")
 PAYMENT_METHODS = ("cash", "card", "bank_transfer")
 OPEN_INVOICES = ("issued", "part_paid")
-
-
-@dataclass(frozen=True)
-class FreightCustomer(records.Record):
-    code: str
-    name: str
-    credit_limit_cents: int
-    terms_days: int
-    status: str
-
-    presentation_drop = ("credit_limit_cents",)
-
-    def presentation_extra(self) -> dict[str, object]:
-        return records.money_presentation(credit_limit=self.credit_limit_cents)
 
 
 @dataclass(frozen=True)
@@ -69,8 +63,6 @@ class FreightInvoice(records.Record):
         }
 
 
-_customer_from_row = records.row_factory(FreightCustomer)
-
 _INVOICE_SELECT = (
     "SELECT i.*, "
     "(SELECT COALESCE(SUM(amount_cents), 0) FROM freight_invoice_lines "
@@ -82,71 +74,6 @@ _INVOICE_SELECT = (
     "FROM freight_invoices i "
 )
 _invoice_from_row = records.row_factory(FreightInvoice)
-
-
-def get_customer(store: Store, code: str) -> FreightCustomer:
-    wanted = values.require_code(code, field="customer code")
-    return get_one(
-        store,
-        "SELECT * FROM freight_customers WHERE code = ?",
-        wanted,
-        _customer_from_row,
-        "freight customer",
-        "customer_not_found",
-    )
-
-
-def add_customer(
-    store: Store,
-    actor: str | None,
-    code: str,
-    name: str,
-    *,
-    credit_limit_cents: int,
-    terms_days: int = 30,
-) -> FreightCustomer:
-    customer_code = values.require_code(code, field="customer code")
-    customer_name = values.require_text(name, field="customer name", max_length=120)
-    limit = values.require_int_range(
-        credit_limit_cents, field="credit_limit_cents", minimum=0, maximum=10**12
-    )
-    terms = values.require_int_range(terms_days, field="terms_days", minimum=0, maximum=90)
-    with store.mutation(actor) as who:
-        if store.fetchone("SELECT code FROM freight_customers WHERE code = ?", (customer_code,)):
-            raise ConflictError(
-                f"freight customer {customer_code} already exists", code="customer_exists"
-            )
-        store.execute(
-            "INSERT INTO freight_customers(code, name, credit_limit_cents, terms_days, "
-            "status, created_by, created_at) VALUES (?, ?, ?, ?, 'active', ?, ?)",
-            (customer_code, customer_name, limit, terms, who, utc_now_iso()),
-        )
-        store.audit(who, "freight.customer_add", "freight_customer", customer_code, customer_name)
-    return get_customer(store, customer_code)
-
-
-def set_customer_status(store: Store, actor: str | None, code: str, status: str) -> FreightCustomer:
-    wanted = values.require_choice(status, CUSTOMER_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        customer = get_customer(store, code)
-        if customer.status == wanted:
-            raise StateError(
-                f"customer {customer.code} is already {wanted}", code="customer_status_unchanged"
-            )
-        store.execute(
-            "UPDATE freight_customers SET status = ? WHERE code = ?", (wanted, customer.code)
-        )
-        store.audit(who, f"freight.customer_{wanted}", "freight_customer", customer.code, wanted)
-    return get_customer(store, code)
-
-
-def list_customers(store: Store, *, status: str | None = None) -> list[FreightCustomer]:
-    wanted = values.require_choice(status, CUSTOMER_STATUSES, field="status") if status else None
-    return store.query(
-        "SELECT * FROM freight_customers WHERE (? IS NULL OR status = ?) ORDER BY code",
-        (wanted, wanted),
-        _customer_from_row,
-    )
 
 
 def get_invoice(store: Store, reference: str) -> FreightInvoice:
@@ -174,6 +101,21 @@ def outstanding_cents(store: Store, customer_code: str, *, excluding_id: int = 0
         (customer_code, excluding_id),
         "n",
     )
+
+
+def draft_invoice(store: Store, actor: str, customer_code: str) -> tuple[int, str]:
+    """Insert one draft invoice header; lines are the caller's to add.
+
+    Consignment invoicing and delivered-flow billing share this so a
+    draft is a draft in every respect, whichever freight it bills.
+    """
+    reference = records.new_reference(store, "freight_invoices", "I")
+    invoice_id = store.insert_id(
+        "INSERT INTO freight_invoices(reference, customer_code, status, created_by, "
+        "created_at) VALUES (?, ?, 'draft', ?, ?)",
+        (reference, customer_code, actor, utc_now_iso()),
+    )
+    return invoice_id, reference
 
 
 def create_invoice(
@@ -206,12 +148,7 @@ def create_invoice(
                     f"invoice {invoiced['reference']}",
                     code="consignment_already_invoiced",
                 )
-        reference = records.new_reference(store, "freight_invoices", "I")
-        invoice_id = store.insert_id(
-            "INSERT INTO freight_invoices(reference, customer_code, status, created_by, "
-            "created_at) VALUES (?, ?, 'draft', ?, ?)",
-            (reference, customer.code, who, utc_now_iso()),
-        )
+        invoice_id, reference = draft_invoice(store, who, customer.code)
         for consignment in consignments:
             store.execute(
                 "INSERT INTO freight_invoice_lines(invoice_id, consignment_id, amount_cents, "
@@ -416,9 +353,11 @@ def invoice_detail(store: Store, reference: str) -> dict[str, object]:
     invoice = get_invoice(store, reference)
     lines = _invoice_rows(
         store,
-        "SELECT c.reference AS consignment, l.amount_cents AS amount_cents, "
-        "l.description AS description FROM freight_invoice_lines l "
-        "JOIN consignments c ON c.id = l.consignment_id",
+        "SELECT c.reference AS consignment, f.reference AS flow, "
+        "l.amount_cents AS amount_cents, l.description AS description "
+        "FROM freight_invoice_lines l "
+        "LEFT JOIN consignments c ON c.id = l.consignment_id "
+        "LEFT JOIN freight_flows f ON f.id = l.flow_id",
         invoice.id,
         order_by="l.id",
     )

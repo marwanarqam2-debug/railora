@@ -165,6 +165,10 @@ def metrics_text(store: Store) -> str:
             "SELECT status, COUNT(*) AS n FROM consignments GROUP BY status ORDER BY status",
         ),
         (
+            "railora_freight_flows_by_status",
+            "SELECT status, COUNT(*) AS n FROM freight_flows GROUP BY status ORDER BY status",
+        ),
+        (
             "railora_tickets_by_status",
             "SELECT status, COUNT(*) AS n FROM tickets GROUP BY status ORDER BY status",
         ),

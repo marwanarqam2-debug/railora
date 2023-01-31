@@ -146,6 +146,11 @@ def require_int_range(value: int, *, field: str, minimum: int, maximum: int) -> 
     return value
 
 
+def int_range(value: int, field: str, minimum: int, maximum: int) -> int:
+    """Positional shorthand for :func:`require_int_range` at dense call sites."""
+    return require_int_range(value, field=field, minimum=minimum, maximum=maximum)
+
+
 def require_choice(value: str, choices: tuple[str, ...], *, field: str) -> str:
     cleaned = value.strip().lower()
     if cleaned not in choices:

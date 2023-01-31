@@ -11,6 +11,7 @@ import argparse
 from collections.abc import Callable
 
 from railora.store import Store
+from railora.values import parse_money_cents
 
 Handler = Callable[[argparse.Namespace, Store], object]
 
@@ -27,3 +28,8 @@ def listed(fn: Callable[[argparse.Namespace, Store], list]) -> Handler:  # type:
 def parse_weekdays(text: str) -> tuple[int, ...]:
     """Weekday-set option value as a tuple, shared by repeat/series."""
     return tuple(int(day) for day in text.split(",") if day.strip())
+
+
+def amount_cents(args: object) -> dict[str, int]:
+    """The ``--amount`` option as integer cents, as a keyword bundle."""
+    return {"amount_cents": parse_money_cents(args.amount, field="amount")}  # type: ignore[attr-defined]
