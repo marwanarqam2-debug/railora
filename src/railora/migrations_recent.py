@@ -129,4 +129,113 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX freight_invoice_lines_flow_idx ON freight_invoice_lines(flow_id)",
         ),
     ),
+    (
+        39,
+        (
+            # Station retail: lettable units at stations, tenants who
+            # are also billing customers, leases over those units and
+            # the deposit money held against each lease. Invoice lines
+            # gain an optional lease link plus rent period so monthly
+            # rent bills through the existing invoice lifecycle.
+            """
+            CREATE TABLE retail_units (
+                id INTEGER PRIMARY KEY,
+                station_code TEXT NOT NULL REFERENCES stations(code),
+                code TEXT NOT NULL,
+                kind TEXT NOT NULL CHECK (kind IN (
+                    'cafe', 'shop', 'kiosk', 'vending', 'office',
+                    'storage', 'advertising')),
+                name TEXT NOT NULL,
+                area_sqm INTEGER NOT NULL CHECK (area_sqm BETWEEN 1 AND 100000),
+                status TEXT NOT NULL DEFAULT 'available'
+                    CHECK (status IN ('available', 'maintenance', 'closed')),
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                UNIQUE (station_code, code)
+            )
+            """,
+            """
+            CREATE TABLE retail_tenants (
+                code TEXT PRIMARY KEY, name TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active'
+                    CHECK (status IN ('active', 'suspended')),
+                contact TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL, created_by TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE retail_leases (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                unit_id INTEGER NOT NULL REFERENCES retail_units(id),
+                tenant_code TEXT NOT NULL REFERENCES retail_tenants(code),
+                starts_on TEXT NOT NULL, ends_on TEXT NOT NULL,
+                rent_cents_monthly INTEGER NOT NULL
+                    CHECK (rent_cents_monthly > 0),
+                escalation_percent INTEGER NOT NULL DEFAULT 0
+                    CHECK (escalation_percent BETWEEN 0 AND 50),
+                deposit_cents INTEGER NOT NULL DEFAULT 0
+                    CHECK (deposit_cents >= 0),
+                break_on TEXT,
+                notice_days INTEGER NOT NULL DEFAULT 90
+                    CHECK (notice_days BETWEEN 0 AND 730),
+                status TEXT NOT NULL DEFAULT 'active'
+                    CHECK (status IN ('active', 'ended', 'terminated')),
+                ended_on TEXT, end_reason TEXT,
+                renewed_from_id INTEGER REFERENCES retail_leases(id),
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                CHECK (ends_on > starts_on),
+                CHECK (break_on IS NULL OR
+                    (break_on > starts_on AND break_on < ends_on))
+            )
+            """,
+            """
+            CREATE TABLE retail_deposit_events (
+                id INTEGER PRIMARY KEY,
+                lease_id INTEGER NOT NULL
+                    REFERENCES retail_leases(id) ON DELETE CASCADE,
+                kind TEXT NOT NULL
+                    CHECK (kind IN ('received', 'applied', 'returned')),
+                amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+                event_on TEXT NOT NULL,
+                invoice_reference TEXT,
+                actor TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            )
+            """,
+            # Rebuild invoice lines so a line may bill one month of
+            # lease rent instead of a consignment or a flow.
+            """
+            CREATE TABLE freight_invoice_lines_new (
+                id INTEGER PRIMARY KEY,
+                invoice_id INTEGER NOT NULL
+                    REFERENCES freight_invoices(id) ON DELETE CASCADE,
+                lease_id INTEGER REFERENCES retail_leases(id),
+                rent_period TEXT,
+                consignment_id INTEGER REFERENCES consignments(id),
+                flow_id INTEGER REFERENCES freight_flows(id),
+                description TEXT NOT NULL,
+                amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+                CHECK ((consignment_id IS NOT NULL) +
+                       (flow_id IS NOT NULL) +
+                       (lease_id IS NOT NULL) = 1),
+                CHECK ((lease_id IS NULL) = (rent_period IS NULL))
+            )
+            """,
+            "INSERT INTO freight_invoice_lines_new"
+            "(id, invoice_id, consignment_id, flow_id, amount_cents, description) "
+            "SELECT id, invoice_id, consignment_id, flow_id, amount_cents, description "
+            "FROM freight_invoice_lines",
+            "DROP TABLE freight_invoice_lines",
+            "ALTER TABLE freight_invoice_lines_new RENAME TO freight_invoice_lines",
+            "CREATE INDEX retail_units_station_idx ON retail_units(station_code, status, kind)",
+            "CREATE INDEX retail_leases_unit_idx "
+            "ON retail_leases(unit_id, status, starts_on, ends_on)",
+            "CREATE INDEX retail_leases_tenant_idx ON retail_leases(tenant_code, status, ends_on)",
+            "CREATE INDEX retail_deposit_events_lease_idx ON retail_deposit_events(lease_id, id)",
+            "CREATE INDEX freight_invoice_lines_lease_idx "
+            "ON freight_invoice_lines(lease_id, rent_period)",
+            "CREATE INDEX freight_invoice_lines_consignment_idx "
+            "ON freight_invoice_lines(consignment_id)",
+            "CREATE INDEX freight_invoice_lines_flow_idx ON freight_invoice_lines(flow_id)",
+        ),
+    ),
 )

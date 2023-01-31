@@ -87,7 +87,22 @@ def get_invoice(store: Store, reference: str) -> FreightInvoice:
     )
 
 
-def outstanding_cents(store: Store, customer_code: str, *, excluding_id: int = 0) -> int:
+def open_balance_cents(
+    store: Store,
+    *,
+    customer_code: str | None = None,
+    lease_id: int | None = None,
+    due_before: str | None = None,
+    rent_only: bool = False,
+    excluding_id: int = 0,
+) -> int:
+    """Unpaid balance over open invoices, filtered as stated.
+
+    Credit checks, tenant arrears and deposit returns all ask this one
+    question with different filters, so the balance arithmetic -- lines
+    minus payments minus credit notes, derived never stored -- is
+    stated once here.
+    """
     return store.scalar_int(
         "SELECT COALESCE(SUM(balance), 0) AS n FROM ("
         "SELECT (SELECT COALESCE(SUM(amount_cents), 0) FROM freight_invoice_lines "
@@ -96,11 +111,29 @@ def outstanding_cents(store: Store, customer_code: str, *, excluding_id: int = 0
         "   WHERE invoice_id = i.id) "
         "- (SELECT COALESCE(SUM(amount_cents), 0) FROM freight_credit_notes "
         "   WHERE invoice_id = i.id) AS balance "
-        "FROM freight_invoices i WHERE i.customer_code = ? "
-        "AND i.status IN ('issued', 'part_paid') AND i.id <> ?)",
-        (customer_code, excluding_id),
+        "FROM freight_invoices i WHERE i.status IN ('issued', 'part_paid') "
+        "AND i.id <> ? AND (? IS NULL OR i.customer_code = ?) "
+        "AND (? IS NULL OR i.due_on < ?) "
+        "AND (? = 0 OR EXISTS (SELECT 1 FROM freight_invoice_lines l "
+        "                      WHERE l.invoice_id = i.id AND l.lease_id IS NOT NULL)) "
+        "AND (? IS NULL OR EXISTS (SELECT 1 FROM freight_invoice_lines l "
+        "                          WHERE l.invoice_id = i.id AND l.lease_id = ?)))",
+        (
+            excluding_id,
+            customer_code,
+            customer_code,
+            due_before,
+            due_before,
+            int(rent_only),
+            lease_id,
+            lease_id,
+        ),
         "n",
     )
+
+
+def outstanding_cents(store: Store, customer_code: str, *, excluding_id: int = 0) -> int:
+    return open_balance_cents(store, customer_code=customer_code, excluding_id=excluding_id)
 
 
 def draft_invoice(store: Store, actor: str, customer_code: str) -> tuple[int, str]:
@@ -354,10 +387,12 @@ def invoice_detail(store: Store, reference: str) -> dict[str, object]:
     lines = _invoice_rows(
         store,
         "SELECT c.reference AS consignment, f.reference AS flow, "
+        "ls.reference AS lease, l.rent_period AS rent_period, "
         "l.amount_cents AS amount_cents, l.description AS description "
         "FROM freight_invoice_lines l "
         "LEFT JOIN consignments c ON c.id = l.consignment_id "
-        "LEFT JOIN freight_flows f ON f.id = l.flow_id",
+        "LEFT JOIN freight_flows f ON f.id = l.flow_id "
+        "LEFT JOIN retail_leases ls ON ls.id = l.lease_id",
         invoice.id,
         order_by="l.id",
     )
