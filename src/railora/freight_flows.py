@@ -122,7 +122,7 @@ def _blocked_sections(
             "SELECT l.section_id AS section_id, SUM(f.weight_kg) AS kg "
             "FROM freight_flow_legs l JOIN freight_flows f ON f.id = l.flow_id "
             "WHERE f.planned_on = ? AND f.id <> ? "
-            "AND f.status IN ('routed', 'in_transit', 'arrived') GROUP BY l.section_id",
+            "AND f.status <> 'cancelled' GROUP BY l.section_id",
             (planned_on, exclude_flow_id),
         )
     }
@@ -312,6 +312,12 @@ def reroute_flow(
             raise StateError(
                 f"only a routed flow can reroute; this one is {flow.status}", code="flow_not_routed"
             )
+        membership = load_membership(store, flow.id)
+        if membership is not None and membership["status"] == "sealed":
+            raise StateError(
+                f"flow {flow.reference} is sealed in load {membership['reference']}",
+                code="flow_in_load",
+            )
         origin, destination = freight_terminals.terminal_corridor(
             store, flow.origin_terminal, flow.destination_terminal
         )
@@ -492,11 +498,7 @@ def transition_flow(
         flow = get_flow(store, reference)
         errors.require_transition(f"flow {flow.reference}", flow.status, wanted, FLOW_TRANSITIONS)
         membership = load_membership(store, flow.id)
-        if (
-            membership is not None
-            and membership["status"] in ("open", "sealed")
-            and wanted != "cancelled"
-        ):
+        if membership is not None and membership["status"] in ("open", "sealed"):
             raise StateError(
                 f"flow {flow.reference} is consolidated in load {membership['reference']}; "
                 "move the load, not the flow",

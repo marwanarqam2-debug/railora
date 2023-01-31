@@ -85,8 +85,8 @@ class FlowTestCase(RailoraTestCase):
             self.store, "sam", flow.reference, terminal, kind, event_on=day
         )
 
-    def section_kg(self, from_code: str, to_code: str, capacity: int) -> None:
-        freight_terminals.set_section_capacity(
+    def section_kg(self, from_code: str, to_code: str, capacity: int) -> dict[str, object]:
+        return freight_terminals.set_section_capacity(
             self.store, "sam", from_code, to_code, capacity_kg=capacity
         )
 
@@ -247,7 +247,7 @@ class LoadTests(FlowTestCase):
     def consolidate(
         self, load: freight_loads.FreightLoad, flow: freight_flows.FreightFlow
     ) -> freight_loads.FreightLoad:
-        return self.consolidate(load, flow)
+        return freight_loads.add_flow_to_load(self.store, "sam", load.reference, flow.reference)
 
     def load_move(self, load: freight_loads.FreightLoad, target: str) -> freight_loads.FreightLoad:
         return freight_loads.transition_load(self.store, "sam", load.reference, target)
@@ -262,6 +262,8 @@ class LoadTests(FlowTestCase):
         self.assertEqual((filled.flow_count, filled.weight_kg, filled.wagons), (2, 70000, 2))
         with self.assert_error("flow_in_load"):
             self.move(first, "in_transit")
+        with self.assert_error("flow_in_load"):
+            self.move(first, "cancelled")
         with self.assert_error("flow_already_loaded"):
             self.consolidate(load, first)
         self.load_move(load, "sealed")

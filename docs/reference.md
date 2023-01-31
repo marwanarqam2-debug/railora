@@ -444,6 +444,43 @@ running time implied by section speed limits.
 - `freight invoice-report --from DATE --to DATE`
 - `freight invoice-aging --on DATE` — open balances in current, 1-30,
   31-60, 61-90 and over-90-days-overdue buckets.
+- `freight terminal-add CODE STATION NAME --capacity-kg N
+  [--handling-fee AMOUNT] [--dwell-fee AMOUNT]` — one terminal per
+  station; capacity is handling kg per day, fees are per tonne and
+  per tonne-day of dwell.
+- `freight terminal-list [--status STATUS]`
+- `freight terminal-close|terminal-reopen CODE`
+- `freight section-capacity ORIGIN DESTINATION --capacity-kg N` —
+  daily freight kg a section carries for flow routing; zero closes
+  it to flows.
+- `freight flow-plan ORIGIN DESTINATION --commodity TEXT
+  --weight-kg N --rate-per-tonne-km AMOUNT --on DATE
+  [--hazard CLASS] [--customer CODE]` — routes leg by leg over
+  sections, avoiding approved possessions and sections out of daily
+  capacity that day; price is tonne-kilometres plus handling at
+  every active terminal touched. Hazard classes: none, flammable,
+  corrosive, toxic, explosive.
+- `freight flow-list [--status STATUS] [--on DATE]`
+- `freight flow-show REFERENCE` — legs, events, dwell, billable total.
+- `freight flow-reroute REFERENCE [--note TEXT]` — replans a routed
+  flow around possessions and full sections and reprices it.
+- `freight flow-depart|flow-arrive|flow-deliver|flow-cancel
+  REFERENCE [--note TEXT]`
+- `freight flow-hub-arrive|flow-hub-depart REFERENCE TERMINAL
+  --on DATE [--note TEXT]` — dwell past the first free day charges
+  per tonne-day at that terminal.
+- `freight flow-invoice REFERENCE` — draft invoice for a delivered
+  flow at price plus handling plus dwell, billed to its customer.
+- `freight flow-report --from DATE --to DATE` — tonnage and revenue
+  by terminal corridor, hub handling against daily capacity, and
+  bottleneck sections against their daily freight capacity.
+- `freight load-create ORIGIN DESTINATION --on DATE --capacity-kg N`
+  — open a wagonload consolidation for one corridor and day.
+- `freight load-add REFERENCE FLOW` — consolidate a routed flow;
+  capacity and dangerous-goods segregation are enforced.
+- `freight load-seal|load-depart|load-cancel|load-show REFERENCE` —
+  departing a load moves every member flow to in transit.
+- `freight load-list [--status STATUS]`
 
 ## possession
 

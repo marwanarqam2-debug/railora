@@ -166,6 +166,27 @@ railora --db network.db --actor sam freight book FR1 2022-12-24 ALP BRK --commod
 railora --db network.db freight list FR1 2022-12-24
 ```
 
+Freight also moves at network level as flows between terminals. A terminal
+caps the tonnage it handles per day and charges handling per tonne; a flow
+is routed leg by leg over sections, avoiding sections closed by an approved
+possession that day or out of daily freight capacity, and priced by
+tonne-kilometres plus handling at every terminal it touches. Rerouting
+replans a flow around a new closure and reprices it; hub arrivals and
+departures record dwell, charged per tonne-day past the first free day.
+Flows on one corridor and day consolidate into wagonload loads, with
+dangerous-goods classes segregated inside a load, and a delivered flow
+bills through the same freight invoices as a consignment:
+
+```bash
+railora --db network.db --actor sam freight terminal-add ALPT ALP "Alpine terminal" --capacity-kg 500000 --handling-fee 2.50 --dwell-fee 1.00
+railora --db network.db --actor sam freight terminal-add BRKT BRK "Brookfield terminal" --capacity-kg 500000 --handling-fee 2.50
+railora --db network.db --actor sam freight flow-plan ALPT BRKT --commodity timber --weight-kg 40000 --rate-per-tonne-km 0.05 --on 2022-12-24
+railora --db network.db freight flow-list --on 2022-12-24
+railora --db network.db --actor sam freight load-create ALPT BRKT --on 2022-12-24 --capacity-kg 100000
+railora --db network.db freight load-list
+railora --db network.db freight flow-report --from 2022-12-24 --to 2022-12-24
+```
+
 ## Possessions and incidents
 
 Engineering possessions close a section for planned work. They are proposed
