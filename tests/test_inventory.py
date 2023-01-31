@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import inventory, ticket_changes, tickets, timetable
+from railora import inventory, inventory_reports, ticket_changes, tickets, timetable
 from railora_fixtures import DAY, TicketingTestCase
 
 
@@ -120,9 +120,9 @@ class InventoryTests(TicketingTestCase):
         inventory.set_status(self.store, "sam", "IC1", DAY, status="closed")
         with self.assert_error("inventory_closed"):
             self.sell_full()
-        listed = inventory.list_inventory(self.store, status="closed")
+        listed = inventory_reports.list_inventory(self.store, status="closed")
         self.assertEqual(len(listed), 1)
-        self.assertEqual(inventory.list_inventory(self.store, service_code="IC1"), listed)
+        self.assertEqual(inventory_reports.list_inventory(self.store, service_code="IC1"), listed)
 
     def test_overbook_beyond_formation_then_inventory_full(self) -> None:
         self.overbooked()
@@ -167,14 +167,14 @@ class InventoryTests(TicketingTestCase):
         for _ in range(3):
             self.assertEqual(self.sell_bucket("CHEAP").bucket_code, "CHEAP")
         self.sell_full()
-        report = inventory.yield_report(self.store, DAY, DAY)
+        report = inventory_reports.yield_report(self.store, DAY, DAY)
         self.assertEqual(report["capacity"], 10)
         self.assertEqual(report["sold"], 4)
         self.assertEqual(report["load_factor_percent"], 40)
         self.assertEqual(report["revenue_cents"], 4 * 1100)
         self.assertEqual(report["revenue_per_available_seat_cents"], 440)
         self.assertEqual(report["bucket_mix"], {"FULL": 1, "CHEAP": 3})
-        empty = inventory.yield_report(self.store, "2027-01-01", "2027-01-31")
+        empty = inventory_reports.yield_report(self.store, "2027-01-01", "2027-01-31")
         self.assertIsNone(empty["load_factor_percent"])
 
 

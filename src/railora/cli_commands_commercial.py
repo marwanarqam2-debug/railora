@@ -14,6 +14,7 @@ from railora import (
     exchanges,
     groups,
     inventory,
+    inventory_reports,
     loyalty,
     pass_changes,
     passes,
@@ -301,7 +302,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             **_travel_class(a),
         ),
         "show": lambda a, s: inventory.inventory_view(s, a.service, a.date, **_travel_class(a)),
-        "list": lambda a, s: inventory.list_inventory(
+        "list": lambda a, s: inventory_reports.list_inventory(
             s, service_code=a.service, service_date=a.date, status=a.status
         ),
         "bucket-set": lambda a, s: inventory.set_bucket(
@@ -335,7 +336,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
                 ("bucket-close", "closed"),
             )
         },
-        "yield-report": lambda a, s: inventory.yield_report(s, a.from_date, a.to_date),
+        "yield-report": lambda a, s: inventory_reports.yield_report(s, a.from_date, a.to_date),
         "denied-board": lambda a, s: inventory.record_denied_boarding(
             s,
             a.actor,
