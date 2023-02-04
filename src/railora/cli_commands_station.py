@@ -12,8 +12,21 @@ from railora import (
     retail,
     retail_reports,
 )
-from railora.cli_handlers import Handler, dicts
+from railora.cli_handlers import Handler, amount_cents, dicts, listed
 from railora.values import parse_clock, parse_money_cents
+
+
+def _lease_terms(a: object) -> dict[str, object]:
+    """Shared create/renew lease options from parsed arguments."""
+    return {
+        "escalation_percent": a.escalation_percent,  # type: ignore[attr-defined]
+        "deposit_cents": (
+            parse_money_cents(a.deposit, field="deposit") if a.deposit else 0  # type: ignore[attr-defined]
+        ),
+        "break_on": a.break_on,  # type: ignore[attr-defined]
+        "notice_days": a.notice_days,  # type: ignore[attr-defined]
+    }
+
 
 STATION_COMMANDS: dict[str, Handler] = {
     "add": lambda a, s: network.add_station(
@@ -143,8 +156,8 @@ STATION_COMMANDS: dict[str, Handler] = {
     "retail-unit-add": lambda a, s: retail.add_unit(
         s, a.actor, a.station, a.code, a.kind, a.name, area_sqm=a.area_sqm
     ).to_dict(),
-    "retail-unit-list": lambda a, s: dicts(
-        retail.list_units(s, station_code=a.station, status=a.status, kind=a.kind)
+    "retail-unit-list": listed(
+        lambda a, s: retail.list_units(s, station_code=a.station, status=a.status, kind=a.kind)
     ),
     "retail-unit-show": lambda a, s: retail.get_unit(s, a.station, a.code).to_dict(),
     "retail-unit-status": lambda a, s: retail.transition_unit(
@@ -163,7 +176,7 @@ STATION_COMMANDS: dict[str, Handler] = {
         ),
         terms_days=a.terms_days,
     ).to_dict(),
-    "retail-tenant-list": lambda a, s: dicts(retail.list_tenants(s, status=a.status)),
+    "retail-tenant-list": listed(lambda a, s: retail.list_tenants(s, status=a.status)),
     "retail-tenant-show": lambda a, s: retail.tenant_billing(s, a.code),
     "retail-tenant-suspend": lambda a, s: retail.set_tenant_status(
         s, a.actor, a.code, "suspended"
@@ -180,13 +193,12 @@ STATION_COMMANDS: dict[str, Handler] = {
         starts_on=a.starts_on,
         ends_on=a.ends_on,
         rent_cents_monthly=parse_money_cents(a.rent, field="rent"),
-        escalation_percent=a.escalation_percent,
-        deposit_cents=parse_money_cents(a.deposit, field="deposit") if a.deposit else 0,
-        break_on=a.break_on,
-        notice_days=a.notice_days,
+        **_lease_terms(a),  # type: ignore[arg-type]
     ).to_dict(),
-    "retail-lease-list": lambda a, s: dicts(
-        leases.list_leases(s, station_code=a.station, tenant_code=a.tenant, status=a.status)
+    "retail-lease-list": listed(
+        lambda a, s: leases.list_leases(
+            s, station_code=a.station, tenant_code=a.tenant, status=a.status
+        )
     ),
     "retail-lease-show": lambda a, s: lease_billing.lease_detail(s, a.reference),
     "retail-lease-renew": lambda a, s: leases.renew_lease(
@@ -196,10 +208,7 @@ STATION_COMMANDS: dict[str, Handler] = {
         ends_on=a.ends_on,
         starts_on=a.starts_on,
         rent_cents_monthly=parse_money_cents(a.rent, field="rent") if a.rent else None,
-        escalation_percent=a.escalation_percent,
-        deposit_cents=parse_money_cents(a.deposit, field="deposit") if a.deposit else 0,
-        break_on=a.break_on,
-        notice_days=a.notice_days,
+        **_lease_terms(a),  # type: ignore[arg-type]
     ).to_dict(),
     "retail-lease-terminate": lambda a, s: leases.terminate_lease(
         s, a.actor, a.reference, on_date=a.on_date, notice_on=a.notice_on, reason=a.reason
@@ -215,7 +224,7 @@ STATION_COMMANDS: dict[str, Handler] = {
         a.actor,
         a.reference,
         a.invoice,
-        amount_cents=parse_money_cents(a.amount, field="amount"),
+        **amount_cents(a),
         on_date=a.on_date,
         reason=a.reason,
     ).to_dict(),
@@ -223,7 +232,7 @@ STATION_COMMANDS: dict[str, Handler] = {
         s,
         a.actor,
         a.reference,
-        amount_cents=parse_money_cents(a.amount, field="amount"),
+        **amount_cents(a),
         on_date=a.on_date,
     ).to_dict(),
     "retail-occupancy": lambda a, s: retail_reports.occupancy_report(

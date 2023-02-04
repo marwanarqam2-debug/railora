@@ -27,7 +27,7 @@ from railora.errors import (
     Transitions,
     require_transition,
 )
-from railora.records import get_one
+from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 CONSIGNMENT_STATUSES = ("booked", "loaded", "in_transit", "delivered", "cancelled")
@@ -97,10 +97,10 @@ consignment_from_row = records.row_factory(Consignment)
 
 
 def get_consignment(store: Store, reference: str) -> Consignment:
-    return get_one(
+    return get_by_reference(
         store,
         CONSIGNMENT_SELECT + "WHERE c.reference = ?",
-        values.normalise_reference(reference),
+        reference,
         consignment_from_row,
         "consignment",
     )

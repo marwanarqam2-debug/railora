@@ -24,11 +24,10 @@ from datetime import date, timedelta
 
 from railora import network, records, ticket_changes, tickets
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.records import get_one
+from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_money,
-    normalise_reference,
     parse_date,
     percent_of,
     require_choice,
@@ -190,10 +189,10 @@ _from_row = records.row_factory(SeasonPass)
 
 
 def get_pass(store: Store, reference: str) -> SeasonPass:
-    return get_one(
+    return get_by_reference(
         store,
         _SEASON_SELECT + "WHERE p.reference = ?",
-        normalise_reference(reference),
+        reference,
         _from_row,
         "season pass",
         "pass_not_found",

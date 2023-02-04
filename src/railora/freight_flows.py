@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from railora import errors, freight_terminals, invoicing_customers, records, values
 from railora.errors import ConflictError, StateError, ValidationError
 from railora.freight_flow_routing import route_and_price, store_legs
-from railora.records import get_one
+from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 HAZARD_CLASSES = ("none", "flammable", "corrosive", "toxic", "explosive")
@@ -82,10 +82,10 @@ _flow_from_row = records.row_factory(FreightFlow)
 
 
 def get_flow(store: Store, reference: str) -> FreightFlow:
-    return get_one(
+    return get_by_reference(
         store,
         "SELECT * FROM freight_flows WHERE reference = ?",
-        values.normalise_reference(reference),
+        reference,
         _flow_from_row,
         "freight flow",
         "flow_not_found",

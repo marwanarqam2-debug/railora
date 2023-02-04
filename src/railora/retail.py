@@ -89,11 +89,11 @@ def add_unit(
     area = values.int_range(area_sqm, "area_sqm", 1, 100000)
     with store.mutation(actor) as who:
         station = network.require_station_code(store, station_code)
-        clash = store.fetchone(
+        existing_unit = store.fetchone(
             "SELECT id FROM retail_units WHERE station_code = ? AND code = ?",
             (station, unit_code),
         )
-        if clash is not None:
+        if existing_unit is not None:
             raise ConflictError(
                 f"retail unit {unit_code} already exists at {station}",
                 code="retail_unit_exists",
@@ -117,13 +117,13 @@ def add_unit(
 def get_unit(store: Store, station_code: str, code: str) -> RetailUnit:
     station = network.require_station_code(store, station_code)
     wanted = values.require_code(code, field="unit code")
-    row = store.fetchone(
+    unit_row = store.fetchone(
         "SELECT * FROM retail_units WHERE station_code = ? AND code = ?",
         (station, wanted),
     )
     return _unit_from_row(
         records.require_found(
-            row, f"retail unit {wanted} at {station} does not exist", "retail_unit_not_found"
+            unit_row, f"retail unit {wanted} at {station} does not exist", "retail_unit_not_found"
         )
     )
 
@@ -149,13 +149,13 @@ def list_units(
 
 def _covering_lease(store: Store, unit_id: int, on_date: str | None) -> str | None:
     """Reference of an active lease blocking a unit status change."""
-    row = store.fetchone(
+    blocking_row = store.fetchone(
         "SELECT reference FROM retail_leases WHERE unit_id = ? AND status = 'active' "
         "AND (? IS NULL OR (starts_on <= ? AND COALESCE(ended_on, ends_on) >= ?)) "
         "ORDER BY starts_on LIMIT 1",
         (unit_id, on_date, on_date, on_date),
     )
-    return str(row["reference"]) if row is not None else None
+    return str(blocking_row["reference"]) if blocking_row is not None else None
 
 
 def transition_unit(

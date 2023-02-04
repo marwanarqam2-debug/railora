@@ -139,16 +139,13 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # rent bills through the existing invoice lifecycle.
             """
             CREATE TABLE retail_units (
-                id INTEGER PRIMARY KEY,
+                id INTEGER PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL,
                 station_code TEXT NOT NULL REFERENCES stations(code),
-                code TEXT NOT NULL,
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'cafe', 'shop', 'kiosk', 'vending', 'office',
-                    'storage', 'advertising')),
-                name TEXT NOT NULL,
+                kind TEXT NOT NULL CHECK (kind IN ('cafe', 'shop', 'kiosk',
+                    'vending', 'office', 'storage', 'advertising')),
                 area_sqm INTEGER NOT NULL CHECK (area_sqm BETWEEN 1 AND 100000),
-                status TEXT NOT NULL DEFAULT 'available'
-                    CHECK (status IN ('available', 'maintenance', 'closed')),
+                status TEXT NOT NULL DEFAULT 'available' CHECK (status IN
+                    ('available', 'maintenance', 'closed')),
                 created_by TEXT NOT NULL, created_at TEXT NOT NULL,
                 UNIQUE (station_code, code)
             )
@@ -167,21 +164,18 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
                 unit_id INTEGER NOT NULL REFERENCES retail_units(id),
                 tenant_code TEXT NOT NULL REFERENCES retail_tenants(code),
-                starts_on TEXT NOT NULL, ends_on TEXT NOT NULL,
-                rent_cents_monthly INTEGER NOT NULL
-                    CHECK (rent_cents_monthly > 0),
+                starts_on TEXT NOT NULL, ends_on TEXT NOT NULL, break_on TEXT,
+                rent_cents_monthly INTEGER NOT NULL CHECK (rent_cents_monthly > 0),
                 escalation_percent INTEGER NOT NULL DEFAULT 0
                     CHECK (escalation_percent BETWEEN 0 AND 50),
-                deposit_cents INTEGER NOT NULL DEFAULT 0
-                    CHECK (deposit_cents >= 0),
-                break_on TEXT,
+                deposit_cents INTEGER NOT NULL DEFAULT 0 CHECK (deposit_cents >= 0),
                 notice_days INTEGER NOT NULL DEFAULT 90
                     CHECK (notice_days BETWEEN 0 AND 730),
-                status TEXT NOT NULL DEFAULT 'active'
-                    CHECK (status IN ('active', 'ended', 'terminated')),
-                ended_on TEXT, end_reason TEXT,
+                status TEXT NOT NULL DEFAULT 'active' CHECK (status IN
+                    ('active', 'ended', 'terminated')),
+                ended_on TEXT, end_reason TEXT, created_by TEXT NOT NULL,
                 renewed_from_id INTEGER REFERENCES retail_leases(id),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                created_at TEXT NOT NULL,
                 CHECK (ends_on > starts_on),
                 CHECK (break_on IS NULL OR
                     (break_on > starts_on AND break_on < ends_on))
@@ -189,27 +183,23 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """,
             """
             CREATE TABLE retail_deposit_events (
-                id INTEGER PRIMARY KEY,
-                lease_id INTEGER NOT NULL
-                    REFERENCES retail_leases(id) ON DELETE CASCADE,
-                kind TEXT NOT NULL
-                    CHECK (kind IN ('received', 'applied', 'returned')),
+                id INTEGER PRIMARY KEY, event_on TEXT NOT NULL,
+                lease_id INTEGER NOT NULL REFERENCES retail_leases(id)
+                    ON DELETE CASCADE,
+                kind TEXT NOT NULL CHECK (kind IN ('received', 'applied', 'returned')),
                 amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-                event_on TEXT NOT NULL,
-                invoice_reference TEXT,
-                actor TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL
+                invoice_reference TEXT, actor TEXT NOT NULL,
+                note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
             )
             """,
             # Rebuild invoice lines so a line may bill one month of
             # lease rent instead of a consignment or a flow.
             """
             CREATE TABLE freight_invoice_lines_new (
-                id INTEGER PRIMARY KEY,
-                invoice_id INTEGER NOT NULL
-                    REFERENCES freight_invoices(id) ON DELETE CASCADE,
+                id INTEGER PRIMARY KEY, rent_period TEXT,
+                invoice_id INTEGER NOT NULL REFERENCES freight_invoices(id)
+                    ON DELETE CASCADE,
                 lease_id INTEGER REFERENCES retail_leases(id),
-                rent_period TEXT,
                 consignment_id INTEGER REFERENCES consignments(id),
                 flow_id INTEGER REFERENCES freight_flows(id),
                 description TEXT NOT NULL,

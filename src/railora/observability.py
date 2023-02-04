@@ -108,6 +108,14 @@ def health(store: Store, *, on_date: str | None = None) -> dict[str, object]:
             (day.isoformat(),),
             "n",
         ),
+        "overdue_rent_invoices": store.scalar_int(
+            "SELECT COUNT(*) AS n FROM freight_invoices i "
+            "WHERE i.status IN ('issued', 'part_paid') AND i.due_on < ? "
+            "AND EXISTS (SELECT 1 FROM freight_invoice_lines l "
+            "            WHERE l.invoice_id = i.id AND l.lease_id IS NOT NULL)",
+            (day.isoformat(),),
+            "n",
+        ),
         "units_in_maintenance": store.scalar_int(
             "SELECT COUNT(*) AS n FROM stock_units WHERE status = 'maintenance'",
             (),
@@ -175,6 +183,14 @@ def metrics_text(store: Store) -> str:
         (
             "railora_possessions_by_status",
             "SELECT status, COUNT(*) AS n FROM possessions GROUP BY status ORDER BY status",
+        ),
+        (
+            "railora_retail_leases_by_status",
+            "SELECT status, COUNT(*) AS n FROM retail_leases GROUP BY status ORDER BY status",
+        ),
+        (
+            "railora_retail_units_by_status",
+            "SELECT status, COUNT(*) AS n FROM retail_units GROUP BY status ORDER BY status",
         ),
         (
             "railora_units_by_status",

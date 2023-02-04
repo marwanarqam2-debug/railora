@@ -81,10 +81,10 @@ _lease_from_row = records.row_factory(RetailLease)
 
 
 def get_lease(store: Store, reference: str) -> RetailLease:
-    return records.get_one(
+    return records.get_by_reference(
         store,
         _LEASE_SELECT + "WHERE l.reference = ?",
-        values.normalise_reference(reference),
+        reference,
         _lease_from_row,
         "retail lease",
         "retail_lease_not_found",
@@ -163,15 +163,15 @@ def _require_lettable(
 def _require_no_overlap(
     store: Store, unit_id: int, starts: date, ends: date, *, excluding_id: int = 0
 ) -> None:
-    clash = store.fetchone(
+    overlapping = store.fetchone(
         "SELECT reference FROM retail_leases WHERE unit_id = ? AND id <> ? "
         "AND starts_on <= ? AND COALESCE(ended_on, ends_on) >= ? "
         "ORDER BY starts_on LIMIT 1",
         (unit_id, excluding_id, ends.isoformat(), starts.isoformat()),
     )
-    if clash is not None:
+    if overlapping is not None:
         raise ConflictError(
-            f"lease {clash['reference']} already covers part of "
+            f"lease {overlapping['reference']} already covers part of "
             f"{starts.isoformat()} to {ends.isoformat()} for this unit; "
             "one lease may cover a unit on any given day",
             code="lease_overlap",

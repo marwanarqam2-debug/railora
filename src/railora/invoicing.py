@@ -27,7 +27,7 @@ from railora.invoicing_customers import add_customer as add_customer
 from railora.invoicing_customers import get_customer
 from railora.invoicing_customers import list_customers as list_customers
 from railora.invoicing_customers import set_customer_status as set_customer_status
-from railora.records import get_one
+from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 INVOICE_STATUSES = ("draft", "issued", "part_paid", "paid", "void")
@@ -77,10 +77,10 @@ _invoice_from_row = records.row_factory(FreightInvoice)
 
 
 def get_invoice(store: Store, reference: str) -> FreightInvoice:
-    return get_one(
+    return get_by_reference(
         store,
         _INVOICE_SELECT + "WHERE i.reference = ?",
-        values.normalise_reference(reference),
+        reference,
         _invoice_from_row,
         "freight invoice",
         "invoice_not_found",

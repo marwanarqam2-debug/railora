@@ -17,7 +17,7 @@ from datetime import date, timedelta
 
 from railora import records, tickets, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.records import get_one
+from railora.records import get_by_reference, get_one
 from railora.store import Store, utc_now_iso
 
 POINTS_EXPIRY_DAYS = 365
@@ -311,10 +311,10 @@ def redeem_points(
 
 
 def get_voucher(store: Store, reference: str) -> Voucher:
-    return get_one(
+    return get_by_reference(
         store,
         _VOUCHER_SELECT + "WHERE v.reference = ?",
-        values.normalise_reference(reference),
+        reference,
         _voucher_from_row,
         "loyalty voucher",
     )

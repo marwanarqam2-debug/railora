@@ -19,6 +19,10 @@ from railora import leases, records, retail, values
 from railora.store import Store
 
 
+def _day(on_date: str) -> date:
+    return values.parse_date(on_date, field="on_date")
+
+
 def _live_leases(store: Store, day: date) -> list[leases.RetailLease]:
     """Active leases covering the day, in station and unit order."""
     covering = [
@@ -33,7 +37,7 @@ def occupancy_report(
     store: Store, on_date: str, *, station_code: str | None = None
 ) -> dict[str, object]:
     """Letting state of every unit on the day, by station and overall."""
-    day = values.parse_date(on_date, field="on_date")
+    day = _day(on_date)
     units = retail.list_units(store, station_code=station_code)
     occupied_ids = {lease.unit_id for lease in _live_leases(store, day)}
     by_station: dict[str, dict[str, int]] = {}
@@ -89,7 +93,7 @@ def occupancy_report(
 
 def rent_roll(store: Store, on_date: str, *, expiring_within_days: int = 90) -> dict[str, object]:
     """Live leases priced at the day's escalated rent, with expiries."""
-    day = values.parse_date(on_date, field="on_date")
+    day = _day(on_date)
     horizon = values.int_range(expiring_within_days, "expiring_within_days", 0, 3650)
     rows: list[dict[str, object]] = []
     monthly_total = 0
@@ -112,10 +116,8 @@ def rent_roll(store: Store, on_date: str, *, expiring_within_days: int = 90) -> 
         if date.fromisoformat(lease.ends_on) <= day + timedelta(days=horizon):
             expiring.append(
                 {
-                    "lease": lease.reference,
+                    **{key: row[key] for key in ("lease", "tenant", "ends_on")},
                     "unit": f"{lease.station_code}/{lease.unit_code}",
-                    "tenant": lease.tenant_code,
-                    "ends_on": lease.ends_on,
                     "notice_days": lease.notice_days,
                 }
             )
@@ -133,31 +135,32 @@ def rent_roll(store: Store, on_date: str, *, expiring_within_days: int = 90) -> 
 
 def arrears_report(store: Store, on_date: str) -> dict[str, object]:
     """Rent invoices past due on the day, oldest debt first."""
-    day = values.parse_date(on_date, field="on_date")
-    rows = store.fetchall(
-        "SELECT i.reference AS invoice, i.customer_code AS tenant, "
-        "i.due_on AS due_on, l.rent_period AS period, "
-        "ls.reference AS lease, u.station_code AS station, u.code AS unit, "
-        "(SELECT COALESCE(SUM(amount_cents), 0) FROM freight_invoice_lines "
-        " WHERE invoice_id = i.id) "
-        "- (SELECT COALESCE(SUM(amount_cents), 0) FROM freight_payments "
-        "   WHERE invoice_id = i.id) "
-        "- (SELECT COALESCE(SUM(amount_cents), 0) FROM freight_credit_notes "
-        "   WHERE invoice_id = i.id) AS balance_cents, "
-        "(SELECT COALESCE(SUM(CASE kind WHEN 'received' THEN amount_cents "
-        "ELSE -amount_cents END), 0) FROM retail_deposit_events "
-        "WHERE lease_id = ls.id) AS deposit_held_cents "
+    day = _day(on_date)
+    rent_rows = store.fetchall(
+        "SELECT i.reference AS invoice, i.customer_code AS tenant, i.due_on, "
+        "l.rent_period AS period, ls.reference AS lease, "
+        "u.station_code AS station, u.code AS unit, "
+        "l.amount_cents - COALESCE(pay.paid, 0) - COALESCE(cred.credited, 0) "
+        "AS balance_cents, COALESCE(dep.held, 0) AS deposit_held_cents "
         "FROM freight_invoices i "
         "JOIN freight_invoice_lines l ON l.invoice_id = i.id AND l.lease_id IS NOT NULL "
         "JOIN retail_leases ls ON ls.id = l.lease_id "
         "JOIN retail_units u ON u.id = ls.unit_id "
+        "LEFT JOIN (SELECT invoice_id, SUM(amount_cents) AS paid FROM freight_payments "
+        "           GROUP BY invoice_id) pay ON pay.invoice_id = i.id "
+        "LEFT JOIN (SELECT invoice_id, SUM(amount_cents) AS credited "
+        "           FROM freight_credit_notes GROUP BY invoice_id) cred "
+        "ON cred.invoice_id = i.id "
+        "LEFT JOIN (SELECT lease_id, SUM(CASE kind WHEN 'received' THEN amount_cents "
+        "           ELSE -amount_cents END) AS held FROM retail_deposit_events "
+        "           GROUP BY lease_id) dep ON dep.lease_id = ls.id "
         "WHERE i.status IN ('issued', 'part_paid') AND i.due_on < ? "
         "ORDER BY i.due_on, i.id",
         (day.isoformat(),),
     )
     entries: list[dict[str, object]] = []
     by_tenant: dict[str, int] = {}
-    for row in rows:
+    for row in rent_rows:
         balance = int(row["balance_cents"])
         if balance <= 0:
             continue

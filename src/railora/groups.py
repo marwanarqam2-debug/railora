@@ -19,7 +19,7 @@ from datetime import date, datetime
 
 from railora import records, ticket_changes, tickets, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.records import get_one
+from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 GROUP_STATUSES = ("enquiry", "confirmed", "paid", "cancelled")
@@ -75,10 +75,10 @@ _group_from_row = records.row_factory(GroupBooking)
 
 
 def get_group(store: Store, reference: str) -> GroupBooking:
-    return get_one(
+    return get_by_reference(
         store,
         _GROUP_SELECT + "WHERE g.reference = ?",
-        values.normalise_reference(reference),
+        reference,
         _group_from_row,
         "group booking",
         "group_not_found",

@@ -28,12 +28,7 @@ def _period_start(period: str) -> date:
 
 
 def invoice_rent(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    *,
-    period: str,
-    issued_on: str | None = None,
+    store: Store, actor: str | None, reference: str, *, period: str, issued_on: str | None = None
 ) -> invoicing.FreightInvoice:
     """Bill one month of rent, issued through the invoice lifecycle.
 
@@ -125,6 +120,15 @@ def _held_or_refuse(lease: leases.RetailLease, amount: int) -> None:
         )
 
 
+def _deposit_request(
+    store: Store, reference: str, amount_cents: int, on_date: str
+) -> tuple[leases.RetailLease, int, date]:
+    lease = leases.get_lease(store, reference)
+    amount = values.int_range(amount_cents, "amount_cents", 1, 10**12)
+    _held_or_refuse(lease, amount)
+    return lease, amount, values.parse_date(on_date, field="on_date")
+
+
 def apply_deposit(
     store: Store,
     actor: str | None,
@@ -141,11 +145,8 @@ def apply_deposit(
     segregation rule stands: whoever created the rent invoice cannot
     be the person who applies the deposit against it.
     """
-    amount = values.int_range(amount_cents, "amount_cents", 1, 10**12)
-    day = values.parse_date(on_date, field="on_date")
     with store.mutation(actor) as who:
-        lease = leases.get_lease(store, reference)
-        _held_or_refuse(lease, amount)
+        lease, amount, day = _deposit_request(store, reference, amount_cents, on_date)
         invoice = invoicing.get_invoice(store, invoice_reference)
         line = store.fetchone(
             "SELECT id FROM freight_invoice_lines WHERE invoice_id = ? AND lease_id = ?",
@@ -177,16 +178,13 @@ def return_deposit(
     on_date: str,
 ) -> leases.RetailLease:
     """Return held deposit once the lease is over and rent is settled."""
-    amount = values.int_range(amount_cents, "amount_cents", 1, 10**12)
-    day = values.parse_date(on_date, field="on_date")
     with store.mutation(actor) as who:
-        lease = leases.get_lease(store, reference)
+        lease, amount, day = _deposit_request(store, reference, amount_cents, on_date)
         if lease.status == "active":
             raise StateError(
                 f"lease {lease.reference} is still active; its deposit stays held",
                 code="lease_still_active",
             )
-        _held_or_refuse(lease, amount)
         open_balance = invoicing.open_balance_cents(store, lease_id=lease.id)
         if open_balance > 0:
             raise ConflictError(
