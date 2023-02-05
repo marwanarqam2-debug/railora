@@ -310,3 +310,33 @@ railora --db network.db crew swap-list --status requested
 railora --db network.db crew fatigue-report --from 2022-12-21 --to 2022-12-27
 railora --db network.db --actor pat crew roster-period-lock RP1
 ```
+
+## Station retail and leases
+
+Lettable units at stations are let to tenants under leases with a
+monthly rent, annual escalation, a deposit held against the lease and
+an optional break date with a notice period. One lease may cover a
+unit on any given day; overlapping terms are refused, as are leases
+at a station that has not opened yet and new leases for a tenant in
+rent arrears. Registering a tenant also registers its billing
+customer, so monthly rent bills through the same invoice lifecycle as
+freight: `station retail-rent-invoice REFERENCE --period YYYY-MM`
+issues the month's escalated rent, paid and credited with the freight
+invoice commands. Deposits are applied against rent invoices as
+credit notes (never by the invoice creator) and returned once the
+lease is over and its rent is settled.
+
+```bash
+railora --db network.db --actor sam station retail-unit-add ALP U1 cafe "Platform Cafe" --area-sqm 80
+railora --db network.db --actor sam station retail-tenant-add ACME "Acme Retail"
+railora --db network.db --actor sam station retail-lease-create ALP U1 ACME --from 2027-01-01 --to 2029-12-31 --rent 1200.00 --escalation-percent 5 --deposit 3600.00 --break-on 2028-12-31 --notice-days 90
+railora --db network.db station retail-lease-list --station ALP
+railora --db network.db station retail-occupancy --on 2027-06-01
+railora --db network.db station retail-rent-roll --on 2027-06-01
+```
+
+Occupancy is area-weighted and derived from the leases covering the
+day; the rent roll prices every live lease at its escalated rent and
+names leases expiring inside the horizon. `retail-arrears` lists rent
+invoices past due, oldest first, beside the deposit held against each
+lease (a partial answer, exit 1, while any arrears stand).
