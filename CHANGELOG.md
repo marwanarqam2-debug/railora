@@ -6,6 +6,45 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.50.0] - 2023-12-24
+
+### Added
+
+- Station retail units (cafe, shop, kiosk, vending, office, storage,
+  advertising) with floor area and available/maintenance/closed
+  letting status; occupancy is derived from leases, never stored.
+- Retail tenants, registered with a billing customer so rent bills
+  through the existing invoice lifecycle; an existing freight customer
+  under the same code is reused with its credit limit and terms.
+- Leases with term, monthly rent, annual escalation, deposit, break
+  date and notice period. One lease may cover a unit on any given
+  day; overlapping terms, unopened stations, suspended tenants and
+  tenants in rent arrears are refused. Renewal carries the escalated
+  rent; early termination needs a reached break date and the notice
+  period served; expiry marks a finished term ended.
+- Monthly rent invoicing through invoicing (schema v39: invoice lines
+  gain a lease link and rent period), one live invoice per lease and
+  period, voiding releases the period, credit limits gate issuing.
+- Deposit accounting as a received/applied/returned ledger: applying
+  deposit moves money as a credit note with segregation of duties,
+  returning it needs the lease over and its rent settled.
+- Occupancy (area-weighted), rent-roll and arrears reports; retail
+  health warning and Prometheus gauges; guide and reference entries.
+
+### Changed
+
+- Large-module splits at real seams, moved code deleted in the same
+  commits: migration ranges 25-28 and 38 onward into
+  `migrations_middle`/`migrations_recent` (shipped SQL unchanged),
+  freight flow routing/pricing into `freight_flow_routing`, seat
+  inventory sales arithmetic and yield reporting into
+  `inventory_sales`/`inventory_reports`. No source module exceeds
+  500 lines.
+- Shared `records.get_by_reference` lookup and
+  `invoicing.open_balance_cents` balance arithmetic replace the
+  per-module copies.
+
+
 ## [0.49.0] - 2023-12-24
 
 ### Added
