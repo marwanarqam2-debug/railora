@@ -31,6 +31,8 @@ from railora.values import (
 FACILITY_KINDS = (
     "lift",
     "ramp",
+    "escalator",
+    "hearing_loop",
     "waiting_room",
     "toilets",
     "cafe",
@@ -85,9 +87,7 @@ _FACILITY_SELECT = "SELECT * FROM station_facilities "
 _from_row = records.row_factory(Facility)
 
 
-def _validated_hours(
-    opens_min: int | None, closes_min: int | None
-) -> tuple[int | None, int | None]:
+def validated_hours(opens_min: int | None, closes_min: int | None) -> tuple[int | None, int | None]:
     if (opens_min is None) != (closes_min is None):
         raise ConflictError(
             "opening hours need both an opening and a closing time",
@@ -128,7 +128,7 @@ def add_facility(
     interval = require_int_range(
         inspection_interval_days, field="inspection_interval_days", minimum=1, maximum=3650
     )
-    opens, closes = _validated_hours(opens_min, closes_min)
+    opens, closes = validated_hours(opens_min, closes_min)
     inspected = (
         parse_date(last_inspected_on, field="last_inspected_on") if last_inspected_on else None
     )
@@ -340,10 +340,16 @@ def station_accessibility(store: Store, station_code: str) -> dict[str, object]:
     open_step_free = [
         item.code for item in facilities if item.kind in STEP_FREE_KINDS and item.status == "open"
     ]
+    by_kind = {
+        kind: [item.code for item in facilities if item.kind == kind and item.status == "open"]
+        for kind in ("escalator", "hearing_loop")
+    }
     return {
         "station": station.code,
         "advertised_step_free": station.step_free,
         "open_step_free_facilities": open_step_free,
+        "open_escalators": by_kind["escalator"],
+        "open_hearing_loops": by_kind["hearing_loop"],
         "access_gap": station.step_free and not open_step_free,
         "facilities_open": sum(1 for item in facilities if item.status == "open"),
         "facilities_total": len(facilities),
