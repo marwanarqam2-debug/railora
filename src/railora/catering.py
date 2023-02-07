@@ -25,7 +25,7 @@ from railora.catering_menu import list_items as list_items
 from railora.catering_menu import reprice_item as reprice_item
 from railora.catering_menu import set_item_active as set_item_active
 from railora.errors import StateError, ValidationError
-from railora.records import get_one
+from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 ORDER_TRANSITIONS: dict[str, tuple[str, ...]] = {
@@ -57,12 +57,8 @@ _ORDER_SELECT = (
 
 
 def get_order(store: Store, reference: str) -> CateringOrder:
-    return get_one(
-        store,
-        _ORDER_SELECT + "WHERE reference = ?",
-        values.normalise_reference(reference),
-        _order_from_row,
-        "catering order",
+    return get_by_reference(
+        store, _ORDER_SELECT + "WHERE reference = ?", reference, _order_from_row, "catering order"
     )
 
 

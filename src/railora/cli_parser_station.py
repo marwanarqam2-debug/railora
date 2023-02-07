@@ -1,4 +1,4 @@
-"""Station command declaration: stations, facilities, lost property, assistance."""
+"""Station command declaration: stations, facilities, retail, lost property."""
 
 from __future__ import annotations
 
@@ -80,6 +80,90 @@ def add_assistance_commands(station: SubParsers) -> None:
     assist_pending.add_argument("--within-days", type=int, default=7)
 
 
+def add_retail_commands(station: SubParsers) -> None:
+    """Declare the station retail-* commands: units, tenants, leases."""
+    unit_add = station.add_parser("retail-unit-add", help="add a lettable retail unit")
+    args(unit_add, "station", "code", "kind", "name")
+    unit_add.add_argument("--area-sqm", type=int, required=True)
+    unit_list = station.add_parser("retail-unit-list", help="list retail units")
+    unit_list.add_argument("--station", default=None)
+    status(unit_list)
+    unit_list.add_argument("--kind", default=None)
+    unit_show = station.add_parser("retail-unit-show", help="show one retail unit")
+    args(unit_show, "station", "code")
+    unit_status = station.add_parser("retail-unit-status", help="withdraw or return a retail unit")
+    args(unit_status, "station", "code")
+    unit_status.add_argument("--status", required=True)
+    unit_status.add_argument("--reason", default="")
+    on(unit_status)
+    tenant_add = station.add_parser("retail-tenant-add", help="register a retail tenant")
+    args(tenant_add, "code", "name")
+    tenant_add.add_argument("--contact", default="")
+    tenant_add.add_argument("--credit-limit", default=None, help="billing limit, e.g. 50000.00")
+    tenant_add.add_argument("--terms-days", type=int, default=14)
+    tenant_list = station.add_parser("retail-tenant-list", help="list retail tenants")
+    status(tenant_list)
+    for name in ("retail-tenant-show", "retail-tenant-suspend", "retail-tenant-reactivate"):
+        sub = station.add_parser(name, help=f"{name} for a retail tenant")
+        args(sub, "code")
+    lease_create = station.add_parser("retail-lease-create", help="let a unit to a tenant")
+    args(lease_create, "station", "unit", "tenant")
+    range_args(lease_create, "starts_on", "ends_on")
+    lease_create.add_argument("--rent", required=True, help="monthly rent, e.g. 1200.00")
+    lease_create.add_argument("--escalation-percent", type=int, default=0)
+    lease_create.add_argument("--deposit", default=None, help="deposit held, e.g. 3600.00")
+    lease_create.add_argument("--break-on", default=None)
+    lease_create.add_argument("--notice-days", type=int, default=90)
+    lease_list = station.add_parser("retail-lease-list", help="list retail leases")
+    lease_list.add_argument("--station", default=None)
+    lease_list.add_argument("--tenant", default=None)
+    status(lease_list)
+    lease_show = station.add_parser("retail-lease-show", help="lease, deposit and rent bills")
+    args(lease_show, "reference")
+    lease_renew = station.add_parser("retail-lease-renew", help="renew a lease")
+    args(lease_renew, "reference")
+    lease_renew.add_argument("--to", dest="ends_on", required=True)
+    lease_renew.add_argument("--from", dest="starts_on", default=None)
+    lease_renew.add_argument("--rent", default=None, help="monthly rent, e.g. 1300.00")
+    lease_renew.add_argument("--escalation-percent", type=int, default=None)
+    lease_renew.add_argument("--deposit", default=None)
+    lease_renew.add_argument("--break-on", default=None)
+    lease_renew.add_argument("--notice-days", type=int, default=None)
+    lease_term = station.add_parser(
+        "retail-lease-terminate", help="terminate a lease at its break date"
+    )
+    args(lease_term, "reference")
+    on(lease_term, required=True)
+    lease_term.add_argument("--notice-on", required=True)
+    lease_term.add_argument("--reason", required=True)
+    lease_expire = station.add_parser("retail-lease-expire", help="mark a lease ended")
+    args(lease_expire, "reference")
+    on(lease_expire, required=True)
+    rent_invoice = station.add_parser("retail-rent-invoice", help="bill one month of rent")
+    args(rent_invoice, "reference")
+    rent_invoice.add_argument("--period", required=True, help="rent month YYYY-MM")
+    on(rent_invoice)
+    deposit_apply = station.add_parser(
+        "retail-deposit-apply", help="apply deposit against a rent invoice"
+    )
+    args(deposit_apply, "reference", "invoice")
+    deposit_apply.add_argument("--amount", required=True)
+    on(deposit_apply, required=True)
+    deposit_apply.add_argument("--reason", default="deposit applied to rent arrears")
+    deposit_return = station.add_parser("retail-deposit-return", help="return held deposit")
+    args(deposit_return, "reference")
+    deposit_return.add_argument("--amount", required=True)
+    on(deposit_return, required=True)
+    occupancy = station.add_parser("retail-occupancy", help="unit occupancy on a day")
+    on(occupancy, required=True)
+    occupancy.add_argument("--station", default=None)
+    rent_roll = station.add_parser("retail-rent-roll", help="live leases and monthly rent")
+    on(rent_roll, required=True)
+    rent_roll.add_argument("--expiring-within-days", type=int, default=90)
+    arrears = station.add_parser("retail-arrears", help="rent invoices past due")
+    on(arrears, required=True)
+
+
 def add_station_commands(commands: SubParsers) -> None:
     """Declare the station group, with its lost-property and assistance leaves."""
     station = group(commands, "station", "stations")
@@ -122,5 +206,6 @@ def add_station_commands(commands: SubParsers) -> None:
     foverdue = station.add_parser("facility-overdue", help="facilities past inspection due date")
     on(foverdue, required=True)
     station.add_parser("facility-report", help="facilities by kind and status, with access gaps")
+    add_retail_commands(station)
     add_lost_property_commands(station)
     add_assistance_commands(station)

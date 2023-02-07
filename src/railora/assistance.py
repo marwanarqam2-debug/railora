@@ -16,7 +16,7 @@ from datetime import date
 
 from railora import network, records, tickets, timetable, values
 from railora.errors import StateError, ValidationError
-from railora.records import get_one
+from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 ASSISTANCE_KINDS = ("ramp", "wheelchair_space", "guidance", "luggage", "boarding")
@@ -132,10 +132,10 @@ def request_assistance(
 
 
 def get_booking(store: Store, reference: str) -> AssistanceBooking:
-    return get_one(
+    return get_by_reference(
         store,
         _BOOKING_SELECT + "WHERE reference = ?",
-        values.normalise_reference(reference),
+        reference,
         _booking_from_row,
         "assistance booking",
     )

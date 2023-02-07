@@ -8,90 +8,30 @@ hold tickets than there are seats. Fare buckets nest: rank 1 is the
 highest fare and may sell up to its booking limit, while each lower
 rank's limit caps sales in that bucket and every bucket below it, so
 cheap seats can never eat the seats protected for late full-fare
-demand. Sales draw from the bucket named at sale time and refunds
+demand. The derived sales counts live in
+:mod:`railora.inventory_sales`. Sales draw from the bucket named at sale time and refunds
 release the seat again, because every count here is derived from live
 tickets rather than a stored counter that could drift.
 """
 
 from __future__ import annotations
 
-import sqlite3
-from typing import cast
-
 from railora import records, stock, ticket_changes, timetable, values
 from railora.errors import ConflictError, StateError, ValidationError
+from railora.inventory_sales import CLASSES as CLASSES
+from railora.inventory_sales import (
+    bucket_rows,
+    inventory_row,
+    nested_sold,
+    require_inventory_row,
+    sales_by_bucket,
+    sold_count,
+    travel_class_of,
+    yield_fields,
+)
 from railora.store import Store, utc_now_iso
 
-CLASSES = ("standard", "first")
 OPEN_CLOSED = ("open", "closed")
-Sales = dict[str, tuple[int, int]]
-
-
-def _class(travel_class: str) -> str:
-    return values.require_choice(travel_class, CLASSES, field="class")
-
-
-def _row(store: Store, service: timetable.Service, travel_class: str) -> sqlite3.Row | None:
-    return store.fetchone(
-        "SELECT * FROM seat_inventory WHERE service_code = ? "
-        "AND service_date = ? AND travel_class = ?",
-        (service.code, service.service_date, travel_class),
-    )
-
-
-def _buckets(store: Store, dated: timetable.Service, bucket_class: str) -> list[sqlite3.Row]:
-    return store.fetchall(
-        "SELECT * FROM fare_buckets WHERE service_code = ? AND service_date = ? "
-        "AND travel_class = ? ORDER BY rank",
-        (dated.code, dated.service_date, bucket_class),
-    )
-
-
-def _sales(store: Store, dated: timetable.Service, sold_class: str) -> Sales:
-    """Live tickets by bucket code: {bucket: (tickets, net revenue cents)}."""
-    found: Sales = {}
-    for sale in store.fetchall(
-        "SELECT t.bucket_code AS bucket, COUNT(*) AS n, "
-        "SUM(t.price_cents + t.class_change_cents) AS revenue "
-        "FROM tickets t JOIN services s ON s.id = t.service_id "
-        "WHERE s.code = ? AND s.service_date = ? AND t.travel_class = ? "
-        "AND t.status IN ('sold', 'used') GROUP BY t.bucket_code",
-        (dated.code, dated.service_date, sold_class),
-    ):
-        found[str(sale["bucket"] or "")] = (int(sale["n"]), int(sale["revenue"]))
-    return found
-
-
-def _sold(sales: Sales) -> int:
-    return sum(count for count, _revenue in sales.values())
-
-
-def _nested_sold(sales: Sales, buckets: list[sqlite3.Row], rank: int) -> int:
-    """Sales in buckets at or below ``rank``: what a nested limit caps."""
-    return sum(
-        sales.get(str(b["bucket_code"]), (0, 0))[0] for b in buckets if int(b["rank"]) >= rank
-    )
-
-
-def _yield_fields(capacity: int | None, sold: int, revenue: int) -> dict[str, object]:
-    """Capacity/sell-through/revenue fields a view and the report share."""
-    return {
-        "capacity": capacity,
-        "sold": sold,
-        "load_factor_percent": sold * 100 // capacity if capacity else None,
-        "revenue_cents": revenue,
-        "revenue": values.format_money(revenue),
-    }
-
-
-def _require_row(store: Store, service: timetable.Service, travel_class: str) -> sqlite3.Row:
-    row = _row(store, service, travel_class)
-    if row is None:
-        raise StateError(
-            f"no {travel_class} inventory for {service.ref}; set capacity first",
-            code="inventory_unset",
-        )
-    return row
 
 
 def set_inventory(
@@ -104,7 +44,7 @@ def set_inventory(
     capacity: int | None = None,
     overbook_allowance: int = 0,
 ) -> dict[str, object]:
-    chosen = _class(travel_class)
+    chosen = travel_class_of(travel_class)
     allowance = values.require_int_range(
         overbook_allowance, field="overbook_allowance", minimum=0, maximum=1000
     )
@@ -125,13 +65,13 @@ def set_inventory(
                 f"overbook allowance {allowance} exceeds a fifth of capacity {seats}",
                 code="overbook_too_large",
             )
-        sold = _sold(_sales(store, target_service, chosen))
+        sold = sold_count(sales_by_bucket(store, target_service, chosen))
         if seats < sold:
             raise ConflictError(
                 f"capacity {seats} is below the {sold} seats already sold",
                 code="capacity_below_sold",
             )
-        for bucket in _buckets(store, target_service, chosen):
+        for bucket in bucket_rows(store, target_service, chosen):
             if int(bucket["booking_limit"]) > seats + allowance:
                 raise ConflictError(
                     f"bucket {bucket['bucket_code']} limit {bucket['booking_limit']} "
@@ -162,12 +102,12 @@ def set_inventory(
 def inventory_view(
     store: Store, service_code: str, service_date: str, *, travel_class: str = "standard"
 ) -> dict[str, object]:
-    view_class = _class(travel_class)
+    view_class = travel_class_of(travel_class)
     viewed = timetable.get_service(store, service_code, service_date)
-    row = _row(store, viewed, view_class)
-    sales = _sales(store, viewed, view_class)
-    sold, revenue = _sold(sales), sum(amount for _n, amount in sales.values())
-    buckets = _buckets(store, viewed, view_class)
+    row = inventory_row(store, viewed, view_class)
+    sales = sales_by_bucket(store, viewed, view_class)
+    sold, revenue = sold_count(sales), sum(amount for _n, amount in sales.values())
+    buckets = bucket_rows(store, viewed, view_class)
     bucket_views = [
         {
             "bucket": str(b["bucket_code"]),
@@ -175,9 +115,9 @@ def inventory_view(
             "booking_limit": int(b["booking_limit"]),
             "status": str(b["status"]),
             "sold": sales.get(str(b["bucket_code"]), (0, 0))[0],
-            "nested_sold": _nested_sold(sales, buckets, int(b["rank"])),
+            "nested_sold": nested_sold(sales, buckets, int(b["rank"])),
             "remaining": max(
-                int(b["booking_limit"]) - _nested_sold(sales, buckets, int(b["rank"])), 0
+                int(b["booking_limit"]) - nested_sold(sales, buckets, int(b["rank"])), 0
             ),
         }
         for b in buckets
@@ -188,7 +128,7 @@ def inventory_view(
         **viewed.identity_fields(),
         "class": view_class,
         "status": str(row["status"]) if row is not None else None,
-        **_yield_fields(capacity, sold, revenue),
+        **yield_fields(capacity, sold, revenue),
         "overbook_allowance": allowance if row is not None else None,
         "available": max(capacity + allowance - sold, 0) if capacity is not None else None,
         "oversold_by": max(sold - capacity, 0) if capacity is not None else 0,
@@ -208,19 +148,19 @@ def set_bucket(
     booking_limit: int,
     travel_class: str = "standard",
 ) -> dict[str, object]:
-    bucket_class = _class(travel_class)
+    bucket_class = travel_class_of(travel_class)
     bucket_name = values.require_code(bucket_code, field="bucket code")
     bucket_rank = values.require_int_range(rank, field="rank", minimum=1, maximum=20)
     limit = values.require_int_range(booking_limit, field="booking_limit", minimum=0, maximum=10000)
     with store.mutation(actor) as who:
         bucket_service = timetable.get_service(store, service_code, service_date)
-        row = _require_row(store, bucket_service, bucket_class)
+        row = require_inventory_row(store, bucket_service, bucket_class)
         ceiling = int(row["capacity"]) + int(row["overbook_allowance"])
         if limit > ceiling:
             raise ConflictError(
                 f"limit {limit} exceeds ceiling {ceiling}", code="bucket_limit_above_capacity"
             )
-        for other in _buckets(store, bucket_service, bucket_class):
+        for other in bucket_rows(store, bucket_service, bucket_class):
             if str(other["bucket_code"]) == bucket_name:
                 continue
             if int(other["rank"]) == bucket_rank:
@@ -268,11 +208,11 @@ def set_status(
     bucket_code: str | None = None,
 ) -> dict[str, object]:
     """Open or close a whole class inventory, or one bucket within it."""
-    status_class = _class(travel_class)
+    status_class = travel_class_of(travel_class)
     wanted = values.require_choice(status, OPEN_CLOSED, field="status")
     with store.mutation(actor) as who:
         status_service = timetable.get_service(store, service_code, service_date)
-        _require_row(store, status_service, status_class)
+        require_inventory_row(store, status_service, status_class)
         if bucket_code is None:
             store.execute(
                 "UPDATE seat_inventory SET status = ?, updated_by = ?, updated_at = ? "
@@ -309,7 +249,7 @@ def check_sale(
     Called inside the sale's transaction. With no inventory row the
     formation seat count remains the only control, exactly as before.
     """
-    existing = _row(store, service, travel_class)
+    existing = inventory_row(store, service, travel_class)
     if existing is None:
         if bucket_code:
             raise StateError(
@@ -320,9 +260,9 @@ def check_sale(
         raise StateError(
             f"{travel_class} inventory for {service.ref} is closed", code="inventory_closed"
         )
-    sales = _sales(store, service, travel_class)
+    sales = sales_by_bucket(store, service, travel_class)
     sale_ceiling = int(existing["capacity"]) + int(existing["overbook_allowance"])
-    buckets = _buckets(store, service, travel_class)
+    buckets = bucket_rows(store, service, travel_class)
     if buckets:
         if not bucket_code:
             raise ValidationError(
@@ -337,14 +277,14 @@ def check_sale(
             raise StateError(
                 f"bucket {named_code} on {service.ref} is closed", code="bucket_closed"
             )
-        if _nested_sold(sales, buckets, int(bucket["rank"])) >= int(bucket["booking_limit"]):
+        if nested_sold(sales, buckets, int(bucket["rank"])) >= int(bucket["booking_limit"]):
             raise ConflictError(
                 f"bucket {named_code} booking limit {bucket['booking_limit']} is reached",
                 code="bucket_full",
             )
     elif bucket_code:
         raise StateError(f"no fare buckets on {service.ref}", code="bucket_unknown")
-    if _sold(sales) >= sale_ceiling:
+    if sold_count(sales) >= sale_ceiling:
         raise ConflictError(
             f"{travel_class} inventory for {service.ref} is full at {sale_ceiling}",
             code="inventory_full",
@@ -374,8 +314,8 @@ def record_denied_boarding(
         service = timetable.get_service(
             store, str(ticket["service_code"]), str(ticket["service_date"])
         )
-        row = _row(store, service, str(ticket["travel_class"]))
-        sold = _sold(_sales(store, service, str(ticket["travel_class"])))
+        row = inventory_row(store, service, str(ticket["travel_class"]))
+        sold = sold_count(sales_by_bucket(store, service, str(ticket["travel_class"])))
         if row is None or sold <= int(row["capacity"]):
             raise ConflictError(
                 f"{service.code} is not oversold; no denied boarding", code="not_oversold"
@@ -413,60 +353,4 @@ def record_denied_boarding(
         "class": str(ticket["travel_class"]),
         "compensation_cents": amount,
         "compensation": values.format_money(amount),
-    }
-
-
-def list_inventory(
-    store: Store,
-    *,
-    service_code: str | None = None,
-    service_date: str | None = None,
-    status: str | None = None,
-) -> list[dict[str, object]]:
-    wanted_service = values.code_or_none(service_code, field="service filter")
-    wanted_day = values.date_or_none(service_date, field="service date")
-    wanted_status = values.choice_or_none(status, OPEN_CLOSED, field="status")
-    inventory_rows = store.fetchall(
-        "SELECT service_code, service_date, travel_class FROM seat_inventory "
-        "WHERE (? IS NULL OR service_code = ?) AND (? IS NULL OR service_date = ?) "
-        "AND (? IS NULL OR status = ?) ORDER BY service_date, service_code, travel_class",
-        (wanted_service, wanted_service, wanted_day, wanted_day, wanted_status, wanted_status),
-    )
-    return [
-        inventory_view(
-            store,
-            str(r["service_code"]),
-            str(r["service_date"]),
-            travel_class=str(r["travel_class"]),
-        )
-        for r in inventory_rows
-    ]
-
-
-def yield_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
-    """Load factor, revenue per available seat and bucket mix per inventory."""
-    start, end = values.parse_date_range(from_date, to_date, max_days=None)
-    entries = [
-        view
-        for view in list_inventory(store)
-        if start.isoformat() <= str(view["date"]) <= end.isoformat()
-    ]
-    capacity = sum(records.as_int(e["capacity"]) for e in entries)
-    sold = sum(records.as_int(e["sold"]) for e in entries)
-    revenue = sum(records.as_int(e["revenue_cents"]) for e in entries)
-    mix: dict[str, int] = {}
-    for entry in entries:
-        entry_buckets = cast("list[dict[str, object]]", entry["buckets"])
-        for bucket in entry_buckets:
-            name = str(bucket["bucket"])
-            mix[name] = mix.get(name, 0) + records.as_int(bucket["sold"])
-    totals = _yield_fields(capacity, sold, revenue)
-    return {
-        **values.range_entry(start, end),
-        "entries": entries,
-        **totals,
-        "revenue_per_available_seat_cents": revenue // capacity if capacity else None,
-        "bucket_mix": mix,
-        "oversold": sum(records.as_int(e["oversold_by"]) for e in entries),
-        "partial": any(str(e["status"]) == "closed" for e in entries),
     }

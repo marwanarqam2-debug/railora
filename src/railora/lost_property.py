@@ -17,7 +17,7 @@ from datetime import date, timedelta
 
 from railora import network, records, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.records import get_one
+from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 ITEM_CATEGORIES = (
@@ -119,12 +119,8 @@ def register_item(
 
 
 def get_item(store: Store, reference: str) -> FoundItem:
-    return get_one(
-        store,
-        _ITEM_SELECT + "WHERE reference = ?",
-        values.normalise_reference(reference),
-        _item_from_row,
-        "lost property item",
+    return get_by_reference(
+        store, _ITEM_SELECT + "WHERE reference = ?", reference, _item_from_row, "lost property item"
     )
 
 

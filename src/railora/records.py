@@ -18,7 +18,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
 from railora.errors import NotFoundError, StorageError, ValidationError
-from railora.values import format_money, parse_date_range, range_fields
+from railora.values import format_money, normalise_reference, parse_date_range, range_fields
 
 if TYPE_CHECKING:
     from railora.store import Store
@@ -62,6 +62,18 @@ def get_one(
     message = f"{what} {key} does not exist"
     error_code = code or f"{what.replace(' ', '_')}_not_found"
     return factory(require_found(store.fetchone(query, (key,)), message, error_code))
+
+
+def get_by_reference(
+    store: Store,
+    query: str,
+    reference: str,
+    factory: Callable[[sqlite3.Row], T],
+    what: str,
+    code: str | None = None,
+) -> T:
+    """Fetch one entity by its human reference, normalised as typed."""
+    return get_one(store, query, normalise_reference(reference), factory, what, code)
 
 
 class Record:
@@ -342,6 +354,7 @@ _REFERENCE_QUERIES = {
     "disruptions": "SELECT id FROM disruptions WHERE reference = ?",
     "disruption_alterations": "SELECT id FROM disruption_alterations WHERE reference = ?",
     "disruption_notices": "SELECT id FROM disruption_notices WHERE reference = ?",
+    "retail_leases": "SELECT id FROM retail_leases WHERE reference = ?",
     "denied_boardings": "SELECT id FROM denied_boardings WHERE reference = ?",
     "duty_swap_requests": "SELECT id FROM duty_swap_requests WHERE reference = ?",
     "freight_flows": "SELECT id FROM freight_flows WHERE reference = ?",

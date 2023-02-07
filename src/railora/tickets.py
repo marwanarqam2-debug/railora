@@ -19,11 +19,10 @@ from datetime import date, datetime, timedelta, timezone
 
 from railora import inventory, network, records, stock, timetable
 from railora.errors import ConflictError, StateError
-from railora.records import get_one
+from railora.records import get_by_reference, get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_money,
-    normalise_reference,
     percent_of,
     require_choice,
     require_code,
@@ -211,12 +210,8 @@ def _ticket_from_row(row: sqlite3.Row) -> Ticket:
 
 
 def get_ticket(store: Store, reference: str) -> Ticket:
-    return get_one(
-        store,
-        _TICKET_SELECT + "WHERE t.reference = ?",
-        normalise_reference(reference),
-        _ticket_from_row,
-        "ticket",
+    return get_by_reference(
+        store, _TICKET_SELECT + "WHERE t.reference = ?", reference, _ticket_from_row, "ticket"
     )
 
 

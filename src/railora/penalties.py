@@ -20,7 +20,7 @@ from datetime import date, timedelta
 
 from railora import network, records, ticket_changes, tickets, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
-from railora.records import get_one
+from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 # reason -> (floor cents, multiple of the leg fare), the greater applies.
@@ -106,10 +106,10 @@ _from_row = records.row_factory(PenaltyNotice)
 
 
 def get_notice(store: Store, reference: str) -> PenaltyNotice:
-    return get_one(
+    return get_by_reference(
         store,
         _PENALTY_SELECT + "WHERE p.reference = ?",
-        values.normalise_reference(reference),
+        reference,
         _from_row,
         "penalty notice",
         "penalty_not_found",

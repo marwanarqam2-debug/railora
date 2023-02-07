@@ -3,15 +3,19 @@
 Each migration is applied atomically, statement by statement, exactly once,
 in version order. Never edit a shipped migration; append the next one.
 Splitting this declaration out of the store keeps the store focused on
-connection, transaction and audit behaviour. Migrations from version
-10 live in :mod:`railora.migrations_late` so neither file grows into
-a god file; the combined tuple is still applied in version order.
+connection, transaction and audit behaviour. Later migrations live in
+sibling modules by version range -- late (10-24), middle (25-28),
+latest (29-37) and recent (38 onward) -- so no file grows into a god
+file; the combined tuple is still applied in version order, and new
+migrations are appended to the recent module.
 """
 
 from __future__ import annotations
 
 from railora.migrations_late import LATE_MIGRATIONS
 from railora.migrations_latest import LATEST_MIGRATIONS
+from railora.migrations_middle import MIDDLE_MIGRATIONS
+from railora.migrations_recent import RECENT_MIGRATIONS
 
 # Each migration is applied atomically, statement by statement, exactly once.
 # Never edit a shipped migration; append the next one.
@@ -352,4 +356,6 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     ),
 )
 
-MIGRATIONS = MIGRATIONS + LATE_MIGRATIONS + LATEST_MIGRATIONS
+MIGRATIONS = (
+    MIGRATIONS + LATE_MIGRATIONS + MIDDLE_MIGRATIONS + LATEST_MIGRATIONS + RECENT_MIGRATIONS
+)

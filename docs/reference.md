@@ -42,6 +42,57 @@ headline counts and operational warning counts as of the date.
   the open lifts/ramps that actually provide it.
 - `station facility-report` — facilities by kind and status, with
   step-free access gaps named.
+- `station retail-unit-add STATION CODE KIND NAME --area-sqm N` — kinds:
+  cafe, shop, kiosk, vending, office, storage, advertising.
+- `station retail-unit-list [--station CODE] [--status STATUS]
+  [--kind KIND]` — status is available, maintenance or closed;
+  occupancy itself is derived from leases, never stored.
+- `station retail-unit-show STATION CODE`
+- `station retail-unit-status STATION CODE --status STATUS
+  [--reason TEXT] [--on DATE]` — a unit under a live lease cannot be
+  withdrawn; with `--on`, only a lease covering that day blocks.
+- `station retail-tenant-add CODE NAME [--contact TEXT]
+  [--credit-limit AMOUNT] [--terms-days N]` — also registers the
+  billing customer rent invoices are raised against, unless that code
+  already bills freight, in which case its limit and terms stand.
+- `station retail-tenant-list [--status STATUS]`
+- `station retail-tenant-show CODE` — tenant plus billing customer.
+- `station retail-tenant-suspend CODE` / `retail-tenant-reactivate
+  CODE` — suspension blocks new leases, not rent billing.
+- `station retail-lease-create STATION UNIT TENANT --from DATE
+  --to DATE --rent AMOUNT [--escalation-percent N] [--deposit AMOUNT]
+  [--break-on DATE] [--notice-days N]` — one lease may cover a unit
+  on any given day; the station must have opened by the start date
+  and a tenant in rent arrears cannot take another unit.
+- `station retail-lease-list [--station CODE] [--tenant CODE]
+  [--status STATUS]`
+- `station retail-lease-show REFERENCE` — lease, deposit ledger and
+  rent invoices with balances.
+- `station retail-lease-renew REFERENCE --to DATE [--from DATE]
+  [--rent AMOUNT] [--escalation-percent N] [--deposit AMOUNT]
+  [--break-on DATE] [--notice-days N]` — successor term from the day
+  after the current term ends; unstated rent carries the escalated
+  rent at the new start.
+- `station retail-lease-terminate REFERENCE --on DATE
+  --notice-on DATE --reason TEXT` — early termination needs a reached
+  break date and the notice period served.
+- `station retail-lease-expire REFERENCE --on DATE` — mark a lease
+  ended once its term has run out.
+- `station retail-rent-invoice REFERENCE --period YYYY-MM [--on DATE]`
+  — bill one month at the escalated rent, issued through the invoice
+  lifecycle against the tenant's credit limit; one live invoice per
+  lease and period, voiding releases the period.
+- `station retail-deposit-apply REFERENCE INVOICE --amount AMOUNT
+  --on DATE [--reason TEXT]` — apply held deposit as a credit note;
+  never by the rent invoice's creator.
+- `station retail-deposit-return REFERENCE --amount AMOUNT --on DATE`
+  — only once the lease is over and its rent is settled.
+- `station retail-occupancy --on DATE [--station CODE]` —
+  area-weighted occupancy with vacant units named.
+- `station retail-rent-roll --on DATE [--expiring-within-days N]` —
+  live leases at the day's escalated rent, annualised, with expiries.
+- `station retail-arrears --on DATE` — rent invoices past due, oldest
+  first, with the deposit held against each lease.
 - `station lost-register CATEGORY --description TEXT --station CODE
   --found-on DATE [--service CODE] [--value AMOUNT]`
 - `station lost-list [--status STATUS] [--category CATEGORY] [--station CODE]`

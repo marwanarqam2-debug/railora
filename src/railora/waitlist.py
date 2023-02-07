@@ -19,7 +19,7 @@ from datetime import date
 
 from railora import records, tickets, timetable, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.records import get_one
+from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 WAITLIST_STATUSES = ("waiting", "promoted", "cancelled", "expired")
@@ -54,10 +54,10 @@ def _from_row(row: object) -> WaitlistEntry:
 
 
 def get_entry(store: Store, reference: str) -> WaitlistEntry:
-    entry = get_one(
+    entry = get_by_reference(
         store,
         _SELECT + "WHERE w.reference = ?",
-        values.normalise_reference(reference),
+        reference,
         _from_row,
         "waitlist entry",
         "waitlist_not_found",
