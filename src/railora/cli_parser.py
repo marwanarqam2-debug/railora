@@ -18,11 +18,9 @@ from railora.cli_parser_helpers import on as _on
 from railora.cli_parser_helpers import range_args as _range_args
 from railora.cli_parser_helpers import status as _status
 from railora.cli_parser_helpers import weekdays as _weekdays
-from railora.cli_parser_operations import (
-    add_operations_commands,
-    add_stock_crew_commands,
-)
+from railora.cli_parser_operations import add_operations_commands
 from railora.cli_parser_station import add_station_commands
+from railora.cli_parser_stock_crew import add_stock_crew_commands
 
 
 def build_parser() -> argparse.ArgumentParser:
