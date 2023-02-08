@@ -90,7 +90,7 @@ _from_row = records.row_factory(Facility)
 def validated_hours(opens_min: int | None, closes_min: int | None) -> tuple[int | None, int | None]:
     if (opens_min is None) != (closes_min is None):
         raise ConflictError(
-            "opening hours need both an opening and a closing time",
+            "hours need both a start and an end time",
             code="facility_hours_incomplete",
         )
     if opens_min is None or closes_min is None:
@@ -99,7 +99,7 @@ def validated_hours(opens_min: int | None, closes_min: int | None) -> tuple[int 
     closes = require_int_range(closes_min, field="closes", minimum=1, maximum=1440)
     if closes <= opens:
         raise ConflictError(
-            "a facility must close after it opens; overnight facilities "
+            "the end time must be after the start time; overnight spans "
             "are recorded as open around the clock instead",
             code="facility_hours_reversed",
         )
@@ -208,7 +208,7 @@ def _open_step_free_count(store: Store, station_code: str, *, excluding_id: int)
     )
 
 
-def _require_step_free_survives(store: Store, facility: Facility) -> None:
+def require_step_free_survives(store: Store, facility: Facility) -> None:
     """A planned closure may not strand a step-free station without access."""
     if facility.kind not in STEP_FREE_KINDS or facility.status != "open":
         return
@@ -244,7 +244,7 @@ def transition_facility(
             _FACILITY_TRANSITIONS,
         )
         if wanted != "open":
-            _require_step_free_survives(store, facility)
+            require_step_free_survives(store, facility)
         store.execute(
             "UPDATE station_facilities SET status = ?, closure_reason = ? WHERE id = ?",
             (wanted, why or None, facility.id),
