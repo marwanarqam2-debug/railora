@@ -6,7 +6,10 @@ assistance follows the journey they actually travel. Stations must be
 stops on that ticket's leg. Requests move requested -> confirmed ->
 completed, or are cancelled / marked no-show; confirmation assigns a
 named member of staff, and the daily station list is what the team on
-the platform works from.
+the platform works from. A confirmed booking the railway fails to meet
+is marked missed (never confused with a passenger no-show): that
+freezes compensation at the full net ticket price, due until a second
+person pays or waives it.
 """
 
 from __future__ import annotations
@@ -22,10 +25,11 @@ from railora.store import Store, utc_now_iso
 ASSISTANCE_KINDS = ("ramp", "wheelchair_space", "guidance", "luggage", "boarding")
 ASSISTANCE_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "requested": ("confirmed", "cancelled"),
-    "confirmed": ("completed", "cancelled", "no_show"),
+    "confirmed": ("completed", "cancelled", "no_show", "missed"),
     "completed": (),
     "cancelled": (),
     "no_show": (),
+    "missed": (),
 }
 
 
@@ -45,13 +49,23 @@ class AssistanceBooking(records.Record):
     requested_on: str
     assigned_staff: str | None = None
     completed_by: str | None = None
+    missed_reason: str | None = None
+    missed_by: str | None = None
+    compensation_cents: int = 0
+    compensation_status: str = "none"
+    compensation_note: str = ""
+
+    def presentation_extra(self) -> dict[str, object]:
+        return records.money_presentation(compensation=self.compensation_cents)
 
 
 _booking_from_row = records.row_factory(AssistanceBooking)
 _BOOKING_SELECT = (
     "SELECT id, reference, ticket_reference, service_code, service_date, kind, "
     "from_station, to_station, passenger_name, notes, status, requested_on, "
-    "assigned_staff, completed_by FROM assistance_bookings "
+    "assigned_staff, completed_by, missed_reason, missed_by, "
+    "compensation_cents, compensation_status, compensation_note "
+    "FROM assistance_bookings "
 )
 
 
@@ -148,9 +162,12 @@ def transition_booking(
     *,
     status: str,
     staff: str | None = None,
+    reason: str = "",
 ) -> AssistanceBooking:
     wanted = values.require_choice(
-        status, ("confirmed", "completed", "cancelled", "no_show"), field="status"
+        status,
+        ("confirmed", "completed", "cancelled", "no_show", "missed"),
+        field="status",
     )
     with store.mutation(actor) as who:
         booking = get_booking(store, reference)
@@ -165,6 +182,15 @@ def transition_booking(
                 "UPDATE assistance_bookings SET status = 'confirmed', "
                 "assigned_staff = ? WHERE id = ?",
                 (assigned, booking.id),
+            )
+        elif wanted == "missed":
+            why = values.require_text(reason, field="missed reason", max_length=500)
+            owed = tickets.get_ticket(store, booking.ticket_reference).net_paid_cents
+            store.execute(
+                "UPDATE assistance_bookings SET status = 'missed', "
+                "missed_reason = ?, missed_by = ?, compensation_cents = ?, "
+                "compensation_status = 'due' WHERE id = ?",
+                (why, who, owed, booking.id),
             )
         elif wanted == "completed":
             store.execute(
@@ -183,6 +209,52 @@ def transition_booking(
             "assistance_booking",
             booking.reference,
             f"{booking.status} -> {wanted}",
+        )
+    return get_booking(store, reference)
+
+
+def settle_compensation(
+    store: Store,
+    actor: str | None,
+    reference: str,
+    *,
+    outcome: str,
+    note: str = "",
+) -> AssistanceBooking:
+    """Pay or waive missed-assistance compensation, second person only.
+
+    The person who recorded the miss cannot settle its money, and a
+    waiver must say why -- quietly writing off what a stranded
+    passenger is owed is exactly what the audit trail exists to stop.
+    """
+    settled = values.require_choice(outcome, ("paid", "waived"), field="outcome")
+    note_text = values.require_text(note, field="note", max_length=500) if note else ""
+    if settled == "waived" and not note_text:
+        raise ValidationError("waiving compensation needs a note saying why")
+    with store.mutation(actor) as who:
+        booking = get_booking(store, reference)
+        if booking.compensation_status != "due":
+            raise StateError(
+                f"assistance {booking.reference} has no compensation due "
+                f"(status {booking.compensation_status})",
+                code="assistance_compensation_not_due",
+            )
+        if who == booking.missed_by:
+            raise StateError(
+                "the person who recorded the miss cannot settle its compensation",
+                code="assistance_compensation_same_person",
+            )
+        store.execute(
+            "UPDATE assistance_bookings SET compensation_status = ?, "
+            "compensation_note = ? WHERE id = ?",
+            (settled, note_text, booking.id),
+        )
+        store.audit(
+            who,
+            f"assistance.compensation_{settled}",
+            "assistance_booking",
+            booking.reference,
+            f"{booking.compensation_cents} cents",
         )
     return get_booking(store, reference)
 
@@ -256,10 +328,23 @@ def assistance_report(store: Store, from_date: str, to_date: str) -> dict[str, o
     live_total = sum(
         records.as_int(group["count"]) for group in kind_groups if group["status"] != "cancelled"
     )
+    money = store.fetchone(
+        "SELECT COALESCE(SUM(CASE WHEN compensation_status = 'due' "
+        "THEN compensation_cents ELSE 0 END), 0) AS due_cents, "
+        "COALESCE(SUM(CASE WHEN compensation_status = 'paid' "
+        "THEN compensation_cents ELSE 0 END), 0) AS paid_cents "
+        "FROM assistance_bookings WHERE service_date >= ? AND service_date <= ?",
+        (range_start.isoformat(), range_end.isoformat()),
+    )
     return {
         **values.range_entry(range_start, range_end),
         "groups": kind_groups,
         "completed": completed,
+        "missed": sum(
+            records.as_int(group["count"]) for group in kind_groups if group["status"] == "missed"
+        ),
+        "compensation_due_cents": int(money["due_cents"]) if money else 0,
+        "compensation_paid_cents": int(money["paid_cents"]) if money else 0,
         "completion_rate_percent": (round(100 * completed / live_total, 1) if live_total else 0.0),
         "partial": any(str(group["status"]) == "requested" for group in kind_groups),
     }
