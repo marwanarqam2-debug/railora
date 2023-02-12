@@ -213,66 +213,9 @@ def step_free_journey(
     }
 
 
-def _lead_bucket(lead_days: int) -> str:
-    if lead_days <= 0:
-        return "same_day"
-    if lead_days == 1:
-        return "one_day"
-    if lead_days < 7:
-        return "two_to_six_days"
-    return "week_plus"
-
-
-def assistance_sla(store: Store, from_date: str, to_date: str) -> dict[str, object]:
-    """Lead time, fulfilment and missed-assistance money over a range."""
-    start, end = values.parse_date_range(from_date, to_date)
-    bookings = [
-        booking
-        for booking in assistance.list_bookings(store)
-        if start.isoformat() <= booking.service_date <= end.isoformat()
-    ]
-    statuses = Counter(booking.status for booking in bookings)
-    leads = [
-        (date.fromisoformat(booking.service_date) - date.fromisoformat(booking.requested_on)).days
-        for booking in bookings
-        if booking.status != "cancelled"
-    ]
-    buckets = Counter(_lead_bucket(lead) for lead in leads)
-    settled = statuses["completed"] + statuses["missed"] + statuses["no_show"]
-    by_station: dict[str, Counter[str]] = {}
-    for booking in bookings:
-        by_station.setdefault(booking.from_station, Counter())[booking.status] += 1
-    money = {
-        status: sum(
-            booking.compensation_cents
-            for booking in bookings
-            if booking.compensation_status == status
-        )
-        for status in ("due", "paid", "waived")
-    }
-    return {
-        **values.range_entry(start, end),
-        "bookings": len(bookings),
-        "by_status": dict(sorted(statuses.items())),
-        "lead_time_buckets": {
-            bucket: buckets[bucket]
-            for bucket in ("same_day", "one_day", "two_to_six_days", "week_plus")
-        },
-        "booked_in_advance_percent": (
-            round(100 * sum(1 for lead in leads if lead >= 1) / len(leads), 1) if leads else 0.0
-        ),
-        "fulfilment_percent": (round(100 * statuses["completed"] / settled, 1) if settled else 0.0),
-        "missed": statuses["missed"],
-        "unconfirmed": statuses["requested"],
-        "compensation_due_cents": money["due"],
-        "compensation_paid_cents": money["paid"],
-        "compensation_waived_cents": money["waived"],
-        "by_station": [
-            {"station": station, **dict(sorted(counts.items()))}
-            for station, counts in sorted(by_station.items())
-        ],
-        "partial": bool(statuses["missed"] or money["due"]),
-    }
+# The SLA view is the assistance report itself: one computation in
+# assistance.py, so report and SLA figures cannot drift apart.
+assistance_sla = assistance.assistance_report
 
 
 def _compliance_entry(store: Store, station_code: str, day: date) -> dict[str, object]:

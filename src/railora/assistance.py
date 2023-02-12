@@ -14,6 +14,7 @@ person pays or waives it.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 
@@ -306,47 +307,80 @@ def station_day_list(store: Store, station: str, service_date: str) -> dict[str,
     }
 
 
+def _lead_bucket(lead_days: int) -> str:
+    if lead_days <= 0:
+        return "same_day"
+    if lead_days == 1:
+        return "one_day"
+    return "two_to_six_days" if lead_days < 7 else "week_plus"
+
+
 def assistance_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+    """Kind/status groups plus the SLA view: lead time and fulfilment.
+
+    One computation serves the plain report and the SLA report, so the
+    two can never disagree. Fulfilment is completed over settled
+    bookings (completed, missed, passenger no-show); lead time is
+    service date minus requested date, cancelled bookings excluded;
+    missed-assistance compensation is stated due, paid and waived.
+    """
     range_start, range_end = values.parse_date_range(from_date, to_date)
-    kind_rows = store.fetchall(
-        "SELECT kind, status, COUNT(*) AS n FROM assistance_bookings "
-        "WHERE service_date >= ? AND service_date <= ? "
-        "GROUP BY kind, status ORDER BY kind, status",
-        (range_start.isoformat(), range_end.isoformat()),
-    )
-    kind_groups: list[dict[str, object]] = [
-        {
-            "kind": str(row["kind"]),
-            "status": str(row["status"]),
-            "count": int(row["n"]),
-        }
-        for row in kind_rows
+    bookings = [
+        booking
+        for booking in list_bookings(store)
+        if range_start.isoformat() <= booking.service_date <= range_end.isoformat()
     ]
-    completed = sum(
-        records.as_int(group["count"]) for group in kind_groups if group["status"] == "completed"
-    )
-    live_total = sum(
-        records.as_int(group["count"]) for group in kind_groups if group["status"] != "cancelled"
-    )
-    money = store.fetchone(
-        "SELECT COALESCE(SUM(CASE WHEN compensation_status = 'due' "
-        "THEN compensation_cents ELSE 0 END), 0) AS due_cents, "
-        "COALESCE(SUM(CASE WHEN compensation_status = 'paid' "
-        "THEN compensation_cents ELSE 0 END), 0) AS paid_cents "
-        "FROM assistance_bookings WHERE service_date >= ? AND service_date <= ?",
-        (range_start.isoformat(), range_end.isoformat()),
-    )
+    groups = Counter((booking.kind, booking.status) for booking in bookings)
+    statuses = Counter(booking.status for booking in bookings)
+    leads = [
+        (date.fromisoformat(booking.service_date) - date.fromisoformat(booking.requested_on)).days
+        for booking in bookings
+        if booking.status != "cancelled"
+    ]
+    buckets = Counter(_lead_bucket(lead) for lead in leads)
+    settled = statuses["completed"] + statuses["missed"] + statuses["no_show"]
+    by_station: dict[str, Counter[str]] = {}
+    for booking in bookings:
+        by_station.setdefault(booking.from_station, Counter())[booking.status] += 1
+    money = {
+        status: sum(
+            booking.compensation_cents
+            for booking in bookings
+            if booking.compensation_status == status
+        )
+        for status in ("due", "paid", "waived")
+    }
+    live_total = sum(count for status, count in statuses.items() if status != "cancelled")
     return {
         **values.range_entry(range_start, range_end),
-        "groups": kind_groups,
-        "completed": completed,
-        "missed": sum(
-            records.as_int(group["count"]) for group in kind_groups if group["status"] == "missed"
+        "groups": [
+            {"kind": kind, "status": status, "count": count}
+            for (kind, status), count in sorted(groups.items())
+        ],
+        "bookings": len(bookings),
+        "by_status": dict(sorted(statuses.items())),
+        "completed": statuses["completed"],
+        "missed": statuses["missed"],
+        "unconfirmed": statuses["requested"],
+        "completion_rate_percent": (
+            round(100 * statuses["completed"] / live_total, 1) if live_total else 0.0
         ),
-        "compensation_due_cents": int(money["due_cents"]) if money else 0,
-        "compensation_paid_cents": int(money["paid_cents"]) if money else 0,
-        "completion_rate_percent": (round(100 * completed / live_total, 1) if live_total else 0.0),
-        "partial": any(str(group["status"]) == "requested" for group in kind_groups),
+        "fulfilment_percent": (round(100 * statuses["completed"] / settled, 1) if settled else 0.0),
+        "lead_time_buckets": {
+            bucket: buckets[bucket]
+            for bucket in ("same_day", "one_day", "two_to_six_days", "week_plus")
+        },
+        "booked_in_advance_percent": (
+            round(100 * sum(1 for lead in leads if lead >= 1) / len(leads), 1) if leads else 0.0
+        ),
+        "compensation_due_cents": money["due"],
+        "compensation_paid_cents": money["paid"],
+        "compensation_waived_cents": money["waived"],
+        "by_station": [
+            {"station": station, **dict(sorted(counts.items()))}
+            for station, counts in sorted(by_station.items())
+        ],
+        "partial": bool(statuses["requested"] or statuses["missed"] or money["due"]),
     }
 
 
