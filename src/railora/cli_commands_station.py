@@ -1,8 +1,10 @@
-"""Station command dispatch: facilities, retail leases, lost property."""
+"""Station command dispatch: facilities, accessibility, retail, lost property."""
 
 from __future__ import annotations
 
 from railora import (
+    accessibility,
+    accessibility_reports,
     assistance,
     facilities,
     lease_billing,
@@ -26,6 +28,16 @@ def _lease_terms(a: object) -> dict[str, object]:
         "break_on": a.break_on,  # type: ignore[attr-defined]
         "notice_days": a.notice_days,  # type: ignore[attr-defined]
     }
+
+
+def _assist_transition(status: str) -> Handler:
+    return lambda a, s: assistance.transition_booking(
+        s, a.actor, a.reference, status=status
+    ).to_dict()
+
+
+def _tenant_status(status: str) -> Handler:
+    return lambda a, s: retail.set_tenant_status(s, a.actor, a.code, status).to_dict()
 
 
 STATION_COMMANDS: dict[str, Handler] = {
@@ -136,15 +148,16 @@ STATION_COMMANDS: dict[str, Handler] = {
     "assist-confirm": lambda a, s: assistance.transition_booking(
         s, a.actor, a.reference, status="confirmed", staff=a.staff
     ).to_dict(),
-    "assist-complete": lambda a, s: assistance.transition_booking(
-        s, a.actor, a.reference, status="completed"
+    "assist-complete": _assist_transition("completed"),
+    "assist-cancel": _assist_transition("cancelled"),
+    "assist-no-show": _assist_transition("no_show"),
+    "assist-missed": lambda a, s: assistance.transition_booking(
+        s, a.actor, a.reference, status="missed", reason=a.reason
     ).to_dict(),
-    "assist-cancel": lambda a, s: assistance.transition_booking(
-        s, a.actor, a.reference, status="cancelled"
+    "assist-compensation": lambda a, s: assistance.settle_compensation(
+        s, a.actor, a.reference, outcome=a.outcome, note=a.note
     ).to_dict(),
-    "assist-no-show": lambda a, s: assistance.transition_booking(
-        s, a.actor, a.reference, status="no_show"
-    ).to_dict(),
+    "assist-sla": lambda a, s: accessibility_reports.assistance_sla(s, a.from_date, a.to_date),
     "assist-list": lambda a, s: dicts(
         assistance.list_bookings(s, service_date=a.date, station=a.station, status=a.status)
     ),
@@ -152,6 +165,69 @@ STATION_COMMANDS: dict[str, Handler] = {
     "assist-report": lambda a, s: assistance.assistance_report(s, a.from_date, a.to_date),
     "assist-pending": lambda a, s: assistance.upcoming_unconfirmed(
         s, on_date=a.on_date, within_days=a.within_days
+    ),
+    "access-profile-set": lambda a, s: accessibility.set_profile(
+        s,
+        a.actor,
+        a.station,
+        step_free_route=a.route,
+        tactile_paving=a.tactile_paving,
+        hearing_loops=a.hearing_loops,
+        accessible_toilets=a.accessible_toilets,
+        staffed_from_min=parse_clock(a.staffed_from, field="staffed-from")
+        if a.staffed_from
+        else None,
+        staffed_to_min=parse_clock(a.staffed_to, field="staffed-to") if a.staffed_to else None,
+        assistance_point=a.assistance_point,
+        notes=a.notes,
+    ).to_dict(),
+    "access-profile": lambda a, s: accessibility_reports.station_profile(
+        s, a.station, on_date=a.on_date
+    ),
+    "access-audit-record": lambda a, s: accessibility.record_audit(
+        s,
+        a.actor,
+        a.station,
+        audited_on=a.on_date,
+        auditor=a.auditor,
+        outcome=a.outcome,
+        score=a.score,
+        findings=a.findings,
+        validity_days=a.validity_days,
+    ).to_dict(),
+    "access-audit-list": listed(
+        lambda a, s: accessibility.list_audits(s, station_code=a.station, status=a.status)
+    ),
+    "access-audits-due": lambda a, s: accessibility.audits_due(
+        s, a.on_date, within_days=a.within_days
+    ),
+    "access-outage-open": lambda a, s: accessibility.open_outage(
+        s,
+        a.actor,
+        a.station,
+        a.code,
+        cause=a.cause,
+        started_on=a.on_date,
+        expected_restore_on=a.expected_restore,
+        note=a.note,
+    ),
+    "access-outage-restore": lambda a, s: accessibility.restore_outage(
+        s, a.actor, a.reference, restored_on=a.on_date
+    ),
+    "access-outage-show": lambda a, s: accessibility.outage_detail(s, a.reference),
+    "access-outage-list": listed(
+        lambda a, s: accessibility.list_outages(s, station_code=a.station, status=a.status)
+    ),
+    "access-journey": lambda a, s: accessibility_reports.step_free_journey(
+        s,
+        a.origin,
+        a.destination,
+        a.date,
+        earliest_min=parse_clock(a.earliest, field="earliest") if a.earliest else 0,
+        min_connection_min=a.min_connection,
+    ),
+    "access-compliance": lambda a, s: accessibility_reports.compliance_report(
+        s, a.on_date, station_code=a.station, service_code=a.service, service_date=a.date
     ),
     "retail-unit-add": lambda a, s: retail.add_unit(
         s, a.actor, a.station, a.code, a.kind, a.name, area_sqm=a.area_sqm
@@ -178,12 +254,8 @@ STATION_COMMANDS: dict[str, Handler] = {
     ).to_dict(),
     "retail-tenant-list": listed(lambda a, s: retail.list_tenants(s, status=a.status)),
     "retail-tenant-show": lambda a, s: retail.tenant_billing(s, a.code),
-    "retail-tenant-suspend": lambda a, s: retail.set_tenant_status(
-        s, a.actor, a.code, "suspended"
-    ).to_dict(),
-    "retail-tenant-reactivate": lambda a, s: retail.set_tenant_status(
-        s, a.actor, a.code, "active"
-    ).to_dict(),
+    "retail-tenant-suspend": _tenant_status("suspended"),
+    "retail-tenant-reactivate": _tenant_status("active"),
     "retail-lease-create": lambda a, s: leases.create_lease(
         s,
         a.actor,

@@ -1,4 +1,4 @@
-"""Station command declaration: stations, facilities, retail, lost property."""
+"""Station command declaration: facilities, accessibility, retail, lost property."""
 
 from __future__ import annotations
 
@@ -78,6 +78,70 @@ def add_assistance_commands(station: SubParsers) -> None:
     assist_pending = station.add_parser("assist-pending", help="unconfirmed upcoming assistance")
     on(assist_pending, required=True)
     assist_pending.add_argument("--within-days", type=int, default=7)
+    assist_missed = station.add_parser("assist-missed", help="record missed assistance")
+    args(assist_missed, "reference")
+    assist_missed.add_argument("--reason", required=True)
+    assist_comp = station.add_parser(
+        "assist-compensation", help="pay or waive missed-assistance compensation"
+    )
+    args(assist_comp, "reference")
+    assist_comp.add_argument("--outcome", required=True, help="paid or waived")
+    assist_comp.add_argument("--note", default="")
+    assist_sla = station.add_parser("assist-sla", help="assistance lead time and fulfilment")
+    range_args(assist_sla)
+
+
+def add_accessibility_commands(station: SubParsers) -> None:
+    """Declare the station access-* commands: profiles, audits, outages."""
+    profile_set = station.add_parser("access-profile-set", help="set accessibility profile")
+    args(profile_set, "station")
+    profile_set.add_argument("--route", required=True, help="full, partial or none")
+    for flag in ("--tactile-paving", "--hearing-loops", "--accessible-toilets"):
+        profile_set.add_argument(flag, action="store_true")
+    profile_set.add_argument("--staffed-from", default=None, help="HH:MM")
+    profile_set.add_argument("--staffed-to", default=None, help="HH:MM")
+    profile_set.add_argument("--assistance-point", default="")
+    profile_set.add_argument("--notes", default="")
+    profile = station.add_parser("access-profile", help="station accessibility profile")
+    args(profile, "station")
+    on(profile)
+    audit = station.add_parser("access-audit-record", help="record an accessibility audit")
+    args(audit, "station")
+    on(audit, required=True)
+    audit.add_argument("--auditor", required=True)
+    audit.add_argument("--outcome", required=True, help="pass, conditional or fail")
+    audit.add_argument("--score", type=int, required=True)
+    audit.add_argument("--findings", default="")
+    audit.add_argument("--validity-days", type=int, default=365)
+    audit_list = station.add_parser("access-audit-list", help="list accessibility audits")
+    audit_list.add_argument("--station", default=None)
+    status(audit_list)
+    audits_due = station.add_parser("access-audits-due", help="audits expired or expiring")
+    on(audits_due, required=True)
+    audits_due.add_argument("--within-days", type=int, default=90)
+    outage_open = station.add_parser("access-outage-open", help="open an accessibility outage")
+    args(outage_open, "station", "code")
+    outage_open.add_argument("--cause", required=True)
+    on(outage_open, required=True)
+    outage_open.add_argument("--expected-restore", default=None)
+    outage_open.add_argument("--note", default="")
+    outage_restore = station.add_parser("access-outage-restore", help="restore an outage")
+    args(outage_restore, "reference")
+    on(outage_restore, required=True)
+    outage_show = station.add_parser("access-outage-show", help="outage and affected bookings")
+    args(outage_show, "reference")
+    outage_list = station.add_parser("access-outage-list", help="list accessibility outages")
+    outage_list.add_argument("--station", default=None)
+    status(outage_list)
+    journey = station.add_parser("access-journey", help="step-free journey feasibility")
+    args(journey, "origin", "destination", "date")
+    journey.add_argument("--earliest", default=None, help="HH:MM")
+    journey.add_argument("--min-connection", type=int, default=10)
+    compliance = station.add_parser("access-compliance", help="accessibility compliance")
+    on(compliance, required=True)
+    compliance.add_argument("--station", default=None)
+    compliance.add_argument("--service", default=None)
+    compliance.add_argument("--date", default=None)
 
 
 def add_retail_commands(station: SubParsers) -> None:
@@ -209,3 +273,4 @@ def add_station_commands(commands: SubParsers) -> None:
     add_retail_commands(station)
     add_lost_property_commands(station)
     add_assistance_commands(station)
+    add_accessibility_commands(station)
