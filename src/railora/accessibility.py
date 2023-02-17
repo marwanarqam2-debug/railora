@@ -132,10 +132,8 @@ def set_profile(
     """Record or replace a station's accessibility profile."""
     route = values.require_choice(step_free_route, STEP_FREE_ROUTES, field="step_free_route")
     staffed_from, staffed_to = facilities.validated_hours(staffed_from_min, staffed_to_min)
-    point = (
-        values.require_text(assistance_point, field="assistance_point") if assistance_point else ""
-    )
-    note_text = values.require_text(notes, field="notes", max_length=500) if notes else ""
+    point = values.optional_text(assistance_point, field="assistance_point")
+    note_text = values.optional_text(notes, field="notes", max_length=500)
     with store.mutation(actor) as who:
         station = network.require_station_code(store, station_code)
         store.execute(
@@ -183,6 +181,7 @@ def _list_filtered(
     store: Store,
     select: str,
     station_column: str,
+    status_column: str,
     order: str,
     station_code: str | None,
     status: str | None,
@@ -195,7 +194,9 @@ def _list_filtered(
         select
         + "WHERE (? IS NULL OR "
         + station_column
-        + " = ?) AND (? IS NULL OR status = ?) ORDER BY "
+        + " = ?) AND (? IS NULL OR "
+        + status_column
+        + " = ?) ORDER BY "
         + order
     )
     return store.query(sql, (station, station, wanted, wanted), factory)
@@ -240,9 +241,7 @@ def record_audit(
     validity = values.require_int_range(
         validity_days, field="validity_days", minimum=30, maximum=1825
     )
-    finding_text = (
-        values.require_text(findings, field="findings", max_length=1000) if findings else ""
-    )
+    finding_text = values.optional_text(findings, field="findings", max_length=1000)
     expires = day + timedelta(days=validity)
     with store.mutation(actor) as who:
         station = network.require_station_code(store, station_code)
@@ -294,6 +293,7 @@ def list_audits(
         store,
         "SELECT * FROM accessibility_audits ",
         "station_code",
+        "status",
         "station_code, audited_on, id",
         station_code,
         status,
@@ -371,7 +371,7 @@ def open_outage(
         raise ConflictError(
             "expected restore is before the outage start", code="outage_restore_before_start"
         )
-    note_text = values.require_text(note, field="note", max_length=500) if note else ""
+    note_text = values.optional_text(note, field="note", max_length=500)
     with store.mutation(actor) as who:
         facility = facilities.get_facility(store, station_code, facility_code)
         if facility.kind not in ACCESS_KINDS:
@@ -387,6 +387,26 @@ def open_outage(
             )
         if reason == "planned":
             facilities.require_step_free_survives(store, facility)
+            profile = profile_for(store, facility.station_code)
+            others_open = [
+                item
+                for item in facilities.list_facilities(
+                    store, station_code=facility.station_code, status="open"
+                )
+                if item.kind in facilities.STEP_FREE_KINDS and item.id != facility.id
+            ]
+            if (
+                profile is not None
+                and profile.step_free_route == "full"
+                and facility.kind in facilities.STEP_FREE_KINDS
+                and not others_open
+            ):
+                raise ConflictError(
+                    f"{facility.code} is the last open lift/ramp on the full "
+                    f"step-free route at {facility.station_code}; a planned "
+                    "outage would remove step-free access",
+                    code="step_free_access_removed",
+                )
         reference = records.new_reference(store, "accessibility_outages", "AO")
         store.insert_id(
             "INSERT INTO accessibility_outages(reference, facility_id, station_code, "
@@ -470,6 +490,7 @@ def list_outages(
         store,
         _OUTAGE_SELECT,
         "o.station_code",
+        "o.status",
         "o.started_on, o.reference",
         station_code,
         status,
