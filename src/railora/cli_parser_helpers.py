@@ -32,6 +32,10 @@ def status(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--status", default=None)
 
 
+def station_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--station", default=None)
+
+
 def id_arg(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("id", type=int)
 

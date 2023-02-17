@@ -92,7 +92,7 @@ def request_assistance(
 ) -> AssistanceBooking:
     chosen_kind = values.require_choice(kind, ASSISTANCE_KINDS, field="kind")
     named_passenger = values.require_passenger_name(passenger_name)
-    note_text = values.require_text(notes, field="notes", max_length=500) if notes else ""
+    note_text = values.optional_text(notes, field="notes", max_length=500)
     requested = values.parse_date(requested_on, field="requested date")
     with store.mutation(actor) as who:
         held = tickets.get_ticket(store, ticket_reference)
@@ -229,7 +229,7 @@ def settle_compensation(
     passenger is owed is exactly what the audit trail exists to stop.
     """
     settled = values.require_choice(outcome, ("paid", "waived"), field="outcome")
-    note_text = values.require_text(note, field="note", max_length=500) if note else ""
+    note_text = values.optional_text(note, field="note", max_length=500)
     if settled == "waived" and not note_text:
         raise ValidationError("waiving compensation needs a note saying why")
     with store.mutation(actor) as who:

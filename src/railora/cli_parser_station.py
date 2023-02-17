@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from railora.cli_parser_helpers import args, group, on, range_args, status
+from railora.cli_parser_helpers import args, group, on, range_args, station_option, status
 
 if TYPE_CHECKING:
     from railora.cli_parser_helpers import SubParsers
@@ -22,7 +22,7 @@ def add_lost_property_commands(station: SubParsers) -> None:
     lost_list = station.add_parser("lost-list", help="list lost property")
     status(lost_list)
     lost_list.add_argument("--category", default=None)
-    lost_list.add_argument("--station", default=None)
+    station_option(lost_list)
     lost_show = station.add_parser("lost-show", help="show one found item")
     args(lost_show, "reference")
     lost_claim = station.add_parser("lost-claim", help="lodge a claim for an item")
@@ -45,7 +45,7 @@ def add_lost_property_commands(station: SubParsers) -> None:
     on(lost_due, required=True)
     lost_search = station.add_parser("lost-search", help="public lost property search")
     lost_search.add_argument("category")
-    lost_search.add_argument("--station", default=None)
+    station_option(lost_search)
     lost_report = station.add_parser("lost-report", help="lost property by category")
     range_args(lost_report)
 
@@ -69,7 +69,7 @@ def add_assistance_commands(station: SubParsers) -> None:
         args(sub, "reference")
     assist_list = station.add_parser("assist-list", help="list assistance bookings")
     assist_list.add_argument("--date", default=None)
-    assist_list.add_argument("--station", default=None)
+    station_option(assist_list)
     status(assist_list)
     assist_day = station.add_parser("assist-day", help="station assistance day list")
     args(assist_day, "station", "date")
@@ -114,7 +114,7 @@ def add_accessibility_commands(station: SubParsers) -> None:
     audit.add_argument("--findings", default="")
     audit.add_argument("--validity-days", type=int, default=365)
     audit_list = station.add_parser("access-audit-list", help="list accessibility audits")
-    audit_list.add_argument("--station", default=None)
+    station_option(audit_list)
     status(audit_list)
     audits_due = station.add_parser("access-audits-due", help="audits expired or expiring")
     on(audits_due, required=True)
@@ -131,7 +131,7 @@ def add_accessibility_commands(station: SubParsers) -> None:
     outage_show = station.add_parser("access-outage-show", help="outage and affected bookings")
     args(outage_show, "reference")
     outage_list = station.add_parser("access-outage-list", help="list accessibility outages")
-    outage_list.add_argument("--station", default=None)
+    station_option(outage_list)
     status(outage_list)
     journey = station.add_parser("access-journey", help="step-free journey feasibility")
     args(journey, "origin", "destination", "date")
@@ -139,7 +139,7 @@ def add_accessibility_commands(station: SubParsers) -> None:
     journey.add_argument("--min-connection", type=int, default=10)
     compliance = station.add_parser("access-compliance", help="accessibility compliance")
     on(compliance, required=True)
-    compliance.add_argument("--station", default=None)
+    station_option(compliance)
     compliance.add_argument("--service", default=None)
     compliance.add_argument("--date", default=None)
 
@@ -150,7 +150,7 @@ def add_retail_commands(station: SubParsers) -> None:
     args(unit_add, "station", "code", "kind", "name")
     unit_add.add_argument("--area-sqm", type=int, required=True)
     unit_list = station.add_parser("retail-unit-list", help="list retail units")
-    unit_list.add_argument("--station", default=None)
+    station_option(unit_list)
     status(unit_list)
     unit_list.add_argument("--kind", default=None)
     unit_show = station.add_parser("retail-unit-show", help="show one retail unit")
@@ -179,7 +179,7 @@ def add_retail_commands(station: SubParsers) -> None:
     lease_create.add_argument("--break-on", default=None)
     lease_create.add_argument("--notice-days", type=int, default=90)
     lease_list = station.add_parser("retail-lease-list", help="list retail leases")
-    lease_list.add_argument("--station", default=None)
+    station_option(lease_list)
     lease_list.add_argument("--tenant", default=None)
     status(lease_list)
     lease_show = station.add_parser("retail-lease-show", help="lease, deposit and rent bills")
@@ -220,7 +220,7 @@ def add_retail_commands(station: SubParsers) -> None:
     on(deposit_return, required=True)
     occupancy = station.add_parser("retail-occupancy", help="unit occupancy on a day")
     on(occupancy, required=True)
-    occupancy.add_argument("--station", default=None)
+    station_option(occupancy)
     rent_roll = station.add_parser("retail-rent-roll", help="live leases and monthly rent")
     on(rent_roll, required=True)
     rent_roll.add_argument("--expiring-within-days", type=int, default=90)
@@ -252,7 +252,7 @@ def add_station_commands(commands: SubParsers) -> None:
     fadd.add_argument("--inspection-days", type=int, default=90)
     fadd.add_argument("--inspected-on", default=None, help="last inspection YYYY-MM-DD")
     flist = station.add_parser("facility-list", help="list station facilities")
-    flist.add_argument("--station", default=None)
+    station_option(flist)
     status(flist)
     flist.add_argument("--kind", default=None)
     for name in ("facility-show", "facility-reopen", "facility-access"):

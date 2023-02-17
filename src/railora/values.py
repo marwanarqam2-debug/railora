@@ -138,6 +138,11 @@ def require_text(text: str, *, field: str, max_length: int = 200) -> str:
     return cleaned
 
 
+def optional_text(text: str, *, field: str, max_length: int = 200) -> str:
+    """Optional free text: validated when given, empty when absent."""
+    return require_text(text, field=field, max_length=max_length) if text else ""
+
+
 def require_int_range(value: int, *, field: str, minimum: int, maximum: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValidationError(f"{field} must be a whole number, got {value!r}")
