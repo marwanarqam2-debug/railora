@@ -85,6 +85,7 @@ def station_verdict(store: Store, station_code: str, on_date: date) -> dict[str,
         "station": station.code,
         "advertised_step_free": station.step_free,
         "profile_route": route,
+        "profile": profile.to_dict() if profile else None,
         "step_free_now": step_free_now,
         "access_gap": gap,
         "audit_state": state,
@@ -102,23 +103,25 @@ def station_profile(
     """The full accessibility picture for one station as of a day."""
     day = values.parse_date(on_date, field="date") if on_date else date.today()
     station = network.get_station(store, station_code)
-    profile = accessibility.profile_for(store, station.code)
     audit = accessibility.active_audit(store, station.code)
     verdict = station_verdict(store, station.code, day)
+    shared = (
+        "station",
+        "advertised_step_free",
+        "profile",
+        "audit_state",
+        "step_free_now",
+        "access_gap",
+        "open_outages",
+        "blockers",
+        "warnings",
+    )
     return {
-        "station": station.code,
+        **{key: verdict[key] for key in shared},
         "name": station.name,
         "on_date": day.isoformat(),
-        "advertised_step_free": station.step_free,
-        "profile": profile.to_dict() if profile else None,
         "audit": audit.to_dict() if audit else None,
-        "audit_state": verdict["audit_state"],
-        "step_free_now": verdict["step_free_now"],
-        "access_gap": verdict["access_gap"],
-        "open_outages": verdict["open_outages"],
         "facilities": facilities.station_accessibility(store, station.code),
-        "blockers": verdict["blockers"],
-        "warnings": verdict["warnings"],
         "partial": bool(verdict["blockers"]),
     }
 
@@ -140,9 +143,9 @@ def _clock_min(formatted: str) -> int:
 
 def step_free_journey(
     store: Store,
-    origin: str,
-    destination: str,
-    service_date: str,
+    origin_code: str,
+    destination_code: str,
+    on_date: str,
     *,
     earliest_min: int = 0,
     min_connection_min: int = journeys.DEFAULT_MIN_CONNECTION_MIN,
@@ -154,11 +157,11 @@ def step_free_journey(
     route, stale audit, unstaffed at the travel minute) leave it
     feasible with warnings rather than silently clean.
     """
-    day = values.parse_date(service_date, field="date")
+    day = values.parse_date(on_date, field="date")
     plan = journeys.plan_journey(
         store,
-        origin,
-        destination,
+        origin_code,
+        destination_code,
         day.isoformat(),
         earliest_min=earliest_min,
         min_connection_min=min_connection_min,
@@ -181,8 +184,7 @@ def step_free_journey(
         ]
         if len(legs) > 1:
             stops.insert(1, (legs[0]["destination"], _clock_min(legs[0]["arrival"]), "interchange"))
-        blockers: list[str] = []
-        warnings: list[str] = []
+        blockers, warnings = [], []
         for code, minute, role in stops:
             verdict = verdict_for(code)
             blockers.extend(cast("list[str]", verdict["blockers"]))
@@ -251,7 +253,7 @@ def compliance_report(
     service_date: str | None = None,
 ) -> dict[str, object]:
     """Accessibility compliance by station, or along one service's route."""
-    day = values.parse_date(on_date, field="date")
+    as_of = values.parse_date(on_date, field="date")
     if bool(service_code) != bool(service_date):
         raise ValidationError("route compliance needs both a service and its date")
     if service_code and service_date:
@@ -269,10 +271,10 @@ def compliance_report(
             else [station.code for station in network.list_stations(store)]
         )
         route = None
-    entries = [_compliance_entry(store, code, day) for code in codes]
+    entries = [_compliance_entry(store, code, as_of) for code in codes]
     levels = Counter(str(entry["level"]) for entry in entries)
     report: dict[str, object] = {
-        "on_date": day.isoformat(),
+        "on_date": as_of.isoformat(),
         "stations": entries,
         "compliant": levels["compliant"],
         "attention": levels["attention"],

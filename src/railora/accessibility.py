@@ -16,8 +16,11 @@ on the outage itself.
 
 from __future__ import annotations
 
+import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
+from typing import TypeVar
 
 from railora import facilities, network, records, values
 from railora.errors import ConflictError, StateError
@@ -169,19 +172,45 @@ def set_profile(
     return profile
 
 
+def _station_filter(store: Store, station_code: str | None) -> str | None:
+    return network.require_station_code(store, station_code) if station_code else None
+
+
+_T = TypeVar("_T")
+
+
+def _list_filtered(
+    store: Store,
+    select: str,
+    station_column: str,
+    order: str,
+    station_code: str | None,
+    status: str | None,
+    statuses: tuple[str, ...],
+    factory: Callable[[sqlite3.Row], _T],
+) -> list[_T]:
+    station = _station_filter(store, station_code)
+    wanted = values.choice_or_none(status, statuses, field="status")
+    sql = (
+        select
+        + "WHERE (? IS NULL OR "
+        + station_column
+        + " = ?) AND (? IS NULL OR status = ?) ORDER BY "
+        + order
+    )
+    return store.query(sql, (station, station, wanted, wanted), factory)
+
+
 def profile_for(store: Store, station_code: str) -> AccessibilityProfile | None:
     station = network.require_station_code(store, station_code)
-    row = store.fetchone(
-        "SELECT * FROM station_accessibility_profiles WHERE station_code = ?", (station,)
-    )
+    sql = "SELECT * FROM station_accessibility_profiles WHERE station_code = ?"
+    row = store.fetchone(sql, (station,))
     return _profile_from_row(row) if row is not None else None
 
 
 def active_audit(store: Store, station_code: str) -> AccessibilityAudit | None:
-    row = store.fetchone(
-        "SELECT * FROM accessibility_audits WHERE station_code = ? AND status = 'active'",
-        (station_code,),
-    )
+    sql = "SELECT * FROM accessibility_audits WHERE station_code = ? AND status = 'active'"
+    row = store.fetchone(sql, (station_code,))
     return _audit_from_row(row) if row is not None else None
 
 
@@ -254,24 +283,21 @@ def record_audit(
 
 
 def get_audit(store: Store, reference: str) -> AccessibilityAudit:
-    return get_by_reference(
-        store,
-        "SELECT * FROM accessibility_audits WHERE reference = ?",
-        reference,
-        _audit_from_row,
-        "accessibility audit",
-    )
+    sql = "SELECT * FROM accessibility_audits WHERE reference = ?"
+    return get_by_reference(store, sql, reference, _audit_from_row, "accessibility audit")
 
 
 def list_audits(
     store: Store, *, station_code: str | None = None, status: str | None = None
 ) -> list[AccessibilityAudit]:
-    station = network.require_station_code(store, station_code) if station_code else None
-    wanted = values.choice_or_none(status, ("active", "superseded"), field="status")
-    return store.query(
-        "SELECT * FROM accessibility_audits WHERE (? IS NULL OR station_code = ?) "
-        "AND (? IS NULL OR status = ?) ORDER BY station_code, audited_on, id",
-        (station, station, wanted, wanted),
+    return _list_filtered(
+        store,
+        "SELECT * FROM accessibility_audits ",
+        "station_code",
+        "station_code, audited_on, id",
+        station_code,
+        status,
+        ("active", "superseded"),
         _audit_from_row,
     )
 
@@ -384,7 +410,7 @@ def open_outage(
             (closed_as, f"accessibility outage {reference}: {reason}", facility.id),
         )
         store.audit(who, "accessibility.outage_open", "facility", facility.ref, reference)
-    return _outage_entry(store, get_outage(store, reference))
+    return outage_detail(store, reference)
 
 
 def get_outage(store: Store, reference: str) -> AccessibilityOutage:
@@ -434,17 +460,19 @@ def restore_outage(
             f"{outage.station_code}/{outage.facility_code}",
             outage.reference,
         )
-    return _outage_entry(store, get_outage(store, reference))
+    return outage_detail(store, reference)
 
 
 def list_outages(
     store: Store, *, station_code: str | None = None, status: str | None = None
 ) -> list[AccessibilityOutage]:
-    station = network.require_station_code(store, station_code) if station_code else None
-    wanted = values.choice_or_none(status, ("open", "restored"), field="status")
-    return store.query(
-        _OUTAGE_SELECT + "WHERE (? IS NULL OR o.station_code = ?) "
-        "AND (? IS NULL OR o.status = ?) ORDER BY o.started_on, o.reference",
-        (station, station, wanted, wanted),
+    return _list_filtered(
+        store,
+        _OUTAGE_SELECT,
+        "o.station_code",
+        "o.started_on, o.reference",
+        station_code,
+        status,
+        ("open", "restored"),
         _outage_from_row,
     )

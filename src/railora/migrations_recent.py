@@ -240,33 +240,34 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # with compensation due/paid/waived.
             """
             CREATE TABLE station_facilities_new (
-                id INTEGER PRIMARY KEY,
+                id INTEGER PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL,
                 station_code TEXT NOT NULL REFERENCES stations(code),
-                code TEXT NOT NULL,
                 kind TEXT NOT NULL CHECK (kind IN ('lift', 'ramp', 'escalator',
                     'hearing_loop', 'waiting_room', 'toilets', 'cafe',
                     'ticket_office', 'parking', 'cycle_storage',
                     'help_point', 'left_luggage')),
-                name TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open'
-                    CHECK (status IN ('open', 'closed', 'maintenance')),
-                capacity INTEGER NOT NULL DEFAULT 0 CHECK (capacity >= 0),
-                step_free INTEGER NOT NULL DEFAULT 0 CHECK (step_free IN (0, 1)),
-                opens_min INTEGER CHECK (opens_min IS NULL
-                    OR opens_min BETWEEN 0 AND 1439),
-                closes_min INTEGER CHECK (closes_min IS NULL
-                    OR closes_min BETWEEN 1 AND 1440),
+                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN
+                    ('open', 'closed', 'maintenance')),
                 inspection_interval_days INTEGER NOT NULL DEFAULT 90
                     CHECK (inspection_interval_days BETWEEN 1 AND 3650),
+                capacity INTEGER NOT NULL DEFAULT 0 CHECK (capacity >= 0), step_free
+                    INTEGER NOT NULL DEFAULT 0 CHECK (step_free IN (0, 1)),
+                opens_min INTEGER CHECK (opens_min BETWEEN 0 AND 1439), closes_min
+                    INTEGER CHECK (closes_min BETWEEN 1 AND 1440),
                 last_inspected_on TEXT, next_inspection_due TEXT,
-                closure_reason TEXT,
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
-                UNIQUE (station_code, code),
+                closure_reason TEXT, created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                UNIQUE (station_code, code), CHECK (capacity >= 0),
                 CHECK ((opens_min IS NULL) = (closes_min IS NULL)),
                 CHECK (closes_min IS NULL OR closes_min > opens_min)
             )
             """,
-            "INSERT INTO station_facilities_new SELECT * FROM station_facilities",
+            "INSERT INTO station_facilities_new(id, station_code, code, kind, name, "
+            "status, capacity, step_free, opens_min, closes_min, "
+            "inspection_interval_days, last_inspected_on, next_inspection_due, "
+            "closure_reason, created_by, created_at) SELECT id, station_code, code, "
+            "kind, name, status, capacity, step_free, opens_min, closes_min, "
+            "inspection_interval_days, last_inspected_on, next_inspection_due, "
+            "closure_reason, created_by, created_at FROM station_facilities",
             "DROP TABLE station_facilities",
             "ALTER TABLE station_facilities_new RENAME TO station_facilities",
             "CREATE INDEX station_facilities_idx ON station_facilities(station_code, status, kind)",
@@ -274,22 +275,16 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON station_facilities(next_inspection_due, status)",
             """
             CREATE TABLE station_accessibility_profiles (
-                station_code TEXT PRIMARY KEY REFERENCES stations(code),
-                step_free_route TEXT NOT NULL
-                    CHECK (step_free_route IN ('full', 'partial', 'none')),
-                tactile_paving INTEGER NOT NULL DEFAULT 0
-                    CHECK (tactile_paving IN (0, 1)),
-                hearing_loops INTEGER NOT NULL DEFAULT 0
-                    CHECK (hearing_loops IN (0, 1)),
-                accessible_toilets INTEGER NOT NULL DEFAULT 0
-                    CHECK (accessible_toilets IN (0, 1)),
-                staffed_from_min INTEGER CHECK (staffed_from_min IS NULL
-                    OR staffed_from_min BETWEEN 0 AND 1439),
-                staffed_to_min INTEGER CHECK (staffed_to_min IS NULL
-                    OR staffed_to_min BETWEEN 1 AND 1440),
-                assistance_point TEXT NOT NULL DEFAULT '',
-                notes TEXT NOT NULL DEFAULT '',
-                updated_by TEXT NOT NULL, updated_at TEXT NOT NULL,
+                station_code TEXT PRIMARY KEY REFERENCES stations(code), step_free_route
+                    TEXT NOT NULL CHECK (step_free_route IN ('full', 'partial', 'none')),
+                tactile_paving INTEGER NOT NULL DEFAULT 0 CHECK (tactile_paving IN (0, 1)),
+                hearing_loops INTEGER NOT NULL DEFAULT 0 CHECK (hearing_loops IN (0, 1)),
+                accessible_toilets INTEGER NOT NULL DEFAULT 0 CHECK
+                    (accessible_toilets IN (0, 1)),
+                staffed_from_min INTEGER CHECK (staffed_from_min BETWEEN 0 AND 1439),
+                staffed_to_min INTEGER CHECK (staffed_to_min BETWEEN 1 AND 1440),
+                assistance_point TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL
+                    DEFAULT '', updated_by TEXT NOT NULL, updated_at TEXT NOT NULL,
                 CHECK ((staffed_from_min IS NULL) = (staffed_to_min IS NULL)),
                 CHECK (staffed_to_min IS NULL OR staffed_to_min > staffed_from_min)
             )
@@ -297,31 +292,28 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """
             CREATE TABLE accessibility_audits (
                 id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                station_code TEXT NOT NULL REFERENCES stations(code),
-                audited_on TEXT NOT NULL, auditor TEXT NOT NULL,
-                outcome TEXT NOT NULL
-                    CHECK (outcome IN ('pass', 'conditional', 'fail')),
-                score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
-                findings TEXT NOT NULL DEFAULT '',
-                expires_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'active'
-                    CHECK (status IN ('active', 'superseded')),
-                recorded_by TEXT NOT NULL, created_at TEXT NOT NULL,
-                CHECK (expires_on > audited_on)
+                audited_on TEXT NOT NULL, auditor TEXT NOT NULL, station_code TEXT NOT NULL
+                    REFERENCES stations(code),
+                outcome TEXT NOT NULL CHECK (outcome IN ('pass', 'conditional',
+                    'fail')), score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
+                findings TEXT NOT NULL DEFAULT '', expires_on TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active' CHECK (status IN
+                    ('active', 'superseded')),
+                recorded_by TEXT NOT NULL, created_at TEXT NOT NULL, CHECK
+                    (expires_on > audited_on)
             )
             """,
             """
             CREATE TABLE accessibility_outages (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE, station_code TEXT
+                    NOT NULL REFERENCES stations(code),
                 facility_id INTEGER NOT NULL REFERENCES station_facilities(id),
-                station_code TEXT NOT NULL REFERENCES stations(code),
                 cause TEXT NOT NULL CHECK (cause IN
                     ('fault', 'planned', 'inspection', 'power', 'vandalism')),
                 started_on TEXT NOT NULL, expected_restore_on TEXT,
                 restored_on TEXT, note TEXT NOT NULL DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'open'
-                    CHECK (status IN ('open', 'restored')),
-                reported_by TEXT NOT NULL, restored_by TEXT,
+                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open',
+                    'restored')), reported_by TEXT NOT NULL, restored_by TEXT,
                 created_at TEXT NOT NULL,
                 CHECK (expected_restore_on IS NULL
                     OR expected_restore_on >= started_on),
@@ -331,24 +323,22 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """,
             """
             CREATE TABLE assistance_bookings_new (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                ticket_reference TEXT NOT NULL,
-                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'ramp', 'wheelchair_space', 'guidance', 'luggage', 'boarding')),
-                from_station TEXT NOT NULL REFERENCES stations(code),
-                to_station TEXT NOT NULL REFERENCES stations(code),
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE, service_code TEXT
+                    NOT NULL, ticket_reference TEXT NOT NULL,
+                service_date TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN
+                    ('ramp', 'wheelchair_space', 'guidance', 'luggage', 'boarding')),
+                from_station TEXT NOT NULL REFERENCES stations(code), to_station TEXT
+                    NOT NULL REFERENCES stations(code),
                 passenger_name TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN (
-                    'requested', 'confirmed', 'completed', 'cancelled',
-                    'no_show', 'missed')),
-                requested_on TEXT NOT NULL, assigned_staff TEXT,
-                completed_by TEXT, created_at TEXT NOT NULL,
-                missed_reason TEXT, missed_by TEXT,
+                status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN
+                    ('requested', 'confirmed', 'completed', 'cancelled',
+                     'no_show', 'missed')),
+                requested_on TEXT NOT NULL, assigned_staff TEXT, completed_by TEXT,
+                created_at TEXT NOT NULL, missed_reason TEXT, missed_by TEXT,
                 compensation_cents INTEGER NOT NULL DEFAULT 0
                     CHECK (compensation_cents >= 0),
-                compensation_status TEXT NOT NULL DEFAULT 'none'
-                    CHECK (compensation_status IN ('none', 'due', 'paid', 'waived')),
+                compensation_status TEXT NOT NULL DEFAULT 'none' CHECK
+                    (compensation_status IN ('none', 'due', 'paid', 'waived')),
                 compensation_note TEXT NOT NULL DEFAULT ''
             )
             """,

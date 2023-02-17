@@ -9,6 +9,8 @@ parser remains a pure declaration and dispatch lives elsewhere.
 
 from __future__ import annotations
 
+__all__ = ["add_stock_crew_commands"]
+
 from typing import TYPE_CHECKING
 
 from railora.cli_parser_helpers import args as _args
