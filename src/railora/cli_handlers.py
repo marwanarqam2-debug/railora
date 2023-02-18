@@ -11,7 +11,7 @@ import argparse
 from collections.abc import Callable
 
 from railora.store import Store
-from railora.values import parse_money_cents
+from railora.values import parse_clock, parse_money_cents
 
 Handler = Callable[[argparse.Namespace, Store], object]
 
@@ -33,3 +33,8 @@ def parse_weekdays(text: str) -> tuple[int, ...]:
 def amount_cents(args: object) -> dict[str, int]:
     """The ``--amount`` option as integer cents, as a keyword bundle."""
     return {"amount_cents": parse_money_cents(args.amount, field="amount")}  # type: ignore[attr-defined]
+
+
+def clock_or_none(text: str | None, *, field: str) -> int | None:
+    """An optional HH:MM option as minutes, or None when absent."""
+    return parse_clock(text, field=field) if text else None

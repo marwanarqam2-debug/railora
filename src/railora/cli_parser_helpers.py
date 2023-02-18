@@ -70,3 +70,9 @@ def life_args(parser: argparse.ArgumentParser) -> None:
     """Component life-limit options shared by install and replace."""
     parser.add_argument("--life-km", type=int, default=None)
     parser.add_argument("--life-days", type=int, default=None)
+
+
+def station_status(parser: argparse.ArgumentParser) -> None:
+    """The --station/--status filter pair list commands share."""
+    station_option(parser)
+    status(parser)

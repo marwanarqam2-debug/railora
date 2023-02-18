@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from railora.cli_parser_helpers import args, group, on, range_args, station_option, status
+from railora.cli_parser_helpers import (
+    args,
+    group,
+    on,
+    range_args,
+    station_option,
+    station_status,
+    status,
+)
 
 if TYPE_CHECKING:
     from railora.cli_parser_helpers import SubParsers
@@ -69,8 +77,7 @@ def add_assistance_commands(station: SubParsers) -> None:
         args(sub, "reference")
     assist_list = station.add_parser("assist-list", help="list assistance bookings")
     assist_list.add_argument("--date", default=None)
-    station_option(assist_list)
-    status(assist_list)
+    station_status(assist_list)
     assist_day = station.add_parser("assist-day", help="station assistance day list")
     args(assist_day, "station", "date")
     assist_report = station.add_parser("assist-report", help="assistance by kind")
@@ -114,8 +121,7 @@ def add_accessibility_commands(station: SubParsers) -> None:
     audit.add_argument("--findings", default="")
     audit.add_argument("--validity-days", type=int, default=365)
     audit_list = station.add_parser("access-audit-list", help="list accessibility audits")
-    station_option(audit_list)
-    status(audit_list)
+    station_status(audit_list)
     audits_due = station.add_parser("access-audits-due", help="audits expired or expiring")
     on(audits_due, required=True)
     audits_due.add_argument("--within-days", type=int, default=90)
@@ -131,8 +137,7 @@ def add_accessibility_commands(station: SubParsers) -> None:
     outage_show = station.add_parser("access-outage-show", help="outage and affected bookings")
     args(outage_show, "reference")
     outage_list = station.add_parser("access-outage-list", help="list accessibility outages")
-    station_option(outage_list)
-    status(outage_list)
+    station_status(outage_list)
     journey = station.add_parser("access-journey", help="step-free journey feasibility")
     args(journey, "origin", "destination", "date")
     journey.add_argument("--earliest", default=None, help="HH:MM")
@@ -150,8 +155,7 @@ def add_retail_commands(station: SubParsers) -> None:
     args(unit_add, "station", "code", "kind", "name")
     unit_add.add_argument("--area-sqm", type=int, required=True)
     unit_list = station.add_parser("retail-unit-list", help="list retail units")
-    station_option(unit_list)
-    status(unit_list)
+    station_status(unit_list)
     unit_list.add_argument("--kind", default=None)
     unit_show = station.add_parser("retail-unit-show", help="show one retail unit")
     args(unit_show, "station", "code")
@@ -252,8 +256,7 @@ def add_station_commands(commands: SubParsers) -> None:
     fadd.add_argument("--inspection-days", type=int, default=90)
     fadd.add_argument("--inspected-on", default=None, help="last inspection YYYY-MM-DD")
     flist = station.add_parser("facility-list", help="list station facilities")
-    station_option(flist)
-    status(flist)
+    station_status(flist)
     flist.add_argument("--kind", default=None)
     for name in ("facility-show", "facility-reopen", "facility-access"):
         sub = station.add_parser(name, help=f"{name} for a station facility")

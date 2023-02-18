@@ -14,8 +14,8 @@ from railora import (
     retail,
     retail_reports,
 )
-from railora.cli_handlers import Handler, amount_cents, dicts, listed
-from railora.values import parse_clock, parse_money_cents
+from railora.cli_handlers import Handler, amount_cents, clock_or_none, dicts, listed
+from railora.values import parse_money_cents
 
 
 def _lease_terms(a: object) -> dict[str, object]:
@@ -62,8 +62,8 @@ STATION_COMMANDS: dict[str, Handler] = {
         name=a.name,
         capacity=a.capacity,
         step_free=a.step_free,
-        opens_min=parse_clock(a.opens, field="opens") if a.opens else None,
-        closes_min=parse_clock(a.closes, field="closes") if a.closes else None,
+        opens_min=clock_or_none(a.opens, field="opens"),
+        closes_min=clock_or_none(a.closes, field="closes"),
         inspection_interval_days=a.inspection_days,
         last_inspected_on=a.inspected_on,
     ).to_dict(),
@@ -174,10 +174,8 @@ STATION_COMMANDS: dict[str, Handler] = {
         tactile_paving=a.tactile_paving,
         hearing_loops=a.hearing_loops,
         accessible_toilets=a.accessible_toilets,
-        staffed_from_min=parse_clock(a.staffed_from, field="staffed-from")
-        if a.staffed_from
-        else None,
-        staffed_to_min=parse_clock(a.staffed_to, field="staffed-to") if a.staffed_to else None,
+        staffed_from_min=clock_or_none(a.staffed_from, field="staffed-from"),
+        staffed_to_min=clock_or_none(a.staffed_to, field="staffed-to"),
         assistance_point=a.assistance_point,
         notes=a.notes,
     ).to_dict(),
@@ -223,7 +221,7 @@ STATION_COMMANDS: dict[str, Handler] = {
         a.origin,
         a.destination,
         a.date,
-        earliest_min=parse_clock(a.earliest, field="earliest") if a.earliest else 0,
+        earliest_min=clock_or_none(a.earliest, field="earliest") or 0,
         min_connection_min=a.min_connection,
     ),
     "access-compliance": lambda a, s: accessibility_reports.compliance_report(
