@@ -396,11 +396,11 @@ class RetailCliAndMigrationTests(unittest.TestCase):
             arrears = run("station", "retail-arrears", "--on", "2027-03-01", expect=1)
             self.assertEqual(arrears["total_overdue_cents"], 120000)
 
-    def test_schema_39_upgrades_a_version_38_database(self) -> None:
+    def test_schema_40_upgrades_a_version_39_database(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "old.db"
             conn = sqlite3.connect(path)
-            for version, statements in MIGRATIONS[:38]:
+            for version, statements in MIGRATIONS[:39]:
                 for statement in statements:
                     conn.execute(statement)
                 conn.execute(f"PRAGMA user_version = {version}")
@@ -408,12 +408,20 @@ class RetailCliAndMigrationTests(unittest.TestCase):
             conn.close()
             store = Store(path)
             try:
-                self.assertEqual(store.schema_version, 39)
+                self.assertEqual(store.schema_version, 40)
                 tables = {
                     str(row["name"])
                     for row in store.fetchall("SELECT name FROM sqlite_master WHERE type = 'table'")
                 }
-                self.assertTrue({"retail_units", "retail_tenants", "retail_leases"} <= tables)
+                self.assertTrue(
+                    {
+                        "retail_units",
+                        "station_accessibility_profiles",
+                        "accessibility_audits",
+                        "accessibility_outages",
+                    }
+                    <= tables
+                )
             finally:
                 store.close()
 

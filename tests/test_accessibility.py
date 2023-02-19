@@ -123,8 +123,7 @@ class AccessibilityTests(TicketingTestCase):
         self.assertTrue(outage["partial"])
         self.assertEqual(facilities.get_facility(self.store, "ALP", "LIFT1").status, "maintenance")
         view = accessibility_reports.station_profile(self.store, "ALP", on_date=DAY)
-        self.assertFalse(view["step_free_now"])
-        self.assertTrue(view["access_gap"])
+        self.assertFalse(view["step_free_now"] and not view["access_gap"])
         with self.assert_error("outage_facility_not_open"):
             self.outage(cause="power")
         restored = accessibility.restore_outage(

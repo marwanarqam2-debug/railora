@@ -203,9 +203,8 @@ def _list_filtered(
 
 
 def profile_for(store: Store, station_code: str) -> AccessibilityProfile | None:
-    station = network.require_station_code(store, station_code)
     sql = "SELECT * FROM station_accessibility_profiles WHERE station_code = ?"
-    row = store.fetchone(sql, (station,))
+    row = store.fetchone(sql, (network.require_station_code(store, station_code),))
     return _profile_from_row(row) if row is not None else None
 
 
@@ -484,7 +483,7 @@ def restore_outage(
 
 
 def list_outages(
-    store: Store, *, station_code: str | None = None, status: str | None = None
+    store: Store, *, status: str | None = None, station_code: str | None = None
 ) -> list[AccessibilityOutage]:
     return _list_filtered(
         store,
