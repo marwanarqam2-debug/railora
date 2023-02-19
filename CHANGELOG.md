@@ -6,6 +6,37 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.51.0] - 2023-12-24
+
+### Added
+- Station accessibility profiles (step-free route, tactile paving,
+  hearing loops, accessible toilets, staffing hours), scored audits
+  that supersede and expire, and an outage lifecycle over lifts,
+  ramps, escalators, hearing loops, accessible toilets and help
+  points (schema v40; facilities gain escalator/hearing-loop kinds).
+  A planned outage may not remove the last step-free access; an
+  unplanned one names the live assistance bookings it strands.
+- Step-free journey feasibility over planned itineraries, judging
+  origin, interchange and destination for blockers (no step-free
+  route, no open lift/ramp, failed audit) versus warnings (partial
+  route, stale audit, unstaffed at the travel minute), plus
+  accessibility compliance by station or along one service's route.
+- Missed assistance: confirmed help the railway fails to meet freezes
+  compensation at the full net ticket price, paid or waived by a
+  second person, with an SLA report (lead-time buckets, fulfilment,
+  compensation due/paid/waived by station) sharing one computation
+  with the assistance report.
+- Health warnings and Prometheus gauges for open accessibility
+  outages, expired audits and compensation due, from one-query
+  warning and by-status metric scans.
+
+### Changed
+- Stock and crew parser declaration split out of the operations
+  parser module (438 lines) at the stock/crew seam; shared optional
+  text, station-option, clock and station-status helpers replace
+  repeated patterns in the touched modules.
+
+
 ## [0.50.0] - 2023-12-24
 
 ### Added
