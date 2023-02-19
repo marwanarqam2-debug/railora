@@ -340,3 +340,33 @@ day; the rent roll prices every live lease at its escalated rent and
 names leases expiring inside the horizon. `retail-arrears` lists rent
 invoices past due, oldest first, beside the deposit held against each
 lease (a partial answer, exit 1, while any arrears stand).
+
+## Accessibility services
+
+A station accessibility profile records the audited truth behind the
+advertised step-free flag: the step-free route (full, partial or
+none), tactile paving, hearing loops, accessible toilets and staffing
+hours. Audits are scored, supersede the previous audit and expire.
+An outage over a lift, ramp, escalator, hearing loop, accessible
+toilet or help point closes that facility meanwhile; a planned outage
+may not remove the last step-free access, and an unplanned one names
+the live assistance bookings it strands. `access-journey` judges each
+planned itinerary station by station -- blockers make it not feasible,
+warnings (partial route, stale audit, unstaffed at the travel minute)
+leave it feasible with warnings -- and `access-compliance` rolls a
+station, or one service's stops, up to compliant, attention or
+non-compliant with reasons named. Confirmed assistance the railway
+fails to meet is marked missed with compensation at the full net
+ticket price, paid or waived by a second person; `assist-sla` reports
+lead time, fulfilment and that money.
+
+```bash
+railora --db network.db --actor sam station facility-add ALP LIFT1 --kind lift --name "Lift 1"
+railora --db network.db --actor sam station access-profile-set ALP --route full --tactile-paving --hearing-loops --accessible-toilets --staffed-from 06:00 --staffed-to 22:00
+railora --db network.db --actor sam station access-profile-set BRK --route partial --staffed-from 06:00 --staffed-to 22:00
+railora --db network.db --actor sam station access-audit-record ALP --on 2022-12-01 --auditor Inspector --outcome pass --score 92
+railora --db network.db station access-profile ALP --on 2022-12-24
+railora --db network.db station access-journey ALP BRK 2022-12-24
+railora --db network.db station access-compliance --on 2022-12-24 --station ALP
+railora --db network.db station assist-sla --from 2022-12-24 --to 2022-12-24
+```

@@ -25,7 +25,7 @@ headline counts and operational warning counts as of the date.
 - `station add CODE NAME --platforms N [--zone N] [--step-free] [--opened-on YYYY-MM-DD]`
 - `station list [--zone N]`
 - `station show CODE`
-- `station facility-add STATION CODE --kind lift|ramp|waiting_room|toilets|cafe|ticket_office|parking|cycle_storage|help_point|left_luggage --name NAME [--capacity N] [--step-free] [--opens HH:MM --closes HH:MM] [--inspection-days N] [--inspected-on DATE]`
+- `station facility-add STATION CODE --kind lift|ramp|escalator|hearing_loop|waiting_room|toilets|cafe|ticket_office|parking|cycle_storage|help_point|left_luggage --name NAME [--capacity N] [--step-free] [--opens HH:MM --closes HH:MM] [--inspection-days N] [--inspected-on DATE]`
 - `station facility-list [--station CODE] [--status STATUS] [--kind KIND]`
 - `station facility-show STATION CODE`
 - `station facility-close STATION CODE --reason TEXT [--status closed|maintenance]`
@@ -42,6 +42,33 @@ headline counts and operational warning counts as of the date.
   the open lifts/ramps that actually provide it.
 - `station facility-report` — facilities by kind and status, with
   step-free access gaps named.
+- `station access-profile-set STATION --route full|partial|none
+  [--tactile-paving] [--hearing-loops] [--accessible-toilets]
+  [--staffed-from HH:MM --staffed-to HH:MM] [--assistance-point TEXT]
+  [--notes TEXT]` — record or replace the accessibility profile.
+- `station access-profile STATION [--on DATE]` — profile, audit state,
+  open outages, blockers and warnings for step-free travel.
+- `station access-audit-record STATION --on DATE --auditor NAME
+  --outcome pass|conditional|fail --score N [--findings TEXT]
+  [--validity-days N]` — supersedes the active audit; the score must
+  sit in the outcome band (pass 80-100, conditional 50-79, fail 0-49).
+- `station access-audit-list [--station CODE] [--status STATUS]`
+- `station access-audits-due --on DATE [--within-days N]` — active
+  audits expired or expiring inside the horizon.
+- `station access-outage-open STATION CODE --cause
+  fault|planned|inspection|power|vandalism --on DATE
+  [--expected-restore DATE] [--note TEXT]` — closes the facility and
+  names affected live assistance bookings; a planned outage may not
+  remove the last step-free access.
+- `station access-outage-restore REFERENCE --on DATE` — reopen it.
+- `station access-outage-show REFERENCE` / `access-outage-list
+  [--station CODE] [--status STATUS]`
+- `station access-journey ORIGIN DESTINATION DATE [--earliest HH:MM]
+  [--min-connection N]` — itineraries judged feasible,
+  feasible-with-warnings or not feasible, station by station.
+- `station access-compliance --on DATE [--station CODE]
+  [--service CODE --date DATE]` — compliant, attention or
+  non-compliant per station, or along one service's route.
 - `station retail-unit-add STATION CODE KIND NAME --area-sqm N` — kinds:
   cafe, shop, kiosk, vending, office, storage, advertising.
 - `station retail-unit-list [--station CODE] [--status STATUS]
@@ -119,6 +146,15 @@ headline counts and operational warning counts as of the date.
 - `station assist-day STATION DATE` — boardings/alightings needing staff.
 - `station assist-report --from DATE --to DATE`
 - `station assist-pending --on DATE [--within-days N]`
+- `station assist-missed REFERENCE --reason TEXT` — confirmed
+  assistance the railway failed to meet; compensation at the full net
+  ticket price becomes due.
+- `station assist-compensation REFERENCE --outcome paid|waived
+  [--note TEXT]` — settle it, never by whoever recorded the miss; a
+  waiver needs a note.
+- `station assist-sla --from DATE --to DATE` — lead-time buckets,
+  booked-in-advance and fulfilment percentages, missed count and
+  compensation due, paid and waived, by station.
 
 ## section
 
