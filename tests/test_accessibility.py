@@ -8,7 +8,14 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from railora import accessibility, accessibility_reports, assistance, facilities, observability
+from railora import (
+    accessibility,
+    accessibility_outages,
+    accessibility_reports,
+    assistance,
+    facilities,
+    observability,
+)
 from railora.cli import main
 from railora.values import parse_clock
 from railora_fixtures import DAY, TicketingTestCase
@@ -60,7 +67,7 @@ class AccessibilityTests(TicketingTestCase):
     def outage(self, code: str = "LIFT1", station: str = "ALP", **kw: Any) -> Any:
         options: dict[str, Any] = {"cause": "fault", "started_on": DAY}
         options.update(kw)
-        return accessibility.open_outage(self.store, "sam", station, code, **options)
+        return accessibility_outages.open_outage(self.store, "sam", station, code, **options)
 
     def make_step_free(self, station: str) -> None:
         self.profile(station)
@@ -126,18 +133,20 @@ class AccessibilityTests(TicketingTestCase):
         self.assertFalse(view["step_free_now"] and not view["access_gap"])
         with self.assert_error("outage_facility_not_open"):
             self.outage(cause="power")
-        restored = accessibility.restore_outage(
+        restored = accessibility_outages.restore_outage(
             self.store, "pat", str(outage["reference"]), restored_on="2026-12-26"
         )
         self.assertEqual(restored["status"], "restored")
         self.assertEqual(facilities.get_facility(self.store, "ALP", "LIFT1").status, "open")
         with self.assert_error("outage_not_open"):
-            accessibility.restore_outage(
+            accessibility_outages.restore_outage(
                 self.store, "pat", str(outage["reference"]), restored_on="2026-12-26"
             )
-        listed = accessibility.list_outages(self.store, station_code="ALP", status="restored")
+        listed = accessibility_outages.list_outages(
+            self.store, station_code="ALP", status="restored"
+        )
         self.assertEqual(len(listed), 1)
-        detail = accessibility.outage_detail(self.store, str(outage["reference"]))
+        detail = accessibility_outages.outage_detail(self.store, str(outage["reference"]))
         self.assertEqual(detail["facility_kind"], "lift")
 
     def test_escalator_and_hearing_loop_facilities(self) -> None:
