@@ -6,11 +6,15 @@ assistance follows the journey they actually travel. Stations must be
 stops on that ticket's leg. Requests move requested -> confirmed ->
 completed, or are cancelled / marked no-show; confirmation assigns a
 named member of staff, and the daily station list is what the team on
-the platform works from.
+the platform works from. A confirmed booking the railway fails to meet
+is marked missed (never confused with a passenger no-show): that
+freezes compensation at the full net ticket price, due until a second
+person pays or waives it.
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 
@@ -22,10 +26,11 @@ from railora.store import Store, utc_now_iso
 ASSISTANCE_KINDS = ("ramp", "wheelchair_space", "guidance", "luggage", "boarding")
 ASSISTANCE_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "requested": ("confirmed", "cancelled"),
-    "confirmed": ("completed", "cancelled", "no_show"),
+    "confirmed": ("completed", "cancelled", "no_show", "missed"),
     "completed": (),
     "cancelled": (),
     "no_show": (),
+    "missed": (),
 }
 
 
@@ -45,13 +50,23 @@ class AssistanceBooking(records.Record):
     requested_on: str
     assigned_staff: str | None = None
     completed_by: str | None = None
+    missed_reason: str | None = None
+    missed_by: str | None = None
+    compensation_cents: int = 0
+    compensation_status: str = "none"
+    compensation_note: str = ""
+
+    def presentation_extra(self) -> dict[str, object]:
+        return records.money_presentation(compensation=self.compensation_cents)
 
 
 _booking_from_row = records.row_factory(AssistanceBooking)
 _BOOKING_SELECT = (
     "SELECT id, reference, ticket_reference, service_code, service_date, kind, "
     "from_station, to_station, passenger_name, notes, status, requested_on, "
-    "assigned_staff, completed_by FROM assistance_bookings "
+    "assigned_staff, completed_by, missed_reason, missed_by, "
+    "compensation_cents, compensation_status, compensation_note "
+    "FROM assistance_bookings "
 )
 
 
@@ -77,7 +92,7 @@ def request_assistance(
 ) -> AssistanceBooking:
     chosen_kind = values.require_choice(kind, ASSISTANCE_KINDS, field="kind")
     named_passenger = values.require_passenger_name(passenger_name)
-    note_text = values.require_text(notes, field="notes", max_length=500) if notes else ""
+    note_text = values.optional_text(notes, field="notes", max_length=500)
     requested = values.parse_date(requested_on, field="requested date")
     with store.mutation(actor) as who:
         held = tickets.get_ticket(store, ticket_reference)
@@ -148,9 +163,12 @@ def transition_booking(
     *,
     status: str,
     staff: str | None = None,
+    reason: str = "",
 ) -> AssistanceBooking:
     wanted = values.require_choice(
-        status, ("confirmed", "completed", "cancelled", "no_show"), field="status"
+        status,
+        ("confirmed", "completed", "cancelled", "no_show", "missed"),
+        field="status",
     )
     with store.mutation(actor) as who:
         booking = get_booking(store, reference)
@@ -165,6 +183,15 @@ def transition_booking(
                 "UPDATE assistance_bookings SET status = 'confirmed', "
                 "assigned_staff = ? WHERE id = ?",
                 (assigned, booking.id),
+            )
+        elif wanted == "missed":
+            why = values.require_text(reason, field="missed reason", max_length=500)
+            owed = tickets.get_ticket(store, booking.ticket_reference).net_paid_cents
+            store.execute(
+                "UPDATE assistance_bookings SET status = 'missed', "
+                "missed_reason = ?, missed_by = ?, compensation_cents = ?, "
+                "compensation_status = 'due' WHERE id = ?",
+                (why, who, owed, booking.id),
             )
         elif wanted == "completed":
             store.execute(
@@ -183,6 +210,52 @@ def transition_booking(
             "assistance_booking",
             booking.reference,
             f"{booking.status} -> {wanted}",
+        )
+    return get_booking(store, reference)
+
+
+def settle_compensation(
+    store: Store,
+    actor: str | None,
+    reference: str,
+    *,
+    outcome: str,
+    note: str = "",
+) -> AssistanceBooking:
+    """Pay or waive missed-assistance compensation, second person only.
+
+    The person who recorded the miss cannot settle its money, and a
+    waiver must say why -- quietly writing off what a stranded
+    passenger is owed is exactly what the audit trail exists to stop.
+    """
+    settled = values.require_choice(outcome, ("paid", "waived"), field="outcome")
+    note_text = values.optional_text(note, field="note", max_length=500)
+    if settled == "waived" and not note_text:
+        raise ValidationError("waiving compensation needs a note saying why")
+    with store.mutation(actor) as who:
+        booking = get_booking(store, reference)
+        if booking.compensation_status != "due":
+            raise StateError(
+                f"assistance {booking.reference} has no compensation due "
+                f"(status {booking.compensation_status})",
+                code="assistance_compensation_not_due",
+            )
+        if who == booking.missed_by:
+            raise StateError(
+                "the person who recorded the miss cannot settle its compensation",
+                code="assistance_compensation_same_person",
+            )
+        store.execute(
+            "UPDATE assistance_bookings SET compensation_status = ?, "
+            "compensation_note = ? WHERE id = ?",
+            (settled, note_text, booking.id),
+        )
+        store.audit(
+            who,
+            f"assistance.compensation_{settled}",
+            "assistance_booking",
+            booking.reference,
+            f"{booking.compensation_cents} cents",
         )
     return get_booking(store, reference)
 
@@ -234,34 +307,80 @@ def station_day_list(store: Store, station: str, service_date: str) -> dict[str,
     }
 
 
+def _lead_bucket(lead_days: int) -> str:
+    if lead_days <= 0:
+        return "same_day"
+    if lead_days == 1:
+        return "one_day"
+    return "two_to_six_days" if lead_days < 7 else "week_plus"
+
+
 def assistance_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+    """Kind/status groups plus the SLA view: lead time and fulfilment.
+
+    One computation serves the plain report and the SLA report, so the
+    two can never disagree. Fulfilment is completed over settled
+    bookings (completed, missed, passenger no-show); lead time is
+    service date minus requested date, cancelled bookings excluded;
+    missed-assistance compensation is stated due, paid and waived.
+    """
     range_start, range_end = values.parse_date_range(from_date, to_date)
-    kind_rows = store.fetchall(
-        "SELECT kind, status, COUNT(*) AS n FROM assistance_bookings "
-        "WHERE service_date >= ? AND service_date <= ? "
-        "GROUP BY kind, status ORDER BY kind, status",
-        (range_start.isoformat(), range_end.isoformat()),
-    )
-    kind_groups: list[dict[str, object]] = [
-        {
-            "kind": str(row["kind"]),
-            "status": str(row["status"]),
-            "count": int(row["n"]),
-        }
-        for row in kind_rows
+    bookings = [
+        booking
+        for booking in list_bookings(store)
+        if range_start.isoformat() <= booking.service_date <= range_end.isoformat()
     ]
-    completed = sum(
-        records.as_int(group["count"]) for group in kind_groups if group["status"] == "completed"
-    )
-    live_total = sum(
-        records.as_int(group["count"]) for group in kind_groups if group["status"] != "cancelled"
-    )
+    groups = Counter((booking.kind, booking.status) for booking in bookings)
+    statuses = Counter(booking.status for booking in bookings)
+    leads = [
+        (date.fromisoformat(booking.service_date) - date.fromisoformat(booking.requested_on)).days
+        for booking in bookings
+        if booking.status != "cancelled"
+    ]
+    buckets = Counter(_lead_bucket(lead) for lead in leads)
+    settled = statuses["completed"] + statuses["missed"] + statuses["no_show"]
+    by_station: dict[str, Counter[str]] = {}
+    for booking in bookings:
+        by_station.setdefault(booking.from_station, Counter())[booking.status] += 1
+    money = {
+        status: sum(
+            booking.compensation_cents
+            for booking in bookings
+            if booking.compensation_status == status
+        )
+        for status in ("due", "paid", "waived")
+    }
+    live_total = sum(count for status, count in statuses.items() if status != "cancelled")
     return {
         **values.range_entry(range_start, range_end),
-        "groups": kind_groups,
-        "completed": completed,
-        "completion_rate_percent": (round(100 * completed / live_total, 1) if live_total else 0.0),
-        "partial": any(str(group["status"]) == "requested" for group in kind_groups),
+        "groups": [
+            {"kind": kind, "status": status, "count": count}
+            for (kind, status), count in sorted(groups.items())
+        ],
+        "bookings": len(bookings),
+        "by_status": dict(sorted(statuses.items())),
+        "completed": statuses["completed"],
+        "missed": statuses["missed"],
+        "unconfirmed": statuses["requested"],
+        "completion_rate_percent": (
+            round(100 * statuses["completed"] / live_total, 1) if live_total else 0.0
+        ),
+        "fulfilment_percent": (round(100 * statuses["completed"] / settled, 1) if settled else 0.0),
+        "lead_time_buckets": {
+            bucket: buckets[bucket]
+            for bucket in ("same_day", "one_day", "two_to_six_days", "week_plus")
+        },
+        "booked_in_advance_percent": (
+            round(100 * sum(1 for lead in leads if lead >= 1) / len(leads), 1) if leads else 0.0
+        ),
+        "compensation_due_cents": money["due"],
+        "compensation_paid_cents": money["paid"],
+        "compensation_waived_cents": money["waived"],
+        "by_station": [
+            {"station": station, **dict(sorted(counts.items()))}
+            for station, counts in sorted(by_station.items())
+        ],
+        "partial": bool(statuses["requested"] or statuses["missed"] or money["due"]),
     }
 
 

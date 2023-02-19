@@ -31,6 +31,8 @@ from railora.values import (
 FACILITY_KINDS = (
     "lift",
     "ramp",
+    "escalator",
+    "hearing_loop",
     "waiting_room",
     "toilets",
     "cafe",
@@ -85,12 +87,10 @@ _FACILITY_SELECT = "SELECT * FROM station_facilities "
 _from_row = records.row_factory(Facility)
 
 
-def _validated_hours(
-    opens_min: int | None, closes_min: int | None
-) -> tuple[int | None, int | None]:
+def validated_hours(opens_min: int | None, closes_min: int | None) -> tuple[int | None, int | None]:
     if (opens_min is None) != (closes_min is None):
         raise ConflictError(
-            "opening hours need both an opening and a closing time",
+            "hours need both a start and an end time",
             code="facility_hours_incomplete",
         )
     if opens_min is None or closes_min is None:
@@ -99,7 +99,7 @@ def _validated_hours(
     closes = require_int_range(closes_min, field="closes", minimum=1, maximum=1440)
     if closes <= opens:
         raise ConflictError(
-            "a facility must close after it opens; overnight facilities "
+            "the end time must be after the start time; overnight spans "
             "are recorded as open around the clock instead",
             code="facility_hours_reversed",
         )
@@ -128,7 +128,7 @@ def add_facility(
     interval = require_int_range(
         inspection_interval_days, field="inspection_interval_days", minimum=1, maximum=3650
     )
-    opens, closes = _validated_hours(opens_min, closes_min)
+    opens, closes = validated_hours(opens_min, closes_min)
     inspected = (
         parse_date(last_inspected_on, field="last_inspected_on") if last_inspected_on else None
     )
@@ -208,7 +208,7 @@ def _open_step_free_count(store: Store, station_code: str, *, excluding_id: int)
     )
 
 
-def _require_step_free_survives(store: Store, facility: Facility) -> None:
+def require_step_free_survives(store: Store, facility: Facility) -> None:
     """A planned closure may not strand a step-free station without access."""
     if facility.kind not in STEP_FREE_KINDS or facility.status != "open":
         return
@@ -244,7 +244,7 @@ def transition_facility(
             _FACILITY_TRANSITIONS,
         )
         if wanted != "open":
-            _require_step_free_survives(store, facility)
+            require_step_free_survives(store, facility)
         store.execute(
             "UPDATE station_facilities SET status = ?, closure_reason = ? WHERE id = ?",
             (wanted, why or None, facility.id),
@@ -340,10 +340,16 @@ def station_accessibility(store: Store, station_code: str) -> dict[str, object]:
     open_step_free = [
         item.code for item in facilities if item.kind in STEP_FREE_KINDS and item.status == "open"
     ]
+    by_kind = {
+        kind: [item.code for item in facilities if item.kind == kind and item.status == "open"]
+        for kind in ("escalator", "hearing_loop")
+    }
     return {
         "station": station.code,
         "advertised_step_free": station.step_free,
         "open_step_free_facilities": open_step_free,
+        "open_escalators": by_kind["escalator"],
+        "open_hearing_loops": by_kind["hearing_loop"],
         "access_gap": station.step_free and not open_step_free,
         "facilities_open": sum(1 for item in facilities if item.status == "open"),
         "facilities_total": len(facilities),

@@ -86,42 +86,35 @@ def health(store: Store, *, on_date: str | None = None) -> dict[str, object]:
     day = parse_date(on_date, field="date") if on_date else date.today()
     integrity = store.integrity_check()
     overview = reports.network_overview(store)
-    warnings = {
-        "open_incident_actions": store.scalar_int(
-            "SELECT COUNT(*) AS n FROM incident_actions WHERE status = 'open'",
-            (),
-            "n",
-        ),
-        "overdue_incident_actions": store.scalar_int(
-            "SELECT COUNT(*) AS n FROM incident_actions WHERE status = 'open' AND due_date < ?",
-            (day.isoformat(),),
-            "n",
-        ),
-        "overdue_maintenance": store.scalar_int(
-            "SELECT COUNT(*) AS n FROM maintenance_records "
-            "WHERE status IN ('scheduled', 'in_progress') AND due_date < ?",
-            (day.isoformat(),),
-            "n",
-        ),
-        "active_possessions": store.scalar_int(
-            "SELECT COUNT(*) AS n FROM possessions WHERE status = 'active' AND possession_date = ?",
-            (day.isoformat(),),
-            "n",
-        ),
-        "overdue_rent_invoices": store.scalar_int(
-            "SELECT COUNT(*) AS n FROM freight_invoices i "
-            "WHERE i.status IN ('issued', 'part_paid') AND i.due_on < ? "
-            "AND EXISTS (SELECT 1 FROM freight_invoice_lines l "
-            "            WHERE l.invoice_id = i.id AND l.lease_id IS NOT NULL)",
-            (day.isoformat(),),
-            "n",
-        ),
-        "units_in_maintenance": store.scalar_int(
-            "SELECT COUNT(*) AS n FROM stock_units WHERE status = 'maintenance'",
-            (),
-            "n",
-        ),
-    }
+    # One query for every warning count, accessibility included: open
+    # outages, expired active audits and compensation still due.
+    row = store.fetchone(
+        "SELECT "
+        "(SELECT COUNT(*) FROM incident_actions WHERE status = 'open') "
+        "AS open_incident_actions, "
+        "(SELECT COUNT(*) FROM incident_actions "
+        "WHERE status = 'open' AND due_date < ?) AS overdue_incident_actions, "
+        "(SELECT COUNT(*) FROM maintenance_records "
+        "WHERE status IN ('scheduled', 'in_progress') AND due_date < ?) "
+        "AS overdue_maintenance, "
+        "(SELECT COUNT(*) FROM possessions "
+        "WHERE status = 'active' AND possession_date = ?) AS active_possessions, "
+        "(SELECT COUNT(*) FROM freight_invoices i "
+        "WHERE i.status IN ('issued', 'part_paid') AND i.due_on < ? "
+        "AND EXISTS (SELECT 1 FROM freight_invoice_lines l "
+        "WHERE l.invoice_id = i.id AND l.lease_id IS NOT NULL)) "
+        "AS overdue_rent_invoices, "
+        "(SELECT COUNT(*) FROM stock_units WHERE status = 'maintenance') "
+        "AS units_in_maintenance, "
+        "(SELECT COUNT(*) FROM accessibility_outages WHERE status = 'open') "
+        "AS open_accessibility_outages, "
+        "(SELECT COUNT(*) FROM accessibility_audits "
+        "WHERE status = 'active' AND expires_on < ?) AS expired_accessibility_audits, "
+        "(SELECT COUNT(*) FROM assistance_bookings "
+        "WHERE compensation_status = 'due') AS assistance_compensation_due",
+        (day.isoformat(),) * 5,
+    )
+    warnings = dict(row) if row is not None else {}
     return {
         "status": "ok" if integrity == "ok" else "degraded",
         "integrity": integrity,
@@ -151,53 +144,44 @@ def metrics_text(store: Store) -> str:
     for name, value in gauges.items():
         lines.append(f"# TYPE {name} gauge")
         lines.append(f"{name} {value}")
-    for metric, query in (
-        (
-            "railora_services_by_status",
-            "SELECT status, COUNT(*) AS n FROM services GROUP BY status ORDER BY status",
-        ),
-        (
-            "railora_incidents_by_status",
-            "SELECT status, COUNT(*) AS n FROM incidents GROUP BY status ORDER BY status",
-        ),
-        (
-            "railora_incident_actions_by_status",
-            "SELECT status, COUNT(*) AS n FROM incident_actions GROUP BY status ORDER BY status",
-        ),
-        (
-            "railora_maintenance_by_status",
-            "SELECT status, COUNT(*) AS n FROM maintenance_records GROUP BY status ORDER BY status",
-        ),
-        (
-            "railora_consignments_by_status",
-            "SELECT status, COUNT(*) AS n FROM consignments GROUP BY status ORDER BY status",
-        ),
-        (
-            "railora_freight_flows_by_status",
-            "SELECT status, COUNT(*) AS n FROM freight_flows GROUP BY status ORDER BY status",
-        ),
-        (
-            "railora_tickets_by_status",
-            "SELECT status, COUNT(*) AS n FROM tickets GROUP BY status ORDER BY status",
-        ),
-        (
-            "railora_possessions_by_status",
-            "SELECT status, COUNT(*) AS n FROM possessions GROUP BY status ORDER BY status",
-        ),
-        (
-            "railora_retail_leases_by_status",
-            "SELECT status, COUNT(*) AS n FROM retail_leases GROUP BY status ORDER BY status",
-        ),
-        (
-            "railora_retail_units_by_status",
-            "SELECT status, COUNT(*) AS n FROM retail_units GROUP BY status ORDER BY status",
-        ),
-        (
-            "railora_units_by_status",
-            "SELECT status, COUNT(*) AS n FROM stock_units GROUP BY status ORDER BY status",
-        ),
-    ):
-        lines.append(f"# TYPE {metric} gauge")
-        for row in store.fetchall(query):
-            lines.append(f'{metric}{{status="{row["status"]}"}} {row["n"]}')
+    # Every by-status gauge in one query, accessibility included; the
+    # metric name travels as a literal column so no table name is ever
+    # interpolated into SQL.
+    status_rows = store.fetchall(
+        "SELECT 'railora_services_by_status' AS metric, status, COUNT(*) AS n "
+        "FROM services GROUP BY status "
+        "UNION ALL SELECT 'railora_incidents_by_status', status, COUNT(*) "
+        "FROM incidents GROUP BY status "
+        "UNION ALL SELECT 'railora_incident_actions_by_status', status, COUNT(*) "
+        "FROM incident_actions GROUP BY status "
+        "UNION ALL SELECT 'railora_maintenance_by_status', status, COUNT(*) "
+        "FROM maintenance_records GROUP BY status "
+        "UNION ALL SELECT 'railora_consignments_by_status', status, COUNT(*) "
+        "FROM consignments GROUP BY status "
+        "UNION ALL SELECT 'railora_freight_flows_by_status', status, COUNT(*) "
+        "FROM freight_flows GROUP BY status "
+        "UNION ALL SELECT 'railora_tickets_by_status', status, COUNT(*) "
+        "FROM tickets GROUP BY status "
+        "UNION ALL SELECT 'railora_possessions_by_status', status, COUNT(*) "
+        "FROM possessions GROUP BY status "
+        "UNION ALL SELECT 'railora_retail_leases_by_status', status, COUNT(*) "
+        "FROM retail_leases GROUP BY status "
+        "UNION ALL SELECT 'railora_retail_units_by_status', status, COUNT(*) "
+        "FROM retail_units GROUP BY status "
+        "UNION ALL SELECT 'railora_units_by_status', status, COUNT(*) "
+        "FROM stock_units GROUP BY status "
+        "UNION ALL SELECT 'railora_accessibility_outages_by_status', status, COUNT(*) "
+        "FROM accessibility_outages GROUP BY status "
+        "UNION ALL SELECT 'railora_accessibility_audits_by_status', status, COUNT(*) "
+        "FROM accessibility_audits GROUP BY status "
+        "UNION ALL SELECT 'railora_assistance_by_status', status, COUNT(*) "
+        "FROM assistance_bookings GROUP BY status "
+        "ORDER BY metric, status"
+    )
+    current = ""
+    for row in status_rows:
+        if row["metric"] != current:
+            current = str(row["metric"])
+            lines.append(f"# TYPE {current} gauge")
+        lines.append(f'{current}{{status="{row["status"]}"}} {row["n"]}')
     return "\n".join(lines) + "\n"
