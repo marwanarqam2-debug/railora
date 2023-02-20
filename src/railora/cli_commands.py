@@ -16,6 +16,8 @@ from collections.abc import Callable
 from railora import (
     actors,
     components,
+    conflict_proposals,
+    conflict_resolution,
     defects,
     maintenance,
     network,
@@ -149,6 +151,24 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         ).to_dict(),
         "pattern-generate": lambda a, s: patterns.generate_services(
             s, a.actor, a.code, a.from_date, a.to_date
+        ),
+        "conflict-diagnose": lambda a, s: conflict_resolution.diagnose_service(
+            s, a.code, a.date, include_drafts=a.include_drafts
+        ),
+        "conflict-proposals": lambda a, s: conflict_proposals.proposals(
+            s, a.code, a.date, include_drafts=a.include_drafts
+        ),
+        "conflict-apply": lambda a, s: conflict_proposals.apply_proposal(
+            s, a.actor, a.code, a.date, a.proposal, include_drafts=a.include_drafts
+        ),
+        "conflict-day": lambda a, s: conflict_resolution.diagnose_day(
+            s, a.date, include_drafts=not a.published_only
+        ),
+        "conflict-recurring": lambda a, s: conflict_resolution.recurring_conflicts(
+            s, a.code, a.from_date, a.to_date
+        ),
+        "publish-check": lambda a, s: conflict_resolution.publication_gate(
+            s, a.code, a.date, strict=a.strict
         ),
     },
     "stock": {

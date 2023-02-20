@@ -108,9 +108,10 @@ def _severity(kind: str, overlap_minutes: int) -> str:
 
 def _clash_window(first: tuple[int, int], second: tuple[int, int]) -> dict[str, object]:
     """The shared clock window of a clash, for diagnosis reports."""
+    start = max(first[0], second[0])
     return {
-        "window_start": format_clock(max(first[0], second[0])),
-        "window_end": format_clock(min(first[1], second[1])),
+        "window_start": format_clock(start),
+        "window_end": format_clock(max(start, min(first[1], second[1]))),
     }
 
 

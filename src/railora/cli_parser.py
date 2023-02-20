@@ -123,6 +123,28 @@ def build_parser() -> argparse.ArgumentParser:
     spgen = service.add_parser("pattern-generate", help="generate draft services")
     spgen.add_argument("code")
     _range_args(spgen)
+    for name, help_text in (
+        ("conflict-diagnose", "measured conflict diagnosis for a service"),
+        ("conflict-proposals", "scored conflict resolution proposals"),
+        ("publish-check", "conflict-free publication gate verdict"),
+    ):
+        sub = service.add_parser(name, help=help_text)
+        _args(sub, "code", "date")
+        if name == "publish-check":
+            sub.add_argument("--strict", action="store_true", help="count draft services too")
+        else:
+            sub.add_argument(
+                "--include-drafts", action="store_true", help="count draft services too"
+            )
+    capply = service.add_parser("conflict-apply", help="apply a feasible proposal")
+    _args(capply, "code", "date", "proposal")
+    capply.add_argument("--include-drafts", action="store_true", help="count draft services too")
+    cday = service.add_parser("conflict-day", help="whole-day conflict diagnosis")
+    cday.add_argument("date")
+    cday.add_argument("--published-only", action="store_true", help="ignore draft services")
+    crecur = service.add_parser("conflict-recurring", help="recurring conflicts by code")
+    crecur.add_argument("code")
+    _range_args(crecur)
 
     add_stock_crew_commands(commands)
 
