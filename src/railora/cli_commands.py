@@ -74,6 +74,10 @@ def _service_transition(target: str) -> Handler:
     return lambda a, s: scheduling.transition_service(s, a.actor, a.code, a.date, target).to_dict()
 
 
+def _pattern_transition(target: str) -> Handler:
+    return lambda a, s: patterns.set_pattern_status(s, a.actor, a.code, target).to_dict()
+
+
 def _maintenance_transition(fn: Callable[..., object]) -> Handler:
     return lambda a, s: fn(s, a.actor, a.id, on_date=a.on_date).to_dict()  # type: ignore[attr-defined]
 
@@ -139,12 +143,8 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         "pattern-stop": _pattern_stop,
         "pattern-show": lambda a, s: patterns.get_pattern(s, a.code).to_dict(),
         "pattern-list": lambda a, s: dicts(patterns.list_patterns(s, status=a.status)),
-        "pattern-activate": lambda a, s: patterns.set_pattern_status(
-            s, a.actor, a.code, "active"
-        ).to_dict(),
-        "pattern-deactivate": lambda a, s: patterns.set_pattern_status(
-            s, a.actor, a.code, "inactive"
-        ).to_dict(),
+        "pattern-activate": _pattern_transition("active"),
+        "pattern-deactivate": _pattern_transition("inactive"),
         "pattern-coverage": lambda a, s: patterns.pattern_coverage(s, a.code),
         "pattern-clone": lambda a, s: patterns.clone_pattern(
             s, a.actor, a.code, a.new_code, valid_from=a.valid_from, valid_to=a.valid_to

@@ -339,22 +339,30 @@ def services_traversing(
     return conflicts
 
 
+def structural_problems(service: timetable.Service) -> list[str]:
+    """Shape problems that stop a service publishing, conflict aside.
+
+    Shared by validation, the publication transition and the conflict
+    gate so the three can never disagree about what a complete
+    service looks like.
+    """
+    if len(service.stops) < 2:
+        return ["needs at least an origin and a destination stop"]
+    problems = []
+    if service.stops[0].departure_min is None:
+        problems.append("first stop has no departure")
+    if service.stops[-1].arrival_min is None:
+        problems.append("last stop has no arrival")
+    return problems
+
+
 def validate_service(store: Store, service: timetable.Service) -> dict[str, object]:
     """Every structural and conflict problem with a service, at once."""
-    problems: list[str] = []
-    if len(service.stops) < 2:
-        problems.append("needs at least an origin and a destination stop")
-    else:
-        if service.stops[0].departure_min is None:
-            problems.append("first stop has no departure")
-        if service.stops[-1].arrival_min is None:
-            problems.append("last stop has no arrival")
     conflicts = find_conflicts(store, service)
+    problems = structural_problems(service)
     problems.extend(str(conflict["detail"]) for conflict in conflicts)
     return {
-        "service": service.code,
-        "date": service.service_date,
-        "status": service.status,
+        **service.summary_fields(),
         "stops": len(service.stops),
         "valid": not problems,
         "problems": problems,
@@ -371,14 +379,10 @@ def transition_service(
         service = timetable.get_service(store, code, service_date)
         require_transition(f"service {service.code}", service.status, wanted, _SERVICE_TRANSITIONS)
         if wanted == "published":
-            if len(service.stops) < 2:
+            incomplete = structural_problems(service)
+            if incomplete:
                 raise StateError(
-                    "a published service needs at least an origin and a destination stop",
-                    code="service_incomplete",
-                )
-            if service.stops[0].departure_min is None or service.stops[-1].arrival_min is None:
-                raise StateError(
-                    "the first stop needs a departure and the last an arrival",
+                    f"cannot publish {service.code}: {incomplete[0]}",
                     code="service_incomplete",
                 )
             conflicts = find_conflicts(store, service)

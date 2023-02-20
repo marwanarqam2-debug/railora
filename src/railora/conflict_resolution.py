@@ -19,18 +19,18 @@ from railora import crew, network, scheduling, stock, timetable, values
 from railora.store import Store
 
 _SEVERITY_RANK = {"low": 1, "medium": 2, "high": 3}
+# Every diagnosis/gate answer is one JSON-ready report dict.
+Report = dict[str, object]
 
 
-def _knock_on(
-    store: Store, service: timetable.Service, conflicts: list[dict[str, object]]
-) -> list[dict[str, object]]:
+def _knock_on(store: Store, service: timetable.Service, conflicts: list[Report]) -> list[Report]:
     """Crew, stock and sold tickets a change to the clash would disturb."""
     affected = [service.code]
     for conflict in conflicts:
         other = conflict.get("with_service")
         if isinstance(other, str) and other not in affected:
             affected.append(other)
-    entries: list[dict[str, object]] = []
+    entries: list[Report] = []
     for code in affected:
         dated = timetable.get_service(store, code, service.service_date)
         sold = store.scalar_int(
@@ -56,7 +56,7 @@ def _knock_on(
     return entries
 
 
-def summarise(conflicts: list[dict[str, object]]) -> dict[str, object]:
+def summarise(conflicts: list[Report]) -> Report:
     by_kind = Counter(str(conflict["kind"]) for conflict in conflicts)
     by_severity = Counter(str(conflict["severity"]) for conflict in conflicts)
     return {
@@ -71,8 +71,8 @@ def summarise(conflicts: list[dict[str, object]]) -> dict[str, object]:
 
 
 def envelope(
-    service: timetable.Service, conflicts: list[dict[str, object]], *, include_drafts: bool
-) -> dict[str, object]:
+    service: timetable.Service, conflicts: list[Report], *, include_drafts: bool
+) -> Report:
     """Identity, draft scope and clash summary every report carries."""
     return {
         **service.summary_fields(),
@@ -81,12 +81,20 @@ def envelope(
     }
 
 
+def service_conflicts(
+    store: Store, code: str, service_date: str, *, include_drafts: bool
+) -> tuple[timetable.Service, list[Report]]:
+    """One service and its measured conflicts, fetched together."""
+    service = timetable.get_service(store, code, service_date)
+    found = scheduling.find_conflicts(store, service, include_drafts=include_drafts)
+    return service, found
+
+
 def diagnose_service(
     store: Store, code: str, service_date: str, *, include_drafts: bool = False
-) -> dict[str, object]:
+) -> Report:
     """Every conflict around one service, measured and explained."""
-    service = timetable.get_service(store, code, service_date)
-    conflicts = scheduling.find_conflicts(store, service, include_drafts=include_drafts)
+    service, conflicts = service_conflicts(store, code, service_date, include_drafts=include_drafts)
     return {
         **envelope(service, conflicts, include_drafts=include_drafts),
         "conflicts": conflicts,
@@ -96,7 +104,7 @@ def diagnose_service(
     }
 
 
-def _platform_pressure(store: Store, services: list[timetable.Service]) -> list[dict[str, object]]:
+def _platform_pressure(store: Store, services: list[timetable.Service]) -> list[Report]:
     """Peak simultaneous platform demand per station against capacity."""
     events: dict[str, list[tuple[int, int]]] = {}
     for service in services:
@@ -120,9 +128,7 @@ def _platform_pressure(store: Store, services: list[timetable.Service]) -> list[
     return pressure
 
 
-def diagnose_day(
-    store: Store, service_date: str, *, include_drafts: bool = True
-) -> dict[str, object]:
+def diagnose_day(store: Store, service_date: str, *, include_drafts: bool = True) -> Report:
     """The whole day's clashes, each pair counted once, with capacity."""
     day = values.parse_date(service_date, field="service date").isoformat()
     wanted = ("published", "draft") if include_drafts else ("published",)
@@ -132,7 +138,7 @@ def diagnose_day(
         if service.status in wanted
     ]
     seen: set[tuple[object, ...]] = set()
-    conflicts: list[dict[str, object]] = []
+    conflicts: list[Report] = []
     for service in services:
         for conflict in scheduling.find_conflicts(store, service, include_drafts=include_drafts):
             pair = tuple(sorted((service.code, str(conflict.get("with_service", "")))))
@@ -158,9 +164,7 @@ def diagnose_day(
     }
 
 
-def publication_gate(
-    store: Store, code: str, service_date: str, *, strict: bool = False
-) -> dict[str, object]:
+def publication_gate(store: Store, code: str, service_date: str, *, strict: bool = False) -> Report:
     """Whether a service may publish conflict-free, optionally strictly.
 
     The plain gate mirrors publishing itself: published services and
@@ -168,16 +172,8 @@ def publication_gate(
     services still being planned around it and reports the crew, stock
     and tickets a late change would disturb as warnings.
     """
-    service = timetable.get_service(store, code, service_date)
-    blockers: list[str] = []
-    if len(service.stops) < 2:
-        blockers.append("needs at least an origin and a destination stop")
-    else:
-        if service.stops[0].departure_min is None:
-            blockers.append("first stop has no departure")
-        if service.stops[-1].arrival_min is None:
-            blockers.append("last stop has no arrival")
-    conflicts = scheduling.find_conflicts(store, service, include_drafts=strict)
+    service, conflicts = service_conflicts(store, code, service_date, include_drafts=strict)
+    blockers = scheduling.structural_problems(service)
     blockers.extend(str(conflict["detail"]) for conflict in conflicts)
     warnings = (
         [str(entry["warning"]) for entry in _knock_on(store, service, conflicts)] if strict else []
@@ -193,7 +189,7 @@ def publication_gate(
     }
 
 
-def recurring_conflicts(store: Store, code: str, from_date: str, to_date: str) -> dict[str, object]:
+def recurring_conflicts(store: Store, code: str, from_date: str, to_date: str) -> Report:
     """Conflicts repeating across a service code's dated instances.
 
     Pattern-generated services share a code across dates, so grouping
@@ -207,7 +203,7 @@ def recurring_conflicts(store: Store, code: str, from_date: str, to_date: str) -
         for service in timetable.list_services(store)
         if service.code == wanted and start.isoformat() <= service.service_date <= end.isoformat()
     ]
-    groups: dict[tuple[object, ...], dict[str, object]] = {}
+    groups: dict[tuple[object, ...], Report] = {}
     for service in instances:
         for conflict in scheduling.find_conflicts(store, service, include_drafts=True):
             shape = (

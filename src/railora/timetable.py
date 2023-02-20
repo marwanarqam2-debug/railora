@@ -361,3 +361,29 @@ def require_served_leg(
             code="wrong_direction",
         )
     return start, end
+
+
+def copy_stops(
+    store: Store,
+    actor: str | None,
+    code: str,
+    service_date: str,
+    stops: tuple[Stop, ...],
+) -> None:
+    """Append existing stops to a draft service, revalidating each leg.
+
+    Service copying and pattern generation both materialise a known
+    stop list onto a new draft; sharing this keeps their structural
+    validation identical by construction.
+    """
+    for stop in stops:
+        add_stop(
+            store,
+            actor,
+            code,
+            service_date,
+            stop.station_code,
+            arrival_min=stop.arrival_min,
+            departure_min=stop.departure_min,
+            platform=stop.platform,
+        )

@@ -92,7 +92,7 @@ def _proposal(
     remaining: int,
     cost: float,
     **fields: object,
-) -> dict[str, object]:
+) -> conflict_resolution.Report:
     """One scored proposal; feasible means it clears every conflict."""
     score = max(0.0, 100.0 - 30.0 * remaining - cost)
     return {
@@ -134,13 +134,19 @@ def _scan_shift(
 def _shift_proposals(
     store: Store,
     service: timetable.Service,
-    conflicts: list[dict[str, object]],
+    conflicts: list[conflict_resolution.Report],
     *,
     include_drafts: bool,
-) -> list[dict[str, object]]:
+) -> list[conflict_resolution.Report]:
     """Retimes both ways, plus a crossing-loop hold per single-track clash."""
     plans: list[
-        tuple[str, str, float, dict[str, object], Iterable[tuple[int, timetable.Service | None]]]
+        tuple[
+            str,
+            str,
+            float,
+            conflict_resolution.Report,
+            Iterable[tuple[int, timetable.Service | None]],
+        ]
     ] = []
     for sign, word in ((1, "later"), (-1, "earlier")):
         plans.append(
@@ -196,12 +202,12 @@ def _shift_proposals(
 def _platform_proposals(
     store: Store,
     service: timetable.Service,
-    conflicts: list[dict[str, object]],
+    clashes: list[conflict_resolution.Report],
     *,
     include_drafts: bool,
-) -> list[dict[str, object]]:
+) -> list[conflict_resolution.Report]:
     proposals = []
-    stations = sorted({str(c["station"]) for c in conflicts if c["kind"] == "platform"})
+    stations = sorted({str(c["station"]) for c in clashes if c["kind"] == "platform"})
     for station_code in stations:
         station = network.get_station(store, station_code)
         current = next(stop.platform for stop in service.stops if stop.station_code == station_code)
@@ -230,8 +236,8 @@ def _platform_proposals(
 
 
 def _cancel_proposal(
-    store: Store, service: timetable.Service, conflicts: list[dict[str, object]]
-) -> dict[str, object] | None:
+    store: Store, service: timetable.Service, conflicts: list[conflict_resolution.Report]
+) -> conflict_resolution.Report | None:
     """Cancel the lowest-priority service in the clash, priced honestly."""
     codes = {service.code} | {str(c["with_service"]) for c in conflicts if c.get("with_service")}
     dated = [timetable.get_service(store, code, service.service_date) for code in codes]
@@ -262,11 +268,12 @@ def _cancel_proposal(
 
 def proposals(
     store: Store, code: str, service_date: str, *, include_drafts: bool = False
-) -> dict[str, object]:
+) -> conflict_resolution.Report:
     """Scored resolution proposals for one service; nothing is applied."""
-    service = timetable.get_service(store, code, service_date)
-    conflicts = scheduling.find_conflicts(store, service, include_drafts=include_drafts)
-    options: list[dict[str, object]] = []
+    service, conflicts = conflict_resolution.service_conflicts(
+        store, code, service_date, include_drafts=include_drafts
+    )
+    options: list[conflict_resolution.Report] = []
     if conflicts:
         options.extend(_shift_proposals(store, service, conflicts, include_drafts=include_drafts))
         options.extend(
@@ -301,7 +308,7 @@ def apply_proposal(
     proposal_id: str,
     *,
     include_drafts: bool = False,
-) -> dict[str, object]:
+) -> conflict_resolution.Report:
     """Apply one feasible proposal, re-derived and revalidated in place.
 
     The proposal is regenerated from the timetable as it stands inside
@@ -320,7 +327,7 @@ def apply_proposal(
                 code="service_not_resolvable",
             )
         priced = proposals(store, code, service_date, include_drafts=include_drafts)
-        options = cast("list[dict[str, object]]", priced["proposals"])
+        options = cast("list[conflict_resolution.Report]", priced["proposals"])
         chosen = next((item for item in options if item["id"] == wanted), None)
         if chosen is None or not chosen["feasible"]:
             raise ConflictError(
