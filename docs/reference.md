@@ -190,6 +190,28 @@ running time implied by section speed limits.
   conflicts with published services and approved closures that day.
 - `service validate CODE DATE` — every structural and conflict problem
   at once; exit 1 when invalid.
+- `service conflict-diagnose CODE DATE [--include-drafts]` — every
+  clash measured: kind, other service, shared overlap minutes, buffer,
+  severity, shared window, plus crew/stock/ticket knock-on warnings;
+  exit 1 while conflicts stand.
+- `service conflict-proposals CODE DATE [--include-drafts]` — scored
+  ways out (retime either way, platform reassignment, crossing-loop
+  hold, cancel the lowest-priority service), evaluated on a
+  hypothetical timetable and applied to nothing.
+- `service conflict-apply CODE DATE PROPOSAL [--include-drafts]` —
+  apply one feasible proposal id (e.g. `retime:+17`,
+  `platform:BRK:2`, `hold:CRD:+10`, `cancel:FR1`); the proposal is
+  re-derived and revalidated inside the write transaction, and a
+  stale or infeasible id is refused.
+- `service conflict-day DATE [--published-only]` — the whole day's
+  clashes with each pair counted once and peak platform demand per
+  station against its platform count.
+- `service conflict-recurring CODE --from DATE --to DATE` — conflicts
+  grouped by clash shape across the code's dated instances, so a
+  pattern that collides every time it runs stands out.
+- `service publish-check CODE DATE [--strict]` — the conflict-free
+  publication gate verdict; `--strict` also counts draft services and
+  reports knock-on warnings. Exit 1 while blocked.
 
 ## stock
 
