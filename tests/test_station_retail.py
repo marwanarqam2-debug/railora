@@ -12,6 +12,7 @@ from pathlib import Path
 from railora import (
     invoicing,
     lease_billing,
+    lease_lifecycle,
     leases,
     network,
     retail,
@@ -59,7 +60,7 @@ class RetailTestCase(RailoraTestCase):
         )
 
     def break_lease(self, lease: leases.RetailLease) -> leases.RetailLease:
-        return leases.terminate_lease(
+        return lease_lifecycle.terminate_lease(
             self.store,
             "sam",
             lease.reference,
@@ -172,7 +173,7 @@ class LeaseRuleTests(RetailTestCase):
     def test_termination_needs_break_and_notice(self) -> None:
         cafe_lease = self.lease()
         with self.assert_error("lease_break_not_reached"):
-            leases.terminate_lease(
+            lease_lifecycle.terminate_lease(
                 self.store,
                 "sam",
                 cafe_lease.reference,
@@ -181,7 +182,7 @@ class LeaseRuleTests(RetailTestCase):
                 reason="tenant leaving",
             )
         with self.assert_error("lease_notice_short"):
-            leases.terminate_lease(
+            lease_lifecycle.terminate_lease(
                 self.store,
                 "sam",
                 cafe_lease.reference,
@@ -199,18 +200,24 @@ class LeaseRuleTests(RetailTestCase):
     def test_expire_and_renew_with_escalated_rent(self) -> None:
         term_lease = self.lease()
         with self.assert_error("lease_not_expired"):
-            leases.expire_lease(self.store, "sam", term_lease.reference, on_date="2029-06-01")
-        renewed = leases.renew_lease(
+            lease_lifecycle.expire_lease(
+                self.store, "sam", term_lease.reference, on_date="2029-06-01"
+            )
+        renewed = lease_lifecycle.renew_lease(
             self.store, "sam", term_lease.reference, ends_on="2032-12-31", deposit_cents=100000
         )
         self.assertEqual(renewed.starts_on, "2030-01-01")
         # Three anniversaries of 10% escalation on 1200.00 by renewal.
         self.assertEqual(renewed.rent_cents_monthly, 159720)
         self.assertEqual(renewed.deposit_held_cents, 100000)
-        expired = leases.expire_lease(self.store, "sam", term_lease.reference, on_date="2030-01-02")
+        expired = lease_lifecycle.expire_lease(
+            self.store, "sam", term_lease.reference, on_date="2030-01-02"
+        )
         self.assertEqual((expired.status, expired.ended_on), ("ended", "2029-12-31"))
         with self.assert_error("lease_not_active"):
-            leases.renew_lease(self.store, "sam", term_lease.reference, ends_on="2035-12-31")
+            lease_lifecycle.renew_lease(
+                self.store, "sam", term_lease.reference, ends_on="2035-12-31"
+            )
 
 
 class RentBillingTests(RetailTestCase):
