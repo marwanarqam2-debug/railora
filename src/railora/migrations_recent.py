@@ -361,4 +361,95 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON accessibility_outages(facility_id) WHERE status = 'open'",
         ),
     ),
+    (
+        41,
+        (
+            # Safety management: a hazard register scoped to a
+            # station, a section or the whole network, scored
+            # likelihood x severity before and after controls;
+            # safety actions linked to hazards, incidents or
+            # root-cause reviews; and risk assessments for
+            # possessions and service changes, decided by a second
+            # person against their residual risk. Scores and bands
+            # are derived in the domain layer, never stored.
+            """
+            CREATE TABLE safety_hazards (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                title TEXT NOT NULL, category TEXT NOT NULL CHECK (category IN
+                    ('infrastructure', 'operations', 'rolling_stock', 'level_crossing',
+                     'station', 'weather', 'human_factors', 'other')),
+                scope TEXT NOT NULL CHECK (scope IN ('station', 'section', 'network')),
+                station_code TEXT REFERENCES stations(code),
+                section_id INTEGER REFERENCES sections(id),
+                likelihood INTEGER NOT NULL CHECK (likelihood BETWEEN 1 AND 5),
+                severity INTEGER NOT NULL CHECK (severity BETWEEN 1 AND 5),
+                controls TEXT NOT NULL DEFAULT '',
+                residual_likelihood INTEGER NOT NULL
+                    CHECK (residual_likelihood BETWEEN 1 AND 5),
+                residual_severity INTEGER NOT NULL
+                    CHECK (residual_severity BETWEEN 1 AND 5),
+                owner TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open'
+                    CHECK (status IN ('open', 'mitigated', 'closed')),
+                review_due_on TEXT NOT NULL, last_reviewed_on TEXT,
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                closed_by TEXT, closed_at TEXT,
+                CHECK ((scope = 'station') = (station_code IS NOT NULL)),
+                CHECK ((scope = 'section') = (section_id IS NOT NULL)),
+                CHECK ((status = 'closed') = (closed_at IS NOT NULL))
+            )
+            """,
+            """
+            CREATE TABLE safety_actions (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                hazard_id INTEGER REFERENCES safety_hazards(id),
+                incident_id INTEGER REFERENCES incidents(id),
+                review_id INTEGER REFERENCES incident_reviews(id),
+                title TEXT NOT NULL, owner TEXT NOT NULL, due_on TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open'
+                    CHECK (status IN ('open', 'done', 'cancelled')),
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                closed_by TEXT, closed_at TEXT,
+                CHECK (hazard_id IS NOT NULL OR incident_id IS NOT NULL
+                    OR review_id IS NOT NULL),
+                CHECK ((status = 'open') = (closed_at IS NULL))
+            )
+            """,
+            """
+            CREATE TABLE safety_assessments (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                kind TEXT NOT NULL CHECK (kind IN ('possession', 'service_change')),
+                possession_id INTEGER REFERENCES possessions(id),
+                title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+                controls TEXT NOT NULL DEFAULT '',
+                residual_likelihood INTEGER NOT NULL
+                    CHECK (residual_likelihood BETWEEN 1 AND 5),
+                residual_severity INTEGER NOT NULL
+                    CHECK (residual_severity BETWEEN 1 AND 5),
+                status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN
+                    ('draft', 'submitted', 'approved', 'refused')),
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                submitted_by TEXT, submitted_at TEXT,
+                decided_by TEXT, decided_at TEXT, decision_note TEXT,
+                CHECK ((kind = 'possession') = (possession_id IS NOT NULL)),
+                CHECK ((status IN ('approved', 'refused')) = (decided_at IS NOT NULL))
+            )
+            """,
+            """
+            CREATE TABLE safety_assessment_hazards (
+                assessment_id INTEGER NOT NULL
+                    REFERENCES safety_assessments(id) ON DELETE CASCADE,
+                hazard_id INTEGER NOT NULL REFERENCES safety_hazards(id),
+                PRIMARY KEY (assessment_id, hazard_id)
+            )
+            """,
+            "CREATE INDEX safety_hazards_status_idx "
+            "ON safety_hazards(status, scope, review_due_on)",
+            "CREATE INDEX safety_hazards_section_idx ON safety_hazards(section_id, status)",
+            "CREATE INDEX safety_hazards_station_idx ON safety_hazards(station_code, status)",
+            "CREATE INDEX safety_actions_due_idx ON safety_actions(status, due_on)",
+            "CREATE INDEX safety_actions_hazard_idx ON safety_actions(hazard_id, status)",
+            "CREATE INDEX safety_assessments_possession_idx "
+            "ON safety_assessments(possession_id, status)",
+        ),
+    ),
 )
