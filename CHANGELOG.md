@@ -6,6 +6,41 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.52.0] - 2023-12-24
+
+### Added
+- Timetable conflict resolution depth: measured diagnosis of every
+  platform, section (single-track and headway) and possession clash
+  with shared overlap minutes, buffer, severity, shared window and
+  crew/stock/ticket knock-on warnings (`service conflict-diagnose`,
+  optionally counting drafts); scored resolution proposals evaluated
+  on a hypothetical timetable without applying anything -- retime
+  either way, platform reassignment, crossing-loop hold so the
+  opposing train clears first, and cancelling the lowest-priority
+  service in the clash (`service conflict-proposals`); applying a
+  feasible proposal re-derives and revalidates it inside the write
+  transaction, refusing stale or infeasible ids
+  (`service conflict-apply`); a conflict-free publication gate with
+  a strict mode that also counts drafts (`service publish-check`);
+  whole-day diagnosis with each pair counted once and peak platform
+  demand against capacity (`service conflict-day`); and recurring
+  conflict grouping across a service code's dated instances
+  (`service conflict-recurring`). No schema change: proposals are
+  priced from the live timetable, never stored.
+- Conflict detection now reports overlap minutes, severity and the
+  shared window for every clash, and can count draft services when
+  diagnosis asks; publishing still gates on published services and
+  approved possessions only.
+
+### Changed
+- Accessibility facility outages split from `accessibility` (498
+  lines) into `accessibility_outages` at the live-event seam,
+  leaving profiles and audits in the core module.
+- Structural completeness checks and stop copying are shared by
+  validation, publishing, the conflict gate, service copying and
+  pattern generation instead of being repeated per caller.
+
+
 ## [0.51.0] - 2023-12-24
 
 ### Added

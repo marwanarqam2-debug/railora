@@ -14,6 +14,7 @@ from railora import (
     retail,
     retail_reports,
 )
+from railora import accessibility_outages as access_outages
 from railora.cli_handlers import Handler, amount_cents, clock_or_none, dicts, listed
 from railora.values import parse_money_cents
 
@@ -199,7 +200,7 @@ STATION_COMMANDS: dict[str, Handler] = {
     "access-audits-due": lambda a, s: accessibility.audits_due(
         s, a.on_date, within_days=a.within_days
     ),
-    "access-outage-open": lambda a, s: accessibility.open_outage(
+    "access-outage-open": lambda a, s: access_outages.open_outage(
         s,
         a.actor,
         a.station,
@@ -209,12 +210,12 @@ STATION_COMMANDS: dict[str, Handler] = {
         expected_restore_on=a.expected_restore,
         note=a.note,
     ),
-    "access-outage-restore": lambda a, s: accessibility.restore_outage(
+    "access-outage-restore": lambda a, s: access_outages.restore_outage(
         s, a.actor, a.reference, restored_on=a.on_date
     ),
-    "access-outage-show": lambda a, s: accessibility.outage_detail(s, a.reference),
+    "access-outage-show": lambda a, s: access_outages.outage_detail(s, a.reference),
     "access-outage-list": listed(
-        lambda a, s: accessibility.list_outages(s, station_code=a.station, status=a.status)
+        lambda a, s: access_outages.list_outages(s, station_code=a.station, status=a.status)
     ),
     "access-journey": lambda a, s: accessibility_reports.step_free_journey(
         s,

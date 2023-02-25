@@ -29,17 +29,7 @@ def copy_service(
     with store.mutation(actor):
         source = timetable.get_service(store, code, service_date)
         created = timetable.create_service(store, actor, new_code, new_date, kind=source.kind)
-        for stop in source.stops:
-            timetable.add_stop(
-                store,
-                actor,
-                created.code,
-                created.service_date,
-                stop.station_code,
-                arrival_min=stop.arrival_min,
-                departure_min=stop.departure_min,
-                platform=stop.platform,
-            )
+        timetable.copy_stops(store, actor, created.code, created.service_date, source.stops)
     return timetable.get_service(store, new_code, new_date)
 
 

@@ -17,7 +17,16 @@ from collections import Counter
 from datetime import date
 from typing import cast
 
-from railora import accessibility, assistance, facilities, journeys, network, timetable, values
+from railora import (
+    accessibility,
+    accessibility_outages,
+    assistance,
+    facilities,
+    journeys,
+    network,
+    timetable,
+    values,
+)
 from railora.errors import ValidationError
 from railora.store import Store
 
@@ -37,7 +46,9 @@ def station_verdict(store: Store, station_code: str, on_date: date) -> dict[str,
     profile = accessibility.profile_for(store, station.code)
     access = facilities.station_accessibility(store, station.code)
     state = audit_state(accessibility.active_audit(store, station.code), on_date)
-    open_outages = accessibility.list_outages(store, station_code=station.code, status="open")
+    open_outages = accessibility_outages.list_outages(
+        store, station_code=station.code, status="open"
+    )
     route = profile.step_free_route if profile else None
     # A full profile route that depends on recorded lifts/ramps gaps the
     # same way an advertised station does when none of them is open; a

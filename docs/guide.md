@@ -88,6 +88,36 @@ Overnight stops use `--day-offset 1` so `00:10` after a `23:50` departure is
 unambiguous. A service then moves `published -> completed` or
 `published -> cancelled`; stops can only change while it is a draft.
 
+## Resolve a timetable conflict
+
+When a draft collides with the published timetable, `conflict-diagnose`
+measures every clash -- platform, section or possession, with shared
+overlap minutes, severity and the crew, stock and tickets a change
+would disturb -- and `conflict-proposals` prices the ways out without
+applying any of them: retime either way, move to another platform,
+hold at the crossing loop so the opposing train clears the
+single-track section first, or cancel the lowest-priority service in
+the clash. Each proposal is scored by the conflicts it would leave
+and what it costs; `conflict-apply` re-derives the chosen proposal
+from the timetable as it stands and revalidates after applying, so a
+stale proposal id is refused rather than landed. `publish-check` is
+the conflict-free publication gate on its own (`--strict` counts
+drafts too), `conflict-day` diagnoses the whole day with peak
+platform demand per station, and `conflict-recurring` groups a
+service code's clashes across its dated instances.
+
+```bash
+railora --db network.db --actor sam service create IC2 2022-12-24
+railora --db network.db --actor sam service stop IC2 2022-12-24 ALP --dep 09:01 --platform 1
+railora --db network.db --actor sam service stop IC2 2022-12-24 BRK --arr 09:16 --platform 2
+railora --db network.db service conflict-proposals IC2 2022-12-24
+railora --db network.db --actor sam service conflict-apply IC2 2022-12-24 retime:+17
+railora --db network.db service conflict-diagnose IC2 2022-12-24
+railora --db network.db service publish-check IC2 2022-12-24 --strict
+railora --db network.db service conflict-day 2022-12-24 --published-only
+railora --db network.db service conflict-recurring IC2 --from 2022-12-24 --to 2022-12-24
+```
+
 ## Stock and crew
 
 A service is only operable with a powered unit in its formation and the

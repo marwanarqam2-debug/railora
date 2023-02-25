@@ -230,17 +230,7 @@ def generate_services(
             timetable.create_service(
                 store, actor, generating.code, day.isoformat(), kind=generating.kind
             )
-            for stop in generating.stops:
-                timetable.add_stop(
-                    store,
-                    actor,
-                    generating.code,
-                    day.isoformat(),
-                    stop.station_code,
-                    arrival_min=stop.arrival_min,
-                    departure_min=stop.departure_min,
-                    platform=stop.platform,
-                )
+            timetable.copy_stops(store, actor, generating.code, day.isoformat(), generating.stops)
             created.append(day.isoformat())
     return values.range_entry(
         start,

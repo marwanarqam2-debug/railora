@@ -16,6 +16,8 @@ from collections.abc import Callable
 from railora import (
     actors,
     components,
+    conflict_proposals,
+    conflict_resolution,
     defects,
     maintenance,
     network,
@@ -70,6 +72,10 @@ def _pattern_stop(args: argparse.Namespace, store: Store) -> object:
 
 def _service_transition(target: str) -> Handler:
     return lambda a, s: scheduling.transition_service(s, a.actor, a.code, a.date, target).to_dict()
+
+
+def _pattern_transition(target: str) -> Handler:
+    return lambda a, s: patterns.set_pattern_status(s, a.actor, a.code, target).to_dict()
 
 
 def _maintenance_transition(fn: Callable[..., object]) -> Handler:
@@ -137,18 +143,32 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         "pattern-stop": _pattern_stop,
         "pattern-show": lambda a, s: patterns.get_pattern(s, a.code).to_dict(),
         "pattern-list": lambda a, s: dicts(patterns.list_patterns(s, status=a.status)),
-        "pattern-activate": lambda a, s: patterns.set_pattern_status(
-            s, a.actor, a.code, "active"
-        ).to_dict(),
-        "pattern-deactivate": lambda a, s: patterns.set_pattern_status(
-            s, a.actor, a.code, "inactive"
-        ).to_dict(),
+        "pattern-activate": _pattern_transition("active"),
+        "pattern-deactivate": _pattern_transition("inactive"),
         "pattern-coverage": lambda a, s: patterns.pattern_coverage(s, a.code),
         "pattern-clone": lambda a, s: patterns.clone_pattern(
             s, a.actor, a.code, a.new_code, valid_from=a.valid_from, valid_to=a.valid_to
         ).to_dict(),
         "pattern-generate": lambda a, s: patterns.generate_services(
             s, a.actor, a.code, a.from_date, a.to_date
+        ),
+        "conflict-diagnose": lambda a, s: conflict_resolution.diagnose_service(
+            s, a.code, a.date, include_drafts=a.include_drafts
+        ),
+        "conflict-proposals": lambda a, s: conflict_proposals.proposals(
+            s, a.code, a.date, include_drafts=a.include_drafts
+        ),
+        "conflict-apply": lambda a, s: conflict_proposals.apply_proposal(
+            s, a.actor, a.code, a.date, a.proposal, include_drafts=a.include_drafts
+        ),
+        "conflict-day": lambda a, s: conflict_resolution.diagnose_day(
+            s, a.date, include_drafts=not a.published_only
+        ),
+        "conflict-recurring": lambda a, s: conflict_resolution.recurring_conflicts(
+            s, a.code, a.from_date, a.to_date
+        ),
+        "publish-check": lambda a, s: conflict_resolution.publication_gate(
+            s, a.code, a.date, strict=a.strict
         ),
     },
     "stock": {
