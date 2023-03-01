@@ -4,7 +4,10 @@ A possession is proposed, approved by a second person (never its creator),
 then active, then completed; it can be cancelled before it starts.
 Approval is refused while any published service traverses the section
 during the possession window, or another approved possession overlaps it --
-the conflict is reported, not silently overridden.
+the conflict is reported, not silently overridden. It is likewise
+refused while a high-residual safety hazard on the section or either
+end station has no approved risk assessment covering it for this
+possession (see :mod:`railora.safety_assessments`).
 """
 
 from __future__ import annotations
@@ -13,7 +16,7 @@ import json
 from dataclasses import dataclass
 from datetime import timedelta
 
-from railora import network, records, scheduling, timetable, values
+from railora import network, records, safety, scheduling, timetable, values
 from railora.errors import ConflictError, Transitions, ValidationError, require_transition
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
@@ -166,6 +169,34 @@ def possession_conflicts(store: Store, possession: Possession) -> list[dict[str,
     return conflicts
 
 
+def _require_no_conflicts(store: Store, possession: Possession, verb: str) -> None:
+    conflicts = possession_conflicts(store, possession)
+    if conflicts:
+        raise ConflictError(
+            f"{verb} possession {possession.id} would conflict: {conflicts[0]['detail']}",
+            code="possession_conflict",
+        )
+
+
+def _require_safety_clearance(store: Store, possession: Possession) -> None:
+    blocking = safety.blocking_hazards(
+        store,
+        possession_id=possession.id,
+        section_id=possession.section_id,
+        from_code=possession.from_code,
+        to_code=possession.to_code,
+    )
+    if blocking:
+        first = blocking[0]
+        raise ConflictError(
+            f"approving possession {possession.id} is blocked by hazard "
+            f"{first['reference']} ({first['title']}) at {first['residual_band']} "
+            f"residual risk {first['residual_score']}; an approved risk assessment "
+            "covering it for this possession is required first",
+            code="safety_hazard_blocking",
+        )
+
+
 def transition_possession(
     store: Store, actor: str | None, possession_id: int, target: str
 ) -> Possession:
@@ -181,29 +212,15 @@ def transition_possession(
                     "a possession must be approved by someone other than its creator",
                     code="segregation_of_duties",
                 )
-            conflicts = possession_conflicts(store, possession)
-            if conflicts:
-                raise ConflictError(
-                    f"approving possession {possession.id} would conflict: "
-                    f"{conflicts[0]['detail']}",
-                    code="possession_conflict",
-                )
+            _require_no_conflicts(store, possession, "approving")
+            _require_safety_clearance(store, possession)
             store.execute(
                 "UPDATE possessions SET status = 'approved', approved_by = ? WHERE id = ?",
                 (who, possession.id),
             )
         elif wanted == "active":
-            conflicts = possession_conflicts(store, possession)
-            if conflicts:
-                raise ConflictError(
-                    f"activating possession {possession.id} would conflict: "
-                    f"{conflicts[0]['detail']}",
-                    code="possession_conflict",
-                )
-            store.execute(
-                "UPDATE possessions SET status = 'active' WHERE id = ?",
-                (possession.id,),
-            )
+            _require_no_conflicts(store, possession, "activating")
+            store.execute("UPDATE possessions SET status = 'active' WHERE id = ?", (possession.id,))
         else:
             store.execute("UPDATE possessions SET status = ? WHERE id = ?", (wanted, possession.id))
         store.audit(
@@ -376,6 +393,13 @@ def possession_impact(store: Store, possession_id: int) -> dict[str, object]:
         **totals,
         "cost_estimate_cents": int(cost_row["estimate_cents"]),
         "cost_actual_cents": int(cost_row["actual_cents"]),
+        "safety_blocking_hazards": safety.blocking_hazards(
+            store,
+            possession_id=possession.id,
+            section_id=possession.section_id,
+            from_code=possession.from_code,
+            to_code=possession.to_code,
+        ),
         "partial": bool(affected),
     }
 

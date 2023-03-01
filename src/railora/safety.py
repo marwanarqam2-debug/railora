@@ -381,3 +381,35 @@ def reopen_hazard(store: Store, actor: str | None, reference: str, *, review_due
             (review_due,),
             f"review {review_due}",
         )
+
+
+def blocking_hazards(
+    store: Store, *, possession_id: int, section_id: int, from_code: str, to_code: str
+) -> list[dict[str, object]]:
+    """High-residual hazards gating this possession's approval.
+
+    A hazard blocks when it is scoped to the possession's section or
+    either end station, is not closed, sits at high residual risk or
+    worse, and no approved assessment for this possession covers it.
+    Network hazards warn through the performance report instead of
+    gating every possession on the railway.
+    """
+    rows = store.fetchall(
+        "SELECT h.reference AS reference, h.title AS title, h.scope AS scope, "
+        "h.residual_likelihood * h.residual_severity AS residual_score "
+        "FROM safety_hazards h WHERE h.status <> 'closed' "
+        "AND h.residual_likelihood * h.residual_severity >= ? "
+        "AND (h.section_id = ? OR h.station_code IN (?, ?)) "
+        "AND NOT EXISTS (SELECT 1 FROM safety_assessment_hazards link "
+        " JOIN safety_assessments a ON a.id = link.assessment_id "
+        " WHERE link.hazard_id = h.id AND a.possession_id = ? AND a.status = 'approved') "
+        "ORDER BY residual_score DESC, h.reference",
+        (
+            BLOCKING_RESIDUAL_SCORE,
+            section_id,
+            from_code,
+            to_code,
+            possession_id,
+        ),
+    )
+    return [{**dict(row), "residual_band": risk_band(int(row["residual_score"]))} for row in rows]
