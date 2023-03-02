@@ -77,8 +77,11 @@ MIT. Copyright (c) 2022 Marwan Othman.
   through freight invoicing.
 - **Operations** — engineering possessions approved by a second person and
   checked against published services (publishing through a possession is
-  refused); incidents with slack-aware delay propagation and follow-up
-  actions that block resolution while open; disruption management with
+  refused); a safety management system -- hazard register scored
+  likelihood x severity with residual risk, escalating safety actions,
+  and risk assessments that gate possession approval -- beside incidents
+  with slack-aware delay propagation and follow-up actions that block
+  resolution while open; disruption management with
   declared events, validated service alterations (cancel, short-turn,
   divert, retime), passenger notices and compensation exposure; daily
   and range reports, departure boards, punctuality, possession
@@ -89,7 +92,9 @@ MIT. Copyright (c) 2022 Marwan Othman.
 
 ## Observability
 
-`railora health` verifies database integrity and reports headline counts.
+`railora health` verifies database integrity and reports headline counts
+and safety warnings (overdue safety actions, expired hazard reviews,
+high-residual hazards).
 `railora report metrics` emits Prometheus text gauges. `--log-level info`
 adds one structured JSON log line per command on stderr (command, exit
 status, duration, error code) for automation to collect. No telemetry
