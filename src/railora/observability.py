@@ -111,8 +111,15 @@ def health(store: Store, *, on_date: str | None = None) -> dict[str, object]:
         "(SELECT COUNT(*) FROM accessibility_audits "
         "WHERE status = 'active' AND expires_on < ?) AS expired_accessibility_audits, "
         "(SELECT COUNT(*) FROM assistance_bookings "
-        "WHERE compensation_status = 'due') AS assistance_compensation_due",
-        (day.isoformat(),) * 5,
+        "WHERE compensation_status = 'due') AS assistance_compensation_due, "
+        "(SELECT COUNT(*) FROM safety_actions "
+        "WHERE status = 'open' AND due_on < ?) AS overdue_safety_actions, "
+        "(SELECT COUNT(*) FROM safety_hazards "
+        "WHERE status <> 'closed' AND review_due_on < ?) AS hazards_review_overdue, "
+        "(SELECT COUNT(*) FROM safety_hazards WHERE status <> 'closed' "
+        "AND residual_likelihood * residual_severity >= 10) "
+        "AS high_residual_hazards",
+        (day.isoformat(),) * 7,
     )
     warnings = dict(row) if row is not None else {}
     return {
@@ -176,6 +183,12 @@ def metrics_text(store: Store) -> str:
         "FROM accessibility_audits GROUP BY status "
         "UNION ALL SELECT 'railora_assistance_by_status', status, COUNT(*) "
         "FROM assistance_bookings GROUP BY status "
+        "UNION ALL SELECT 'railora_safety_hazards_by_status', status, COUNT(*) "
+        "FROM safety_hazards GROUP BY status "
+        "UNION ALL SELECT 'railora_safety_actions_by_status', status, COUNT(*) "
+        "FROM safety_actions GROUP BY status "
+        "UNION ALL SELECT 'railora_safety_assessments_by_status', status, COUNT(*) "
+        "FROM safety_assessments GROUP BY status "
         "ORDER BY metric, status"
     )
     current = ""

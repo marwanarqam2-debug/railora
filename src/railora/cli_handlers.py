@@ -38,3 +38,17 @@ def amount_cents(args: object) -> dict[str, int]:
 def clock_or_none(text: str | None, *, field: str) -> int | None:
     """An optional HH:MM option as minutes, or None when absent."""
     return parse_clock(text, field=field) if text else None
+
+
+def transitions(
+    fn: Callable[[argparse.Namespace, Store, str], object],
+    pairs: tuple[tuple[str, str], ...],
+) -> dict[str, Handler]:
+    """Handlers for one transition function under several command names.
+
+    ``fn(args, store, target)`` runs the domain transition; each pair
+    maps the leaf command name to the status it moves the record to,
+    so investigate/resolve-style groups are declared once instead of
+    as a closure-capturing dict comprehension per group.
+    """
+    return {name: (lambda target: lambda a, s: fn(a, s, target))(status) for name, status in pairs}

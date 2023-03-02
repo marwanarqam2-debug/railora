@@ -20,7 +20,7 @@ from railora import (
     invoicing_reports,
     timetable,
 )
-from railora.cli_handlers import Handler, amount_cents, dicts, listed
+from railora.cli_handlers import Handler, amount_cents, dicts, listed, transitions
 from railora.values import parse_money_cents
 
 
@@ -142,20 +142,12 @@ FREIGHT_COMMANDS: dict[str, Handler] = {
         on_date=a.on_date,
         note=a.note or "",
     ).to_dict(),
-    **{
-        name: (
-            lambda target: (
-                lambda a, s: freight.transition_consignment(
-                    s, a.actor, a.reference, target, note=a.note or ""
-                ).to_dict()
-            )
-        )(status)
-        for name, status in (
-            ("load", "loaded"),
-            ("depart", "in_transit"),
-            ("cancel", "cancelled"),
-        )
-    },
+    **transitions(
+        lambda a, s, target: freight.transition_consignment(
+            s, a.actor, a.reference, target, note=a.note or ""
+        ).to_dict(),
+        (("load", "loaded"), ("depart", "in_transit"), ("cancel", "cancelled")),
+    ),
     "terminal-add": lambda a, s: freight_terminals.add_terminal(
         s,
         a.actor,
