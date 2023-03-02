@@ -353,14 +353,7 @@ def close_hazard(store: Store, actor: str | None, reference: str) -> Hazard:
                 "action(s); finish them before closing it",
                 code="hazard_open_actions",
             )
-        return _update_hazard(
-            store,
-            who,
-            hazard,
-            "close",
-            (who, utc_now_iso()),
-            hazard.title,
-        )
+        return _update_hazard(store, who, hazard, "close", (who, utc_now_iso()), hazard.title)
 
 
 def reopen_hazard(store: Store, actor: str | None, reference: str, *, review_due_on: str) -> Hazard:
@@ -373,14 +366,7 @@ def reopen_hazard(store: Store, actor: str | None, reference: str, *, review_due
                 f"hazard {hazard.reference} is {hazard.status}, not closed",
                 code="hazard_not_closed",
             )
-        return _update_hazard(
-            store,
-            who,
-            hazard,
-            "reopen",
-            (review_due,),
-            f"review {review_due}",
-        )
+        return _update_hazard(store, who, hazard, "reopen", (review_due,), f"review {review_due}")
 
 
 def blocking_hazards(
@@ -404,12 +390,6 @@ def blocking_hazards(
         " JOIN safety_assessments a ON a.id = link.assessment_id "
         " WHERE link.hazard_id = h.id AND a.possession_id = ? AND a.status = 'approved') "
         "ORDER BY residual_score DESC, h.reference",
-        (
-            BLOCKING_RESIDUAL_SCORE,
-            section_id,
-            from_code,
-            to_code,
-            possession_id,
-        ),
+        (BLOCKING_RESIDUAL_SCORE, section_id, from_code, to_code, possession_id),
     )
     return [{**dict(row), "residual_band": risk_band(int(row["residual_score"]))} for row in rows]

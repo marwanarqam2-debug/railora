@@ -105,8 +105,7 @@ def create_assessment(
     heading = values.require_text(title, field="assessment title", max_length=200)
     if not hazard_references:
         raise ValidationError(
-            "an assessment must name at least one hazard it judges",
-            code="assessment_no_hazards",
+            "an assessment must name at least one hazard it judges", code="assessment_no_hazards"
         )
     if (chosen_kind == "possession") != (possession_id is not None):
         raise ValidationError(
@@ -169,8 +168,7 @@ def submit_assessment(store: Store, actor: str | None, reference: str) -> RiskAs
         assessment = get_assessment(store, reference)
         if assessment.status != "draft":
             raise StateError(
-                f"a {assessment.status} assessment cannot be submitted",
-                code="assessment_not_draft",
+                f"a {assessment.status} assessment cannot be submitted", code="assessment_not_draft"
             )
         store.execute(
             "UPDATE safety_assessments SET status = 'submitted', submitted_by = ?, "
