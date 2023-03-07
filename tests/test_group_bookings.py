@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from datetime import datetime, timezone
 
-from railora import groups, tickets, timetable
+from railora import group_lifecycle, groups, tickets, timetable
 from railora_fixtures import DAY, TicketingTestCase
 
 
@@ -35,7 +35,7 @@ class GroupBookingTests(TicketingTestCase):
     def paid_group(self, seats: int = 10) -> groups.GroupBooking:
         created = self.named_group(seats=seats)
         self.confirm(created)
-        return groups.pay_group(self.store, "pat", created.reference)
+        return group_lifecycle.pay_group(self.store, "pat", created.reference)
 
     def confirm(self, created: groups.GroupBooking) -> groups.GroupBooking:
         return groups.confirm_group(self.store, "sam", created.reference, on_date=DAY)
@@ -100,24 +100,26 @@ class GroupBookingTests(TicketingTestCase):
         unnamed = self.group(seats=10)
         self.confirm(unnamed)
         with self.assert_error("group_members_incomplete"):
-            groups.pay_group(self.store, "pat", unnamed.reference)
+            group_lifecycle.pay_group(self.store, "pat", unnamed.reference)
         for index in range(10):
             groups.add_member(self.store, "sam", unnamed.reference, f"Person {index}")
         with self.assert_error("segregation_of_duties"):
-            groups.pay_group(self.store, "sam", unnamed.reference)
+            group_lifecycle.pay_group(self.store, "sam", unnamed.reference)
 
     def test_cancel_paid_group_refunds_tickets(self) -> None:
         cancelled_group = self.paid_group(seats=10)
-        cancelled = groups.cancel_group(self.store, "pat", cancelled_group.reference)
+        cancelled = group_lifecycle.cancel_group(self.store, "pat", cancelled_group.reference)
         self.assertEqual(cancelled.status, "cancelled")
         self.assertEqual(self.availability()["sold"], 0)
         with self.assert_error("group_cancelled"):
-            groups.cancel_group(self.store, "pat", cancelled_group.reference)
+            group_lifecycle.cancel_group(self.store, "pat", cancelled_group.reference)
 
     def test_check_in_and_report(self) -> None:
         checked_group = self.paid_group(seats=10)
         moment = datetime(2026, 12, 24, 8, 50, tzinfo=timezone.utc)
-        result = groups.check_in_group(self.store, "sam", checked_group.reference, at=moment)
+        result = group_lifecycle.check_in_group(
+            self.store, "sam", checked_group.reference, at=moment
+        )
         self.assertEqual(result["count"], 10)
         report = groups.group_report(self.store, DAY, DAY)
         self.assertEqual(report["groups"], 1)

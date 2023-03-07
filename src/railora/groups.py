@@ -8,16 +8,16 @@ at confirmation from the block size. Payment issues one ordinary
 ticket per named member at the quoted fare and records the discount
 as the difference between ticket value and amount paid; from then on
 the tickets themselves occupy the seats and the reservation no longer
-counts separately. Cancelling a paid group refunds its member
-tickets through the ordinary refund rules.
+counts separately. Payment, cancellation and check-in live in
+:mod:`railora.group_lifecycle`.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date
 
-from railora import records, ticket_changes, tickets, values
+from railora import records, tickets, values
 from railora.errors import ConflictError, StateError, ValidationError
 from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
@@ -152,7 +152,7 @@ def create_group(
     return get_group(store, reference)
 
 
-def _members(store: Store, group_id: int) -> list[dict[str, object]]:
+def members(store: Store, group_id: int) -> list[dict[str, object]]:
     rows = store.fetchall(
         "SELECT id, passenger_name, ticket_reference FROM group_members "
         "WHERE group_id = ? ORDER BY id",
@@ -163,7 +163,7 @@ def _members(store: Store, group_id: int) -> list[dict[str, object]]:
 
 def group_detail(store: Store, reference: str) -> dict[str, object]:
     group = get_group(store, reference)
-    return {**group.to_dict(), "members": _members(store, group.id)}
+    return {**group.to_dict(), "members": members(store, group.id)}
 
 
 def _open_group(store: Store, reference: str) -> GroupBooking:
@@ -263,99 +263,6 @@ def confirm_group(
             f"{confirming.seats_requested} seats {values.format_money(confirming.total_cents)}",
         )
     return get_group(store, reference)
-
-
-def pay_group(store: Store, actor: str | None, reference: str) -> GroupBooking:
-    """Pay the discounted total and issue one ticket per named member.
-
-    Every seat in the block must be named first, so issued tickets and
-    the reservation always cover exactly the same travellers.
-    """
-    with store.mutation(actor) as who:
-        paying = get_group(store, reference)
-        if paying.status != "confirmed":
-            raise StateError(
-                f"only a confirmed group can be paid; this group is {paying.status}",
-                code="group_not_confirmed",
-            )
-        if paying.member_count != paying.seats_requested:
-            raise ConflictError(
-                f"group {paying.reference} names {paying.member_count} of "
-                f"{paying.seats_requested} travellers; name every seat before payment",
-                code="group_members_incomplete",
-            )
-        ticket_changes.require_second_person(paying.total_cents, who, paying.created_by)
-        store.execute(
-            "UPDATE group_bookings SET status = 'paid', paid_cents = ?, paid_by = ?, "
-            "paid_at = ? WHERE id = ?",
-            (paying.total_cents, who, utc_now_iso(), paying.id),
-        )
-        for member in _members(store, paying.id):
-            ticket = tickets.sell_ticket(
-                store,
-                who,
-                paying.service_code,
-                paying.service_date,
-                paying.fare_code,
-                paying.origin_code,
-                paying.destination_code,
-                travel_class=paying.travel_class,
-            )
-            store.execute(
-                "UPDATE group_members SET ticket_reference = ? WHERE id = ?",
-                (ticket.reference, member["id"]),
-            )
-        store.audit(
-            who,
-            "ticket.group_pay",
-            "group_booking",
-            paying.reference,
-            values.format_money(paying.total_cents),
-        )
-    return get_group(store, reference)
-
-
-def cancel_group(store: Store, actor: str | None, reference: str) -> GroupBooking:
-    """Cancel a group, refunding member tickets when it was paid."""
-    with store.mutation(actor) as who:
-        cancelling = get_group(store, reference)
-        if cancelling.status == "cancelled":
-            raise StateError(
-                f"group {cancelling.reference} is already cancelled", code="group_cancelled"
-            )
-        if cancelling.status == "paid":
-            for member in _members(store, cancelling.id):
-                ticket_reference = member["ticket_reference"]
-                if ticket_reference:
-                    ticket_changes.refund_ticket(store, who, str(ticket_reference))
-        store.execute(
-            "UPDATE group_bookings SET status = 'cancelled', cancelled_by = ?, "
-            "cancelled_at = ? WHERE id = ?",
-            (who, utc_now_iso(), cancelling.id),
-        )
-        store.audit(
-            who, "ticket.group_cancel", "group_booking", cancelling.reference, cancelling.status
-        )
-    return get_group(store, reference)
-
-
-def check_in_group(
-    store: Store, actor: str | None, reference: str, *, at: datetime | None = None
-) -> dict[str, object]:
-    """Check in every member ticket of a paid checking."""
-    moment = at
-    checking = get_group(store, reference)
-    if checking.status != "paid":
-        raise StateError(
-            f"only a paid group can check in; this group is {checking.status}",
-            code="group_not_paid",
-        )
-    checked: list[str] = []
-    for member in _members(store, checking.id):
-        ticket_reference = str(member["ticket_reference"])
-        ticket_changes.check_in_ticket(store, actor, ticket_reference, at=moment)
-        checked.append(ticket_reference)
-    return {"group": checking.reference, "checked_in": checked, "count": len(checked)}
 
 
 def list_groups(
