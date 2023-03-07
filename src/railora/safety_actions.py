@@ -175,6 +175,6 @@ def _overdue_entry(action: SafetyAction, as_of: date) -> dict[str, object] | Non
 
 def overdue_actions(store: Store, on_date: str) -> list[dict[str, object]]:
     """Open safety actions past due, oldest first, escalation derived."""
-    as_of = values.parse_date(on_date, field="on_date")
-    entries = [_overdue_entry(action, as_of) for action in list_actions(store, status="open")]
+    overdue_day = values.parse_date(on_date, field="on_date")
+    entries = [_overdue_entry(action, overdue_day) for action in list_actions(store, status="open")]
     return [entry for entry in entries if entry is not None]

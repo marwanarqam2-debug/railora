@@ -247,7 +247,7 @@ def list_hazards(
     station_code: str | None = None,
 ) -> list[dict[str, object]]:
     """The register as of a day, worst residual risk first."""
-    as_of = values.parse_date(on_date, field="on_date")
+    register_day = values.parse_date(on_date, field="on_date")
     filters = (
         values.choice_or_none(status, HAZARD_STATUSES, field="status"),
         values.choice_or_none(scope, HAZARD_SCOPES, field="scope"),
@@ -261,7 +261,7 @@ def list_hazards(
         tuple(value for item in filters for value in (item, item)),
         _hazard_from_row,
     )
-    return [hazard.dated_dict(as_of) for hazard in hazards]
+    return [hazard.dated_dict(register_day) for hazard in hazards]
 
 
 def live_hazard(store: Store, reference: str, action: str) -> Hazard:

@@ -62,6 +62,12 @@ class RiskAssessment(records.Record):
 
 
 _ASSESSMENT_SELECT = "SELECT * FROM safety_assessments "
+
+
+def _audit_assessment(store: Store, who: str, verb: str, reference: str, detail: str) -> None:
+    store.audit(who, f"safety.assessment_{verb}", "safety_assessment", reference, detail)
+
+
 _assessment_from_row = records.row_factory(RiskAssessment)
 
 
@@ -152,10 +158,10 @@ def create_assessment(
                 "INSERT INTO safety_assessment_hazards(assessment_id, hazard_id) VALUES (?, ?)",
                 (assessment_id, hazard.id),
             )
-        store.audit(
+        _audit_assessment(
+            store,
             who,
-            "safety.assessment_create",
-            "safety_assessment",
+            "create",
             reference,
             f"{chosen_kind} residual {res_like * res_sev} "
             f"({safety.risk_band(res_like * res_sev)}) hazards {len(hazards)}",
@@ -175,14 +181,8 @@ def submit_assessment(store: Store, actor: str | None, reference: str) -> RiskAs
             "submitted_at = ? WHERE id = ?",
             (who, utc_now_iso(), assessment.id),
         )
-        store.audit(
-            who,
-            "safety.assessment_submit",
-            "safety_assessment",
-            assessment.reference,
-            assessment.title,
-        )
-    return get_assessment(store, reference)
+        _audit_assessment(store, who, "submit", assessment.reference, assessment.title)
+    return get_assessment(store, assessment.reference)
 
 
 def decide_assessment(
@@ -225,14 +225,10 @@ def decide_assessment(
             "decision_note = ? WHERE id = ?",
             (wanted, who, utc_now_iso(), decision_note or None, assessment.id),
         )
-        store.audit(
-            who,
-            f"safety.assessment_{wanted}",
-            "safety_assessment",
-            assessment.reference,
-            decision_note or assessment.title,
+        _audit_assessment(
+            store, who, wanted, assessment.reference, decision_note or assessment.title
         )
-    return get_assessment(store, reference)
+    return get_assessment(store, assessment.reference)
 
 
 def list_assessments(
@@ -286,9 +282,9 @@ def performance_report(
 ) -> dict[str, object]:
     """Safety performance over a range, judged as of ``on_date``."""
     first, last = values.parse_date_range(from_date, to_date)
-    as_of = values.parse_date(on_date, field="on_date")
-    overdue = safety_actions.overdue_actions(store, as_of.isoformat())
-    register = safety.list_hazards(store, on_date=as_of.isoformat())
+    report_day = values.parse_date(on_date, field="on_date")
+    overdue = safety_actions.overdue_actions(store, report_day.isoformat())
+    register = safety.list_hazards(store, on_date=report_day.isoformat())
     live = [entry for entry in register if entry["status"] != "closed"]
     incidents_in_range = store.scalar_int(
         "SELECT COUNT(*) AS n FROM incidents i JOIN services s ON s.id = i.service_id "
@@ -305,7 +301,7 @@ def performance_report(
     assessments = list_assessments(store)
     return {
         **values.range_fields(first, last),
-        "on_date": as_of.isoformat(),
+        "on_date": report_day.isoformat(),
         "open_hazards": len(live),
         "hazards_by_residual_band": _band_counts(store),
         "hazards_review_overdue": sum(1 for entry in live if entry["review_overdue"]),

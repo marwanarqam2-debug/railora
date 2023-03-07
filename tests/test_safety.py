@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import io
-import json
 import sqlite3
 import tempfile
 import unittest
+from io import StringIO
+from json import loads as json_loads
 from pathlib import Path
 
 from railora import (
@@ -26,51 +26,78 @@ from railora.values import parse_clock
 from railora_fixtures import DAY, ServiceTestCase
 
 
+def _merged(defaults: dict[str, object], over: dict[str, object]) -> dict[str, object]:
+    return {**defaults, **over}
+
+
 class SafetyTestCase(ServiceTestCase):
     def hazard(self, **over: object) -> safety.Hazard:
-        terms: dict[str, object] = {
-            "title": "Broken rail risk",
-            "category": "infrastructure",
-            "scope": "section",
-            "section_from": "ALP",
-            "section_to": "BRK",
-            "likelihood": 4,
-            "severity": 5,
-            "controls": "weekly inspection",
-            "residual_likelihood": 2,
-            "residual_severity": 5,
-            "owner": "pat",
-            "review_due_on": "2027-01-31",
-        }
-        terms.update(over)
+        terms = _merged(
+            {
+                "title": "Broken rail risk",
+                "category": "infrastructure",
+                "scope": "section",
+                "section_from": "ALP",
+                "section_to": "BRK",
+                "likelihood": 4,
+                "severity": 5,
+                "controls": "weekly inspection",
+                "residual_likelihood": 2,
+                "residual_severity": 5,
+                "owner": "pat",
+                "review_due_on": "2027-01-31",
+            },
+            over,
+        )
         return safety.register_hazard(self.store, "sam", **terms)  # type: ignore[arg-type]
 
     def action(
         self, hazard: safety.Hazard, due: str = "2027-01-15", **over: object
     ) -> safety_actions.SafetyAction:
-        terms: dict[str, object] = {
-            "title": "Replace rail",
-            "owner": "pat",
-            "due_on": due,
-            "hazard_reference": hazard.reference,
-        }
-        terms.update(over)
+        terms = _merged(
+            {
+                "title": "Replace rail",
+                "owner": "pat",
+                "due_on": due,
+                "hazard_reference": hazard.reference,
+            },
+            over,
+        )
         return safety_actions.add_action(self.store, "sam", **terms)  # type: ignore[arg-type]
 
     def assessment(
         self, hazard: safety.Hazard, possession_id: int | None = None, **over: object
     ) -> safety_assessments.RiskAssessment:
-        terms: dict[str, object] = {
-            "kind": "possession" if possession_id else "service_change",
-            "title": "Grinding under lookouts",
-            "hazard_references": (hazard.reference,),
-            "residual_likelihood": 1,
-            "residual_severity": 5,
-            "possession_id": possession_id,
-            "controls": "lookouts and reduced speed",
-        }
-        terms.update(over)
+        terms = _merged(
+            {
+                "kind": "possession" if possession_id else "service_change",
+                "title": "Grinding under lookouts",
+                "hazard_references": (hazard.reference,),
+                "residual_likelihood": 1,
+                "residual_severity": 5,
+                "possession_id": possession_id,
+                "controls": "lookouts and reduced speed",
+            },
+            over,
+        )
         return safety_assessments.create_assessment(self.store, "sam", **terms)  # type: ignore[arg-type]
+
+    def network_hazard(self, **over: object) -> safety.Hazard:
+        return self.hazard(scope="network", section_from=None, section_to=None, **over)
+
+    def decide(
+        self,
+        assessment: safety_assessments.RiskAssessment,
+        actor: str = "pat",
+        decision: str = "approved",
+        note: str = "",
+    ) -> safety_assessments.RiskAssessment:
+        return safety_assessments.decide_assessment(
+            self.store, actor, assessment.reference, decision=decision, note=note
+        )
+
+    def submit(self, assessment: safety_assessments.RiskAssessment) -> None:
+        safety_assessments.submit_assessment(self.store, "sam", assessment.reference)
 
     def approve_possession(self, possession_id: int) -> possessions.Possession:
         return possessions.transition_possession(self.store, "pat", possession_id, "approved")
@@ -78,9 +105,9 @@ class SafetyTestCase(ServiceTestCase):
 
 class HazardRegisterTests(SafetyTestCase):
     def test_scores_bands_and_presentation(self) -> None:
-        hazard = self.hazard()
-        self.assertEqual((hazard.risk_score, hazard.residual_score), (20, 10))
-        presented = hazard.to_dict()
+        scored = self.hazard()
+        self.assertEqual((scored.risk_score, scored.residual_score), (20, 10))
+        presented = scored.to_dict()
         self.assertEqual((presented["risk_band"], presented["residual_band"]), ("extreme", "high"))
         self.assertEqual(presented["section"], "ALP-BRK")
         self.assertNotIn("section_id", presented)
@@ -98,13 +125,7 @@ class HazardRegisterTests(SafetyTestCase):
             self.assertEqual(safety.risk_band(score), band)
 
     def test_residual_defaults_and_cannot_exceed_risk(self) -> None:
-        hazard = self.hazard(
-            residual_likelihood=None,
-            residual_severity=None,
-            scope="network",
-            section_from=None,
-            section_to=None,
-        )
+        hazard = self.network_hazard(residual_likelihood=None, residual_severity=None)
         self.assertEqual(hazard.residual_score, hazard.risk_score)
         with self.assert_error("residual_exceeds_risk"):
             self.hazard(likelihood=1, severity=2, residual_likelihood=5, residual_severity=5)
@@ -272,22 +293,15 @@ class AssessmentTests(SafetyTestCase):
         with self.assert_error("safety_hazard_blocking"):
             self.approve_possession(possession.id)
         assessment = self.assessment(hazard, possession.id)
-        safety_assessments.submit_assessment(self.store, "sam", assessment.reference)
+        self.submit(assessment)
         with self.assert_error("segregation_of_duties"):
-            safety_assessments.decide_assessment(
-                self.store, "sam", assessment.reference, decision="approved"
-            )
-        decided = safety_assessments.decide_assessment(
-            self.store, "pat", assessment.reference, decision="approved"
-        )
+            self.decide(assessment, actor="sam")
+        decided = self.decide(assessment)
         self.assertEqual(decided.to_dict()["hazards"], [hazard.reference])
         self.assertEqual(self.approve_possession(possession.id).status, "approved")
 
     def test_station_hazard_blocks_but_network_and_low_do_not(self) -> None:
-        self.hazard(
-            scope="network",
-            section_from=None,
-            section_to=None,
+        self.network_hazard(
             likelihood=5,
             severity=5,
             residual_likelihood=5,
@@ -311,23 +325,15 @@ class AssessmentTests(SafetyTestCase):
 
     def test_extreme_residual_cannot_be_approved(self) -> None:
         assessment = self.assessment(self.hazard(), residual_likelihood=5, residual_severity=4)
-        safety_assessments.submit_assessment(self.store, "sam", assessment.reference)
+        self.submit(assessment)
         with self.assert_error("safety_residual_too_high"):
-            safety_assessments.decide_assessment(
-                self.store, "pat", assessment.reference, decision="approved"
-            )
+            self.decide(assessment)
         with self.assert_error("assessment_refusal_note_required"):
-            safety_assessments.decide_assessment(
-                self.store, "pat", assessment.reference, decision="refused"
-            )
-        refused = safety_assessments.decide_assessment(
-            self.store, "pat", assessment.reference, decision="refused", note="redesign the change"
-        )
+            self.decide(assessment, decision="refused")
+        refused = self.decide(assessment, decision="refused", note="redesign the change")
         self.assertEqual(refused.status, "refused")
         with self.assert_error("assessment_not_submitted"):
-            safety_assessments.decide_assessment(
-                self.store, "pat", assessment.reference, decision="refused", note="again"
-            )
+            self.decide(assessment, decision="refused", note="again")
 
     def test_assessment_validation_and_listing(self) -> None:
         hazard = self.hazard()
@@ -339,12 +345,10 @@ class AssessmentTests(SafetyTestCase):
             self.assessment(hazard, hazard_references=(hazard.reference, hazard.reference))
         draft = self.assessment(hazard)
         with self.assert_error("assessment_not_submitted"):
-            safety_assessments.decide_assessment(
-                self.store, "pat", draft.reference, decision="approved"
-            )
-        safety_assessments.submit_assessment(self.store, "sam", draft.reference)
+            self.decide(draft)
+        self.submit(draft)
         with self.assert_error("assessment_not_draft"):
-            safety_assessments.submit_assessment(self.store, "sam", draft.reference)
+            self.submit(draft)
         listed = safety_assessments.list_assessments(
             self.store, status="submitted", kind="service_change"
         )
@@ -358,15 +362,8 @@ class AssessmentTests(SafetyTestCase):
 class PerformanceReportTests(SafetyTestCase):
     def test_report_bands_overdue_and_incident_rate(self) -> None:
         hazard = self.hazard(review_due_on="2026-12-01")
-        self.hazard(
-            title="Extreme",
-            scope="network",
-            section_from=None,
-            section_to=None,
-            likelihood=5,
-            severity=5,
-            residual_likelihood=5,
-            residual_severity=4,
+        self.network_hazard(
+            title="Extreme", likelihood=5, severity=5, residual_likelihood=5, residual_severity=4
         )
         self.action(hazard, due="2026-11-01", title="Old")
         self.report("track", "major", 15, "rail defect")
@@ -403,10 +400,10 @@ class PerformanceReportTests(SafetyTestCase):
 
 class SafetyCliTests(SafetyTestCase):
     def run_cli(self, *argv: str) -> tuple[int, object]:
-        out = io.StringIO()
+        out = StringIO()
         code = main(["--db", str(Path(self.tmp.name) / "network.db"), "--json", *argv], out=out)
         text = out.getvalue().strip()
-        return code, json.loads(text) if text else None
+        return code, json_loads(text) if text else None
 
     def test_cli_round_trip(self) -> None:
         code, hazard = self.run_cli(
