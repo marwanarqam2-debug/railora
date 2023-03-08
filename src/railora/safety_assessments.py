@@ -51,12 +51,13 @@ class RiskAssessment(records.Record):
 
     @property
     def residual_score(self) -> int:
-        return self.residual_likelihood * self.residual_severity
+        return safety.risk_score(self.residual_likelihood, self.residual_severity)
 
     def presentation_extra(self) -> dict[str, object]:
+        band = safety.risk_band(self.residual_score)
         return {
             "residual_score": self.residual_score,
-            "residual_band": safety.risk_band(self.residual_score),
+            "residual_band": band,
             "hazards": list(self.hazard_references),
         }
 
@@ -122,7 +123,7 @@ def create_assessment(
         residual_likelihood, residual_severity, prefix="residual_"
     )
     detail = values.optional_text(description, field="description", max_length=1000)
-    control_text = values.optional_text(controls, field="controls", max_length=1000)
+    control_text = values.optional_text(controls, field="assessment controls", max_length=1000)
     with store.mutation(actor) as who:
         if possession_id is not None:
             possession = possessions.get_possession(store, possession_id)

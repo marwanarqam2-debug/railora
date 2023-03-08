@@ -151,45 +151,81 @@ def metrics_text(store: Store) -> str:
     for name, value in gauges.items():
         lines.append(f"# TYPE {name} gauge")
         lines.append(f"{name} {value}")
-    # Every by-status gauge in one query, accessibility included; the
-    # metric name travels as a literal column so no table name is ever
-    # interpolated into SQL.
+    # Every by-status gauge in one query; table names are literals
+    # in this closed tuple and metric names travel as bound values.
+    status_tables = (
+        (
+            "railora_services_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM services GROUP BY status",
+        ),
+        (
+            "railora_incidents_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM incidents GROUP BY status",
+        ),
+        (
+            "railora_incident_actions_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM incident_actions GROUP BY status",
+        ),
+        (
+            "railora_maintenance_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM maintenance_records GROUP BY status",
+        ),
+        (
+            "railora_consignments_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM consignments GROUP BY status",
+        ),
+        (
+            "railora_freight_flows_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM freight_flows GROUP BY status",
+        ),
+        (
+            "railora_tickets_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM tickets GROUP BY status",
+        ),
+        (
+            "railora_possessions_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM possessions GROUP BY status",
+        ),
+        (
+            "railora_retail_leases_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM retail_leases GROUP BY status",
+        ),
+        (
+            "railora_retail_units_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM retail_units GROUP BY status",
+        ),
+        (
+            "railora_units_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM stock_units GROUP BY status",
+        ),
+        (
+            "railora_accessibility_outages_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM accessibility_outages GROUP BY status",
+        ),
+        (
+            "railora_accessibility_audits_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM accessibility_audits GROUP BY status",
+        ),
+        (
+            "railora_assistance_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM assistance_bookings GROUP BY status",
+        ),
+        (
+            "railora_safety_hazards_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM safety_hazards GROUP BY status",
+        ),
+        (
+            "railora_safety_actions_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM safety_actions GROUP BY status",
+        ),
+        (
+            "railora_safety_assessments_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM safety_assessments GROUP BY status",
+        ),
+    )
     status_rows = store.fetchall(
-        "SELECT 'railora_services_by_status' AS metric, status, COUNT(*) AS n "
-        "FROM services GROUP BY status "
-        "UNION ALL SELECT 'railora_incidents_by_status', status, COUNT(*) "
-        "FROM incidents GROUP BY status "
-        "UNION ALL SELECT 'railora_incident_actions_by_status', status, COUNT(*) "
-        "FROM incident_actions GROUP BY status "
-        "UNION ALL SELECT 'railora_maintenance_by_status', status, COUNT(*) "
-        "FROM maintenance_records GROUP BY status "
-        "UNION ALL SELECT 'railora_consignments_by_status', status, COUNT(*) "
-        "FROM consignments GROUP BY status "
-        "UNION ALL SELECT 'railora_freight_flows_by_status', status, COUNT(*) "
-        "FROM freight_flows GROUP BY status "
-        "UNION ALL SELECT 'railora_tickets_by_status', status, COUNT(*) "
-        "FROM tickets GROUP BY status "
-        "UNION ALL SELECT 'railora_possessions_by_status', status, COUNT(*) "
-        "FROM possessions GROUP BY status "
-        "UNION ALL SELECT 'railora_retail_leases_by_status', status, COUNT(*) "
-        "FROM retail_leases GROUP BY status "
-        "UNION ALL SELECT 'railora_retail_units_by_status', status, COUNT(*) "
-        "FROM retail_units GROUP BY status "
-        "UNION ALL SELECT 'railora_units_by_status', status, COUNT(*) "
-        "FROM stock_units GROUP BY status "
-        "UNION ALL SELECT 'railora_accessibility_outages_by_status', status, COUNT(*) "
-        "FROM accessibility_outages GROUP BY status "
-        "UNION ALL SELECT 'railora_accessibility_audits_by_status', status, COUNT(*) "
-        "FROM accessibility_audits GROUP BY status "
-        "UNION ALL SELECT 'railora_assistance_by_status', status, COUNT(*) "
-        "FROM assistance_bookings GROUP BY status "
-        "UNION ALL SELECT 'railora_safety_hazards_by_status', status, COUNT(*) "
-        "FROM safety_hazards GROUP BY status "
-        "UNION ALL SELECT 'railora_safety_actions_by_status', status, COUNT(*) "
-        "FROM safety_actions GROUP BY status "
-        "UNION ALL SELECT 'railora_safety_assessments_by_status', status, COUNT(*) "
-        "FROM safety_assessments GROUP BY status "
-        "ORDER BY metric, status"
+        " UNION ALL ".join(query for _metric, query in status_tables) + " ORDER BY metric, status",
+        tuple(metric for metric, _query in status_tables),
     )
     current = ""
     for row in status_rows:

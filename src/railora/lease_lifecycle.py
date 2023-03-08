@@ -136,7 +136,7 @@ def terminate_lease(
             (ends.isoformat(), why, lease.id),
         )
         store.audit(who, "retail.lease_terminate", "retail_lease", lease.reference, why)
-    return leases.get_lease(store, reference)
+    return leases.get_lease(store, lease.reference)
 
 
 def expire_lease(
@@ -162,4 +162,4 @@ def expire_lease(
             lease.reference,
             f"term ended {lease.ends_on}",
         )
-    return leases.get_lease(store, reference)
+    return leases.get_lease(store, lease.reference)

@@ -82,6 +82,10 @@ class SafetyTestCase(ServiceTestCase):
         )
         return safety_assessments.create_assessment(self.store, "sam", **terms)  # type: ignore[arg-type]
 
+    def raw_action(self, **over: object) -> safety_actions.SafetyAction:
+        terms = _merged({"title": "Orphan", "owner": "pat", "due_on": "2027-01-10"}, over)
+        return safety_actions.add_action(self.store, "sam", **terms)  # type: ignore[arg-type]
+
     def network_hazard(self, **over: object) -> safety.Hazard:
         return self.hazard(scope="network", section_from=None, section_to=None, **over)
 
@@ -179,12 +183,12 @@ class HazardRegisterTests(SafetyTestCase):
         )
 
     def test_mitigate_review_close_reopen(self) -> None:
-        hazard = self.hazard()
+        mitigated_hazard = self.hazard()
         with self.assert_error("mitigation_not_lower"):
             safety.mitigate_hazard(
                 self.store,
                 "sam",
-                hazard.reference,
+                mitigated_hazard.reference,
                 controls="same",
                 residual_likelihood=2,
                 residual_severity=5,
@@ -192,7 +196,7 @@ class HazardRegisterTests(SafetyTestCase):
         mitigated = safety.mitigate_hazard(
             self.store,
             "sam",
-            hazard.reference,
+            mitigated_hazard.reference,
             controls="rail replacement",
             residual_likelihood=1,
             residual_severity=5,
@@ -200,43 +204,51 @@ class HazardRegisterTests(SafetyTestCase):
         self.assertEqual((mitigated.status, mitigated.residual_score), ("mitigated", 5))
         with self.assert_error("review_order"):
             safety.review_hazard(
-                self.store, "sam", hazard.reference, on_date=DAY, next_review_on=DAY
+                self.store, "sam", mitigated_hazard.reference, on_date=DAY, next_review_on=DAY
             )
         reviewed = safety.review_hazard(
-            self.store, "pat", hazard.reference, on_date=DAY, next_review_on="2027-06-30"
+            self.store, "pat", mitigated_hazard.reference, on_date=DAY, next_review_on="2027-06-30"
         )
         self.assertEqual(reviewed.last_reviewed_on, DAY)
-        action = self.action(hazard)
+        action = self.action(mitigated_hazard)
         with self.assert_error("hazard_open_actions"):
-            safety.close_hazard(self.store, "sam", hazard.reference)
+            safety.close_hazard(self.store, "sam", mitigated_hazard.reference)
         safety_actions.transition_action(self.store, "pat", action.reference, "done")
-        self.assertEqual(safety.close_hazard(self.store, "sam", hazard.reference).status, "closed")
+        self.assertEqual(
+            safety.close_hazard(self.store, "sam", mitigated_hazard.reference).status, "closed"
+        )
         with self.assert_error("hazard_closed"):
             safety.review_hazard(
-                self.store, "sam", hazard.reference, on_date=DAY, next_review_on="2027-06-30"
+                self.store,
+                "sam",
+                mitigated_hazard.reference,
+                on_date=DAY,
+                next_review_on="2027-06-30",
             )
         reopened = safety.reopen_hazard(
-            self.store, "sam", hazard.reference, review_due_on="2027-03-31"
+            self.store, "sam", mitigated_hazard.reference, review_due_on="2027-03-31"
         )
         self.assertEqual(reopened.status, "open")
         with self.assert_error("hazard_not_closed"):
-            safety.reopen_hazard(self.store, "sam", hazard.reference, review_due_on="2027-03-31")
+            safety.reopen_hazard(
+                self.store, "sam", mitigated_hazard.reference, review_due_on="2027-03-31"
+            )
         with self.assert_error("hazard_not_found"):
             safety.get_hazard(self.store, "HZ00000000")
 
 
 class SafetyActionTests(SafetyTestCase):
     def test_links_to_hazard_incident_and_review(self) -> None:
-        hazard = self.hazard()
+        linked_hazard = self.hazard()
         incident = self.report("track", "major", 20, "broken rail found")
         incidents.transition_incident(self.store, "sam", incident.id, "investigating")
         review = incident_reviews.open_review(self.store, "sam", incident.id)
         action = self.action(
-            hazard, incident_id=incident.id, review_id=review.id, title="Ultrasonic testing"
+            linked_hazard, incident_id=incident.id, review_id=review.id, title="Ultrasonic testing"
         )
         self.assertEqual((action.incident_id, action.review_id), (incident.id, review.id))
-        self.assertEqual(safety.get_hazard(self.store, hazard.reference).open_actions, 1)
-        listed = safety_actions.list_actions(self.store, hazard_reference=hazard.reference)
+        self.assertEqual(safety.get_hazard(self.store, linked_hazard.reference).open_actions, 1)
+        listed = safety_actions.list_actions(self.store, hazard_reference=linked_hazard.reference)
         self.assertEqual([i.reference for i in listed], [action.reference])
         self.assertEqual(
             len(safety_actions.list_actions(self.store, owner="pat", status="open")), 1
@@ -244,33 +256,22 @@ class SafetyActionTests(SafetyTestCase):
 
     def test_unlinked_and_closed_links_refused(self) -> None:
         with self.assert_error("safety_action_unlinked"):
-            safety_actions.add_action(
-                self.store, "sam", title="Orphan", owner="pat", due_on="2027-01-10"
-            )
+            self.raw_action()
         with self.assert_error("review_not_found"):
-            safety_actions.add_action(
-                self.store, "sam", title="Ghost", owner="pat", due_on="2027-01-10", review_id=999
-            )
+            self.raw_action(title="Ghost", review_id=999)
         incident = self.report("signal", "minor", 5, "signal flicker")
         incidents.transition_incident(self.store, "sam", incident.id, "resolved")
         with self.assert_error("incident_resolved"):
-            safety_actions.add_action(
-                self.store,
-                "sam",
-                title="Late",
-                owner="pat",
-                due_on="2027-01-10",
-                incident_id=incident.id,
-            )
-        hazard = self.hazard()
-        safety.close_hazard(self.store, "sam", hazard.reference)
+            self.raw_action(title="Late", incident_id=incident.id)
+        closed_hazard = self.hazard()
+        safety.close_hazard(self.store, "sam", closed_hazard.reference)
         with self.assert_error("hazard_closed"):
-            self.action(hazard)
+            self.action(closed_hazard)
 
     def test_overdue_escalation_ladder(self) -> None:
-        hazard = self.hazard()
+        overdue_hazard = self.hazard()
         for due in ("2026-12-20", "2026-12-10", "2026-11-01", "2027-01-01"):
-            self.action(hazard, due=due, title=f"Due {due}")
+            self.action(overdue_hazard, due=due, title=f"Due {due}")
         overdue = safety_actions.overdue_actions(self.store, DAY)
         self.assertEqual(
             [(e["days_overdue"], e["escalation_level"], e["escalate_to"]) for e in overdue],
@@ -301,12 +302,7 @@ class AssessmentTests(SafetyTestCase):
         self.assertEqual(self.approve_possession(possession.id).status, "approved")
 
     def test_station_hazard_blocks_but_network_and_low_do_not(self) -> None:
-        self.network_hazard(
-            likelihood=5,
-            severity=5,
-            residual_likelihood=5,
-            residual_severity=5,
-        )
+        self.network_hazard(likelihood=5, severity=5, residual_likelihood=5, residual_severity=5)
         self.hazard(title="Minor", residual_likelihood=1, residual_severity=4)
         self.assertEqual(self.approve_possession(self.propose_possession().id).status, "approved")
         self.hazard(scope="station", station_code="BRK", section_from=None, section_to=None)
@@ -324,26 +320,31 @@ class AssessmentTests(SafetyTestCase):
             self.approve_possession(second.id)
 
     def test_extreme_residual_cannot_be_approved(self) -> None:
-        assessment = self.assessment(self.hazard(), residual_likelihood=5, residual_severity=4)
-        self.submit(assessment)
+        extreme_assessment = self.assessment(
+            self.hazard(), residual_likelihood=5, residual_severity=4
+        )
+        self.submit(extreme_assessment)
         with self.assert_error("safety_residual_too_high"):
-            self.decide(assessment)
+            self.decide(extreme_assessment)
         with self.assert_error("assessment_refusal_note_required"):
-            self.decide(assessment, decision="refused")
-        refused = self.decide(assessment, decision="refused", note="redesign the change")
+            self.decide(extreme_assessment, decision="refused")
+        refused = self.decide(extreme_assessment, decision="refused", note="redesign the change")
         self.assertEqual(refused.status, "refused")
         with self.assert_error("assessment_not_submitted"):
-            self.decide(assessment, decision="refused", note="again")
+            self.decide(extreme_assessment, decision="refused", note="again")
 
     def test_assessment_validation_and_listing(self) -> None:
-        hazard = self.hazard()
+        assessed_hazard = self.hazard()
         with self.assert_error("assessment_no_hazards"):
-            self.assessment(hazard, hazard_references=())
+            self.assessment(assessed_hazard, hazard_references=())
         with self.assert_error("assessment_possession_link"):
-            self.assessment(hazard, kind="possession")
+            self.assessment(assessed_hazard, kind="possession")
         with self.assert_error("assessment_duplicate"):
-            self.assessment(hazard, hazard_references=(hazard.reference, hazard.reference))
-        draft = self.assessment(hazard)
+            self.assessment(
+                assessed_hazard,
+                hazard_references=(assessed_hazard.reference, assessed_hazard.reference),
+            )
+        draft = self.assessment(assessed_hazard)
         with self.assert_error("assessment_not_submitted"):
             self.decide(draft)
         self.submit(draft)
@@ -356,7 +357,7 @@ class AssessmentTests(SafetyTestCase):
         closed = self.propose_possession()
         possessions.transition_possession(self.store, "sam", closed.id, "cancelled")
         with self.assert_error("possession_closed"):
-            self.assessment(hazard, closed.id)
+            self.assessment(assessed_hazard, closed.id)
 
 
 class PerformanceReportTests(SafetyTestCase):
@@ -387,8 +388,8 @@ class PerformanceReportTests(SafetyTestCase):
         self.assertFalse(report["partial"])
 
     def test_health_and_metrics_carry_safety(self) -> None:
-        hazard = self.hazard(review_due_on="2026-12-01")
-        self.action(hazard, due="2026-12-01", title="Old")
+        stale_hazard = self.hazard(review_due_on="2026-12-01")
+        self.action(stale_hazard, due="2026-12-01", title="Old")
         warnings = observability.health(self.store, on_date=DAY)["warnings"]
         self.assertEqual(warnings["overdue_safety_actions"], 1)  # type: ignore[index]
         self.assertEqual(warnings["hazards_review_overdue"], 1)  # type: ignore[index]
@@ -405,8 +406,13 @@ class SafetyCliTests(SafetyTestCase):
         text = out.getvalue().strip()
         return code, json_loads(text) if text else None
 
+    def cli_ok(self, *argv: str) -> object:
+        code, payload = self.run_cli(*argv)
+        self.assertEqual(code, 0, argv)
+        return payload
+
     def test_cli_round_trip(self) -> None:
-        code, hazard = self.run_cli(
+        hazard = self.cli_ok(
             "--actor",
             "sam",
             "safety",
@@ -434,9 +440,8 @@ class SafetyCliTests(SafetyTestCase):
             "--review-due",
             "2027-01-31",
         )
-        self.assertEqual(code, 0)
         reference = hazard["reference"]  # type: ignore[index]
-        code, _action = self.run_cli(
+        self.cli_ok(
             "--actor",
             "sam",
             "safety",
@@ -450,10 +455,9 @@ class SafetyCliTests(SafetyTestCase):
             "--hazard",
             reference,
         )
-        self.assertEqual(code, 0)
         code, overdue = self.run_cli("safety", "overdue", "--on", DAY)
         self.assertEqual((code, len(overdue)), (0, 1))  # type: ignore[arg-type]
-        code, assessment = self.run_cli(
+        assessment = self.cli_ok(
             "--actor",
             "sam",
             "safety",
@@ -469,7 +473,6 @@ class SafetyCliTests(SafetyTestCase):
             "--residual-severity",
             "5",
         )
-        self.assertEqual(code, 0)
         assessed = assessment["reference"]  # type: ignore[index]
         self.assertEqual(
             self.run_cli("--actor", "sam", "safety", "assessment-submit", assessed)[0], 0

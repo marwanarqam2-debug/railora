@@ -44,6 +44,11 @@ RISK_BANDS = ("low", "medium", "high", "extreme")
 BLOCKING_RESIDUAL_SCORE = 10
 
 
+def risk_score(likelihood: int, severity: int) -> int:
+    """Likelihood x severity on the 1-25 matrix."""
+    return likelihood * severity
+
+
 def risk_band(score: int) -> str:
     """Band for a likelihood x severity score on the 1-25 matrix."""
     if score >= 17:
@@ -358,7 +363,7 @@ def close_hazard(store: Store, actor: str | None, reference: str) -> Hazard:
 
 def reopen_hazard(store: Store, actor: str | None, reference: str, *, review_due_on: str) -> Hazard:
     """Reopen a closed hazard with a fresh review date."""
-    review_due = values.parse_date(review_due_on, field="review_due_on").isoformat()
+    next_review = values.parse_date(review_due_on, field="review_due_on").isoformat()
     with store.mutation(actor) as who:
         hazard = get_hazard(store, reference)
         if hazard.status != "closed":
@@ -366,7 +371,7 @@ def reopen_hazard(store: Store, actor: str | None, reference: str, *, review_due
                 f"hazard {hazard.reference} is {hazard.status}, not closed",
                 code="hazard_not_closed",
             )
-        return _update_hazard(store, who, hazard, "reopen", (review_due,), f"review {review_due}")
+        return _update_hazard(store, who, hazard, "reopen", (next_review,), f"review {next_review}")
 
 
 def blocking_hazards(

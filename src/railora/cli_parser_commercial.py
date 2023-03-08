@@ -14,6 +14,7 @@ from railora.cli_parser_freight import add_freight_commands
 from railora.cli_parser_helpers import (
     args,
     group,
+    named_leaves,
     note,
     on,
     range_args,
@@ -117,16 +118,16 @@ def add_commercial_commands(commands: SubParsers) -> None:
     gcreate.add_argument("--seats", type=int, required=True)
     gcreate.add_argument("--class", dest="travel_class", default="standard")
     gcreate.add_argument("--hold-expires", default=None, help="hold expiry date")
-    for name in ("group-member-add", "group-member-remove"):
-        sub = ticket_cmd.add_parser(name, help=f"{name} a group traveller")
-        args(sub, "reference")
-        sub.add_argument("--passenger", required=True)
+    for member_leaf in named_leaves(
+        ticket_cmd, ("group-member-add", "group-member-remove"), "a group traveller"
+    ):
+        member_leaf.add_argument("--passenger", required=True)
     gconfirm = ticket_cmd.add_parser("group-confirm", help="reserve the group seat block")
     args(gconfirm, "reference")
     on(gconfirm)
-    for name in ("group-pay", "group-cancel", "group-show", "group-check-in"):
-        sub = ticket_cmd.add_parser(name, help=f"{name} a group booking")
-        args(sub, "reference")
+    named_leaves(
+        ticket_cmd, ("group-pay", "group-cancel", "group-show", "group-check-in"), "a group booking"
+    )
     glist = ticket_cmd.add_parser("group-list", help="list group bookings")
     status(glist)
     glist.add_argument("--service", default=None)
@@ -144,9 +145,11 @@ def add_commercial_commands(commands: SubParsers) -> None:
     args(bike_book, "reference")
     bike_book.add_argument("--booked-on", required=True)
     bike_book.add_argument("--fee", default=None, help="fee, e.g. 3.00")
-    for name in ("bike-check-in", "bike-cancel", "bike-no-show", "bike-show"):
-        sub = ticket_cmd.add_parser(name, help=f"{name} a bicycle reservation")
-        args(sub, "reference")
+    named_leaves(
+        ticket_cmd,
+        ("bike-check-in", "bike-cancel", "bike-no-show", "bike-show"),
+        "a bicycle reservation",
+    )
     bike_summary = ticket_cmd.add_parser("bike-summary", help="bike picture for a service")
     args(bike_summary, "service", "date")
     bike_leg = ticket_cmd.add_parser("bike-leg", help="free bike spaces for a leg")
@@ -168,11 +171,10 @@ def add_commercial_commands(commands: SubParsers) -> None:
     args(lenrol, "code", "name")
     lenrol.add_argument("--email", required=True)
     lenrol.add_argument("--joined-on", required=True)
-    for name in ("suspend", "reactivate", "balance"):
-        sub = loyalty_cmd.add_parser(name, help=f"{name} a loyalty member")
-        args(sub, "code")
-        if name == "balance":
-            on(sub)
+    named_leaves(loyalty_cmd, ("suspend", "reactivate"), "a loyalty member", "code")
+    balance = loyalty_cmd.add_parser("balance", help="balance a loyalty member")
+    args(balance, "code")
+    on(balance)
     learn = loyalty_cmd.add_parser("earn", help="credit points for a ticket")
     args(learn, "code", "reference")
     learn.add_argument("--earned-on", required=True)
@@ -200,9 +202,7 @@ def add_commercial_commands(commands: SubParsers) -> None:
     citems = catering_cmd.add_parser("item-list", help="list menu items")
     citems.add_argument("--category", default=None)
     citems.add_argument("--active-only", action="store_true")
-    for name in ("item-deactivate", "item-activate"):
-        sub = catering_cmd.add_parser(name, help=f"{name} a menu item")
-        args(sub, "code")
+    named_leaves(catering_cmd, ("item-deactivate", "item-activate"), "a menu item", "code")
     creprice = catering_cmd.add_parser("item-reprice", help="change a menu price")
     args(creprice, "code")
     creprice.add_argument("--price", required=True)
@@ -214,9 +214,11 @@ def add_commercial_commands(commands: SubParsers) -> None:
     cline.add_argument("--qty", type=int, default=1)
     cunline = catering_cmd.add_parser("line-remove", help="remove an order line")
     args(cunline, "reference", "code")
-    for name in ("order-prepare", "order-deliver", "order-cancel", "order-show"):
-        sub = catering_cmd.add_parser(name, help=f"{name} a catering order")
-        args(sub, "reference")
+    named_leaves(
+        catering_cmd,
+        ("order-prepare", "order-deliver", "order-cancel", "order-show"),
+        "a catering order",
+    )
     colist = catering_cmd.add_parser("order-list", help="list catering orders")
     colist.add_argument("--service", default=None)
     colist.add_argument("--date", default=None)
