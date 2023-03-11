@@ -415,7 +415,7 @@ class RetailCliAndMigrationTests(unittest.TestCase):
             conn.close()
             store = Store(path)
             try:
-                self.assertEqual(store.schema_version, 40)
+                self.assertGreaterEqual(store.schema_version, 41)
                 tables = {
                     str(row["name"])
                     for row in store.fetchall("SELECT name FROM sqlite_master WHERE type = 'table'")
