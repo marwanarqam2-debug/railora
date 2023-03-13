@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from railora.cli_parser_helpers import (
     args,
     group,
+    named_leaves,
     on,
     range_args,
     station_option,
@@ -72,9 +73,9 @@ def add_assistance_commands(station: SubParsers) -> None:
     assist_confirm = station.add_parser("assist-confirm", help="confirm with staff")
     args(assist_confirm, "reference")
     assist_confirm.add_argument("--staff", required=True)
-    for name in ("assist-complete", "assist-cancel", "assist-no-show"):
-        sub = station.add_parser(name, help=f"{name} an assistance booking")
-        args(sub, "reference")
+    named_leaves(
+        station, ("assist-complete", "assist-cancel", "assist-no-show"), "an assistance booking"
+    )
     assist_list = station.add_parser("assist-list", help="list assistance bookings")
     assist_list.add_argument("--date", default=None)
     station_status(assist_list)
@@ -171,9 +172,12 @@ def add_retail_commands(station: SubParsers) -> None:
     tenant_add.add_argument("--terms-days", type=int, default=14)
     tenant_list = station.add_parser("retail-tenant-list", help="list retail tenants")
     status(tenant_list)
-    for name in ("retail-tenant-show", "retail-tenant-suspend", "retail-tenant-reactivate"):
-        sub = station.add_parser(name, help=f"{name} for a retail tenant")
-        args(sub, "code")
+    named_leaves(
+        station,
+        ("retail-tenant-show", "retail-tenant-suspend", "retail-tenant-reactivate"),
+        "for a retail tenant",
+        "code",
+    )
     lease_create = station.add_parser("retail-lease-create", help="let a unit to a tenant")
     args(lease_create, "station", "unit", "tenant")
     range_args(lease_create, "starts_on", "ends_on")

@@ -239,6 +239,29 @@ railora --db network.db incident propagation 1
 railora --db network.db incident list --status open
 ```
 
+## Safety management
+
+The hazard register scores each hazard likelihood x severity (1-5 each)
+before controls and as residual risk after them, scoped to a station, a
+section or the whole network, with an owner and a review date; an open
+hazard past its review date is flagged in the register. Safety actions
+are the dated, owned work against a hazard, an incident or a root-cause
+review, and overdue actions escalate by age -- supervisor, manager, then
+executive. A risk assessment judges a possession or a service change
+against named hazards: a second person decides it, extreme residual
+risk cannot be approved at all, and a possession may not be approved
+while a high-residual hazard on its section or either end station has
+no approved assessment covering it. `safety report` rolls open hazards
+by residual band, overdue actions, expired reviews and incidents per
+100,000 service-kilometres into one dated answer.
+
+```bash
+railora --db network.db --actor sam safety hazard-add --title "Broken rail risk" --category infrastructure --scope section --section-from ALP --section-to BRK --likelihood 4 --severity 5 --controls "weekly inspection" --residual-likelihood 1 --residual-severity 5 --owner pat --review-due 2027-01-31
+railora --db network.db safety hazard-list --on 2022-12-24
+railora --db network.db safety overdue --on 2022-12-24
+railora --db network.db safety report --from 2022-12-24 --to 2022-12-24 --on 2022-12-24
+```
+
 ## Disruption management
 
 When something breaks, declare a disruption pinned to a station, a

@@ -12,6 +12,7 @@ from railora import (
     catering,
     catering_menu,
     exchanges,
+    group_lifecycle,
     groups,
     inventory,
     inventory_reports,
@@ -154,10 +155,12 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
         "group-confirm": lambda a, s: groups.confirm_group(
             s, a.actor, a.reference, on_date=a.on_date
         ).to_dict(),
-        "group-pay": lambda a, s: groups.pay_group(s, a.actor, a.reference).to_dict(),
-        "group-cancel": lambda a, s: groups.cancel_group(s, a.actor, a.reference).to_dict(),
+        "group-pay": lambda a, s: group_lifecycle.pay_group(s, a.actor, a.reference).to_dict(),
+        "group-cancel": lambda a, s: group_lifecycle.cancel_group(
+            s, a.actor, a.reference
+        ).to_dict(),
         "group-show": lambda a, s: groups.group_detail(s, a.reference),
-        "group-check-in": lambda a, s: groups.check_in_group(s, a.actor, a.reference),
+        "group-check-in": lambda a, s: group_lifecycle.check_in_group(s, a.actor, a.reference),
         "group-list": lambda a, s: dicts(
             groups.list_groups(s, status=a.status, service_code=a.service)
         ),

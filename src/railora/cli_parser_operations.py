@@ -1,22 +1,29 @@
 """Operations command declaration: infrastructure and oversight.
 
-Possessions, incidents, reports, export, actors and audit -- the
+Possessions, incidents, safety, reports, export, actors and audit -- the
 groups that close sections, record what went wrong and answer for the
 whole railway. Stock and crew declaration lives in
 :mod:`railora.cli_parser_stock_crew`; dispatch lives in
-:mod:`railora.cli_commands` and its siblings.
+:mod:`railora.cli_commands` and its siblings. Leaves are declared
+through the shared helpers so each group reads as a table.
 """
 
 from __future__ import annotations
 
+import argparse
 from typing import TYPE_CHECKING
 
-from railora.cli_parser_helpers import args as _args
 from railora.cli_parser_helpers import group as _group
-from railora.cli_parser_helpers import id_arg as _id
+from railora.cli_parser_helpers import id_leaves as _id_leaves
+from railora.cli_parser_helpers import int_options as _ints
+from railora.cli_parser_helpers import leaf as _leaf
+from railora.cli_parser_helpers import named_leaves as _ref_leaves
 from railora.cli_parser_helpers import note as _note
 from railora.cli_parser_helpers import on as _on
+from railora.cli_parser_helpers import optional_options as _optional
 from railora.cli_parser_helpers import range_args as _range_args
+from railora.cli_parser_helpers import required_options as _required
+from railora.cli_parser_helpers import risk_options as _risk
 from railora.cli_parser_helpers import status as _status
 from railora.cli_parser_helpers import weekdays as _weekdays
 
@@ -24,152 +31,156 @@ if TYPE_CHECKING:
     from railora.cli_parser_helpers import SubParsers
 
 
+def _window(parser: argparse.ArgumentParser) -> None:
+    """Start/end/reason options possession proposal and series share."""
+    _required(parser, "--start", "--end", "--reason")
+
+
 def add_operations_commands(commands: SubParsers) -> None:
-    """Declare possession, incident, report, export, actor and audit groups."""
-    poss_cmd = _group(commands, "possession", "engineering possessions")
-    ppropose = poss_cmd.add_parser("propose", help="propose a section closure")
-    _args(ppropose, "from_code", "to_code")
-    ppropose.add_argument("date")
-    ppropose.add_argument("--start", required=True, help="HH:MM")
-    ppropose.add_argument("--end", required=True, help="HH:MM")
-    ppropose.add_argument("--reason", required=True)
-    for name in ("approve", "activate", "complete", "cancel", "conflicts", "show", "impact"):
-        sub = poss_cmd.add_parser(name, help=f"{name} a possession")
-        _id(sub)
-    pseries = poss_cmd.add_parser("propose-series", help="propose a recurring section closure")
-    _args(pseries, "from_code", "to_code")
-    _range_args(pseries, "start_date", "end_date")
-    _weekdays(pseries)
-    pseries.add_argument("--start", required=True, help="HH:MM")
-    pseries.add_argument("--end", required=True, help="HH:MM")
-    pseries.add_argument("--reason", required=True)
-    plist = poss_cmd.add_parser("list", help="list possessions")
-    plist.add_argument("--date", default=None)
-    _status(plist)
-    cestimate = poss_cmd.add_parser("cost-estimate", help="draft a possession cost estimate")
-    _id(cestimate)
-    cestimate.add_argument("--category", required=True)
-    cestimate.add_argument("--amount", required=True, help="estimated cost, e.g. 4500.00")
-    capprove = poss_cmd.add_parser("cost-approve", help="approve a cost estimate")
-    _id(capprove)
-    crecord = poss_cmd.add_parser("cost-record", help="record actual possession spend")
-    _id(crecord)
-    crecord.add_argument("--category", required=True)
-    crecord.add_argument("--amount", required=True, help="actual cost, e.g. 512.30")
-    crecord.add_argument("--description", required=True)
-    _on(crecord)
-    for name in ("cost-list", "cost-summary"):
-        sub = poss_cmd.add_parser(name, help=f"{name} for a possession")
-        _id(sub)
-    creport = poss_cmd.add_parser("cost-report", help="possession costs by category")
-    _range_args(creport)
-
-    inc_cmd = _group(commands, "incident", "incident recording")
-    ireport = inc_cmd.add_parser("report", help="report an incident on a service")
-    _args(ireport, "service", "date")
-    ireport.add_argument("--category", required=True)
-    ireport.add_argument("--severity", required=True)
-    ireport.add_argument("--delay-min", type=int, required=True)
-    ireport.add_argument("--description", required=True)
-    ireport.add_argument("--at-station", default=None)
-    for name in ("investigate", "resolve", "show", "propagation"):
-        sub = inc_cmd.add_parser(name, help=f"{name} an incident")
-        _id(sub)
-    ilist = inc_cmd.add_parser("list", help="list incidents")
-    _status(ilist)
-    ilist.add_argument("--service", default=None)
-    iaction = inc_cmd.add_parser("action-add", help="add a follow-up action")
-    _id(iaction)
-    iaction.add_argument("--title", required=True)
-    iaction.add_argument("--owner", required=True)
-    iaction.add_argument("--due", required=True, help="due date YYYY-MM-DD")
-    iactions = inc_cmd.add_parser("actions", help="list follow-up actions")
-    _id(iactions)
-    _status(iactions)
-    for name in ("action-done", "action-cancel"):
-        sub = inc_cmd.add_parser(name, help=f"{name} a follow-up action")
-        _id(sub)
-    ioverdue = inc_cmd.add_parser("overdue", help="open actions past their due date")
-    _on(ioverdue, required=True)
-    isummary = inc_cmd.add_parser("summary", help="incidents by category and severity")
-    _range_args(isummary)
-    iclaim = inc_cmd.add_parser("claim-file", help="file a delay-compensation claim")
-    _id(iclaim)
-    iclaim.add_argument("reference", help="ticket reference")
-    iclaims = inc_cmd.add_parser("claim-list", help="list compensation claims")
-    iclaims.add_argument("--incident", type=int, default=None)
-    _status(iclaims)
-    for name in ("claim-approve", "claim-reject", "claim-pay"):
-        sub = inc_cmd.add_parser(name, help=f"{name} a compensation claim")
-        _id(sub)
-        _note(sub)
-    ireview_open = inc_cmd.add_parser("review-open", help="open a root-cause review")
-    _id(ireview_open)
-    ireview_findings = inc_cmd.add_parser("review-findings", help="record review findings")
-    _id(ireview_findings)
-    ireview_findings.add_argument("--root-cause-category", required=True)
-    ireview_findings.add_argument("--root-cause", required=True)
-    ireview_findings.add_argument("--contributing-factors", default="")
-    ireview_findings.add_argument("--lessons", required=True)
-    for name in ("review-submit", "review-show"):
-        sub = inc_cmd.add_parser(name, help=f"{name} a root-cause review")
-        _id(sub)
-    ireview_decide = inc_cmd.add_parser("review-decide", help="approve or return a review")
-    _id(ireview_decide)
-    ireview_decide.add_argument("--decision", required=True, help="approved or returned")
-    _note(ireview_decide)
-    ireview_list = inc_cmd.add_parser("review-list", help="list root-cause reviews")
-    _status(ireview_list)
-    ireview_list.add_argument("--root-cause-category", default=None)
-    inc_cmd.add_parser("review-queue", help="major/critical incidents awaiting review")
-    irecurrence = inc_cmd.add_parser("recurrence", help="approved root causes in a range")
-    _range_args(irecurrence)
-    iclaim_report = inc_cmd.add_parser(
-        "claim-report", help="compensation claims by status over a range"
+    """Declare possession, incident, safety, report and audit groups."""
+    poss = _group(commands, "possession", "engineering possessions")
+    propose = _leaf(poss, "propose", "propose a section closure", "from_code", "to_code", "date")
+    _window(propose)
+    _id_leaves(
+        poss,
+        ("approve", "activate", "complete", "cancel", "conflicts", "show", "impact"),
+        "a possession",
     )
-    _range_args(iclaim_report)
+    series = _leaf(
+        poss, "propose-series", "propose a recurring section closure", "from_code", "to_code"
+    )
+    _range_args(series, "start_date", "end_date")
+    _weekdays(series)
+    _window(series)
+    plist = _leaf(poss, "list", "list possessions")
+    _optional(plist, "--date")
+    _status(plist)
+    estimate = _leaf(poss, "cost-estimate", "draft a possession cost estimate", "id")
+    _required(estimate, "--category", "--amount")
+    _id_leaves(poss, ("cost-approve",), "a cost estimate")
+    record = _leaf(poss, "cost-record", "record actual possession spend", "id")
+    _required(record, "--category", "--amount", "--description")
+    _on(record)
+    _id_leaves(poss, ("cost-list", "cost-summary"), "for a possession")
+    _range_args(_leaf(poss, "cost-report", "possession costs by category"))
 
-    report_cmd = _group(commands, "report", "operational reports")
-    rdaily = report_cmd.add_parser("daily", help="daily operations summary")
-    rdaily.add_argument("date")
-    rboard = report_cmd.add_parser("board", help="departure board for a station")
-    _args(rboard, "station", "date")
-    rboard.add_argument("--after", default=None, help="only departures at/after HH:MM")
-    rboard.add_argument("--limit", type=int, default=50)
-    rrevenue = report_cmd.add_parser("revenue", help="ticket revenue by fare product")
-    rrevenue.add_argument("--date", default=None)
-    report_cmd.add_parser("overview", help="network overview")
-    report_cmd.add_parser("metrics", help="prometheus text metrics")
-    rload = report_cmd.add_parser("load", help="seats sold against formation capacity")
-    _args(rload, "service", "date")
+    inc = _group(commands, "incident", "incident recording")
+    report = _leaf(inc, "report", "report an incident on a service", "service", "date")
+    _required(report, "--category", "--severity", "--description")
+    _ints(report, required=("--delay-min",))
+    _optional(report, "--at-station")
+    _id_leaves(inc, ("investigate", "resolve", "show", "propagation"), "an incident")
+    ilist = _leaf(inc, "list", "list incidents")
+    _status(ilist)
+    _optional(ilist, "--service")
+    action = _leaf(inc, "action-add", "add a follow-up action", "id")
+    _required(action, "--title", "--owner", "--due")
+    actions = _leaf(inc, "actions", "list follow-up actions", "id")
+    _status(actions)
+    _id_leaves(inc, ("action-done", "action-cancel"), "a follow-up action")
+    _on(_leaf(inc, "overdue", "open actions past their due date"), required=True)
+    _range_args(_leaf(inc, "summary", "incidents by category and severity"))
+    _leaf(inc, "claim-file", "file a delay-compensation claim", "id", "reference")
+    claims = _leaf(inc, "claim-list", "list compensation claims")
+    _ints(claims, optional=("--incident",))
+    _status(claims)
+    _id_leaves(
+        inc, ("claim-approve", "claim-reject", "claim-pay"), "a compensation claim", with_note=True
+    )
+    _id_leaves(inc, ("review-open",), "a root-cause review")
+    findings = _leaf(inc, "review-findings", "record review findings", "id")
+    _required(findings, "--root-cause-category", "--root-cause", "--lessons")
+    findings.add_argument("--contributing-factors", default="")
+    _id_leaves(inc, ("review-submit", "review-show"), "a root-cause review")
+    decide = _leaf(inc, "review-decide", "approve or return a review", "id")
+    _required(decide, "--decision")
+    _note(decide)
+    reviews = _leaf(inc, "review-list", "list root-cause reviews")
+    _status(reviews)
+    _optional(reviews, "--root-cause-category")
+    _leaf(inc, "review-queue", "major/critical incidents awaiting review")
+    _range_args(_leaf(inc, "recurrence", "approved root causes in a range"))
+    _range_args(_leaf(inc, "claim-report", "compensation claims by status over a range"))
+
+    safe = _group(commands, "safety", "hazard register, actions and risk assessments")
+    hadd = _leaf(safe, "hazard-add", "register a hazard")
+    _required(hadd, "--title", "--category", "--scope", "--owner", "--review-due")
+    _optional(hadd, "--station", "--section-from", "--section-to")
+    _ints(hadd, required=("--likelihood", "--severity"))
+    hadd.add_argument("--controls", default="")
+    _risk(hadd, required_residual=False)
+    hlist = _leaf(safe, "hazard-list", "hazard register, worst residual first")
+    _on(hlist, required=True)
+    _status(hlist)
+    _optional(hlist, "--scope", "--category", "--station")
+    _ref_leaves(safe, ("hazard-show",), "a hazard")
+    mitigate = _leaf(safe, "hazard-mitigate", "strengthen hazard controls", "reference")
+    _required(mitigate, "--controls")
+    _risk(mitigate, required_residual=True)
+    review = _leaf(safe, "hazard-review", "record a hazard review", "reference")
+    _on(review, required=True)
+    _required(review, "--next-review")
+    _ref_leaves(safe, ("hazard-close",), "a hazard with no open actions")
+    reopen = _leaf(safe, "hazard-reopen", "reopen a closed hazard", "reference")
+    _required(reopen, "--review-due")
+    aadd = _leaf(safe, "action-add", "raise a safety action")
+    _required(aadd, "--title", "--owner", "--due")
+    _optional(aadd, "--hazard")
+    _ints(aadd, optional=("--incident", "--review"))
+    alist = _leaf(safe, "action-list", "list safety actions")
+    _status(alist)
+    _optional(alist, "--hazard", "--owner")
+    _ref_leaves(safe, ("action-done", "action-cancel"), "a safety action")
+    _on(_leaf(safe, "overdue", "overdue safety actions, escalated by age"), required=True)
+    create = _leaf(safe, "assessment-create", "draft a risk assessment")
+    _required(create, "--kind", "--title")
+    create.add_argument("--hazard", action="append", required=True, help="hazard reference")
+    _ints(create, optional=("--possession",))
+    create.add_argument("--description", default="")
+    create.add_argument("--controls", default="")
+    _risk(create, required_residual=True)
+    _ref_leaves(safe, ("assessment-submit", "assessment-show"), "a risk assessment")
+    decide_safe = _leaf(safe, "assessment-decide", "approve or refuse an assessment", "reference")
+    _required(decide_safe, "--decision")
+    _note(decide_safe)
+    assessments = _leaf(safe, "assessment-list", "list risk assessments")
+    _status(assessments)
+    _optional(assessments, "--kind")
+    _ints(assessments, optional=("--possession",))
+    sreport = _leaf(safe, "report", "safety performance over a range")
+    _range_args(sreport)
+    _on(sreport, required=True)
+
+    reports = _group(commands, "report", "operational reports")
+    _leaf(reports, "daily", "daily operations summary", "date")
+    board = _leaf(reports, "board", "departure board for a station", "station", "date")
+    _optional(board, "--after")
+    board.add_argument("--limit", type=int, default=50)
+    _optional(_leaf(reports, "revenue", "ticket revenue by fare product"), "--date")
+    _leaf(reports, "overview", "network overview")
+    _leaf(reports, "metrics", "prometheus text metrics")
+    _leaf(reports, "load", "seats sold against formation capacity", "service", "date")
     for name, help_text in (
         ("punctuality", "incident delay by service over a range"),
         ("possessions", "possession calendar over a range"),
         ("revenue-range", "daily net revenue over a range"),
     ):
-        ranged = report_cmd.add_parser(name, help=help_text)
-        _range_args(ranged)
+        _range_args(_leaf(reports, name, help_text))
 
-    export_cmd = commands.add_parser("export", help="export network as JSON or CSV")
-    export_cmd.add_argument("path")
-    export_cmd.add_argument("--csv", action="store_true", help="stations as CSV")
-    import_cmd = commands.add_parser("import", help="import a network JSON export")
-    import_cmd.add_argument("path")
-    backup_cmd = commands.add_parser("backup", help="back up the database to a new file")
-    backup_cmd.add_argument("path")
-    restore_cmd = commands.add_parser("restore", help="restore a backup over the database")
-    restore_cmd.add_argument("path")
-    restore_cmd.add_argument("--force", action="store_true")
+    export = _leaf(commands, "export", "export network as JSON or CSV", "path")
+    export.add_argument("--csv", action="store_true", help="stations as CSV")
+    _leaf(commands, "import", "import a network JSON export", "path")
+    _leaf(commands, "backup", "back up the database to a new file", "path")
+    restore = _leaf(commands, "restore", "restore a backup over the database", "path")
+    restore.add_argument("--force", action="store_true")
 
-    actor_cmd = _group(commands, "actor", "actor registry and strict mode")
-    aregister = actor_cmd.add_parser("register", help="register an actor")
-    aregister.add_argument("name")
-    aregister.add_argument("--role", default="operator")
-    actor_cmd.add_parser("list", help="list registered actors")
-    astrict = actor_cmd.add_parser("strict", help="enable or disable strict actors")
-    astrict.add_argument("state", choices=("on", "off"))
+    actor = _group(commands, "actor", "actor registry and strict mode")
+    register = _leaf(actor, "register", "register an actor", "name")
+    register.add_argument("--role", default="operator")
+    _leaf(actor, "list", "list registered actors")
+    strict = _leaf(actor, "strict", "enable or disable strict actors")
+    strict.add_argument("state", choices=("on", "off"))
 
-    audit = _group(commands, "audit", "audit trail")
-    alist = audit.add_parser("list", help="recent audit entries")
-    alist.add_argument("--entity", default=None)
-    alist.add_argument("--limit", type=int, default=100)
+    audit = _leaf(_group(commands, "audit", "audit trail"), "list", "recent audit entries")
+    _optional(audit, "--entity")
+    audit.add_argument("--limit", type=int, default=100)

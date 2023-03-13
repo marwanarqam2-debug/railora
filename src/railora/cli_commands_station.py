@@ -8,6 +8,7 @@ from railora import (
     assistance,
     facilities,
     lease_billing,
+    lease_lifecycle,
     leases,
     lost_property,
     network,
@@ -272,7 +273,7 @@ STATION_COMMANDS: dict[str, Handler] = {
         )
     ),
     "retail-lease-show": lambda a, s: lease_billing.lease_detail(s, a.reference),
-    "retail-lease-renew": lambda a, s: leases.renew_lease(
+    "retail-lease-renew": lambda a, s: lease_lifecycle.renew_lease(
         s,
         a.actor,
         a.reference,
@@ -281,10 +282,10 @@ STATION_COMMANDS: dict[str, Handler] = {
         rent_cents_monthly=parse_money_cents(a.rent, field="rent") if a.rent else None,
         **_lease_terms(a),  # type: ignore[arg-type]
     ).to_dict(),
-    "retail-lease-terminate": lambda a, s: leases.terminate_lease(
+    "retail-lease-terminate": lambda a, s: lease_lifecycle.terminate_lease(
         s, a.actor, a.reference, on_date=a.on_date, notice_on=a.notice_on, reason=a.reason
     ).to_dict(),
-    "retail-lease-expire": lambda a, s: leases.expire_lease(
+    "retail-lease-expire": lambda a, s: lease_lifecycle.expire_lease(
         s, a.actor, a.reference, on_date=a.on_date
     ).to_dict(),
     "retail-rent-invoice": lambda a, s: lease_billing.invoice_rent(

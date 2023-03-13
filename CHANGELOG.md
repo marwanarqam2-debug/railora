@@ -6,6 +6,41 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.53.0] - 2023-12-24
+
+### Added
+
+- Safety management system (schema v41): a hazard register scoped to
+  a station, a section or the whole network, scored likelihood x
+  severity before controls and as residual risk after them (low,
+  medium, high, extreme bands derived, never stored), with owners,
+  review dates and expired-review flags; mitigation, review, close
+  and reopen lifecycle.
+- Safety actions linked to hazards, incidents or root-cause reviews,
+  with due dates and derived overdue escalation (supervisor, manager,
+  executive by age).
+- Risk assessments for possessions and service changes, decided by a
+  second person; extreme residual risk cannot be approved, and
+  possession approval is blocked while a high-residual hazard on the
+  section or either end station has no approved assessment covering
+  it. Possession impact lists blocking hazards.
+- Safety performance report: open hazards by residual band, overdue
+  actions by escalation, expired reviews, assessments by status and
+  incidents per 100,000 service-kilometres. Health warnings and
+  Prometheus gauges carry the safety counts.
+- `safety` CLI group: hazard, action, assessment and report commands.
+
+### Changed
+
+- Lease renewal, termination and expiry split into `lease_lifecycle`;
+  group payment, cancellation and check-in split into
+  `group_lifecycle`.
+- CLI parser declaration is table-driven through shared leaf and
+  option helpers (parser surface verified identical); dispatch
+  transition handlers and the metrics by-status query table share one
+  declaration each.
+
+
 ## [0.52.0] - 2023-12-24
 
 ### Added

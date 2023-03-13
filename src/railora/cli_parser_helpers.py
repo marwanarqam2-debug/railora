@@ -76,3 +76,75 @@ def station_status(parser: argparse.ArgumentParser) -> None:
     """The --station/--status filter pair list commands share."""
     station_option(parser)
     status(parser)
+
+
+def leaf(
+    commands: SubParsers, name: str, help_text: str, *positionals: str
+) -> argparse.ArgumentParser:
+    """One leaf command with its positionals; ``id`` is typed integer."""
+    parser = commands.add_parser(name, help=help_text)
+    for positional in positionals:
+        if positional == "id":
+            id_arg(parser)
+        else:
+            parser.add_argument(positional)
+    return parser
+
+
+def id_leaves(
+    commands: SubParsers, names: tuple[str, ...], noun: str, *, with_note: bool = False
+) -> None:
+    """Id-only leaves sharing one help shape, e.g. approve/activate."""
+    for name in names:
+        sub = leaf(commands, name, f"{name} {noun}", "id")
+        if with_note:
+            note(sub)
+
+
+def named_leaves(
+    commands: SubParsers,
+    names: tuple[str, ...],
+    noun: str,
+    positional: str = "reference",
+    *,
+    with_note: bool = False,
+) -> list[argparse.ArgumentParser]:
+    """Single-positional leaves sharing one help shape."""
+    parsers = []
+    for name in names:
+        sub = leaf(commands, name, f"{name} {noun}", positional)
+        if with_note:
+            note(sub)
+        parsers.append(sub)
+    return parsers
+
+
+def required_options(parser: argparse.ArgumentParser, *flags: str) -> None:
+    for flag in flags:
+        parser.add_argument(flag, required=True)
+
+
+def optional_options(parser: argparse.ArgumentParser, *flags: str) -> None:
+    for flag in flags:
+        parser.add_argument(flag, default=None)
+
+
+def int_options(
+    parser: argparse.ArgumentParser,
+    *,
+    required: tuple[str, ...] = (),
+    optional: tuple[str, ...] = (),
+) -> None:
+    for flag in required:
+        parser.add_argument(flag, type=int, required=True)
+    for flag in optional:
+        parser.add_argument(flag, type=int, default=None)
+
+
+def risk_options(parser: argparse.ArgumentParser, *, required_residual: bool) -> None:
+    """Residual likelihood/severity pair the safety commands share."""
+    flags = ("--residual-likelihood", "--residual-severity")
+    if required_residual:
+        int_options(parser, required=flags)
+    else:
+        int_options(parser, optional=flags)

@@ -10,8 +10,17 @@ from __future__ import annotations
 
 import argparse
 
-from railora import compensation, incident_reviews, incidents, possession_costs, possessions
-from railora.cli_handlers import Handler, dicts, listed, parse_weekdays
+from railora import (
+    compensation,
+    incident_reviews,
+    incidents,
+    possession_costs,
+    possessions,
+    safety,
+    safety_actions,
+    safety_assessments,
+)
+from railora.cli_handlers import Handler, dicts, listed, parse_weekdays, transitions
 from railora.values import parse_clock, parse_money_cents
 
 
@@ -102,28 +111,20 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             description=a.description,
             at_station=a.at_station,
         ).to_dict(),
-        **{
-            name: (
-                lambda target: (
-                    lambda a, s: incidents.transition_incident(s, a.actor, a.id, target).to_dict()
-                )
-            )(status)
-            for name, status in (("investigate", "investigating"), ("resolve", "resolved"))
-        },
+        **transitions(
+            lambda a, s, target: incidents.transition_incident(s, a.actor, a.id, target).to_dict(),
+            (("investigate", "investigating"), ("resolve", "resolved")),
+        ),
         "show": lambda a, s: incidents.get_incident(s, a.id).to_dict(),
         "propagation": lambda a, s: incidents.delay_propagation(s, incidents.get_incident(s, a.id)),
         "action-add": lambda a, s: incidents.add_action(
             s, a.actor, a.id, title=a.title, owner=a.owner, due_date=a.due
         ).to_dict(),
         "actions": lambda a, s: dicts(incidents.list_actions(s, a.id, status=a.status)),
-        **{
-            name: (
-                lambda target: (
-                    lambda a, s: incidents.transition_action(s, a.actor, a.id, target).to_dict()
-                )
-            )(status)
-            for name, status in (("action-done", "done"), ("action-cancel", "cancelled"))
-        },
+        **transitions(
+            lambda a, s, target: incidents.transition_action(s, a.actor, a.id, target).to_dict(),
+            (("action-done", "done"), ("action-cancel", "cancelled")),
+        ),
         "overdue": lambda a, s: incidents.overdue_actions(s, a.on_date),
         "summary": lambda a, s: incidents.incident_summary(s, a.from_date, a.to_date),
         "review-open": lambda a, s: incident_reviews.open_review(s, a.actor, a.id).to_dict(),
@@ -152,23 +153,107 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
         "claim-list": lambda a, s: dicts(
             compensation.list_claims(s, incident_id=a.incident, status=a.status)
         ),
-        **{
-            name: (
-                lambda target: (
-                    lambda a, s: compensation.transition_claim(
-                        s, a.actor, a.id, target, note=a.note or ""
-                    ).to_dict()
-                )
-            )(status)
-            for name, status in (
-                ("claim-approve", "approved"),
-                ("claim-reject", "rejected"),
-                ("claim-pay", "paid"),
-            )
-        },
+        **transitions(
+            lambda a, s, target: compensation.transition_claim(
+                s, a.actor, a.id, target, note=a.note or ""
+            ).to_dict(),
+            (("claim-approve", "approved"), ("claim-reject", "rejected"), ("claim-pay", "paid")),
+        ),
         "claim-report": lambda a, s: compensation.compensation_report(s, a.from_date, a.to_date),
         "list": listed(
             lambda a, s: incidents.list_incidents(s, status=a.status, service_code=a.service)
+        ),
+    },
+    "safety": {
+        "hazard-add": lambda a, s: safety.register_hazard(
+            s,
+            a.actor,
+            title=a.title,
+            category=a.category,
+            scope=a.scope,
+            station_code=a.station,
+            section_from=a.section_from,
+            section_to=a.section_to,
+            likelihood=a.likelihood,
+            severity=a.severity,
+            controls=a.controls,
+            residual_likelihood=a.residual_likelihood,
+            residual_severity=a.residual_severity,
+            owner=a.owner,
+            review_due_on=a.review_due,
+        ).to_dict(),
+        "hazard-list": lambda a, s: safety.list_hazards(
+            s,
+            on_date=a.on_date,
+            status=a.status,
+            scope=a.scope,
+            category=a.category,
+            station_code=a.station,
+        ),
+        "hazard-show": lambda a, s: safety.get_hazard(s, a.reference).to_dict(),
+        "hazard-mitigate": lambda a, s: safety.mitigate_hazard(
+            s,
+            a.actor,
+            a.reference,
+            controls=a.controls,
+            residual_likelihood=a.residual_likelihood,
+            residual_severity=a.residual_severity,
+        ).to_dict(),
+        "hazard-review": lambda a, s: safety.review_hazard(
+            s, a.actor, a.reference, on_date=a.on_date, next_review_on=a.next_review
+        ).to_dict(),
+        "hazard-close": lambda a, s: safety.close_hazard(s, a.actor, a.reference).to_dict(),
+        "hazard-reopen": lambda a, s: safety.reopen_hazard(
+            s, a.actor, a.reference, review_due_on=a.review_due
+        ).to_dict(),
+        "action-add": lambda a, s: safety_actions.add_action(
+            s,
+            a.actor,
+            title=a.title,
+            owner=a.owner,
+            due_on=a.due,
+            hazard_reference=a.hazard,
+            incident_id=a.incident,
+            review_id=a.review,
+        ).to_dict(),
+        "action-list": listed(
+            lambda a, s: safety_actions.list_actions(
+                s, status=a.status, hazard_reference=a.hazard, owner=a.owner
+            )
+        ),
+        **transitions(
+            lambda a, s, target: safety_actions.transition_action(
+                s, a.actor, a.reference, target
+            ).to_dict(),
+            (("action-done", "done"), ("action-cancel", "cancelled")),
+        ),
+        "overdue": lambda a, s: safety_actions.overdue_actions(s, a.on_date),
+        "assessment-create": lambda a, s: safety_assessments.create_assessment(
+            s,
+            a.actor,
+            kind=a.kind,
+            title=a.title,
+            hazard_references=tuple(a.hazard),
+            residual_likelihood=a.residual_likelihood,
+            residual_severity=a.residual_severity,
+            possession_id=a.possession,
+            description=a.description,
+            controls=a.controls,
+        ).to_dict(),
+        "assessment-submit": lambda a, s: safety_assessments.submit_assessment(
+            s, a.actor, a.reference
+        ).to_dict(),
+        "assessment-show": lambda a, s: safety_assessments.get_assessment(s, a.reference).to_dict(),
+        "assessment-decide": lambda a, s: safety_assessments.decide_assessment(
+            s, a.actor, a.reference, decision=a.decision, note=a.note or ""
+        ).to_dict(),
+        "assessment-list": listed(
+            lambda a, s: safety_assessments.list_assessments(
+                s, status=a.status, kind=a.kind, possession_id=a.possession
+            )
+        ),
+        "report": lambda a, s: safety_assessments.performance_report(
+            s, a.from_date, a.to_date, on_date=a.on_date
         ),
     },
 }

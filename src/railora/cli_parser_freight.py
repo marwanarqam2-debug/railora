@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from railora.cli_parser_helpers import args, group, note, on, range_args, status
+from railora.cli_parser_helpers import args, group, named_leaves, note, on, range_args, status
 from railora.freight_flows import FLOW_STATUSES
 
 if TYPE_CHECKING:
@@ -27,19 +27,14 @@ def add_freight_commands(commands: SubParsers) -> None:
     gbook.add_argument("--commodity", required=True)
     gbook.add_argument("--weight-kg", type=int, required=True)
     gbook.add_argument("--rate-per-kg", required=True, help="rate per kg, e.g. 0.12")
-    for name in ("load", "depart", "cancel"):
-        sub = freight_cmd.add_parser(name, help=f"{name} a consignment")
-        args(sub, "reference")
-        note(sub)
+    named_leaves(freight_cmd, ("load", "depart", "cancel"), "a consignment", with_note=True)
     gdeliver = freight_cmd.add_parser("deliver", help="deliver against proof of receipt")
     args(gdeliver, "reference")
     gdeliver.add_argument("--received-by", required=True, help="who signed for the goods")
     gdeliver.add_argument("--proof", required=True, help="evidence, e.g. POD-1234")
     on(gdeliver)
     note(gdeliver)
-    for name in ("show", "events"):
-        sub = freight_cmd.add_parser(name, help=f"{name} a consignment")
-        args(sub, "reference")
+    named_leaves(freight_cmd, ("show", "events"), "a consignment")
     gamend = freight_cmd.add_parser("amend", help="amend booked weight before loading")
     args(gamend, "reference")
     gamend.add_argument("--weight-kg", type=int, required=True)
@@ -59,9 +54,9 @@ def add_freight_commands(commands: SubParsers) -> None:
     gcust_add.add_argument("--terms-days", type=int, default=30)
     gcust_list = freight_cmd.add_parser("customer-list", help="list freight customers")
     status(gcust_list)
-    for name in ("customer-suspend", "customer-reactivate"):
-        sub = freight_cmd.add_parser(name, help=f"{name} a freight customer")
-        args(sub, "code")
+    named_leaves(
+        freight_cmd, ("customer-suspend", "customer-reactivate"), "a freight customer", "code"
+    )
     ginv_create = freight_cmd.add_parser("invoice-create", help="draft an invoice")
     ginv_create.add_argument("customer")
     ginv_create.add_argument("references", nargs="+", help="delivered consignment references")
@@ -106,9 +101,7 @@ def add_freight_commands(commands: SubParsers) -> None:
     tadd.add_argument("--dwell-fee", default=None, help="per tonne-day, e.g. 1.00")
     tlist = freight_cmd.add_parser("terminal-list", help="list freight terminals")
     status(tlist)
-    for name in ("terminal-close", "terminal-reopen"):
-        sub = freight_cmd.add_parser(name, help=f"{name} a freight terminal")
-        args(sub, "code")
+    named_leaves(freight_cmd, ("terminal-close", "terminal-reopen"), "a freight terminal", "code")
     scap = freight_cmd.add_parser("section-capacity", help="set daily freight kg on a section")
     args(scap, "origin", "destination")
     scap.add_argument("--capacity-kg", type=int, required=True)
@@ -123,16 +116,16 @@ def add_freight_commands(commands: SubParsers) -> None:
     flist = freight_cmd.add_parser("flow-list", help="list freight flows")
     flist.add_argument("--status", default=None, help=f"one of {', '.join(FLOW_STATUSES)}")
     on(flist)
-    for name in ("flow-show", "flow-invoice"):
-        sub = freight_cmd.add_parser(name, help=f"{name} a freight flow")
-        args(sub, "reference")
+    named_leaves(freight_cmd, ("flow-show", "flow-invoice"), "a freight flow")
     freroute = freight_cmd.add_parser("flow-reroute", help="reroute around closures")
     args(freroute, "reference")
     note(freroute)
-    for name in ("flow-depart", "flow-arrive", "flow-deliver", "flow-cancel"):
-        sub = freight_cmd.add_parser(name, help=f"{name} a freight flow")
-        args(sub, "reference")
-        note(sub)
+    named_leaves(
+        freight_cmd,
+        ("flow-depart", "flow-arrive", "flow-deliver", "flow-cancel"),
+        "a freight flow",
+        with_note=True,
+    )
     for name in ("flow-hub-arrive", "flow-hub-depart"):
         sub = freight_cmd.add_parser(name, help=f"{name} at a hub terminal")
         args(sub, "reference", "terminal")
@@ -146,8 +139,8 @@ def add_freight_commands(commands: SubParsers) -> None:
     on(lcreate, required=True)
     ladd = freight_cmd.add_parser("load-add", help="consolidate a flow into a load")
     args(ladd, "reference", "flow")
-    for name in ("load-seal", "load-depart", "load-cancel", "load-show"):
-        sub = freight_cmd.add_parser(name, help=f"{name} a wagonload")
-        args(sub, "reference")
+    named_leaves(
+        freight_cmd, ("load-seal", "load-depart", "load-cancel", "load-show"), "a wagonload"
+    )
     llist = freight_cmd.add_parser("load-list", help="list wagonloads")
     status(llist)

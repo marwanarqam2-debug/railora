@@ -1,4 +1,4 @@
-"""Retail leases: terms, rent invoicing and deposit accounting.
+"""Retail leases: creation terms and the lettability rules.
 
 A lease lets one retail unit to one tenant for a term at a monthly
 rent that escalates by a fixed percent on each anniversary. The
@@ -11,13 +11,15 @@ lifecycle -- a draft invoice with one lease line, issued against the
 tenant's billing-customer credit limit -- so payment, credit notes,
 voiding and overdue balances behave exactly as freight bills do.
 Deposits are a small ledger of received/applied/returned events; the
-held balance is always derived, never stored.
+held balance is always derived, never stored. Renewal, termination
+and expiry live in :mod:`railora.lease_lifecycle`; rent invoicing
+and deposit events in :mod:`railora.lease_billing`.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 
 from railora import invoicing, network, records, retail, values
 from railora.errors import ConflictError, StateError, ValidationError
@@ -130,7 +132,7 @@ def _overdue_rent_cents(store: Store, tenant_code: str, on_day: date) -> int:
     )
 
 
-def _require_lettable(
+def require_lettable(
     store: Store, unit: retail.RetailUnit, tenant: retail.RetailTenant, starts: date
 ) -> None:
     """Unit, station and tenant must all allow a lease starting that day."""
@@ -160,7 +162,7 @@ def _require_lettable(
         )
 
 
-def _require_no_overlap(
+def require_no_overlap(
     store: Store, unit_id: int, starts: date, ends: date, *, excluding_id: int = 0
 ) -> None:
     overlapping = store.fetchone(
@@ -178,7 +180,7 @@ def _require_no_overlap(
         )
 
 
-def _insert_lease(
+def insert_lease(
     store: Store,
     who: str,
     unit: retail.RetailUnit,
@@ -232,7 +234,7 @@ def _insert_lease(
     return reference
 
 
-def _validated_term(
+def validated_term(
     starts_on: str, ends_on: str, break_on: str | None
 ) -> tuple[date, date, date | None]:
     starts = values.parse_date(starts_on, field="starts_on")
@@ -260,7 +262,7 @@ def create_lease(
     break_on: str | None = None,
     notice_days: int = 90,
 ) -> RetailLease:
-    starts, ends, break_day = _validated_term(starts_on, ends_on, break_on)
+    starts, ends, break_day = validated_term(starts_on, ends_on, break_on)
     rent = values.int_range(rent_cents_monthly, "rent_cents_monthly", 1, 10**12)
     escalation = values.int_range(escalation_percent, "escalation_percent", 0, 50)
     deposit = values.int_range(deposit_cents, "deposit_cents", 0, 10**12)
@@ -268,9 +270,9 @@ def create_lease(
     with store.mutation(actor) as who:
         unit = retail.get_unit(store, station_code, unit_code)
         tenant = retail.get_tenant(store, tenant_code)
-        _require_lettable(store, unit, tenant, starts)
-        _require_no_overlap(store, unit.id, starts, ends)
-        reference = _insert_lease(
+        require_lettable(store, unit, tenant, starts)
+        require_no_overlap(store, unit.id, starts, ends)
+        reference = insert_lease(
             store,
             who,
             unit,
@@ -283,151 +285,5 @@ def create_lease(
             break_on=break_day,
             notice_days=notice,
             renewed_from_id=None,
-        )
-    return get_lease(store, reference)
-
-
-def renew_lease(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    *,
-    ends_on: str,
-    starts_on: str | None = None,
-    rent_cents_monthly: int | None = None,
-    escalation_percent: int | None = None,
-    deposit_cents: int = 0,
-    break_on: str | None = None,
-    notice_days: int | None = None,
-) -> RetailLease:
-    """Renew an active lease into a successor term on the same unit.
-
-    The successor starts the day after the current term ends unless a
-    later start is stated. Unstated rent carries the escalated rent at
-    the new start as its base; the old deposit stays on the old lease
-    for return or application, so a renewal deposit is stated afresh.
-    """
-    with store.mutation(actor) as who:
-        old = _active_lease(store, reference, "renewed")
-        default_start = date.fromisoformat(old.ends_on) + timedelta(days=1)
-        starts_text = starts_on or default_start.isoformat()
-        starts, ends, break_day = _validated_term(starts_text, ends_on, break_on)
-        if starts <= date.fromisoformat(old.ends_on):
-            raise ConflictError(
-                f"a renewal must start after the current term ends on {old.ends_on}",
-                code="lease_renewal_overlaps",
-            )
-        unit = retail.get_unit(store, old.station_code, old.unit_code)
-        tenant = retail.get_tenant(store, old.tenant_code)
-        _require_lettable(store, unit, tenant, starts)
-        _require_no_overlap(store, unit.id, starts, ends)
-        rent = (
-            values.int_range(rent_cents_monthly, "rent_cents_monthly", 1, 10**12)
-            if rent_cents_monthly is not None
-            else escalated_rent_cents(old, starts)
-        )
-        terms = {
-            "starts": starts,
-            "ends": ends,
-            "rent_cents_monthly": rent,
-            "escalation_percent": (
-                values.int_range(escalation_percent, "escalation_percent", 0, 50)
-                if escalation_percent is not None
-                else old.escalation_percent
-            ),
-            "deposit_cents": values.int_range(deposit_cents, "deposit_cents", 0, 10**12),
-            "break_on": break_day,
-            "notice_days": (
-                values.int_range(notice_days, "notice_days", 0, 730)
-                if notice_days is not None
-                else old.notice_days
-            ),
-            "renewed_from_id": old.id,
-        }
-        new_reference = _insert_lease(store, who, unit, tenant.code, **terms)  # type: ignore[arg-type]
-        store.audit(
-            who,
-            "retail.lease_renew",
-            "retail_lease",
-            new_reference,
-            f"renews {old.reference}",
-        )
-    return get_lease(store, new_reference)
-
-
-def _active_lease(store: Store, reference: str, action: str) -> RetailLease:
-    lease = get_lease(store, reference)
-    if lease.status != "active":
-        raise StateError(
-            f"only an active lease can be {action}; this one is {lease.status}",
-            code="lease_not_active",
-        )
-    return lease
-
-
-def terminate_lease(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    *,
-    on_date: str,
-    notice_on: str,
-    reason: str,
-) -> RetailLease:
-    """End a lease early at its break date, notice duly served."""
-    ends = values.parse_date(on_date, field="on_date")
-    notice = values.parse_date(notice_on, field="notice_on")
-    why = values.require_text(reason, field="reason", max_length=500)
-    with store.mutation(actor) as who:
-        lease = _active_lease(store, reference, "terminated")
-        if not lease.starts_on < ends.isoformat() <= lease.ends_on:
-            raise ValidationError(
-                f"termination date must fall inside the term {lease.starts_on} to {lease.ends_on}"
-            )
-        if ends.isoformat() < lease.ends_on and (
-            lease.break_on is None or ends.isoformat() < lease.break_on
-        ):
-            raise ConflictError(
-                "the lease has no break clause reached by "
-                f"{ends.isoformat()}"
-                + (f"; its break date is {lease.break_on}" if lease.break_on else ""),
-                code="lease_break_not_reached",
-            )
-        served = (ends - notice).days
-        if served < lease.notice_days:
-            raise ConflictError(
-                f"notice served on {notice.isoformat()} gives {served} days; "
-                f"the lease requires {lease.notice_days}",
-                code="lease_notice_short",
-            )
-        store.execute(
-            "UPDATE retail_leases SET status = 'terminated', ended_on = ?, "
-            "end_reason = ? WHERE id = ?",
-            (ends.isoformat(), why, lease.id),
-        )
-        store.audit(who, "retail.lease_terminate", "retail_lease", lease.reference, why)
-    return get_lease(store, reference)
-
-
-def expire_lease(store: Store, actor: str | None, reference: str, *, on_date: str) -> RetailLease:
-    """Mark a lease ended once its term has run out."""
-    day = values.parse_date(on_date, field="on_date")
-    with store.mutation(actor) as who:
-        lease = _active_lease(store, reference, "expired")
-        if day.isoformat() <= lease.ends_on:
-            raise ConflictError(
-                f"lease {lease.reference} runs to {lease.ends_on}; it has not expired",
-                code="lease_not_expired",
-            )
-        store.execute(
-            "UPDATE retail_leases SET status = 'ended', ended_on = ? WHERE id = ?",
-            (lease.ends_on, lease.id),
-        )
-        store.audit(
-            who,
-            "retail.lease_expire",
-            "retail_lease",
-            lease.reference,
-            f"term ended {lease.ends_on}",
         )
     return get_lease(store, reference)

@@ -595,6 +595,9 @@ running time implied by section speed limits.
 
 - `possession propose FROM TO DATE --start HH:MM --end HH:MM --reason TEXT`
 - `possession approve|activate|complete|cancel|show|conflicts ID`
+  — approval is refused while a high-residual safety hazard on the
+  section or either end station lacks an approved risk assessment
+  covering it for this possession (`safety_hazard_blocking`).
 - `possession propose-series FROM TO --from DATE --to DATE [--weekdays 0,1,2] --start HH:MM --end HH:MM --reason TEXT`
   — atomic: one clashing occurrence refuses the whole series.
 - `possession impact ID` — draft/published services traversing during
@@ -649,6 +652,48 @@ running time implied by section speed limits.
   — large amounts need a second person at approval and again at payment.
 - `incident claim-report --from DATE --to DATE` — filed exposure,
   approved commitment and paid cash stated separately.
+
+## safety
+
+- `safety hazard-add --title TEXT --category infrastructure|operations|
+  rolling_stock|level_crossing|station|weather|human_factors|other
+  --scope station|section|network [--station CODE]
+  [--section-from CODE --section-to CODE] --likelihood 1-5
+  --severity 1-5 [--controls TEXT] [--residual-likelihood 1-5]
+  [--residual-severity 1-5] --owner NAME --review-due DATE` — residual
+  defaults to the uncontrolled score and may not exceed it.
+- `safety hazard-list --on DATE [--status STATUS] [--scope SCOPE]
+  [--category CATEGORY] [--station CODE]` — worst residual first,
+  expired reviews flagged.
+- `safety hazard-show REFERENCE`
+- `safety hazard-mitigate REFERENCE --controls TEXT
+  --residual-likelihood 1-5 --residual-severity 1-5` — must lower the
+  residual score.
+- `safety hazard-review REFERENCE --on DATE --next-review DATE`
+- `safety hazard-close REFERENCE` — refused while safety actions
+  against it are open. `safety hazard-reopen REFERENCE --review-due DATE`
+- `safety action-add --title TEXT --owner NAME --due DATE
+  [--hazard REFERENCE] [--incident ID] [--review ID]` — at least one
+  link is required.
+- `safety action-list [--status STATUS] [--hazard REFERENCE]
+  [--owner NAME]`
+- `safety action-done|action-cancel REFERENCE`
+- `safety overdue --on DATE` — open actions past due with derived
+  escalation: supervisor to 7 days, manager to 30, executive beyond.
+- `safety assessment-create --kind possession|service_change
+  --title TEXT --hazard REFERENCE [--hazard REFERENCE ...]
+  [--possession ID] [--description TEXT] [--controls TEXT]
+  --residual-likelihood 1-5 --residual-severity 1-5`
+- `safety assessment-submit REFERENCE` / `safety assessment-show REFERENCE`
+- `safety assessment-decide REFERENCE --decision approved|refused
+  [--note TEXT]` — decided by someone other than the author; extreme
+  residual risk cannot be approved; refusal needs a note.
+- `safety assessment-list [--status STATUS] [--kind KIND]
+  [--possession ID]`
+- `safety report --from DATE --to DATE --on DATE` — open hazards by
+  residual band, overdue actions by escalation, expired reviews,
+  assessments by status and incidents per 100,000 service-kilometres;
+  exit 1 while overdue actions or extreme hazards stand.
 
 ## disruption
 

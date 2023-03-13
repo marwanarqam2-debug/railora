@@ -361,6 +361,9 @@ _REFERENCE_QUERIES = {
     "freight_loads": "SELECT id FROM freight_loads WHERE reference = ?",
     "accessibility_audits": "SELECT id FROM accessibility_audits WHERE reference = ?",
     "accessibility_outages": "SELECT id FROM accessibility_outages WHERE reference = ?",
+    "safety_hazards": "SELECT id FROM safety_hazards WHERE reference = ?",
+    "safety_actions": "SELECT id FROM safety_actions WHERE reference = ?",
+    "safety_assessments": "SELECT id FROM safety_assessments WHERE reference = ?",
 }
 
 
