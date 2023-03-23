@@ -7,6 +7,7 @@ from railora import (
     crew,
     crew_coverage,
     crew_reports,
+    crew_roster,
     payroll,
     roster_swaps,
     rostering,
@@ -21,13 +22,15 @@ CREW_COMMANDS: dict[str, Handler] = {
     ).to_dict(),
     "list": lambda a, s: dicts(crew.list_members(s, role=a.role)),
     "qualify": lambda a, s: crew.qualify(s, a.actor, a.code, a.station).to_dict(),
-    "assign": lambda a, s: dicts(crew.assign_crew(s, a.actor, a.service, a.date, a.crew)),
+    "assign": lambda a, s: dicts(crew_roster.assign_crew(s, a.actor, a.service, a.date, a.crew)),
     "readiness": lambda a, s: crew_reports.readiness(
         s, timetable.get_service(s, a.service, a.date)
     ),
-    "unassign": lambda a, s: dicts(crew.unassign_crew(s, a.actor, a.service, a.date, a.crew)),
+    "unassign": lambda a, s: dicts(
+        crew_roster.unassign_crew(s, a.actor, a.service, a.date, a.crew)
+    ),
     "replace": lambda a, s: dicts(
-        crew.replace_crew(s, a.actor, a.service, a.date, a.old_crew, a.new_crew)
+        crew_roster.replace_crew(s, a.actor, a.service, a.date, a.old_crew, a.new_crew)
     ),
     "duties": lambda a, s: crew_reports.duty_report(s, a.code, a.from_date, a.to_date),
     "unavailable-add": lambda a, s: crew.add_unavailability(

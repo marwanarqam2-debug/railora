@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import crew, crew_reports, scheduling, timetable
+from railora import crew, crew_reports, crew_roster, scheduling, timetable
 from railora.values import parse_clock
 from railora_fixtures import DAY, ServiceTestCase
 
@@ -99,10 +99,10 @@ class CrewAvailabilityTests(ServiceTestCase):
         for index in range(5):
             day = f"2026-12-{14 + index:02d}"
             self.build_long_duty(f"WK{index}", day)
-            crew.assign_crew(self.store, "sam", f"WK{index}", day, "DRV1")
+            crew_roster.assign_crew(self.store, "sam", f"WK{index}", day, "DRV1")
         self.build_long_duty("WK5", "2026-12-19")
         with self.assert_error("weekly_duty_limit"):
-            crew.assign_crew(self.store, "sam", "WK5", "2026-12-19", "DRV1")
+            crew_roster.assign_crew(self.store, "sam", "WK5", "2026-12-19", "DRV1")
 
 
 if __name__ == "__main__":

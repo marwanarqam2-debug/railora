@@ -5,7 +5,16 @@ from __future__ import annotations
 import unittest
 from datetime import date, timedelta
 
-from railora import certifications, crew, duty_rules, payroll, roster_swaps, rostering, timetable
+from railora import (
+    certifications,
+    crew,
+    crew_roster,
+    duty_rules,
+    payroll,
+    roster_swaps,
+    rostering,
+    timetable,
+)
 from railora.values import parse_clock
 from railora_fixtures import DAY, ServiceTestCase, build_service
 
@@ -54,9 +63,9 @@ class RosteringTests(ServiceTestCase):
         locked = rostering.lock_period(self.store, "pat", "RP1")
         self.assertEqual(locked.status, "locked")
         for change in (
-            lambda: crew.assign_crew(self.store, "sam", "IC1", DAY, "DRV2"),
-            lambda: crew.unassign_crew(self.store, "sam", "IC1", DAY, "DRV1"),
-            lambda: crew.replace_crew(self.store, "sam", "IC1", DAY, "DRV1", "DRV2"),
+            lambda: crew_roster.assign_crew(self.store, "sam", "IC1", DAY, "DRV2"),
+            lambda: crew_roster.unassign_crew(self.store, "sam", "IC1", DAY, "DRV1"),
+            lambda: crew_roster.replace_crew(self.store, "sam", "IC1", DAY, "DRV1", "DRV2"),
         ):
             with self.assert_error("roster_locked"):
                 change()
@@ -71,7 +80,7 @@ class RosteringTests(ServiceTestCase):
         self.assign_crew()
         build_service(self.store, "IC2", dep="09:00", day="2026-12-25", publish=True)
         with self.assert_error("consecutive_duty_limit"):
-            crew.assign_crew(self.store, "sam", "IC2", "2026-12-25", "DRV1")
+            crew_roster.assign_crew(self.store, "sam", "IC2", "2026-12-25", "DRV1")
         check = roster_swaps.roster_check(self.store, "IC2", "2026-12-25", "DRV1")
         self.assertFalse(check["eligible"])
         self.assertEqual(check["rules"]["period"], "RP1")  # type: ignore[index]
@@ -112,10 +121,10 @@ class RosteringTests(ServiceTestCase):
         for offset in range(6):
             day = (monday + timedelta(days=offset)).isoformat()
             build_service(self.store, f"DC{offset}", dep="09:00", day=day)
-            crew.assign_crew(self.store, "sam", f"DC{offset}", day, "DRV1")
+            crew_roster.assign_crew(self.store, "sam", f"DC{offset}", day, "DRV1")
         build_service(self.store, "DC6", dep="09:00", day="2026-12-27")
         with self.assert_error("consecutive_duty_limit"):
-            crew.assign_crew(self.store, "sam", "DC6", "2026-12-27", "DRV1")
+            crew_roster.assign_crew(self.store, "sam", "DC6", "2026-12-27", "DRV1")
         self.add_second_driver()
         self.period(max_night_duties=0)
         timetable.create_service(self.store, "sam", "NT1", DAY)
@@ -126,7 +135,7 @@ class RosteringTests(ServiceTestCase):
             self.store, "sam", "NT1", DAY, "BRK", arrival_min=parse_clock("23:55"), platform=1
         )
         with self.assert_error("night_duty_limit"):
-            crew.assign_crew(self.store, "sam", "NT1", DAY, "DRV2")
+            crew_roster.assign_crew(self.store, "sam", "NT1", DAY, "DRV2")
         window = (date(2026, 12, 24).toordinal() * 1440 + 1410,) * 2
         self.assertTrue(duty_rules.is_night_window((window[0], window[0] + 25)))
 

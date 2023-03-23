@@ -4,7 +4,15 @@ from __future__ import annotations
 
 import unittest
 
-from railora import crew, crew_reports, maintenance, stock, timetable
+from railora import (
+    crew,
+    crew_reports,
+    crew_roster,
+    maintenance,
+    maintenance_reports,
+    stock,
+    timetable,
+)
 from railora.errors import ConflictError, StateError
 from railora_fixtures import DAY, ServiceTestCase, build_service
 
@@ -71,10 +79,10 @@ class StockCrewTests(ServiceTestCase):
         # Next duty 4 hours after IC1 ends (09:30): inside 12h rest.
         build_service(self.store, "IC9", dep="13:30")
         with self.assert_error("insufficient_rest"):
-            crew.assign_crew(self.store, "sam", "IC9", DAY, "DRV1")
+            crew_roster.assign_crew(self.store, "sam", "IC9", DAY, "DRV1")
         # Next morning is fine.
         build_service(self.store, "IC10", dep="09:00", day="2026-12-25")
-        members = crew.assign_crew(self.store, "sam", "IC10", "2026-12-25", "DRV1")
+        members = crew_roster.assign_crew(self.store, "sam", "IC10", "2026-12-25", "DRV1")
         self.assertEqual([m.code for m in members], ["DRV1"])
 
     def test_readiness_derives_from_roster_and_formation(self) -> None:
@@ -86,7 +94,7 @@ class StockCrewTests(ServiceTestCase):
         self.add_driver()
         self.add_crew("CON1", "conductor")
         self.assign_crew()
-        crew.assign_crew(self.store, "sam", "IC1", DAY, "CON1")
+        crew_roster.assign_crew(self.store, "sam", "IC1", DAY, "CON1")
         readiness_report = self.ic1_readiness()
         self.assertTrue(readiness_report["ready"])
         self.assertEqual(readiness_report["seats"], 120)
@@ -98,20 +106,20 @@ class StockCrewTests(ServiceTestCase):
         self.assign_crew()
         # Unqualified replacement is refused and the roster is untouched.
         with self.assert_error("crew_not_qualified"):
-            crew.replace_crew(self.store, "sam", "IC1", DAY, "DRV1", "DRV3")
+            crew_roster.replace_crew(self.store, "sam", "IC1", DAY, "DRV1", "DRV3")
         service = timetable.get_service(self.store, "IC1", DAY)
         self.assertEqual([m.code for m in crew.roster_for(self.store, service)], ["DRV1"])
-        members = crew.replace_crew(self.store, "sam", "IC1", DAY, "DRV1", "DRV2")
+        members = crew_roster.replace_crew(self.store, "sam", "IC1", DAY, "DRV1", "DRV2")
         self.assertEqual([m.code for m in members], ["DRV2"])
         with self.assert_error("crew_not_rostered"):
-            crew.unassign_crew(self.store, "sam", "IC1", DAY, "DRV1")
-        self.assertEqual(crew.unassign_crew(self.store, "sam", "IC1", DAY, "DRV2"), [])
+            crew_roster.unassign_crew(self.store, "sam", "IC1", DAY, "DRV1")
+        self.assertEqual(crew_roster.unassign_crew(self.store, "sam", "IC1", DAY, "DRV2"), [])
 
     def test_duty_report_rest_and_weekly_totals(self) -> None:
         self.add_driver()
         self.assign_crew()
         build_service(self.store, "IC10", dep="09:00", day="2026-12-25")
-        crew.assign_crew(self.store, "sam", "IC10", "2026-12-25", "DRV1")
+        crew_roster.assign_crew(self.store, "sam", "IC10", "2026-12-25", "DRV1")
         report = crew_reports.duty_report(self.store, "DRV1", DAY, "2026-12-31")
         self.assertEqual(report["duty_count"], 2)
         self.assertEqual(report["total_minutes"], 60)
@@ -144,7 +152,7 @@ class StockCrewTests(ServiceTestCase):
         blocked_report = self.ic1_readiness()
         self.assertIn("maintenance due: DMU1", blocked_report["missing"])
         self.assertEqual(blocked_report["maintenance_warnings"][0]["unit"], "DMU1")
-        overdue = maintenance.overdue_maintenance(self.store, "2026-12-26")
+        overdue = maintenance_reports.overdue_maintenance(self.store, "2026-12-26")
         self.assertEqual(len(overdue), 1)
         self.assertEqual(overdue[0]["days_overdue"], 2)
 
@@ -176,7 +184,7 @@ class StockCrewTests(ServiceTestCase):
         maintenance.start_maintenance(self.store, "pat", done.id, on_date="2026-12-26")
         maintenance.complete_maintenance(self.store, "pat", done.id, on_date="2026-12-28")
         self.schedule_maintenance(due="2026-12-20")
-        report = maintenance.maintenance_report(self.store, "2026-12-01", "2026-12-31")
+        report = maintenance_reports.maintenance_report(self.store, "2026-12-01", "2026-12-31")
         self.assertEqual(report["records"], 2)
         self.assertEqual(report["overdue_at_range_end"], 1)
         completed = next(g for g in report["groups"] if g["status"] == "completed")
@@ -188,7 +196,7 @@ class StockCrewTests(ServiceTestCase):
         self.schedule_maintenance(due="2026-12-20")
         self.schedule_maintenance(due="2027-01-05")
         self.schedule_maintenance(due="2027-03-01")
-        forecast = maintenance.maintenance_due(self.store, DAY, within_days=14)
+        forecast = maintenance_reports.maintenance_due(self.store, DAY, within_days=14)
         self.assertEqual(forecast["to"], "2027-01-07")
         self.assertEqual(len(forecast["overdue"]), 1)
         self.assertEqual(len(forecast["upcoming"]), 1)

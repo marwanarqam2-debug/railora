@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import crew, crew_coverage
+from railora import crew, crew_coverage, crew_roster
 from railora_fixtures import DAY, ServiceTestCase, build_service
 
 
@@ -32,7 +32,7 @@ class CrewCoverageTests(ServiceTestCase):
         self.add_driver()
         self.add_crew("CON1", "conductor")
         self.assign_crew()
-        crew.assign_crew(self.store, "sam", "IC1", DAY, "CON1")
+        crew_roster.assign_crew(self.store, "sam", "IC1", DAY, "CON1")
         report = self.gaps()
         self.assertEqual(report["gaps"], 0)
         self.assertFalse(report["partial"])
@@ -47,7 +47,7 @@ class CrewCoverageTests(ServiceTestCase):
         self.add_driver("DRV1")
         # DRV1 already works a duty that week, so DRV2 ranks ahead.
         build_service(self.store, "IC0", dep="09:00", day="2026-12-21")
-        crew.assign_crew(self.store, "sam", "IC0", "2026-12-21", "DRV1")
+        crew_roster.assign_crew(self.store, "sam", "IC0", "2026-12-21", "DRV1")
         ranked = self.candidates()["candidates"]
         self.assertEqual([item["crew"] for item in ranked], ["DRV2", "DRV1", "DRV9"])  # type: ignore[index]
         self.assertTrue(all(item["eligible"] for item in ranked))  # type: ignore[index]

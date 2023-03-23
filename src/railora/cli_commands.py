@@ -20,6 +20,7 @@ from railora import (
     conflict_resolution,
     defects,
     maintenance,
+    maintenance_reports,
     network,
     observability,
     patterns,
@@ -212,15 +213,17 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         "maintenance-cancel": lambda a, s: maintenance.cancel_maintenance(
             s, a.actor, a.id
         ).to_dict(),
-        "maintenance-overdue": lambda a, s: maintenance.overdue_maintenance(s, a.on_date),
-        "maintenance-report": lambda a, s: maintenance.maintenance_report(
+        "maintenance-overdue": lambda a, s: maintenance_reports.overdue_maintenance(s, a.on_date),
+        "maintenance-report": lambda a, s: maintenance_reports.maintenance_report(
             s, a.from_date, a.to_date
         ),
         "show": lambda a, s: stock.get_unit(s, a.code).to_dict(),
-        "maintenance-due": lambda a, s: maintenance.maintenance_due(
+        "maintenance-due": lambda a, s: maintenance_reports.maintenance_due(
             s, a.from_date, within_days=a.within_days
         ),
-        "maintenance-costs": lambda a, s: maintenance.maintenance_costs(s, a.from_date, a.to_date),
+        "maintenance-costs": lambda a, s: maintenance_reports.maintenance_costs(
+            s, a.from_date, a.to_date
+        ),
         "history": lambda a, s: stock.unit_history(s, a.code, limit=a.limit),
         "unassign": lambda a, s: dicts(stock.unassign_unit(s, a.actor, a.service, a.date, a.unit)),
         "defect-report": lambda a, s: defects.report_defect(
