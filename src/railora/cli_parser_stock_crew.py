@@ -37,6 +37,7 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
     uadd.add_argument("--seats", type=int, default=0)
     uadd.add_argument("--capacity-kg", type=int, default=0)
     uadd.add_argument("--max-speed-kmh", type=int, default=100)
+    uadd.add_argument("--regenerative", action="store_true", help="regenerative braking fitted")
     ulist = stock_cmd.add_parser("list", help="list stock units")
     _status(ulist)
     ustatus = stock_cmd.add_parser("status", help="change a unit status")

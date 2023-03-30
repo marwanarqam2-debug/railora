@@ -12,6 +12,9 @@ import argparse
 
 from railora import (
     compensation,
+    energy,
+    energy_reports,
+    fuel,
     incident_reviews,
     incidents,
     possession_costs,
@@ -21,7 +24,7 @@ from railora import (
     safety_assessments,
 )
 from railora.cli_handlers import Handler, dicts, listed, parse_weekdays, transitions
-from railora.values import parse_clock, parse_money_cents
+from railora.values import parse_clock, parse_milli, parse_money_cents
 
 
 def _possession_window(args: argparse.Namespace) -> dict[str, int]:
@@ -30,6 +33,11 @@ def _possession_window(args: argparse.Namespace) -> dict[str, int]:
         "start_min": parse_clock(args.start, field="start"),
         "end_min": parse_clock(args.end, field="end"),
     }
+
+
+def _milli(args: argparse.Namespace, attr: str, field: str) -> int:
+    """One decimal quantity option as integer milli-units."""
+    return parse_milli(getattr(args, attr), field=field)
 
 
 def _category_amount(args: argparse.Namespace) -> dict[str, object]:
@@ -254,6 +262,83 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
         ),
         "report": lambda a, s: safety_assessments.performance_report(
             s, a.from_date, a.to_date, on_date=a.on_date
+        ),
+    },
+    "energy": {
+        "rate-list": listed(lambda _a, s: energy.list_rates(s)),
+        "rate-set": lambda a, s: energy.set_rate(
+            s,
+            a.actor,
+            a.kind,
+            expected_milli_per_km=_milli(a, "expected_per_km", "expected-per-km"),
+            price_cents_per_unit=int(a.price_cents),
+            carbon_grams_per_unit=int(a.carbon_grams),
+        ).to_dict(),
+        "meter-add": lambda a, s: energy.add_meter(
+            s,
+            a.actor,
+            a.code,
+            kind=a.kind,
+            installed_on=a.installed,
+            section_from=a.section_from,
+            section_to=a.section_to,
+            unit_code=a.unit,
+        ).to_dict(),
+        "meter-list": listed(lambda a, s: energy.list_meters(s, status=a.status)),
+        "meter-retire": lambda a, s: energy.retire_meter(s, a.actor, a.code).to_dict(),
+        "reading-add": lambda a, s: energy.record_reading(
+            s,
+            a.actor,
+            a.code,
+            read_on=a.on_date,
+            cumulative_milli_kwh=_milli(a, "kwh", "kwh"),
+            regenerated_milli_kwh=_milli(a, "regenerated_kwh", "regenerated-kwh"),
+        ),
+        "reading-list": lambda a, s: energy.list_readings(s, a.code),
+        "meter-usage": lambda a, s: energy.meter_usage(s, a.code, a.from_date, a.to_date),
+        "consumption-record": lambda a, s: energy.record_consumption(
+            s,
+            a.actor,
+            a.service,
+            a.date,
+            a.unit,
+            quantity_milli=_milli(a, "quantity", "quantity"),
+            regenerated_milli=_milli(a, "regenerated", "regenerated"),
+        ).to_dict(),
+        "consumption-list": listed(
+            lambda a, s: energy.list_consumption(s, service_code=a.service, unit_code=a.unit)
+        ),
+        "report": lambda a, s: energy_reports.energy_report(s, a.from_date, a.to_date),
+        "depot-add": lambda a, s: fuel.add_depot(
+            s,
+            a.actor,
+            a.code,
+            station_code=a.station,
+            name=a.name,
+            capacity_milli_litres=_milli(a, "capacity_litres", "capacity-litres"),
+            reorder_milli_litres=_milli(a, "reorder_litres", "reorder-litres"),
+        ).to_dict(),
+        "depot-list": listed(lambda a, s: fuel.list_depots(s, status=a.status)),
+        "depot-close": lambda a, s: fuel.close_depot(s, a.actor, a.code).to_dict(),
+        "fuel-deliver": lambda a, s: fuel.deliver_fuel(
+            s,
+            a.actor,
+            a.code,
+            quantity_milli_litres=_milli(a, "litres", "litres"),
+            unit_price_cents_per_litre=int(a.price_cents),
+            moved_on=a.on_date,
+        ).to_dict(),
+        "fuel-issue": lambda a, s: fuel.issue_fuel(
+            s,
+            a.actor,
+            a.code,
+            a.unit,
+            quantity_milli_litres=_milli(a, "litres", "litres"),
+            moved_on=a.on_date,
+        ).to_dict(),
+        "fuel-stock": lambda _a, s: fuel.stock_report(s),
+        "fuel-movements": listed(
+            lambda a, s: fuel.list_movements(s, depot_code=a.depot, kind=a.kind)
         ),
     },
 }
