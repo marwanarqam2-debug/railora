@@ -11,6 +11,7 @@ from pathlib import Path
 
 from railora import (
     invoicing,
+    invoicing_payments,
     lease_billing,
     lease_lifecycle,
     leases,
@@ -250,7 +251,7 @@ class RentBillingTests(RetailTestCase):
         invoice = lease_billing.invoice_rent(
             self.store, "sam", billed_lease.reference, period="2027-03", issued_on="2027-03-01"
         )
-        invoicing.void_invoice(self.store, "pat", invoice.reference, reason="wrong period")
+        invoicing_payments.void_invoice(self.store, "pat", invoice.reference, reason="wrong period")
         rebilled = lease_billing.invoice_rent(
             self.store, "sam", billed_lease.reference, period="2027-03", issued_on="2027-03-02"
         )
