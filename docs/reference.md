@@ -215,7 +215,8 @@ running time implied by section speed limits.
 
 ## stock
 
-- `stock add CODE --kind locomotive|dmu|emu|coach|wagon --power diesel|electric|none --home STATION [--seats N] [--max-speed-kmh N]`
+- `stock add CODE --kind locomotive|dmu|emu|coach|wagon --power diesel|electric|none --home STATION [--seats N] [--capacity-kg N] [--max-speed-kmh N]
+  [--regenerative]` — regenerative braking is electric-only.
 - `stock list [--status STATUS]`
 - `stock status CODE available|maintenance|failed|withdrawn`
 - `stock assign|unassign SERVICE DATE UNIT` — assignment is refused
@@ -694,6 +695,55 @@ running time implied by section speed limits.
   residual band, overdue actions by escalation, expired reviews,
   assessments by status and incidents per 100,000 service-kilometres;
   exit 1 while overdue actions or extreme hazards stand.
+
+## energy
+
+Quantities are decimals with at most three places, stored as integer
+milli-units (milli-kWh, milli-litres); money is USD cents.
+
+- `energy rate-list` — expected consumption per service-km, price per
+  unit and carbon grams per unit for electric and diesel traction.
+- `energy rate-set KIND --expected-per-km QTY --price-cents N
+  --carbon-grams N` — reprices future consumption records only;
+  recorded cost and carbon stay frozen.
+- `energy meter-add CODE --kind section|unit --installed DATE
+  [--section-from CODE --section-to CODE] [--unit CODE]` — one active
+  meter per section or unit; section meters need an electrified
+  section, unit meters an electric unit.
+- `energy meter-list [--status STATUS]`, `energy meter-retire CODE` —
+  retiring frees the section or unit for a replacement meter.
+- `energy reading-add CODE --on DATE --kwh QTY
+  [--regenerated-kwh QTY]` — cumulative counters; a reading that
+  would move either counter backwards against a neighbour, repeat a
+  date, or predate installation is refused.
+- `energy reading-list CODE`
+- `energy meter-usage CODE --from DATE --to DATE` — net kWh between
+  the readings bracketing the range, priced and carbon-costed at the
+  electric rate; refused without both brackets.
+- `energy consumption-record SERVICE DATE --unit CODE --quantity QTY
+  [--regenerated QTY]` — the unit must be in the service formation;
+  quantity is kWh for electric units and litres for diesel.
+  Regenerated credit needs a unit fitted with regenerative braking
+  (`stock add --regenerative`) and may not exceed gross consumption.
+  Expected quantity, variance, cost and carbon are frozen on the
+  record.
+- `energy consumption-list [--service CODE] [--unit CODE]`
+- `energy report --from DATE --to DATE` — consumption, cost and
+  carbon allocated by service, by corridor (first-to-last stop) and
+  by power kind, with variance against expectation and cost per
+  service-kilometre.
+- `energy depot-add CODE --station CODE --name TEXT
+  --capacity-litres QTY [--reorder-litres QTY]`
+- `energy depot-list [--status STATUS]`, `energy depot-close CODE` —
+  a depot still holding fuel cannot close.
+- `energy fuel-deliver CODE --litres QTY --price-cents N --on DATE` —
+  refused if it would overflow the depot capacity.
+- `energy fuel-issue CODE --unit CODE --litres QTY --on DATE` —
+  diesel units only, never more than the stock on hand, valued at
+  the depot weighted-average cost.
+- `energy fuel-stock` — derived level, book value, percent full and
+  reorder alerts per depot.
+- `energy fuel-movements [--depot CODE] [--kind delivery|issue]`
 
 ## disruption
 
