@@ -6,6 +6,38 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.54.0] - 2023-12-24
+
+### Added
+- Traction energy management (`energy` command group, schema v42):
+  rates per power kind (expected consumption per service-km, price,
+  carbon factor; seeded 12.000 kWh/km / 18c / 420g electric,
+  2.500 L/km / 110c / 2680g diesel), cumulative meters on electrified
+  sections or electric units with monotonic readings and
+  regenerative counters, bracketed meter usage, and per-service
+  consumption recording for formed units with expected quantity,
+  variance, cost and carbon frozen at record time. Regenerative
+  credit only from electric units fitted for it
+  (`stock add --regenerative`), netted before pricing.
+- Depot fuel stock: depots with capacity and reorder levels,
+  deliveries priced per litre (overflow refused), issues to diesel
+  units only, never exceeding stock on hand, valued at
+  weighted-average cost; stock level and book value derived from
+  the movement ledger, with reorder alerts.
+- Energy cost allocation report by service, corridor and power
+  kind, with variance against expectation and cost per
+  service-kilometre. Quantities are integer milli-units
+  (milli-kWh / milli-litres) parsed exactly like money.
+
+### Changed
+- Module splits at genuine seams, moved code deleted in the same
+  commits: crew rostering into `crew_roster`, maintenance planning
+  reports into `maintenance_reports`, invoice settlement into
+  `invoicing_payments`. Largest modules now migrations_recent (455)
+  and energy (482); crew 433->276, maintenance 428->258,
+  invoicing 425->298.
+
+
 ## [0.53.0] - 2023-12-24
 
 ### Added
