@@ -17,6 +17,7 @@ from railora import (
     freight_terminals,
     invoicing,
     invoicing_customers,
+    invoicing_payments,
     invoicing_reports,
     timetable,
 )
@@ -108,10 +109,10 @@ FREIGHT_COMMANDS: dict[str, Handler] = {
     "invoice-list": lambda a, s: dicts(
         invoicing.list_invoices(s, customer_code=a.customer, status=a.status)
     ),
-    "invoice-void": lambda a, s: invoicing.void_invoice(
+    "invoice-void": lambda a, s: invoicing_payments.void_invoice(
         s, a.actor, a.reference, reason=a.reason
     ).to_dict(),
-    "invoice-pay": lambda a, s: invoicing.record_payment(
+    "invoice-pay": lambda a, s: invoicing_payments.record_payment(
         s,
         a.actor,
         a.reference,
@@ -119,7 +120,7 @@ FREIGHT_COMMANDS: dict[str, Handler] = {
         paid_on=a.on_date,
         method=a.method,
     ).to_dict(),
-    "invoice-credit": lambda a, s: invoicing.credit_note(
+    "invoice-credit": lambda a, s: invoicing_payments.credit_note(
         s,
         a.actor,
         a.reference,

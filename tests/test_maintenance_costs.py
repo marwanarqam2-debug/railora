@@ -6,7 +6,7 @@ import unittest
 
 from tests.railora_fixtures import DAY, ServiceTestCase
 
-from railora import maintenance
+from railora import maintenance, maintenance_reports
 
 
 class MaintenanceCostTests(ServiceTestCase):
@@ -72,7 +72,7 @@ class MaintenanceCostTests(ServiceTestCase):
         self.add_dmu()
         self.complete(self.schedule(estimate=40000).id, 51230, parts=20000)
         self.complete(self.schedule(estimate=90000).id, None)
-        report = maintenance.maintenance_report(self.store, DAY, DAY)
+        report = maintenance_reports.maintenance_report(self.store, DAY, DAY)
         self.assertEqual(report["estimated_cents"], 40000)
         self.assertEqual(report["actual_cents"], 51230)
         self.assertEqual(report["parts_cents"], 20000)
@@ -85,7 +85,7 @@ class MaintenanceCostTests(ServiceTestCase):
         self.add_dmu("DMU2")
         self.complete(self.schedule(estimate=40000).id, 30000)
         self.complete(self.schedule(estimate=10000, unit="DMU2").id, 25000, parts=5000)
-        costs = maintenance.maintenance_costs(self.store, DAY, DAY)
+        costs = maintenance_reports.maintenance_costs(self.store, DAY, DAY)
         groups = costs["groups"]
         assert isinstance(groups, list)
         self.assertEqual([group["unit"] for group in groups], ["DMU2", "DMU1"])

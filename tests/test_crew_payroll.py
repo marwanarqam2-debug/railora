@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from datetime import date
 
-from railora import crew, payroll, timetable
+from railora import crew_roster, payroll, timetable
 from railora.values import parse_clock
 from railora_fixtures import DAY, ServiceTestCase
 
@@ -34,7 +34,7 @@ class CrewPayrollTests(ServiceTestCase):
         timetable.add_stop(
             self.store, "sam", code, day, "CRD", arrival_min=parse_clock("17:00"), platform=2
         )
-        crew.assign_crew(self.store, "sam", code, day, "DRV1")
+        crew_roster.assign_crew(self.store, "sam", code, day, "DRV1")
 
     def rostered_driver(self) -> None:
         self.add_driver()

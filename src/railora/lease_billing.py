@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from railora import invoicing, leases, records, values
+from railora import invoicing, invoicing_payments, leases, records, values
 from railora.errors import ConflictError, StateError, ValidationError
 from railora.store import Store, utc_now_iso
 
@@ -157,7 +157,7 @@ def apply_deposit(
                 f"invoice {invoice.reference} does not bill lease {lease.reference}",
                 code="deposit_invoice_mismatch",
             )
-        invoicing.credit_note(
+        invoicing_payments.credit_note(
             store,
             who,
             invoice.reference,

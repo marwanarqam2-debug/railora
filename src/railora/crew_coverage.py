@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from railora import crew, stock, timetable, values
+from railora import crew, crew_roster, stock, timetable, values
 from railora.errors import ConflictError, RailoraError, ValidationError
 from railora.store import Store
 
@@ -61,7 +61,7 @@ def _assess(store: Store, service: timetable.Service, member: crew.CrewMember) -
         reason, message = "crew_already_rostered", f"{member.code} is already rostered"
     else:
         try:
-            crew.check_assignable(store, service, member)
+            crew_roster.check_assignable(store, service, member)
         except RailoraError as exc:
             reason, message = exc.code, str(exc)
     weekly = _weekly_minutes(store, member, service)
@@ -215,7 +215,7 @@ def fill_gap(
                 f"no eligible {wanted} can cover {service.ref}", code="no_eligible_crew"
             )
         chosen = str(best["crew"])
-    roster = crew.assign_crew(store, actor, service_code, service_date, chosen)
+    roster = crew_roster.assign_crew(store, actor, service_code, service_date, chosen)
     refreshed = timetable.get_service(store, service_code, service_date)
     return service.entry(
         role=wanted,

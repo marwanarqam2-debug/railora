@@ -18,6 +18,7 @@ from railora.errors import ValidationError
 _CODE_RE = re.compile(r"^[A-Z][A-Z0-9-]{1,11}$")
 _TIME_RE = re.compile(r"^(\d{1,2}):([0-5]\d)$")
 _MONEY_RE = re.compile(r"^-?\d+(\.\d{1,2})?$")
+_MILLI_RE = re.compile(r"^\d+(\.\d{1,3})?$")
 
 
 def parse_money_cents(text: str, *, field: str = "amount") -> int:
@@ -33,6 +34,26 @@ def parse_money_cents(text: str, *, field: str = "amount") -> int:
     if cents != cents.to_integral_value():
         raise ValidationError(f"{field} has fractional cents: {text!r}")
     return int(cents)
+
+
+def parse_milli(text: str, *, field: str = "quantity") -> int:
+    """Parse a decimal quantity into integer milli-units (kWh, litres).
+
+    Energy and fuel quantities are stored as milli-units so a reading
+    of 1234.500 kWh is exact; a fourth decimal place is refused
+    rather than rounded, the same rule money applies to cents.
+    """
+    cleaned = text.strip()
+    if not _MILLI_RE.match(cleaned):
+        raise ValidationError(f"{field} must be a quantity like 12.500, got {text!r}")
+    return int(Decimal(cleaned) * 1000)
+
+
+def format_milli(milli: int) -> str:
+    """Format integer milli-units as a decimal string, e.g. ``12.500``."""
+    sign = "-" if milli < 0 else ""
+    whole, remainder = divmod(abs(milli), 1000)
+    return f"{sign}{whole}.{remainder:03d}"
 
 
 def format_money(cents: int) -> str:

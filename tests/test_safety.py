@@ -502,7 +502,7 @@ class SafetyMigrationTests(unittest.TestCase):
             connection.commit()
             connection.close()
             store = Store(path)
-            self.assertEqual(store.schema_version, 41)
+            self.assertEqual(store.schema_version, len(MIGRATIONS))
             tables = {
                 row["name"]
                 for row in store.fetchall("SELECT name FROM sqlite_master WHERE type = 'table'")

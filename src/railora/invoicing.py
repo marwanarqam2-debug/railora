@@ -31,7 +31,6 @@ from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 INVOICE_STATUSES = ("draft", "issued", "part_paid", "paid", "void")
-PAYMENT_METHODS = ("cash", "card", "bank_transfer")
 OPEN_INVOICES = ("issued", "part_paid")
 
 
@@ -208,7 +207,7 @@ def issue_invoice(
     store: Store, actor: str | None, reference: str, *, issued_on: str | None = None
 ) -> FreightInvoice:
     """Issue a draft within the customer's credit limit and terms."""
-    issued = _day_or_today(issued_on, "issued date")
+    issued = day_or_today(issued_on, "issued date")
     with store.mutation(actor) as who:
         draft = get_invoice(store, reference)
         if draft.status != "draft":
@@ -245,133 +244,8 @@ def issue_invoice(
     return get_invoice(store, draft.reference)
 
 
-def _open_invoice(store: Store, reference: str, action: str) -> FreightInvoice:
-    invoice = get_invoice(store, reference)
-    if invoice.status not in OPEN_INVOICES:
-        raise StateError(f"cannot {action} a {invoice.status} invoice", code="invoice_not_open")
-    return invoice
-
-
-def _positive_amount(amount_cents: int) -> int:
-    return values.require_int_range(amount_cents, field="amount_cents", minimum=1, maximum=10**12)
-
-
-def _day_or_today(value: str | None, field: str) -> date:
+def day_or_today(value: str | None, field: str) -> date:
     return values.parse_date(value, field=field) if value else date.today()
-
-
-def _require_within_balance(invoice: FreightInvoice, amount: int, noun: str, code: str) -> None:
-    if amount > invoice.balance_cents:
-        raise ConflictError(
-            f"{noun} {values.format_money(amount)} exceeds the "
-            f"{values.format_money(invoice.balance_cents)} balance",
-            code=code,
-        )
-
-
-def record_payment(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    *,
-    amount_cents: int,
-    paid_on: str | None = None,
-    method: str = "bank_transfer",
-) -> FreightInvoice:
-    """Record a payment against an open invoice, never overpaying it."""
-    amount = _positive_amount(amount_cents)
-    chosen_method = values.require_choice(method, PAYMENT_METHODS, field="method")
-    paid = _day_or_today(paid_on, "paid date")
-    with store.mutation(actor) as who:
-        invoice = _open_invoice(store, reference, "pay")
-        if invoice.issued_on and paid.isoformat() < invoice.issued_on:
-            raise ValidationError("payment date must not be before the issue date")
-        _require_within_balance(invoice, amount, "payment", "invoice_overpayment")
-        store.execute(
-            "INSERT INTO freight_payments(invoice_id, amount_cents, paid_on, method, "
-            "recorded_by, recorded_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (invoice.id, amount, paid.isoformat(), chosen_method, who, utc_now_iso()),
-        )
-        settled = amount == invoice.balance_cents
-        store.execute(
-            "UPDATE freight_invoices SET status = ? WHERE id = ?",
-            ("paid" if settled else "part_paid", invoice.id),
-        )
-        store.audit(
-            who,
-            "freight.invoice_pay",
-            "freight_invoice",
-            invoice.reference,
-            f"{chosen_method} {values.format_money(amount)}",
-        )
-    return get_invoice(store, invoice.reference)
-
-
-def credit_note(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    *,
-    amount_cents: int,
-    reason: str,
-    issued_on: str | None = None,
-) -> FreightInvoice:
-    """Credit an open invoice; the invoice creator cannot credit it."""
-    amount = _positive_amount(amount_cents)
-    note_reason = values.require_text(reason, field="reason", max_length=500)
-    issued = _day_or_today(issued_on, "issued date")
-    with store.mutation(actor) as who:
-        invoice = _open_invoice(store, reference, "credit")
-        if who == invoice.created_by:
-            raise ConflictError(
-                "the invoice creator cannot issue its credit note",
-                code="segregation_of_duties",
-            )
-        _require_within_balance(invoice, amount, "credit", "invoice_overcredit")
-        store.execute(
-            "INSERT INTO freight_credit_notes(invoice_id, amount_cents, reason, issued_on, "
-            "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (invoice.id, amount, note_reason, issued.isoformat(), who, utc_now_iso()),
-        )
-        if amount == invoice.balance_cents:
-            store.execute("UPDATE freight_invoices SET status = 'paid' WHERE id = ?", (invoice.id,))
-        store.audit(
-            who,
-            "freight.invoice_credit",
-            "freight_invoice",
-            invoice.reference,
-            f"{values.format_money(amount)} {note_reason}",
-        )
-    return get_invoice(store, invoice.reference)
-
-
-def void_invoice(store: Store, actor: str | None, reference: str, *, reason: str) -> FreightInvoice:
-    """Void an unpaid invoice, releasing its consignments to re-invoice."""
-    void_reason = values.require_text(reason, field="reason", max_length=500)
-    with store.mutation(actor) as who:
-        invoice = get_invoice(store, reference)
-        if invoice.status not in ("draft", "issued"):
-            raise StateError(
-                f"only a draft or issued invoice can be voided; this one is {invoice.status}",
-                code="invoice_not_voidable",
-            )
-        if invoice.paid_cents or invoice.credited_cents:
-            raise ConflictError(
-                f"invoice {invoice.reference} has payments or credits; credit it instead",
-                code="invoice_has_payments",
-            )
-        if who == invoice.created_by and invoice.status == "issued":
-            raise ConflictError(
-                "the invoice creator cannot void an issued invoice",
-                code="segregation_of_duties",
-            )
-        store.execute(
-            "UPDATE freight_invoices SET status = 'void', voided_by = ?, voided_at = ?, "
-            "void_reason = ? WHERE id = ?",
-            (who, utc_now_iso(), void_reason, invoice.id),
-        )
-        store.audit(who, "freight.invoice_void", "freight_invoice", invoice.reference, void_reason)
-    return get_invoice(store, invoice.reference)
 
 
 def _invoice_rows(

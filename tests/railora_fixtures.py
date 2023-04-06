@@ -12,6 +12,7 @@ from pathlib import Path
 from railora import (
     crew,
     crew_reports,
+    crew_roster,
     defects,
     freight,
     incidents,
@@ -184,7 +185,7 @@ class ServiceTestCase(RailoraTestCase):
         return member
 
     def assign_crew(self, code: str = "DRV1") -> list[crew.CrewMember]:
-        return crew.assign_crew(self.store, "sam", "IC1", DAY, code)
+        return crew_roster.assign_crew(self.store, "sam", "IC1", DAY, code)
 
     def report(
         self,

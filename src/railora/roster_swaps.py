@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from railora import crew, crew_coverage, duty_rules, records, timetable, values
+from railora import crew, crew_coverage, crew_roster, duty_rules, records, timetable, values
 from railora.errors import ConflictError, NotFoundError, StateError, ValidationError
 from railora.store import Store, utc_now_iso
 
@@ -53,7 +53,7 @@ def roster_check(
     """Dry-run the rule engine for one prospective rostering."""
     checked_service = timetable.get_service(store, service_code, service_date)
     checked_member = crew.get_member(store, crew_code)
-    violations = crew.violations_for(store, checked_service, checked_member)
+    violations = crew_roster.violations_for(store, checked_service, checked_member)
     rules = duty_rules.rules_for_date(store, date.fromisoformat(checked_service.service_date))
     return checked_service.entry(
         crew=checked_member.code,
@@ -75,7 +75,7 @@ def get_swap(store: Store, reference: str) -> DutySwap:
 def _incoming_violations(store: Store, swap: DutySwap) -> list[duty_rules.Violation]:
     swap_service = timetable.get_service(store, swap.service_code, swap.service_date)
     incoming_member = crew.get_member(store, swap.to_crew)
-    return crew.violations_for(store, swap_service, incoming_member)
+    return crew_roster.violations_for(store, swap_service, incoming_member)
 
 
 def _swap_view(store: Store, swap: DutySwap) -> dict[str, object]:
@@ -193,7 +193,7 @@ def _decide_swap(
             if current:
                 first = current[0]
                 raise ConflictError(f"swap no longer legal: {first.message}", code=first.code)
-            crew.replace_crew(
+            crew_roster.replace_crew(
                 store, who, swap.service_code, swap.service_date, swap.from_crew, swap.to_crew
             )
         store.execute(

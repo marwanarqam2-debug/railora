@@ -262,6 +262,42 @@ railora --db network.db safety overdue --on 2022-12-24
 railora --db network.db safety report --from 2022-12-24 --to 2022-12-24 --on 2022-12-24
 ```
 
+## Energy and fuel
+
+Traction energy is priced from a rate per power kind: expected
+consumption per service-kilometre, price per unit and a carbon factor
+in grams per unit (seeded at 12.000 kWh/km, 18 cents and 420 g for
+electric; 2.500 litres/km, 110 cents and 2680 g for diesel).
+Quantities are exact milli-units -- milli-kWh and milli-litres -- so
+a reading of 1450.500 kWh never rounds. Cumulative meters sit on an
+electrified section or an electric unit and their readings only move
+forward, regenerated energy included; usage between two dates is the
+counter delta between the bracketing readings, net of regeneration.
+Consumption is recorded per unit on a service it actually worked:
+expected quantity comes from the route distance, variance is net
+against expected, and cost and carbon price the net quantity, with a
+regenerative credit accepted only from electric units fitted for it
+(`stock add --regenerative`). Depot fuel stock is derived from its
+movement ledger -- deliveries priced per litre, issues to diesel
+units valued at weighted-average cost -- and may never go negative
+or overflow the depot; `fuel-stock` flags depots at or below their
+reorder level. `energy report` allocates cost and carbon by
+service, by corridor and by power kind.
+
+```bash
+railora --db network.db energy rate-list
+railora --db network.db --actor sam energy meter-add MTR1 --kind section --installed 2022-12-01 --section-from ALP --section-to BRK
+railora --db network.db --actor sam energy reading-add MTR1 --on 2022-12-01 --kwh 1000
+railora --db network.db --actor sam energy reading-add MTR1 --on 2022-12-24 --kwh 1450 --regenerated-kwh 50
+railora --db network.db energy meter-usage MTR1 --from 2022-12-01 --to 2022-12-24
+railora --db network.db --actor sam energy depot-add DEP1 --station ALP --name "Alpine fuel point" --capacity-litres 10000 --reorder-litres 1000
+railora --db network.db --actor sam energy fuel-deliver DEP1 --litres 5000 --price-cents 110 --on 2022-12-24
+railora --db network.db --actor sam energy fuel-issue DEP1 --unit DMU1 --litres 46 --on 2022-12-24
+railora --db network.db --actor sam energy consumption-record IC1 2022-12-24 --unit DMU1 --quantity 46
+railora --db network.db energy fuel-stock
+railora --db network.db energy report --from 2022-12-24 --to 2022-12-24
+```
+
 ## Disruption management
 
 When something breaks, declare a disruption pinned to a station, a

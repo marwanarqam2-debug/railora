@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import freight, freight_changes, invoicing, invoicing_reports
+from railora import freight, freight_changes, invoicing, invoicing_payments, invoicing_reports
 from railora_fixtures import DAY, FreightTestCase
 
 
@@ -46,7 +46,7 @@ class FreightInvoicingTests(FreightTestCase):
     def pay(
         self, invoice: invoicing.FreightInvoice, amount: int, actor: str = "sam", on: str = DAY
     ) -> invoicing.FreightInvoice:
-        return invoicing.record_payment(
+        return invoicing_payments.record_payment(
             self.store, actor, invoice.reference, amount_cents=amount, paid_on=on
         )
 
@@ -56,7 +56,7 @@ class FreightInvoicingTests(FreightTestCase):
     def credit(
         self, invoice: invoicing.FreightInvoice, amount: int, actor: str
     ) -> invoicing.FreightInvoice:
-        return invoicing.credit_note(
+        return invoicing_payments.credit_note(
             self.store, actor, invoice.reference, amount_cents=amount, reason="damaged sacks"
         )
 
@@ -128,8 +128,10 @@ class FreightInvoicingTests(FreightTestCase):
         voidable = self.draft_invoice(voided_consignment)
         issued = self.issue(voidable)
         with self.assert_error("segregation_of_duties"):
-            invoicing.void_invoice(self.store, "sam", issued.reference, reason="wrong customer")
-        voided = invoicing.void_invoice(
+            invoicing_payments.void_invoice(
+                self.store, "sam", issued.reference, reason="wrong customer"
+            )
+        voided = invoicing_payments.void_invoice(
             self.store, "pat", issued.reference, reason="wrong customer"
         )
         self.assertEqual(voided.status, "void")

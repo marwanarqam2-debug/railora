@@ -1,6 +1,7 @@
 """Operations command declaration: infrastructure and oversight.
 
-Possessions, incidents, safety, reports, export, actors and audit -- the
+Possessions, incidents, safety, energy, reports, export, actors and
+audit -- the
 groups that close sections, record what went wrong and answer for the
 whole railway. Stock and crew declaration lives in
 :mod:`railora.cli_parser_stock_crew`; dispatch lives in
@@ -150,6 +151,45 @@ def add_operations_commands(commands: SubParsers) -> None:
     sreport = _leaf(safe, "report", "safety performance over a range")
     _range_args(sreport)
     _on(sreport, required=True)
+
+    energy = _group(commands, "energy", "traction energy and depot fuel")
+    _leaf(energy, "rate-list", "energy rates by power kind")
+    rate_set = _leaf(energy, "rate-set", "set an energy rate", "kind")
+    _required(rate_set, "--expected-per-km", "--price-cents", "--carbon-grams")
+    meter_add = _leaf(energy, "meter-add", "install a traction energy meter", "code")
+    _required(meter_add, "--kind", "--installed")
+    _optional(meter_add, "--section-from", "--section-to", "--unit")
+    meter_list = _leaf(energy, "meter-list", "traction energy meters")
+    _status(meter_list)
+    _ref_leaves(energy, ("meter-retire",), "a meter", "code")
+    reading = _leaf(energy, "reading-add", "record a cumulative meter reading", "code")
+    _on(reading, required=True)
+    _required(reading, "--kwh")
+    reading.add_argument("--regenerated-kwh", default="0")
+    _leaf(energy, "reading-list", "readings for a meter", "code")
+    usage = _leaf(energy, "meter-usage", "net kWh between bracketing readings", "code")
+    _range_args(usage)
+    consume = _leaf(energy, "consumption-record", "record service consumption", "service", "date")
+    _required(consume, "--unit", "--quantity")
+    consume.add_argument("--regenerated", default="0")
+    consume_list = _leaf(energy, "consumption-list", "service consumption records")
+    _optional(consume_list, "--service", "--unit")
+    _range_args(_leaf(energy, "report", "energy cost and carbon allocation"))
+    depot_add = _leaf(energy, "depot-add", "add a fuel depot", "code")
+    _required(depot_add, "--station", "--name", "--capacity-litres")
+    depot_add.add_argument("--reorder-litres", default="0")
+    depot_list = _leaf(energy, "depot-list", "fuel depots")
+    _status(depot_list)
+    _ref_leaves(energy, ("depot-close",), "a fuel depot", "code")
+    deliver = _leaf(energy, "fuel-deliver", "deliver fuel to a depot", "code")
+    _required(deliver, "--litres", "--price-cents")
+    _on(deliver, required=True)
+    issue = _leaf(energy, "fuel-issue", "issue fuel to a diesel unit", "code")
+    _required(issue, "--unit", "--litres")
+    _on(issue, required=True)
+    _leaf(energy, "fuel-stock", "depot stock levels and reorder alerts")
+    movements = _leaf(energy, "fuel-movements", "fuel movement ledger")
+    _optional(movements, "--depot", "--kind")
 
     reports = _group(commands, "report", "operational reports")
     _leaf(reports, "daily", "daily operations summary", "date")

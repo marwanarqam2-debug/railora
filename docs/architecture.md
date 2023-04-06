@@ -28,8 +28,9 @@ Rules that hold across the codebase:
   checks are batched (`json_each`); aggregation happens in SQL where SQL
   can aggregate.
 - **Money is integer USD cents**, parsed exactly with `Decimal`; fractional
-  cents are refused. Clock times are minutes since midnight with an explicit
-  day offset for overnight working.
+  cents are refused. Energy and fuel quantities are integer milli-units
+  (milli-kWh, milli-litres) under the same exactness rule. Clock times are
+  minutes since midnight with an explicit day offset for overnight working.
 - **Nothing fails silently.** Invalid input, missing references and unknown
   fields raise typed errors with stable codes; partial answers are reported
   as partial with the correct exit status.
