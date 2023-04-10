@@ -116,4 +116,83 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX energy_consumption_service_idx ON energy_consumption(service_id)",
         ),
     ),
+    (
+        43,
+        (
+            # Customer complaints and service recovery: one complaint
+            # per contact about a ticket, service, station or incident,
+            # with severity SLA clocks frozen at intake, an assignee,
+            # investigation notes, a resolution outcome (apology,
+            # explanation, refund, loyalty voucher or a compensation
+            # claim) and a root-cause tag for safety/incident review.
+            """
+            CREATE TABLE complaints (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                channel TEXT NOT NULL CHECK (channel IN (
+                    'station', 'phone', 'email', 'online', 'onboard', 'letter')),
+                category TEXT NOT NULL CHECK (category IN (
+                    'delay', 'cancellation', 'crowding', 'cleanliness',
+                    'staff', 'accessibility', 'ticketing', 'facilities',
+                    'safety', 'other')),
+                severity TEXT NOT NULL CHECK (severity IN (
+                    'low', 'standard', 'high', 'critical')),
+                status TEXT NOT NULL DEFAULT 'received' CHECK (status IN (
+                    'received', 'triaged', 'investigating', 'resolved',
+                    'closed', 'reopened')),
+                complainant_name TEXT NOT NULL,
+                complainant_contact TEXT NOT NULL,
+                loyalty_member_code TEXT REFERENCES loyalty_members(code),
+                ticket_reference TEXT, service_code TEXT, service_date TEXT,
+                station_code TEXT REFERENCES stations(code),
+                incident_id INTEGER REFERENCES incidents(id),
+                summary TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '',
+                filed_on TEXT NOT NULL, filed_by TEXT NOT NULL,
+                assigned_to TEXT, triaged_on TEXT,
+                first_response_due_on TEXT NOT NULL,
+                resolution_due_on TEXT NOT NULL,
+                first_responded_on TEXT,
+                escalation_level INTEGER NOT NULL DEFAULT 0
+                    CHECK (escalation_level BETWEEN 0 AND 3),
+                escalated_on TEXT,
+                outcome TEXT CHECK (outcome IN (
+                    'apology', 'explanation', 'refund', 'voucher',
+                    'compensation')),
+                outcome_amount_cents INTEGER NOT NULL DEFAULT 0
+                    CHECK (outcome_amount_cents >= 0),
+                outcome_note TEXT NOT NULL DEFAULT '',
+                voucher_reference TEXT,
+                compensation_claim_id INTEGER
+                    REFERENCES compensation_claims(id),
+                resolved_on TEXT, resolved_by TEXT,
+                reopened_count INTEGER NOT NULL DEFAULT 0
+                    CHECK (reopened_count >= 0),
+                reopened_on TEXT,
+                root_cause_category TEXT CHECK (root_cause_category IN (
+                    'equipment', 'infrastructure', 'human_factors',
+                    'process', 'external', 'undetermined')),
+                root_cause TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                CHECK ((service_code IS NULL) = (service_date IS NULL)),
+                CHECK ((status IN ('resolved', 'closed'))
+                    = (resolved_on IS NOT NULL))
+            )
+            """,
+            """
+            CREATE TABLE complaint_notes (
+                id INTEGER PRIMARY KEY,
+                complaint_id INTEGER NOT NULL
+                    REFERENCES complaints(id) ON DELETE CASCADE,
+                kind TEXT NOT NULL CHECK (kind IN (
+                    'investigation', 'response', 'internal')),
+                author TEXT NOT NULL, note TEXT NOT NULL,
+                noted_on TEXT NOT NULL, created_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX complaints_status_idx ON complaints(status, resolution_due_on)",
+            "CREATE INDEX complaints_category_idx ON complaints(category, station_code, filed_on)",
+            "CREATE INDEX complaints_contact_idx ON complaints(complainant_contact, filed_on)",
+            "CREATE INDEX complaints_ticket_idx ON complaints(ticket_reference, status)",
+            "CREATE INDEX complaint_notes_parent_idx ON complaint_notes(complaint_id, id)",
+        ),
+    ),
 )

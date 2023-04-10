@@ -101,6 +101,16 @@ def get_claim(store: Store, claim_id: int) -> CompensationClaim:
     )
 
 
+def live_claim_count(store: Store, ticket_id: int) -> int:
+    """Non-rejected claims against one ticket; one live claim at most."""
+    return store.scalar_int(
+        "SELECT COUNT(*) AS n FROM compensation_claims "
+        "WHERE ticket_id = ? AND status <> 'rejected'",
+        (ticket_id,),
+        "n",
+    )
+
+
 def file_claim(
     store: Store, actor: str | None, incident_id: int, ticket_reference: str
 ) -> CompensationClaim:
@@ -130,13 +140,7 @@ def file_claim(
                 "30-minute compensation threshold",
                 code="claim_below_threshold",
             )
-        live = store.scalar_int(
-            "SELECT COUNT(*) AS n FROM compensation_claims "
-            "WHERE ticket_id = ? AND status <> 'rejected'",
-            (ticket.id,),
-            "n",
-        )
-        if live:
+        if live_claim_count(store, ticket.id):
             raise ConflictError(
                 f"ticket {ticket.reference} already has a live compensation claim",
                 code="claim_already_filed",
