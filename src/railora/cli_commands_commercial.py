@@ -17,6 +17,7 @@ from railora import (
     inventory,
     inventory_reports,
     loyalty,
+    loyalty_vouchers,
     pass_changes,
     passes,
     penalties,
@@ -214,10 +215,10 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
         "redeem": lambda a, s: loyalty.redeem_points(
             s, a.actor, a.code, points=a.points, redeemed_on=a.redeemed_on
         ).to_dict(),
-        "voucher-apply": lambda a, s: loyalty.apply_voucher(
+        "voucher-apply": lambda a, s: loyalty_vouchers.apply_voucher(
             s, a.actor, a.reference, a.ticket, applied_on=a.applied_on
         ),
-        "voucher-show": lambda a, s: loyalty.get_voucher(s, a.reference).to_dict(),
+        "voucher-show": lambda a, s: loyalty_vouchers.get_voucher(s, a.reference).to_dict(),
         "list": lambda a, s: loyalty.list_members(s, status=a.status, on_date=a.on_date),
         "report": lambda a, s: loyalty.loyalty_report(s, on_date=a.on_date),
     },
