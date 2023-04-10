@@ -13,6 +13,7 @@ import argparse
 from railora import (
     compensation,
     energy,
+    energy_meters,
     energy_reports,
     fuel,
     incident_reviews,
@@ -274,7 +275,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             price_cents_per_unit=int(a.price_cents),
             carbon_grams_per_unit=int(a.carbon_grams),
         ).to_dict(),
-        "meter-add": lambda a, s: energy.add_meter(
+        "meter-add": lambda a, s: energy_meters.add_meter(
             s,
             a.actor,
             a.code,
@@ -284,9 +285,9 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             section_to=a.section_to,
             unit_code=a.unit,
         ).to_dict(),
-        "meter-list": listed(lambda a, s: energy.list_meters(s, status=a.status)),
-        "meter-retire": lambda a, s: energy.retire_meter(s, a.actor, a.code).to_dict(),
-        "reading-add": lambda a, s: energy.record_reading(
+        "meter-list": listed(lambda a, s: energy_meters.list_meters(s, status=a.status)),
+        "meter-retire": lambda a, s: energy_meters.retire_meter(s, a.actor, a.code).to_dict(),
+        "reading-add": lambda a, s: energy_meters.record_reading(
             s,
             a.actor,
             a.code,
@@ -294,8 +295,8 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             cumulative_milli_kwh=_milli(a, "kwh", "kwh"),
             regenerated_milli_kwh=_milli(a, "regenerated_kwh", "regenerated-kwh"),
         ),
-        "reading-list": lambda a, s: energy.list_readings(s, a.code),
-        "meter-usage": lambda a, s: energy.meter_usage(s, a.code, a.from_date, a.to_date),
+        "reading-list": lambda a, s: energy_meters.list_readings(s, a.code),
+        "meter-usage": lambda a, s: energy_meters.meter_usage(s, a.code, a.from_date, a.to_date),
         "consumption-record": lambda a, s: energy.record_consumption(
             s,
             a.actor,

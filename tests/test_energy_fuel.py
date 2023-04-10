@@ -7,7 +7,7 @@ from io import StringIO
 from json import loads as json_loads
 from pathlib import Path
 
-from railora import energy, energy_reports, fuel, scheduling, stock, timetable
+from railora import energy, energy_meters, energy_reports, fuel, scheduling, stock, timetable
 from railora.cli import main
 from railora.values import format_milli, parse_clock, parse_milli
 from railora_fixtures import DAY, ServiceTestCase
@@ -79,7 +79,7 @@ class EnergyTestCase(ServiceTestCase):
         )
 
     def reading(self, day: str, cumulative: int, regenerated: int = 0) -> dict[str, object]:
-        return energy.record_reading(
+        return energy_meters.record_reading(
             self.store,
             "sam",
             "MTR1",
@@ -123,8 +123,8 @@ class MeterTests(EnergyTestCase):
         super().setUp()
         self.meter = self.section_meter()
 
-    def section_meter(self) -> energy.EnergyMeter:
-        return energy.add_meter(
+    def section_meter(self) -> energy_meters.EnergyMeter:
+        return energy_meters.add_meter(
             self.store,
             "sam",
             "MTR1",
@@ -138,11 +138,11 @@ class MeterTests(EnergyTestCase):
         self.assertEqual(self.meter.section, "ALP-BRK")
         self.reading("2026-12-01", 1000000)
         self.reading("2026-12-24", 1450000, regenerated=50000)
-        usage = energy.meter_usage(self.store, "MTR1", "2026-12-01", DAY)
+        usage = energy_meters.meter_usage(self.store, "MTR1", "2026-12-01", DAY)
         self.assertEqual(usage["gross_kwh"], "450.000")
         self.assertEqual(usage["net_milli_kwh"], 400000)
         self.assertEqual(usage["cost_cents"], 7200)
-        self.assertEqual(len(energy.list_readings(self.store, "MTR1")), 2)
+        self.assertEqual(len(energy_meters.list_readings(self.store, "MTR1")), 2)
 
     def test_readings_only_move_forward(self) -> None:
         self.reading("2026-12-10", 500000)
@@ -157,7 +157,7 @@ class MeterTests(EnergyTestCase):
 
     def test_meter_targets_are_checked(self) -> None:
         with self.assert_error("section_not_electrified"):
-            energy.add_meter(
+            energy_meters.add_meter(
                 self.store,
                 "sam",
                 "MTR9",
@@ -168,13 +168,13 @@ class MeterTests(EnergyTestCase):
             )
         self.add_dmu()
         with self.assert_error("meter_unit_not_electric"):
-            energy.add_meter(
+            energy_meters.add_meter(
                 self.store, "sam", "MTR8", kind="unit", installed_on=DAY, unit_code="DMU1"
             )
         with self.assert_error("meter_target"):
-            energy.add_meter(self.store, "sam", "MTR7", kind="unit", installed_on=DAY)
+            energy_meters.add_meter(self.store, "sam", "MTR7", kind="unit", installed_on=DAY)
         with self.assert_error("meter_duplicate"):
-            energy.add_meter(
+            energy_meters.add_meter(
                 self.store,
                 "sam",
                 "MTR2",
@@ -187,11 +187,11 @@ class MeterTests(EnergyTestCase):
             self.section_meter()
 
     def test_retired_meter_frees_its_section(self) -> None:
-        retired = energy.retire_meter(self.store, "sam", "MTR1")
+        retired = energy_meters.retire_meter(self.store, "sam", "MTR1")
         self.assertEqual(retired.status, "retired")
         with self.assert_error("meter_retired"):
             self.reading(DAY, 1)
-        replacement = energy.add_meter(
+        replacement = energy_meters.add_meter(
             self.store,
             "sam",
             "MTR2",
@@ -202,12 +202,12 @@ class MeterTests(EnergyTestCase):
         )
         self.assertEqual(replacement.status, "active")
         self.assertEqual(
-            [m.code for m in energy.list_meters(self.store, status="active")], ["MTR2"]
+            [m.code for m in energy_meters.list_meters(self.store, status="active")], ["MTR2"]
         )
 
     def test_usage_needs_bracketing_readings(self) -> None:
         with self.assert_error("reading_missing"):
-            energy.meter_usage(self.store, "MTR1", "2026-12-01", DAY)
+            energy_meters.meter_usage(self.store, "MTR1", "2026-12-01", DAY)
 
 
 class ConsumptionTests(EnergyTestCase):
@@ -421,12 +421,12 @@ class CliTests(EnergyTestCase):
 class EdgeCaseTests(EnergyTestCase):
     def test_unit_meter_on_electric_unit(self) -> None:
         self.add_emu()
-        meter = energy.add_meter(
+        meter = energy_meters.add_meter(
             self.store, "sam", "MTRU", kind="unit", installed_on=DAY, unit_code="EMU1"
         )
         self.assertEqual(meter.unit_code, "EMU1")
         self.assertIsNone(meter.section)
-        shown = energy.get_meter(self.store, "MTRU").to_dict()
+        shown = energy_meters.get_meter(self.store, "MTRU").to_dict()
         self.assertNotIn("unit_id", shown)
 
     def test_consumption_listing_filters(self) -> None:
