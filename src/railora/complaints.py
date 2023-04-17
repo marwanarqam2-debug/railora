@@ -144,6 +144,13 @@ def get_complaint(store: Store, reference: str) -> Complaint:
     )
 
 
+def transition_target(store: Store, reference: str, target: str) -> Complaint:
+    """The complaint, once its state machine allows the move to target."""
+    candidate = get_complaint(store, reference)
+    require_transition(f"complaint {candidate.reference}", candidate.status, target, TRANSITIONS)
+    return candidate
+
+
 def audit_complaint(store: Store, who: str, action: str, complaint: Complaint, detail: str) -> None:
     store.audit(who, f"complaint.{action}", "complaint", complaint.reference, detail)
 
@@ -213,8 +220,8 @@ def file_complaint(
             linked_service = (incident.service_code, incident.service_date)
         if linked_service[0] and linked_service[1]:
             timetable.get_service(store, linked_service[0], linked_service[1])
-        station = network.require_station_code(store, station_code) if station_code else None
-        if not (ticket_ref or linked_service[0] or station or incident_id is not None):
+        linked_station = network.station_code_or_none(store, station_code)
+        if not (ticket_ref or linked_service[0] or linked_station or incident_id is not None):
             raise ConflictError(
                 "a complaint must link a ticket, service, station or incident",
                 code="complaint_unlinked",
@@ -254,7 +261,7 @@ def file_complaint(
                 ticket_ref,
                 linked_service[0],
                 linked_service[1],
-                station,
+                linked_station,
                 incident_id,
                 headline,
                 body,
@@ -265,9 +272,9 @@ def file_complaint(
                 utc_now_iso(),
             ),
         )
-        complaint = get_complaint(store, reference)
-        audit_complaint(store, who, "file", complaint, f"{about}/{level} via {via}")
-    return complaint
+        filed_complaint = get_complaint(store, reference)
+        audit_complaint(store, who, "file", filed_complaint, f"{about}/{level} via {via}")
+    return filed_complaint
 
 
 def list_complaints(
@@ -282,7 +289,7 @@ def list_complaints(
     wanted_status = values.choice_or_none(status, STATUSES, field="status")
     wanted_category = values.choice_or_none(category, CATEGORIES, field="category")
     wanted_severity = values.choice_or_none(severity, SEVERITIES, field="severity")
-    station = network.require_station_code(store, station_code) if station_code else None
+    station_filter = network.station_code_or_none(store, station_code)
     return store.query(
         "SELECT * FROM complaints WHERE (? IS NULL OR status = ?) "
         "AND (? IS NULL OR category = ?) AND (? IS NULL OR station_code = ?) "
@@ -293,8 +300,8 @@ def list_complaints(
             wanted_status,
             wanted_category,
             wanted_category,
-            station,
-            station,
+            station_filter,
+            station_filter,
             assigned_to,
             assigned_to,
             wanted_severity,
@@ -317,10 +324,7 @@ def triage_complaint(
     owner = values.require_text(assigned_to, field="assigned_to", max_length=120)
     triaged = values.parse_date(on_date, field="triage date")
     with store.mutation(actor) as who:
-        complaint = get_complaint(store, reference)
-        require_transition(
-            f"complaint {complaint.reference}", complaint.status, "triaged", TRANSITIONS
-        )
+        complaint = transition_target(store, reference, "triaged")
         day_not_before(triaged, complaint.filed_on, "triage date")
         level = complaint.severity
         if severity:
@@ -331,7 +335,7 @@ def triage_complaint(
                 )
             level = raised
         filed = values.parse_date(complaint.filed_on, field="filed date")
-        response_due, resolution_due = sla_due_dates(level, filed)
+        tightened_response, tightened_resolution = sla_due_dates(level, filed)
         store.execute(
             "UPDATE complaints SET status = 'triaged', assigned_to = ?, "
             "triaged_on = ?, severity = ?, first_response_due_on = ?, "
@@ -340,8 +344,8 @@ def triage_complaint(
                 owner,
                 triaged.isoformat(),
                 level,
-                min(response_due.isoformat(), complaint.first_response_due_on),
-                min(resolution_due.isoformat(), complaint.resolution_due_on),
+                min(tightened_response.isoformat(), complaint.first_response_due_on),
+                min(tightened_resolution.isoformat(), complaint.resolution_due_on),
                 complaint.id,
             ),
         )
@@ -354,10 +358,7 @@ def investigate_complaint(
 ) -> Complaint:
     started = values.parse_date(on_date, field="investigation date")
     with store.mutation(actor) as who:
-        complaint = get_complaint(store, reference)
-        require_transition(
-            f"complaint {complaint.reference}", complaint.status, "investigating", TRANSITIONS
-        )
+        complaint = transition_target(store, reference, "investigating")
         day_not_before(started, complaint.filed_on, "investigation date")
         store.execute(
             "UPDATE complaints SET status = 'investigating' WHERE id = ?", (complaint.id,)
@@ -380,38 +381,39 @@ def add_note(
     text = values.require_text(note, field="note", max_length=2000)
     noted = values.parse_date(on_date, field="note date")
     with store.mutation(actor) as who:
-        complaint = get_complaint(store, reference)
-        if complaint.status in ("resolved", "closed"):
+        noted_complaint = get_complaint(store, reference)
+        if noted_complaint.status in ("resolved", "closed"):
             raise StateError(
-                f"complaint {complaint.reference} is {complaint.status}; reopen it first",
+                f"complaint {noted_complaint.reference} is "
+                f"{noted_complaint.status}; reopen it first",
                 code="complaint_not_open",
             )
-        day_not_before(noted, complaint.filed_on, "note date")
+        day_not_before(noted, noted_complaint.filed_on, "note date")
         note_id = store.insert_id(
             "INSERT INTO complaint_notes(complaint_id, kind, author, note, "
             "noted_on, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (complaint.id, note_kind, who, text, noted.isoformat(), utc_now_iso()),
+            (noted_complaint.id, note_kind, who, text, noted.isoformat(), utc_now_iso()),
         )
-        if note_kind == "response" and complaint.first_responded_on is None:
+        if note_kind == "response" and noted_complaint.first_responded_on is None:
             store.execute(
                 "UPDATE complaints SET first_responded_on = ? WHERE id = ?",
-                (noted.isoformat(), complaint.id),
+                (noted.isoformat(), noted_complaint.id),
             )
-        audit_complaint(store, who, "note", complaint, note_kind)
+        audit_complaint(store, who, "note", noted_complaint, note_kind)
     row = store.fetchone(_NOTE_SELECT + "WHERE n.id = ?", (note_id,))
-    return _note_from_row(records.require_row(row, "complaint note"))
+    return _note_from_row(records.require_row(row, "noted_complaint note"))
 
 
 def list_notes(store: Store, reference: str) -> list[ComplaintNote]:
-    complaint = get_complaint(store, reference)
+    parent = get_complaint(store, reference)
     return store.query(
-        _NOTE_SELECT + "WHERE n.complaint_id = ? ORDER BY n.id", (complaint.id,), _note_from_row
+        _NOTE_SELECT + "WHERE n.complaint_id = ? ORDER BY n.id", (parent.id,), _note_from_row
     )
 
 
 def complaint_detail(store: Store, reference: str) -> dict[str, object]:
-    complaint = get_complaint(store, reference)
+    shown = get_complaint(store, reference)
     return {
-        **complaint.to_dict(),
+        **shown.to_dict(),
         "notes": [note.to_dict() for note in list_notes(store, reference)],
     }

@@ -25,7 +25,7 @@ from railora import (
     tickets,
     values,
 )
-from railora.errors import ConflictError, StateError, require_transition
+from railora.errors import ConflictError, StateError
 from railora.store import Store, utc_now_iso
 
 
@@ -109,10 +109,7 @@ def resolve_complaint(
     cause_text = values.optional_text(root_cause, field="root_cause", max_length=1000)
     resolved = values.parse_date(on_date, field="resolution date")
     with store.mutation(actor) as who:
-        complaint = complaints.get_complaint(store, reference)
-        require_transition(
-            f"complaint {complaint.reference}", complaint.status, "resolved", complaints.TRANSITIONS
-        )
+        complaint = complaints.transition_target(store, reference, "resolved")
         complaints.day_not_before(resolved, complaint.filed_on, "resolution date")
         cause = None
         if root_cause_category:
@@ -196,10 +193,7 @@ def close_complaint(
 ) -> complaints.Complaint:
     closed = values.parse_date(on_date, field="close date")
     with store.mutation(actor) as who:
-        complaint = complaints.get_complaint(store, reference)
-        require_transition(
-            f"complaint {complaint.reference}", complaint.status, "closed", complaints.TRANSITIONS
-        )
+        complaint = complaints.transition_target(store, reference, "closed")
         if complaint.resolved_on and closed.isoformat() < complaint.resolved_on:
             raise ConflictError(
                 "a complaint cannot close before it resolved", code="complaint_date_order"
@@ -216,10 +210,7 @@ def reopen_complaint(
     why = values.require_text(reason, field="reason", max_length=1000)
     reopened = values.parse_date(on_date, field="reopen date")
     with store.mutation(actor) as who:
-        complaint = complaints.get_complaint(store, reference)
-        require_transition(
-            f"complaint {complaint.reference}", complaint.status, "reopened", complaints.TRANSITIONS
-        )
+        complaint = complaints.transition_target(store, reference, "reopened")
         if complaint.outcome_amount_cents:
             raise StateError(
                 "a complaint resolved with a payout cannot reopen; file a new one",
@@ -260,6 +251,19 @@ def _breaches(complaint: complaints.Complaint, on: date) -> tuple[bool, bool]:
     return response_breach, resolution_breach
 
 
+def _breach_entry(
+    complaint: complaints.Complaint, breaches: tuple[bool, bool]
+) -> dict[str, object]:
+    """The identity-and-breach shape escalation and the SLA board share."""
+    return {
+        "reference": complaint.reference,
+        "severity": complaint.severity,
+        "assigned_to": complaint.assigned_to,
+        "first_response_breached": breaches[0],
+        "resolution_breached": breaches[1],
+    }
+
+
 def escalate_overdue(store: Store, actor: str | None, *, on_date: str) -> dict[str, object]:
     """Escalate open complaints past a clock, one level per day to the cap."""
     on = values.parse_date(on_date, field="escalation date")
@@ -281,16 +285,9 @@ def escalate_overdue(store: Store, actor: str | None, *, on_date: str) -> dict[s
                 (level, on.isoformat(), complaint.id),
             )
             complaints.audit_complaint(store, who, "escalate", complaint, f"level {level}")
-            escalated.append(
-                {
-                    "reference": complaint.reference,
-                    "severity": complaint.severity,
-                    "assigned_to": complaint.assigned_to,
-                    "escalation_level": level,
-                    "first_response_breached": response_breach,
-                    "resolution_breached": resolution_breach,
-                }
-            )
+            entry = _breach_entry(complaint, (response_breach, resolution_breach))
+            entry["escalation_level"] = level
+            escalated.append(entry)
     return {"on_date": on.isoformat(), "escalated": escalated, "partial": bool(escalated)}
 
 
@@ -302,21 +299,16 @@ def sla_board(store: Store, *, on_date: str) -> dict[str, object]:
         if complaint.status not in complaints.OPEN_STATUSES:
             continue
         response_breach, resolution_breach = _breaches(complaint, on)
-        entries.append(
-            {
-                "reference": complaint.reference,
-                "status": complaint.status,
-                "severity": complaint.severity,
-                "category": complaint.category,
-                "assigned_to": complaint.assigned_to,
-                "first_response_due_on": complaint.first_response_due_on,
-                "resolution_due_on": complaint.resolution_due_on,
-                "first_response_breached": response_breach,
-                "resolution_breached": resolution_breach,
-                "days_overdue": max(0, (on - date.fromisoformat(complaint.resolution_due_on)).days),
-                "escalation_level": complaint.escalation_level,
-            }
+        board_entry = _breach_entry(complaint, (response_breach, resolution_breach))
+        board_entry.update(
+            status=complaint.status,
+            category=complaint.category,
+            first_response_due_on=complaint.first_response_due_on,
+            resolution_due_on=complaint.resolution_due_on,
+            days_overdue=max(0, (on - date.fromisoformat(complaint.resolution_due_on)).days),
+            escalation_level=complaint.escalation_level,
         )
+        entries.append(board_entry)
     entries.sort(key=lambda entry: (-int(str(entry["days_overdue"])), str(entry["reference"])))
     breached = sum(
         1 for entry in entries if entry["first_response_breached"] or entry["resolution_breached"]

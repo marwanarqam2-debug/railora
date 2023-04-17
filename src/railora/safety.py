@@ -257,7 +257,7 @@ def list_hazards(
         values.choice_or_none(status, HAZARD_STATUSES, field="status"),
         values.choice_or_none(scope, HAZARD_SCOPES, field="scope"),
         values.choice_or_none(category, HAZARD_CATEGORIES, field="category"),
-        network.require_station_code(store, station_code) if station_code else None,
+        network.station_code_or_none(store, station_code),
     )
     hazards = store.query(
         _HAZARD_SELECT + "WHERE (? IS NULL OR h.status = ?) AND (? IS NULL OR h.scope = ?) "

@@ -188,7 +188,7 @@ def list_facilities(
     status: str | None = None,
     kind: str | None = None,
 ) -> list[Facility]:
-    station = network.require_station_code(store, station_code) if station_code else None
+    station = network.station_code_or_none(store, station_code)
     wanted_status = require_choice(status, FACILITY_STATUSES, field="status") if status else None
     wanted_kind = require_choice(kind, FACILITY_KINDS, field="kind") if kind else None
     return store.query(

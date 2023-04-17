@@ -51,6 +51,11 @@ def _category_amount(args: argparse.Namespace) -> dict[str, object]:
     }
 
 
+def _dated_reference(fn: object) -> Handler:
+    """Handler for complaint leaves taking a reference and an --on date."""
+    return lambda a, s: fn(s, a.actor, a.reference, on_date=a.on_date).to_dict()  # type: ignore[operator]
+
+
 def _possession_transition(target: str) -> Handler:
     return lambda a, s: possessions.transition_possession(s, a.actor, a.id, target).to_dict()
 
@@ -302,9 +307,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
         "triage": lambda a, s: complaints.triage_complaint(
             s, a.actor, a.reference, assigned_to=a.assign, on_date=a.on_date, severity=a.severity
         ).to_dict(),
-        "investigate": lambda a, s: complaints.investigate_complaint(
-            s, a.actor, a.reference, on_date=a.on_date
-        ).to_dict(),
+        "investigate": _dated_reference(complaints.investigate_complaint),
         "note": lambda a, s: complaints.add_note(
             s, a.actor, a.reference, note=a.note, on_date=a.on_date, kind=a.kind
         ).to_dict(),
@@ -319,9 +322,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             root_cause_category=a.root_cause_category,
             root_cause=a.root_cause or "",
         ).to_dict(),
-        "close": lambda a, s: complaint_recovery.close_complaint(
-            s, a.actor, a.reference, on_date=a.on_date
-        ).to_dict(),
+        "close": _dated_reference(complaint_recovery.close_complaint),
         "reopen": lambda a, s: complaint_recovery.reopen_complaint(
             s, a.actor, a.reference, on_date=a.on_date, reason=a.reason
         ).to_dict(),

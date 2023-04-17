@@ -85,7 +85,11 @@ MIT. Copyright (c) 2022 Marwan Othman.
   declared events, validated service alterations (cancel, short-turn,
   divert, retime), passenger notices and compensation exposure; daily
   and range reports, departure boards, punctuality, possession
-  calendars and revenue.
+  calendars and revenue; customer complaints with severity SLA
+  clocks, triage, investigation notes, escalating breaches and
+  service-recovery outcomes -- apology, capped ticket refunds,
+  loyalty vouchers and delay-ladder compensation -- reported by
+  category, station, attainment and payout.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.

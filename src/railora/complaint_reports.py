@@ -21,20 +21,16 @@ from railora.store import Store
 # text ever reaches the SQL; only the range is bound.
 _GROUP_QUERIES = {
     "category": "SELECT category AS label, COUNT(*) AS complaints FROM complaints "
-    "WHERE filed_on BETWEEN ? AND ? GROUP BY category "
-    "ORDER BY complaints DESC, label",
+    "WHERE filed_on BETWEEN ? AND ? GROUP BY category ORDER BY complaints DESC, label",
     "station": "SELECT COALESCE(station_code, 'none') AS label, "
     "COUNT(*) AS complaints FROM complaints WHERE filed_on BETWEEN ? AND ? "
     "GROUP BY label ORDER BY complaints DESC, label",
     "channel": "SELECT channel AS label, COUNT(*) AS complaints FROM complaints "
-    "WHERE filed_on BETWEEN ? AND ? GROUP BY channel "
-    "ORDER BY complaints DESC, label",
+    "WHERE filed_on BETWEEN ? AND ? GROUP BY channel ORDER BY complaints DESC, label",
     "severity": "SELECT severity AS label, COUNT(*) AS complaints FROM complaints "
-    "WHERE filed_on BETWEEN ? AND ? GROUP BY severity "
-    "ORDER BY complaints DESC, label",
+    "WHERE filed_on BETWEEN ? AND ? GROUP BY severity ORDER BY complaints DESC, label",
     "status": "SELECT status AS label, COUNT(*) AS complaints FROM complaints "
-    "WHERE filed_on BETWEEN ? AND ? GROUP BY status "
-    "ORDER BY complaints DESC, label",
+    "WHERE filed_on BETWEEN ? AND ? GROUP BY status ORDER BY complaints DESC, label",
     "root_cause": "SELECT COALESCE(root_cause_category, 'untagged') AS label, "
     "COUNT(*) AS complaints FROM complaints WHERE filed_on BETWEEN ? AND ? "
     "GROUP BY label ORDER BY complaints DESC, label",
@@ -59,16 +55,15 @@ def complaints_report(store: Store, from_date: str, to_date: str) -> dict[str, o
     )
     resolved_rows = records.dict_rows(
         store,
-        "SELECT COUNT(*) AS judged, "
-        "SUM(CASE WHEN resolved_on <= resolution_due_on THEN 1 ELSE 0 END) AS met "
+        "SELECT COUNT(*) AS judged, SUM(CASE WHEN resolved_on <= resolution_due_on "
+        "THEN 1 ELSE 0 END) AS met "
         "FROM complaints WHERE resolved_on BETWEEN ? AND ?",
         (first, last),
     )
     response_rows = records.dict_rows(
         store,
-        "SELECT COUNT(*) AS judged, "
-        "SUM(CASE WHEN first_responded_on <= first_response_due_on "
-        "THEN 1 ELSE 0 END) AS met FROM complaints "
+        "SELECT COUNT(*) AS judged, SUM(CASE WHEN first_responded_on "
+        "<= first_response_due_on THEN 1 ELSE 0 END) AS met FROM complaints "
         "WHERE filed_on BETWEEN ? AND ? AND first_responded_on IS NOT NULL",
         (first, last),
     )

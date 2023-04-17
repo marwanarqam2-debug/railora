@@ -135,7 +135,7 @@ def list_units(
     status: str | None = None,
     kind: str | None = None,
 ) -> list[RetailUnit]:
-    station = network.require_station_code(store, station_code) if station_code else None
+    station = network.station_code_or_none(store, station_code)
     wanted_status = values.choice_or_none(status, UNIT_STATUSES, field="status")
     wanted_kind = values.choice_or_none(kind, UNIT_KINDS, field="kind")
     return store.query(

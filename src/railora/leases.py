@@ -100,7 +100,7 @@ def list_leases(
     tenant_code: str | None = None,
     status: str | None = None,
 ) -> list[RetailLease]:
-    station = network.require_station_code(store, station_code) if station_code else None
+    station = network.station_code_or_none(store, station_code)
     tenant = values.code_or_none(tenant_code, field="tenant code")
     wanted = values.choice_or_none(status, LEASE_STATUSES, field="status")
     return store.query(

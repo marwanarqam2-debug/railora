@@ -696,6 +696,57 @@ running time implied by section speed limits.
   assessments by status and incidents per 100,000 service-kilometres;
   exit 1 while overdue actions or extreme hazards stand.
 
+## complaint
+
+- `complaint file --channel station|phone|email|online|onboard|letter
+  --category delay|cancellation|crowding|cleanliness|staff|accessibility|ticketing|facilities|safety|other
+  --severity low|standard|high|critical --name TEXT --contact TEXT
+  --summary TEXT --on DATE [--detail TEXT] [--ticket REFERENCE]
+  [--service CODE --date DATE] [--station CODE] [--incident ID]
+  [--member CODE]` — at least one link (ticket, service, station or
+  incident) is required; a ticket or incident link fixes the service
+  and a contradicting service is refused, as is a second open
+  complaint from the same contact in the same category on one ticket.
+  Severity freezes the SLA clocks: first response / resolution in
+  days are critical 1/3, high 1/7, standard 3/14, low 5/28.
+- `complaint show REFERENCE` — the complaint with its notes.
+- `complaint notes REFERENCE`
+- `complaint list [--status STATUS] [--category CATEGORY]
+  [--station CODE] [--assignee NAME] [--severity SEVERITY]` —
+  soonest resolution due first.
+- `complaint triage REFERENCE --assign NAME --on DATE
+  [--severity SEVERITY]` — assigns the owner; severity may only rise,
+  tightening both clocks.
+- `complaint investigate REFERENCE --on DATE`
+- `complaint note REFERENCE --note TEXT --on DATE
+  [--kind investigation|response|internal]` — append-only; a response
+  note stamps the first response. Closed or resolved complaints take
+  no notes.
+- `complaint resolve REFERENCE --outcome
+  apology|explanation|refund|voucher|compensation --on DATE
+  [--amount MONEY] [--note TEXT] [--root-cause-category CATEGORY]
+  [--root-cause TEXT]` — apology/explanation carry no money; a refund
+  is capped at the linked ticket's net paid less earlier complaint
+  refunds on it; a voucher mints a loyalty voucher for the linked
+  active member; compensation must equal the delay-ladder amount for
+  the linked incident and ticket and creates the approved claim
+  (`incident claim-pay` settles it), refused if a live claim exists.
+  Payouts over 50.00 need a resolver who is neither filer nor
+  assignee. Safety and critical complaints need a root-cause tag.
+- `complaint close REFERENCE --on DATE`
+- `complaint reopen REFERENCE --reason TEXT --on DATE` — within 28
+  days of resolution and only when no payout was made; restarts the
+  resolution clock and clears the outcome.
+- `complaint escalate --on DATE` — open complaints past either clock
+  rise one escalation level (cap three, once a day); exit 1 while
+  anyone escalated.
+- `complaint sla --on DATE` — open complaints against their clocks,
+  worst breach first; exit 1 while any clock is breached.
+- `complaint report --from DATE --to DATE` — volume by category,
+  station, channel, severity and status, first-response and
+  resolution SLA attainment, payouts by outcome, repeat
+  complainants, reopened and escalated counts, root-cause counts.
+
 ## energy
 
 Quantities are decimals with at most three places, stored as integer

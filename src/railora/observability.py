@@ -118,8 +118,14 @@ def health(store: Store, *, on_date: str | None = None) -> dict[str, object]:
         "WHERE status <> 'closed' AND review_due_on < ?) AS hazards_review_overdue, "
         "(SELECT COUNT(*) FROM safety_hazards WHERE status <> 'closed' "
         "AND residual_likelihood * residual_severity >= 10) "
-        "AS high_residual_hazards",
-        (day.isoformat(),) * 7,
+        "AS high_residual_hazards, "
+        "(SELECT COUNT(*) FROM complaints WHERE status IN ('received', 'triaged', "
+        "'investigating', 'reopened')) AS open_complaints, "
+        "(SELECT COUNT(*) FROM complaints WHERE resolution_due_on < ? AND status IN "
+        "('received', 'triaged', 'investigating', 'reopened')) "
+        "AS complaints_past_resolution_sla, "
+        "(SELECT COUNT(*) FROM complaints WHERE status = 'received') AS untriaged_complaints",
+        (day.isoformat(),) * 8,
     )
     warnings = dict(row) if row is not None else {}
     return {
@@ -217,6 +223,10 @@ def metrics_text(store: Store) -> str:
         (
             "railora_safety_actions_by_status",
             "SELECT ? AS metric, status, COUNT(*) AS n FROM safety_actions GROUP BY status",
+        ),
+        (
+            "railora_complaints_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM complaints GROUP BY status",
         ),
         (
             "railora_safety_assessments_by_status",

@@ -459,3 +459,44 @@ railora --db network.db station access-journey ALP BRK 2022-12-24
 railora --db network.db station access-compliance --on 2022-12-24 --station ALP
 railora --db network.db station assist-sla --from 2022-12-24 --to 2022-12-24
 ```
+
+## Complaints and service recovery
+
+A complaint is taken in through a channel (station, phone, email,
+online, onboard, letter), about a category from delay to safety, and
+linked to a ticket, a dated service, a station or an incident -- a
+ticket or incident link fixes the service, and a contradicting one is
+refused. Severity sets the clocks at intake: critical complaints get
+a first response in 1 day and resolution in 3, high 1 and 7,
+standard 3 and 14, low 5 and 28. Triage assigns an owner and may
+raise severity (tightening both clocks) but never lower it;
+investigation notes are append-only, and a response note stamps the
+first response. Open complaints past a clock escalate one level a
+day to a cap of three (`complaint escalate`, a partial answer while
+anyone escalated), and `complaint sla` boards every open complaint
+against its clocks, worst breach first.
+
+Resolution is one outcome. Apology and explanation carry no money. A
+refund is capped at what the linked ticket actually paid, less
+complaint refunds already made against it. A voucher mints a loyalty
+voucher for the linked member, spendable like any redeemed voucher.
+Compensation pays exactly the delay-ladder amount for the linked
+incident and ticket, creating the approved claim the incident claim
+commands then pay -- and is refused when a live claim already exists.
+Payouts over 50.00 need a resolver who is neither the filer nor the
+assignee. Safety complaints and critical ones must carry a
+root-cause tag from the incident-review vocabulary, so they feed the
+same recurrence picture. A complaint resolved without money may
+reopen within 28 days, restarting its resolution clock; one resolved
+with a payout cannot reopen. `complaint report` gives volume by
+category, station, channel and severity, SLA attainment for both
+clocks, payouts by outcome, repeat complainants and root-cause
+counts over a range.
+
+```bash
+railora --db network.db --actor sam complaint file --channel station --category facilities --severity high --name "Jo Passenger" --contact jo@example.test --summary "lift out of order" --on 2022-12-24 --station ALP
+railora --db network.db complaint list --status received
+railora --db network.db complaint sla --on 2022-12-24
+railora --db network.db --actor sam complaint escalate --on 2022-12-24
+railora --db network.db complaint report --from 2022-12-24 --to 2022-12-24
+```
