@@ -298,10 +298,7 @@ class RecoveryTests(ComplaintTestCase):
         with self.assert_error("complaint_root_cause_required"):
             self.resolve(safety, "explanation")
         tagged = self.resolve(
-            safety,
-            "explanation",
-            root_cause_category="equipment",
-            root_cause="door interlock wear",
+            safety, "explanation", root_cause_category="equipment", root_cause="door interlock wear"
         )
         self.assertEqual(tagged.root_cause_category, "equipment")
         critical = self.triaged(severity="critical", complainant_contact="c@x.test")

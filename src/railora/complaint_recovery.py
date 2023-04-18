@@ -147,14 +147,12 @@ def resolve_complaint(
         elif wanted == "voucher":
             if not complaint.loyalty_member_code:
                 raise ConflictError(
-                    "a voucher outcome needs a linked loyalty member",
-                    code="complaint_no_member",
+                    "a voucher outcome needs a linked loyalty member", code="complaint_no_member"
                 )
             member = loyalty.get_member(store, complaint.loyalty_member_code)
             if member.status != "active":
                 raise StateError(
-                    f"loyalty member {member.code} is suspended",
-                    code="loyalty_member_suspended",
+                    f"loyalty member {member.code} is suspended", code="loyalty_member_suspended"
                 )
             voucher = loyalty_vouchers.issue_voucher(
                 store, member.id, value_cents=amount, issued_on=resolved

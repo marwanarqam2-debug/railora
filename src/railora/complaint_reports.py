@@ -49,9 +49,7 @@ def complaints_report(store: Store, from_date: str, to_date: str) -> dict[str, o
     start, end = values.parse_date_range(from_date, to_date, max_days=3660)
     first, last = start.isoformat(), end.isoformat()
     filed = store.scalar_int(
-        "SELECT COUNT(*) AS n FROM complaints WHERE filed_on BETWEEN ? AND ?",
-        (first, last),
-        "n",
+        "SELECT COUNT(*) AS n FROM complaints WHERE filed_on BETWEEN ? AND ?", (first, last), "n"
     )
     resolved_rows = records.dict_rows(
         store,
@@ -85,9 +83,7 @@ def complaints_report(store: Store, from_date: str, to_date: str) -> dict[str, o
         (first, last),
     )
     reopened = store.scalar_int(
-        "SELECT COUNT(*) AS n FROM complaints WHERE reopened_on BETWEEN ? AND ?",
-        (first, last),
-        "n",
+        "SELECT COUNT(*) AS n FROM complaints WHERE reopened_on BETWEEN ? AND ?", (first, last), "n"
     )
     escalated = store.scalar_int(
         "SELECT COUNT(*) AS n FROM complaints WHERE filed_on BETWEEN ? AND ? "

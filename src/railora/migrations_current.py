@@ -139,48 +139,39 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 status TEXT NOT NULL DEFAULT 'received' CHECK (status IN (
                     'received', 'triaged', 'investigating', 'resolved',
                     'closed', 'reopened')),
-                complainant_name TEXT NOT NULL,
-                complainant_contact TEXT NOT NULL,
+                complainant_name TEXT NOT NULL, complainant_contact TEXT NOT NULL,
                 loyalty_member_code TEXT REFERENCES loyalty_members(code),
                 ticket_reference TEXT, service_code TEXT, service_date TEXT,
                 station_code TEXT REFERENCES stations(code),
-                incident_id INTEGER REFERENCES incidents(id),
-                summary TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '',
+                incident_id INTEGER REFERENCES incidents(id), summary TEXT NOT NULL,
+                detail TEXT NOT NULL DEFAULT '',
                 filed_on TEXT NOT NULL, filed_by TEXT NOT NULL,
                 assigned_to TEXT, triaged_on TEXT,
-                first_response_due_on TEXT NOT NULL,
-                resolution_due_on TEXT NOT NULL,
-                first_responded_on TEXT,
+                first_response_due_on TEXT NOT NULL, resolution_due_on TEXT NOT NULL,
+                first_responded_on TEXT, escalated_on TEXT,
                 escalation_level INTEGER NOT NULL DEFAULT 0
                     CHECK (escalation_level BETWEEN 0 AND 3),
-                escalated_on TEXT,
                 outcome TEXT CHECK (outcome IN (
                     'apology', 'explanation', 'refund', 'voucher',
                     'compensation')),
                 outcome_amount_cents INTEGER NOT NULL DEFAULT 0
                     CHECK (outcome_amount_cents >= 0),
-                outcome_note TEXT NOT NULL DEFAULT '',
-                voucher_reference TEXT,
-                compensation_claim_id INTEGER
-                    REFERENCES compensation_claims(id),
+                outcome_note TEXT NOT NULL DEFAULT '', voucher_reference TEXT,
+                compensation_claim_id INTEGER REFERENCES compensation_claims(id),
                 resolved_on TEXT, resolved_by TEXT,
                 reopened_count INTEGER NOT NULL DEFAULT 0
                     CHECK (reopened_count >= 0),
-                reopened_on TEXT,
-                root_cause_category TEXT CHECK (root_cause_category IN (
+                reopened_on TEXT, root_cause_category TEXT CHECK (root_cause_category IN (
                     'equipment', 'infrastructure', 'human_factors',
                     'process', 'external', 'undetermined')),
-                root_cause TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL,
+                root_cause TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
                 CHECK ((service_code IS NULL) = (service_date IS NULL)),
-                CHECK ((status IN ('resolved', 'closed'))
-                    = (resolved_on IS NOT NULL))
+                CHECK ((status IN ('resolved', 'closed')) = (resolved_on IS NOT NULL))
             )
             """,
             """
             CREATE TABLE complaint_notes (
-                id INTEGER PRIMARY KEY,
-                complaint_id INTEGER NOT NULL
+                id INTEGER PRIMARY KEY, complaint_id INTEGER NOT NULL
                     REFERENCES complaints(id) ON DELETE CASCADE,
                 kind TEXT NOT NULL CHECK (kind IN (
                     'investigation', 'response', 'internal')),
