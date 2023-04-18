@@ -121,7 +121,7 @@ def get_meter(store: Store, code: str) -> EnergyMeter:
 
 
 def list_meters(store: Store, *, status: str | None = None) -> list[EnergyMeter]:
-    wanted = values.require_choice(status, METER_STATUSES, field="status") if status else None
+    wanted = values.choice_or_none(status, METER_STATUSES, field="status")
     return store.query(
         _METER_SELECT + "WHERE (? IS NULL OR m.status = ?) ORDER BY m.code",
         (wanted, wanted),

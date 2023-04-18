@@ -206,7 +206,7 @@ def _live_lots(store: Store, member: LoyaltyMember, day: date) -> list[PointsLot
 
 def points_balance(store: Store, code: str, *, on_date: str | None = None) -> dict[str, object]:
     holder = get_member(store, code)
-    balance_day = values.parse_date(on_date, field="on date") if on_date else date.today()
+    balance_day = values.date_or_today(on_date, field="on date")
     live = _live_lots(store, holder, balance_day)
     lifetime = store.scalar_int(
         "SELECT COALESCE(SUM(points), 0) AS total FROM loyalty_lots WHERE member_id = ?",
@@ -305,7 +305,7 @@ def list_members(
 
 
 def loyalty_report(store: Store, *, on_date: str | None = None) -> dict[str, object]:
-    report_day = values.parse_date(on_date, field="on date") if on_date else date.today()
+    report_day = values.date_or_today(on_date, field="on date")
     members = store.query(_MEMBER_SELECT + "ORDER BY code", (), _member_from_row)
     tiers = {"bronze": 0, "silver": 0, "gold": 0}
     outstanding = 0

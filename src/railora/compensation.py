@@ -22,7 +22,7 @@ from railora import incidents, records, ticket_changes, tickets
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
-from railora.values import format_money, percent_of, require_choice
+from railora.values import choice_or_none, format_money, percent_of, require_choice
 
 # (minimum delay minutes, percent of net paid), checked in order.
 COMPENSATION_LADDER: tuple[tuple[int, int], ...] = (
@@ -189,7 +189,7 @@ def transition_claim(
 def list_claims(
     store: Store, *, incident_id: int | None = None, status: str | None = None
 ) -> list[CompensationClaim]:
-    wanted = require_choice(status, CLAIM_STATUSES, field="status") if status else None
+    wanted = choice_or_none(status, CLAIM_STATUSES, field="status")
     if incident_id is not None:
         incidents.get_incident(store, incident_id)
     return store.query(

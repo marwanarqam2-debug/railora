@@ -10,13 +10,14 @@ the formation write stay in one transaction.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
 
 from railora import records, stock
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
+    choice_or_none,
+    date_or_today,
     format_money,
     parse_date,
     require_choice,
@@ -145,7 +146,7 @@ def _transition_maintenance(
     actual_cents: int | None = None,
     parts_cents: int = 0,
 ) -> MaintenanceRecord:
-    day = parse_date(on_date, field="date") if on_date else date.today()
+    day = date_or_today(on_date, field="date")
     actual = (
         require_int_range(actual_cents, field="actual_cents", minimum=0, maximum=10000000)
         if actual_cents is not None
@@ -248,7 +249,7 @@ def cancel_maintenance(store: Store, actor: str | None, record_id: int) -> Maint
 def list_maintenance(
     store: Store, *, unit_code: str | None = None, status: str | None = None
 ) -> list[MaintenanceRecord]:
-    wanted = require_choice(status, MAINTENANCE_STATUSES, field="status") if status else None
+    wanted = choice_or_none(status, MAINTENANCE_STATUSES, field="status")
     unit = stock.get_unit(store, unit_code).code if unit_code else None
     return store.query(
         _MAINTENANCE_SELECT + "WHERE (? IS NULL OR u.code = ?) AND (? IS NULL OR m.status = ?) "

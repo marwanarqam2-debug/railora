@@ -412,7 +412,7 @@ def list_possessions(
         if possession_date
         else None
     )
-    wanted = values.require_choice(status, POSSESSION_STATUSES, field="status") if status else None
+    wanted = values.choice_or_none(status, POSSESSION_STATUSES, field="status")
     return store.query(
         _POSSESSION_SELECT + "WHERE (? IS NULL OR p.possession_date = ?) "
         "AND (? IS NULL OR p.status = ?) ORDER BY p.possession_date, p.start_min",

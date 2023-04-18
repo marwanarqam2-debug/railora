@@ -27,6 +27,7 @@ from railora.errors import ConflictError, StateError, ValidationError
 from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 from railora.values import (
+    choice_or_none,
     format_money,
     parse_date,
     percent_of,
@@ -242,7 +243,7 @@ def sell_pass(
 def list_passes(
     store: Store, *, status: str | None = None, valid_on: str | None = None
 ) -> list[SeasonPass]:
-    wanted = require_choice(status, PASS_STATUSES, field="status") if status else None
+    wanted = choice_or_none(status, PASS_STATUSES, field="status")
     day = parse_date(valid_on, field="valid_on").isoformat() if valid_on else None
     return store.query(_LIST_QUERY, (wanted, wanted, day, day, day, day, day), _from_row)
 

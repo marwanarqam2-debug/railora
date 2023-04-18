@@ -176,7 +176,7 @@ def set_pattern_status(store: Store, actor: str | None, code: str, status: str) 
 
 
 def list_patterns(store: Store, *, status: str | None = None) -> list[ServicePattern]:
-    wanted = values.require_choice(status, PATTERN_STATUSES, field="status") if status else None
+    wanted = values.choice_or_none(status, PATTERN_STATUSES, field="status")
     rows = store.fetchall(
         "SELECT * FROM service_patterns WHERE (? IS NULL OR status = ?) ORDER BY code",
         (wanted, wanted),

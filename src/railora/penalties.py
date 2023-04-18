@@ -308,7 +308,7 @@ def pay_notice(store: Store, actor: str | None, reference: str, *, on_date: str)
 def list_notices(
     store: Store, *, status: str | None = None, service_code: str | None = None
 ) -> list[PenaltyNotice]:
-    wanted = values.require_choice(status, PENALTY_STATUSES, field="status") if status else None
+    wanted = values.choice_or_none(status, PENALTY_STATUSES, field="status")
     wanted_service = service_code.upper() if service_code else None
     return store.query(
         _PENALTY_SELECT

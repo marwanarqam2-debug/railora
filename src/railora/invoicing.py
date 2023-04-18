@@ -289,7 +289,7 @@ def invoice_detail(store: Store, reference: str) -> dict[str, object]:
 def list_invoices(
     store: Store, *, customer_code: str | None = None, status: str | None = None
 ) -> list[FreightInvoice]:
-    wanted = values.require_choice(status, INVOICE_STATUSES, field="status") if status else None
+    wanted = values.choice_or_none(status, INVOICE_STATUSES, field="status")
     return store.query(
         _INVOICE_SELECT
         + "WHERE (? IS NULL OR i.customer_code = ?) AND (? IS NULL OR i.status = ?) "

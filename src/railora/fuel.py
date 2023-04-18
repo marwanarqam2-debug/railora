@@ -111,7 +111,7 @@ def get_depot(store: Store, code: str) -> FuelDepot:
 
 
 def list_depots(store: Store, *, status: str | None = None) -> list[FuelDepot]:
-    wanted = values.require_choice(status, DEPOT_STATUSES, field="status") if status else None
+    wanted = values.choice_or_none(status, DEPOT_STATUSES, field="status")
     return store.query(
         "SELECT * FROM fuel_depots WHERE (? IS NULL OR status = ?) ORDER BY code",
         (wanted, wanted),
@@ -284,7 +284,7 @@ def list_movements(
     store: Store, *, depot_code: str | None = None, kind: str | None = None
 ) -> list[FuelMovement]:
     depot = get_depot(store, depot_code).code if depot_code else None
-    wanted = values.require_choice(kind, MOVEMENT_KINDS, field="kind") if kind else None
+    wanted = values.choice_or_none(kind, MOVEMENT_KINDS, field="kind")
     return store.query(
         _MOVEMENT_SELECT + "WHERE (? IS NULL OR m.depot_code = ?) AND (? IS NULL OR m.kind = ?) "
         "ORDER BY m.moved_on, m.id",

@@ -15,11 +15,10 @@ import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import date
 
 from railora import reports
 from railora.store import Store
-from railora.values import parse_date
+from railora.values import date_or_today
 
 LOGGER_NAME = "railora"
 
@@ -83,7 +82,7 @@ def health(store: Store, *, on_date: str | None = None) -> dict[str, object]:
     section -- evaluated as of ``on_date`` (today by default) so the
     answer is reproducible in tests and automation.
     """
-    day = parse_date(on_date, field="date") if on_date else date.today()
+    day = date_or_today(on_date, field="date")
     integrity = store.integrity_check()
     overview = reports.network_overview(store)
     # One query for every warning count, accessibility included: open

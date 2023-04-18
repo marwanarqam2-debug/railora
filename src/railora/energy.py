@@ -240,7 +240,7 @@ def get_consumption(store: Store, record_id: int) -> Consumption:
 def list_consumption(
     store: Store, *, service_code: str | None = None, unit_code: str | None = None
 ) -> list[Consumption]:
-    service = values.require_code(service_code, field="service code") if service_code else None
+    service = values.code_or_none(service_code, field="service code")
     unit = stock.get_unit(store, unit_code).code if unit_code else None
     return store.query(
         _CONSUMPTION_SELECT + "WHERE (? IS NULL OR s.code = ?) AND (? IS NULL OR u.code = ?) "

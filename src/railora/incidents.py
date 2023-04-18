@@ -13,7 +13,7 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 
-from railora import network, records, timetable
+from railora import network, records, timetable, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
@@ -249,7 +249,7 @@ def list_actions(
     store: Store, incident_id: int, *, status: str | None = None
 ) -> list[IncidentAction]:
     incident = get_incident(store, incident_id)
-    wanted = require_choice(status, ACTION_STATUSES, field="status") if status else None
+    wanted = values.choice_or_none(status, ACTION_STATUSES, field="status")
     return store.query(
         "SELECT * FROM incident_actions WHERE incident_id = ? "
         "AND (? IS NULL OR status = ?) ORDER BY due_date, id",
@@ -347,7 +347,7 @@ def incident_summary(store: Store, from_date: str, to_date: str) -> dict[str, ob
 def list_incidents(
     store: Store, *, status: str | None = None, service_code: str | None = None
 ) -> list[Incident]:
-    wanted = require_choice(status, INCIDENT_STATUSES, field="status") if status else None
+    wanted = values.choice_or_none(status, INCIDENT_STATUSES, field="status")
     return store.query(
         _INCIDENT_SELECT + "WHERE (? IS NULL OR i.status = ?) AND (? IS NULL OR s.code = ?) "
         "ORDER BY i.id DESC",

@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import date
 
 from railora import records, tickets, values
 from railora.catering_menu import ITEM_CATEGORIES as ITEM_CATEGORIES
@@ -320,7 +319,7 @@ def popular_items(
     store: Store, *, limit: int = 10, on_date: str | None = None
 ) -> dict[str, object]:
     capped = values.require_int_range(limit, field="limit", minimum=1, maximum=100)
-    as_of = values.parse_date(on_date, field="on date") if on_date else date.today()
+    as_of = values.date_or_today(on_date, field="on date")
     ranked = store.fetchall(
         "SELECT l.item_code AS item, SUM(l.qty) AS qty, "
         "SUM(l.qty * l.unit_price_cents) AS total "

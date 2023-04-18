@@ -33,7 +33,14 @@ from railora.errors import (
     ValidationError,
 )
 from railora.store import Store, utc_now_iso
-from railora.values import format_clock, parse_date, require_choice, require_code, require_int_range
+from railora.values import (
+    choice_or_none,
+    format_clock,
+    parse_date,
+    require_choice,
+    require_code,
+    require_int_range,
+)
 
 SERVICE_KINDS = ("passenger", "freight", "empty")
 SERVICE_STATUSES = ("draft", "published", "completed", "cancelled")
@@ -191,7 +198,7 @@ def list_services(
     store: Store, *, service_date: str | None = None, status: str | None = None
 ) -> list[Service]:
     day = parse_date(service_date, field="service date").isoformat() if service_date else None
-    wanted_status = require_choice(status, SERVICE_STATUSES, field="status") if status else None
+    wanted_status = choice_or_none(status, SERVICE_STATUSES, field="status")
     service_rows = store.fetchall(
         "SELECT * FROM services WHERE (? IS NULL OR service_date = ?) "
         "AND (? IS NULL OR status = ?) ORDER BY service_date, code",

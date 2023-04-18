@@ -198,6 +198,11 @@ def date_or_none(value: str | None, *, field: str) -> str | None:
     return parse_date(value, field=field).isoformat() if value else None
 
 
+def date_or_today(value: str | None, *, field: str) -> date:
+    """An optional as-of date, today when absent: the report-day shape."""
+    return parse_date(value, field=field) if value else date.today()
+
+
 def code_or_none(value: str | None, *, field: str) -> str | None:
     """An optional code filter, canonicalised, or None when absent."""
     return require_code(value, field=field) if value else None

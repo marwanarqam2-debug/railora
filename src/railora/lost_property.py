@@ -94,7 +94,7 @@ def register_item(
         minimum=0,
         maximum=10**9,
     )
-    service = values.require_code(service_code, field="service code") if service_code else None
+    service = values.code_or_none(service_code, field="service code")
     with store.mutation(actor) as who:
         station = network.require_station_code(store, found_at_station)
         reference = records.new_reference(store, "lost_property", "LP")

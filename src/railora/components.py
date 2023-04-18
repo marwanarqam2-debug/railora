@@ -84,7 +84,7 @@ def component_view(
     store: Store, component: UnitComponent, *, on_date: str | None = None
 ) -> dict[str, object]:
     """One component with derived mileage and remaining life."""
-    day = values.parse_date(on_date, field="date") if on_date else date.today()
+    day = values.date_or_today(on_date, field="date")
     worked_m = _unit_distance_m(
         store, component.unit_code, component.installed_on, component.removed_on
     )

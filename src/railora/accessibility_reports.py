@@ -112,7 +112,7 @@ def station_profile(
     store: Store, station_code: str, *, on_date: str | None = None
 ) -> dict[str, object]:
     """The full accessibility picture for one station as of a day."""
-    day = values.parse_date(on_date, field="date") if on_date else date.today()
+    day = values.date_or_today(on_date, field="date")
     station = network.get_station(store, station_code)
     audit = accessibility.active_audit(store, station.code)
     verdict = station_verdict(store, station.code, day)

@@ -21,6 +21,8 @@ from railora.errors import ConflictError, StateError
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
+    choice_or_none,
+    code_or_none,
     parse_date_range,
     require_choice,
     require_code,
@@ -135,7 +137,7 @@ def get_member(store: Store, code: str) -> CrewMember:
 
 
 def list_members(store: Store, *, role: str | None = None) -> list[CrewMember]:
-    wanted = require_choice(role, CREW_ROLES, field="role") if role else None
+    wanted = choice_or_none(role, CREW_ROLES, field="role")
     member_rows = store.fetchall(
         "SELECT * FROM crew_members WHERE (? IS NULL OR role = ?) ORDER BY code",
         (wanted, wanted),
@@ -174,8 +176,8 @@ def get_unavailability(store: Store, unavailability_id: int) -> Unavailability:
 def list_unavailability(
     store: Store, *, crew_code: str | None = None, status: str | None = None
 ) -> list[Unavailability]:
-    wanted = require_choice(status, UNAVAILABILITY_STATUSES, field="status") if status else None
-    code = require_code(crew_code, field="crew code") if crew_code else None
+    wanted = choice_or_none(status, UNAVAILABILITY_STATUSES, field="status")
+    code = code_or_none(crew_code, field="crew code")
     if code is not None:
         get_member(store, code)
     return store.query(
