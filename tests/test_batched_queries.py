@@ -12,7 +12,15 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from railora import components, incidents, network, possessions, scheduling, stock, timetable
+from railora import (
+    components,
+    incidents,
+    network,
+    possession_reports,
+    scheduling,
+    stock,
+    timetable,
+)
 from railora.values import parse_clock
 from railora_fixtures import DAY, ServiceTestCase
 
@@ -88,7 +96,7 @@ class BatchedScanTests(ServiceTestCase):
 
         possession = self.propose_possession("08:00", "10:00")
         with self.batched_only():
-            impact = possessions.possession_impact(self.store, possession.id)
+            impact = possession_reports.possession_impact(self.store, possession.id)
         self.assertEqual([row["service"] for row in impact["services"]], ["IC1"])  # type: ignore[union-attr]
 
         self.add_dmu()

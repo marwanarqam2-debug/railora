@@ -22,6 +22,7 @@ from railora import (
     incident_reviews,
     incidents,
     possession_costs,
+    possession_reports,
     possessions,
     safety,
     safety_actions,
@@ -82,7 +83,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
         "list": listed(
             lambda a, s: possessions.list_possessions(s, possession_date=a.date, status=a.status)
         ),
-        "impact": lambda a, s: possessions.possession_impact(s, a.id),
+        "impact": lambda a, s: possession_reports.possession_impact(s, a.id),
         "cost-estimate": lambda a, s: possession_costs.add_estimate(
             s,
             a.actor,

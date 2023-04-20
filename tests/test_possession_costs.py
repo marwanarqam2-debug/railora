@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import possession_costs, possessions
+from railora import possession_costs, possession_reports, possessions
 from railora_fixtures import DAY, ServiceTestCase
 
 
@@ -140,7 +140,7 @@ class PossessionCostTests(ServiceTestCase):
         self.assertEqual(report["actual_cents"], 90000)
         self.assertEqual(report["variance_cents"], -40000)
         self.assertEqual(report["possessions_costed"], 2)
-        impact = possessions.possession_impact(self.store, self.possession.id)
+        impact = possession_reports.possession_impact(self.store, self.possession.id)
         self.assertEqual(impact["cost_estimate_cents"], 130000)
         self.assertEqual(impact["cost_actual_cents"], 90000)
         entries = possession_costs.list_entries(self.store, self.possession.id)

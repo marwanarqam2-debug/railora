@@ -21,6 +21,7 @@ from railora import (
 from railora.cli import main
 from railora.errors import RailoraError
 from railora.migrations import MIGRATIONS
+from railora.possession_reports import possession_impact
 from railora.store import Store
 from railora.values import parse_clock
 from railora_fixtures import DAY, ServiceTestCase
@@ -288,7 +289,7 @@ class SafetyActionTests(SafetyTestCase):
 class AssessmentTests(SafetyTestCase):
     def test_possession_gate_blocks_then_approved_assessment_clears(self) -> None:
         hazard, possession = self.hazard(), self.propose_possession()
-        impact = possessions.possession_impact(self.store, possession.id)
+        impact = possession_impact(self.store, possession.id)
         blocking = impact["safety_blocking_hazards"]  # type: ignore[assignment]
         self.assertEqual([h["reference"] for h in blocking], [hazard.reference])  # type: ignore[index]
         with self.assert_error("safety_hazard_blocking"):

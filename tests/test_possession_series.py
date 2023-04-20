@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import possessions
+from railora import possession_reports, possessions
 from railora.values import parse_clock
 from railora_fixtures import TicketingTestCase, build_freight_service
 
@@ -54,7 +54,7 @@ class PossessionSeriesTests(TicketingTestCase):
         # FR1 traverses ALP-BRK 20:00-20:20. A 08:00-10:00 closure of
         # ALP-BRK hits IC1 only.
         possession = self.propose_possession("08:00", "10:00", reason="points renewal")
-        impact = possessions.possession_impact(self.store, possession.id)
+        impact = possession_reports.possession_impact(self.store, possession.id)
         self.assertEqual(impact["services_affected"], 1)
         self.assertEqual(impact["services"][0]["service"], "IC1")  # type: ignore[index]
         self.assertEqual(impact["tickets_sold"], 1)
@@ -63,7 +63,7 @@ class PossessionSeriesTests(TicketingTestCase):
         self.assertEqual(impact["units_formed"], 1)
         self.assertTrue(impact["partial"])
         quiet = self.propose_possession("01:00", "04:00", reason="night work")
-        quiet_impact = possessions.possession_impact(self.store, quiet.id)
+        quiet_impact = possession_reports.possession_impact(self.store, quiet.id)
         self.assertEqual(quiet_impact["services_affected"], 0)
         self.assertFalse(quiet_impact["partial"])
 

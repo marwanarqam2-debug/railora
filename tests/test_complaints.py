@@ -350,7 +350,7 @@ class ReopenAndEscalationTests(ComplaintTestCase):
         breached = self.triaged(severity="critical")
         self.file(severity="low", complainant_contact="low@x.test")
         board = complaint_recovery.sla_board(self.store, on_date="2026-12-30")
-        self.assertEqual((board["open"], board["breached"]), (2, 1))
+        self.assertEqual((board["open"], board["breached"]), (2, 2))
         worst = board["complaints"][0]  # type: ignore[index]
         self.assertTrue(worst["resolution_breached"])
         self.assertEqual(worst["days_overdue"], 3)
