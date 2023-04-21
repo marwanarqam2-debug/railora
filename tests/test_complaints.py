@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import sqlite3
 import tempfile
 import unittest
 from io import StringIO
 from json import loads as json_loads
-from pathlib import Path
 
 from railora import (
     compensation,
@@ -21,9 +19,7 @@ from railora import (
 )
 from railora.cli import main
 from railora.errors import RailoraError
-from railora.migrations import MIGRATIONS
-from railora.store import Store
-from railora_fixtures import DAY, TicketingTestCase
+from railora_fixtures import DAY, TicketingTestCase, table_names, upgraded_store
 
 
 class ComplaintTestCase(TicketingTestCase):
@@ -453,24 +449,9 @@ class ReportAndCliTests(ComplaintTestCase):
 class ComplaintMigrationTests(unittest.TestCase):
     def test_schema_43_upgrade_from_42(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "old.db"
-            connection = sqlite3.connect(path)
-            connection.execute("PRAGMA foreign_keys = ON")
-            for version, statements in MIGRATIONS:
-                if version > 42:
-                    break
-                for statement in statements:
-                    connection.execute(statement)
-                connection.execute(f"PRAGMA user_version = {version}")
-            connection.commit()
-            connection.close()
-            store = Store(path)
+            store = upgraded_store(tmp, upto=42)
             self.assertEqual(store.schema_version, 43)
-            tables = {
-                row["name"]
-                for row in store.fetchall("SELECT name FROM sqlite_master WHERE type = 'table'")
-            }
-            self.assertTrue({"complaints", "complaint_notes"} <= tables)
+            self.assertTrue({"complaints", "complaint_notes"} <= table_names(store))
             store.close()
 
 

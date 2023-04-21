@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sqlite3
 import tempfile
 import unittest
 from io import StringIO
@@ -22,9 +21,8 @@ from railora.cli import main
 from railora.errors import RailoraError
 from railora.migrations import MIGRATIONS
 from railora.possession_reports import possession_impact
-from railora.store import Store
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase
+from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
 
 
 def _merged(defaults: dict[str, object], over: dict[str, object]) -> dict[str, object]:
@@ -491,23 +489,8 @@ class SafetyCliTests(SafetyTestCase):
 class SafetyMigrationTests(unittest.TestCase):
     def test_schema_41_upgrade_from_40(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "old.db"
-            connection = sqlite3.connect(path)
-            connection.execute("PRAGMA foreign_keys = ON")
-            for version, statements in MIGRATIONS:
-                if version > 40:
-                    break
-                for statement in statements:
-                    connection.execute(statement)
-                connection.execute(f"PRAGMA user_version = {version}")
-            connection.commit()
-            connection.close()
-            store = Store(path)
+            store = upgraded_store(tmp, upto=40)
             self.assertEqual(store.schema_version, len(MIGRATIONS))
-            tables = {
-                row["name"]
-                for row in store.fetchall("SELECT name FROM sqlite_master WHERE type = 'table'")
-            }
             self.assertTrue(
                 {
                     "safety_hazards",
@@ -515,7 +498,7 @@ class SafetyMigrationTests(unittest.TestCase):
                     "safety_assessments",
                     "safety_assessment_hazards",
                 }
-                <= tables
+                <= table_names(store)
             )
             store.close()
 
