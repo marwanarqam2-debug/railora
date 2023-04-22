@@ -6,6 +6,48 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.55.0] - 2023-12-24
+
+### Added
+- Customer complaints and service recovery (`complaint` command
+  group, schema v43): intake by channel and category, linked to a
+  ticket, dated service, station or incident (a ticket or incident
+  link fixes the service; contradicting links and open duplicates
+  on one ticket are refused), with severity SLA clocks frozen at
+  intake (first response / resolution in days: critical 1/3, high
+  1/7, standard 3/14, low 5/28). Triage assigns an owner and may
+  raise severity, tightening both clocks; investigation notes are
+  append-only and a response note stamps the first response.
+  Open complaints past a clock escalate one level a day to a cap
+  of three, and `complaint sla` boards every open complaint
+  against its clocks.
+- Resolution outcomes: apology and explanation (no money), a
+  refund capped at the linked ticket's net paid less earlier
+  complaint refunds on it, a loyalty voucher minted for the linked
+  active member, and delay compensation at exactly the published
+  ladder amount, creating the approved claim the incident claim
+  commands then pay (refused when a live claim already exists).
+  Payouts over 50.00 need a resolver who is neither filer nor
+  assignee. Safety and critical complaints must carry a
+  root-cause tag from the incident-review vocabulary. Complaints
+  resolved without money may reopen within 28 days, restarting
+  the resolution clock; paid ones cannot reopen.
+- Complaints report by category, station, channel, severity and
+  status, with first-response and resolution SLA attainment,
+  payouts by outcome, repeat complainants, reopened/escalated
+  counts and root-cause counts. Health warnings and Prometheus
+  gauges now name open, untriaged and past-SLA complaints.
+
+### Changed
+- Split traction-energy meters and readings into
+  `energy_meters`, loyalty vouchers into `loyalty_vouchers`
+  (one shared voucher-minting path for redemption and service
+  recovery), and possession impact reporting into
+  `possession_reports`; shared optional choice/code/as-of-date
+  helpers and a shared station-filter helper replace repeated
+  shapes. No behaviour change in the split modules.
+
+
 ## [0.54.0] - 2023-12-24
 
 ### Added
