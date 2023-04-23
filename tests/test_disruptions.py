@@ -9,6 +9,7 @@ from pathlib import Path
 
 from railora import (
     disruption_alterations,
+    disruption_notices,
     disruption_reports,
     disruptions,
     network,
@@ -222,7 +223,7 @@ class DisruptionTests(TicketingTestCase):
     def test_notices_board_and_withdrawal(self) -> None:
         notice_event = self.declare()
         with self.assert_error("validation_error"):
-            disruption_alterations.issue_notice(
+            disruption_notices.issue_notice(
                 self.store,
                 "sam",
                 notice_event.reference,
@@ -232,7 +233,7 @@ class DisruptionTests(TicketingTestCase):
                 issued_min=parse_clock("08:40"),
             )
         with self.assert_error("validation_error"):
-            disruption_alterations.issue_notice(
+            disruption_notices.issue_notice(
                 self.store,
                 "sam",
                 notice_event.reference,
@@ -241,7 +242,7 @@ class DisruptionTests(TicketingTestCase):
                 issued_on=DAY,
                 issued_min=parse_clock("08:00"),
             )
-        notice = disruption_alterations.issue_notice(
+        notice = disruption_notices.issue_notice(
             self.store,
             "sam",
             notice_event.reference,
@@ -258,12 +259,12 @@ class DisruptionTests(TicketingTestCase):
         )  # type: ignore[index]
         quiet_board = disruption_reports.station_notices(self.store, "CRD", on_date=DAY)
         self.assertEqual(quiet_board["count"], 0)
-        disruption_alterations.withdraw_notice(self.store, "pat", notice.reference)
+        disruption_notices.withdraw_notice(self.store, "pat", notice.reference)
         self.assertEqual(
             disruption_reports.station_notices(self.store, "ALP", on_date=DAY)["count"], 0
         )
         with self.assert_error("notice_not_issued"):
-            disruption_alterations.withdraw_notice(self.store, "pat", notice.reference)
+            disruption_notices.withdraw_notice(self.store, "pat", notice.reference)
         detail = disruption_reports.disruption_detail(self.store, notice_event.reference)
         self.assertEqual(len(detail["notices"]), 1)  # type: ignore[arg-type]
 
@@ -283,7 +284,7 @@ class DisruptionTests(TicketingTestCase):
         with self.assert_error("disruption_not_live"):
             self.alter(closing_event.reference, "cancel")
         with self.assert_error("disruption_not_live"):
-            disruption_alterations.issue_notice(
+            disruption_notices.issue_notice(
                 self.store,
                 "sam",
                 closing_event.reference,

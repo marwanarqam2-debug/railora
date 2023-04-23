@@ -7,7 +7,7 @@ and compute nothing themselves.
 
 from __future__ import annotations
 
-from railora import disruption_alterations, disruption_reports, disruptions
+from railora import disruption_alterations, disruption_notices, disruption_reports, disruptions
 from railora.cli_handlers import Handler, dicts
 from railora.values import parse_clock
 
@@ -77,7 +77,7 @@ DISRUPTION_COMMANDS: dict[str, Handler] = {
     "alteration-apply": _alteration_transition("applied"),
     "alteration-withdraw": _alteration_transition("withdrawn"),
     "alteration-show": lambda a, s: disruption_alterations.get_alteration(s, a.reference).to_dict(),
-    "notice": lambda a, s: disruption_alterations.issue_notice(
+    "notice": lambda a, s: disruption_notices.issue_notice(
         s,
         a.actor,
         a.reference,
@@ -87,10 +87,8 @@ DISRUPTION_COMMANDS: dict[str, Handler] = {
         issued_min=parse_clock(a.at_time, field="issued time"),
         station=a.station,
     ).to_dict(),
-    "notices": lambda a, s: dicts(
-        disruption_alterations.list_notices(s, a.reference, status=a.status)
-    ),
-    "notice-withdraw": lambda a, s: disruption_alterations.withdraw_notice(
+    "notices": lambda a, s: dicts(disruption_notices.list_notices(s, a.reference, status=a.status)),
+    "notice-withdraw": lambda a, s: disruption_notices.withdraw_notice(
         s, a.actor, a.reference
     ).to_dict(),
     "board": lambda a, s: disruption_reports.station_notices(s, a.station, on_date=a.on_date),

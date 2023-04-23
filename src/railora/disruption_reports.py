@@ -12,6 +12,7 @@ from __future__ import annotations
 from railora import (
     compensation,
     disruption_alterations,
+    disruption_notices,
     disruptions,
     network,
     records,
@@ -36,7 +37,7 @@ def disruption_detail(store: Store, reference: str) -> dict[str, object]:
         ],
         "notices": [
             notice.to_dict()
-            for notice in disruption_alterations.list_notices(store, detailed.reference)
+            for notice in disruption_notices.list_notices(store, detailed.reference)
         ],
         "partial": detailed.live,
     }
@@ -58,7 +59,7 @@ def disruption_summary(store: Store, reference: str) -> dict[str, object]:
         for counted in summary_alterations
         if counted.kind == "cancel" and counted.status == "applied"
     )
-    summary_notices = disruption_alterations.list_notices(store, summarised.reference)
+    summary_notices = disruption_notices.list_notices(store, summarised.reference)
     return {
         "reference": summarised.reference,
         "cause": summarised.cause,
