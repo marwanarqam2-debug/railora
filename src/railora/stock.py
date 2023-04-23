@@ -19,6 +19,7 @@ from railora.errors import ConflictError, NotFoundError, StateError, Transitions
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
+    choice_or_none,
     require_choice,
     require_code,
     require_int_range,
@@ -117,7 +118,7 @@ def get_unit(store: Store, code: str) -> StockUnit:
 
 
 def list_units(store: Store, *, status: str | None = None) -> list[StockUnit]:
-    wanted = require_choice(status, UNIT_STATUSES, field="status") if status else None
+    wanted = choice_or_none(status, UNIT_STATUSES, field="status")
     return store.query(
         "SELECT * FROM stock_units WHERE (? IS NULL OR status = ?) ORDER BY code",
         (wanted, wanted),

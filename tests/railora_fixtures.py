@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 import tempfile
 import unittest
 from collections.abc import Iterator
@@ -24,6 +25,7 @@ from railora import (
     timetable,
 )
 from railora.errors import RailoraError
+from railora.migrations import MIGRATIONS
 from railora.reports import daily_summary, revenue_by_fare
 from railora.store import Store
 from railora.values import parse_clock
@@ -281,3 +283,25 @@ def build_freight_service(store: Store, *, through_to_crd: bool = False) -> None
         capacity_kg=10000,
     )
     stock.assign_unit(store, "sam", "FR1", DAY, "WAG1")
+
+
+def upgraded_store(directory: str, *, upto: int) -> Store:
+    """A database built at schema ``upto``, reopened so migrations run."""
+    path = Path(directory) / "old.db"
+    connection = sqlite3.connect(path)
+    connection.execute("PRAGMA foreign_keys = ON")
+    for version, statements in MIGRATIONS:
+        if version > upto:
+            break
+        for statement in statements:
+            connection.execute(statement)
+        connection.execute(f"PRAGMA user_version = {version}")
+    connection.commit()
+    connection.close()
+    return Store(path)
+
+
+def table_names(store: Store) -> set[str]:
+    return {
+        row["name"] for row in store.fetchall("SELECT name FROM sqlite_master WHERE type = 'table'")
+    }

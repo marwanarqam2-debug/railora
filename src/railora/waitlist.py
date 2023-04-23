@@ -94,7 +94,7 @@ def join_waitlist(
     """Queue for a full service at the fare quoted today."""
     chosen = values.require_choice(travel_class, tickets.TRAVEL_CLASSES, field="class")
     passenger = values.require_passenger_name(passenger_name)
-    joined = values.parse_date(joined_on, field="joined date") if joined_on else date.today()
+    joined = values.date_or_today(joined_on, field="joined date")
     with store.mutation(actor) as who:
         service = tickets.published_passenger_service(
             store, service_code, service_date, "waitlist entries"
@@ -157,7 +157,7 @@ def list_entries(
     service_date: str | None = None,
     status: str | None = None,
 ) -> list[WaitlistEntry]:
-    wanted = values.require_choice(status, WAITLIST_STATUSES, field="status") if status else None
+    wanted = values.choice_or_none(status, WAITLIST_STATUSES, field="status")
     rows = store.fetchall(
         _SELECT + "WHERE (? IS NULL OR s.code = ?) AND (? IS NULL OR s.service_date = ?) "
         "AND (? IS NULL OR w.status = ?) ORDER BY w.id",

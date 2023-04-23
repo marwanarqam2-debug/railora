@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from typing import Any
 
-from railora import loyalty, ticket_changes, tickets
+from railora import loyalty, loyalty_vouchers, ticket_changes, tickets
 from railora.errors import RailoraError
 from railora_fixtures import DAY, TicketingTestCase
 
@@ -86,13 +86,13 @@ class LoyaltyTests(TicketingTestCase):
         self.earn_many(10)
         voucher = loyalty.redeem_points(self.store, "sam", "MEM1", points=110, redeemed_on=DAY)
         short_hop = self.sell("ALP", "BRK")
-        applied = loyalty.apply_voucher(
+        applied = loyalty_vouchers.apply_voucher(
             self.store, "sam", voucher.reference, short_hop.reference, applied_on=DAY
         )
         self.assertEqual(applied["discount_cents"], 110)
         self.assertEqual(applied["payable_cents"], 690)
         with self.assertRaises(RailoraError) as caught:
-            loyalty.apply_voucher(
+            loyalty_vouchers.apply_voucher(
                 self.store, "sam", voucher.reference, self.sell().reference, applied_on=DAY
             )
         self.assertEqual(caught.exception.code, "loyalty_voucher_spent")

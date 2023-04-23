@@ -109,7 +109,7 @@ def add_rate(
 
 
 def list_rates(store: Store, *, role: str | None = None) -> list[PayRate]:
-    wanted = values.require_choice(role, crew.CREW_ROLES, field="role") if role else None
+    wanted = values.choice_or_none(role, crew.CREW_ROLES, field="role")
     return store.query(
         "SELECT * FROM crew_pay_rates WHERE (? IS NULL OR role = ?) ORDER BY role, effective_from",
         (wanted, wanted),
@@ -314,7 +314,7 @@ def payslip_detail(store: Store, payslip_id: int) -> dict[str, object]:
 def list_payslips(
     store: Store, *, crew_code: str | None = None, status: str | None = None
 ) -> list[Payslip]:
-    wanted = values.require_choice(status, PAYSLIP_STATUSES, field="status") if status else None
+    wanted = values.choice_or_none(status, PAYSLIP_STATUSES, field="status")
     return store.query(
         "SELECT * FROM crew_payslips WHERE (? IS NULL OR crew_code = ?) "
         "AND (? IS NULL OR status = ?) ORDER BY period_start, crew_code",

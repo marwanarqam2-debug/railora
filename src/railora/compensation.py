@@ -22,7 +22,7 @@ from railora import incidents, records, ticket_changes, tickets
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
-from railora.values import format_money, percent_of, require_choice
+from railora.values import choice_or_none, format_money, percent_of, require_choice
 
 # (minimum delay minutes, percent of net paid), checked in order.
 COMPENSATION_LADDER: tuple[tuple[int, int], ...] = (
@@ -101,6 +101,16 @@ def get_claim(store: Store, claim_id: int) -> CompensationClaim:
     )
 
 
+def live_claim_count(store: Store, ticket_id: int) -> int:
+    """Non-rejected claims against one ticket; one live claim at most."""
+    return store.scalar_int(
+        "SELECT COUNT(*) AS n FROM compensation_claims "
+        "WHERE ticket_id = ? AND status <> 'rejected'",
+        (ticket_id,),
+        "n",
+    )
+
+
 def file_claim(
     store: Store, actor: str | None, incident_id: int, ticket_reference: str
 ) -> CompensationClaim:
@@ -130,13 +140,7 @@ def file_claim(
                 "30-minute compensation threshold",
                 code="claim_below_threshold",
             )
-        live = store.scalar_int(
-            "SELECT COUNT(*) AS n FROM compensation_claims "
-            "WHERE ticket_id = ? AND status <> 'rejected'",
-            (ticket.id,),
-            "n",
-        )
-        if live:
+        if live_claim_count(store, ticket.id):
             raise ConflictError(
                 f"ticket {ticket.reference} already has a live compensation claim",
                 code="claim_already_filed",
@@ -185,7 +189,7 @@ def transition_claim(
 def list_claims(
     store: Store, *, incident_id: int | None = None, status: str | None = None
 ) -> list[CompensationClaim]:
-    wanted = require_choice(status, CLAIM_STATUSES, field="status") if status else None
+    wanted = choice_or_none(status, CLAIM_STATUSES, field="status")
     if incident_id is not None:
         incidents.get_incident(store, incident_id)
     return store.query(

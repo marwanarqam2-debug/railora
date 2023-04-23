@@ -1,5 +1,7 @@
 """Passenger loyalty: points earned from tickets, redeemed as vouchers.
 
+Voucher minting and spending live in :mod:`railora.loyalty_vouchers`.
+
 A member presents a ticket reference and earns one point per whole
 dollar of net fare, doubled in first class. Each earn is a lot that
 expires after a year; redemption spends the oldest live lots first, so
@@ -15,13 +17,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from railora import records, tickets, values
+from railora import loyalty_vouchers, records, tickets, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.records import get_by_reference, get_one
+from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
 POINTS_EXPIRY_DAYS = 365
-VOUCHER_EXPIRY_DAYS = 180
 MIN_REDEEM_POINTS = 100
 TIER_THRESHOLDS = (("gold", 5000), ("silver", 1000), ("bronze", 0))
 
@@ -47,31 +48,13 @@ class PointsLot(records.Record):
     expires_on: str
 
 
-@dataclass(frozen=True)
-class Voucher(records.Record):
-    id: int
-    reference: str
-    member_code: str
-    value_cents: int
-    issued_on: str
-    expires_on: str
-    status: str
-    applied_ticket: str | None = None
-
-
 _member_from_row = records.row_factory(LoyaltyMember)
 _lot_from_row = records.row_factory(PointsLot)
-_voucher_from_row = records.row_factory(Voucher)
 _MEMBER_SELECT = "SELECT id, code, name, email, joined_on, status FROM loyalty_members "
 _LOT_SELECT = (
     "SELECT l.id, m.code AS member_code, l.ticket_reference, l.points, "
     "l.remaining, l.earned_on, l.expires_on FROM loyalty_lots l "
     "JOIN loyalty_members m ON m.id = l.member_id "
-)
-_VOUCHER_SELECT = (
-    "SELECT v.id, v.reference, m.code AS member_code, v.value_cents, "
-    "v.issued_on, v.expires_on, v.status, v.applied_ticket "
-    "FROM loyalty_vouchers v JOIN loyalty_members m ON m.id = v.member_id "
 )
 
 
@@ -223,7 +206,7 @@ def _live_lots(store: Store, member: LoyaltyMember, day: date) -> list[PointsLot
 
 def points_balance(store: Store, code: str, *, on_date: str | None = None) -> dict[str, object]:
     holder = get_member(store, code)
-    balance_day = values.parse_date(on_date, field="on date") if on_date else date.today()
+    balance_day = values.date_or_today(on_date, field="on date")
     live = _live_lots(store, holder, balance_day)
     lifetime = store.scalar_int(
         "SELECT COALESCE(SUM(points), 0) AS total FROM loyalty_lots WHERE member_id = ?",
@@ -259,7 +242,7 @@ def redeem_points(
     *,
     points: int,
     redeemed_on: str,
-) -> Voucher:
+) -> loyalty_vouchers.Voucher:
     """Spend oldest live lots first and mint a voucher worth the points."""
     wanted = values.require_int_range(
         points, field="points", minimum=MIN_REDEEM_POINTS, maximum=10**9
@@ -285,20 +268,10 @@ def redeem_points(
                 (taken, lot.id),
             )
             still_needed -= taken
-        reference = records.new_reference(store, "loyalty_vouchers", "L")
-        voucher_expiry = redeemed + timedelta(days=VOUCHER_EXPIRY_DAYS)
-        voucher_id = store.insert_id(
-            "INSERT INTO loyalty_vouchers(reference, member_id, value_cents, "
-            "issued_on, expires_on, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                member.id,
-                wanted,
-                redeemed.isoformat(),
-                voucher_expiry.isoformat(),
-                utc_now_iso(),
-            ),
+        voucher = loyalty_vouchers.issue_voucher(
+            store, member.id, value_cents=wanted, issued_on=redeemed
         )
+        reference = voucher.reference
         store.audit(
             who,
             "loyalty.redeem",
@@ -306,69 +279,7 @@ def redeem_points(
             member.code,
             f"{wanted} points for voucher {reference}",
         )
-    _ = voucher_id
-    return get_voucher(store, reference)
-
-
-def get_voucher(store: Store, reference: str) -> Voucher:
-    return get_by_reference(
-        store,
-        _VOUCHER_SELECT + "WHERE v.reference = ?",
-        reference,
-        _voucher_from_row,
-        "loyalty voucher",
-    )
-
-
-def apply_voucher(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    ticket_reference: str,
-    *,
-    applied_on: str,
-) -> dict[str, object]:
-    """Spend a voucher against a later ticket; value never exceeds its price."""
-    applied = values.parse_date(applied_on, field="applied date")
-    with store.mutation(actor) as who:
-        voucher = get_voucher(store, reference)
-        if voucher.status != "live":
-            raise StateError(
-                f"voucher {voucher.reference} is {voucher.status}",
-                code="loyalty_voucher_spent",
-            )
-        if applied.isoformat() > voucher.expires_on:
-            raise StateError(
-                f"voucher {voucher.reference} expired on {voucher.expires_on}",
-                code="loyalty_voucher_expired",
-            )
-        presented = tickets.get_ticket(store, ticket_reference)
-        if presented.status == "refunded":
-            raise StateError(
-                f"ticket {presented.reference} was refunded",
-                code="loyalty_ticket_refunded",
-            )
-        discount = min(voucher.value_cents, presented.net_paid_cents)
-        store.execute(
-            "UPDATE loyalty_vouchers SET status = 'applied', applied_ticket = ?, "
-            "applied_on = ? WHERE id = ?",
-            (presented.reference, applied.isoformat(), voucher.id),
-        )
-        store.audit(
-            who,
-            "loyalty.voucher_apply",
-            "loyalty_member",
-            voucher.member_code,
-            f"{voucher.reference} against {presented.reference}",
-        )
-    return {
-        "voucher": voucher.reference,
-        "member": voucher.member_code,
-        "ticket": presented.reference,
-        "discount_cents": discount,
-        "ticket_net_cents": presented.net_paid_cents,
-        "payable_cents": presented.net_paid_cents - discount,
-    }
+    return voucher
 
 
 def list_members(
@@ -394,7 +305,7 @@ def list_members(
 
 
 def loyalty_report(store: Store, *, on_date: str | None = None) -> dict[str, object]:
-    report_day = values.parse_date(on_date, field="on date") if on_date else date.today()
+    report_day = values.date_or_today(on_date, field="on date")
     members = store.query(_MEMBER_SELECT + "ORDER BY code", (), _member_from_row)
     tiers = {"bronze": 0, "silver": 0, "gold": 0}
     outstanding = 0

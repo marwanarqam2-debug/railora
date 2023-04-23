@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import timedelta
 
-from railora import network, records
+from railora import network, records, values
 from railora.errors import ConflictError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import (
@@ -188,9 +188,9 @@ def list_facilities(
     status: str | None = None,
     kind: str | None = None,
 ) -> list[Facility]:
-    station = network.require_station_code(store, station_code) if station_code else None
-    wanted_status = require_choice(status, FACILITY_STATUSES, field="status") if status else None
-    wanted_kind = require_choice(kind, FACILITY_KINDS, field="kind") if kind else None
+    station = network.station_code_or_none(store, station_code)
+    wanted_status = values.choice_or_none(status, FACILITY_STATUSES, field="status")
+    wanted_kind = values.choice_or_none(kind, FACILITY_KINDS, field="kind")
     return store.query(
         _FACILITY_SELECT + "WHERE (? IS NULL OR station_code = ?) AND (? IS NULL OR status = ?) "
         "AND (? IS NULL OR kind = ?) ORDER BY station_code, kind, code",

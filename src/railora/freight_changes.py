@@ -45,7 +45,7 @@ def deliver_consignment(
     """
     receiver = values.require_text(received_by, field="received_by", max_length=120)
     evidence = values.require_text(proof, field="proof", max_length=200)
-    day = values.parse_date(on_date, field="date") if on_date else datetime.date.today()
+    day = values.date_or_today(on_date, field="date")
     with store.mutation(actor) as who:
         consignment = freight.get_consignment(store, reference)
         require_transition(

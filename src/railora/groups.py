@@ -15,7 +15,6 @@ counts separately. Payment, cancellation and check-in live in
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
 
 from railora import records, tickets, values
 from railora.errors import ConflictError, StateError, ValidationError
@@ -228,7 +227,7 @@ def confirm_group(
     store: Store, actor: str | None, reference: str, *, on_date: str | None = None
 ) -> GroupBooking:
     """Reserve the block against remaining formation capacity."""
-    confirmed_on = values.parse_date(on_date, field="date") if on_date else date.today()
+    confirmed_on = values.date_or_today(on_date, field="date")
     with store.mutation(actor) as who:
         confirming = get_group(store, reference)
         if confirming.status != "enquiry":
@@ -268,7 +267,7 @@ def confirm_group(
 def list_groups(
     store: Store, *, status: str | None = None, service_code: str | None = None
 ) -> list[GroupBooking]:
-    wanted = values.require_choice(status, GROUP_STATUSES, field="status") if status else None
+    wanted = values.choice_or_none(status, GROUP_STATUSES, field="status")
     return store.query(
         _GROUP_SELECT
         + "WHERE (? IS NULL OR g.status = ?) AND (? IS NULL OR s.code = ?) ORDER BY g.id",

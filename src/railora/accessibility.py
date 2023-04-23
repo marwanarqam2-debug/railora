@@ -142,10 +142,6 @@ def set_profile(
     return profile
 
 
-def _station_filter(store: Store, station_code: str | None) -> str | None:
-    return network.require_station_code(store, station_code) if station_code else None
-
-
 _T = TypeVar("_T")
 
 
@@ -160,7 +156,7 @@ def list_filtered(
     statuses: tuple[str, ...],
     factory: Callable[[sqlite3.Row], _T],
 ) -> list[_T]:
-    station = _station_filter(store, station_code)
+    station = network.station_code_or_none(store, station_code)
     wanted = values.choice_or_none(status, statuses, field="status")
     sql = (
         select

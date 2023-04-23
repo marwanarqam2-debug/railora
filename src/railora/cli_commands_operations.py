@@ -12,12 +12,17 @@ import argparse
 
 from railora import (
     compensation,
+    complaint_recovery,
+    complaint_reports,
+    complaints,
     energy,
+    energy_meters,
     energy_reports,
     fuel,
     incident_reviews,
     incidents,
     possession_costs,
+    possession_reports,
     possessions,
     safety,
     safety_actions,
@@ -47,6 +52,11 @@ def _category_amount(args: argparse.Namespace) -> dict[str, object]:
     }
 
 
+def _dated_reference(fn: object) -> Handler:
+    """Handler for complaint leaves taking a reference and an --on date."""
+    return lambda a, s: fn(s, a.actor, a.reference, on_date=a.on_date).to_dict()  # type: ignore[operator]
+
+
 def _possession_transition(target: str) -> Handler:
     return lambda a, s: possessions.transition_possession(s, a.actor, a.id, target).to_dict()
 
@@ -73,7 +83,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
         "list": listed(
             lambda a, s: possessions.list_possessions(s, possession_date=a.date, status=a.status)
         ),
-        "impact": lambda a, s: possessions.possession_impact(s, a.id),
+        "impact": lambda a, s: possession_reports.possession_impact(s, a.id),
         "cost-estimate": lambda a, s: possession_costs.add_estimate(
             s,
             a.actor,
@@ -264,6 +274,63 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             s, a.from_date, a.to_date, on_date=a.on_date
         ),
     },
+    "complaint": {
+        "file": lambda a, s: complaints.file_complaint(
+            s,
+            a.actor,
+            channel=a.channel,
+            category=a.category,
+            severity=a.severity,
+            complainant_name=a.name,
+            complainant_contact=a.contact,
+            summary=a.summary,
+            filed_on=a.on_date,
+            detail=a.detail or "",
+            ticket_reference=a.ticket,
+            service_code=a.service,
+            service_date=a.date,
+            station_code=a.station,
+            incident_id=a.incident,
+            loyalty_member_code=a.member,
+        ).to_dict(),
+        "show": lambda a, s: complaints.complaint_detail(s, a.reference),
+        "notes": lambda a, s: dicts(complaints.list_notes(s, a.reference)),
+        "list": listed(
+            lambda a, s: complaints.list_complaints(
+                s,
+                status=a.status,
+                category=a.category,
+                station_code=a.station,
+                assigned_to=a.assignee,
+                severity=a.severity,
+            )
+        ),
+        "triage": lambda a, s: complaints.triage_complaint(
+            s, a.actor, a.reference, assigned_to=a.assign, on_date=a.on_date, severity=a.severity
+        ).to_dict(),
+        "investigate": _dated_reference(complaints.investigate_complaint),
+        "note": lambda a, s: complaints.add_note(
+            s, a.actor, a.reference, note=a.note, on_date=a.on_date, kind=a.kind
+        ).to_dict(),
+        "resolve": lambda a, s: complaint_recovery.resolve_complaint(
+            s,
+            a.actor,
+            a.reference,
+            outcome=a.outcome,
+            on_date=a.on_date,
+            amount_cents=parse_money_cents(a.amount, field="amount"),
+            note=a.note or "",
+            root_cause_category=a.root_cause_category,
+            root_cause=a.root_cause or "",
+        ).to_dict(),
+        "close": _dated_reference(complaint_recovery.close_complaint),
+        "reopen": lambda a, s: complaint_recovery.reopen_complaint(
+            s, a.actor, a.reference, on_date=a.on_date, reason=a.reason
+        ).to_dict(),
+        "escalate": lambda a, s: complaint_recovery.escalate_overdue(s, a.actor, on_date=a.on_date),
+        "sla": lambda a, s: complaint_recovery.sla_board(s, on_date=a.on_date),
+        "report": lambda a, s: complaint_reports.complaints_report(s, a.from_date, a.to_date),
+    },
     "energy": {
         "rate-list": listed(lambda _a, s: energy.list_rates(s)),
         "rate-set": lambda a, s: energy.set_rate(
@@ -274,7 +341,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             price_cents_per_unit=int(a.price_cents),
             carbon_grams_per_unit=int(a.carbon_grams),
         ).to_dict(),
-        "meter-add": lambda a, s: energy.add_meter(
+        "meter-add": lambda a, s: energy_meters.add_meter(
             s,
             a.actor,
             a.code,
@@ -284,9 +351,9 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             section_to=a.section_to,
             unit_code=a.unit,
         ).to_dict(),
-        "meter-list": listed(lambda a, s: energy.list_meters(s, status=a.status)),
-        "meter-retire": lambda a, s: energy.retire_meter(s, a.actor, a.code).to_dict(),
-        "reading-add": lambda a, s: energy.record_reading(
+        "meter-list": listed(lambda a, s: energy_meters.list_meters(s, status=a.status)),
+        "meter-retire": lambda a, s: energy_meters.retire_meter(s, a.actor, a.code).to_dict(),
+        "reading-add": lambda a, s: energy_meters.record_reading(
             s,
             a.actor,
             a.code,
@@ -294,8 +361,8 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             cumulative_milli_kwh=_milli(a, "kwh", "kwh"),
             regenerated_milli_kwh=_milli(a, "regenerated_kwh", "regenerated-kwh"),
         ),
-        "reading-list": lambda a, s: energy.list_readings(s, a.code),
-        "meter-usage": lambda a, s: energy.meter_usage(s, a.code, a.from_date, a.to_date),
+        "reading-list": lambda a, s: energy_meters.list_readings(s, a.code),
+        "meter-usage": lambda a, s: energy_meters.meter_usage(s, a.code, a.from_date, a.to_date),
         "consumption-record": lambda a, s: energy.record_consumption(
             s,
             a.actor,
