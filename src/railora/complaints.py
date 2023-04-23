@@ -4,8 +4,9 @@ A complaint arrives through a channel, about a category, linked to a ticket, a d
 service, a station or an incident (a ticket or incident link fixes the service, and a
 contradicting service is refused rather than silently preferred). Severity sets two SLA
 clocks at intake -- first response and resolution, in days -- and triage may tighten
-them by raising severity, never loosen them by lowering it. Investigation notes are
-append-only; a response note stamps the first response. Open complaints past a clock
+them by raising severity, never loosen them by lowering it. Investigation notes (in
+:mod:`railora.complaint_notes`) are append-only; a response note stamps
+the first response. Open complaints past a clock
 escalate one level a day, to a cap, so breach is a managed state rather than a surprise.
 
 Resolution (in :mod:`railora.complaint_recovery`) is one outcome: apology or explanation
@@ -27,7 +28,7 @@ from datetime import date, timedelta
 from typing import ClassVar
 
 from railora import incidents, loyalty, network, records, tickets, timetable, values
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.errors import ConflictError, Transitions, require_transition
 from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
@@ -47,7 +48,6 @@ CATEGORIES = (
 SEVERITIES = ("low", "standard", "high", "critical")
 STATUSES = ("received", "triaged", "investigating", "resolved", "closed", "reopened")
 OUTCOMES = ("apology", "explanation", "refund", "voucher", "compensation")
-NOTE_KINDS = ("investigation", "response", "internal")
 OPEN_STATUSES = ("received", "triaged", "investigating", "reopened")
 # severity -> (first-response days, resolution days) from filing.
 SLA_DAYS: dict[str, tuple[int, int]] = {
@@ -119,23 +119,7 @@ class Complaint(records.Record):
         return {"outcome_amount": values.format_money(self.outcome_amount_cents)}
 
 
-@dataclass(frozen=True)
-class ComplaintNote(records.Record):
-    id: int
-    complaint_reference: str
-    kind: str
-    author: str
-    note: str
-    noted_on: str
-
-
 _from_row = records.row_factory(Complaint)
-_note_from_row = records.row_factory(ComplaintNote)
-_NOTE_SELECT = (
-    "SELECT n.id, c.reference AS complaint_reference, n.kind, n.author, "
-    "n.note, n.noted_on FROM complaint_notes n "
-    "JOIN complaints c ON c.id = n.complaint_id "
-)
 
 
 def get_complaint(store: Store, reference: str) -> Complaint:
@@ -365,55 +349,3 @@ def investigate_complaint(
         )
         audit_complaint(store, who, "investigate", complaint, started.isoformat())
     return get_complaint(store, reference)
-
-
-def add_note(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    *,
-    note: str,
-    on_date: str,
-    kind: str = "investigation",
-) -> ComplaintNote:
-    """Append a note; a response note stamps the first response."""
-    note_kind = values.require_choice(kind, NOTE_KINDS, field="kind")
-    text = values.require_text(note, field="note", max_length=2000)
-    noted = values.parse_date(on_date, field="note date")
-    with store.mutation(actor) as who:
-        noted_complaint = get_complaint(store, reference)
-        if noted_complaint.status in ("resolved", "closed"):
-            raise StateError(
-                f"complaint {noted_complaint.reference} is "
-                f"{noted_complaint.status}; reopen it first",
-                code="complaint_not_open",
-            )
-        day_not_before(noted, noted_complaint.filed_on, "note date")
-        note_id = store.insert_id(
-            "INSERT INTO complaint_notes(complaint_id, kind, author, note, "
-            "noted_on, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (noted_complaint.id, note_kind, who, text, noted.isoformat(), utc_now_iso()),
-        )
-        if note_kind == "response" and noted_complaint.first_responded_on is None:
-            store.execute(
-                "UPDATE complaints SET first_responded_on = ? WHERE id = ?",
-                (noted.isoformat(), noted_complaint.id),
-            )
-        audit_complaint(store, who, "note", noted_complaint, note_kind)
-    row = store.fetchone(_NOTE_SELECT + "WHERE n.id = ?", (note_id,))
-    return _note_from_row(records.require_row(row, "noted_complaint note"))
-
-
-def list_notes(store: Store, reference: str) -> list[ComplaintNote]:
-    parent = get_complaint(store, reference)
-    return store.query(
-        _NOTE_SELECT + "WHERE n.complaint_id = ? ORDER BY n.id", (parent.id,), _note_from_row
-    )
-
-
-def complaint_detail(store: Store, reference: str) -> dict[str, object]:
-    shown = get_complaint(store, reference)
-    return {
-        **shown.to_dict(),
-        "notes": [note.to_dict() for note in list_notes(store, reference)],
-    }
