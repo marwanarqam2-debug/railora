@@ -186,4 +186,83 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX complaint_notes_parent_idx ON complaint_notes(complaint_id, id)",
         ),
     ),
+    (
+        44,
+        (
+            # Revenue protection: inspection shifts worked by a
+            # certified conductor onboard one service or at one
+            # station, the ticket checks recorded on them (valid,
+            # invalid or no ticket; warning, penalty notice or
+            # prosecution), and validator/gate/handheld faults.
+            # Penalty checks link the notice they issued, so appeal
+            # outcomes feed repeat-offender and recovery reporting.
+            """
+            CREATE TABLE inspection_shifts (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                inspector_code TEXT NOT NULL REFERENCES crew_members(code),
+                kind TEXT NOT NULL CHECK (kind IN ('onboard', 'station', 'gateline')),
+                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
+                    'planned', 'active', 'completed', 'cancelled')),
+                shift_date TEXT NOT NULL,
+                starts_min INTEGER NOT NULL CHECK (starts_min BETWEEN 0 AND 1439),
+                ends_min INTEGER NOT NULL CHECK (ends_min BETWEEN 1 AND 1440),
+                service_id INTEGER REFERENCES services(id),
+                station_code TEXT REFERENCES stations(code),
+                planned_by TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                CHECK ((service_id IS NULL) != (station_code IS NULL)),
+                CHECK ((kind = 'onboard') = (service_id IS NOT NULL)),
+                CHECK (ends_min - starts_min BETWEEN 15 AND 720)
+            )
+            """,
+            """
+            CREATE TABLE ticket_inspections (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                shift_id INTEGER NOT NULL REFERENCES inspection_shifts(id),
+                checked_on TEXT NOT NULL,
+                station_code TEXT NOT NULL REFERENCES stations(code),
+                passenger_name TEXT NOT NULL,
+                result TEXT NOT NULL CHECK (result IN ('valid', 'invalid', 'no_ticket')),
+                outcome TEXT NOT NULL CHECK (outcome IN (
+                    'none', 'warning', 'penalty', 'prosecution')),
+                reason TEXT CHECK (reason IN (
+                    'no_ticket', 'invalid_ticket', 'expired_pass',
+                    'wrong_class', 'overstay')),
+                ticket_reference TEXT, pass_reference TEXT,
+                penalty_reference TEXT REFERENCES penalty_notices(reference),
+                prior_offences INTEGER NOT NULL DEFAULT 0
+                    CHECK (prior_offences >= 0),
+                detail TEXT NOT NULL DEFAULT '', recorded_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                CHECK ((result = 'valid') = (outcome = 'none')),
+                CHECK ((result = 'valid') = (reason IS NULL)),
+                CHECK ((outcome = 'penalty') = (penalty_reference IS NOT NULL))
+            )
+            """,
+            """
+            CREATE TABLE validator_faults (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                station_code TEXT NOT NULL REFERENCES stations(code),
+                device_code TEXT NOT NULL,
+                kind TEXT NOT NULL CHECK (kind IN ('validator', 'gate', 'handheld')),
+                fault TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open'
+                    CHECK (status IN ('open', 'repaired')),
+                reported_on TEXT NOT NULL, reported_by TEXT NOT NULL,
+                shift_id INTEGER REFERENCES inspection_shifts(id),
+                repaired_on TEXT, repaired_by TEXT,
+                repair_note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
+                CHECK ((status = 'repaired') = (repaired_on IS NOT NULL))
+            )
+            """,
+            "CREATE INDEX inspection_shifts_inspector_idx "
+            "ON inspection_shifts(inspector_code, shift_date, starts_min)",
+            "CREATE INDEX inspection_shifts_service_idx ON inspection_shifts(service_id)",
+            "CREATE INDEX ticket_inspections_shift_idx ON ticket_inspections(shift_id, id)",
+            "CREATE INDEX ticket_inspections_passenger_idx "
+            "ON ticket_inspections(passenger_name, checked_on)",
+            "CREATE INDEX validator_faults_station_idx "
+            "ON validator_faults(station_code, status, reported_on)",
+        ),
+    ),
 )
