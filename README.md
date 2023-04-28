@@ -89,7 +89,11 @@ MIT. Copyright (c) 2022 Marwan Othman.
   clocks, triage, investigation notes, escalating breaches and
   service-recovery outcomes -- apology, capped ticket refunds,
   loyalty vouchers and delay-ladder compensation -- reported by
-  category, station, attainment and payout.
+  category, station, attainment and payout; revenue protection -- certified-conductor
+  inspection shifts onboard or at a station, ticket checks ending in
+  warning, penalty fare or prosecution with repeat-offender escalation
+  and appeal feedback, validator fault logging, and coverage, invalid-
+  rate and penalty-recovery reporting.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.

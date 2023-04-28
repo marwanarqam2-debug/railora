@@ -511,6 +511,49 @@ running time implied by section speed limits.
 - `pass report --from DATE --to DATE` — passes starting in the range
   by class, with extension money, refunds and frozen days apart.
 
+## inspection
+
+- `inspection shift-plan INSPECTOR --start HH:MM --end HH:MM
+  (--service CODE --date DATE | --station CODE --on DATE)
+  [--kind onboard|station|gateline] [--note TEXT]` — the inspector is a
+  conductor with current role certificates on the shift date, qualified
+  at the starting station; onboard shifts work one published passenger
+  service, station/gateline shifts one station, 15 minutes to 12 hours,
+  and one inspector cannot hold overlapping shifts.
+- `inspection shift-list [--status STATUS] [--inspector CODE] [--on DATE]
+  [--station CODE] [--service CODE]`
+- `inspection shift-show REFERENCE` — the shift with its checks and counts.
+- `inspection shift-start|shift-complete|shift-cancel REFERENCE` — checks
+  need an active shift; a shift with recorded checks cannot be cancelled.
+- `inspection check-record SHIFT --passenger NAME
+  --result valid|invalid|no_ticket [--outcome warning|penalty|prosecution]
+  [--reason no_ticket|invalid_ticket|expired_pass|wrong_class|overstay]
+  [--ticket REFERENCE | --pass REFERENCE --origin CODE --destination CODE]
+  [--station CODE] [--fare CODE] [--service CODE --date DATE]
+  [--class standard|first] [--detail TEXT]` — a valid check names the
+  ticket or pass seen and it must cover the journey; an invalid check
+  ends in a warning, a penalty notice issued in the same transaction
+  (fare and leg required; a station shift also names the service), or
+  prosecution. One check per passenger per shift. A warning is refused
+  with two offences in the prior 180 days and prosecution needs a prior
+  offence; a penalty cancelled on appeal stops counting as an offence.
+- `inspection check-list [--shift REFERENCE] [--passenger NAME]
+  [--result RESULT] [--outcome OUTCOME]`
+- `inspection check-show REFERENCE`
+- `inspection repeat --from DATE --to DATE [--min-offences N]` — repeat
+  offenders with warnings, penalties, prosecutions, paid and outstanding
+  penalty money; appeal-cancelled penalties excluded.
+- `inspection fault-report STATION DEVICE --kind validator|gate|handheld
+  --fault TEXT --on DATE [--shift REFERENCE]` — one open fault per device;
+  a shift-linked fault is reported on the shift date at its station.
+- `inspection fault-list [--status STATUS] [--station CODE]`
+- `inspection fault-repair REFERENCE --on DATE [--note TEXT]`
+- `inspection report --from DATE --to DATE` — published passenger services
+  inspected (a check recorded against a shift working the service),
+  coverage percent and uncovered services, invalid rate, penalty
+  recovery (paid over standing notices, appeal-cancelled counted apart),
+  repeat offenders, per-inspector and per-station checks, device faults.
+
 ## freight
 
 - `freight book SERVICE DATE ORIGIN DESTINATION --commodity TEXT --weight-kg N --rate-per-kg AMOUNT`
