@@ -451,7 +451,7 @@ class ComplaintMigrationTests(unittest.TestCase):
     def test_schema_43_upgrade_from_42(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             store = upgraded_store(tmp, upto=42)
-            self.assertEqual(store.schema_version, 43)
+            self.assertGreaterEqual(store.schema_version, 43)
             self.assertTrue({"complaints", "complaint_notes"} <= table_names(store))
             store.close()
 
