@@ -21,7 +21,7 @@ from railora.errors import (
     ValidationError,
     require_transition,
 )
-from railora.records import get_one
+from railora.records import reference_getter
 from railora.store import Store, utc_now_iso
 
 ALTERATION_KINDS = ("cancel", "short_turn", "divert", "retime")
@@ -217,15 +217,9 @@ def add_alteration(
     return get_alteration(store, alteration_reference)
 
 
-def get_alteration(store: Store, reference: str) -> Alteration:
-    wanted_alteration = values.normalise_reference(reference)
-    return get_one(
-        store,
-        _ALTERATION_SELECT + "WHERE a.reference = ?",
-        wanted_alteration,
-        _alteration_from_row,
-        "alteration",
-    )
+get_alteration = reference_getter(
+    _ALTERATION_SELECT + "WHERE a.reference = ?", _alteration_from_row, "alteration"
+)
 
 
 def list_alterations(

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from railora import records, values
 from railora.errors import ConflictError, StateError
-from railora.records import get_one
+from railora.records import key_getter
 from railora.store import Store, utc_now_iso
 
 CUSTOMER_STATUSES = ("active", "suspended")
@@ -37,16 +37,13 @@ class FreightCustomer(records.Record):
 _customer_from_row = records.row_factory(FreightCustomer)
 
 
-def get_customer(store: Store, code: str) -> FreightCustomer:
-    wanted = values.require_code(code, field="customer code")
-    return get_one(
-        store,
-        "SELECT * FROM freight_customers WHERE code = ?",
-        wanted,
-        _customer_from_row,
-        "freight customer",
-        "customer_not_found",
-    )
+get_customer = key_getter(
+    "SELECT * FROM freight_customers WHERE code = ?",
+    _customer_from_row,
+    "freight customer",
+    "customer_not_found",
+    prepare=lambda code: values.require_code(str(code), field="customer code"),
+)
 
 
 def add_customer(

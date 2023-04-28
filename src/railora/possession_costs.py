@@ -96,15 +96,12 @@ def _audit_cost(
     )
 
 
-def get_estimate(store: Store, estimate_id: int) -> CostEstimate:
-    return get_one(
-        store,
-        "SELECT * FROM possession_estimates WHERE id = ?",
-        estimate_id,
-        _estimate_from_row,
-        "cost estimate",
-        "estimate_not_found",
-    )
+get_estimate = records.key_getter(
+    "SELECT * FROM possession_estimates WHERE id = ?",
+    _estimate_from_row,
+    "cost estimate",
+    "estimate_not_found",
+)
 
 
 def _approved_estimate(store: Store, possession_id: int, category: str) -> CostEstimate | None:

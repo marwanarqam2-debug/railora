@@ -16,7 +16,6 @@ from datetime import date
 
 from railora import network, records, scheduling, timetable
 from railora.errors import ConflictError, NotFoundError, StateError, Transitions, require_transition
-from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
     choice_or_none,
@@ -110,11 +109,12 @@ def add_unit(
     return get_unit(store, unit_code)
 
 
-def get_unit(store: Store, code: str) -> StockUnit:
-    wanted = require_code(code, field="unit code")
-    return get_one(
-        store, "SELECT * FROM stock_units WHERE code = ?", wanted, _unit_from_row, "unit"
-    )
+get_unit = records.key_getter(
+    "SELECT * FROM stock_units WHERE code = ?",
+    _unit_from_row,
+    "unit",
+    prepare=lambda code: require_code(str(code), field="unit code"),
+)
 
 
 def list_units(store: Store, *, status: str | None = None) -> list[StockUnit]:

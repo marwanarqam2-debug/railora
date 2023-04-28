@@ -19,7 +19,6 @@ from datetime import date, timedelta
 
 from railora import loyalty_vouchers, records, tickets, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
 POINTS_EXPIRY_DAYS = 365
@@ -99,14 +98,12 @@ def enrol_member(
     return get_member(store, member_code)
 
 
-def get_member(store: Store, code: str) -> LoyaltyMember:
-    return get_one(
-        store,
-        _MEMBER_SELECT + "WHERE code = ?",
-        values.require_code(code, field="member code"),
-        _member_from_row,
-        "loyalty member",
-    )
+get_member = records.key_getter(
+    _MEMBER_SELECT + "WHERE code = ?",
+    _member_from_row,
+    "loyalty member",
+    prepare=lambda code: values.require_code(str(code), field="member code"),
+)
 
 
 def set_member_status(store: Store, actor: str | None, code: str, *, status: str) -> LoyaltyMember:

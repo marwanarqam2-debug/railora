@@ -76,6 +76,37 @@ def get_by_reference(
     return get_one(store, query, normalise_reference(reference), factory, what, code)
 
 
+def key_getter(
+    query: str,
+    factory: Callable[[sqlite3.Row], T],
+    what: str,
+    code: str | None = None,
+    prepare: Callable[[object], object] | None = None,
+) -> Callable[[Store, object], T]:
+    """A by-key getter for one entity: query, factory, noun.
+
+    Modules whose getter is exactly that trio declare it in one line
+    instead of restating the same wrapper body per entity. ``prepare``
+    validates/normalises the key first, as a hand-written getter did.
+    """
+    return lambda store, key: get_one(
+        store, query, prepare(key) if prepare else key, factory, what, code
+    )
+
+
+def reference_getter(
+    query: str, factory: Callable[[sqlite3.Row], T], what: str, code: str | None = None
+) -> Callable[[Store, str], T]:
+    """key_getter for human references, normalised as typed."""
+    by_key = key_getter(query, factory, what, code)
+    return lambda store, reference: by_key(store, normalise_reference(reference))
+
+
+def nullable_params(*values: object) -> tuple[object, ...]:
+    """Each filter value twice, for ``(? IS NULL OR col = ?)`` clauses."""
+    return tuple(value for value in values for _ in (0, 1))
+
+
 class Record:
     """Dataclass model whose presentation is the shared field mapping.
 

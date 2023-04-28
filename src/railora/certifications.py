@@ -16,7 +16,6 @@ from datetime import date, timedelta
 
 from railora import crew, duty_rules, records, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
 CERT_KINDS = ("medical", "traction", "route", "safety", "first_aid")
@@ -72,8 +71,9 @@ def _live_cert(store: Store, crew_id: int, kind: str) -> Certification | None:
     return _cert_from_row(row) if row is not None else None
 
 
-def get_certification(store: Store, cert_id: int) -> Certification:
-    return get_one(store, _CERT_SELECT + "WHERE c.id = ?", cert_id, _cert_from_row, "certification")
+get_certification = records.key_getter(
+    _CERT_SELECT + "WHERE c.id = ?", _cert_from_row, "certification"
+)
 
 
 def _valid_days(valid_days: int) -> int:
@@ -203,7 +203,7 @@ def list_certifications(
     listed_certs = store.query(
         _CERT_SELECT + "WHERE (? IS NULL OR c.crew_id = ?) AND (? IS NULL OR c.kind = ?) "
         "ORDER BY m.code, c.kind, c.expires_on",
-        (cert_crew_id, cert_crew_id, cert_kind, cert_kind),
+        records.nullable_params(cert_crew_id, cert_kind),
         _cert_from_row,
     )
     return [cert.view(as_of) for cert in listed_certs]

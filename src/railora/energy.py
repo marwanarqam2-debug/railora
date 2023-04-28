@@ -20,7 +20,6 @@ from dataclasses import dataclass
 
 from railora import network, records, stock, timetable, values
 from railora.errors import ConflictError
-from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
 ENERGY_KINDS = ("electric", "diesel")
@@ -99,11 +98,12 @@ def list_rates(store: Store) -> list[EnergyRate]:
     return store.query("SELECT * FROM energy_rates ORDER BY kind", (), _rate_from_row)
 
 
-def get_rate(store: Store, kind: str) -> EnergyRate:
-    wanted = values.require_choice(kind, ENERGY_KINDS, field="kind")
-    return get_one(
-        store, "SELECT * FROM energy_rates WHERE kind = ?", wanted, _rate_from_row, "rate"
-    )
+get_rate = records.key_getter(
+    "SELECT * FROM energy_rates WHERE kind = ?",
+    _rate_from_row,
+    "rate",
+    prepare=lambda kind: values.require_choice(str(kind), ENERGY_KINDS, field="kind"),
+)
 
 
 def set_rate(
@@ -226,15 +226,12 @@ def record_consumption(
     return get_consumption(store, record_id)
 
 
-def get_consumption(store: Store, record_id: int) -> Consumption:
-    return get_one(
-        store,
-        _CONSUMPTION_SELECT + "WHERE c.id = ?",
-        record_id,
-        _consumption_from_row,
-        "consumption record",
-        "consumption_not_found",
-    )
+get_consumption = records.key_getter(
+    _CONSUMPTION_SELECT + "WHERE c.id = ?",
+    _consumption_from_row,
+    "consumption record",
+    "consumption_not_found",
+)
 
 
 def list_consumption(
@@ -245,6 +242,6 @@ def list_consumption(
     return store.query(
         _CONSUMPTION_SELECT + "WHERE (? IS NULL OR s.code = ?) AND (? IS NULL OR u.code = ?) "
         "ORDER BY s.service_date, s.code, u.code",
-        (service, service, unit, unit),
+        records.nullable_params(service, unit),
         _consumption_from_row,
     )

@@ -98,16 +98,13 @@ def add_depot(
     return get_depot(store, depot_code)
 
 
-def get_depot(store: Store, code: str) -> FuelDepot:
-    wanted = values.require_code(code, field="depot code")
-    return get_one(
-        store,
-        "SELECT * FROM fuel_depots WHERE code = ?",
-        wanted,
-        _depot_from_row,
-        "fuel depot",
-        "depot_not_found",
-    )
+get_depot = records.key_getter(
+    "SELECT * FROM fuel_depots WHERE code = ?",
+    _depot_from_row,
+    "fuel depot",
+    "depot_not_found",
+    prepare=lambda code: values.require_code(str(code), field="depot code"),
+)
 
 
 def list_depots(store: Store, *, status: str | None = None) -> list[FuelDepot]:
@@ -288,7 +285,7 @@ def list_movements(
     return store.query(
         _MOVEMENT_SELECT + "WHERE (? IS NULL OR m.depot_code = ?) AND (? IS NULL OR m.kind = ?) "
         "ORDER BY m.moved_on, m.id",
-        (depot, depot, wanted, wanted),
+        records.nullable_params(depot, wanted),
         _movement_from_row,
     )
 

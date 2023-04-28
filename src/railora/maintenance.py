@@ -13,7 +13,6 @@ from dataclasses import dataclass
 
 from railora import records, stock
 from railora.errors import ConflictError, StateError, Transitions, require_transition
-from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
     choice_or_none,
@@ -92,15 +91,12 @@ _MAINTENANCE_SELECT = (
 _maintenance_from_row = records.row_factory(MaintenanceRecord)
 
 
-def get_maintenance(store: Store, record_id: int) -> MaintenanceRecord:
-    return get_one(
-        store,
-        _MAINTENANCE_SELECT + "WHERE m.id = ?",
-        record_id,
-        _maintenance_from_row,
-        "maintenance record",
-        "maintenance_not_found",
-    )
+get_maintenance = records.key_getter(
+    _MAINTENANCE_SELECT + "WHERE m.id = ?",
+    _maintenance_from_row,
+    "maintenance record",
+    "maintenance_not_found",
+)
 
 
 def schedule_maintenance(
@@ -254,6 +250,6 @@ def list_maintenance(
     return store.query(
         _MAINTENANCE_SELECT + "WHERE (? IS NULL OR u.code = ?) AND (? IS NULL OR m.status = ?) "
         "ORDER BY m.due_date, m.id",
-        (unit, unit, wanted, wanted),
+        records.nullable_params(unit, wanted),
         _maintenance_from_row,
     )

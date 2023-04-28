@@ -29,7 +29,6 @@ from typing import ClassVar
 
 from railora import incidents, loyalty, network, records, tickets, timetable, values
 from railora.errors import ConflictError, Transitions, require_transition
-from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 CHANNELS = ("station", "phone", "email", "online", "onboard", "letter")
@@ -122,10 +121,9 @@ class Complaint(records.Record):
 _from_row = records.row_factory(Complaint)
 
 
-def get_complaint(store: Store, reference: str) -> Complaint:
-    return get_by_reference(
-        store, "SELECT * FROM complaints WHERE reference = ?", reference, _from_row, "complaint"
-    )
+get_complaint = records.reference_getter(
+    "SELECT * FROM complaints WHERE reference = ?", _from_row, "complaint"
+)
 
 
 def transition_target(store: Store, reference: str, target: str) -> Complaint:
@@ -279,17 +277,8 @@ def list_complaints(
         "AND (? IS NULL OR category = ?) AND (? IS NULL OR station_code = ?) "
         "AND (? IS NULL OR assigned_to = ?) AND (? IS NULL OR severity = ?) "
         "ORDER BY resolution_due_on, reference",
-        (
-            wanted_status,
-            wanted_status,
-            wanted_category,
-            wanted_category,
-            station_filter,
-            station_filter,
-            assigned_to,
-            assigned_to,
-            wanted_severity,
-            wanted_severity,
+        records.nullable_params(
+            wanted_status, wanted_category, station_filter, assigned_to, wanted_severity
         ),
         _from_row,
     )

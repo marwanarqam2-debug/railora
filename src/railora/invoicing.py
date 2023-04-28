@@ -27,7 +27,6 @@ from railora.invoicing_customers import add_customer as add_customer
 from railora.invoicing_customers import get_customer
 from railora.invoicing_customers import list_customers as list_customers
 from railora.invoicing_customers import set_customer_status as set_customer_status
-from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 INVOICE_STATUSES = ("draft", "issued", "part_paid", "paid", "void")
@@ -75,15 +74,12 @@ _INVOICE_SELECT = (
 _invoice_from_row = records.row_factory(FreightInvoice)
 
 
-def get_invoice(store: Store, reference: str) -> FreightInvoice:
-    return get_by_reference(
-        store,
-        _INVOICE_SELECT + "WHERE i.reference = ?",
-        reference,
-        _invoice_from_row,
-        "freight invoice",
-        "invoice_not_found",
-    )
+get_invoice = records.reference_getter(
+    _INVOICE_SELECT + "WHERE i.reference = ?",
+    _invoice_from_row,
+    "freight invoice",
+    "invoice_not_found",
+)
 
 
 def open_balance_cents(
@@ -294,6 +290,6 @@ def list_invoices(
         _INVOICE_SELECT
         + "WHERE (? IS NULL OR i.customer_code = ?) AND (? IS NULL OR i.status = ?) "
         "ORDER BY i.id",
-        (customer_code, customer_code, wanted, wanted),
+        records.nullable_params(customer_code, wanted),
         _invoice_from_row,
     )

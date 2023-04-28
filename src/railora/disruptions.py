@@ -30,7 +30,6 @@ from railora.errors import (
     ValidationError,
     require_transition,
 )
-from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
 DISRUPTION_CAUSES = (
@@ -206,15 +205,9 @@ def declare_disruption(
     return get_disruption(store, declared_reference)
 
 
-def get_disruption(store: Store, reference: str) -> Disruption:
-    wanted_disruption = values.normalise_reference(reference)
-    return get_one(
-        store,
-        _DISRUPTION_SELECT + "WHERE d.reference = ?",
-        wanted_disruption,
-        _disruption_from_row,
-        "disruption",
-    )
+get_disruption = records.reference_getter(
+    _DISRUPTION_SELECT + "WHERE d.reference = ?", _disruption_from_row, "disruption"
+)
 
 
 def list_disruptions(

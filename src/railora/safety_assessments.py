@@ -244,7 +244,7 @@ def list_assessments(
     rows = store.query(
         _ASSESSMENT_SELECT + "WHERE (? IS NULL OR status = ?) AND (? IS NULL OR kind = ?) "
         "AND (? IS NULL OR possession_id = ?) ORDER BY id",
-        (wanted_status, wanted_status, wanted_kind, wanted_kind, possession_id, possession_id),
+        records.nullable_params(wanted_status, wanted_kind, possession_id),
         _assessment_from_row,
     )
     return [_with_hazards(store, assessment) for assessment in rows]

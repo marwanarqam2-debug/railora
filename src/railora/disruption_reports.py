@@ -187,7 +187,7 @@ def station_notices(store: Store, station: str, *, on_date: str) -> dict[str, ob
         "AND n.issued_on <= ? AND d.declared_on <= ? "
         "AND (n.station_code = ? OR d.station_code = ? OR s.from_code = ? OR s.to_code = ?) "
         "ORDER BY n.issued_on, n.issued_min, n.reference",
-        (board_day, board_day, board_station, board_station, board_station, board_station),
+        records.nullable_params(board_day, board_station, board_station),
     )
     board_notices = [
         {

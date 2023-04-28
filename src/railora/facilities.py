@@ -194,7 +194,7 @@ def list_facilities(
     return store.query(
         _FACILITY_SELECT + "WHERE (? IS NULL OR station_code = ?) AND (? IS NULL OR status = ?) "
         "AND (? IS NULL OR kind = ?) ORDER BY station_code, kind, code",
-        (station, station, wanted_status, wanted_status, wanted_kind, wanted_kind),
+        records.nullable_params(station, wanted_status, wanted_kind),
         _from_row,
     )
 

@@ -148,7 +148,7 @@ def list_actions(
     return store.query(
         _ACTION_SELECT + "WHERE (? IS NULL OR a.status = ?) AND (? IS NULL OR a.hazard_id = ?) "
         "AND (? IS NULL OR a.owner = ?) ORDER BY a.due_on, a.id",
-        (wanted, wanted, hazard_id, hazard_id, owner, owner),
+        records.nullable_params(wanted, hazard_id, owner),
         _action_from_row,
     )
 

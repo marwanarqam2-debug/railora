@@ -161,7 +161,7 @@ def list_entries(
     rows = store.fetchall(
         _SELECT + "WHERE (? IS NULL OR s.code = ?) AND (? IS NULL OR s.service_date = ?) "
         "AND (? IS NULL OR w.status = ?) ORDER BY w.id",
-        (service_code, service_code, service_date, service_date, wanted, wanted),
+        records.nullable_params(service_code, service_date, wanted),
     )
     return [_with_position(store, _from_row(row)) for row in rows]
 

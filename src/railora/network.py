@@ -16,7 +16,6 @@ from typing import ClassVar
 
 from railora import records
 from railora.errors import ConflictError, NotFoundError, ValidationError
-from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
     parse_date,
@@ -112,11 +111,12 @@ def add_station(
     return station
 
 
-def get_station(store: Store, code: str) -> Station:
-    wanted = require_code(code, field="station code")
-    return get_one(
-        store, "SELECT * FROM stations WHERE code = ?", wanted, _station_from_row, "station"
-    )
+get_station = records.key_getter(
+    "SELECT * FROM stations WHERE code = ?",
+    _station_from_row,
+    "station",
+    prepare=lambda code: require_code(str(code), field="station code"),
+)
 
 
 def require_station_code(store: Store, code: str) -> str:
@@ -178,10 +178,9 @@ def add_section(
     return get_section(store, section_id)
 
 
-def get_section(store: Store, section_id: int) -> Section:
-    return get_one(
-        store, "SELECT * FROM sections WHERE id = ?", section_id, _section_from_row, "section"
-    )
+get_section = records.key_getter(
+    "SELECT * FROM sections WHERE id = ?", _section_from_row, "section"
+)
 
 
 def list_sections(store: Store, *, station: str | None = None) -> list[Section]:

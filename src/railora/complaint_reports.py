@@ -41,10 +41,6 @@ def _grouped(store: Store, grouping: str, start: str, end: str) -> list[dict[str
     return records.dict_rows(store, _GROUP_QUERIES[grouping], (start, end))
 
 
-def _percent(met: int, judged: int) -> float | None:
-    return round(met * 100 / judged, 1) if judged else None
-
-
 def complaints_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     start, end = values.parse_date_range(from_date, to_date, max_days=3660)
     first, last = start.isoformat(), end.isoformat()
@@ -107,10 +103,14 @@ def complaints_report(store: Store, from_date: str, to_date: str) -> dict[str, o
         "sla": {
             "resolution_judged": resolution_judged,
             "resolution_met": resolution_met,
-            "resolution_attainment_percent": _percent(resolution_met, resolution_judged),
+            "resolution_attainment_percent": values.ratio_percent(
+                resolution_met, resolution_judged
+            ),
             "first_response_judged": response_judged,
             "first_response_met": response_met,
-            "first_response_attainment_percent": _percent(response_met, response_judged),
+            "first_response_attainment_percent": values.ratio_percent(
+                response_met, response_judged
+            ),
         },
         "payouts_by_outcome": payouts,
         "total_payout_cents": sum(int(str(row["amount_cents"])) for row in payouts),

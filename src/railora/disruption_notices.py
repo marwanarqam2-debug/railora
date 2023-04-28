@@ -15,7 +15,6 @@ from railora import disruptions, network, records, values
 from railora.disruption_alterations import require_live_disruption
 from railora.disruptions import get_disruption
 from railora.errors import StateError, ValidationError
-from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
 NOTICE_CHANNELS = ("station", "onboard", "online")
@@ -94,15 +93,9 @@ def issue_notice(
     return get_notice(store, notice_reference)
 
 
-def get_notice(store: Store, reference: str) -> Notice:
-    wanted_notice = values.normalise_reference(reference)
-    return get_one(
-        store,
-        _NOTICE_SELECT + "WHERE n.reference = ?",
-        wanted_notice,
-        _notice_from_row,
-        "notice",
-    )
+get_notice = records.reference_getter(
+    _NOTICE_SELECT + "WHERE n.reference = ?", _notice_from_row, "notice"
+)
 
 
 def list_notices(store: Store, reference: str, *, status: str | None = None) -> list[Notice]:

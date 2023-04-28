@@ -15,7 +15,6 @@ from datetime import date, timedelta
 
 from railora import records, tickets, values
 from railora.errors import StateError
-from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 VOUCHER_EXPIRY_DAYS = 180
@@ -41,14 +40,9 @@ _VOUCHER_SELECT = (
 )
 
 
-def get_voucher(store: Store, reference: str) -> Voucher:
-    return get_by_reference(
-        store,
-        _VOUCHER_SELECT + "WHERE v.reference = ?",
-        reference,
-        _voucher_from_row,
-        "loyalty voucher",
-    )
+get_voucher = records.reference_getter(
+    _VOUCHER_SELECT + "WHERE v.reference = ?", _voucher_from_row, "loyalty voucher"
+)
 
 
 def apply_voucher(

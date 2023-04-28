@@ -19,7 +19,6 @@ from datetime import date, datetime, timedelta, timezone
 
 from railora import inventory, network, records, stock, timetable
 from railora.errors import ConflictError, StateError
-from railora.records import get_by_reference, get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_money,
@@ -164,11 +163,12 @@ def add_fare(
     return get_fare(store, fare_code)
 
 
-def get_fare(store: Store, code: str) -> FareProduct:
-    wanted = require_code(code, field="fare code")
-    return get_one(
-        store, "SELECT * FROM fare_products WHERE code = ?", wanted, _fare_from_row, "fare"
-    )
+get_fare = records.key_getter(
+    "SELECT * FROM fare_products WHERE code = ?",
+    _fare_from_row,
+    "fare",
+    prepare=lambda code: require_code(str(code), field="fare code"),
+)
 
 
 def list_fares(store: Store) -> list[FareProduct]:
@@ -209,10 +209,9 @@ def _ticket_from_row(row: sqlite3.Row) -> Ticket:
     return records.from_row(Ticket, row)
 
 
-def get_ticket(store: Store, reference: str) -> Ticket:
-    return get_by_reference(
-        store, _TICKET_SELECT + "WHERE t.reference = ?", reference, _ticket_from_row, "ticket"
-    )
+get_ticket = records.reference_getter(
+    _TICKET_SELECT + "WHERE t.reference = ?", _ticket_from_row, "ticket"
+)
 
 
 def require_published_passenger(service: timetable.Service, action: str) -> None:
