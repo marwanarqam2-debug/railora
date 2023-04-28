@@ -13,16 +13,34 @@ Repeat offending is derived, never stored as a flag: prior invalid
 checks for the same passenger inside the window count, except one
 whose penalty was cancelled on appeal -- the appeal outcome feeds
 back, so a vindicated passenger is not a repeat offender.
+
+Planning a shift is deliberately stricter than rostering a conductor
+onto a service. The inspector must be qualified at the station where
+the shift begins, because that is where they join the train or take
+up the gateline position, and every certificate their role requires
+must be current on the shift date itself rather than on the day the
+shift happens to be planned. A certificate expiring between planning
+and working therefore blocks the shift at planning time only when
+the expiry already falls before the shift; renewals after planning
+are the roster office's concern, exactly as with crew duties.
+
+Overlap is judged on the clock window, not on the target: an onboard
+shift and a station shift for the same inspector still clash when
+their windows intersect, while back-to-back shifts that merely touch
+at the endpoints are allowed so an inspector can step off a train
+and straight onto the gateline. Cancelled shifts release their
+window immediately, and a completed shift keeps its window in the
+record because the checks recorded against it remain evidence.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, timedelta
+from typing import cast
 
 from railora import certifications, crew, network, records, tickets, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
-from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 SHIFT_KINDS = ("onboard", "station", "gateline")
@@ -70,10 +88,9 @@ _SHIFT_SELECT = (
 )
 
 
-def get_shift(store: Store, reference: str) -> InspectionShift:
-    return get_by_reference(
-        store, _SHIFT_SELECT + "WHERE h.reference = ?", reference, _shift_from_row, "shift"
-    )
+get_shift = records.reference_getter(
+    _SHIFT_SELECT + "WHERE h.reference = ?", _shift_from_row, "shift"
+)
 
 
 def audit_inspection(
@@ -91,7 +108,8 @@ def _require_inspector(store: Store, code: str, day: date, station: str) -> crew
         )
     standing = certifications.member_compliance(store, member.code, on_date=day.isoformat())
     if not standing["compliant"]:
-        gaps = ", ".join(str(gap["kind"]) for gap in standing["gaps"])  # type: ignore[union-attr]
+        gap_rows = cast("list[dict[str, object]]", standing["gaps"])
+        gaps = ", ".join(str(gap["kind"]) for gap in gap_rows)
         raise ConflictError(
             f"{member.code} lacks current {gaps} certification on {day}",
             code="inspector_not_certified",
@@ -209,7 +227,7 @@ def list_shifts(
         _SHIFT_SELECT + "WHERE (? IS NULL OR h.status = ?) AND (? IS NULL OR h.inspector_code = ?) "
         "AND (? IS NULL OR h.shift_date = ?) AND (? IS NULL OR h.station_code = ?) "
         "AND (? IS NULL OR s.code = ?) ORDER BY h.shift_date, h.starts_min, h.reference",
-        (wanted, wanted, inspector, inspector, day, day, station, station, service, service),
+        records.nullable_params(wanted, inspector, day, station, service),
         _shift_from_row,
     )
 

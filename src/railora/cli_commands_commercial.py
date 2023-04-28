@@ -379,6 +379,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             s, a.actor, a.reference, on_date=a.on_date, note=a.note or ""
         ).to_dict(),
         "report": lambda a, s: inspection_reports.coverage_report(s, a.from_date, a.to_date),
+        "board": lambda a, s: inspection_reports.daily_board(s, a.on_date),
     },
     "freight": FREIGHT_COMMANDS,
     "inventory": {

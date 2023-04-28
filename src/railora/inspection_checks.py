@@ -7,16 +7,35 @@ a penalty fare issued through :mod:`railora.penalties` in the same
 transaction, or a report for prosecution. Escalation follows the
 record: a warning is refused once the repeat window already holds
 two offences, and prosecution needs at least one prior.
+
+The document rules mirror what an inspector can actually verify on
+the train. A ticket is checked against the service and date it was
+sold for and must still be in a travelling state, so a refunded
+ticket presented as valid is refused at recording time and the
+inspector records the invalid check they really made instead. A
+season pass is validated for the exact leg travelled, including
+freezes, through the same validation the pass commands expose, so
+inspection can never accept a pass the sales side would reject.
+
+Escalation is intentionally asymmetric. Warnings are cheap for a
+first offence and unavailable once the window holds two, because a
+third warning teaches the passenger that warnings are the price of
+travel. Prosecution is the opposite: it is a serious step that
+needs a documented prior offence inside the window, which keeps a
+single confused traveller out of the prosecution file while giving
+repeat evaders a clear, evidenced path into it. Penalty fares sit
+between the two and are always available, priced by the published
+penalty rules for the leg actually travelled.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from typing import cast
 
 from railora import inspections, network, passes, penalties, records, tickets, timetable, values
 from railora.errors import ConflictError, StateError
-from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 CHECK_RESULTS = ("valid", "invalid", "no_ticket")
@@ -50,10 +69,9 @@ _CHECK_SELECT = (
 )
 
 
-def get_check(store: Store, reference: str) -> TicketInspection:
-    return get_by_reference(
-        store, _CHECK_SELECT + "WHERE c.reference = ?", reference, _check_from_row, "check"
-    )
+get_check = records.reference_getter(
+    _CHECK_SELECT + "WHERE c.reference = ?", _check_from_row, "check"
+)
 
 
 def _check_station(
@@ -65,7 +83,7 @@ def _check_station(
         else None
     )
     station = network.require_station_code(
-        store, station_code or shift.station_code or (service.origin if service else "")
+        store, station_code or shift.station_code or (service.origin if service else None) or ""
     )
     if service and station not in {stop.station_code for stop in service.stops}:
         raise ConflictError(
@@ -124,7 +142,8 @@ def _valid_document(
         destination=destination,
     )
     if not verdict["valid"]:
-        reasons = "; ".join(str(reason) for reason in verdict["reasons"])  # type: ignore[union-attr]
+        reason_rows = cast("list[str]", verdict["reasons"])
+        reasons = "; ".join(reason_rows)
         raise ConflictError(f"pass does not cover this journey: {reasons}", code="inspection_pass")
 
 
@@ -289,7 +308,7 @@ def list_checks(
         "AND (? IS NULL OR UPPER(c.passenger_name) = UPPER(?)) "
         "AND (? IS NULL OR c.result = ?) AND (? IS NULL OR c.outcome = ?) "
         "ORDER BY c.checked_on, c.id",
-        (shift, shift, passenger_name, passenger_name, seen, seen, ending, ending),
+        records.nullable_params(shift, passenger_name, seen, ending),
         _check_from_row,
     )
 

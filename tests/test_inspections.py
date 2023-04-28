@@ -64,86 +64,52 @@ class InspectionTests(TicketingTestCase):
         kwargs.setdefault("outcome", "warning")
         return inspection_checks.record_check(self.store, "sam", shift.reference, **kwargs)
 
+    def plan(self, code: str = "INS1", **kwargs: Any) -> inspections.InspectionShift:
+        kwargs.setdefault("starts_min", 540)
+        kwargs.setdefault("ends_min", 570)
+        kwargs.setdefault("service_code", "IC1")
+        kwargs.setdefault("service_date", DAY)
+        return inspections.plan_shift(self.store, "sam", code, **kwargs)
+
+    def station_plan(self, code: str = "INS1", **kwargs: Any) -> inspections.InspectionShift:
+        kwargs.setdefault("station_code", "ALP")
+        kwargs.setdefault("shift_date", DAY)
+        return self.plan(code, service_code=None, service_date=None, **kwargs)
+
+    def penalty_check(
+        self, shift: inspections.InspectionShift, passenger: str = "Al Evader"
+    ) -> Any:
+        return self.check(
+            shift,
+            passenger_name=passenger,
+            outcome="penalty",
+            fare_code="STD",
+            origin="ALP",
+            destination="CRD",
+            station_code="BRK",
+        )
+
     def test_shift_requires_certified_qualified_conductor(self) -> None:
         self.add_crew("DRV9", "driver")
         with self.assert_error("inspector_not_conductor"):
-            inspections.plan_shift(
-                self.store,
-                "sam",
-                "DRV9",
-                starts_min=540,
-                ends_min=570,
-                service_code="IC1",
-                service_date=DAY,
-            )
+            self.plan("DRV9")
         self.add_inspector("INS2", certify=False)
         with self.assert_error("inspector_not_certified"):
-            inspections.plan_shift(
-                self.store,
-                "sam",
-                "INS2",
-                starts_min=540,
-                ends_min=570,
-                service_code="IC1",
-                service_date=DAY,
-            )
+            self.plan("INS2")
         self.add_inspector("INS3", qualify=False)
         with self.assert_error("inspector_not_qualified"):
-            inspections.plan_shift(
-                self.store,
-                "sam",
-                "INS3",
-                starts_min=540,
-                ends_min=570,
-                station_code="BRK",
-                shift_date=DAY,
-            )
+            self.station_plan("INS3", station_code="BRK")
 
     def test_shift_target_window_and_overlap(self) -> None:
         with self.assert_error("inspection_shift_target"):
-            inspections.plan_shift(
-                self.store,
-                "sam",
-                "INS1",
-                starts_min=540,
-                ends_min=570,
-                service_code="IC1",
-                service_date=DAY,
-                station_code="ALP",
-            )
+            self.plan(station_code="ALP")
         with self.assert_error("inspection_shift_window"):
-            inspections.plan_shift(
-                self.store,
-                "sam",
-                "INS1",
-                starts_min=540,
-                ends_min=550,
-                station_code="ALP",
-                shift_date=DAY,
-            )
+            self.station_plan(ends_min=550)
         onboard = self.shift()
         self.assertEqual((onboard.kind, onboard.status), ("onboard", "active"))
         with self.assert_error("inspection_shift_overlap"):
-            inspections.plan_shift(
-                self.store,
-                "sam",
-                "INS1",
-                starts_min=560,
-                ends_min=620,
-                station_code="ALP",
-                shift_date=DAY,
-                kind="gateline",
-            )
-        later = inspections.plan_shift(
-            self.store,
-            "sam",
-            "INS1",
-            starts_min=570,
-            ends_min=630,
-            station_code="ALP",
-            shift_date=DAY,
-            kind="gateline",
-        )
+            self.station_plan(starts_min=560, ends_min=620, kind="gateline")
+        later = self.station_plan(starts_min=570, ends_min=630, kind="gateline")
         self.assertEqual(later.kind, "gateline")
         self.assertEqual(len(inspections.list_shifts(self.store, on_date=DAY)), 2)
         self.assertEqual(
@@ -151,15 +117,7 @@ class InspectionTests(TicketingTestCase):
         )
 
     def test_shift_lifecycle_and_cancel_with_checks(self) -> None:
-        planned = inspections.plan_shift(
-            self.store,
-            "sam",
-            "INS1",
-            starts_min=540,
-            ends_min=570,
-            station_code="ALP",
-            shift_date=DAY,
-        )
+        planned = self.station_plan()
         with self.assert_error("inspection_shift_not_active"):
             self.check(planned)
         active = inspections.transition_shift(self.store, "sam", planned.reference, "active")
@@ -206,14 +164,7 @@ class InspectionTests(TicketingTestCase):
 
     def test_penalty_check_issues_notice_atomically(self) -> None:
         shift = self.shift()
-        caught = self.check(
-            shift,
-            outcome="penalty",
-            fare_code="STD",
-            origin="ALP",
-            destination="CRD",
-            station_code="BRK",
-        )
+        caught = self.penalty_check(shift, passenger="Jo Bloggs")
         notice = penalties.get_notice(self.store, caught.penalty_reference or "")
         self.assertEqual(
             (notice.amount_cents, notice.reason, notice.station_code), (2200, "no_ticket", "BRK")
@@ -252,15 +203,7 @@ class InspectionTests(TicketingTestCase):
         first = self.shift(start=480, end=510)
         self.check(first, passenger_name="Al Evader")
         second = self.shift(start=510, end=540)
-        penalty = self.check(
-            second,
-            passenger_name="al evader",
-            outcome="penalty",
-            fare_code="STD",
-            origin="ALP",
-            destination="CRD",
-            station_code="BRK",
-        )
+        penalty = self.penalty_check(second, passenger="al evader")
         self.assertEqual(penalty.prior_offences, 1)
         third = self.shift(start=540, end=570)
         with self.assert_error("inspection_repeat_warning"):
@@ -329,15 +272,7 @@ class InspectionTests(TicketingTestCase):
         shift = self.shift()
         ticket = self.sell()
         self.check(shift, result="valid", outcome="none", ticket_reference=ticket.reference)
-        caught = self.check(
-            shift,
-            passenger_name="Al Evader",
-            outcome="penalty",
-            fare_code="STD",
-            origin="ALP",
-            destination="CRD",
-            station_code="BRK",
-        )
+        caught = self.penalty_check(shift, passenger="Al Evader")
         penalties.pay_notice(
             self.store, "pat", caught.penalty_reference or "", on_date="2026-12-25"
         )
@@ -359,6 +294,32 @@ class InspectionTests(TicketingTestCase):
         empty = inspection_reports.coverage_report(self.store, "2026-12-25", "2026-12-25")
         self.assertIsNone(empty["coverage_percent"])
         self.assertIsNone(empty["invalid_rate_percent"])
+
+    def test_daily_board(self) -> None:
+        shift = self.shift()
+        self.check(shift, passenger_name="Al Evader")
+        inspection_faults.report_fault(
+            self.store,
+            "sam",
+            "ALP",
+            "VAL9",
+            kind="validator",
+            fault="screen blank",
+            reported_on="2026-12-20",
+        )
+        board = inspection_reports.daily_board(self.store, DAY)
+        self.assertEqual(board["inspectors"], 1)
+        self.assertEqual(board["checks"], 1)
+        self.assertEqual(board["invalid"], 1)
+        row = board["shifts"][0]  # type: ignore[index]
+        self.assertEqual(row["service"], "IC1")
+        self.assertEqual(row["starts"], "09:00")
+        self.assertEqual(row["invalid_rate_percent"], 100.0)
+        self.assertEqual(board["open_faults"][0]["age_days"], 4)  # type: ignore[index]
+        self.assertTrue(board["partial"])
+        quiet = inspection_reports.daily_board(self.store, "2026-12-19")
+        self.assertEqual(quiet["shifts"], [])
+        self.assertFalse(quiet["partial"])
 
     def test_cli_inspection_flow(self) -> None:
         db = str(self.store.path)

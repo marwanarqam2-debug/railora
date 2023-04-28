@@ -317,6 +317,7 @@ def add_commercial_commands(commands: SubParsers) -> None:
     on(repair, required=True)
     note(repair)
     range_args(insp.add_parser("report", help="inspection coverage and recovery"))
+    on(insp.add_parser("board", help="one day's inspection shifts and open faults"), required=True)
 
     add_freight_commands(commands)
 

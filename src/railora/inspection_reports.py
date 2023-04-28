@@ -10,6 +10,24 @@ amount of linked penalties that still stand -- appeal-cancelled
 notices leave both sides, so a successful appeal neither helps nor
 hurts recovery, and is counted separately. Repeat offenders use
 the same appeal feedback: a cancelled penalty is not an offence.
+
+Two definitions deserve care because both are easy to inflate.
+Coverage counts a service only when a check was recorded against a
+shift working it: planning shifts that never check anyone, or
+working a station shift while trains pass unchecked, does not move
+the figure, and uncovered services are named so planners can target
+the gaps rather than admire the percentage. Station and gateline
+work still appears in the shift, inspector and station breakdowns,
+where it belongs, without pretending to be onboard coverage.
+
+Recovery is cash over standing liability. A penalty cancelled on
+appeal leaves both the numerator and the denominator, because the
+railway was never owed that money once the appeal succeeded, while
+an upheld or still-appealed notice remains outstanding until paid.
+Late fees count as recovered cash when they are actually paid, so
+recovery can exceed the original penalty amount on a single notice
+without ever exceeding one hundred percent of standing liability
+plus the late fees that liability attracted.
 """
 
 from __future__ import annotations
@@ -17,16 +35,38 @@ from __future__ import annotations
 from railora import records, values
 from railora.store import Store
 
+# Penalty money fragments shared by the repeat and coverage queries,
+# so paid/outstanding can never be defined two ways.
+_PAID_CENTS = (
+    "COALESCE(SUM(CASE WHEN p.status = 'paid' "
+    "THEN p.amount_cents + p.late_fee_cents ELSE 0 END), 0) AS paid_cents, "
+)
+_OUTSTANDING_CENTS = (
+    "COALESCE(SUM(CASE WHEN p.status IN ('issued', 'appealed', 'upheld') "
+    "THEN p.amount_cents ELSE 0 END), 0) AS outstanding_cents "
+)
+_PENALTY_JOIN = (
+    "FROM ticket_inspections c LEFT JOIN penalty_notices p ON p.reference = c.penalty_reference "
+)
 
-def _percent(part: int, whole: int) -> float | None:
-    return round(part * 100 / whole, 1) if whole else None
+
+def _report_range(from_date: str, to_date: str) -> tuple[str, str, dict[str, object]]:
+    """ISO bounds plus the range envelope both range reports carry."""
+    start, end = values.parse_date_range(from_date, to_date, max_days=3660)
+    return start.isoformat(), end.isoformat(), values.range_fields(start, end)
+
+
+def _stamp_invalid_rate(row: dict[str, object]) -> None:
+    row["invalid_rate_percent"] = values.ratio_percent(
+        int(str(row["invalid"])), int(str(row["checks"]))
+    )
 
 
 def repeat_offenders(
     store: Store, from_date: str, to_date: str, *, min_offences: int = 2
 ) -> dict[str, object]:
     """Passengers with repeated offences in a range, appeals fed back."""
-    start, end = values.parse_date_range(from_date, to_date, max_days=3660)
+    first, last, envelope = _report_range(from_date, to_date)
     floor = values.require_int_range(min_offences, field="min_offences", minimum=1, maximum=100)
     rows = records.dict_rows(
         store,
@@ -35,20 +75,17 @@ def repeat_offenders(
         "SUM(c.outcome = 'penalty') AS penalties, "
         "SUM(c.outcome = 'prosecution') AS prosecutions, "
         "MIN(c.checked_on) AS first_on, MAX(c.checked_on) AS last_on, "
-        "COALESCE(SUM(CASE WHEN p.status = 'paid' "
-        "THEN p.amount_cents + p.late_fee_cents ELSE 0 END), 0) AS paid_cents, "
-        "COALESCE(SUM(CASE WHEN p.status IN ('issued', 'appealed', 'upheld') "
-        "THEN p.amount_cents ELSE 0 END), 0) AS outstanding_cents "
-        "FROM ticket_inspections c "
-        "LEFT JOIN penalty_notices p ON p.reference = c.penalty_reference "
-        "WHERE c.result != 'valid' AND c.checked_on BETWEEN ? AND ? "
+        + _PAID_CENTS
+        + _OUTSTANDING_CENTS
+        + _PENALTY_JOIN
+        + "WHERE c.result != 'valid' AND c.checked_on BETWEEN ? AND ? "
         "AND COALESCE(p.status, '') != 'cancelled' "
         "GROUP BY UPPER(c.passenger_name) HAVING COUNT(*) >= ? "
         "ORDER BY offences DESC, passenger",
-        (start.isoformat(), end.isoformat(), floor),
+        (first, last, floor),
     )
     return {
-        **values.range_fields(start, end),
+        **envelope,
         "min_offences": floor,
         "repeat_offenders": rows,
         "count": len(rows),
@@ -57,8 +94,7 @@ def repeat_offenders(
 
 def coverage_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Services inspected, invalid rate, penalty recovery, open faults."""
-    start, end = values.parse_date_range(from_date, to_date, max_days=3660)
-    first, last = start.isoformat(), end.isoformat()
+    first, last, envelope = _report_range(from_date, to_date)
     services = records.dict_rows(
         store,
         "SELECT s.code AS service, s.service_date AS date, "
@@ -84,11 +120,10 @@ def coverage_report(store: Store, from_date: str, to_date: str) -> dict[str, obj
         "SELECT COUNT(p.id) AS penalties, "
         "COALESCE(SUM(CASE WHEN p.status != 'cancelled' "
         "THEN p.amount_cents ELSE 0 END), 0) AS standing_cents, "
-        "COALESCE(SUM(CASE WHEN p.status = 'paid' "
-        "THEN p.amount_cents + p.late_fee_cents ELSE 0 END), 0) AS paid_cents, "
-        "COALESCE(SUM(CASE WHEN p.status IN ('issued', 'appealed', 'upheld') "
-        "THEN p.amount_cents ELSE 0 END), 0) AS outstanding_cents, "
-        "COALESCE(SUM(p.status = 'cancelled'), 0) AS appeals_cancelled "
+        + _PAID_CENTS
+        + _OUTSTANDING_CENTS.rstrip()
+        + ", "
+        + "COALESCE(SUM(p.status = 'cancelled'), 0) AS appeals_cancelled "
         "FROM ticket_inspections c "
         "JOIN penalty_notices p ON p.reference = c.penalty_reference "
         "WHERE c.checked_on BETWEEN ? AND ?",
@@ -112,7 +147,7 @@ def coverage_report(store: Store, from_date: str, to_date: str) -> dict[str, obj
         (first, last),
     )
     for row in by_inspector:
-        row["invalid_rate_percent"] = _percent(int(str(row["invalid"])), int(str(row["checks"])))
+        _stamp_invalid_rate(row)
     by_station = records.dict_rows(
         store,
         "SELECT station_code AS station, COUNT(*) AS checks, "
@@ -133,10 +168,10 @@ def coverage_report(store: Store, from_date: str, to_date: str) -> dict[str, obj
     paid = int(str(money["paid_cents"]))
     standing = int(str(money["standing_cents"]))
     return {
-        **values.range_fields(start, end),
+        **envelope,
         "services": len(services),
         "services_inspected": inspected,
-        "coverage_percent": _percent(inspected, len(services)),
+        "coverage_percent": values.ratio_percent(inspected, len(services)),
         "uncovered_services": [
             {"service": row["service"], "date": row["date"]}
             for row in services
@@ -145,18 +180,78 @@ def coverage_report(store: Store, from_date: str, to_date: str) -> dict[str, obj
         "shifts": shifts,
         "checks": total_checks,
         "invalid_checks": invalid,
-        "invalid_rate_percent": _percent(invalid, total_checks),
+        "invalid_rate_percent": values.ratio_percent(invalid, total_checks),
         "checks_by_result_outcome": checks,
         "penalties_issued": int(str(money["penalties"])),
         "penalty_standing_cents": standing,
         "penalty_paid_cents": paid,
         "penalty_paid": values.format_money(paid),
         "penalty_outstanding_cents": int(str(money["outstanding_cents"])),
-        "penalty_recovery_percent": _percent(paid, standing),
+        "penalty_recovery_percent": values.ratio_percent(paid, standing),
         "appeals_cancelled": int(str(money["appeals_cancelled"])),
         "repeat_offenders": repeat_offenders(store, first, last)["repeat_offenders"],
         "by_inspector": by_inspector,
         "by_station": by_station,
         "faults_reported": faults,
         "open_faults": open_faults,
+    }
+
+
+def daily_board(store: Store, on_date: str) -> dict[str, object]:
+    """One day's inspection work: every shift, its checks, open faults.
+
+    The board a revenue-protection manager opens in the morning: who
+    is working which service or station, how much checking each
+    shift has actually done, and which device faults are still open
+    at the stations being worked. Shifts are ordered by start time
+    so the board reads as the day unfolds, inspector by inspector.
+    A shift with no checks yet is shown with zeroes rather than
+    omitted, because an inspector who has checked nobody by midday
+    is exactly the gap the board exists to reveal. Faults reported
+    after the board date are excluded, so a historical board shows
+    the railway as it stood that morning, not as it stands now.
+    Cancelled shifts stay on the board with their status shown,
+    since a cancelled shift explains an uncovered service better
+    than a missing row ever could.
+    """
+    day = values.parse_date(on_date, field="date")
+    shifts = records.dict_rows(
+        store,
+        "SELECT h.reference AS shift, h.inspector_code AS inspector, "
+        "h.kind AS kind, h.status AS status, h.starts_min AS starts_min, "
+        "h.ends_min AS ends_min, s.code AS service, h.station_code AS station, "
+        "COUNT(c.id) AS checks, "
+        "COALESCE(SUM(c.result != 'valid'), 0) AS invalid, "
+        "COALESCE(SUM(c.outcome = 'penalty'), 0) AS penalties, "
+        "COALESCE(SUM(c.outcome = 'prosecution'), 0) AS prosecutions "
+        "FROM inspection_shifts h "
+        "LEFT JOIN services s ON s.id = h.service_id "
+        "LEFT JOIN ticket_inspections c ON c.shift_id = h.id "
+        "WHERE h.shift_date = ? GROUP BY h.id "
+        "ORDER BY h.starts_min, h.inspector_code, h.reference",
+        (day.isoformat(),),
+    )
+    for row in shifts:
+        row["starts"] = values.format_clock(int(str(row["starts_min"])))
+        row["ends"] = values.format_clock(int(str(row["ends_min"])))
+        _stamp_invalid_rate(row)
+    faults = records.dict_rows(
+        store,
+        "SELECT reference, station_code AS station, device_code AS device, "
+        "kind, fault, reported_on FROM validator_faults "
+        "WHERE status = 'open' AND reported_on <= ? "
+        "ORDER BY reported_on, station_code, device_code",
+        (day.isoformat(),),
+    )
+    for fault in faults:
+        reported = values.parse_date(str(fault["reported_on"]), field="reported date")
+        fault["age_days"] = (day - reported).days
+    return {
+        "date": day.isoformat(),
+        "shifts": shifts,
+        "inspectors": len({str(row["inspector"]) for row in shifts}),
+        "checks": sum(int(str(row["checks"])) for row in shifts),
+        "invalid": sum(int(str(row["invalid"])) for row in shifts),
+        "open_faults": faults,
+        "partial": bool(faults),
     }

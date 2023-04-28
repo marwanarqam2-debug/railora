@@ -548,6 +548,9 @@ running time implied by section speed limits.
   a shift-linked fault is reported on the shift date at its station.
 - `inspection fault-list [--status STATUS] [--station CODE]`
 - `inspection fault-repair REFERENCE --on DATE [--note TEXT]`
+- `inspection board --on DATE` — the day's shifts with checks, invalid
+  counts and penalties per shift, plus open device faults with their age;
+  exit 1 while a fault stands open.
 - `inspection report --from DATE --to DATE` — published passenger services
   inspected (a check recorded against a shift working the service),
   coverage percent and uncovered services, invalid rate, penalty

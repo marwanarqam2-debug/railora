@@ -5,6 +5,22 @@ the shift that found it, on that shift's date and at its station --
 so the checks a device could not make are visible beside the ones
 inspectors made by hand. One open fault per device: a second report
 is the same fault, not a new one, until repair closes it.
+
+Device faults are part of revenue protection rather than a separate
+maintenance log because a dead validator changes what inspection
+can prove: passengers who could not tap in look exactly like
+passengers who chose not to, and the fault record is what lets a
+later appeal, audit or coverage review tell those cases apart.
+Linking a fault to the shift that found it, on that shift's date
+and at its station, keeps the evidence attached to the people who
+saw the device fail.
+
+Repair closes the fault but never deletes it, and a device can be
+reported again once repaired, so a validator that fails every
+Monday builds a visible history of separate open-and-repair cycles
+instead of one endless fault. The daily board ages open faults so
+a reader left broken at a busy station is escalated by age, not
+rediscovered by the next inspector who tries to use it.
 """
 
 from __future__ import annotations
@@ -13,7 +29,6 @@ from dataclasses import dataclass
 
 from railora import inspections, network, records, values
 from railora.errors import ConflictError, StateError
-from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 FAULT_KINDS = ("validator", "gate", "handheld")
@@ -44,10 +59,9 @@ _FAULT_SELECT = (
 )
 
 
-def get_fault(store: Store, reference: str) -> ValidatorFault:
-    return get_by_reference(
-        store, _FAULT_SELECT + "WHERE f.reference = ?", reference, _fault_from_row, "fault"
-    )
+get_fault = records.reference_getter(
+    _FAULT_SELECT + "WHERE f.reference = ?", _fault_from_row, "fault"
+)
 
 
 def report_fault(
@@ -151,6 +165,6 @@ def list_faults(
     return store.query(
         _FAULT_SELECT + "WHERE (? IS NULL OR f.status = ?) AND (? IS NULL OR f.station_code = ?) "
         "ORDER BY f.status, f.reported_on, f.reference",
-        (wanted, wanted, station, station),
+        records.nullable_params(wanted, station),
         _fault_from_row,
     )
