@@ -20,7 +20,7 @@ from typing import cast
 from railora import (
     accessibility,
     accessibility_outages,
-    assistance,
+    assistance_reports,
     facilities,
     journeys,
     network,
@@ -227,8 +227,8 @@ def step_free_journey(
 
 
 # The SLA view is the assistance report itself: one computation in
-# assistance.py, so report and SLA figures cannot drift apart.
-assistance_sla = assistance.assistance_report
+# assistance_reports.py, so report and SLA figures cannot drift apart.
+assistance_sla = assistance_reports.assistance_report
 
 
 def _compliance_entry(store: Store, station_code: str, day: date) -> dict[str, object]:

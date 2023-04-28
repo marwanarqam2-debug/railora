@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import assistance, ticket_changes
+from railora import assistance, assistance_reports, ticket_changes
 from railora.errors import RailoraError
 from railora_fixtures import DAY, TicketingTestCase
 
@@ -87,7 +87,7 @@ class AssistanceTests(TicketingTestCase):
         self.assertEqual(alp_list["unconfirmed"], 1)
         crd_list = assistance.station_day_list(self.store, "CRD", DAY)
         self.assertEqual(len(crd_list["alightings"]), 1)  # type: ignore[arg-type]
-        pending = assistance.upcoming_unconfirmed(self.store, on_date=DAY)
+        pending = assistance_reports.upcoming_unconfirmed(self.store, on_date=DAY)
         self.assertEqual(pending["count"], 1)
 
     def test_report_completion_rate(self) -> None:
@@ -100,7 +100,7 @@ class AssistanceTests(TicketingTestCase):
             staff="Sam",
         )
         assistance.transition_booking(self.store, "pat", served.reference, status="completed")
-        summary = assistance.assistance_report(self.store, DAY, DAY)
+        summary = assistance_reports.assistance_report(self.store, DAY, DAY)
         self.assertEqual(summary["completed"], 1)
         self.assertEqual(summary["completion_rate_percent"], 100.0)
         listed = assistance.list_bookings(self.store, status="completed")

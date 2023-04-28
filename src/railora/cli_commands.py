@@ -15,6 +15,7 @@ from collections.abc import Callable
 
 from railora import (
     actors,
+    component_reports,
     components,
     conflict_proposals,
     conflict_resolution,
@@ -268,12 +269,12 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         "component-list": lambda a, s: components.list_components(
             s, unit_code=a.unit, status=a.status, kind=a.kind, on_date=a.on_date
         ),
-        "component-due": lambda a, s: components.components_due(s, a.on_date),
-        "component-report": lambda a, s: components.component_report(s, a.on_date),
-        "component-horizon": lambda a, s: components.expiry_horizon(
+        "component-due": lambda a, s: component_reports.components_due(s, a.on_date),
+        "component-report": lambda a, s: component_reports.component_report(s, a.on_date),
+        "component-horizon": lambda a, s: component_reports.expiry_horizon(
             s, a.on_date, within_days=a.within_days
         ),
-        "component-summary": lambda a, s: components.unit_component_summary(
+        "component-summary": lambda a, s: component_reports.unit_component_summary(
             s, a.unit, on_date=a.on_date
         ),
         "defect-stale": lambda a, s: defects.stale_defects(

@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from typing import Any
 
-from railora import components
+from railora import component_reports, components
 from railora_fixtures import DAY, ServiceTestCase
 
 
@@ -56,7 +56,7 @@ class UnitComponentTests(ServiceTestCase):
             )["health"],
             "overdue",
         )
-        due = components.components_due(self.store, DAY)
+        due = component_reports.components_due(self.store, DAY)
         self.assertEqual(due["overdue"], 1)
         self.assertTrue(due["partial"])
 
@@ -67,7 +67,7 @@ class UnitComponentTests(ServiceTestCase):
             self.store, "pat", component_id, inspected_on=DAY, extend_days=60
         )
         self.assertEqual(inspected["life_days"], 90)
-        horizon = components.expiry_horizon(self.store, DAY, within_days=120)
+        horizon = component_reports.expiry_horizon(self.store, DAY, within_days=120)
         self.assertEqual(horizon["expiring"], 1)
         self.assertEqual(horizon["entries"][0]["expires_on"], "2027-03-20")  # type: ignore[index]
 
@@ -89,11 +89,11 @@ class UnitComponentTests(ServiceTestCase):
     def test_report_groups_by_kind_and_health(self) -> None:
         self.install()
         self.install(serial="BRK-1", life_km=20)
-        report = components.component_report(self.store, DAY)
+        report = component_reports.component_report(self.store, DAY)
         self.assertEqual(report["installed"], 2)
         self.assertEqual(report["overdue"], 1)
         self.assertTrue(report["partial"])
-        summary = components.unit_component_summary(self.store, "DMU1", on_date=DAY)
+        summary = component_reports.unit_component_summary(self.store, "DMU1", on_date=DAY)
         self.assertEqual(summary["installed"], 2)
         self.assertEqual(summary["worst_health"], "overdue")
 

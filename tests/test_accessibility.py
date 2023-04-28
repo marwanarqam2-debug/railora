@@ -13,6 +13,7 @@ from railora import (
     accessibility_outages,
     accessibility_reports,
     assistance,
+    assistance_reports,
     facilities,
     observability,
 )
@@ -212,7 +213,7 @@ class AccessibilityTests(TicketingTestCase):
         self.assertEqual(sla["lead_time_buckets"]["two_to_six_days"], 1)  # type: ignore[index]
         self.assertEqual(sla["compensation_paid_cents"], missed.compensation_cents)
         self.assertEqual(sla["by_station"][0]["station"], "ALP")  # type: ignore[index]
-        report = assistance.assistance_report(self.store, DAY, DAY)
+        report = assistance_reports.assistance_report(self.store, DAY, DAY)
         self.assertEqual(report["completed"], 1)
         self.assertEqual(report["missed"], 1)
 
