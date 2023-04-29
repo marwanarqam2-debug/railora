@@ -6,6 +6,13 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.56.0] - 2023-12-24
+
+Revenue protection and inspections (schema v44): inspection shifts for certified, qualified conductors on a service or at a station/gateline, ticket checks (valid/invalid/no ticket) ending in warning, penalty fare issued atomically through the existing penalty notices, or prosecution, with a 180-day repeat-offender window that excludes appeal-cancelled penalties, warnings refused after two priors and prosecution requiring a prior offence. Validator/gate/handheld fault log with repair lifecycle, repeat-offender and coverage reports (services inspected %, invalid rate, penalty recovery with appeal-cancelled notices excluded from both sides), and a daily board of shifts, checks and ageing open faults. Full inspection CLI, guide and reference.
+
+Module splits at real seams: complaint notes, disruption passenger notices, assistance reporting and component reporting moved to their own modules. Shared record shapes (key/reference getters, nullable filter parameters, ratio percent) replace repeated wrapper bodies across modules.
+
+
 ## [0.55.0] - 2023-12-24
 
 ### Added
