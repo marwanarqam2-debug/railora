@@ -6,6 +6,7 @@ from railora import (
     accessibility,
     accessibility_reports,
     assistance,
+    assistance_reports,
     facilities,
     lease_billing,
     lease_lifecycle,
@@ -164,8 +165,8 @@ STATION_COMMANDS: dict[str, Handler] = {
         assistance.list_bookings(s, service_date=a.date, station=a.station, status=a.status)
     ),
     "assist-day": lambda a, s: assistance.station_day_list(s, a.station, a.date),
-    "assist-report": lambda a, s: assistance.assistance_report(s, a.from_date, a.to_date),
-    "assist-pending": lambda a, s: assistance.upcoming_unconfirmed(
+    "assist-report": lambda a, s: assistance_reports.assistance_report(s, a.from_date, a.to_date),
+    "assist-pending": lambda a, s: assistance_reports.upcoming_unconfirmed(
         s, on_date=a.on_date, within_days=a.within_days
     ),
     "access-profile-set": lambda a, s: accessibility.set_profile(

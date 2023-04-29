@@ -129,10 +129,9 @@ def rate_on(store: Store, role: str, day: date) -> PayRate:
     return _rate_from_row(row)
 
 
-def get_payslip(store: Store, payslip_id: int) -> Payslip:
-    return get_one(
-        store, "SELECT * FROM crew_payslips WHERE id = ?", payslip_id, _payslip_from_row, "payslip"
-    )
+get_payslip = records.key_getter(
+    "SELECT * FROM crew_payslips WHERE id = ?", _payslip_from_row, "payslip"
+)
 
 
 def _minutes_cents(hourly_cents: int, minutes: int) -> int:
@@ -318,7 +317,7 @@ def list_payslips(
     return store.query(
         "SELECT * FROM crew_payslips WHERE (? IS NULL OR crew_code = ?) "
         "AND (? IS NULL OR status = ?) ORDER BY period_start, crew_code",
-        (crew_code, crew_code, wanted, wanted),
+        records.nullable_params(crew_code, wanted),
         _payslip_from_row,
     )
 

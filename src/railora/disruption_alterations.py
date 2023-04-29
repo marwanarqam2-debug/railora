@@ -1,9 +1,9 @@
-"""Service alterations and passenger notices attached to a disruption.
+"""Service alterations attached to a disruption.
 
 Split from :mod:`railora.disruptions` (which owns the declared event
-and its lifecycle) because rewriting dated services and telling
-passengers about it is a different concern from declaring that
-something has gone wrong. Everything here requires a live parent
+and its lifecycle) because rewriting dated services is a different concern from
+declaring that something has gone wrong; telling passengers lives
+in :mod:`railora.disruption_notices`. Everything here requires a live parent
 disruption; applying a cancellation cancels the service itself.
 """
 
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import disruptions, network, records, scheduling, timetable, values
+from railora import network, records, scheduling, timetable, values
 from railora.disruptions import Disruption, get_disruption, service_affected
 from railora.errors import (
     ConflictError,
@@ -21,12 +21,11 @@ from railora.errors import (
     ValidationError,
     require_transition,
 )
-from railora.records import get_one
+from railora.records import reference_getter
 from railora.store import Store, utc_now_iso
 
 ALTERATION_KINDS = ("cancel", "short_turn", "divert", "retime")
 ALTERATION_STATUSES = ("planned", "applied", "withdrawn")
-NOTICE_CHANNELS = ("station", "onboard", "online")
 _ALTERATION_TRANSITIONS: Transitions = {
     "planned": ("applied", "withdrawn"),
     "applied": (),
@@ -50,34 +49,10 @@ class Alteration(records.Record):
     created_by: str
 
 
-@dataclass(frozen=True)
-class Notice(records.Record):
-    id: int
-    reference: str
-    disruption_reference: str
-    channel: str
-    station_code: str | None
-    message: str
-    issued_on: str
-    issued_min: int
-    status: str
-    issued_by: str
-
-    presentation_drop = ("issued_min",)
-
-    def presentation_extra(self) -> dict[str, object]:
-        return {"issued_at": values.format_clock(self.issued_min)}
-
-
 _alteration_from_row = records.row_factory(Alteration)
-_notice_from_row = records.row_factory(Notice)
 _ALTERATION_SELECT = (
     "SELECT a.*, d.reference AS disruption_reference FROM disruption_alterations a "
     "JOIN disruptions d ON d.id = a.disruption_id "
-)
-_NOTICE_SELECT = (
-    "SELECT n.*, d.reference AS disruption_reference FROM disruption_notices n "
-    "JOIN disruptions d ON d.id = n.disruption_id "
 )
 
 
@@ -157,7 +132,7 @@ def _check_retime_possessions(store: Store, service: timetable.Service, delay_mi
                 )
 
 
-def _require_live(parent: Disruption) -> None:
+def require_live_disruption(parent: Disruption) -> None:
     """Refuse new alterations/notices once the event has closed."""
     if not parent.live:
         raise StateError(
@@ -184,7 +159,7 @@ def add_alteration(
     alteration_note = values.require_text(note, field="note", max_length=300) if note else ""
     with store.mutation(actor) as who:
         parent = get_disruption(store, reference)
-        _require_live(parent)
+        require_live_disruption(parent)
         altered_service = timetable.get_service(store, service_code, service_date)
         if altered_service.status != "published":
             raise StateError(
@@ -242,15 +217,9 @@ def add_alteration(
     return get_alteration(store, alteration_reference)
 
 
-def get_alteration(store: Store, reference: str) -> Alteration:
-    wanted_alteration = values.normalise_reference(reference)
-    return get_one(
-        store,
-        _ALTERATION_SELECT + "WHERE a.reference = ?",
-        wanted_alteration,
-        _alteration_from_row,
-        "alteration",
-    )
+get_alteration = reference_getter(
+    _ALTERATION_SELECT + "WHERE a.reference = ?", _alteration_from_row, "alteration"
+)
 
 
 def list_alterations(
@@ -318,88 +287,3 @@ def transition_alteration(
             f"{moving_alteration.kind} {moving_alteration.service_code}",
         )
     return get_alteration(store, reference)
-
-
-def issue_notice(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    *,
-    channel: str,
-    message: str,
-    issued_on: str,
-    issued_min: int,
-    station: str | None = None,
-) -> Notice:
-    """Publish a passenger information notice for a live disruption."""
-    notice_channel = values.require_choice(channel, NOTICE_CHANNELS, field="channel")
-    notice_message = values.require_text(message, field="message", max_length=500)
-    notice_day = values.parse_date(issued_on, field="issued date")
-    notice_clock = values.require_int_range(issued_min, field="issued_min", minimum=0, maximum=1439)
-    if notice_channel == "station" and station is None:
-        raise ValidationError("a station notice needs the station it is shown at")
-    with store.mutation(actor) as who:
-        parent_notice = get_disruption(store, reference)
-        _require_live(parent_notice)
-        if disruptions.moment(notice_day.isoformat(), notice_clock) < disruptions.moment(
-            parent_notice.declared_on, parent_notice.declared_min
-        ):
-            raise ValidationError("a notice cannot predate its disruption")
-        notice_station = network.require_station_code(store, station) if station else None
-        notice_reference = records.new_reference(store, "disruption_notices", "N")
-        store.insert_id(
-            "INSERT INTO disruption_notices(reference, disruption_id, channel, "
-            "station_code, message, issued_on, issued_min, issued_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                notice_reference,
-                parent_notice.id,
-                notice_channel,
-                notice_station,
-                notice_message,
-                notice_day.isoformat(),
-                notice_clock,
-                who,
-                utc_now_iso(),
-            ),
-        )
-        store.audit(who, "disruption.notice", "disruption", parent_notice.reference, notice_channel)
-    return get_notice(store, notice_reference)
-
-
-def get_notice(store: Store, reference: str) -> Notice:
-    wanted_notice = values.normalise_reference(reference)
-    return get_one(
-        store,
-        _NOTICE_SELECT + "WHERE n.reference = ?",
-        wanted_notice,
-        _notice_from_row,
-        "notice",
-    )
-
-
-def list_notices(store: Store, reference: str, *, status: str | None = None) -> list[Notice]:
-    wanted_notice_status = values.choice_or_none(status, ("issued", "withdrawn"), field="status")
-    parent_for_notices = get_disruption(store, reference)
-    return store.query(
-        _NOTICE_SELECT + "WHERE n.disruption_id = ? AND (? IS NULL OR n.status = ?) "
-        "ORDER BY n.issued_on, n.issued_min, n.reference",
-        (parent_for_notices.id, wanted_notice_status, wanted_notice_status),
-        _notice_from_row,
-    )
-
-
-def withdraw_notice(store: Store, actor: str | None, reference: str) -> Notice:
-    with store.mutation(actor) as who:
-        moving_notice = get_notice(store, reference)
-        if moving_notice.status != "issued":
-            raise StateError(
-                f"notice {moving_notice.reference} is already {moving_notice.status}",
-                code="notice_not_issued",
-            )
-        store.execute(
-            "UPDATE disruption_notices SET status = 'withdrawn' WHERE id = ?",
-            (moving_notice.id,),
-        )
-        store.audit(who, "notice.withdrawn", "disruption_notice", moving_notice.reference, "")
-    return get_notice(store, reference)

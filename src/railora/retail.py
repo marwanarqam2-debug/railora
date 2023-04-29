@@ -142,7 +142,7 @@ def list_units(
         "SELECT * FROM retail_units WHERE (? IS NULL OR station_code = ?) "
         "AND (? IS NULL OR status = ?) AND (? IS NULL OR kind = ?) "
         "ORDER BY station_code, code",
-        (station, station, wanted_status, wanted_status, wanted_kind, wanted_kind),
+        records.nullable_params(station, wanted_status, wanted_kind),
         _unit_from_row,
     )
 
@@ -243,16 +243,13 @@ def add_tenant(
     return get_tenant(store, tenant_code)
 
 
-def get_tenant(store: Store, code: str) -> RetailTenant:
-    wanted = values.require_code(code, field="tenant code")
-    return records.get_one(
-        store,
-        "SELECT * FROM retail_tenants WHERE code = ?",
-        wanted,
-        _tenant_from_row,
-        "retail tenant",
-        "retail_tenant_not_found",
-    )
+get_tenant = records.key_getter(
+    "SELECT * FROM retail_tenants WHERE code = ?",
+    _tenant_from_row,
+    "retail tenant",
+    "retail_tenant_not_found",
+    prepare=lambda code: values.require_code(str(code), field="tenant code"),
+)
 
 
 def list_tenants(store: Store, *, status: str | None = None) -> list[RetailTenant]:

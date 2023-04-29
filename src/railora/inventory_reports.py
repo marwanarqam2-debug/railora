@@ -28,7 +28,7 @@ def list_inventory(
         "SELECT service_code, service_date, travel_class FROM seat_inventory "
         "WHERE (? IS NULL OR service_code = ?) AND (? IS NULL OR service_date = ?) "
         "AND (? IS NULL OR status = ?) ORDER BY service_date, service_code, travel_class",
-        (wanted_service, wanted_service, wanted_day, wanted_day, wanted_status, wanted_status),
+        records.nullable_params(wanted_service, wanted_day, wanted_status),
     )
     return [
         inventory.inventory_view(

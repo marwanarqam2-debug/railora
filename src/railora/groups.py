@@ -18,7 +18,6 @@ from dataclasses import dataclass
 
 from railora import records, tickets, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 GROUP_STATUSES = ("enquiry", "confirmed", "paid", "cancelled")
@@ -73,15 +72,9 @@ _GROUP_SELECT = (
 _group_from_row = records.row_factory(GroupBooking)
 
 
-def get_group(store: Store, reference: str) -> GroupBooking:
-    return get_by_reference(
-        store,
-        _GROUP_SELECT + "WHERE g.reference = ?",
-        reference,
-        _group_from_row,
-        "group booking",
-        "group_not_found",
-    )
+get_group = records.reference_getter(
+    _GROUP_SELECT + "WHERE g.reference = ?", _group_from_row, "group booking", "group_not_found"
+)
 
 
 def create_group(
@@ -271,7 +264,7 @@ def list_groups(
     return store.query(
         _GROUP_SELECT
         + "WHERE (? IS NULL OR g.status = ?) AND (? IS NULL OR s.code = ?) ORDER BY g.id",
-        (wanted, wanted, service_code, service_code),
+        records.nullable_params(wanted, service_code),
         _group_from_row,
     )
 

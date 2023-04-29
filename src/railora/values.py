@@ -208,6 +208,11 @@ def code_or_none(value: str | None, *, field: str) -> str | None:
     return require_code(value, field=field) if value else None
 
 
+def ratio_percent(part: int, whole: int) -> float | None:
+    """Part as a one-decimal percent of whole; None when unjudged."""
+    return round(part * 100 / whole, 1) if whole else None
+
+
 def percent_of(cents: int, percent: int) -> int:
     """Return ``percent`` of a cent amount (may exceed 100 for multipliers),
     rounding half up to a whole cent.

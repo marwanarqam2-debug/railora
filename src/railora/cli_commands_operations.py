@@ -12,6 +12,7 @@ import argparse
 
 from railora import (
     compensation,
+    complaint_notes,
     complaint_recovery,
     complaint_reports,
     complaints,
@@ -293,8 +294,8 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             incident_id=a.incident,
             loyalty_member_code=a.member,
         ).to_dict(),
-        "show": lambda a, s: complaints.complaint_detail(s, a.reference),
-        "notes": lambda a, s: dicts(complaints.list_notes(s, a.reference)),
+        "show": lambda a, s: complaint_notes.complaint_detail(s, a.reference),
+        "notes": lambda a, s: dicts(complaint_notes.list_notes(s, a.reference)),
         "list": listed(
             lambda a, s: complaints.list_complaints(
                 s,
@@ -309,7 +310,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             s, a.actor, a.reference, assigned_to=a.assign, on_date=a.on_date, severity=a.severity
         ).to_dict(),
         "investigate": _dated_reference(complaints.investigate_complaint),
-        "note": lambda a, s: complaints.add_note(
+        "note": lambda a, s: complaint_notes.add_note(
             s, a.actor, a.reference, note=a.note, on_date=a.on_date, kind=a.kind
         ).to_dict(),
         "resolve": lambda a, s: complaint_recovery.resolve_complaint(

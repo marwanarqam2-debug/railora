@@ -15,7 +15,6 @@ from dataclasses import dataclass
 
 from railora import network, records, timetable, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
-from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_clock,
@@ -73,8 +72,7 @@ _INCIDENT_SELECT = (
 _from_row = records.row_factory(Incident)
 
 
-def get_incident(store: Store, incident_id: int) -> Incident:
-    return get_one(store, _INCIDENT_SELECT + "WHERE i.id = ?", incident_id, _from_row, "incident")
+get_incident = records.key_getter(_INCIDENT_SELECT + "WHERE i.id = ?", _from_row, "incident")
 
 
 def report_incident(
@@ -179,14 +177,9 @@ def _open_action_count(store: Store, incident_id: int) -> int:
 _action_from_row = records.row_factory(IncidentAction)
 
 
-def get_action(store: Store, action_id: int) -> IncidentAction:
-    return get_one(
-        store,
-        "SELECT * FROM incident_actions WHERE id = ?",
-        action_id,
-        _action_from_row,
-        "incident action",
-    )
+get_action = records.key_getter(
+    "SELECT * FROM incident_actions WHERE id = ?", _action_from_row, "incident action"
+)
 
 
 def add_action(
@@ -351,7 +344,7 @@ def list_incidents(
     return store.query(
         _INCIDENT_SELECT + "WHERE (? IS NULL OR i.status = ?) AND (? IS NULL OR s.code = ?) "
         "ORDER BY i.id DESC",
-        (wanted, wanted, service_code, service_code),
+        records.nullable_params(wanted, service_code),
         _from_row,
     )
 

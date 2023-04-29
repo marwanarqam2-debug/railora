@@ -18,7 +18,6 @@ from datetime import date
 
 from railora import duty_rules, network, records, stock, timetable
 from railora.errors import ConflictError, StateError
-from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import (
     choice_or_none,
@@ -163,14 +162,9 @@ def qualify(store: Store, actor: str | None, code: str, station_code: str) -> Cr
     return get_member(store, code)
 
 
-def get_unavailability(store: Store, unavailability_id: int) -> Unavailability:
-    return get_one(
-        store,
-        _UNAVAILABILITY_SELECT + "WHERE u.id = ?",
-        unavailability_id,
-        _unavailability_from_row,
-        "unavailability",
-    )
+get_unavailability = records.key_getter(
+    _UNAVAILABILITY_SELECT + "WHERE u.id = ?", _unavailability_from_row, "unavailability"
+)
 
 
 def list_unavailability(
@@ -183,7 +177,7 @@ def list_unavailability(
     return store.query(
         _UNAVAILABILITY_SELECT + "WHERE (? IS NULL OR c.code = ?) AND (? IS NULL OR u.status = ?) "
         "ORDER BY u.from_date, c.code, u.id",
-        (code, code, wanted, wanted),
+        records.nullable_params(code, wanted),
         _unavailability_from_row,
     )
 

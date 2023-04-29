@@ -27,7 +27,6 @@ from railora.errors import (
     Transitions,
     require_transition,
 )
-from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 CONSIGNMENT_STATUSES = ("booked", "loaded", "in_transit", "delivered", "cancelled")
@@ -96,14 +95,9 @@ CONSIGNMENT_SELECT = (
 consignment_from_row = records.row_factory(Consignment)
 
 
-def get_consignment(store: Store, reference: str) -> Consignment:
-    return get_by_reference(
-        store,
-        CONSIGNMENT_SELECT + "WHERE c.reference = ?",
-        reference,
-        consignment_from_row,
-        "consignment",
-    )
+get_consignment = records.reference_getter(
+    CONSIGNMENT_SELECT + "WHERE c.reference = ?", consignment_from_row, "consignment"
+)
 
 
 def booked_weight_kg(store: Store, service: timetable.Service) -> int:

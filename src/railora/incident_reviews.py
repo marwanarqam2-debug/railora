@@ -17,7 +17,6 @@ from dataclasses import dataclass
 
 from railora import incidents, records, values
 from railora.errors import ConflictError, StateError
-from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
 ROOT_CAUSE_CATEGORIES = (
@@ -57,14 +56,9 @@ class IncidentReview(records.Record):
 _from_row = records.row_factory(IncidentReview)
 
 
-def get_review(store: Store, review_id: int) -> IncidentReview:
-    return get_one(
-        store,
-        "SELECT * FROM incident_reviews WHERE id = ?",
-        review_id,
-        _from_row,
-        "incident review",
-    )
+get_review = records.key_getter(
+    "SELECT * FROM incident_reviews WHERE id = ?", _from_row, "incident review"
+)
 
 
 def review_for_incident(store: Store, incident_id: int) -> IncidentReview | None:
@@ -209,7 +203,7 @@ def list_reviews(
     return store.query(
         "SELECT * FROM incident_reviews WHERE (? IS NULL OR status = ?) "
         "AND (? IS NULL OR root_cause_category = ?) ORDER BY id",
-        (wanted_status, wanted_status, wanted_category, wanted_category),
+        records.nullable_params(wanted_status, wanted_category),
         _from_row,
     )
 

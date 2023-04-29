@@ -491,3 +491,31 @@ railora --db network.db complaint sla --on 2022-12-24
 railora --db network.db --actor sam complaint escalate --on 2022-12-24
 railora --db network.db complaint report --from 2022-12-24 --to 2022-12-24
 ```
+
+## Revenue protection and inspections
+
+An inspection shift is worked by a conductor whose medical, safety and first-aid certificates are
+current on the shift date and who is qualified at the starting station. A shift is onboard one
+published passenger service or at one station (gateline included), and checks are recorded only
+while it is active. A valid check names the ticket or pass seen, which must cover the journey; an
+invalid or missing ticket ends in a warning, a penalty fare issued through the penalty commands'
+pricing in the same transaction, or a report for prosecution. Escalation follows the record: a
+warning is refused once the passenger has two offences in 180 days, prosecution needs a prior
+offence, and a penalty cancelled on appeal stops counting as an offence, so repeat-offender and
+recovery figures feed back from appeal outcomes. Validator, gate and handheld faults are logged
+against their station, one open fault per device. `inspection report` states services inspected
+and coverage, the invalid rate, penalty recovery, repeat offenders and open faults.
+
+```bash
+railora --db network.db --actor sam crew add INS1 "Ivy Inspector" --role conductor --home ALP
+railora --db network.db --actor sam crew qualify INS1 ALP
+railora --db network.db --actor sam crew qualify INS1 BRK
+railora --db network.db --actor sam crew cert-grant INS1 medical --issued-on 2022-01-01 --valid-days 730 --issuer Clinic
+railora --db network.db --actor sam crew cert-grant INS1 safety --issued-on 2022-01-01 --valid-days 730 --issuer Clinic
+railora --db network.db --actor sam crew cert-grant INS1 first_aid --issued-on 2022-01-01 --valid-days 730 --issuer Clinic
+railora --db network.db --actor sam inspection shift-plan INS1 --start 09:00 --end 09:30 --service IC1 --date 2022-12-24
+railora --db network.db inspection shift-list --on 2022-12-24
+railora --db network.db --actor sam inspection fault-report ALP VAL1 --kind validator --fault "card reader dead" --on 2022-12-24
+railora --db network.db inspection fault-list --status open
+railora --db network.db inspection report --from 2022-12-24 --to 2022-12-24
+```

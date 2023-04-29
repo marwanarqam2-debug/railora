@@ -16,7 +16,6 @@ from datetime import date
 
 from railora import records, tickets, timetable, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 DEFAULT_FEE_CENTS = 300
@@ -204,14 +203,9 @@ def reserve_bike(
     return get_reservation(store, reference)
 
 
-def get_reservation(store: Store, reference: str) -> BikeReservation:
-    return get_by_reference(
-        store,
-        _RESERVATION_SELECT + "WHERE reference = ?",
-        reference,
-        _reservation_from_row,
-        "bicycle reservation",
-    )
+get_reservation = records.reference_getter(
+    _RESERVATION_SELECT + "WHERE reference = ?", _reservation_from_row, "bicycle reservation"
+)
 
 
 def transition_reservation(
@@ -256,7 +250,7 @@ def list_reservations(
         _RESERVATION_SELECT
         + "WHERE (? IS NULL OR service_code = ?) AND (? IS NULL OR service_date = ?) "
         "AND (? IS NULL OR status = ?) ORDER BY service_date, reference",
-        (bike_service, bike_service, bike_day, bike_day, bike_status, bike_status),
+        records.nullable_params(bike_service, bike_day, bike_status),
         _reservation_from_row,
     )
 

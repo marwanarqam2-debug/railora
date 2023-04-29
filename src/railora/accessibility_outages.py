@@ -13,7 +13,6 @@ from dataclasses import dataclass
 
 from railora import accessibility, facilities, records, values
 from railora.errors import ConflictError, StateError
-from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 OUTAGE_CAUSES = ("fault", "planned", "inspection", "power", "vandalism")
@@ -161,14 +160,9 @@ def open_outage(
     return outage_detail(store, reference)
 
 
-def get_outage(store: Store, reference: str) -> AccessibilityOutage:
-    return get_by_reference(
-        store,
-        _OUTAGE_SELECT + "WHERE o.reference = ?",
-        reference,
-        _outage_from_row,
-        "accessibility outage",
-    )
+get_outage = records.reference_getter(
+    _OUTAGE_SELECT + "WHERE o.reference = ?", _outage_from_row, "accessibility outage"
+)
 
 
 def outage_detail(store: Store, reference: str) -> dict[str, object]:

@@ -63,14 +63,12 @@ def add_item(
     return get_item(store, item_code)
 
 
-def get_item(store: Store, code: str) -> CateringItem:
-    return records.get_one(
-        store,
-        _ITEM_SELECT + "WHERE code = ?",
-        values.require_code(code, field="item code"),
-        _item_from_row,
-        "catering item",
-    )
+get_item = records.key_getter(
+    _ITEM_SELECT + "WHERE code = ?",
+    _item_from_row,
+    "catering item",
+    prepare=lambda code: values.require_code(str(code), field="item code"),
+)
 
 
 def set_item_active(store: Store, actor: str | None, code: str, *, active: bool) -> CateringItem:

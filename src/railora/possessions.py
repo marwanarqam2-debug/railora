@@ -17,7 +17,6 @@ from datetime import timedelta
 
 from railora import network, records, safety, scheduling, values
 from railora.errors import ConflictError, Transitions, ValidationError, require_transition
-from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
 POSSESSION_STATUSES = ("proposed", "approved", "active", "completed", "cancelled")
@@ -63,10 +62,7 @@ _POSSESSION_SELECT = (
 _from_row = records.row_factory(Possession)
 
 
-def get_possession(store: Store, possession_id: int) -> Possession:
-    return get_one(
-        store, _POSSESSION_SELECT + "WHERE p.id = ?", possession_id, _from_row, "possession"
-    )
+get_possession = records.key_getter(_POSSESSION_SELECT + "WHERE p.id = ?", _from_row, "possession")
 
 
 def _validated_window(start_min: int, end_min: int) -> tuple[int, int]:
@@ -329,6 +325,6 @@ def list_possessions(
     return store.query(
         _POSSESSION_SELECT + "WHERE (? IS NULL OR p.possession_date = ?) "
         "AND (? IS NULL OR p.status = ?) ORDER BY p.possession_date, p.start_min",
-        (day, day, wanted, wanted),
+        records.nullable_params(day, wanted),
         _from_row,
     )

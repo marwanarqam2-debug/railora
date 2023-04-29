@@ -17,7 +17,6 @@ from typing import ClassVar
 
 from railora import energy, network, records, stock, values
 from railora.errors import ConflictError, StateError
-from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
 METER_KINDS = ("section", "unit")
@@ -108,16 +107,13 @@ def add_meter(
     return get_meter(store, meter_code)
 
 
-def get_meter(store: Store, code: str) -> EnergyMeter:
-    wanted = values.require_code(code, field="meter code")
-    return get_one(
-        store,
-        _METER_SELECT + "WHERE m.code = ?",
-        wanted,
-        _meter_from_row,
-        "meter",
-        "meter_not_found",
-    )
+get_meter = records.key_getter(
+    _METER_SELECT + "WHERE m.code = ?",
+    _meter_from_row,
+    "meter",
+    "meter_not_found",
+    prepare=lambda code: values.require_code(str(code), field="meter code"),
+)
 
 
 def list_meters(store: Store, *, status: str | None = None) -> list[EnergyMeter]:

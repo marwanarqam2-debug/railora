@@ -202,7 +202,7 @@ def list_services(
     service_rows = store.fetchall(
         "SELECT * FROM services WHERE (? IS NULL OR service_date = ?) "
         "AND (? IS NULL OR status = ?) ORDER BY service_date, code",
-        (day, day, wanted_status, wanted_status),
+        records.nullable_params(day, wanted_status),
     )
     return _attach_stops(store, service_rows)
 

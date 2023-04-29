@@ -1,4 +1,4 @@
-"""Commercial command declaration: fares, tickets and passes.
+"""Commercial command declaration: fares, tickets, passes, inspections.
 
 Split from :mod:`railora.cli_parser` at the commercial seam -- the
 groups that sell things -- so each declaration file stays readable
@@ -261,6 +261,63 @@ def add_commercial_commands(commands: SubParsers) -> None:
     pextend.add_argument("--days", type=int, required=True, help="7, 30 or 90")
     preport = pass_cmd.add_parser("report", help="season passes by class over a range")
     range_args(preport)
+
+    insp = group(commands, "inspection", "revenue protection and ticket inspection")
+    plan = insp.add_parser("shift-plan", help="plan an inspection shift")
+    args(plan, "inspector")
+    plan.add_argument("--start", required=True, help="start clock, e.g. 09:00")
+    plan.add_argument("--end", required=True, help="end clock, e.g. 11:00")
+    for flag in ("--service", "--date", "--station", "--kind"):
+        plan.add_argument(flag, default=None)
+    on(plan)
+    note(plan)
+    slist = insp.add_parser("shift-list", help="list inspection shifts")
+    status(slist)
+    for flag in ("--inspector", "--station", "--service"):
+        slist.add_argument(flag, default=None)
+    on(slist)
+    named_leaves(insp, ("shift-show", "shift-start", "shift-complete", "shift-cancel"), "a shift")
+    check = insp.add_parser("check-record", help="record a ticket check on a shift")
+    args(check, "shift")
+    check.add_argument("--passenger", required=True)
+    check.add_argument("--result", required=True, help="valid, invalid or no_ticket")
+    check.add_argument("--outcome", default="none", help="warning, penalty or prosecution")
+    for flag in (
+        "--reason",
+        "--ticket",
+        "--pass",
+        "--station",
+        "--fare",
+        "--origin",
+        "--destination",
+        "--service",
+        "--date",
+        "--detail",
+    ):
+        check.add_argument(flag, default=None, dest="pass_reference" if flag == "--pass" else None)
+    check.add_argument("--class", dest="travel_class", default="standard")
+    clist = insp.add_parser("check-list", help="list ticket checks")
+    for flag in ("--shift", "--passenger", "--result", "--outcome"):
+        clist.add_argument(flag, default=None)
+    named_leaves(insp, ("check-show",), "a check")
+    repeat = insp.add_parser("repeat", help="repeat offenders in a range")
+    range_args(repeat)
+    repeat.add_argument("--min-offences", type=int, default=2)
+    fault = insp.add_parser("fault-report", help="report a validator or gate fault")
+    args(fault, "station", "device")
+    fault.add_argument("--kind", required=True, help="validator, gate or handheld")
+    fault.add_argument("--fault", required=True)
+    on(fault, required=True)
+    fault.add_argument("--shift", default=None)
+    flist = insp.add_parser("fault-list", help="list device faults")
+    status(flist)
+    flist.add_argument("--station", default=None)
+    repair = insp.add_parser("fault-repair", help="mark a device fault repaired")
+    args(repair, "reference")
+    on(repair, required=True)
+    note(repair)
+    range_args(insp.add_parser("report", help="inspection coverage and recovery"))
+    on(insp.add_parser("board", help="one day's inspection shifts and open faults"), required=True)
 
     add_freight_commands(commands)
 

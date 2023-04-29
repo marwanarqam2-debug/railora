@@ -14,7 +14,6 @@ from dataclasses import dataclass
 
 from railora import network, records, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
 TERMINAL_STATUSES = ("active", "closed")
@@ -34,16 +33,13 @@ class FreightTerminal(records.Record):
 _terminal_from_row = records.row_factory(FreightTerminal)
 
 
-def get_terminal(store: Store, code: str) -> FreightTerminal:
-    wanted = values.require_code(code, field="terminal code")
-    return get_one(
-        store,
-        "SELECT * FROM freight_terminals WHERE code = ?",
-        wanted,
-        _terminal_from_row,
-        "freight terminal",
-        "terminal_not_found",
-    )
+get_terminal = records.key_getter(
+    "SELECT * FROM freight_terminals WHERE code = ?",
+    _terminal_from_row,
+    "freight terminal",
+    "terminal_not_found",
+    prepare=lambda code: values.require_code(str(code), field="terminal code"),
+)
 
 
 def active_terminal(store: Store, code: str, role: str) -> FreightTerminal:

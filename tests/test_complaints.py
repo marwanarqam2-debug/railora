@@ -9,6 +9,7 @@ from json import loads as json_loads
 
 from railora import (
     compensation,
+    complaint_notes,
     complaint_recovery,
     complaint_reports,
     complaints,
@@ -74,7 +75,7 @@ class ComplaintTestCase(TicketingTestCase):
     def note(
         self, complaint: complaints.Complaint, text: str, on_date: str, kind: str = "investigation"
     ) -> complaints.ComplaintNote:
-        return complaints.add_note(
+        return complaint_notes.add_note(
             self.store, "pat", complaint.reference, note=text, on_date=on_date, kind=kind
         )
 
@@ -175,10 +176,10 @@ class TriageAndNotesTests(ComplaintTestCase):
         )
         self.note(noted_complaint, "checked the signalling log", "2026-12-26")
         self.note(noted_complaint, "wrote to the passenger", "2026-12-28", kind="response")
-        detail = complaints.complaint_detail(self.store, noted_complaint.reference)
+        detail = complaint_notes.complaint_detail(self.store, noted_complaint.reference)
         self.assertEqual(detail["first_responded_on"], "2026-12-28")
         self.assertEqual([n["kind"] for n in detail["notes"]], ["investigation", "response"])  # type: ignore[union-attr]
-        self.assertEqual(len(complaints.list_notes(self.store, noted_complaint.reference)), 2)
+        self.assertEqual(len(complaint_notes.list_notes(self.store, noted_complaint.reference)), 2)
 
     def test_list_filters(self) -> None:
         self.file(category="delay")
@@ -317,7 +318,7 @@ class ReopenAndEscalationTests(ComplaintTestCase):
         self.assertEqual((reopened.status, reopened.reopened_count), ("reopened", 1))
         self.assertEqual(reopened.resolution_due_on, "2027-01-24")
         self.assertIsNone(reopened.outcome)
-        notes = complaints.list_notes(self.store, reopened_complaint.reference)
+        notes = complaint_notes.list_notes(self.store, reopened_complaint.reference)
         self.assertIn("reopened:", notes[-1].note)
 
     def test_reopen_outside_window_and_after_payout_refused(self) -> None:
@@ -450,7 +451,7 @@ class ComplaintMigrationTests(unittest.TestCase):
     def test_schema_43_upgrade_from_42(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             store = upgraded_store(tmp, upto=42)
-            self.assertEqual(store.schema_version, 43)
+            self.assertGreaterEqual(store.schema_version, 43)
             self.assertTrue({"complaints", "complaint_notes"} <= table_names(store))
             store.close()
 

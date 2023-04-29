@@ -20,7 +20,6 @@ from dataclasses import dataclass
 
 from railora import incidents, records, ticket_changes, tickets
 from railora.errors import ConflictError, StateError, Transitions, require_transition
-from railora.records import get_one
 from railora.store import Store, utc_now_iso
 from railora.values import choice_or_none, format_money, percent_of, require_choice
 
@@ -90,15 +89,9 @@ def _audit_claim(
     )
 
 
-def get_claim(store: Store, claim_id: int) -> CompensationClaim:
-    return get_one(
-        store,
-        _CLAIM_SELECT + "WHERE c.id = ?",
-        claim_id,
-        _from_row,
-        "compensation claim",
-        "claim_not_found",
-    )
+get_claim = records.key_getter(
+    _CLAIM_SELECT + "WHERE c.id = ?", _from_row, "compensation claim", "claim_not_found"
+)
 
 
 def live_claim_count(store: Store, ticket_id: int) -> int:
@@ -195,7 +188,7 @@ def list_claims(
     return store.query(
         _CLAIM_SELECT + "WHERE (? IS NULL OR c.incident_id = ?) "
         "AND (? IS NULL OR c.status = ?) ORDER BY c.id",
-        (incident_id, incident_id, wanted, wanted),
+        records.nullable_params(incident_id, wanted),
         _from_row,
     )
 

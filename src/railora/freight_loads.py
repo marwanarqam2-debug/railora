@@ -17,7 +17,6 @@ from dataclasses import dataclass
 from railora import errors, freight_flows, invoicing, records, values
 from railora.errors import ConflictError, StateError
 from railora.freight_terminals import terminal_corridor
-from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 LOAD_STATUSES = ("open", "sealed", "departed", "cancelled")
@@ -71,15 +70,12 @@ _LOAD_SELECT = (
 )
 
 
-def get_load(store: Store, reference: str) -> FreightLoad:
-    return get_by_reference(
-        store,
-        _LOAD_SELECT + "WHERE l.reference = ? GROUP BY l.id",
-        reference,
-        _load_from_row,
-        "freight load",
-        "load_not_found",
-    )
+get_load = records.reference_getter(
+    _LOAD_SELECT + "WHERE l.reference = ? GROUP BY l.id",
+    _load_from_row,
+    "freight load",
+    "load_not_found",
+)
 
 
 def list_loads(store: Store, *, status: str | None = None) -> list[FreightLoad]:

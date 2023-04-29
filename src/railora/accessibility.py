@@ -27,7 +27,6 @@ from typing import TypeVar
 
 from railora import facilities, network, records, values
 from railora.errors import ConflictError, StateError
-from railora.records import get_by_reference
 from railora.store import Store, utc_now_iso
 
 STEP_FREE_ROUTES = ("full", "partial", "none")
@@ -167,7 +166,7 @@ def list_filtered(
         + " = ?) ORDER BY "
         + order
     )
-    return store.query(sql, (station, station, wanted, wanted), factory)
+    return store.query(sql, records.nullable_params(station, wanted), factory)
 
 
 def profile_for(store: Store, station_code: str) -> AccessibilityProfile | None:
@@ -248,9 +247,11 @@ def record_audit(
     return get_audit(store, reference)
 
 
-def get_audit(store: Store, reference: str) -> AccessibilityAudit:
-    sql = "SELECT * FROM accessibility_audits WHERE reference = ?"
-    return get_by_reference(store, sql, reference, _audit_from_row, "accessibility audit")
+get_audit = records.reference_getter(
+    "SELECT * FROM accessibility_audits WHERE reference = ?",
+    _audit_from_row,
+    "accessibility audit",
+)
 
 
 def list_audits(

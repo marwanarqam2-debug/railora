@@ -107,7 +107,7 @@ def list_leases(
         _LEASE_SELECT
         + "WHERE (? IS NULL OR u.station_code = ?) AND (? IS NULL OR l.tenant_code = ?) "
         "AND (? IS NULL OR l.status = ?) ORDER BY l.starts_on, l.id",
-        (station, station, tenant, tenant, wanted, wanted),
+        records.nullable_params(station, tenant, wanted),
         _lease_from_row,
     )
 
