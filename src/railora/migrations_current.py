@@ -265,4 +265,92 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON validator_faults(station_code, status, reported_on)",
         ),
     ),
+    (
+        45,
+        (
+            # Depot operations: depots at stations with roads/sidings
+            # of stated length, one live stabling allocation per unit
+            # (length capacity enforced in the domain), and shunt
+            # moves between roads worked by a driver and a shunter.
+            # Units gain a length so road capacity is physical, not a
+            # vehicle count; existing units default to 20 m.
+            "ALTER TABLE stock_units ADD COLUMN length_m INTEGER "
+            "NOT NULL DEFAULT 20 CHECK (length_m BETWEEN 5 AND 400)",
+            """
+            CREATE TABLE depots (
+                code TEXT PRIMARY KEY,
+                station_code TEXT NOT NULL REFERENCES stations(code),
+                name TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active'
+                    CHECK (status IN ('active', 'closed')),
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE depot_roads (
+                id INTEGER PRIMARY KEY,
+                depot_code TEXT NOT NULL REFERENCES depots(code),
+                code TEXT NOT NULL,
+                kind TEXT NOT NULL CHECK (kind IN (
+                    'stabling', 'maintenance', 'reception', 'wash', 'fuel')),
+                length_m INTEGER NOT NULL CHECK (length_m BETWEEN 10 AND 5000),
+                electrified INTEGER NOT NULL DEFAULT 0
+                    CHECK (electrified IN (0, 1)),
+                status TEXT NOT NULL DEFAULT 'open'
+                    CHECK (status IN ('open', 'closed')),
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                UNIQUE (depot_code, code)
+            )
+            """,
+            """
+            CREATE TABLE stabling_allocations (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                unit_id INTEGER NOT NULL REFERENCES stock_units(id),
+                road_id INTEGER NOT NULL REFERENCES depot_roads(id),
+                status TEXT NOT NULL DEFAULT 'stabled'
+                    CHECK (status IN ('stabled', 'departed')),
+                starts_on TEXT NOT NULL,
+                starts_min INTEGER NOT NULL CHECK (starts_min BETWEEN 0 AND 1439),
+                planned_out_on TEXT,
+                planned_out_min INTEGER CHECK (planned_out_min BETWEEN 0 AND 1439),
+                departed_on TEXT,
+                departed_min INTEGER CHECK (departed_min BETWEEN 0 AND 1439),
+                arrival_service_id INTEGER REFERENCES services(id),
+                departure_service_id INTEGER REFERENCES services(id),
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                CHECK ((planned_out_on IS NULL) = (planned_out_min IS NULL)),
+                CHECK ((status = 'departed') = (departed_on IS NOT NULL)),
+                CHECK ((departed_on IS NULL) = (departed_min IS NULL))
+            )
+            """,
+            "CREATE UNIQUE INDEX stabling_live_unit_idx "
+            "ON stabling_allocations(unit_id) WHERE status = 'stabled'",
+            """
+            CREATE TABLE shunt_moves (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                depot_code TEXT NOT NULL REFERENCES depots(code),
+                unit_id INTEGER NOT NULL REFERENCES stock_units(id),
+                from_road_id INTEGER NOT NULL REFERENCES depot_roads(id),
+                to_road_id INTEGER NOT NULL REFERENCES depot_roads(id),
+                move_date TEXT NOT NULL,
+                starts_min INTEGER NOT NULL CHECK (starts_min BETWEEN 0 AND 1439),
+                ends_min INTEGER NOT NULL CHECK (ends_min BETWEEN 1 AND 1440),
+                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
+                    'planned', 'authorised', 'completed', 'cancelled')),
+                driver_code TEXT NOT NULL REFERENCES crew_members(code),
+                shunter_code TEXT NOT NULL REFERENCES crew_members(code),
+                reason TEXT NOT NULL DEFAULT '',
+                planned_by TEXT NOT NULL, authorised_by TEXT,
+                completed_by TEXT, created_at TEXT NOT NULL,
+                CHECK (from_road_id <> to_road_id),
+                CHECK (driver_code <> shunter_code),
+                CHECK (ends_min - starts_min BETWEEN 5 AND 240)
+            )
+            """,
+            "CREATE INDEX depot_roads_depot_idx ON depot_roads(depot_code, status)",
+            "CREATE INDEX stabling_road_idx ON stabling_allocations(road_id, status)",
+            "CREATE INDEX shunt_moves_depot_idx ON shunt_moves(depot_code, move_date, status)",
+            "CREATE INDEX shunt_moves_unit_idx ON shunt_moves(unit_id, move_date, status)",
+        ),
+    ),
 )

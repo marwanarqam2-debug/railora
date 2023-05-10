@@ -399,6 +399,8 @@ _REFERENCE_QUERIES = {
     "inspection_shifts": "SELECT id FROM inspection_shifts WHERE reference = ?",
     "ticket_inspections": "SELECT id FROM ticket_inspections WHERE reference = ?",
     "validator_faults": "SELECT id FROM validator_faults WHERE reference = ?",
+    "stabling_allocations": "SELECT id FROM stabling_allocations WHERE reference = ?",
+    "shunt_moves": "SELECT id FROM shunt_moves WHERE reference = ?",
 }
 
 
