@@ -185,6 +185,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             capacity_kg=a.capacity_kg,
             max_speed_kmh=a.max_speed_kmh,
             regenerative=a.regenerative,
+            length_m=a.length_m,
         ).to_dict(),
         "list": lambda a, s: dicts(stock.list_units(s, status=a.status)),
         "status": lambda a, s: stock.set_unit_status(s, a.actor, a.code, a.status).to_dict(),

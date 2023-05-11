@@ -16,10 +16,8 @@ from railora import (
     complaint_recovery,
     complaint_reports,
     complaints,
-    energy,
-    energy_meters,
-    energy_reports,
-    fuel,
+    depot_reports,
+    depots,
     incident_reviews,
     incidents,
     possession_costs,
@@ -28,7 +26,10 @@ from railora import (
     safety,
     safety_actions,
     safety_assessments,
+    shunt_moves,
+    stabling,
 )
+from railora.cli_commands_energy import ENERGY_COMMANDS
 from railora.cli_handlers import Handler, dicts, listed, parse_weekdays, transitions
 from railora.values import parse_clock, parse_milli, parse_money_cents
 
@@ -60,6 +61,21 @@ def _dated_reference(fn: object) -> Handler:
 
 def _possession_transition(target: str) -> Handler:
     return lambda a, s: possessions.transition_possession(s, a.actor, a.id, target).to_dict()
+
+
+def _planned_out(args: argparse.Namespace) -> dict[str, object]:
+    return {
+        "planned_out_on": args.planned_out_on,
+        "planned_out_min": (
+            parse_clock(args.planned_out_at, field="planned-out-at")
+            if args.planned_out_at
+            else None
+        ),
+    }
+
+
+def _shunt_transition(target: str) -> Handler:
+    return lambda a, s: shunt_moves.transition_move(s, a.actor, a.reference, target).to_dict()
 
 
 OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
@@ -332,81 +348,105 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
         "sla": lambda a, s: complaint_recovery.sla_board(s, on_date=a.on_date),
         "report": lambda a, s: complaint_reports.complaints_report(s, a.from_date, a.to_date),
     },
-    "energy": {
-        "rate-list": listed(lambda _a, s: energy.list_rates(s)),
-        "rate-set": lambda a, s: energy.set_rate(
-            s,
-            a.actor,
-            a.kind,
-            expected_milli_per_km=_milli(a, "expected_per_km", "expected-per-km"),
-            price_cents_per_unit=int(a.price_cents),
-            carbon_grams_per_unit=int(a.carbon_grams),
+    "energy": ENERGY_COMMANDS,
+    "depot": {
+        "add": lambda a, s: depots.add_depot(
+            s, a.actor, a.code, station_code=a.station, name=a.name
         ).to_dict(),
-        "meter-add": lambda a, s: energy_meters.add_meter(
+        "list": listed(lambda a, s: depots.list_depots(s, status=a.status, station_code=a.station)),
+        "show": lambda a, s: {
+            **depots.get_depot(s, a.code).to_dict(),
+            "roads": dicts(depots.list_roads(s, a.code)),
+        },
+        "close": lambda a, s: depots.close_depot(s, a.actor, a.code).to_dict(),
+        "road-add": lambda a, s: depots.add_road(
             s,
             a.actor,
+            a.depot,
             a.code,
             kind=a.kind,
-            installed_on=a.installed,
-            section_from=a.section_from,
-            section_to=a.section_to,
-            unit_code=a.unit,
+            length_m=a.length_m,
+            electrified=a.electrified,
         ).to_dict(),
-        "meter-list": listed(lambda a, s: energy_meters.list_meters(s, status=a.status)),
-        "meter-retire": lambda a, s: energy_meters.retire_meter(s, a.actor, a.code).to_dict(),
-        "reading-add": lambda a, s: energy_meters.record_reading(
+        "road-list": listed(lambda a, s: depots.list_roads(s, a.depot, status=a.status)),
+        "road-close": lambda a, s: depots.set_road_status(
+            s, a.actor, a.depot, a.code, "closed"
+        ).to_dict(),
+        "road-open": lambda a, s: depots.set_road_status(
+            s, a.actor, a.depot, a.code, "open"
+        ).to_dict(),
+        "stable": lambda a, s: stabling.stable_unit(
             s,
             a.actor,
-            a.code,
-            read_on=a.on_date,
-            cumulative_milli_kwh=_milli(a, "kwh", "kwh"),
-            regenerated_milli_kwh=_milli(a, "regenerated_kwh", "regenerated-kwh"),
-        ),
-        "reading-list": lambda a, s: energy_meters.list_readings(s, a.code),
-        "meter-usage": lambda a, s: energy_meters.meter_usage(s, a.code, a.from_date, a.to_date),
-        "consumption-record": lambda a, s: energy.record_consumption(
-            s,
-            a.actor,
-            a.service,
-            a.date,
+            a.depot,
+            a.road,
             a.unit,
-            quantity_milli=_milli(a, "quantity", "quantity"),
-            regenerated_milli=_milli(a, "regenerated", "regenerated"),
+            starts_on=a.on_date,
+            starts_min=parse_clock(a.at, field="at"),
+            service_code=a.service,
+            service_date=a.date,
+            **_planned_out(a),  # type: ignore[arg-type]
         ).to_dict(),
-        "consumption-list": listed(
-            lambda a, s: energy.list_consumption(s, service_code=a.service, unit_code=a.unit)
+        "stable-formation": listed(
+            lambda a, s: stabling.stable_formation(
+                s,
+                a.actor,
+                a.depot,
+                a.road,
+                a.service,
+                a.date,
+                starts_min=parse_clock(a.at, field="at"),
+                **_planned_out(a),  # type: ignore[arg-type]
+            )
         ),
-        "report": lambda a, s: energy_reports.energy_report(s, a.from_date, a.to_date),
-        "depot-add": lambda a, s: fuel.add_depot(
+        "depart": lambda a, s: stabling.depart_unit(
             s,
             a.actor,
-            a.code,
-            station_code=a.station,
-            name=a.name,
-            capacity_milli_litres=_milli(a, "capacity_litres", "capacity-litres"),
-            reorder_milli_litres=_milli(a, "reorder_litres", "reorder-litres"),
+            a.reference,
+            departed_on=a.on_date,
+            departed_min=parse_clock(a.at, field="at"),
+            service_code=a.service,
+            service_date=a.date,
         ).to_dict(),
-        "depot-list": listed(lambda a, s: fuel.list_depots(s, status=a.status)),
-        "depot-close": lambda a, s: fuel.close_depot(s, a.actor, a.code).to_dict(),
-        "fuel-deliver": lambda a, s: fuel.deliver_fuel(
+        "depart-formation": listed(
+            lambda a, s: stabling.depart_formation(
+                s,
+                a.actor,
+                a.depot,
+                a.service,
+                a.date,
+                departed_min=parse_clock(a.at, field="at"),
+            )
+        ),
+        "stabling-list": listed(
+            lambda a, s: stabling.list_stabling(
+                s, depot_code=a.depot, road_code=a.road, unit_code=a.unit, status=a.status
+            )
+        ),
+        "shunt-plan": lambda a, s: shunt_moves.plan_move(
             s,
             a.actor,
-            a.code,
-            quantity_milli_litres=_milli(a, "litres", "litres"),
-            unit_price_cents_per_litre=int(a.price_cents),
-            moved_on=a.on_date,
-        ).to_dict(),
-        "fuel-issue": lambda a, s: fuel.issue_fuel(
-            s,
-            a.actor,
-            a.code,
+            a.depot,
             a.unit,
-            quantity_milli_litres=_milli(a, "litres", "litres"),
-            moved_on=a.on_date,
+            from_road=a.from_road,
+            to_road=a.to_road,
+            move_date=a.on_date,
+            starts_min=parse_clock(a.start, field="start"),
+            ends_min=parse_clock(a.end, field="end"),
+            driver_code=a.driver,
+            shunter_code=a.shunter,
+            reason=a.reason or "",
         ).to_dict(),
-        "fuel-stock": lambda _a, s: fuel.stock_report(s),
-        "fuel-movements": listed(
-            lambda a, s: fuel.list_movements(s, depot_code=a.depot, kind=a.kind)
+        "shunt-list": listed(
+            lambda a, s: shunt_moves.list_moves(
+                s, depot_code=a.depot, status=a.status, on_date=a.on_date, unit_code=a.unit
+            )
+        ),
+        "shunt-authorise": _shunt_transition("authorised"),
+        "shunt-complete": _shunt_transition("completed"),
+        "shunt-cancel": _shunt_transition("cancelled"),
+        "report": lambda a, s: depot_reports.stabling_report(
+            s, depot_code=a.depot, on_date=a.on_date
         ),
     },
 }
