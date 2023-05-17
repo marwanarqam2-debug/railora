@@ -19,7 +19,13 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from railora import network, records, ticket_changes, tickets, values
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.errors import (
+    ConflictError,
+    StateError,
+    Transitions,
+    require_second_person,
+    require_transition,
+)
 from railora.store import Store, utc_now_iso
 
 # reason -> (floor cents, multiple of the leg fare), the greater applies.
@@ -244,11 +250,11 @@ def decide_appeal(
         require_transition(
             f"penalty notice {notice.reference}", notice.status, wanted, _PENALTY_TRANSITIONS
         )
-        if who == notice.issued_by:
-            raise ConflictError(
-                "a penalty appeal must be decided by someone other than its issuer",
-                code="segregation_of_duties",
-            )
+        require_second_person(
+            who,
+            notice.issued_by,
+            "a penalty appeal must be decided by someone other than its issuer",
+        )
         due = notice.due_on
         if wanted == "upheld":
             extended = (day + timedelta(days=UPHELD_EXTENSION_DAYS)).isoformat()

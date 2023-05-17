@@ -16,7 +16,13 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from railora import network, records, safety, scheduling, values
-from railora.errors import ConflictError, Transitions, ValidationError, require_transition
+from railora.errors import (
+    ConflictError,
+    Transitions,
+    ValidationError,
+    require_second_person,
+    require_transition,
+)
 from railora.store import Store, utc_now_iso
 
 POSSESSION_STATUSES = ("proposed", "approved", "active", "completed", "cancelled")
@@ -202,11 +208,11 @@ def transition_possession(
             f"possession {possession.id}", possession.status, wanted, _POSSESSION_TRANSITIONS
         )
         if wanted == "approved":
-            if who == possession.created_by:
-                raise ConflictError(
-                    "a possession must be approved by someone other than its creator",
-                    code="segregation_of_duties",
-                )
+            require_second_person(
+                who,
+                possession.created_by,
+                "a possession must be approved by someone other than its creator",
+            )
             _require_no_conflicts(store, possession, "approving")
             _require_safety_clearance(store, possession)
             store.execute(

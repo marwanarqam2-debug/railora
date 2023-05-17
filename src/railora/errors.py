@@ -95,3 +95,15 @@ def require_transition(label: str, current: str, target: str, transitions: Trans
             f"{label} cannot go from {current} to {target}",
             code="illegal_transition",
         )
+
+
+def require_second_person(who: str, other: str, message: str) -> None:
+    """Refuse self-approval: the actor must differ from the originator.
+
+    Segregation of duties recurs across approvals -- possessions,
+    estimates, appeals, payslips, shunt authorisation -- with one
+    error code, so the guard lives here rather than as a copied
+    comparison and raise in every domain module.
+    """
+    if who == other:
+        raise ConflictError(message, code="segregation_of_duties")

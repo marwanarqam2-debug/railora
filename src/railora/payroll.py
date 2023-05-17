@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import crew, records, values
-from railora.errors import ConflictError, StateError
+from railora.errors import ConflictError, StateError, require_second_person
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
@@ -265,10 +265,9 @@ def _transition_payslip(store: Store, actor: str | None, payslip_id: int, target
             raise StateError(
                 f"a {slip.status} payslip cannot become {target}", code="payslip_bad_transition"
             )
-        if target == "approved" and who == slip.generated_by:
-            raise ConflictError(
-                "the generator cannot approve their own payslip",
-                code="segregation_of_duties",
+        if target == "approved":
+            require_second_person(
+                who, slip.generated_by, "the generator cannot approve their own payslip"
             )
         updates = {
             "approved": "UPDATE crew_payslips SET status = 'approved', approved_by = ? "
