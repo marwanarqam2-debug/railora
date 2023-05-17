@@ -22,36 +22,36 @@ FORECAST_DAYS = 7
 
 def _due_maintenance(store: Store, depot_code: str, day: date) -> list[dict[str, object]]:
     horizon = (day + timedelta(days=FORECAST_DAYS)).isoformat()
-    rows = records.dict_rows(
+    due_rows = records.dict_rows(
         store,
-        "SELECT u.code AS unit, r.code AS road, m.kind AS kind, "
+        "SELECT unit.code AS unit, r.code AS road, m.kind AS kind, "
         "m.description AS description, m.due_date AS due_date, m.status AS status "
         "FROM stabling_allocations a JOIN depot_roads r ON r.id = a.road_id "
-        "JOIN stock_units u ON u.id = a.unit_id "
-        "JOIN maintenance_records m ON m.unit_id = u.id "
+        "JOIN stock_units unit ON unit.id = a.unit_id "
+        "JOIN maintenance_records m ON m.unit_id = unit.id "
         "WHERE r.depot_code = ? AND a.status = 'stabled' "
         "AND m.status IN ('scheduled', 'in_progress') AND m.due_date <= ? "
-        "ORDER BY m.due_date, u.code",
+        "ORDER BY m.due_date, unit.code",
         (depot_code, horizon),
     )
-    for row in rows:
+    for row in due_rows:
         row["overdue"] = str(row["due_date"]) < day.isoformat()
-    return rows
+    return due_rows
 
 
 def _forecast(
     store: Store, depot_code: str, day: date, used_m: int, capacity_m: int
 ) -> list[dict[str, object]]:
-    leaving = records.dict_rows(
+    leaving_rows = records.dict_rows(
         store,
-        "SELECT a.planned_out_on AS planned_out_on, SUM(u.length_m) AS metres "
+        "SELECT a.planned_out_on AS planned_out_on, SUM(unit.length_m) AS metres "
         "FROM stabling_allocations a JOIN depot_roads r ON r.id = a.road_id "
-        "JOIN stock_units u ON u.id = a.unit_id "
+        "JOIN stock_units unit ON unit.id = a.unit_id "
         "WHERE r.depot_code = ? AND a.status = 'stabled' "
         "AND a.planned_out_on IS NOT NULL GROUP BY a.planned_out_on",
         (depot_code,),
     )
-    by_day = {str(row["planned_out_on"]): records.as_int(row["metres"]) for row in leaving}
+    by_day = {str(row["planned_out_on"]): records.as_int(row["metres"]) for row in leaving_rows}
     forecast: list[dict[str, object]] = []
     departed_m = 0
     for offset in range(FORECAST_DAYS):
@@ -76,17 +76,17 @@ def _forecast(
 
 
 def stabling_report(
-    store: Store, *, depot_code: str | None = None, on_date: str | None = None
+    store: Store, *, depot: str | None = None, on: str | None = None
 ) -> dict[str, object]:
     """Occupancy per road/depot, due maintenance and a 7-day forecast."""
-    day = values.date_or_today(on_date, field="date")
-    wanted = [depots.get_depot(store, depot_code)] if depot_code else depots.list_depots(store)
+    report_day = values.date_or_today(on, field="date")
+    wanted = [depots.get_depot(store, depot)] if depot else depots.list_depots(store)
     depot_rows: list[dict[str, object]] = []
     partial = False
-    for depot in wanted:
+    for report_depot in wanted:
         live = [
             row
-            for row in stabling.list_stabling(store, depot_code=depot.code)
+            for row in stabling.list_stabling(store, depot=report_depot.code)
             if row.status == "stabled"
         ]
         units_by_road: dict[str, list[str]] = {}
@@ -94,7 +94,7 @@ def stabling_report(
             units_by_road.setdefault(row.road_code, []).append(row.unit_code)
         road_rows: list[dict[str, object]] = []
         capacity_m = used_m = 0
-        for road in depots.list_roads(store, depot.code):
+        for road in depots.list_roads(store, report_depot.code):
             used = depots.road_used_m(store, road.id)
             capacity_m += road.length_m
             used_m += used
@@ -111,13 +111,13 @@ def stabling_report(
                     "units": units_by_road.get(road.code, []),
                 }
             )
-        due = _due_maintenance(store, depot.code, day)
+        due = _due_maintenance(store, report_depot.code, report_day)
         partial = partial or any(bool(row["overdue"]) for row in due) or used_m >= capacity_m > 0
         depot_rows.append(
             {
-                "depot": depot.code,
-                "station": depot.station_code,
-                "status": depot.status,
+                "depot": report_depot.code,
+                "station": report_depot.station_code,
+                "status": report_depot.status,
                 "roads": road_rows,
                 "stabled_units": len(live),
                 "capacity_m": capacity_m,
@@ -125,11 +125,11 @@ def stabling_report(
                 "free_m": capacity_m - used_m,
                 "occupancy_percent": values.ratio_percent(used_m, capacity_m),
                 "maintenance_due": due,
-                "forecast": _forecast(store, depot.code, day, used_m, capacity_m),
+                "forecast": _forecast(store, report_depot.code, report_day, used_m, capacity_m),
             }
         )
     return {
-        "date": day.isoformat(),
+        "date": report_day.isoformat(),
         "depots": depot_rows,
         "stabled_units": sum(records.as_int(row["stabled_units"]) for row in depot_rows),
         "partial": partial,

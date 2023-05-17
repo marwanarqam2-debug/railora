@@ -79,22 +79,18 @@ def _absolute(day: date, minute: int) -> int:
 
 
 def _check_not_in_service(
-    store: Store,
-    unit: stock.StockUnit,
-    start: int,
-    end: int | None,
-    arrival_service_id: int | None,
+    store: Store, unit: stock.StockUnit, start: int, end: int | None, arrival_service_id: int | None
 ) -> None:
-    rows = store.fetchall(
+    booked_rows = store.fetchall(
         "SELECT s.id AS id FROM formations f JOIN services s ON s.id = f.service_id "
         "WHERE f.unit_id = ? AND s.status <> 'cancelled'",
         (unit.id,),
     )
-    for service in timetable.services_by_ids(store, [row["id"] for row in rows]):
+    for service in timetable.services_by_ids(store, [row["id"] for row in booked_rows]):
         if service.id == arrival_service_id:
             continue
-        window = stock.service_window(service)
-        if window and window[1] > start and (end is None or window[0] < end):
+        booked_window = stock.service_window(service)
+        if booked_window and booked_window[1] > start and (end is None or booked_window[0] < end):
             raise ConflictError(
                 f"unit {unit.code} works {service.code} on {service.service_date}; "
                 "it cannot be stabled over that service",
@@ -104,30 +100,56 @@ def _check_not_in_service(
 
 def _arrival_service(
     store: Store,
-    depot: depots.Depot,
-    service_code: str | None,
-    service_date: str | None,
+    arrival_depot: depots.Depot,
+    arrival_code: str | None,
+    arrival_date: str | None,
     start: int,
 ) -> timetable.Service | None:
-    if bool(service_code) != bool(service_date):
+    if bool(arrival_code) != bool(arrival_date):
         raise ConflictError(
             "an arrival service needs both its code and date", code="depot_service_pair"
         )
-    if not service_code or not service_date:
+    if not arrival_code or not arrival_date:
         return None
-    service = timetable.get_service(store, service_code, service_date)
-    if service.status == "cancelled" or service.destination != depot.station_code:
+    arriving_service = timetable.get_service(store, arrival_code, arrival_date)
+    if (
+        arriving_service.status == "cancelled"
+        or arriving_service.destination != arrival_depot.station_code
+    ):
         raise ConflictError(
-            f"{service.code} on {service.service_date} does not arrive at "
-            f"{depot.station_code}, the station of depot {depot.code}",
+            f"{arriving_service.code} on {arriving_service.service_date} does not arrive at "
+            f"{arrival_depot.station_code}, the station of depot {arrival_depot.code}",
             code="depot_arrival_station",
         )
-    window = stock.service_window(service)
-    if window and start < window[1]:
+    arrival_window = stock.service_window(arriving_service)
+    if arrival_window and start < arrival_window[1]:
         raise ConflictError(
-            f"stabling starts before {service.code} arrives", code="depot_arrival_early"
+            f"stabling starts before {arriving_service.code} arrives", code="depot_arrival_early"
         )
-    return service
+    return arriving_service
+
+
+def _check_not_stabled(store: Store, unit: stock.StockUnit) -> None:
+    if store.fetchone(
+        "SELECT id FROM stabling_allocations WHERE unit_id = ? AND status = 'stabled'", (unit.id,)
+    ):
+        raise ConflictError(f"unit {unit.code} is already stabled", code="unit_already_stabled")
+
+
+def _formation_units(store: Store, service: timetable.Service, verb: str) -> list[stock.StockUnit]:
+    units = stock.formation(store, service)
+    if not units:
+        raise ConflictError(
+            f"{service.code} on {service.service_date} has no formation to {verb}",
+            code="formation_empty",
+        )
+    return units
+
+
+def _require_in_formation(
+    store: Store, formed_unit: stock.StockUnit, service: timetable.Service
+) -> None:
+    _require_in_formation(store, formed_unit, service)
 
 
 def _stable_one(
@@ -135,28 +157,15 @@ def _stable_one(
     who: str,
     road: depots.DepotRoad,
     unit: stock.StockUnit,
-    *,
-    starts_on: date,
-    starts_min: int,
-    planned_out: int | None,
-    planned_out_on: date | None,
-    planned_out_min: int | None,
+    window: tuple[date, int, date | None, int | None, int | None],
     arrival: timetable.Service | None,
 ) -> str:
+    starts_on, starts_min, planned_out_on, planned_out_min, planned_out = window
     if unit.status == "withdrawn":
         raise StateError(f"unit {unit.code} is withdrawn", code="unit_withdrawn")
-    if store.fetchone(
-        "SELECT id FROM stabling_allocations WHERE unit_id = ? AND status = 'stabled'",
-        (unit.id,),
-    ):
-        raise ConflictError(f"unit {unit.code} is already stabled", code="unit_already_stabled")
-    if arrival is not None and unit.id not in {
-        formed.id for formed in stock.formation(store, arrival)
-    }:
-        raise ConflictError(
-            f"unit {unit.code} is not in the formation of {arrival.code}",
-            code="unit_not_in_formation",
-        )
+    _check_not_stabled(store, unit)
+    if arrival is not None:
+        _require_in_formation(store, unit, arrival)
     _check_not_in_service(
         store, unit, _absolute(starts_on, starts_min), planned_out, arrival.id if arrival else None
     )
@@ -216,32 +225,21 @@ def stable_unit(
     starts_min: int,
     planned_out_on: str | None = None,
     planned_out_min: int | None = None,
-    service_code: str | None = None,
-    service_date: str | None = None,
+    arrival_code: str | None = None,
+    arrival_date: str | None = None,
 ) -> Stabling:
-    start_day, start_min, out_day, out_min, planned_out = _window(
-        starts_on, starts_min, planned_out_on, planned_out_min
-    )
+    window = _window(starts_on, starts_min, planned_out_on, planned_out_min)
+    start_day, start_min = window[0], window[1]
     with store.mutation(actor) as who:
-        depot = depots.active_depot(store, depot_code)
-        road = depots.open_road(store, depot.code, road_code)
-        unit = stock.get_unit(store, unit_code)
+        home_depot = depots.active_depot(store, depot_code)
+        road = depots.open_road(store, home_depot.code, road_code)
+        arriving_unit = stock.get_unit(store, unit_code)
         arrival = _arrival_service(
-            store, depot, service_code, service_date, _absolute(start_day, start_min)
+            store, home_depot, arrival_code, arrival_date, _absolute(start_day, start_min)
         )
-        depots.check_road_fits(store, road, [unit])
-        reference = _stable_one(
-            store,
-            who,
-            road,
-            unit,
-            starts_on=start_day,
-            starts_min=start_min,
-            planned_out=planned_out,
-            planned_out_on=out_day,
-            planned_out_min=out_min,
-            arrival=arrival,
-        )
+        _check_not_stabled(store, arriving_unit)
+        depots.check_road_fits(store, road, [arriving_unit])
+        reference = _stable_one(store, who, road, arriving_unit, window, arrival)
     return get_allocation(store, reference)
 
 
@@ -254,41 +252,30 @@ def stable_formation(
     service_date: str,
     *,
     starts_min: int,
-    planned_out_on: str | None = None,
-    planned_out_min: int | None = None,
+    formation_out_on: str | None = None,
+    formation_out_min: int | None = None,
 ) -> list[Stabling]:
     """Stable every unit of one arriving service together on one road."""
-    start_day, start_min, out_day, out_min, planned_out = _window(
-        service_date, starts_min, planned_out_on, planned_out_min
-    )
+    window = _window(service_date, starts_min, formation_out_on, formation_out_min)
+    formation_day, formation_min = window[0], window[1]
     with store.mutation(actor) as who:
-        depot = depots.active_depot(store, depot_code)
-        road = depots.open_road(store, depot.code, road_code)
-        arrival = _arrival_service(
-            store, depot, service_code, service_date, _absolute(start_day, start_min)
+        formation_depot = depots.active_depot(store, depot_code)
+        formation_road = depots.open_road(store, formation_depot.code, road_code)
+        arriving_formation = _arrival_service(
+            store,
+            formation_depot,
+            service_code,
+            service_date,
+            _absolute(formation_day, formation_min),
         )
-        if arrival is None:  # service pair validated above
+        if arriving_formation is None:  # service pair validated above
             raise ConflictError("an arrival service is required", code="depot_service_pair")
-        units = stock.formation(store, arrival)
-        if not units:
-            raise ConflictError(
-                f"{arrival.code} on {arrival.service_date} has no formation to stable",
-                code="formation_empty",
-            )
-        depots.check_road_fits(store, road, units)
+        units = _formation_units(store, arriving_formation, "stable")
+        for unit in units:
+            _check_not_stabled(store, unit)
+        depots.check_road_fits(store, formation_road, units)
         references = [
-            _stable_one(
-                store,
-                who,
-                road,
-                unit,
-                starts_on=start_day,
-                starts_min=start_min,
-                planned_out=planned_out,
-                planned_out_on=out_day,
-                planned_out_min=out_min,
-                arrival=arrival,
-            )
+            _stable_one(store, who, formation_road, unit, window, arriving_formation)
             for unit in units
         ]
     return [get_allocation(store, reference) for reference in references]
@@ -296,36 +283,35 @@ def stable_formation(
 
 def _departure_service(
     store: Store,
-    depot: depots.Depot,
-    unit: stock.StockUnit,
-    service_code: str | None,
-    service_date: str | None,
+    departure_depot: depots.Depot,
+    departing_unit: stock.StockUnit,
+    departure_code: str | None,
+    departure_date: str | None,
     departed: int,
 ) -> timetable.Service | None:
-    if bool(service_code) != bool(service_date):
+    if bool(departure_code) != bool(departure_date):
         raise ConflictError(
             "a departure service needs both its code and date", code="depot_service_pair"
         )
-    if not service_code or not service_date:
+    if not departure_code or not departure_date:
         return None
-    service = timetable.get_service(store, service_code, service_date)
-    if service.status == "cancelled" or service.origin != depot.station_code:
+    departing_service = timetable.get_service(store, departure_code, departure_date)
+    if (
+        departing_service.status == "cancelled"
+        or departing_service.origin != departure_depot.station_code
+    ):
         raise ConflictError(
-            f"{service.code} on {service.service_date} does not depart from "
-            f"{depot.station_code}, the station of depot {depot.code}",
+            f"{departing_service.code} on {departing_service.service_date} does not depart from "
+            f"{departure_depot.station_code}, the station of depot {departure_depot.code}",
             code="depot_departure_station",
         )
-    if unit.id not in {formed.id for formed in stock.formation(store, service)}:
+    _require_in_formation(store, departing_unit, departing_service)
+    departure_window = stock.service_window(departing_service)
+    if departure_window and departed > departure_window[0]:
         raise ConflictError(
-            f"unit {unit.code} is not in the formation of {service.code}",
-            code="unit_not_in_formation",
+            f"departure is after {departing_service.code} leaves", code="depot_departure_late"
         )
-    window = stock.service_window(service)
-    if window and departed > window[0]:
-        raise ConflictError(
-            f"departure is after {service.code} leaves", code="depot_departure_late"
-        )
-    return service
+    return departing_service
 
 
 def _depart_one(
@@ -340,14 +326,13 @@ def _depart_one(
     store.execute(
         "UPDATE stabling_allocations SET status = 'departed', departed_on = ?, "
         "departed_min = ?, departure_service_id = ? WHERE id = ?",
-        (
-            departed_on.isoformat(),
-            departed_min,
-            service.id if service else None,
-            allocation.id,
-        ),
+        (departed_on.isoformat(), departed_min, service.id if service else None, allocation.id),
     )
     depots.audit_depot(store, who, "depart", "stabling", allocation.reference, allocation.unit_code)
+
+
+def _departed_minute(departed_min: int) -> int:
+    return values.require_int_range(departed_min, field="departed_min", minimum=0, maximum=1439)
 
 
 def depart_unit(
@@ -357,25 +342,29 @@ def depart_unit(
     *,
     departed_on: str,
     departed_min: int,
-    service_code: str | None = None,
-    service_date: str | None = None,
+    departure_code: str | None = None,
+    departure_date: str | None = None,
 ) -> Stabling:
     day = values.parse_date(departed_on, field="departed_on")
-    minute = values.require_int_range(departed_min, field="departed_min", minimum=0, maximum=1439)
+    minute = _departed_minute(departed_min)
     with store.mutation(actor) as who:
         allocation = get_allocation(store, reference)
         if allocation.status != "stabled":
             raise StateError(
-                f"allocation {allocation.reference} has already departed",
-                code="stabling_departed",
+                f"allocation {allocation.reference} has already departed", code="stabling_departed"
             )
         started = _absolute(date.fromisoformat(allocation.starts_on), allocation.starts_min)
         if _absolute(day, minute) < started:
             raise ConflictError("departure is before stabling starts", code="depot_window")
-        depot = depots.get_depot(store, allocation.depot_code)
-        unit = stock.get_unit(store, allocation.unit_code)
+        departure_depot = depots.get_depot(store, allocation.depot_code)
+        departing_unit = stock.get_unit(store, allocation.unit_code)
         service = _departure_service(
-            store, depot, unit, service_code, service_date, _absolute(day, minute)
+            store,
+            departure_depot,
+            departing_unit,
+            departure_code,
+            departure_date,
+            _absolute(day, minute),
         )
         _depart_one(store, who, allocation, departed_on=day, departed_min=minute, service=service)
     return get_allocation(store, reference)
@@ -391,28 +380,22 @@ def depart_formation(
     departed_min: int,
 ) -> list[Stabling]:
     """Depart every unit of one service together from its road."""
-    minute = values.require_int_range(departed_min, field="departed_min", minimum=0, maximum=1439)
+    formation_minute = _departed_minute(departed_min)
     with store.mutation(actor) as who:
         depot = depots.active_depot(store, depot_code)
-        service = timetable.get_service(store, service_code, service_date)
-        units = stock.formation(store, service)
-        if not units:
-            raise ConflictError(
-                f"{service.code} on {service.service_date} has no formation to depart",
-                code="formation_empty",
-            )
-        day = date.fromisoformat(service.service_date)
+        formed_service = timetable.get_service(store, service_code, service_date)
+        units = _formation_units(store, formed_service, "depart")
+        departure_day = date.fromisoformat(formed_service.service_date)
         allocations = []
         for unit in units:
             live = [
                 row
-                for row in list_stabling(store, depot_code=depot.code, unit_code=unit.code)
+                for row in list_stabling(store, depot=depot.code, unit=unit.code)
                 if row.status == "stabled"
             ]
             if not live:
                 raise ConflictError(
-                    f"unit {unit.code} is not stabled at {depot.code}",
-                    code="unit_not_stabled",
+                    f"unit {unit.code} is not stabled at {depot.code}", code="unit_not_stabled"
                 )
             allocations.append(live[0])
         if len({row.road_code for row in allocations}) != 1:
@@ -422,10 +405,20 @@ def depart_formation(
             )
         for unit, allocation in zip(units, allocations, strict=True):
             _departure_service(
-                store, depot, unit, service_code, service_date, _absolute(day, minute)
+                store,
+                depot,
+                unit,
+                service_code,
+                service_date,
+                _absolute(departure_day, formation_minute),
             )
             _depart_one(
-                store, who, allocation, departed_on=day, departed_min=minute, service=service
+                store,
+                who,
+                allocation,
+                departed_on=departure_day,
+                departed_min=formation_minute,
+                service=formed_service,
             )
     return [get_allocation(store, row.reference) for row in allocations]
 
@@ -433,17 +426,17 @@ def depart_formation(
 def list_stabling(
     store: Store,
     *,
-    depot_code: str | None = None,
-    road_code: str | None = None,
-    unit_code: str | None = None,
-    status: str | None = None,
+    depot: str | None = None,
+    road: str | None = None,
+    unit: str | None = None,
+    stabling_status: str | None = None,
 ) -> list[Stabling]:
-    depot = values.code_or_none(depot_code, field="depot code")
+    depot = values.code_or_none(depot, field="depot code")
     if depot:
         depots.get_depot(store, depot)
-    road = values.code_or_none(road_code, field="road code")
-    unit = values.code_or_none(unit_code, field="unit code")
-    wanted = values.choice_or_none(status, STABLING_STATUSES, field="status")
+    road = values.code_or_none(road, field="road code")
+    unit = values.code_or_none(unit, field="unit code")
+    wanted = values.choice_or_none(stabling_status, STABLING_STATUSES, field="status")
     return store.query(
         _STABLING_SELECT + "WHERE (? IS NULL OR r.depot_code = ?) AND (? IS NULL OR r.code = ?) "
         "AND (? IS NULL OR u.code = ?) AND (? IS NULL OR a.status = ?) "

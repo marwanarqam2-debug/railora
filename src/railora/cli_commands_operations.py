@@ -366,7 +366,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             a.code,
             kind=a.kind,
             length_m=a.length_m,
-            electrified=a.electrified,
+            road_electrified=a.electrified,
         ).to_dict(),
         "road-list": listed(lambda a, s: depots.list_roads(s, a.depot, status=a.status)),
         "road-close": lambda a, s: depots.set_road_status(
@@ -383,8 +383,8 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             a.unit,
             starts_on=a.on_date,
             starts_min=parse_clock(a.at, field="at"),
-            service_code=a.service,
-            service_date=a.date,
+            arrival_code=a.service,
+            arrival_date=a.date,
             **_planned_out(a),  # type: ignore[arg-type]
         ).to_dict(),
         "stable-formation": listed(
@@ -396,7 +396,12 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
                 a.service,
                 a.date,
                 starts_min=parse_clock(a.at, field="at"),
-                **_planned_out(a),  # type: ignore[arg-type]
+                formation_out_on=a.planned_out_on,
+                formation_out_min=(
+                    parse_clock(a.planned_out_at, field="planned-out-at")
+                    if a.planned_out_at
+                    else None
+                ),
             )
         ),
         "depart": lambda a, s: stabling.depart_unit(
@@ -405,8 +410,8 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             a.reference,
             departed_on=a.on_date,
             departed_min=parse_clock(a.at, field="at"),
-            service_code=a.service,
-            service_date=a.date,
+            departure_code=a.service,
+            departure_date=a.date,
         ).to_dict(),
         "depart-formation": listed(
             lambda a, s: stabling.depart_formation(
@@ -420,7 +425,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
         ),
         "stabling-list": listed(
             lambda a, s: stabling.list_stabling(
-                s, depot_code=a.depot, road_code=a.road, unit_code=a.unit, status=a.status
+                s, depot=a.depot, road=a.road, unit=a.unit, stabling_status=a.status
             )
         ),
         "shunt-plan": lambda a, s: shunt_moves.plan_move(
@@ -439,14 +444,12 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
         ).to_dict(),
         "shunt-list": listed(
             lambda a, s: shunt_moves.list_moves(
-                s, depot_code=a.depot, status=a.status, on_date=a.on_date, unit_code=a.unit
+                s, depot=a.depot, move_status=a.status, move_on=a.on_date, unit=a.unit
             )
         ),
         "shunt-authorise": _shunt_transition("authorised"),
         "shunt-complete": _shunt_transition("completed"),
         "shunt-cancel": _shunt_transition("cancelled"),
-        "report": lambda a, s: depot_reports.stabling_report(
-            s, depot_code=a.depot, on_date=a.on_date
-        ),
+        "report": lambda a, s: depot_reports.stabling_report(s, depot=a.depot, on=a.on_date),
     },
 }

@@ -69,57 +69,63 @@ def add_depot(store: Store, actor: str | None, code: str, *, station_code: str, 
     depot_code = values.require_code(code, field="depot code")
     depot_name = values.require_text(name, field="depot name")
     with store.mutation(actor) as who:
-        station = network.get_station(store, station_code)
+        depot_station = network.get_station(store, station_code)
         if store.fetchone("SELECT code FROM depots WHERE code = ?", (depot_code,)):
             raise ConflictError(f"depot {depot_code} already exists", code="depot_exists")
         store.execute(
             "INSERT INTO depots(code, station_code, name, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (depot_code, station.code, depot_name, who, utc_now_iso()),
+            "VALUES (:code, :station, :name, :who, :at)",
+            {
+                "code": depot_code,
+                "station": depot_station.code,
+                "name": depot_name,
+                "who": who,
+                "at": utc_now_iso(),
+            },
         )
-        audit_depot(store, who, "add", "depot", depot_code, station.code)
+        audit_depot(store, who, "add", "depot", depot_code, depot_station.code)
     return get_depot(store, depot_code)
 
 
 def list_depots(
     store: Store, *, status: str | None = None, station_code: str | None = None
 ) -> list[Depot]:
-    wanted = values.choice_or_none(status, DEPOT_STATUSES, field="status")
-    station = network.station_code_or_none(store, station_code)
+    wanted_depot_status = values.choice_or_none(status, DEPOT_STATUSES, field="status")
+    wanted_station = network.station_code_or_none(store, station_code)
     return store.query(
         "SELECT * FROM depots WHERE (? IS NULL OR status = ?) "
         "AND (? IS NULL OR station_code = ?) ORDER BY code",
-        records.nullable_params(wanted, station),
+        records.nullable_params(wanted_depot_status, wanted_station),
         _depot_from_row,
     )
 
 
 def close_depot(store: Store, actor: str | None, code: str) -> Depot:
     with store.mutation(actor) as who:
-        depot = get_depot(store, code)
-        if depot.status == "closed":
-            raise StateError(f"depot {depot.code} is already closed", code="depot_closed")
+        closing_depot = get_depot(store, code)
+        if closing_depot.status == "closed":
+            raise StateError(f"depot {closing_depot.code} is already closed", code="depot_closed")
         stabled = store.scalar_int(
             "SELECT COUNT(*) AS n FROM stabling_allocations a "
             "JOIN depot_roads r ON r.id = a.road_id "
             "WHERE r.depot_code = ? AND a.status = 'stabled'",
-            (depot.code,),
+            (closing_depot.code,),
             "n",
         )
         moves = store.scalar_int(
             "SELECT COUNT(*) AS n FROM shunt_moves WHERE depot_code = ? "
             "AND status IN ('planned', 'authorised')",
-            (depot.code,),
+            (closing_depot.code,),
             "n",
         )
         if stabled or moves:
             raise StateError(
-                f"depot {depot.code} still holds {stabled} stabled unit(s) and "
+                f"depot {closing_depot.code} still holds {stabled} stabled unit(s) and "
                 f"{moves} live shunt move(s); clear them before closing",
                 code="depot_not_empty",
             )
-        store.execute("UPDATE depots SET status = 'closed' WHERE code = ?", (depot.code,))
-        audit_depot(store, who, "close", "depot", depot.code, depot.station_code)
+        store.execute("UPDATE depots SET status = 'closed' WHERE code = ?", (closing_depot.code,))
+        audit_depot(store, who, "close", "depot", closing_depot.code, closing_depot.station_code)
     return get_depot(store, code)
 
 
@@ -131,7 +137,7 @@ def add_road(
     *,
     kind: str,
     length_m: int,
-    electrified: bool = False,
+    road_electrified: bool = False,
 ) -> DepotRoad:
     road_code = values.require_code(code, field="road code")
     road_kind = values.require_choice(kind, ROAD_KINDS, field="kind")
@@ -139,8 +145,7 @@ def add_road(
     with store.mutation(actor) as who:
         depot = active_depot(store, depot_code)
         if store.fetchone(
-            "SELECT id FROM depot_roads WHERE depot_code = ? AND code = ?",
-            (depot.code, road_code),
+            "SELECT id FROM depot_roads WHERE depot_code = ? AND code = ?", (depot.code, road_code)
         ):
             raise ConflictError(
                 f"road {road_code} already exists at {depot.code}", code="road_exists"
@@ -148,21 +153,21 @@ def add_road(
         store.execute(
             "INSERT INTO depot_roads(depot_code, code, kind, length_m, electrified, "
             "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (depot.code, road_code, road_kind, length, int(electrified), who, utc_now_iso()),
+            (depot.code, road_code, road_kind, length, int(road_electrified), who, utc_now_iso()),
         )
         audit_depot(store, who, "road_add", "depot", depot.code, road_code)
     return get_road(store, depot_code, road_code)
 
 
 def get_road(store: Store, depot_code: str, road_code: str) -> DepotRoad:
-    depot = get_depot(store, depot_code)
+    road_depot = get_depot(store, depot_code)
     wanted = values.require_code(road_code, field="road code")
-    row = store.fetchone(
-        "SELECT * FROM depot_roads WHERE depot_code = ? AND code = ?", (depot.code, wanted)
+    road_row = store.fetchone(
+        "SELECT * FROM depot_roads WHERE depot_code = ? AND code = ?", (road_depot.code, wanted)
     )
     return _road_from_row(
         records.require_found(
-            row, f"road {wanted} does not exist at {depot.code}", "road_not_found"
+            road_row, f"road {wanted} does not exist at {road_depot.code}", "road_not_found"
         )
     )
 
@@ -183,22 +188,22 @@ def set_road_status(
 ) -> DepotRoad:
     wanted = values.require_choice(status, ROAD_STATUSES, field="status")
     with store.mutation(actor) as who:
-        road = get_road(store, depot_code, road_code)
-        if wanted == "closed" and road_used_m(store, road.id):
+        target_road = get_road(store, depot_code, road_code)
+        if wanted == "closed" and road_used_m(store, target_road.id):
             raise StateError(
-                f"road {road.code} at {road.depot_code} still holds stabled units",
+                f"road {target_road.code} at {target_road.depot_code} still holds stabled units",
                 code="road_not_empty",
             )
-        store.execute("UPDATE depot_roads SET status = ? WHERE id = ?", (wanted, road.id))
-        audit_depot(store, who, f"road_{wanted}", "depot", road.depot_code, road.code)
+        store.execute("UPDATE depot_roads SET status = ? WHERE id = ?", (wanted, target_road.id))
+        audit_depot(store, who, f"road_{wanted}", "depot", target_road.depot_code, target_road.code)
     return get_road(store, depot_code, road_code)
 
 
 def active_depot(store: Store, code: str) -> Depot:
-    depot = get_depot(store, code)
-    if depot.status != "active":
-        raise StateError(f"depot {depot.code} is closed", code="depot_closed")
-    return depot
+    found_depot = get_depot(store, code)
+    if found_depot.status != "active":
+        raise StateError(f"depot {found_depot.code} is closed", code="depot_closed")
+    return found_depot
 
 
 def open_road(store: Store, depot_code: str, road_code: str) -> DepotRoad:

@@ -15,7 +15,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import crew, depots, records, stabling, stock, values
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.errors import (
+    ConflictError,
+    StateError,
+    Transitions,
+    require_second_person,
+)
+from railora.errors import require_transition as require_move_transition
 from railora.store import Store, utc_now_iso
 
 MOVE_STATUSES = ("planned", "authorised", "completed", "cancelled")
@@ -48,11 +54,7 @@ class ShuntMove(records.Record):
     presentation_drop = ("starts_min", "ends_min")
 
     def presentation_extra(self) -> dict[str, object]:
-        return {
-            "starts": values.format_clock(self.starts_min),
-            "ends": values.format_clock(self.ends_min),
-            "minutes": self.ends_min - self.starts_min,
-        }
+        return values.clock_window(self.starts_min, self.ends_min)
 
 
 _move_from_row = records.row_factory(ShuntMove)
@@ -74,17 +76,17 @@ def _audit(store: Store, who: str, action: str, move: ShuntMove | str, detail: s
 
 
 def _require_crew(store: Store, code: str, role: str, station: str) -> crew.CrewMember:
-    member = crew.get_member(store, code)
-    if member.role != role:
+    candidate = crew.get_member(store, code)
+    if candidate.role != role:
         raise ConflictError(
-            f"{member.code} is a {member.role}; a shunt move needs a {role}",
+            f"{candidate.code} is a {candidate.role}; a shunt move needs a {role}",
             code="shunt_crew_role",
         )
-    if station not in member.qualifications:
+    if station not in candidate.qualifications:
         raise ConflictError(
-            f"{member.code} is not qualified at {station}", code="shunt_crew_unqualified"
+            f"{candidate.code} is not qualified at {station}", code="shunt_crew_unqualified"
         )
-    return member
+    return candidate
 
 
 def _live_allocation(
@@ -92,7 +94,7 @@ def _live_allocation(
 ) -> stabling.Stabling:
     live = [
         row
-        for row in stabling.list_stabling(store, depot_code=depot_code, unit_code=unit.code)
+        for row in stabling.list_stabling(store, depot=depot_code, unit=unit.code)
         if row.status == "stabled"
     ]
     if not live or live[0].road_code != road_code:
@@ -101,6 +103,12 @@ def _live_allocation(
             code="unit_not_on_road",
         )
     return live[0]
+
+
+def _check_destination(store: Store, destination: depots.DepotRoad, unit: stock.StockUnit) -> None:
+    if destination.status != "open":
+        raise StateError(f"road {destination.code} is closed", code="road_closed")
+    depots.check_road_fits(store, destination, [unit])
 
 
 def plan_move(
@@ -119,9 +127,9 @@ def plan_move(
     reason: str = "",
 ) -> ShuntMove:
     day = values.parse_date(move_date, field="move date")
-    start = values.require_int_range(starts_min, field="starts_min", minimum=0, maximum=1439)
-    end = values.require_int_range(ends_min, field="ends_min", minimum=1, maximum=1440)
-    if not 5 <= end - start <= 240:
+    move_start = values.require_int_range(starts_min, field="starts_min", minimum=0, maximum=1439)
+    move_end = values.require_int_range(ends_min, field="ends_min", minimum=1, maximum=1440)
+    if not 5 <= move_end - move_start <= 240:
         raise ConflictError("a shunt move runs between 5 and 240 minutes", code="shunt_window")
     remark = values.optional_text(reason, field="reason", max_length=500)
     with store.mutation(actor) as who:
@@ -132,18 +140,16 @@ def plan_move(
         destination = depots.get_road(store, depot.code, to_road)
         if origin.id == destination.id:
             raise ConflictError("a shunt move changes road", code="shunt_same_road")
-        if destination.status != "open":
-            raise StateError(f"road {destination.code} is closed", code="road_closed")
-        unit = stock.get_unit(store, unit_code)
-        _live_allocation(store, depot.code, origin.code, unit)
-        depots.check_road_fits(store, destination, [unit])
+        shunted_unit = stock.get_unit(store, unit_code)
+        _live_allocation(store, depot.code, origin.code, shunted_unit)
+        _check_destination(store, destination, shunted_unit)
         driver = _require_crew(store, driver_code, "driver", depot.station_code)
         shunter = _require_crew(store, shunter_code, "shunter", depot.station_code)
         if driver.code == shunter.code:
             raise ConflictError(
                 "the driver and shunter are different people", code="shunt_crew_same"
             )
-        clash = store.fetchone(
+        clashing_move = store.fetchone(
             "SELECT reference FROM shunt_moves WHERE move_date = ? "
             "AND status IN ('planned', 'authorised') "
             "AND starts_min < ? AND ? < ends_min AND ("
@@ -151,22 +157,22 @@ def plan_move(
             "OR driver_code IN (?, ?) OR shunter_code IN (?, ?)) LIMIT 1",
             (
                 day.isoformat(),
-                end,
-                start,
+                move_end,
+                move_start,
                 origin.id,
                 destination.id,
                 origin.id,
                 destination.id,
-                unit.id,
+                shunted_unit.id,
                 driver.code,
                 shunter.code,
                 driver.code,
                 shunter.code,
             ),
         )
-        if clash is not None:
+        if clashing_move is not None:
             raise ConflictError(
-                f"move {clash['reference']} already uses a road, the unit or "
+                f"move {clashing_move['reference']} already uses a road, the unit or "
                 "the crew in that window",
                 code="shunt_conflict",
             )
@@ -178,12 +184,12 @@ def plan_move(
             (
                 reference,
                 depot.code,
-                unit.id,
+                shunted_unit.id,
                 origin.id,
                 destination.id,
                 day.isoformat(),
-                start,
-                end,
+                move_start,
+                move_end,
                 driver.code,
                 shunter.code,
                 remark,
@@ -191,7 +197,7 @@ def plan_move(
                 utc_now_iso(),
             ),
         )
-        _audit(store, who, "plan", reference, unit.code)
+        _audit(store, who, "plan", reference, shunted_unit.code)
     return get_move(store, reference)
 
 
@@ -199,18 +205,18 @@ def transition_move(store: Store, actor: str | None, reference: str, target: str
     wanted = values.require_choice(target, MOVE_STATUSES, field="status")
     with store.mutation(actor) as who:
         move = get_move(store, reference)
-        require_transition(f"shunt move {move.reference}", move.status, wanted, _MOVE_TRANSITIONS)
-        if wanted == "authorised" and who == move.planned_by:
-            raise ConflictError(
-                "a shunt move is authorised by a second person", code="shunt_self_authorise"
+        require_move_transition(
+            f"shunt move {move.reference}", move.status, wanted, _MOVE_TRANSITIONS
+        )
+        if wanted == "authorised":
+            require_second_person(
+                who, move.planned_by, "a shunt move is authorised by a second person"
             )
         if wanted == "completed":
             unit = stock.get_unit(store, move.unit_code)
             allocation = _live_allocation(store, move.depot_code, move.from_road, unit)
             destination = depots.get_road(store, move.depot_code, move.to_road)
-            if destination.status != "open":
-                raise StateError(f"road {destination.code} is closed", code="road_closed")
-            depots.check_road_fits(store, destination, [unit])
+            _check_destination(store, destination, unit)
             store.execute(
                 "UPDATE stabling_allocations SET road_id = ? WHERE id = ?",
                 (destination.id, allocation.id),
@@ -229,17 +235,17 @@ def transition_move(store: Store, actor: str | None, reference: str, target: str
 def list_moves(
     store: Store,
     *,
-    depot_code: str | None = None,
-    status: str | None = None,
-    on_date: str | None = None,
-    unit_code: str | None = None,
+    depot: str | None = None,
+    move_status: str | None = None,
+    move_on: str | None = None,
+    unit: str | None = None,
 ) -> list[ShuntMove]:
-    depot = values.code_or_none(depot_code, field="depot code")
+    depot = values.code_or_none(depot, field="depot code")
     if depot:
         depots.get_depot(store, depot)
-    wanted = values.choice_or_none(status, MOVE_STATUSES, field="status")
-    day = values.date_or_none(on_date, field="date")
-    unit = values.code_or_none(unit_code, field="unit code")
+    wanted = values.choice_or_none(move_status, MOVE_STATUSES, field="status")
+    day = values.date_or_none(move_on, field="date")
+    unit = values.code_or_none(unit, field="unit code")
     return store.query(
         _MOVE_SELECT + "WHERE (? IS NULL OR m.depot_code = ?) AND (? IS NULL OR m.status = ?) "
         "AND (? IS NULL OR m.move_date = ?) AND (? IS NULL OR u.code = ?) "
