@@ -216,7 +216,8 @@ running time implied by section speed limits.
 ## stock
 
 - `stock add CODE --kind locomotive|dmu|emu|coach|wagon --power diesel|electric|none --home STATION [--seats N] [--capacity-kg N] [--max-speed-kmh N]
-  [--regenerative]` — regenerative braking is electric-only.
+  [--regenerative] [--length-m N]` — regenerative braking is electric-only;
+  length (default 20 m) is what depot road capacity charges.
 - `stock list [--status STATUS]`
 - `stock status CODE available|maintenance|failed|withdrawn`
 - `stock assign|unassign SERVICE DATE UNIT` — assignment is refused
@@ -871,6 +872,45 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   on published passenger services, earliest arrival first; a change is
   only offered when the connection respects the minimum connection
   time. Exit 1 when the list is truncated by the limit.
+
+## depot
+
+- `depot add CODE --station CODE --name TEXT`
+- `depot list [--status active|closed] [--station CODE]`
+- `depot show CODE` — the depot with its roads.
+- `depot close CODE` — refused while units are stabled or shunt moves live.
+- `depot road-add DEPOT CODE --kind stabling|maintenance|reception|wash|fuel
+  --length-m N [--electrified]`
+- `depot road-list DEPOT [--status open|closed]`
+- `depot road-close|road-open DEPOT CODE` — closing needs an empty road.
+- `depot stable DEPOT ROAD UNIT --on DATE --at HH:MM
+  [--planned-out-on DATE --planned-out-at HH:MM] [--service CODE --date DATE]`
+  — one live allocation per unit, length capacity per road, electric units
+  need electrified roads; an arrival service ends at the depot station with
+  the unit in its formation, and no other booked service may fall inside
+  the stabling window.
+- `depot stable-formation DEPOT ROAD SERVICE DATE --at HH:MM
+  [--planned-out-on DATE --planned-out-at HH:MM]` — every unit of the
+  arriving service together on one road, atomically.
+- `depot depart REFERENCE --on DATE --at HH:MM [--service CODE --date DATE]`
+  — a departure service starts at the depot station with the unit formed.
+- `depot depart-formation DEPOT SERVICE DATE --at HH:MM` — the whole
+  formation off its one road together.
+- `depot stabling-list [--depot CODE] [--road CODE] [--unit CODE]
+  [--status stabled|departed]`
+- `depot shunt-plan DEPOT UNIT --from-road CODE --to-road CODE --on DATE
+  --start HH:MM --end HH:MM --driver CODE --shunter CODE [--reason TEXT]`
+  — 5 to 240 minutes; driver and shunter qualified at the depot station;
+  conflicting live moves on either road, the unit or the crew refused;
+  destination capacity and electrification checked.
+- `depot shunt-list [--depot CODE] [--status STATUS] [--on DATE] [--unit CODE]`
+- `depot shunt-authorise|shunt-complete|shunt-cancel REFERENCE` — planned to
+  authorised (a second person) to completed, when the allocation changes
+  road; capacity is rechecked at completion.
+- `depot report [--depot CODE] [--on DATE]` — occupancy per road and depot,
+  stabled units with maintenance due within seven days, and a seven-day
+  capacity forecast from planned departures; exit 1 while overdue
+  maintenance is stabled or a depot is full.
 
 ## report
 
