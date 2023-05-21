@@ -73,15 +73,9 @@ def add_depot(store: Store, actor: str | None, code: str, *, station_code: str, 
         if store.fetchone("SELECT code FROM depots WHERE code = ?", (depot_code,)):
             raise ConflictError(f"depot {depot_code} already exists", code="depot_exists")
         store.execute(
-            "INSERT INTO depots(code, station_code, name, created_by, created_at) "
-            "VALUES (:code, :station, :name, :who, :at)",
-            {
-                "code": depot_code,
-                "station": depot_station.code,
-                "name": depot_name,
-                "who": who,
-                "at": utc_now_iso(),
-            },
+            "INSERT INTO depots(code, station_code, name, created_by, created_at)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (depot_code, depot_station.code, depot_name, who, utc_now_iso()),
         )
         audit_depot(store, who, "add", "depot", depot_code, depot_station.code)
     return get_depot(store, depot_code)
