@@ -23,7 +23,7 @@ class DepotTestCase(ServiceTestCase):
         depots.add_depot(self.store, "sam", "ALPD", station_code="ALP", name="Alpine Depot")
         depots.add_road(self.store, "sam", "ALPD", "RD1", kind="stabling", length_m=100)
         depots.add_road(
-            self.store, "sam", "ALPD", "RD2", kind="maintenance", length_m=60, electrified=True
+            self.store, "sam", "ALPD", "RD2", kind="maintenance", length_m=60, road_electrified=True
         )
 
     def stable(
@@ -33,8 +33,9 @@ class DepotTestCase(ServiceTestCase):
         args.update(kw)
         return stabling.stable_unit(self.store, "sam", depot, road, unit, **args)  # type: ignore[arg-type]
 
-    def add_carden_depot(self) -> None:
-        self.add_carden_depot()
+    def add_carden_depot(self, road_length_m: int = 100) -> None:
+        depots.add_depot(self.store, "sam", "CRDD", station_code="CRD", name="Carden Depot")
+        depots.add_road(self.store, "sam", "CRDD", "RD1", kind="stabling", length_m=road_length_m)
 
     def add_shunter(self, code: str = "SHU1") -> crew.CrewMember:
         return self.add_crew(code, "shunter")
