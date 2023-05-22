@@ -163,8 +163,8 @@ class StablingTests(DepotTestCase):
                 alloc.reference,
                 departed_on=DAY,
                 departed_min=parse_clock("10:00"),
-                arrival_code="IC1",
-                arrival_date=DAY,
+                departure_code="IC1",
+                departure_date=DAY,
             )
         departed = stabling.depart_unit(
             self.store, "sam", alloc.reference, departed_on=DAY, departed_min=parse_clock("10:00")

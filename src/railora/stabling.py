@@ -149,7 +149,11 @@ def _formation_units(store: Store, service: timetable.Service, verb: str) -> lis
 def _require_in_formation(
     store: Store, formed_unit: stock.StockUnit, service: timetable.Service
 ) -> None:
-    _require_in_formation(store, formed_unit, service)
+    if formed_unit.id not in {formed.id for formed in stock.formation(store, service)}:
+        raise ConflictError(
+            f"unit {formed_unit.code} is not in the formation of {service.code}",
+            code="unit_not_in_formation",
+        )
 
 
 def _stable_one(
