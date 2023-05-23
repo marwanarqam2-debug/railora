@@ -6,6 +6,35 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.57.0] - 2023-12-24
+
+### Added
+
+- Depot operations (schema v45): depots at stations with roads/sidings
+  of stated length and kind, unit stabling allocations charged by unit
+  length (`stock add --length-m`, default 20 m; electric units need
+  electrified roads, one live allocation per unit), arrival/departure
+  tied to services at the depot station, whole-formation stabling and
+  departure on one road, and a unit booked on another service inside
+  the stabling window refused.
+- Shunt moves between roads: planned with a named driver and shunter
+  qualified at the depot station, authorised by a second person, and
+  completed by moving the allocation; conflicting live moves on either
+  road, the unit or the crew are refused, with destination capacity
+  rechecked at completion.
+- `depot report`: occupancy per road and depot, stabled units with
+  maintenance due within seven days, and a seven-day capacity forecast
+  from planned departures. New `depot` CLI group; guide and reference
+  updated.
+
+### Changed
+
+- Split scheduling conflict detection into `scheduling_conflicts`,
+  range-report plumbing into `range_reports`, and energy dispatch into
+  `cli_commands_energy`; shared second-person guard in `errors` and
+  clock-window presentation in `values`.
+
+
 ## [0.56.0] - 2023-12-24
 
 Revenue protection and inspections (schema v44): inspection shifts for certified, qualified conductors on a service or at a station/gateline, ticket checks (valid/invalid/no ticket) ending in warning, penalty fare issued atomically through the existing penalty notices, or prosecution, with a 180-day repeat-offender window that excludes appeal-cancelled penalties, warnings refused after two priors and prosecution requiring a prior offence. Validator/gate/handheld fault log with repair lifecycle, repeat-offender and coverage reports (services inspected %, invalid rate, penalty recovery with appeal-cancelled notices excluded from both sides), and a daily board of shifts, checks and ageing open faults. Full inspection CLI, guide and reference.
