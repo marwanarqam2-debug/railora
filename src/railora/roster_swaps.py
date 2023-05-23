@@ -16,7 +16,13 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import crew, crew_coverage, crew_roster, duty_rules, records, timetable, values
-from railora.errors import ConflictError, NotFoundError, StateError, ValidationError
+from railora.errors import (
+    ConflictError,
+    NotFoundError,
+    StateError,
+    ValidationError,
+    require_second_person,
+)
 from railora.store import Store, utc_now_iso
 
 SWAP_STATUSES = ("requested", "approved", "rejected", "cancelled")
@@ -183,10 +189,9 @@ def _decide_swap(
         swap = get_swap(store, reference)
         if swap.status != "requested":
             raise StateError(f"duty swap {swap.reference} is {swap.status}", code="swap_closed")
-        if decision != "cancelled" and who == swap.requested_by:
-            raise ConflictError(
-                "a duty swap is decided by someone other than its requester",
-                code="segregation_of_duties",
+        if decision != "cancelled":
+            require_second_person(
+                who, swap.requested_by, "a duty swap is decided by someone other than its requester"
             )
         if decision == "approved":
             current = _incoming_violations(store, swap)

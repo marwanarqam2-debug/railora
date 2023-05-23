@@ -74,11 +74,7 @@ class InspectionShift(records.Record):
     presentation_drop = ("starts_min", "ends_min")
 
     def presentation_extra(self) -> dict[str, object]:
-        return {
-            "starts": values.format_clock(self.starts_min),
-            "ends": values.format_clock(self.ends_min),
-            "minutes": self.ends_min - self.starts_min,
-        }
+        return values.clock_window(self.starts_min, self.ends_min)
 
 
 _shift_from_row = records.row_factory(InspectionShift)

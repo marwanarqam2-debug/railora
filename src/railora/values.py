@@ -86,6 +86,19 @@ def format_clock(minutes: int) -> str:
     return f"{hours:02d}:{mins:02d}{suffix}"
 
 
+def clock_window(starts_min: int, ends_min: int) -> dict[str, object]:
+    """A dated clock window presented as start/end clocks plus minutes.
+
+    Inspection shifts and shunt moves both present their window this
+    way; deriving it here keeps the two presentations identical.
+    """
+    return {
+        "starts": format_clock(starts_min),
+        "ends": format_clock(ends_min),
+        "minutes": ends_min - starts_min,
+    }
+
+
 def parse_date(text: str, *, field: str = "date") -> date:
     """Parse an ISO ``YYYY-MM-DD`` date, refusing anything looser."""
     try:

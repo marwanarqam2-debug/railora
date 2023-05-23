@@ -519,3 +519,30 @@ railora --db network.db --actor sam inspection fault-report ALP VAL1 --kind vali
 railora --db network.db inspection fault-list --status open
 railora --db network.db inspection report --from 2022-12-24 --to 2022-12-24
 ```
+
+## Depot operations and shunting
+
+A depot sits at one station and holds roads of stated length; a stabled unit occupies its own
+length (`stock add --length-m`, default 20 m) of one road, one live allocation per unit, and an
+electric unit needs an electrified road. Stabling ties to the timetable at both ends: arrival
+names the service that brought the unit in (destination the depot station, unit in its formation,
+no earlier than it ends) and departure the service taking it out (origin the depot station, no
+later than it starts). A unit booked on any other service inside the stabling window cannot be
+stabled, and a whole formation can be stabled or departed together on one road. Shunt moves
+between roads are planned for a clock window with a named driver and shunter, both qualified at
+the depot station; a second person authorises, and completion is when the allocation changes
+road. Conflicting live moves on either road, the unit or the crew are refused. `depot report`
+states occupancy per road, stabled units with maintenance due inside the week, and a seven-day
+capacity forecast from planned departures.
+
+```bash
+railora --db network.db --actor sam crew add SHU1 "Sue Shunter" --role shunter --home ALP
+railora --db network.db --actor sam crew qualify SHU1 ALP
+railora --db network.db --actor sam depot add ALPD --station ALP --name "Alpine Depot"
+railora --db network.db --actor sam depot road-add ALPD RD1 --kind stabling --length-m 200
+railora --db network.db --actor sam depot road-add ALPD RD2 --kind maintenance --length-m 120 --electrified
+railora --db network.db --actor sam depot stable ALPD RD1 DMU1 --on 2022-12-25 --at 22:00 --planned-out-on 2022-12-27 --planned-out-at 06:00
+railora --db network.db --actor sam depot shunt-plan ALPD DMU1 --from-road RD1 --to-road RD2 --on 2022-12-25 --start 23:00 --end 23:20 --driver DRV1 --shunter SHU1
+railora --db network.db depot stabling-list --depot ALPD --status stabled
+railora --db network.db depot report --depot ALPD --on 2022-12-25
+```

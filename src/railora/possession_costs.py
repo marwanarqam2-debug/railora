@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from typing import cast
 
 from railora import possessions, records, values
-from railora.errors import ConflictError, StateError
+from railora.errors import ConflictError, StateError, require_second_person
 from railora.records import get_one
 from railora.store import Store, utc_now_iso
 
@@ -151,11 +151,11 @@ def approve_estimate(store: Store, actor: str | None, estimate_id: int) -> CostE
                 f"cost estimate {estimate.id} is {estimate.status}, not draft",
                 code="estimate_not_draft",
             )
-        if who == estimate.created_by:
-            raise ConflictError(
-                "a cost estimate must be approved by someone other than its creator",
-                code="segregation_of_duties",
-            )
+        require_second_person(
+            who,
+            estimate.created_by,
+            "a cost estimate must be approved by someone other than its creator",
+        )
         _require_estimable(possessions.get_possession(store, estimate.possession_id))
         store.execute(
             "UPDATE possession_estimates SET status = 'superseded' "

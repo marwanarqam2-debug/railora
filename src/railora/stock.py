@@ -48,6 +48,7 @@ class StockUnit(records.Record):
     home_station: str
     status: str
     regenerative: bool = False
+    length_m: int = 20
 
 
 _unit_from_row = records.row_factory(StockUnit)
@@ -65,6 +66,7 @@ def add_unit(
     capacity_kg: int = 0,
     max_speed_kmh: int = 100,
     regenerative: bool = False,
+    length_m: int = 20,
 ) -> StockUnit:
     unit_code = require_code(code, field="unit code")
     unit_kind = require_choice(kind, UNIT_KINDS, field="kind")
@@ -80,6 +82,7 @@ def add_unit(
     if unit_kind != "wagon" and capacity:
         raise ConflictError("only wagons carry freight capacity", code="capacity_not_wagon")
     speed = require_int_range(max_speed_kmh, field="max_speed_kmh", minimum=10, maximum=350)
+    length = require_int_range(length_m, field="length_m", minimum=5, maximum=400)
     if regenerative and unit_power != "electric":
         raise ConflictError(
             "only an electric unit can brake regeneratively", code="regen_not_electric"
@@ -90,8 +93,8 @@ def add_unit(
             raise ConflictError(f"unit {unit_code} already exists", code="unit_exists")
         store.execute(
             "INSERT INTO stock_units(code, kind, power, seats, capacity_kg, max_speed_kmh, "
-            "home_station, status, regenerative, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, 'available', ?, ?, ?)",
+            "home_station, status, regenerative, length_m, created_by, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 'available', ?, ?, ?, ?)",
             (
                 unit_code,
                 unit_kind,
@@ -101,6 +104,7 @@ def add_unit(
                 speed,
                 home.code,
                 int(regenerative),
+                length,
                 who,
                 utc_now_iso(),
             ),

@@ -18,7 +18,12 @@ from datetime import date
 from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
 from railora.errors import NotFoundError, StorageError, ValidationError
-from railora.values import format_money, normalise_reference, parse_date_range, range_fields
+from railora.range_reports import as_int as as_int
+from railora.range_reports import dict_factory as dict_factory
+from railora.range_reports import grouped_range_report as grouped_range_report
+from railora.range_reports import range_groups as range_groups
+from railora.range_reports import range_report as range_report
+from railora.values import format_money, normalise_reference
 
 if TYPE_CHECKING:
     from railora.store import Store
@@ -170,110 +175,6 @@ def row_factory(cls: type[T]) -> Callable[[sqlite3.Row], T]:
     return lambda row: from_row(cls, row)
 
 
-def as_int(value: object) -> int:
-    """Extract an integer from a presentation dict, or fail as damage.
-
-    Report envelopes are ``dict[str, object]``; totals computed from their
-    groups go through here instead of ``int(...)`` on an object, so a
-    non-integer where an aggregate belongs is a typed storage error
-    rather than a silent coercion.
-    """
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise StorageError(f"database is inconsistent: expected integer, got {value!r}")
-    return value
-
-
-def range_groups(
-    store: Store,
-    sql: str,
-    from_date: str,
-    to_date: str,
-    *fields: str,
-    int_fields: tuple[str, ...] = (),
-    range_repeats: int = 1,
-    max_days: int | None = 366,
-    factory: Callable[[sqlite3.Row], dict[str, object]] | None = None,
-) -> tuple[date, date, list[dict[str, object]]]:
-    """Grouped rows for a date-range report, range parsed once here.
-
-    Every range report was the same parse/query/dict-factory trio with
-    its own SQL; the SQL and field list stay with the caller, the
-    plumbing lives here. ``range_repeats`` covers queries whose range
-    placeholders appear in a subquery as well as the outer WHERE.
-    """
-    start, end = parse_date_range(from_date, to_date, max_days=max_days)
-    params = (start.isoformat(), end.isoformat()) * range_repeats
-    row_factory = factory or dict_factory(*fields, int_fields=int_fields)
-    groups = store.query(sql, params, row_factory)
-    return start, end, groups
-
-
-def grouped_range_report(
-    start: date | str,
-    end: date | str,
-    groups: list[dict[str, object]],
-    total_fields: tuple[str, ...],
-) -> dict[str, object]:
-    """Range envelope plus groups plus summed totals, one shared shape.
-
-    Freight, incident and maintenance range reports all present the
-    same envelope; totals go through :func:`as_int` so a non-integer
-    aggregate fails as storage damage instead of coercing silently.
-    """
-    report: dict[str, object] = {**range_fields(start, end), "groups": groups}
-    for field in total_fields:
-        report[field] = sum(as_int(group[field]) for group in groups)
-    return report
-
-
-def range_report(
-    store: Store,
-    sql: str,
-    from_date: str,
-    to_date: str,
-    *fields: str,
-    total_fields: tuple[str, ...],
-    int_fields: tuple[str, ...] = (),
-    range_repeats: int = 1,
-    max_days: int | None = 366,
-    factory: Callable[[sqlite3.Row], dict[str, object]] | None = None,
-) -> tuple[dict[str, object], list[dict[str, object]]]:
-    """A grouped range report and its groups, for callers adding derivations."""
-    start, end, groups = range_groups(
-        store,
-        sql,
-        from_date,
-        to_date,
-        *fields,
-        int_fields=int_fields,
-        range_repeats=range_repeats,
-        max_days=max_days,
-        factory=factory,
-    )
-    return grouped_range_report(start, end, groups, total_fields), groups
-
-
-def dict_factory(
-    *fields: str, int_fields: tuple[str, ...] = ()
-) -> Callable[[sqlite3.Row], dict[str, object]]:
-    """A ``store.query`` factory presenting aliased columns as a dict.
-
-    Report queries alias every column to its presentation name, so the
-    mapping is just the field list; ``int_fields`` names the columns
-    SQLite may hand back as floats/None-free aggregates that must present
-    as integers. One home for what used to be a hand-written dict literal
-    per report.
-    """
-    ints = frozenset(int_fields)
-
-    def build(row: sqlite3.Row) -> dict[str, object]:
-        return {field: int(row[field]) if field in ints else row[field] for field in fields}
-
-    return build
-
-
-# Field names whose presentation name differs, shared by every model that
-# carries them; a model's own rename argument overrides these.
 _PRESENTATION_RENAMES = {
     "service_code": "service",
     "service_date": "date",
@@ -399,6 +300,8 @@ _REFERENCE_QUERIES = {
     "inspection_shifts": "SELECT id FROM inspection_shifts WHERE reference = ?",
     "ticket_inspections": "SELECT id FROM ticket_inspections WHERE reference = ?",
     "validator_faults": "SELECT id FROM validator_faults WHERE reference = ?",
+    "stabling_allocations": "SELECT id FROM stabling_allocations WHERE reference = ?",
+    "shunt_moves": "SELECT id FROM shunt_moves WHERE reference = ?",
 }
 
 

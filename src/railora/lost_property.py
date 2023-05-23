@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from railora import network, records, values
-from railora.errors import ConflictError, StateError, ValidationError
+from railora.errors import ConflictError, StateError, ValidationError, require_second_person
 from railora.store import Store, utc_now_iso
 
 ITEM_CATEGORIES = (
@@ -203,11 +203,11 @@ def decide_claim(
                 f"item {decided_item.reference} has no claim awaiting a decision",
                 code="lost_property_no_claim",
             )
-        if who == decided_item.registered_by:
-            raise ConflictError(
-                "the person who registered an item cannot decide its claim",
-                code="segregation_of_duties",
-            )
+        require_second_person(
+            who,
+            decided_item.registered_by,
+            "the person who registered an item cannot decide its claim",
+        )
         if approve:
             id_text = values.require_text(
                 identification or "", field="identification", max_length=200
