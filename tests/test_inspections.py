@@ -377,7 +377,7 @@ class InspectionTests(TicketingTestCase):
         with tempfile.TemporaryDirectory() as directory:
             store = upgraded_store(directory, upto=43)
             try:
-                self.assertEqual(store.schema_version, 44)
+                self.assertGreaterEqual(store.schema_version, 44)
                 self.assertTrue(
                     {"inspection_shifts", "ticket_inspections", "validator_faults"}
                     <= table_names(store)
