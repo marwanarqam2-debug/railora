@@ -229,14 +229,7 @@ def _scoped_location(
     if scope == "station" and station_code and len(named) == 1:
         return network.require_station_code(store, station_code), None
     if scope == "section" and section_from and section_to and not station_code:
-        first = network.require_station_code(store, section_from)
-        second = network.require_station_code(store, section_to)
-        section = network.section_between(store, first, second)
-        if section is None:
-            raise ConflictError(
-                f"no track section connects {first} and {second}", code="no_section"
-            )
-        return None, section.id
+        return None, network.require_section(store, section_from, section_to).id
     raise ValidationError(
         f"a {scope} hazard must name exactly its own location", code="hazard_scope_location"
     )

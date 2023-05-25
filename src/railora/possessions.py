@@ -80,15 +80,7 @@ def _validated_window(start_min: int, end_min: int) -> tuple[int, int]:
 
 
 def _section_for(store: Store, from_code: str, to_code: str) -> network.Section:
-    first = network.get_station(store, from_code)
-    second = network.get_station(store, to_code)
-    section = network.section_between(store, first.code, second.code)
-    if section is None:
-        raise ConflictError(
-            f"no track section connects {first.code} and {second.code}",
-            code="no_section",
-        )
-    return section
+    return network.require_section(store, from_code, to_code)
 
 
 def _insert_possession(
