@@ -8,7 +8,16 @@ import unittest
 
 from tests.railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
 
-from railora import crew, depot_reports, depots, maintenance, shunt_moves, stabling, stock
+from railora import (
+    crew,
+    depot_reports,
+    depots,
+    maintenance,
+    shunt_moves,
+    stabling,
+    stabling_departures,
+    stock,
+)
 from railora.cli import main
 from railora.values import parse_clock
 
@@ -72,7 +81,7 @@ class DepotRoadTests(DepotTestCase):
             self.stable(road="RD2")
         depots.set_road_status(self.store, "sam", "ALPD", "RD2", "open")
         alloc = stabling.list_stabling(self.store, depot="ALPD")[0]
-        stabling.depart_unit(
+        stabling_departures.depart_unit(
             self.store, "sam", alloc.reference, departed_on=NEXT, departed_min=parse_clock("23:00")
         )
         self.assertEqual(depots.close_depot(self.store, "sam", "ALPD").status, "closed")
@@ -157,7 +166,7 @@ class StablingTests(DepotTestCase):
         )
         self.assertEqual(alloc.arrival_service, "IC1")
         with self.assert_error("depot_departure_station"):
-            stabling.depart_unit(
+            stabling_departures.depart_unit(
                 self.store,
                 "sam",
                 alloc.reference,
@@ -166,12 +175,12 @@ class StablingTests(DepotTestCase):
                 departure_code="IC1",
                 departure_date=DAY,
             )
-        departed = stabling.depart_unit(
+        departed = stabling_departures.depart_unit(
             self.store, "sam", alloc.reference, departed_on=DAY, departed_min=parse_clock("10:00")
         )
         self.assertEqual((departed.status, departed.unit_code), ("departed", "DMU1"))
         with self.assert_error("stabling_departed"):
-            stabling.depart_unit(
+            stabling_departures.depart_unit(
                 self.store,
                 "sam",
                 alloc.reference,
@@ -202,11 +211,11 @@ class StablingTests(DepotTestCase):
         scheduling.transition_service(self.store, "sam", "IC9", NEXT, "published")
         stock.assign_unit(self.store, "sam", "IC9", NEXT, "DMU1")
         with self.assert_error("unit_not_stabled"):
-            stabling.depart_formation(
+            stabling_departures.depart_formation(
                 self.store, "sam", "ALPD", "IC9", NEXT, departed_min=parse_clock("06:30")
             )
         stock.assign_unit(self.store, "sam", "IC9", NEXT, "DMU2")
-        gone = stabling.depart_formation(
+        gone = stabling_departures.depart_formation(
             self.store, "sam", "CRDD", "IC9", NEXT, departed_min=parse_clock("06:30")
         )
         self.assertEqual([a.departure_service for a in gone], ["IC9", "IC9"])

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import argparse
 
-from railora import depot_reports, depots, shunt_moves, stabling
+from railora import depot_reports, depots, shunt_moves, stabling, stabling_departures
 from railora.cli_handlers import Handler, dicts, listed
 from railora.values import parse_clock
 
@@ -81,7 +81,7 @@ DEPOT_COMMANDS: dict[str, Handler] = {
             ),
         )
     ),
-    "depart": lambda a, s: stabling.depart_unit(
+    "depart": lambda a, s: stabling_departures.depart_unit(
         s,
         a.actor,
         a.reference,
@@ -91,7 +91,7 @@ DEPOT_COMMANDS: dict[str, Handler] = {
         departure_date=a.date,
     ).to_dict(),
     "depart-formation": listed(
-        lambda a, s: stabling.depart_formation(
+        lambda a, s: stabling_departures.depart_formation(
             s,
             a.actor,
             a.depot,
