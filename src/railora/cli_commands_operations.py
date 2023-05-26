@@ -25,6 +25,7 @@ from railora import (
     safety_actions,
     safety_assessments,
 )
+from railora.cli_commands_assets import ASSET_COMMANDS
 from railora.cli_commands_depot import DEPOT_COMMANDS
 from railora.cli_commands_energy import ENERGY_COMMANDS
 from railora.cli_handlers import Handler, dicts, listed, parse_weekdays, transitions
@@ -332,4 +333,5 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
     },
     "energy": ENERGY_COMMANDS,
     "depot": DEPOT_COMMANDS,
+    "asset": ASSET_COMMANDS,
 }

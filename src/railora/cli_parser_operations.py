@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 from typing import TYPE_CHECKING
 
+from railora.cli_parser_assets import add_asset_commands
 from railora.cli_parser_depot import add_depot_commands
 from railora.cli_parser_helpers import group as _group
 from railora.cli_parser_helpers import id_leaves as _id_leaves
@@ -228,6 +229,7 @@ def add_operations_commands(commands: SubParsers) -> None:
     _optional(movements, "--depot", "--kind")
 
     add_depot_commands(commands)
+    add_asset_commands(commands)
 
     reports = _group(commands, "report", "operational reports")
     _leaf(reports, "daily", "daily operations summary", "date")
