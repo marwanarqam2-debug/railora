@@ -546,3 +546,30 @@ railora --db network.db --actor sam depot shunt-plan ALPD DMU1 --from-road RD1 -
 railora --db network.db depot stabling-list --depot ALPD --status stabled
 railora --db network.db depot report --depot ALPD --on 2022-12-25
 ```
+
+## Infrastructure assets and track inspections
+
+The asset register holds what the railway is made of -- rail, sleepers, ballast, signalling,
+points, level crossings, bridges, tunnels and overhead line equipment -- each on exactly one
+section or at one station, with a condition grade, an expected life from installation or last
+renewal, a renewal cost estimate and an inspection interval that defaults by kind (signalling,
+points and crossings monthly, structures yearly). Recording an inspection restates the condition
+grade; a major or critical finding raises a work order in the same transaction, and a critical
+finding also registers a safety hazard with a dated safety action, so possession approval gating
+sees it at once. Work orders are planned into possessions on the asset's own section, and
+completing one may renew the asset, restarting its life. Poor condition or a serious finding can
+impose an expiring speed restriction below line speed, lifted early only by a second person;
+`asset speed` states the effective limit on a section for a day. `asset inspection-plan` lists
+overdue and upcoming inspections, and `asset renewal-plan` ranks assets past life or expiring
+inside the horizon by derived risk with the estimated renewal cost by kind.
+
+```bash
+railora --db network.db --actor sam asset add RAIL1 --kind rail --name "Up line rail" --section-from ALP --section-to BRK --installed 2001-05-01 --condition poor --renewal-cost 850000
+railora --db network.db --actor sam asset add SIG1 --kind signalling --name "Alpine interlocking" --station ALP --installed 2018-03-01
+railora --db network.db --actor sam asset inspect RAIL1 --on 2022-12-24 --inspector ivy --condition poor --severity major --findings "head wear beyond limit" --restrict-kmh 60 --restrict-days 45
+railora --db network.db asset list --on 2022-12-24
+railora --db network.db asset speed ALP BRK --on 2022-12-24
+railora --db network.db asset work-list --asset RAIL1
+railora --db network.db asset inspection-plan --on 2022-12-24
+railora --db network.db asset renewal-plan --on 2022-12-24
+```
