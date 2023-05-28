@@ -228,7 +228,7 @@ def _platform_proposals(
                     f"move {service.code} at {station_code} to platform {best[0]}",
                     best[1],
                     3.0,
-                    platform_station=station_code,
+                    station=station_code,
                     platform=best[0],
                 )
             )
