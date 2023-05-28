@@ -245,7 +245,7 @@ def list_hazards(
     station_code: str | None = None,
 ) -> list[dict[str, object]]:
     """The register as of a day, worst residual risk first."""
-    register_day = values.parse_date(on_date, field="on_date")
+    register_day = values.on_day(on_date)
     filters = (
         values.choice_or_none(status, HAZARD_STATUSES, field="status"),
         values.choice_or_none(scope, HAZARD_SCOPES, field="scope"),
@@ -325,7 +325,7 @@ def review_hazard(
     store: Store, actor: str | None, reference: str, *, on_date: str, next_review_on: str
 ) -> Hazard:
     """Record a hazard review and set the next review date."""
-    reviewed = values.parse_date(on_date, field="on_date")
+    reviewed = values.on_day(on_date)
     next_due = values.parse_date(next_review_on, field="next_review_on")
     if next_due <= reviewed:
         raise ValidationError("the next review must fall after this one", code="review_order")

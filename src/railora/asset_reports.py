@@ -33,27 +33,30 @@ def _dated(asset: assets.Asset, on_day: date) -> dict[str, object]:
 
 def inspection_plan(store: Store, *, on_date: str, horizon_days: int = 30) -> dict[str, object]:
     """Inspections overdue now and falling due inside the horizon."""
-    day = values.parse_date(on_date, field="on_date")
+    plan_day = values.on_day(on_date)
     horizon = values.int_range(horizon_days, "horizon_days", 0, 3650)
     live = assets.list_assets(store, status="active")
-    overdue = [a for a in live if a.next_inspection_due_on < day]
-    due_soon = [a for a in live if day <= a.next_inspection_due_on <= day + timedelta(days=horizon)]
+    overdue = [a for a in live if a.next_inspection_due_on < plan_day]
+    due_soon = [
+        a
+        for a in live
+        if plan_day <= a.next_inspection_due_on <= plan_day + timedelta(days=horizon)
+    ]
     overdue.sort(key=lambda a: a.next_inspection_due_on)
     due_soon.sort(key=lambda a: a.next_inspection_due_on)
     return {
-        "on_date": day.isoformat(),
+        "on_date": plan_day.isoformat(),
         "horizon_days": horizon,
-        "overdue": [_dated(a, day) for a in overdue],
+        "overdue": [_dated(a, plan_day) for a in overdue],
         "overdue_count": len(overdue),
-        "due_soon": [_dated(a, day) for a in due_soon],
+        "due_soon": [_dated(a, plan_day) for a in due_soon],
         "due_soon_count": len(due_soon),
     }
 
 
 def renewal_plan(store: Store, *, on_date: str, horizon_days: int = 1825) -> dict[str, object]:
     """Assets past life or expiring in the horizon, riskiest first."""
-    day = values.parse_date(on_date, field="on_date")
-    horizon = values.int_range(horizon_days, "horizon_days", 0, 36500)
+    day, horizon = values.on_day(on_date), values.int_range(horizon_days, "horizon_days", 0, 36500)
     cutoff = day + timedelta(days=horizon)
     live = assets.list_assets(store, status="active")
     past_life = [a for a in live if a.life_expires_on < day]
@@ -85,8 +88,7 @@ def renewal_plan(store: Store, *, on_date: str, horizon_days: int = 1825) -> dic
 
 def asset_detail(store: Store, code: str, *, on_date: str) -> dict[str, object]:
     """One asset with its inspections, work orders and restrictions."""
-    day = values.parse_date(on_date, field="on_date")
-    asset = assets.get_asset(store, code)
+    asset, day = assets.get_asset(store, code), values.on_day(on_date)
     orders = asset_inspections.list_work_orders(store, asset_code=asset.code)
     restrictions = [
         row for row in asset_restrictions.list_restrictions(store) if row.asset_code == asset.code

@@ -214,7 +214,7 @@ def daily_board(store: Store, on_date: str) -> dict[str, object]:
     since a cancelled shift explains an uncovered service better
     than a missing row ever could.
     """
-    day = values.parse_date(on_date, field="date")
+    daily_day = values.parse_date(on_date, field="date")
     shifts = records.dict_rows(
         store,
         "SELECT h.reference AS shift, h.inspector_code AS inspector, "
@@ -229,7 +229,7 @@ def daily_board(store: Store, on_date: str) -> dict[str, object]:
         "LEFT JOIN ticket_inspections c ON c.shift_id = h.id "
         "WHERE h.shift_date = ? GROUP BY h.id "
         "ORDER BY h.starts_min, h.inspector_code, h.reference",
-        (day.isoformat(),),
+        (daily_day.isoformat(),),
     )
     for row in shifts:
         row["starts"] = values.format_clock(int(str(row["starts_min"])))
@@ -241,13 +241,13 @@ def daily_board(store: Store, on_date: str) -> dict[str, object]:
         "kind, fault, reported_on FROM validator_faults "
         "WHERE status = 'open' AND reported_on <= ? "
         "ORDER BY reported_on, station_code, device_code",
-        (day.isoformat(),),
+        (daily_day.isoformat(),),
     )
     for fault in faults:
         reported = values.parse_date(str(fault["reported_on"]), field="reported date")
-        fault["age_days"] = (day - reported).days
+        fault["age_days"] = (daily_day - reported).days
     return {
-        "date": day.isoformat(),
+        "date": daily_day.isoformat(),
         "shifts": shifts,
         "inspectors": len({str(row["inspector"]) for row in shifts}),
         "checks": sum(int(str(row["checks"])) for row in shifts),

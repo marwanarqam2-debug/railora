@@ -196,7 +196,7 @@ def decide_assessment(
     Refusal needs a note saying what would have to change.
     """
     wanted = values.require_choice(decision, ASSESSMENT_DECISIONS, field="decision")
-    decision_note = values.optional_text(note, field="note", max_length=500)
+    decision_note = values.note_text(note, max_length=500)
     if wanted == "refused" and not decision_note:
         raise ValidationError(
             "refusing an assessment needs a note saying what must change",
@@ -283,7 +283,7 @@ def performance_report(
 ) -> dict[str, object]:
     """Safety performance over a range, judged as of ``on_date``."""
     first, last = values.parse_date_range(from_date, to_date)
-    report_day = values.parse_date(on_date, field="on_date")
+    report_day = values.on_day(on_date)
     overdue = safety_actions.overdue_actions(store, report_day.isoformat())
     register = safety.list_hazards(store, on_date=report_day.isoformat())
     live = [entry for entry in register if entry["status"] != "closed"]

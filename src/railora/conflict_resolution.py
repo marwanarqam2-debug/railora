@@ -113,16 +113,16 @@ def _platform_pressure(store: Store, services: list[timetable.Service]) -> list[
             events.setdefault(stop.station_code, []).append(span)
     pressure = []
     for station_code in sorted(events):
-        station = network.get_station(store, station_code)
+        platform_station = network.get_station(store, station_code)
         peak = 0
         for start, _end in events[station_code]:
             peak = max(peak, sum(1 for a, b in events[station_code] if a <= start < b))
         pressure.append(
             {
                 "station": station_code,
-                "platforms": station.platforms,
+                "platforms": platform_station.platforms,
                 "peak_demand": peak,
-                "over_capacity": peak > station.platforms,
+                "over_capacity": peak > platform_station.platforms,
             }
         )
     return pressure

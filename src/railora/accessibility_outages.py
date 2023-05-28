@@ -98,7 +98,7 @@ def open_outage(
         raise ConflictError(
             "expected restore is before the outage start", code="outage_restore_before_start"
         )
-    note_text = values.optional_text(note, field="note", max_length=500)
+    note_text = values.note_text(note, max_length=500)
     with store.mutation(actor) as who:
         facility = facilities.get_facility(store, station_code, facility_code)
         if facility.kind not in ACCESS_KINDS:

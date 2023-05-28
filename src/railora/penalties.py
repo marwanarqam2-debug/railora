@@ -324,14 +324,14 @@ def list_notices(
 
 def overdue_notices(store: Store, on_date: str) -> list[dict[str, object]]:
     """Unpaid notices past their due date, with the late fee they now carry."""
-    day = values.parse_date(on_date, field="date")
+    overdue_day = values.parse_date(on_date, field="date")
     notices = store.query(
         _PENALTY_SELECT
         + "WHERE p.status IN ('issued', 'upheld') AND p.due_on < ? ORDER BY p.due_on, p.id",
-        (day.isoformat(),),
+        (overdue_day.isoformat(),),
         _from_row,
     )
-    entries = records.overdue_entries(notices, day, lambda notice: notice.due_on)
+    entries = records.overdue_entries(notices, overdue_day, lambda notice: notice.due_on)
     for entry, notice in zip(entries, notices, strict=True):
         entry["late_fee_if_paid_cents"] = values.percent_of(notice.amount_cents, LATE_FEE_PERCENT)
     return entries

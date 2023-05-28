@@ -355,7 +355,7 @@ def plan_work_order(
             asset.code,
             f"{order.reference} into possession {possession.id}",
         )
-    return get_work_order(store, reference)
+    return get_work_order(store, order.reference)
 
 
 def complete_work_order(
@@ -369,8 +369,8 @@ def complete_work_order(
     condition_grade: str | None = None,
 ) -> WorkOrder:
     """Complete a work order, optionally renewing the asset it fixed."""
-    completed = values.parse_date(on_date, field="on_date")
-    remark = values.optional_text(note, field="note", max_length=1000)
+    completed = values.on_day(on_date)
+    remark = values.note_text(note, max_length=1000)
     grade = assets.require_condition(condition_grade) if condition_grade else None
     with store.mutation(actor) as who:
         order = _live_order(store, reference, "completed")
@@ -390,14 +390,14 @@ def complete_work_order(
         elif grade:
             assets.set_condition(store, order.asset_code, grade)
         store.audit(who, "asset.work_order_complete", "asset", order.asset_code, order.reference)
-    return get_work_order(store, reference)
+    return get_work_order(store, order.reference)
 
 
 def cancel_work_order(
     store: Store, actor: str | None, reference: str, *, note: str = ""
 ) -> WorkOrder:
     """Cancel an open or planned work order, keeping the record."""
-    remark = values.optional_text(note, field="note", max_length=1000)
+    remark = values.note_text(note, max_length=1000)
     with store.mutation(actor) as who:
         order = _live_order(store, reference, "cancelled")
         store.execute(
@@ -405,7 +405,7 @@ def cancel_work_order(
             (remark, order.id),
         )
         store.audit(who, "asset.work_order_cancel", "asset", order.asset_code, order.reference)
-    return get_work_order(store, reference)
+    return get_work_order(store, order.reference)
 
 
 def list_work_orders(

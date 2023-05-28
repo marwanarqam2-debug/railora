@@ -122,13 +122,8 @@ def impose_on_section(
             utc_now_iso(),
         ),
     )
-    store.audit(
-        who,
-        "asset.restriction_impose",
-        "asset",
-        asset.code,
-        f"{reference} {limit} km/h until {expires}",
-    )
+    detail = f"{reference} {limit} km/h until {expires}"
+    store.audit(who, "asset.restriction_impose", "asset", asset.code, detail)
     return get_restriction(store, reference)
 
 
@@ -179,8 +174,8 @@ def lift_restriction(
     store: Store, actor: str | None, reference: str, *, on_date: str, note: str = ""
 ) -> SpeedRestriction:
     """Lift a restriction early; a second person, never its imposer."""
-    lifted = values.parse_date(on_date, field="on_date")
-    remark = values.optional_text(note, field="note", max_length=500)
+    lifted = values.on_day(on_date)
+    remark = values.note_text(note, max_length=500)
     with store.mutation(actor) as who:
         restriction = get_restriction(store, reference)
         if restriction.status != "active":
@@ -205,7 +200,7 @@ def lift_restriction(
         store.audit(
             who, "asset.restriction_lift", "asset", restriction.asset_code, restriction.reference
         )
-    return get_restriction(store, reference)
+    return get_restriction(store, restriction.reference)
 
 
 def list_restrictions(
@@ -227,8 +222,7 @@ def list_restrictions(
         _restriction_from_row,
     )
     if on_date:
-        day = values.parse_date(on_date, field="on_date")
-        rows = [row for row in rows if row.in_force_on(day)]
+        rows = [row for row in rows if row.in_force_on(values.on_day(on_date))]
     return rows
 
 
@@ -236,18 +230,18 @@ def effective_speed_limit(
     store: Store, from_code: str, to_code: str, *, on_date: str
 ) -> dict[str, object]:
     """Line speed on a section as slowed by restrictions in force that day."""
-    day = values.parse_date(on_date, field="on_date")
+    speed_day = values.on_day(on_date)
     section = network.require_section(store, from_code, to_code)
     live = [
         row
         for row in list_restrictions(
             store, section_from=section.from_code, section_to=section.to_code
         )
-        if row.in_force_on(day)
+        if row.in_force_on(speed_day)
     ]
     return {
         "section": f"{section.from_code}-{section.to_code}",
-        "on_date": day.isoformat(),
+        "on_date": speed_day.isoformat(),
         "line_speed_kmh": section.max_speed_kmh,
         "effective_kmh": min([section.max_speed_kmh, *(r.limit_kmh for r in live)]),
         "restrictions": [row.to_dict() for row in live],

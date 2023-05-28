@@ -265,14 +265,14 @@ def validate_next_stop(
     if arrival_min is not None and departure_min is not None and departure_min < arrival_min:
         raise ValidationError("departure must not be before arrival at the same stop")
     platform_number = require_int_range(platform, field="platform", minimum=1, maximum=40)
-    station = network.get_station(store, station_code)
-    if platform_number > station.platforms:
+    validate_station = network.get_station(store, station_code)
+    if platform_number > validate_station.platforms:
         raise ValidationError(
-            f"station {station.code} has {station.platforms} platforms; "
+            f"station {validate_station.code} has {validate_station.platforms} platforms; "
             f"platform {platform_number} does not exist"
         )
     if previous is not None:
-        if previous.station_code == station.code:
+        if previous.station_code == validate_station.code:
             raise ValidationError("consecutive stops at the same station are not a journey")
         if previous.departure_min is None:
             raise ValidationError(
@@ -284,24 +284,24 @@ def validate_next_stop(
         if first_time <= previous.departure_min:
             raise ValidationError(
                 "stop times must increase along the service; "
-                f"{station.code} at {format_clock(first_time)} is not after "
+                f"{validate_station.code} at {format_clock(first_time)} is not after "
                 f"{previous.station_code} departure {format_clock(previous.departure_min)}"
             )
-        section = network.section_between(store, previous.station_code, station.code)
+        section = network.section_between(store, previous.station_code, validate_station.code)
         if section is None:
             raise ConflictError(
-                f"no track section connects {previous.station_code} and {station.code}",
+                f"no track section connects {previous.station_code} and {validate_station.code}",
                 code="no_section",
             )
         scheduled = first_time - previous.departure_min
         if scheduled < section.min_running_minutes:
             raise ConflictError(
-                f"{previous.station_code} to {station.code} needs at least "
+                f"{previous.station_code} to {validate_station.code} needs at least "
                 f"{section.min_running_minutes:.1f} minutes at the speed limit; "
                 f"the timetable allows {scheduled}",
                 code="running_time_too_short",
             )
-    return station, platform_number
+    return validate_station, platform_number
 
 
 def add_stop(

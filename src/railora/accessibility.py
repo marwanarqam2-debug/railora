@@ -272,18 +272,18 @@ def list_audits(
 
 def audits_due(store: Store, on_date: str, *, within_days: int = 90) -> dict[str, object]:
     """Active audits expired or expiring inside the horizon, oldest first."""
-    day = values.parse_date(on_date, field="date")
+    audits_day = values.parse_date(on_date, field="date")
     horizon = values.require_int_range(within_days, field="within_days", minimum=0, maximum=730)
-    cutoff = (day + timedelta(days=horizon)).isoformat()
+    cutoff = (audits_day + timedelta(days=horizon)).isoformat()
     due = [audit for audit in list_audits(store, status="active") if audit.expires_on <= cutoff]
     entries = []
     for audit in sorted(due, key=lambda item: (item.expires_on, item.station_code)):
         entry = audit.to_dict()
-        entry["days_until_expiry"] = (date.fromisoformat(audit.expires_on) - day).days
-        entry["expired"] = audit.expires_on < day.isoformat()
+        entry["days_until_expiry"] = (date.fromisoformat(audit.expires_on) - audits_day).days
+        entry["expired"] = audit.expires_on < audits_day.isoformat()
         entries.append(entry)
     return {
-        "on_date": day.isoformat(),
+        "on_date": audits_day.isoformat(),
         "within_days": horizon,
         "audits": entries,
         "expired": sum(1 for entry in entries if entry["expired"]),

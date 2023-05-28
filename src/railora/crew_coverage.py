@@ -111,13 +111,13 @@ def _gap_role(service: timetable.Service, role: str) -> str:
 def _require_gap(
     store: Store, service_code: str, service_date: str, role: str
 ) -> tuple[timetable.Service, str]:
-    service = timetable.get_service(store, service_code, service_date)
-    wanted = _gap_role(service, role)
-    if wanted not in missing_roles(store, service):
+    gap_service = timetable.get_service(store, service_code, service_date)
+    wanted = _gap_role(gap_service, role)
+    if wanted not in missing_roles(store, gap_service):
         raise ConflictError(
-            f"{service.ref} already has a {wanted} rostered", code="role_already_covered"
+            f"{gap_service.ref} already has a {wanted} rostered", code="role_already_covered"
         )
-    return service, wanted
+    return gap_service, wanted
 
 
 def candidates(store: Store, service_code: str, service_date: str, role: str) -> dict[str, object]:
@@ -200,13 +200,13 @@ def fill_gap(
     """
     service, wanted = _require_gap(store, service_code, service_date, role)
     if crew_code is not None:
-        member = crew.get_member(store, crew_code)
-        if member.role != wanted:
+        fill_member = crew.get_member(store, crew_code)
+        if fill_member.role != wanted:
             raise ValidationError(
-                f"{member.code} is a {member.role}, not a {wanted}",
+                f"{fill_member.code} is a {fill_member.role}, not a {wanted}",
                 code="coverage_role_mismatch",
             )
-        chosen = member.code
+        chosen = fill_member.code
     else:
         ranked = _ranked(store, service, wanted)
         best = next((item for item in ranked if item["eligible"]), None)
@@ -220,7 +220,7 @@ def fill_gap(
     return service.entry(
         role=wanted,
         assigned=chosen,
-        roster=[member.code for member in roster],
+        roster=[fill_member.code for fill_member in roster],
         remaining_missing_roles=missing_roles(store, refreshed),
     )
 

@@ -19,9 +19,9 @@ from railora.values import format_clock, parse_date_range, range_entry
 
 def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> dict[str, object]:
     """Duties, rest gaps and weekly totals for one member over a range."""
-    member = crew.get_member(store, crew_code)
+    duty_member = crew.get_member(store, crew_code)
     start, end = parse_date_range(from_date, to_date)
-    duties = sorted(crew.duties_for(store, member), key=lambda item: item[1][0])
+    duties = sorted(crew.duties_for(store, duty_member), key=lambda item: item[1][0])
     entries: list[dict[str, object]] = []
     weekly: dict[str, int] = {}
     previous_end: int | None = None
@@ -51,8 +51,8 @@ def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> d
     return range_entry(
         start,
         end,
-        crew=member.code,
-        role=member.role,
+        crew=duty_member.code,
+        role=duty_member.role,
         duties=entries,
         duty_count=len(entries),
         total_minutes=total,
@@ -62,7 +62,7 @@ def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> d
         min_rest_min=crew.MIN_REST_MIN,
         unavailability=[
             item.to_dict()
-            for item in crew.list_unavailability(store, crew_code=member.code)
+            for item in crew.list_unavailability(store, crew_code=duty_member.code)
             if crew.overlaps_range(item, start.isoformat(), end.isoformat())
         ],
     )

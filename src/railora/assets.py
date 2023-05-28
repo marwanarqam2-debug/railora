@@ -166,10 +166,7 @@ def asset_code_or_none(store: Store, code: str | None) -> str | None:
 
 
 def _asset_location(
-    store: Store,
-    station_code: str | None,
-    section_from: str | None,
-    section_to: str | None,
+    store: Store, station_code: str | None, section_from: str | None, section_to: str | None
 ) -> tuple[int | None, str | None]:
     """Resolve the one location an asset names, refusing stray extras."""
     named = [part for part in (station_code, section_from, section_to) if part]
@@ -306,7 +303,7 @@ def renew_asset(
     renewal_cost_cents: int | None = None,
 ) -> Asset:
     """Record a renewal: life restarts, condition resets, estimate updates."""
-    renewed = values.parse_date(on_date, field="on_date")
+    renewed = values.on_day(on_date)
     grade = require_condition(condition_grade)
     cost = (
         None
@@ -327,7 +324,7 @@ def renew_asset(
             (renewed.isoformat(), grade, cost, asset.code),
         )
         store.audit(who, "asset.renew", "asset", asset.code, f"renewed {renewed} condition {grade}")
-    return get_asset(store, code)
+    return get_asset(store, asset.code)
 
 
 def retire_asset(store: Store, actor: str | None, code: str) -> Asset:
@@ -350,4 +347,4 @@ def retire_asset(store: Store, actor: str | None, code: str) -> Asset:
             "UPDATE infrastructure_assets SET status = 'retired' WHERE code = ?", (asset.code,)
         )
         store.audit(who, "asset.retire", "asset", asset.code, asset.name)
-    return get_asset(store, code)
+    return get_asset(store, asset.code)

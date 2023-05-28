@@ -42,12 +42,12 @@ def audit_state(audit: accessibility.AccessibilityAudit | None, on_date: date) -
 
 def station_verdict(store: Store, station_code: str, on_date: date) -> dict[str, object]:
     """Blockers and warnings for step-free travel through one station now."""
-    station = network.get_station(store, station_code)
-    profile = accessibility.profile_for(store, station.code)
-    access = facilities.station_accessibility(store, station.code)
-    state = audit_state(accessibility.active_audit(store, station.code), on_date)
+    verdict_station = network.get_station(store, station_code)
+    profile = accessibility.profile_for(store, verdict_station.code)
+    access = facilities.station_accessibility(store, verdict_station.code)
+    state = audit_state(accessibility.active_audit(store, verdict_station.code), on_date)
     open_outages = accessibility_outages.list_outages(
-        store, station_code=station.code, status="open"
+        store, station_code=verdict_station.code, status="open"
     )
     route = profile.step_free_route if profile else None
     # A full profile route that depends on recorded lifts/ramps gaps the
@@ -64,23 +64,27 @@ def station_verdict(store: Store, station_code: str, on_date: date) -> dict[str,
     blockers: list[str] = []
     warnings: list[str] = []
     if route == "none":
-        blockers.append(f"{station.code} has no step-free route")
+        blockers.append(f"{verdict_station.code} has no step-free route")
     elif route == "partial":
-        warnings.append(f"{station.code} step-free route is only partial")
+        warnings.append(f"{verdict_station.code} step-free route is only partial")
     elif route is None:
-        if station.step_free:
-            warnings.append(f"{station.code} has no accessibility profile")
+        if verdict_station.step_free:
+            warnings.append(f"{verdict_station.code} has no accessibility profile")
         else:
-            blockers.append(f"{station.code} is not advertised step-free")
+            blockers.append(f"{verdict_station.code} is not advertised step-free")
     if gap:
-        blockers.append(f"{station.code} has no open lift or ramp")
-    if profile is not None and route == "full" and not station.step_free:
-        warnings.append(f"{station.code} profile is full but station is not advertised step-free")
-    if profile is not None and route != "full" and station.step_free:
-        warnings.append(f"{station.code} is advertised step-free but profile route is {route}")
+        blockers.append(f"{verdict_station.code} has no open lift or ramp")
+    if profile is not None and route == "full" and not verdict_station.step_free:
+        warnings.append(
+            f"{verdict_station.code} profile is full but station is not advertised step-free"
+        )
+    if profile is not None and route != "full" and verdict_station.step_free:
+        warnings.append(
+            f"{verdict_station.code} is advertised step-free but profile route is {route}"
+        )
     for outage in open_outages:
         message = (
-            f"{station.code} {outage.facility_kind} {outage.facility_code} "
+            f"{verdict_station.code} {outage.facility_kind} {outage.facility_code} "
             f"outage {outage.reference}"
         )
         if outage.facility_kind in facilities.STEP_FREE_KINDS and gap:
@@ -88,13 +92,13 @@ def station_verdict(store: Store, station_code: str, on_date: date) -> dict[str,
         else:
             warnings.append(message)
     if state in ("none", "expired", "conditional"):
-        warnings.append(f"{station.code} accessibility audit is {state}")
+        warnings.append(f"{verdict_station.code} accessibility audit is {state}")
     elif state == "fail":
-        blockers.append(f"{station.code} accessibility audit failed")
-    step_free_now = not gap and (route == "full" or (route is None and station.step_free))
+        blockers.append(f"{verdict_station.code} accessibility audit failed")
+    step_free_now = not gap and (route == "full" or (route is None and verdict_station.step_free))
     return {
-        "station": station.code,
-        "advertised_step_free": station.step_free,
+        "station": verdict_station.code,
+        "advertised_step_free": verdict_station.step_free,
         "profile_route": route,
         "profile": profile.to_dict() if profile else None,
         "step_free_now": step_free_now,
@@ -113,9 +117,9 @@ def station_profile(
 ) -> dict[str, object]:
     """The full accessibility picture for one station as of a day."""
     day = values.date_or_today(on_date, field="date")
-    station = network.get_station(store, station_code)
-    audit = accessibility.active_audit(store, station.code)
-    verdict = station_verdict(store, station.code, day)
+    profile_station = network.get_station(store, station_code)
+    audit = accessibility.active_audit(store, profile_station.code)
+    verdict = station_verdict(store, profile_station.code, day)
     shared = (
         "station",
         "advertised_step_free",
@@ -129,10 +133,10 @@ def station_profile(
     )
     return {
         **{key: verdict[key] for key in shared},
-        "name": station.name,
+        "name": profile_station.name,
         "on_date": day.isoformat(),
         "audit": audit.to_dict() if audit else None,
-        "facilities": facilities.station_accessibility(store, station.code),
+        "facilities": facilities.station_accessibility(store, profile_station.code),
         "partial": bool(verdict["blockers"]),
     }
 
@@ -168,12 +172,12 @@ def step_free_journey(
     route, stale audit, unstaffed at the travel minute) leave it
     feasible with warnings rather than silently clean.
     """
-    day = values.parse_date(on_date, field="date")
+    step_day = values.parse_date(on_date, field="date")
     plan = journeys.plan_journey(
         store,
         origin_code,
         destination_code,
-        day.isoformat(),
+        step_day.isoformat(),
         earliest_min=earliest_min,
         min_connection_min=min_connection_min,
     )
@@ -181,7 +185,7 @@ def step_free_journey(
 
     def verdict_for(code: str) -> dict[str, object]:
         if code not in verdicts:
-            verdicts[code] = station_verdict(store, code, day)
+            verdicts[code] = station_verdict(store, code, step_day)
         return verdicts[code]
 
     annotated: list[dict[str, object]] = []
@@ -225,9 +229,10 @@ def step_free_journey(
         "partial": feasible == 0,
     }
 
+    # The SLA view is the assistance report itself: one computation in
+    # assistance_reports.py, so report and SLA figures cannot drift apart.
 
-# The SLA view is the assistance report itself: one computation in
-# assistance_reports.py, so report and SLA figures cannot drift apart.
+
 assistance_sla = assistance_reports.assistance_report
 
 
@@ -268,11 +273,11 @@ def compliance_report(
     if bool(service_code) != bool(service_date):
         raise ValidationError("route compliance needs both a service and its date")
     if service_code and service_date:
-        service = timetable.get_service(store, service_code, service_date)
-        codes = [stop.station_code for stop in service.stops]
+        compliance_service = timetable.get_service(store, service_code, service_date)
+        codes = [stop.station_code for stop in compliance_service.stops]
         route: dict[str, object] | None = {
-            "service": service.code,
-            "date": service.service_date,
+            "service": compliance_service.code,
+            "date": compliance_service.service_date,
             "stations": codes,
         }
     else:

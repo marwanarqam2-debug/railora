@@ -20,7 +20,7 @@ from railora.store import Store
 
 
 def _day(on_date: str) -> date:
-    return values.parse_date(on_date, field="on_date")
+    return values.on_day(on_date)
 
 
 def _live_leases(store: Store, day: date) -> list[leases.RetailLease]:

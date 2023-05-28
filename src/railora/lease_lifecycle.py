@@ -105,7 +105,7 @@ def terminate_lease(
     reason: str,
 ) -> leases.RetailLease:
     """End a lease early at its break date, notice duly served."""
-    ends = values.parse_date(on_date, field="on_date")
+    ends = values.on_day(on_date)
     notice = values.parse_date(notice_on, field="notice_on")
     why = values.require_text(reason, field="reason", max_length=500)
     with store.mutation(actor) as who:
@@ -143,7 +143,7 @@ def expire_lease(
     store: Store, actor: str | None, reference: str, *, on_date: str
 ) -> leases.RetailLease:
     """Mark a lease ended once its term has run out."""
-    day = values.parse_date(on_date, field="on_date")
+    day = values.on_day(on_date)
     with store.mutation(actor) as who:
         lease = _active_lease(store, reference, "expired")
         if day.isoformat() <= lease.ends_on:

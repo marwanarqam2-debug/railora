@@ -266,24 +266,24 @@ def assign_unit(
     store: Store, actor: str | None, service_code: str, service_date: str, unit_code: str
 ) -> list[StockUnit]:
     with store.mutation(actor) as who:
-        service = timetable.get_service(store, service_code, service_date)
-        if service.status in ("completed", "cancelled"):
+        assign_service = timetable.get_service(store, service_code, service_date)
+        if assign_service.status in ("completed", "cancelled"):
             raise StateError(
-                f"cannot assign stock to a {service.status} service", code="service_closed"
+                f"cannot assign stock to a {assign_service.status} service", code="service_closed"
             )
         unit = get_unit(store, unit_code)
-        _check_assignable(store, service, unit)
+        _check_assignable(store, assign_service, unit)
         try:
             store.execute(
                 "INSERT INTO formations(service_id, unit_id) VALUES (?, ?)",
-                (service.id, unit.id),
+                (assign_service.id, unit.id),
             )
         except sqlite3.IntegrityError as exc:
             raise ConflictError(
-                f"unit {unit.code} is already in the formation of {service.code}",
+                f"unit {unit.code} is already in the formation of {assign_service.code}",
                 code="unit_already_assigned",
             ) from exc
-        store.audit(who, "formation.assign", "service", service.ref, unit.code)
+        store.audit(who, "formation.assign", "service", assign_service.ref, unit.code)
     return _formation_after(store, service_code, service_date)
 
 
@@ -291,22 +291,22 @@ def unassign_unit(
     store: Store, actor: str | None, service_code: str, service_date: str, unit_code: str
 ) -> list[StockUnit]:
     with store.mutation(actor) as who:
-        service = timetable.get_service(store, service_code, service_date)
+        unassign_service = timetable.get_service(store, service_code, service_date)
         unit = get_unit(store, unit_code)
         deleted = store.delete_count(
             "DELETE FROM formations WHERE service_id = ? AND unit_id = ?",
-            (service.id, unit.id),
+            (unassign_service.id, unit.id),
         )
         if deleted == 0:
             raise NotFoundError(
-                f"unit {unit.code} is not in the formation of {service.code}",
+                f"unit {unit.code} is not in the formation of {unassign_service.code}",
                 code="unit_not_assigned",
             )
         store.audit(
             who,
             "formation.unassign",
             "service",
-            service.ref,
+            unassign_service.ref,
             unit.code,
         )
     return _formation_after(store, service_code, service_date)

@@ -60,19 +60,19 @@ def report_defect(
     level = values.require_choice(severity, SEVERITIES, field="severity")
     text = values.require_text(description, field="description")
     with store.mutation(actor) as who:
-        unit = stock.get_unit(store, unit_code)
-        if unit.status == "withdrawn":
+        report_unit = stock.get_unit(store, unit_code)
+        if report_unit.status == "withdrawn":
             raise StateError(
-                f"unit {unit.code} is withdrawn; defects are not tracked for it",
+                f"unit {report_unit.code} is withdrawn; defects are not tracked for it",
                 code="unit_withdrawn",
             )
         cursor = store.execute(
             "INSERT INTO unit_defects(unit_id, severity, description, status, "
             "reported_by, reported_at) VALUES (?, ?, ?, 'open', ?, ?)",
-            (unit.id, level, text, who, utc_now_iso()),
+            (report_unit.id, level, text, who, utc_now_iso()),
         )
         defect_id = int(cursor.lastrowid or 0)
-        store.audit(who, "stock.defect_report", "stock_unit", unit.code, level)
+        store.audit(who, "stock.defect_report", "stock_unit", report_unit.code, level)
     return get_defect(store, defect_id)
 
 

@@ -97,11 +97,11 @@ def grant_certification(
     named_issuer = values.require_text(issuer, field="issuer", max_length=120)
     expires = issued + timedelta(days=grant_span)
     with store.mutation(actor) as who:
-        member = crew.get_member(store, crew_code)
-        held_already = _live_cert(store, member.id, chosen_kind)
+        grant_member = crew.get_member(store, crew_code)
+        held_already = _live_cert(store, grant_member.id, chosen_kind)
         if held_already is not None and held_already.expires_on >= issued.isoformat():
             raise ConflictError(
-                f"{member.code} already holds a live {chosen_kind} certificate "
+                f"{grant_member.code} already holds a live {chosen_kind} certificate "
                 f"until {held_already.expires_on}; renew or revoke it instead",
                 code="certification_live",
             )
@@ -110,7 +110,7 @@ def grant_certification(
             "(crew_id, kind, issued_on, expires_on, issuer, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?)",
             (
-                member.id,
+                grant_member.id,
                 chosen_kind,
                 issued.isoformat(),
                 expires.isoformat(),
@@ -122,7 +122,7 @@ def grant_certification(
             who,
             "crew.cert_grant",
             "crew_member",
-            member.code,
+            grant_member.code,
             f"{chosen_kind} until {expires.isoformat()}",
         )
     return get_certification(store, cert_id)

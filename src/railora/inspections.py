@@ -149,7 +149,7 @@ def plan_shift(
         raise ConflictError("a service shift is onboard work", code="inspection_shift_kind")
     if station_code and chosen_kind == "onboard":
         raise ConflictError("a station shift is not onboard work", code="inspection_shift_kind")
-    remark = values.optional_text(note, field="note", max_length=500)
+    remark = values.note_text(note, max_length=500)
     with store.mutation(actor) as who:
         service_id: int | None = None
         station: str | None = None

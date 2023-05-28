@@ -133,7 +133,7 @@ def repair_fault(
     store: Store, actor: str | None, reference: str, *, on_date: str, note: str = ""
 ) -> ValidatorFault:
     day = values.parse_date(on_date, field="repair date")
-    remark = values.optional_text(note, field="note", max_length=500)
+    remark = values.note_text(note, max_length=500)
     with store.mutation(actor) as who:
         fault = get_fault(store, reference)
         if fault.status != "open":

@@ -335,8 +335,8 @@ def overdue_inspections(store: Store, on_date: str) -> list[dict[str, object]]:
 
 def station_accessibility(store: Store, station_code: str) -> dict[str, object]:
     """Step-free truth for one station, derived from its facilities."""
-    station = network.get_station(store, station_code)
-    facilities = list_facilities(store, station_code=station.code)
+    accessibility_station = network.get_station(store, station_code)
+    facilities = list_facilities(store, station_code=accessibility_station.code)
     open_step_free = [
         item.code for item in facilities if item.kind in STEP_FREE_KINDS and item.status == "open"
     ]
@@ -345,12 +345,12 @@ def station_accessibility(store: Store, station_code: str) -> dict[str, object]:
         for kind in ("escalator", "hearing_loop")
     }
     return {
-        "station": station.code,
-        "advertised_step_free": station.step_free,
+        "station": accessibility_station.code,
+        "advertised_step_free": accessibility_station.step_free,
         "open_step_free_facilities": open_step_free,
         "open_escalators": by_kind["escalator"],
         "open_hearing_loops": by_kind["hearing_loop"],
-        "access_gap": station.step_free and not open_step_free,
+        "access_gap": accessibility_station.step_free and not open_step_free,
         "facilities_open": sum(1 for item in facilities if item.status == "open"),
         "facilities_total": len(facilities),
         "facilities": [item.to_dict() for item in facilities],
