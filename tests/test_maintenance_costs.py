@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from tests.railora_fixtures import DAY, ServiceTestCase
+from railora_fixtures import DAY, ServiceTestCase
 
 from railora import maintenance, maintenance_reports
 

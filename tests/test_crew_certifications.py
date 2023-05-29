@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.railora_fixtures import DAY, TicketingTestCase
+from railora_fixtures import DAY, TicketingTestCase
 
 from railora import certifications
 from railora.errors import RailoraError

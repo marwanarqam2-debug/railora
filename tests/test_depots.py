@@ -6,7 +6,7 @@ import io
 import json
 import unittest
 
-from tests.railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
+from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
 
 from railora import (
     crew,

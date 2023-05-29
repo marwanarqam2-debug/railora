@@ -7,7 +7,7 @@ import json
 import unittest
 from datetime import date
 
-from tests.railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
+from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
 
 from railora import (
     asset_inspections,
