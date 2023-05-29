@@ -86,13 +86,13 @@ def add_meter(
         else:
             if not unit_code or section_from or section_to:
                 raise ConflictError("a unit meter needs a unit and no section", code="meter_target")
-            unit = stock.get_unit(store, unit_code)
-            if unit.power != "electric":
+            add_unit = stock.get_unit(store, unit_code)
+            if add_unit.power != "electric":
                 raise ConflictError(
-                    f"unit {unit.code} is {unit.power}; a kWh meter needs an electric unit",
+                    f"unit {add_unit.code} is {add_unit.power}; a kWh meter needs an electric unit",
                     code="meter_unit_not_electric",
                 )
-            unit_id = unit.id
+            unit_id = add_unit.id
         try:
             store.execute(
                 "INSERT INTO energy_meters(code, kind, section_id, unit_id, installed_on, "

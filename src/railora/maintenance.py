@@ -116,19 +116,19 @@ def schedule_maintenance(
     text = require_text(description, field="description", max_length=500)
     due = parse_date(due_date, field="due date").isoformat()
     with store.mutation(actor) as who:
-        unit = stock.get_unit(store, unit_code)
-        if unit.status == "withdrawn":
+        schedule_unit = stock.get_unit(store, unit_code)
+        if schedule_unit.status == "withdrawn":
             raise StateError(
-                f"unit {unit.code} is withdrawn; maintenance is pointless",
+                f"unit {schedule_unit.code} is withdrawn; maintenance is pointless",
                 code="unit_withdrawn",
             )
         record_id = store.insert_id(
             "INSERT INTO maintenance_records"
             "(unit_id, kind, description, due_date, status, created_by, created_at, "
             "estimated_cents) VALUES (?, ?, ?, ?, 'scheduled', ?, ?, ?)",
-            (unit.id, chosen_kind, text, due, who, utc_now_iso(), estimate),
+            (schedule_unit.id, chosen_kind, text, due, who, utc_now_iso(), estimate),
         )
-        store.audit(who, "maintenance.schedule", "maintenance", str(record_id), unit.code)
+        store.audit(who, "maintenance.schedule", "maintenance", str(record_id), schedule_unit.code)
     return get_maintenance(store, record_id)
 
 

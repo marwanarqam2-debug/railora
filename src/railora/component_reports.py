@@ -86,9 +86,9 @@ def unit_component_summary(
     store: Store, unit_code: str, *, on_date: str | None = None
 ) -> dict[str, object]:
     """One unit's installed components with worst health and next expiry."""
-    unit = stock.get_unit(store, unit_code)
+    summary_unit = stock.get_unit(store, unit_code)
     views = components.list_components(
-        store, unit_code=unit.code, status="installed", on_date=on_date
+        store, unit_code=summary_unit.code, status="installed", on_date=on_date
     )
     severity = {"overdue": 0, "due_soon": 1, "ok": 2}
     worst = min((str(view["health"]) for view in views), key=lambda h: severity[h], default="ok")
@@ -98,8 +98,8 @@ def unit_component_summary(
         if view["remaining_days"] is not None
     ]
     return {
-        "unit": unit.code,
-        "unit_status": unit.status,
+        "unit": summary_unit.code,
+        "unit_status": summary_unit.status,
         "installed": len(views),
         "worst_health": worst,
         "next_expiry_days": min(expiries) if expiries else None,

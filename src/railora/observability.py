@@ -123,8 +123,17 @@ def health(store: Store, *, on_date: str | None = None) -> dict[str, object]:
         "(SELECT COUNT(*) FROM complaints WHERE resolution_due_on < ? AND status IN "
         "('received', 'triaged', 'investigating', 'reopened')) "
         "AS complaints_past_resolution_sla, "
-        "(SELECT COUNT(*) FROM complaints WHERE status = 'received') AS untriaged_complaints",
-        (day.isoformat(),) * 8,
+        "(SELECT COUNT(*) FROM complaints WHERE status = 'received') AS untriaged_complaints, "
+        "(SELECT COUNT(*) FROM infrastructure_assets a WHERE a.status = 'active' AND "
+        "COALESCE((SELECT MAX(i.inspected_on) FROM asset_inspections i "
+        "WHERE i.asset_code = a.code), a.installed_on) "
+        "< date(?, '-' || a.inspection_interval_days || ' days')) "
+        "AS overdue_asset_inspections, "
+        "(SELECT COUNT(*) FROM asset_work_orders WHERE status IN ('open', 'planned') "
+        "AND severity = 'critical') AS open_critical_asset_work_orders, "
+        "(SELECT COUNT(*) FROM speed_restrictions WHERE status = 'active' "
+        "AND imposed_on <= ? AND expires_on >= ?) AS active_speed_restrictions",
+        (day.isoformat(),) * 11,
     )
     warnings = dict(row) if row is not None else {}
     return {
@@ -226,6 +235,14 @@ def metrics_text(store: Store) -> str:
         (
             "railora_complaints_by_status",
             "SELECT ? AS metric, status, COUNT(*) AS n FROM complaints GROUP BY status",
+        ),
+        (
+            "railora_asset_work_orders_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM asset_work_orders GROUP BY status",
+        ),
+        (
+            "railora_speed_restrictions_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM speed_restrictions GROUP BY status",
         ),
         (
             "railora_safety_assessments_by_status",

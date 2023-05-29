@@ -205,6 +205,21 @@ def section_between(store: Store, first: str, second: str) -> Section | None:
     return _section_from_row(row) if row is not None else None
 
 
+def require_section(store: Store, from_code: str, to_code: str) -> Section:
+    """The section between two stations, or a conflict naming the gap.
+
+    Possessions, hazards, assets and restrictions all resolve a named
+    pair of stations to their section the same way; one home for the
+    lookup keeps the error wording and code identical everywhere.
+    """
+    first = require_station_code(store, from_code)
+    second = require_station_code(store, to_code)
+    section = section_between(store, first, second)
+    if section is None:
+        raise ConflictError(f"no track section connects {first} and {second}", code="no_section")
+    return section
+
+
 def sections_by_pair(store: Store) -> dict[tuple[str, str], Section]:
     """Every section keyed by both station orders, loaded in one query.
 

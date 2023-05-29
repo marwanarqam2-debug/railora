@@ -161,10 +161,10 @@ def install_component(
         else None
     )
     with store.mutation(actor) as who:
-        unit = stock.get_unit(store, unit_code)
-        if unit.status == "withdrawn":
+        install_unit = stock.get_unit(store, unit_code)
+        if install_unit.status == "withdrawn":
             raise StateError(
-                f"unit {unit.code} is withdrawn; no component installs",
+                f"unit {install_unit.code} is withdrawn; no component installs",
                 code="unit_withdrawn",
             )
         clash = store.fetchone(
@@ -181,7 +181,7 @@ def install_component(
             "life_km, life_days, installed_by, installed_at) "
             "VALUES (?, ?, ?, 'installed', ?, ?, ?, ?, ?)",
             (
-                unit.id,
+                install_unit.id,
                 chosen_kind,
                 serial_text,
                 installed.isoformat(),
@@ -195,7 +195,7 @@ def install_component(
             who,
             "stock.component_install",
             "stock_unit",
-            unit.code,
+            install_unit.code,
             f"{chosen_kind} {serial_text}",
         )
     return component_view(store, get_component(store, component_id))

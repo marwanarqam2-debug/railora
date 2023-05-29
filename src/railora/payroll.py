@@ -186,16 +186,17 @@ def generate_payslip(
     """Generate or regenerate the draft payslip for one crew period."""
     start, end = values.parse_date_range(period_start, period_end, max_days=92)
     with store.mutation(actor) as who:
-        member = crew.get_member(store, crew_code)
-        lines = _priced_duties(store, member, start, end)
+        generate_member = crew.get_member(store, crew_code)
+        lines = _priced_duties(store, generate_member, start, end)
         if not lines:
             raise ConflictError(
-                f"{member.code} worked no duties {start} to {end}", code="payslip_no_duties"
+                f"{generate_member.code} worked no duties {start} to {end}",
+                code="payslip_no_duties",
             )
         existing = store.fetchone(
             "SELECT id, status FROM crew_payslips WHERE crew_code = ? "
             "AND period_start = ? AND period_end = ?",
-            (member.code, start.isoformat(), end.isoformat()),
+            (generate_member.code, start.isoformat(), end.isoformat()),
         )
         if existing is not None and existing["status"] != "draft":
             raise StateError(
@@ -211,8 +212,8 @@ def generate_payslip(
                 "status, duty_minutes, overtime_minutes, gross_cents, generated_by, "
                 "generated_at) VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?)",
                 (
-                    member.code,
-                    member.role,
+                    generate_member.code,
+                    generate_member.role,
                     start.isoformat(),
                     end.isoformat(),
                     duty_minutes,
@@ -251,7 +252,7 @@ def generate_payslip(
             who,
             "crew.payslip_generate",
             "crew_member",
-            member.code,
+            generate_member.code,
             f"{start}..{end} {values.format_money(gross)}",
         )
     return get_payslip(store, payslip_id)

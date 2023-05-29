@@ -221,7 +221,7 @@ def settle_compensation(
     passenger is owed is exactly what the audit trail exists to stop.
     """
     settled = values.require_choice(outcome, ("paid", "waived"), field="outcome")
-    note_text = values.optional_text(note, field="note", max_length=500)
+    note_text = values.note_text(note, max_length=500)
     if settled == "waived" and not note_text:
         raise ValidationError("waiving compensation needs a note saying why")
     with store.mutation(actor) as who:

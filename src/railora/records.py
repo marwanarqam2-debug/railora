@@ -302,6 +302,9 @@ _REFERENCE_QUERIES = {
     "validator_faults": "SELECT id FROM validator_faults WHERE reference = ?",
     "stabling_allocations": "SELECT id FROM stabling_allocations WHERE reference = ?",
     "shunt_moves": "SELECT id FROM shunt_moves WHERE reference = ?",
+    "asset_inspections": "SELECT id FROM asset_inspections WHERE reference = ?",
+    "asset_work_orders": "SELECT id FROM asset_work_orders WHERE reference = ?",
+    "speed_restrictions": "SELECT id FROM speed_restrictions WHERE reference = ?",
 }
 
 

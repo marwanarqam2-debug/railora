@@ -6,6 +6,39 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.58.0] - 2023-12-24
+
+### Added
+
+- Infrastructure asset register (schema v46): rail, sleeper, ballast,
+  signalling, points, level-crossing, bridge, tunnel and overhead-line
+  assets, each tied to exactly one section or station, with condition
+  grades, installation/renewal dates, expected life and inspection
+  interval defaulting by kind, remaining-life and next-inspection
+  derivation, renewal and retirement (refused with live work).
+- Track inspections: recorded findings restate condition (backdated
+  inspections refused); major/critical findings raise work orders in
+  the same transaction, critical also registers a safety hazard and
+  dated safety action scoped to the asset, gating possession
+  approval. Work orders plan into possessions on the asset's own
+  section and may renew the asset on completion.
+- Speed restrictions imposed from poor condition or a serious
+  finding, expiring by date and lifted early only by a second
+  person; effective section speed stated for a day. Inspection plan
+  (overdue/upcoming) and renewal planning (past-life and expiring
+  assets ranked by derived risk, estimated renewal cost by kind).
+  New `asset` CLI group; guide and reference updated; health
+  warnings and Prometheus gauges name overdue asset inspections,
+  open critical work orders and active restrictions.
+
+### Changed
+
+- Split depot dispatch and parser, stabling departures and
+  inspection dispatch into their own modules; shared
+  `network.require_section`, date/note value helpers and contextual
+  naming across modules.
+
+
 ## [0.57.0] - 2023-12-24
 
 ### Added

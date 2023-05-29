@@ -353,4 +353,108 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX shunt_moves_unit_idx ON shunt_moves(unit_id, move_date, status)",
         ),
     ),
+    (
+        46,
+        (
+            # Infrastructure asset register: track components,
+            # signalling, points, crossings, structures and overhead
+            # line equipment, each tied to exactly one section or
+            # station, with a condition grade, an expected life from
+            # installation or last renewal, a renewal cost estimate
+            # and the inspection interval its kind is examined on.
+            # Recorded inspections carry findings and severity; a
+            # major or critical finding raises a work order that can
+            # be planned into a possession, and poor condition can
+            # impose an expiring speed restriction on the section.
+            """
+            CREATE TABLE infrastructure_assets (
+                code TEXT PRIMARY KEY,
+                kind TEXT NOT NULL CHECK (kind IN (
+                    'rail', 'sleeper', 'ballast', 'signalling', 'points',
+                    'level_crossing', 'bridge', 'tunnel', 'overhead_line')),
+                name TEXT NOT NULL,
+                section_id INTEGER REFERENCES sections(id),
+                station_code TEXT REFERENCES stations(code),
+                condition_grade TEXT NOT NULL DEFAULT 'fair' CHECK (
+                    condition_grade IN ('good', 'fair', 'poor', 'critical')),
+                installed_on TEXT NOT NULL,
+                expected_life_years INTEGER NOT NULL
+                    CHECK (expected_life_years BETWEEN 1 AND 150),
+                last_renewed_on TEXT,
+                renewal_cost_cents INTEGER NOT NULL DEFAULT 0
+                    CHECK (renewal_cost_cents >= 0),
+                inspection_interval_days INTEGER NOT NULL
+                    CHECK (inspection_interval_days BETWEEN 1 AND 3650),
+                status TEXT NOT NULL DEFAULT 'active'
+                    CHECK (status IN ('active', 'retired')),
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                CHECK ((section_id IS NULL) != (station_code IS NULL)),
+                CHECK (last_renewed_on IS NULL OR last_renewed_on >= installed_on)
+            )
+            """,
+            """
+            CREATE TABLE asset_inspections (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                asset_code TEXT NOT NULL REFERENCES infrastructure_assets(code),
+                inspected_on TEXT NOT NULL, inspector TEXT NOT NULL,
+                condition_grade TEXT NOT NULL CHECK (
+                    condition_grade IN ('good', 'fair', 'poor', 'critical')),
+                severity TEXT NOT NULL DEFAULT 'none' CHECK (
+                    severity IN ('none', 'minor', 'major', 'critical')),
+                findings TEXT NOT NULL DEFAULT '',
+                recorded_by TEXT NOT NULL, created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE asset_work_orders (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                asset_code TEXT NOT NULL REFERENCES infrastructure_assets(code),
+                inspection_id INTEGER REFERENCES asset_inspections(id),
+                title TEXT NOT NULL,
+                severity TEXT NOT NULL CHECK (
+                    severity IN ('minor', 'major', 'critical')),
+                status TEXT NOT NULL DEFAULT 'open' CHECK (
+                    status IN ('open', 'planned', 'completed', 'cancelled')),
+                possession_id INTEGER REFERENCES possessions(id),
+                hazard_reference TEXT REFERENCES safety_hazards(reference),
+                due_on TEXT NOT NULL,
+                estimated_cost_cents INTEGER NOT NULL DEFAULT 0
+                    CHECK (estimated_cost_cents >= 0),
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                completed_on TEXT, completed_by TEXT,
+                completion_note TEXT NOT NULL DEFAULT '',
+                CHECK ((status = 'completed') = (completed_on IS NOT NULL)),
+                CHECK (status <> 'planned' OR possession_id IS NOT NULL)
+            )
+            """,
+            """
+            CREATE TABLE speed_restrictions (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                asset_code TEXT NOT NULL REFERENCES infrastructure_assets(code),
+                inspection_id INTEGER REFERENCES asset_inspections(id),
+                section_id INTEGER NOT NULL REFERENCES sections(id),
+                limit_kmh INTEGER NOT NULL CHECK (limit_kmh BETWEEN 5 AND 350),
+                reason TEXT NOT NULL,
+                imposed_on TEXT NOT NULL, expires_on TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active'
+                    CHECK (status IN ('active', 'lifted')),
+                imposed_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                lifted_by TEXT, lifted_on TEXT,
+                lift_note TEXT NOT NULL DEFAULT '',
+                CHECK (expires_on > imposed_on),
+                CHECK ((status = 'lifted') = (lifted_on IS NOT NULL))
+            )
+            """,
+            "CREATE INDEX assets_section_idx ON infrastructure_assets(section_id, status)",
+            "CREATE INDEX assets_station_idx ON infrastructure_assets(station_code, status)",
+            "CREATE INDEX asset_inspections_asset_idx "
+            "ON asset_inspections(asset_code, inspected_on DESC, id DESC)",
+            "CREATE INDEX asset_work_orders_asset_idx "
+            "ON asset_work_orders(asset_code, status, due_on)",
+            "CREATE INDEX asset_work_orders_possession_idx "
+            "ON asset_work_orders(possession_id, status)",
+            "CREATE INDEX speed_restrictions_section_idx "
+            "ON speed_restrictions(section_id, status, expires_on)",
+        ),
+    ),
 )

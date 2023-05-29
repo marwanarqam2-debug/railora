@@ -209,10 +209,10 @@ def _platform_proposals(
     proposals = []
     stations = sorted({str(c["station"]) for c in clashes if c["kind"] == "platform"})
     for station_code in stations:
-        station = network.get_station(store, station_code)
+        platform_station = network.get_station(store, station_code)
         current = next(stop.platform for stop in service.stops if stop.station_code == station_code)
         best: tuple[int, int] | None = None
-        for platform in range(1, station.platforms + 1):
+        for platform in range(1, platform_station.platforms + 1):
             if platform == current:
                 continue
             remaining = _remaining(

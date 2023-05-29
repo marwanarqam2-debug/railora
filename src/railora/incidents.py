@@ -92,7 +92,7 @@ def report_incident(
     delay = require_int_range(delay_min, field="delay_min", minimum=0, maximum=10000)
     text = require_text(description, field="description", max_length=500)
     with store.mutation(actor) as who:
-        service = timetable.get_service(store, service_code, service_date)
+        report_service = timetable.get_service(store, service_code, service_date)
         station_code = None
         if at_station is not None:
             station_code = network.get_station(store, at_station).code
@@ -101,7 +101,7 @@ def report_incident(
             "description, status, reported_by, reported_at) "
             "VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)",
             (
-                service.id,
+                report_service.id,
                 chosen_category,
                 chosen_severity,
                 delay,
@@ -116,7 +116,7 @@ def report_incident(
             "incident.report",
             "incident",
             str(incident_id),
-            f"{service.ref} +{delay}m",
+            f"{report_service.ref} +{delay}m",
         )
     return get_incident(store, incident_id)
 

@@ -172,30 +172,30 @@ def record_consumption(
             "regenerated energy cannot exceed gross consumption", code="regen_exceeds_gross"
         )
     with store.mutation(actor) as who:
-        service = timetable.get_service(store, service_code, service_date)
-        unit = stock.get_unit(store, unit_code)
-        if unit.power not in ENERGY_KINDS:
+        record_service = timetable.get_service(store, service_code, service_date)
+        record_unit = stock.get_unit(store, unit_code)
+        if record_unit.power not in ENERGY_KINDS:
             raise ConflictError(
-                f"unit {unit.code} is unpowered and consumes no traction energy",
+                f"unit {record_unit.code} is unpowered and consumes no traction energy",
                 code="unit_unpowered",
             )
-        if unit.id not in {formed.id for formed in stock.formation(store, service)}:
+        if record_unit.id not in {formed.id for formed in stock.formation(store, record_service)}:
             raise ConflictError(
-                f"unit {unit.code} is not in the formation of {service.code}",
+                f"unit {record_unit.code} is not in the formation of {record_service.code}",
                 code="unit_not_formed",
             )
-        if regenerated and not unit.regenerative:
+        if regenerated and not record_unit.regenerative:
             raise ConflictError(
-                f"unit {unit.code} has no regenerative braking fitted",
+                f"unit {record_unit.code} has no regenerative braking fitted",
                 code="regen_not_fitted",
             )
-        distance = service_distance_m(store, service)
+        distance = service_distance_m(store, record_service)
         if distance == 0:
             raise ConflictError(
-                f"service {service.code} runs over no known section; distance unknown",
+                f"service {record_service.code} runs over no known section; distance unknown",
                 code="distance_unknown",
             )
-        rate = get_rate(store, unit.power)
+        rate = get_rate(store, record_unit.power)
         expected = (rate.expected_milli_per_km * distance + 500) // 1000
         net = quantity - regenerated
         try:
@@ -204,9 +204,9 @@ def record_consumption(
                 "regenerated_milli, distance_m, expected_milli, cost_cents, carbon_grams, "
                 "recorded_by, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
-                    service.id,
-                    unit.id,
-                    unit.power,
+                    record_service.id,
+                    record_unit.id,
+                    record_unit.power,
                     quantity,
                     regenerated,
                     distance,
@@ -219,10 +219,10 @@ def record_consumption(
             )
         except sqlite3.IntegrityError as exc:
             raise ConflictError(
-                f"consumption for {unit.code} on {service.code} is already recorded",
+                f"consumption for {record_unit.code} on {record_service.code} is already recorded",
                 code="consumption_exists",
             ) from exc
-        store.audit(who, "energy.consumption", "service", service.ref, unit.code)
+        store.audit(who, "energy.consumption", "service", record_service.ref, record_unit.code)
     return get_consumption(store, record_id)
 
 

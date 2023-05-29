@@ -193,22 +193,22 @@ def book_consignment(
         rate_cents_per_kg, field="rate_cents_per_kg", minimum=0, maximum=100000
     )
     with store.mutation(actor) as who:
-        service = timetable.get_service(store, service_code, service_date)
-        if service.kind != "freight":
+        book_service = timetable.get_service(store, service_code, service_date)
+        if book_service.kind != "freight":
             raise ConflictError(
-                f"service {service.code} is a {service.kind} service; no freight",
+                f"service {book_service.code} is a {book_service.kind} service; no freight",
                 code="not_freight_service",
             )
-        if service.status not in ("draft", "published"):
+        if book_service.status not in ("draft", "published"):
             raise StateError(
-                f"cannot book freight on a {service.status} service", code="service_closed"
+                f"cannot book freight on a {book_service.status} service", code="service_closed"
             )
-        start, end = timetable.require_served_leg(store, service, origin, destination)
-        require_capacity(store, service, weight)
+        start, end = timetable.require_served_leg(store, book_service, origin, destination)
+        require_capacity(store, book_service, weight)
         price = weight * rate
         consignment_id, reference = insert_consignment(
             store,
-            service_id=service.id,
+            service_id=book_service.id,
             origin_code=start.code,
             destination_code=end.code,
             commodity=goods,
@@ -220,10 +220,11 @@ def book_consignment(
         store.audit(who, "freight.book", "consignment", reference, values.format_money(price))
     return get_consignment(store, reference)
 
+    # Which service statuses each consignment move may happen under. Loading
+    # onto a completed train or departing on a draft are operational nonsense
+    # the status ladder alone would happily allow.
 
-# Which service statuses each consignment move may happen under. Loading
-# onto a completed train or departing on a draft are operational nonsense
-# the status ladder alone would happily allow.
+
 SERVICE_STATES: dict[str, tuple[str, ...]] = {
     "loaded": ("draft", "published"),
     "in_transit": ("published",),

@@ -181,22 +181,24 @@ def cancel_entry(store: Store, actor: str | None, reference: str) -> WaitlistEnt
 
 def expire_entries(store: Store, actor: str | None, *, on_date: str) -> dict[str, object]:
     """Expire waiting entries whose expiry date has passed."""
-    day = values.parse_date(on_date, field="date")
+    expire_day = values.parse_date(on_date, field="date")
     with store.mutation(actor) as who:
         rows = store.fetchall(
             "SELECT reference FROM waitlist_entries "
             "WHERE status = 'waiting' AND expires_on < ? ORDER BY id",
-            (day.isoformat(),),
+            (expire_day.isoformat(),),
         )
         references = [str(row["reference"]) for row in rows]
         store.execute(
             "UPDATE waitlist_entries SET status = 'expired' "
             "WHERE status = 'waiting' AND expires_on < ?",
-            (day.isoformat(),),
+            (expire_day.isoformat(),),
         )
         if references:
-            store.audit(who, "waitlist.expire", "waitlist", day.isoformat(), ",".join(references))
-    return {"on": day.isoformat(), "expired": references, "expired_count": len(references)}
+            store.audit(
+                who, "waitlist.expire", "waitlist", expire_day.isoformat(), ",".join(references)
+            )
+    return {"on": expire_day.isoformat(), "expired": references, "expired_count": len(references)}
 
 
 def _waiting(store: Store, service: timetable.Service) -> list[WaitlistEntry]:
@@ -216,21 +218,21 @@ def promote_available(
     the current price and the entry records what was quoted, so the
     difference is visible rather than hidden.
     """
-    day = values.parse_date(on_date, field="date")
-    expire_entries(store, actor, on_date=day.isoformat())
-    service = timetable.get_service(store, service_code, service_date)
-    tickets.require_published_passenger(service, "waitlist promotion")
+    promote_day = values.parse_date(on_date, field="date")
+    expire_entries(store, actor, on_date=promote_day.isoformat())
+    promote_service = timetable.get_service(store, service_code, service_date)
+    tickets.require_published_passenger(promote_service, "waitlist promotion")
     promoted: list[dict[str, object]] = []
-    while records.as_int(tickets.seat_availability(store, service)["available"]) > 0:
-        waiting = _waiting(store, service)
+    while records.as_int(tickets.seat_availability(store, promote_service)["available"]) > 0:
+        waiting = _waiting(store, promote_service)
         if not waiting:
             break
         entry = waiting[0]
         ticket = tickets.sell_ticket(
             store,
             actor,
-            service.code,
-            service.service_date,
+            promote_service.code,
+            promote_service.service_date,
             entry.fare_code,
             entry.origin_code,
             entry.destination_code,
@@ -258,12 +260,12 @@ def promote_available(
                 "charged_cents": ticket.price_cents,
             }
         )
-    remaining = _waiting(store, service)
-    return service.entry(
+    remaining = _waiting(store, promote_service)
+    return promote_service.entry(
         promoted=promoted,
         promoted_count=len(promoted),
         still_waiting=len(remaining),
-        availability=tickets.seat_availability(store, service),
+        availability=tickets.seat_availability(store, promote_service),
     )
 
 

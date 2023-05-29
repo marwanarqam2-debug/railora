@@ -87,12 +87,12 @@ def departure_board(
     published-services listing the journey planner uses, so the board
     and the planner can never disagree about what runs.
     """
-    station = network.get_station(store, station_code)
+    departure_station = network.get_station(store, station_code)
     day = parse_date(service_date, field="date").isoformat()
     departures: list[tuple[int, str, dict[str, object]]] = []
     for service in timetable.list_services(store, service_date=day, status="published"):
         for stop in service.stops:
-            if stop.station_code != station.code or stop.departure_min is None:
+            if stop.station_code != departure_station.code or stop.departure_min is None:
                 continue
             if stop.departure_min < after_min:
                 continue

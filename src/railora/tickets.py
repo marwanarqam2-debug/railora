@@ -232,9 +232,9 @@ def published_passenger_service(
     store: Store, service_code: str, service_date: str, action: str
 ) -> timetable.Service:
     """The dated service, refusing anything tickets cannot be sold on."""
-    service = timetable.get_service(store, service_code, service_date)
-    require_published_passenger(service, action)
-    return service
+    published_service = timetable.get_service(store, service_code, service_date)
+    require_published_passenger(published_service, action)
+    return published_service
 
 
 def priced_leg(

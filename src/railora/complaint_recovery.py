@@ -105,7 +105,7 @@ def resolve_complaint(
     """Resolve with one outcome; money outcomes are capped and segregated."""
     wanted = values.require_choice(outcome, complaints.OUTCOMES, field="outcome")
     amount = values.require_int_range(amount_cents, field="amount_cents", minimum=0, maximum=10**9)
-    outcome_note = values.optional_text(note, field="note", max_length=1000)
+    outcome_note = values.note_text(note, max_length=1000)
     cause_text = values.optional_text(root_cause, field="root_cause", max_length=1000)
     resolved = values.parse_date(on_date, field="resolution date")
     with store.mutation(actor) as who:

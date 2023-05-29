@@ -126,7 +126,7 @@ def _deposit_request(
     lease = leases.get_lease(store, reference)
     amount = values.int_range(amount_cents, "amount_cents", 1, 10**12)
     _held_or_refuse(lease, amount)
-    return lease, amount, values.parse_date(on_date, field="on_date")
+    return lease, amount, values.on_day(on_date)
 
 
 def apply_deposit(

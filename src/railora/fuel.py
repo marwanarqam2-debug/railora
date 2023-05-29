@@ -85,16 +85,16 @@ def add_depot(
         reorder_milli_litres, field="reorder_milli_litres", minimum=0, maximum=capacity
     )
     with store.mutation(actor) as who:
-        station = network.get_station(store, station_code)
+        add_station = network.get_station(store, station_code)
         if store.fetchone("SELECT code FROM fuel_depots WHERE code = ?", (depot_code,)):
             raise ConflictError(f"fuel depot {depot_code} already exists", code="depot_exists")
         store.execute(
             "INSERT INTO fuel_depots(code, station_code, name, capacity_milli_litres, "
             "reorder_milli_litres, status, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
-            (depot_code, station.code, depot_name, capacity, reorder, who, utc_now_iso()),
+            (depot_code, add_station.code, depot_name, capacity, reorder, who, utc_now_iso()),
         )
-        store.audit(who, "fuel.depot_add", "fuel_depot", depot_code, station.code)
+        store.audit(who, "fuel.depot_add", "fuel_depot", depot_code, add_station.code)
     return get_depot(store, depot_code)
 
 
@@ -250,10 +250,10 @@ def issue_fuel(
     quantity, day = _movement_inputs(quantity_milli_litres, moved_on)
     with store.mutation(actor) as who:
         depot = _open_depot(store, depot_code)
-        unit = stock.get_unit(store, unit_code)
-        if unit.power != "diesel":
+        issue_unit = stock.get_unit(store, unit_code)
+        if issue_unit.power != "diesel":
             raise ConflictError(
-                f"unit {unit.code} is {unit.power}; only a diesel unit takes fuel",
+                f"unit {issue_unit.code} is {issue_unit.power}; only a diesel unit takes fuel",
                 code="unit_not_diesel",
             )
         level = stock_milli_litres(store, depot.code)
@@ -273,7 +273,7 @@ def issue_fuel(
             quantity=quantity,
             cost_cents=cost,
             moved_on=day,
-            unit_id=unit.id,
+            unit_id=issue_unit.id,
         )
 
 

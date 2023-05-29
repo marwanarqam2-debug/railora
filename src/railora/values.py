@@ -216,6 +216,16 @@ def date_or_today(value: str | None, *, field: str) -> date:
     return parse_date(value, field=field) if value else date.today()
 
 
+def on_day(on_date: str) -> date:
+    """An as-of ``--on`` date, parsed with its field name stated once."""
+    return parse_date(on_date, field="on_date")
+
+
+def note_text(note: str, *, max_length: int = 500) -> str:
+    """An optional operator note, validated when given."""
+    return optional_text(note, field="note", max_length=max_length)
+
+
 def code_or_none(value: str | None, *, field: str) -> str | None:
     """An optional code filter, canonicalised, or None when absent."""
     return require_code(value, field=field) if value else None

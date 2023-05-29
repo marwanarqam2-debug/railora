@@ -28,17 +28,17 @@ def _issued_between(
 
 def overdue_invoices(store: Store, on_date: str) -> list[dict[str, object]]:
     """Open invoices past due, oldest due date first, with days overdue."""
-    day = values.parse_date(on_date, field="date")
+    overdue_day = values.parse_date(on_date, field="date")
     entries = []
     for invoice in invoicing.list_invoices(store):
         if invoice.status not in invoicing.OPEN_INVOICES or not invoice.due_on:
             continue
         due = date.fromisoformat(invoice.due_on)
-        if due < day:
+        if due < overdue_day:
             entries.append(
                 {
                     **invoice.to_dict(),
-                    "days_overdue": (day - due).days,
+                    "days_overdue": (overdue_day - due).days,
                 }
             )
     entries.sort(key=lambda entry: str(entry["due_on"]))
@@ -104,13 +104,13 @@ def invoice_aging(store: Store, on_date: str) -> dict[str, object]:
     or stale at a glance. Draft and void invoices carry no receivable
     and are excluded.
     """
-    day = values.parse_date(on_date, field="date")
+    invoice_day = values.parse_date(on_date, field="date")
     buckets = {"current": 0, "1_30": 0, "31_60": 0, "61_90": 0, "over_90": 0}
     counts = dict.fromkeys(buckets, 0)
     for invoice in invoicing.list_invoices(store):
         if invoice.status not in invoicing.OPEN_INVOICES or not invoice.due_on:
             continue
-        overdue_days = (day - date.fromisoformat(invoice.due_on)).days
+        overdue_days = (invoice_day - date.fromisoformat(invoice.due_on)).days
         if overdue_days <= 0:
             bucket = "current"
         elif overdue_days <= 30:
@@ -124,7 +124,7 @@ def invoice_aging(store: Store, on_date: str) -> dict[str, object]:
         buckets[bucket] += invoice.balance_cents
         counts[bucket] += 1
     return {
-        "on": day.isoformat(),
+        "on": invoice_day.isoformat(),
         "buckets_cents": buckets,
         "bucket_counts": counts,
         "total_open_cents": sum(buckets.values()),

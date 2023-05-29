@@ -96,19 +96,19 @@ def assign_crew(
 ) -> list[crew.CrewMember]:
     with store.mutation(actor) as who:
         service = _open_unlocked_service(store, service_code, service_date)
-        member = crew.get_member(store, crew_code)
-        check_assignable(store, service, member)
+        assign_member = crew.get_member(store, crew_code)
+        check_assignable(store, service, assign_member)
         try:
             store.execute(
                 "INSERT INTO roster(service_id, crew_id) VALUES (?, ?)",
-                (service.id, member.id),
+                (service.id, assign_member.id),
             )
         except sqlite3.IntegrityError as exc:
             raise ConflictError(
-                f"{member.code} is already rostered on {service.code}",
+                f"{assign_member.code} is already rostered on {service.code}",
                 code="crew_already_rostered",
             ) from exc
-        store.audit(who, "roster.assign", "service", service.ref, member.code)
+        store.audit(who, "roster.assign", "service", service.ref, assign_member.code)
     return _roster_after(store, service_code, service_date)
 
 
@@ -117,17 +117,17 @@ def unassign_crew(
 ) -> list[crew.CrewMember]:
     with store.mutation(actor) as who:
         service = _open_unlocked_service(store, service_code, service_date)
-        member = crew.get_member(store, crew_code)
+        unassign_member = crew.get_member(store, crew_code)
         deleted = store.delete_count(
             "DELETE FROM roster WHERE service_id = ? AND crew_id = ?",
-            (service.id, member.id),
+            (service.id, unassign_member.id),
         )
         if deleted == 0:
             raise NotFoundError(
-                f"{member.code} is not rostered on {service.code}",
+                f"{unassign_member.code} is not rostered on {service.code}",
                 code="crew_not_rostered",
             )
-        store.audit(who, "roster.unassign", "service", service.ref, member.code)
+        store.audit(who, "roster.unassign", "service", service.ref, unassign_member.code)
     return _roster_after(store, service_code, service_date)
 
 

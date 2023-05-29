@@ -277,10 +277,10 @@ def assign_template(
         if period.status == "locked":
             raise StateError(f"roster period {period.code} is locked", code="roster_locked")
         template = get_template(store, template_code)
-        member = crew.get_member(store, crew_code)
-        if member.role != template.role:
+        assign_member = crew.get_member(store, crew_code)
+        if assign_member.role != template.role:
             raise ValidationError(
-                f"{member.code} is a {member.role}; template {template.code} "
+                f"{assign_member.code} is a {assign_member.role}; template {template.code} "
                 f"is for {template.role}s",
                 code="template_role_mismatch",
             )
@@ -289,11 +289,11 @@ def assign_template(
                 "INSERT INTO roster_template_members"
                 "(period_id, template_id, crew_id, assigned_by, created_at) "
                 "VALUES (?, ?, ?, ?, ?)",
-                (period.id, template.id, member.id, who, utc_now_iso()),
+                (period.id, template.id, assign_member.id, who, utc_now_iso()),
             )
         except sqlite3.IntegrityError as exc:
             raise ConflictError(
-                f"{member.code} already has a template in {period.code}",
+                f"{assign_member.code} already has a template in {period.code}",
                 code="template_already_assigned",
             ) from exc
         store.audit(
@@ -301,14 +301,14 @@ def assign_template(
             "roster.template_assign",
             "roster_period",
             period.code,
-            f"{member.code} on {template.code}",
+            f"{assign_member.code} on {template.code}",
         )
     return {
         "period": period.code,
         "template": template.code,
         "pattern": template.pattern,
-        "crew": member.code,
-        "role": member.role,
+        "crew": assign_member.code,
+        "role": assign_member.role,
     }
 
 

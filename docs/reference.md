@@ -912,6 +912,47 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   capacity forecast from planned departures; exit 1 while overdue
   maintenance is stabled or a depot is full.
 
+## asset
+
+- `asset add CODE --kind rail|sleeper|ballast|signalling|points|level_crossing|bridge|tunnel|overhead_line
+  --name TEXT --installed DATE [--station CODE | --section-from CODE --section-to CODE]
+  [--condition good|fair|poor|critical] [--life-years N] [--renewed-on DATE]
+  [--renewal-cost AMOUNT] [--interval-days N]` — exactly one station or section;
+  life and inspection interval default by kind.
+- `asset list [--kind KIND] [--status active|retired] [--condition GRADE]
+  [--station CODE] [--section-from CODE --section-to CODE] [--on DATE]` — worst
+  condition first, with remaining life and inspection-overdue flags as of the date.
+- `asset show CODE [--on DATE]` — the asset with recent inspections, open work
+  orders and speed restrictions.
+- `asset renew CODE --on DATE [--condition GRADE] [--renewal-cost AMOUNT]` —
+  life restarts from the renewal date.
+- `asset retire CODE` — refused while work orders or restrictions are live.
+- `asset inspect CODE --on DATE --inspector NAME --condition GRADE
+  [--severity none|minor|major|critical] [--findings TEXT] [--owner NAME]
+  [--restrict-kmh N] [--restrict-days N] [--section-from CODE --section-to CODE]`
+  — restates condition; major/critical findings raise a work order, critical
+  also a safety hazard and action; a restriction needs poor condition or a
+  serious finding.
+- `asset inspections [--asset CODE] [--severity SEVERITY]`
+- `asset work-add CODE --title TEXT --severity minor|major|critical --due DATE
+  [--estimate AMOUNT] [--hazard REFERENCE]`
+- `asset work-list [--asset CODE] [--status STATUS] [--possession ID]`
+- `asset work-plan REFERENCE --possession ID` — the possession must close the
+  asset's section or touch its station, and not be completed or cancelled.
+- `asset work-complete REFERENCE --on DATE [--note TEXT] [--renew]
+  [--condition GRADE]` — `--renew` renews the asset on completion.
+- `asset work-cancel REFERENCE [--note TEXT]`
+- `asset restrict CODE --limit-kmh N --on DATE --expires DATE --reason TEXT
+  [--section-from CODE --section-to CODE]` — below line speed, justified by
+  poor/critical condition or a serious finding on record.
+- `asset restrictions [--status active|lifted] [--section-from CODE
+  --section-to CODE] [--on DATE]` — `--on` keeps only restrictions in force.
+- `asset restriction-lift REFERENCE --on DATE [--note TEXT]` — a second person.
+- `asset speed FROM TO --on DATE` — line speed as slowed by restrictions in force.
+- `asset inspection-plan --on DATE [--horizon-days N]` — overdue and due soon.
+- `asset renewal-plan --on DATE [--horizon-days N]` — past-life and expiring
+  assets ranked by risk, with estimated renewal cost by kind.
+
 ## report
 
 - `report daily DATE`
