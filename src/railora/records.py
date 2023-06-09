@@ -305,6 +305,10 @@ _REFERENCE_QUERIES = {
     "asset_inspections": "SELECT id FROM asset_inspections WHERE reference = ?",
     "asset_work_orders": "SELECT id FROM asset_work_orders WHERE reference = ?",
     "speed_restrictions": "SELECT id FROM speed_restrictions WHERE reference = ?",
+    "signal_failures": "SELECT id FROM signal_failures WHERE reference = ?",
+    "interlocking_routes": "SELECT id FROM interlocking_routes WHERE reference = ?",
+    "degraded_authorisations": "SELECT id FROM degraded_authorisations WHERE reference = ?",
+    "spad_events": "SELECT id FROM spad_events WHERE reference = ?",
 }
 
 

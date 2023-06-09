@@ -195,4 +195,159 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON speed_restrictions(section_id, status, expires_on)",
         ),
     ),
+    (
+        47,
+        (
+            # Signalling and train protection: signals (colour-light,
+            # semaphore, cab-signalling zones) on a section or at a
+            # station, optionally linked to their signalling asset so
+            # asset inspections drive the inspection clock; failure
+            # modes with restoration; interlocking routes set between
+            # two signals on one section for a dated window; degraded
+            # working (pilotman on single track, single-line working
+            # on multi-track) authorised by a second person; train
+            # protection fitment per unit (none/AWS/TPWS/ETCS levels)
+            # checked against the level signals on a route require;
+            # and SPAD events tied to a signal, a service and, where
+            # one was raised, its incident.
+            """
+            CREATE TABLE signals (
+                code TEXT PRIMARY KEY,
+                kind TEXT NOT NULL CHECK (kind IN (
+                    'colour_light', 'semaphore', 'cab_zone')),
+                name TEXT NOT NULL,
+                section_id INTEGER REFERENCES sections(id),
+                station_code TEXT REFERENCES stations(code),
+                asset_code TEXT REFERENCES infrastructure_assets(code),
+                direction TEXT NOT NULL DEFAULT 'bidirectional' CHECK (
+                    direction IN ('up', 'down', 'bidirectional')),
+                position_m INTEGER CHECK (
+                    position_m IS NULL OR position_m BETWEEN 0 AND 500000),
+                aspects INTEGER NOT NULL DEFAULT 2
+                    CHECK (aspects BETWEEN 1 AND 6),
+                sighting_m INTEGER NOT NULL DEFAULT 0
+                    CHECK (sighting_m BETWEEN 0 AND 5000),
+                overlap_m INTEGER NOT NULL DEFAULT 0
+                    CHECK (overlap_m BETWEEN 0 AND 2000),
+                protection_level INTEGER NOT NULL DEFAULT 0
+                    CHECK (protection_level BETWEEN 0 AND 3),
+                installed_on TEXT NOT NULL,
+                inspection_interval_days INTEGER NOT NULL DEFAULT 30
+                    CHECK (inspection_interval_days BETWEEN 1 AND 3650),
+                last_inspected_on TEXT,
+                status TEXT NOT NULL DEFAULT 'active'
+                    CHECK (status IN ('active', 'retired')),
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                CHECK ((section_id IS NULL) != (station_code IS NULL)),
+                CHECK (position_m IS NULL OR section_id IS NOT NULL),
+                CHECK (last_inspected_on IS NULL
+                    OR last_inspected_on >= installed_on)
+            )
+            """,
+            """
+            CREATE TABLE signal_failures (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                signal_code TEXT NOT NULL REFERENCES signals(code),
+                mode TEXT NOT NULL CHECK (mode IN (
+                    'dark', 'aspect_failure', 'intermittent',
+                    'track_circuit', 'power', 'wrong_side')),
+                severity TEXT NOT NULL CHECK (
+                    severity IN ('minor', 'major', 'critical')),
+                description TEXT NOT NULL,
+                reported_on TEXT NOT NULL,
+                reported_min INTEGER NOT NULL
+                    CHECK (reported_min BETWEEN 0 AND 1439),
+                status TEXT NOT NULL DEFAULT 'open'
+                    CHECK (status IN ('open', 'restored')),
+                restored_on TEXT, restored_min INTEGER CHECK (
+                    restored_min IS NULL OR restored_min BETWEEN 0 AND 1439),
+                restore_note TEXT NOT NULL DEFAULT '',
+                reported_by TEXT NOT NULL, restored_by TEXT,
+                created_at TEXT NOT NULL,
+                CHECK ((status = 'restored') = (restored_on IS NOT NULL)),
+                CHECK (restored_on IS NULL OR restored_on >= reported_on)
+            )
+            """,
+            """
+            CREATE TABLE interlocking_routes (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                from_signal TEXT NOT NULL REFERENCES signals(code),
+                to_signal TEXT NOT NULL REFERENCES signals(code),
+                section_id INTEGER NOT NULL REFERENCES sections(id),
+                route_date TEXT NOT NULL,
+                start_min INTEGER NOT NULL CHECK (start_min BETWEEN 0 AND 2879),
+                end_min INTEGER NOT NULL CHECK (end_min BETWEEN 0 AND 2879),
+                service_id INTEGER REFERENCES services(id),
+                status TEXT NOT NULL DEFAULT 'set'
+                    CHECK (status IN ('set', 'released', 'cancelled')),
+                set_by TEXT NOT NULL, released_by TEXT,
+                created_at TEXT NOT NULL,
+                CHECK (from_signal <> to_signal),
+                CHECK (end_min > start_min)
+            )
+            """,
+            """
+            CREATE TABLE degraded_authorisations (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                section_id INTEGER NOT NULL REFERENCES sections(id),
+                kind TEXT NOT NULL CHECK (kind IN ('pilotman', 'single_line')),
+                auth_date TEXT NOT NULL,
+                start_min INTEGER NOT NULL CHECK (start_min BETWEEN 0 AND 2879),
+                end_min INTEGER NOT NULL CHECK (end_min BETWEEN 0 AND 2879),
+                pilotman TEXT NOT NULL,
+                requested_by TEXT NOT NULL, authorised_by TEXT NOT NULL,
+                failure_reference TEXT REFERENCES signal_failures(reference),
+                reason TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active' CHECK (
+                    status IN ('active', 'completed', 'cancelled')),
+                completed_end_min INTEGER CHECK (
+                    completed_end_min IS NULL
+                    OR completed_end_min BETWEEN 0 AND 2879),
+                created_at TEXT NOT NULL,
+                CHECK (end_min > start_min),
+                CHECK (requested_by <> authorised_by),
+                CHECK (completed_end_min IS NULL
+                    OR completed_end_min > start_min)
+            )
+            """,
+            """
+            CREATE TABLE protection_fitments (
+                unit_code TEXT PRIMARY KEY REFERENCES stock_units(code),
+                system TEXT NOT NULL CHECK (
+                    system IN ('none', 'aws', 'tpws', 'etcs')),
+                level INTEGER NOT NULL CHECK (level BETWEEN 0 AND 3),
+                fitted_on TEXT NOT NULL, expires_on TEXT,
+                fitted_by TEXT NOT NULL, updated_at TEXT NOT NULL,
+                CHECK (expires_on IS NULL OR expires_on > fitted_on)
+            )
+            """,
+            """
+            CREATE TABLE spad_events (
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                signal_code TEXT NOT NULL REFERENCES signals(code),
+                service_id INTEGER NOT NULL REFERENCES services(id),
+                incident_id INTEGER REFERENCES incidents(id),
+                driver_code TEXT REFERENCES crew_members(code),
+                occurred_on TEXT NOT NULL,
+                occurred_min INTEGER NOT NULL
+                    CHECK (occurred_min BETWEEN 0 AND 1439),
+                overshoot_m INTEGER NOT NULL DEFAULT 0
+                    CHECK (overshoot_m BETWEEN 0 AND 10000),
+                description TEXT NOT NULL,
+                reported_by TEXT NOT NULL, created_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX signals_section_idx ON signals(section_id, status)",
+            "CREATE INDEX signals_station_idx ON signals(station_code, status)",
+            "CREATE INDEX signal_failures_signal_idx "
+            "ON signal_failures(signal_code, status, reported_on)",
+            "CREATE INDEX interlocking_routes_section_idx "
+            "ON interlocking_routes(section_id, route_date, status)",
+            "CREATE INDEX degraded_auth_section_idx "
+            "ON degraded_authorisations(section_id, auth_date, status)",
+            "CREATE INDEX spad_events_signal_idx "
+            "ON spad_events(signal_code, occurred_on)",
+            "CREATE INDEX spad_events_service_idx ON spad_events(service_id)",
+        ),
+    ),
 )
