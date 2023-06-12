@@ -29,6 +29,7 @@ from railora.cli_parser_helpers import required_options as _required
 from railora.cli_parser_helpers import risk_options as _risk
 from railora.cli_parser_helpers import status as _status
 from railora.cli_parser_helpers import weekdays as _weekdays
+from railora.cli_parser_signalling import add_signal_commands
 
 if TYPE_CHECKING:
     from railora.cli_parser_helpers import SubParsers
@@ -230,6 +231,7 @@ def add_operations_commands(commands: SubParsers) -> None:
 
     add_depot_commands(commands)
     add_asset_commands(commands)
+    add_signal_commands(commands)
 
     reports = _group(commands, "report", "operational reports")
     _leaf(reports, "daily", "daily operations summary", "date")
