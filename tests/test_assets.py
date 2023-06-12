@@ -7,12 +7,11 @@ import json
 import unittest
 from datetime import date
 
-from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
-
 from railora import (
     asset_inspections,
     asset_reports,
     asset_restrictions,
+    asset_work_orders,
     assets,
     observability,
     possessions,
@@ -20,6 +19,7 @@ from railora import (
     safety_actions,
 )
 from railora.cli import main
+from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
 
 
 class AssetTestCase(ServiceTestCase):
@@ -160,7 +160,7 @@ class InspectionTests(AssetTestCase):
         self.add_asset()
         result = self.inspect(severity="major", findings="head wear beyond limit")
         self.assertIsNone(result["hazard"])
-        order = asset_inspections.get_work_order(self.store, str(result["work_order"]))
+        order = asset_work_orders.get_work_order(self.store, str(result["work_order"]))
         self.assertEqual(
             (order.severity, order.due_on, order.status), ("major", "2027-01-23", "open")
         )
@@ -175,7 +175,7 @@ class InspectionTests(AssetTestCase):
         self.assertEqual((hazard.scope, hazard.residual_score), ("section", 20))
         action = safety_actions.get_action(self.store, str(result["safety_action"]))
         self.assertEqual((action.hazard_reference, action.due_on), (hazard.reference, "2027-01-07"))
-        order = asset_inspections.get_work_order(self.store, str(result["work_order"]))
+        order = asset_work_orders.get_work_order(self.store, str(result["work_order"]))
         self.assertEqual((order.due_on, order.hazard_reference), ("2026-12-31", hazard.reference))
         possession = self.propose_possession()
         with self.assert_error("safety_hazard_blocking"):
@@ -197,26 +197,26 @@ class WorkOrderTests(AssetTestCase):
         reference = str(result["work_order"])
         wrong = self.propose_possession(from_code="BRK", to_code="CRD")
         with self.assert_error("work_order_possession_mismatch"):
-            asset_inspections.plan_work_order(self.store, "sam", reference, possession_id=wrong.id)
+            asset_work_orders.plan_work_order(self.store, "sam", reference, possession_id=wrong.id)
         right = self.propose_possession()
-        planned = asset_inspections.plan_work_order(
+        planned = asset_work_orders.plan_work_order(
             self.store, "sam", reference, possession_id=right.id
         )
         self.assertEqual((planned.status, planned.possession_id), ("planned", right.id))
-        done = asset_inspections.complete_work_order(
+        done = asset_work_orders.complete_work_order(
             self.store, "sam", reference, on_date="2026-12-26", note="rail replaced", renew=True
         )
         self.assertEqual(done.status, "completed")
         asset = assets.get_asset(self.store, "RAIL1")
         self.assertEqual((asset.last_renewed_on, asset.condition_grade), ("2026-12-26", "good"))
         with self.assert_error("work_order_state"):
-            asset_inspections.cancel_work_order(self.store, "sam", reference)
-        listed = asset_inspections.list_work_orders(self.store, possession_id=right.id)
+            asset_work_orders.cancel_work_order(self.store, "sam", reference)
+        listed = asset_work_orders.list_work_orders(self.store, possession_id=right.id)
         self.assertEqual([o.reference for o in listed], [reference])
 
     def test_manual_order_cancel_and_retire_guard(self) -> None:
         self.add_asset()
-        order = asset_inspections.create_work_order(
+        order = asset_work_orders.create_work_order(
             self.store,
             "sam",
             "RAIL1",
@@ -228,7 +228,7 @@ class WorkOrderTests(AssetTestCase):
         self.assertEqual(order.to_dict()["estimated_cost"], "450.00")
         with self.assert_error("asset_live_work"):
             assets.retire_asset(self.store, "sam", "RAIL1")
-        cancelled = asset_inspections.cancel_work_order(
+        cancelled = asset_work_orders.cancel_work_order(
             self.store, "sam", order.reference, note="deferred to renewal"
         )
         self.assertEqual(cancelled.completion_note, "deferred to renewal")

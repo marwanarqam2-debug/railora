@@ -12,7 +12,13 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from railora import asset_inspections, asset_restrictions, assets, records, values
+from railora import (
+    asset_restrictions,
+    asset_work_orders,
+    assets,
+    records,
+    values,
+)
 from railora.store import Store
 
 
@@ -89,7 +95,7 @@ def renewal_plan(store: Store, *, on_date: str, horizon_days: int = 1825) -> dic
 def asset_detail(store: Store, code: str, *, on_date: str) -> dict[str, object]:
     """One asset with its inspections, work orders and restrictions."""
     asset, day = assets.get_asset(store, code), values.on_day(on_date)
-    orders = asset_inspections.list_work_orders(store, asset_code=asset.code)
+    orders = asset_work_orders.list_work_orders(store, asset_code=asset.code)
     restrictions = [
         row for row in asset_restrictions.list_restrictions(store) if row.asset_code == asset.code
     ]

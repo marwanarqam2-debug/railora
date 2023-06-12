@@ -11,7 +11,7 @@ import argparse
 from datetime import date
 from typing import TypedDict
 
-from railora import asset_inspections, asset_reports, asset_restrictions, assets
+from railora import asset_inspections, asset_reports, asset_restrictions, asset_work_orders, assets
 from railora.cli_handlers import Handler, listed
 from railora.values import date_or_today, parse_money_cents
 
@@ -85,7 +85,7 @@ ASSET_COMMANDS: dict[str, Handler] = {
     "inspections": listed(
         lambda a, s: asset_inspections.list_inspections(s, asset_code=a.asset, severity=a.severity)
     ),
-    "work-add": lambda a, s: asset_inspections.create_work_order(
+    "work-add": lambda a, s: asset_work_orders.create_work_order(
         s,
         a.actor,
         a.code,
@@ -96,14 +96,14 @@ ASSET_COMMANDS: dict[str, Handler] = {
         hazard_reference=a.hazard,
     ).to_dict(),
     "work-list": listed(
-        lambda a, s: asset_inspections.list_work_orders(
+        lambda a, s: asset_work_orders.list_work_orders(
             s, asset_code=a.asset, status=a.status, possession_id=a.possession
         )
     ),
-    "work-plan": lambda a, s: asset_inspections.plan_work_order(
+    "work-plan": lambda a, s: asset_work_orders.plan_work_order(
         s, a.actor, a.reference, possession_id=a.possession
     ).to_dict(),
-    "work-complete": lambda a, s: asset_inspections.complete_work_order(
+    "work-complete": lambda a, s: asset_work_orders.complete_work_order(
         s,
         a.actor,
         a.reference,
@@ -112,7 +112,7 @@ ASSET_COMMANDS: dict[str, Handler] = {
         renew=a.renew,
         condition_grade=a.condition,
     ).to_dict(),
-    "work-cancel": lambda a, s: asset_inspections.cancel_work_order(
+    "work-cancel": lambda a, s: asset_work_orders.cancel_work_order(
         s, a.actor, a.reference, note=a.note or ""
     ).to_dict(),
     "restrict": lambda a, s: asset_restrictions.impose_restriction(
