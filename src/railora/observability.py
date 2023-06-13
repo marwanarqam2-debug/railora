@@ -132,8 +132,21 @@ def health(store: Store, *, on_date: str | None = None) -> dict[str, object]:
         "(SELECT COUNT(*) FROM asset_work_orders WHERE status IN ('open', 'planned') "
         "AND severity = 'critical') AS open_critical_asset_work_orders, "
         "(SELECT COUNT(*) FROM speed_restrictions WHERE status = 'active' "
-        "AND imposed_on <= ? AND expires_on >= ?) AS active_speed_restrictions",
-        (day.isoformat(),) * 11,
+        "AND imposed_on <= ? AND expires_on >= ?) AS active_speed_restrictions, "
+        "(SELECT COUNT(*) FROM signal_failures WHERE status = 'open') "
+        "AS open_signal_failures, "
+        "(SELECT COUNT(*) FROM signal_failures WHERE status = 'open' "
+        "AND severity = 'critical') AS open_critical_signal_failures, "
+        "(SELECT COUNT(*) FROM signals s WHERE s.status = 'active' AND "
+        "COALESCE((SELECT MAX(i.inspected_on) FROM asset_inspections i "
+        "WHERE i.asset_code = s.asset_code), s.last_inspected_on, "
+        "s.installed_on) < date(?, '-' || s.inspection_interval_days "
+        "|| ' days')) AS overdue_signal_inspections, "
+        "(SELECT COUNT(*) FROM degraded_authorisations "
+        "WHERE status = 'active' AND auth_date = ?) "
+        "AS active_degraded_authorisations, "
+        "(SELECT COUNT(*) FROM spad_events WHERE occurred_on = ?) AS spads_on_day",
+        (day.isoformat(),) * 14,
     )
     warnings = dict(row) if row is not None else {}
     return {
@@ -243,6 +256,23 @@ def metrics_text(store: Store) -> str:
         (
             "railora_speed_restrictions_by_status",
             "SELECT ? AS metric, status, COUNT(*) AS n FROM speed_restrictions GROUP BY status",
+        ),
+        (
+            "railora_signals_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM signals GROUP BY status",
+        ),
+        (
+            "railora_signal_failures_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM signal_failures GROUP BY status",
+        ),
+        (
+            "railora_interlocking_routes_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM interlocking_routes GROUP BY status",
+        ),
+        (
+            "railora_degraded_authorisations_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM degraded_authorisations "
+            "GROUP BY status",
         ),
         (
             "railora_safety_assessments_by_status",
