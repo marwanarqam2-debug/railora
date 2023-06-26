@@ -15,6 +15,7 @@ import argparse
 from typing import TYPE_CHECKING
 
 from railora.cli_parser_assets import add_asset_commands
+from railora.cli_parser_complaints import add_complaint_commands
 from railora.cli_parser_depot import add_depot_commands
 from railora.cli_parser_helpers import group as _group
 from railora.cli_parser_helpers import id_leaves as _id_leaves
@@ -155,40 +156,7 @@ def add_operations_commands(commands: SubParsers) -> None:
     _range_args(sreport)
     _on(sreport, required=True)
 
-    comp = _group(commands, "complaint", "customer complaints and service recovery")
-    cfile = _leaf(comp, "file", "take a customer complaint in")
-    _required(cfile, "--channel", "--category", "--severity", "--name", "--contact", "--summary")
-    _on(cfile, required=True)
-    _optional(cfile, "--detail", "--ticket", "--service", "--date", "--station", "--member")
-    _ints(cfile, optional=("--incident",))
-    _ref_leaves(comp, ("show", "notes"), "a complaint")
-    clist = _leaf(comp, "list", "list complaints, soonest resolution due first")
-    _status(clist)
-    _optional(clist, "--category", "--station", "--assignee", "--severity")
-    ctriage = _leaf(comp, "triage", "assign a complaint owner", "reference")
-    _required(ctriage, "--assign")
-    _on(ctriage, required=True)
-    _optional(ctriage, "--severity")
-    cinvestigate = _leaf(comp, "investigate", "start investigating a complaint", "reference")
-    _on(cinvestigate, required=True)
-    cnote = _leaf(comp, "note", "add an investigation or response note", "reference")
-    _required(cnote, "--note")
-    _on(cnote, required=True)
-    cnote.add_argument("--kind", default="investigation")
-    cresolve = _leaf(comp, "resolve", "resolve a complaint with one outcome", "reference")
-    _required(cresolve, "--outcome")
-    _on(cresolve, required=True)
-    cresolve.add_argument("--amount", default="0")
-    _note(cresolve)
-    _optional(cresolve, "--root-cause-category", "--root-cause")
-    cclose = _leaf(comp, "close", "close a resolved complaint", "reference")
-    _on(cclose, required=True)
-    creopen = _leaf(comp, "reopen", "reopen a resolved complaint", "reference")
-    _required(creopen, "--reason")
-    _on(creopen, required=True)
-    _on(_leaf(comp, "escalate", "escalate complaints past their SLA clocks"), required=True)
-    _on(_leaf(comp, "sla", "open complaints against their SLA clocks"), required=True)
-    _range_args(_leaf(comp, "report", "complaint volume, SLA and recovery money"))
+    add_complaint_commands(commands)
 
     energy = _group(commands, "energy", "traction energy and depot fuel")
     _leaf(energy, "rate-list", "energy rates by power kind")
