@@ -8,9 +8,12 @@ one expression each -- translation only.
 from __future__ import annotations
 
 from railora import signalling, timetable
+from railora import signalling_analytics as analytics
+from railora import signalling_coverage as coverage
 from railora import signalling_degraded as degraded
 from railora import signalling_failures as failures
 from railora import signalling_protection as protection
+from railora import signalling_reliability as reliability
 from railora import signalling_reports as reports
 from railora import signalling_routes as routes
 from railora.cli_handlers import (
@@ -155,4 +158,21 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
     ),
     "protection-expiry": horizon_plan(protection.expiry_plan, default_days=90),
     "failure-history": lambda a, s: failures.failure_history(s, a.code),
+    "reliability": lambda a, s: reliability.reliability_report(s, a.from_date, a.to_date),
+    "mode-pareto": lambda a, s: reliability.mode_pareto(s, a.from_date, a.to_date),
+    "place-reliability": lambda a, s: reliability.place_reliability(s, a.from_date, a.to_date),
+    "degraded-summary": lambda a, s: reliability.degraded_summary(s, a.from_date, a.to_date),
+    "spad-summary": lambda a, s: reliability.spad_summary(s, a.from_date, a.to_date),
+    "monthly-trend": lambda a, s: reliability.monthly_trend(s, a.from_date, a.to_date),
+    "inventory": lambda a, s: coverage.signal_inventory(s, on_date=a.on_date),
+    "inspection-forecast": horizon_plan(coverage.inspection_forecast, default_days=90),
+    "protection-coverage": lambda a, s: coverage.protection_coverage(s, on_date=a.on_date),
+    "expiry-forecast": lambda a, s: coverage.expiry_forecast(s, on_date=a.on_date),
+    "service-coverage": lambda a, s: coverage.service_coverage(s, on_date=a.on_date),
+    "route-utilisation": lambda a, s: coverage.route_utilisation(s, a.from_date, a.to_date),
+    "coverage-report": lambda a, s: coverage.coverage_report(s, on_date=a.on_date),
+    "severity-summary": lambda a, s: analytics.severity_summary(s, a.from_date, a.to_date),
+    "restoration-summary": lambda a, s: analytics.restoration_summary(s, a.from_date, a.to_date),
+    "demand-map": lambda a, s: analytics.demand_map(s, on_date=a.on_date),
+    "level-matrix": lambda a, s: analytics.level_matrix(s, on_date=a.on_date),
 }

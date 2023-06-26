@@ -131,3 +131,27 @@ def add_signal_commands(commands: SubParsers) -> None:
     _window(preview)
     _horizon_plan(signal, "protection-expiry", "protection certifications expiring")
     named_leaves(signal, ("failure-history",), "failure history", "code")
+    for name, help_text in (
+        ("reliability", "per-signal reliability over a range"),
+        ("mode-pareto", "failure modes as a Pareto over a range"),
+        ("place-reliability", "failures, degraded minutes and SPADs by place"),
+        ("degraded-summary", "degraded working planned against actual"),
+        ("spad-summary", "SPADs by signal, driver and overshoot band"),
+        ("monthly-trend", "month-by-month signalling trend"),
+        ("route-utilisation", "interlocking route minutes by section"),
+        ("severity-summary", "failures by severity, weighted"),
+        ("restoration-summary", "how quickly failures were restored"),
+    ):
+        range_args(leaf(signal, name, help_text))
+    for name, help_text in (
+        ("inventory", "signal register counted by kind, place and level"),
+        ("protection-coverage", "fleet protection coverage on a day"),
+        ("expiry-forecast", "protection certifications bucketed by time left"),
+        ("service-coverage", "one day's services against protection demand"),
+        ("coverage-report", "inventory, protection and service coverage"),
+        ("demand-map", "highest protection level by section and station"),
+        ("level-matrix", "signals and fleet at every protection level"),
+    ):
+        dated_leaf = leaf(signal, name, help_text)
+        on(dated_leaf, required=True)
+    _horizon_plan(signal, "inspection-forecast", "signal inspections bucketed by due date")

@@ -374,6 +374,12 @@ def clock_presentation(
     return {**clock_window(start_min, end_min), "date": day, **extra}
 
 
+def ranked_counter(counter: dict[str, int], key: str = "name") -> list[dict[str, object]]:
+    """Counter entries under a named key, busiest first, name tie-break."""
+    ordered = sorted(counter.items(), key=lambda item: (-item[1], item[0]))
+    return [{key: name, "count": count} for name, count in ordered]
+
+
 def sort_entries_by_int(entries: list[dict[str, object]], key: str) -> None:
     """Sort presentation entries by one integer field, in place."""
     entries.sort(key=lambda entry: cast(int, entry[key]))
