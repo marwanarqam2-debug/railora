@@ -220,6 +220,30 @@ def require_section(store: Store, from_code: str, to_code: str) -> Section:
     return section
 
 
+def resolve_location(
+    store: Store,
+    station_code: str | None,
+    section_from: str | None,
+    section_to: str | None,
+    *,
+    noun: str,
+) -> tuple[Section | None, str | None]:
+    """The one location a thing names: a station, or a section's both ends.
+
+    Assets and signals both sit at exactly one place; resolving it
+    here keeps the refusal wording and code shape identical.
+    """
+    named = [part for part in (station_code, section_from, section_to) if part]
+    if station_code and len(named) == 1:
+        return None, require_station_code(store, station_code)
+    if section_from and section_to and not station_code:
+        return require_section(store, section_from, section_to), None
+    raise ValidationError(
+        f"a {noun} must name exactly one station or one section (both ends)",
+        code=f"{noun}_location",
+    )
+
+
 def sections_by_pair(store: Store) -> dict[tuple[str, str], Section]:
     """Every section keyed by both station orders, loaded in one query.
 

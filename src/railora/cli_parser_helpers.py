@@ -9,10 +9,9 @@ commands rather than argparse plumbing repeated per group.
 from __future__ import annotations
 
 import argparse
-from typing import TYPE_CHECKING
+from typing import TypeAlias
 
-if TYPE_CHECKING:
-    SubParsers = argparse._SubParsersAction[argparse.ArgumentParser]
+SubParsers: TypeAlias = "argparse._SubParsersAction[argparse.ArgumentParser]"
 
 
 def group(commands: SubParsers, name: str, help_text: str) -> SubParsers:
@@ -49,9 +48,7 @@ def note(parser: argparse.ArgumentParser) -> None:
 
 
 def range_args(
-    parser: argparse.ArgumentParser,
-    from_dest: str = "from_date",
-    to_dest: str = "to_date",
+    parser: argparse.ArgumentParser, from_dest: str = "from_date", to_dest: str = "to_date"
 ) -> None:
     parser.add_argument("--from", dest=from_dest, required=True)
     parser.add_argument("--to", dest=to_dest, required=True)

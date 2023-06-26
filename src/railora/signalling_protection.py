@@ -45,6 +45,22 @@ _FITMENT_SELECT = (
 _fitment_from_row = records.row_factory(ProtectionFitment)
 
 
+def _fitment_entry(fitment: ProtectionFitment, **extra: object) -> dict[str, object]:
+    """One fitment as a report entry, shared by check and expiry."""
+    return {
+        "unit": fitment.unit_code,
+        "system": fitment.system,
+        "level": fitment.level,
+        "expires_on": fitment.expires_on,
+        **extra,
+    }
+
+
+def _expiry_error(message: str) -> ValidationError:
+    """A protection-expiry validation error, code stated once."""
+    return ValidationError(message, code="protection_expiry")
+
+
 def _unit_row(store: Store, unit_code: str) -> dict[str, object]:
     code = values.require_code(unit_code, field="unit code")
     row = store.fetchone("SELECT code, kind, status FROM stock_units WHERE code = ?", (code,))
@@ -67,20 +83,11 @@ def fit_unit(
     fitted = values.parse_date(fitted_on, field="fitted_on")
     expires = values.parse_date(expires_on, field="expires_on") if expires_on else None
     if fitted_system == "none" and expires is not None:
-        raise ValidationError(
-            "an unfitted unit has no protection expiry to state",
-            code="protection_expiry",
-        )
+        raise _expiry_error("an unfitted unit has no protection expiry to state")
     if fitted_system != "none" and expires is None:
-        raise ValidationError(
-            f"{fitted_system} fitment needs a certification expiry date",
-            code="protection_expiry",
-        )
+        raise _expiry_error(f"{fitted_system} fitment needs a certification expiry date")
     if expires is not None and expires <= fitted:
-        raise ValidationError(
-            "protection expiry must be after the fitting date",
-            code="protection_expiry",
-        )
+        raise _expiry_error("protection expiry must be after the fitting date")
     with store.mutation(actor) as who:
         unit = _unit_row(store, unit_code)
         if unit["kind"] not in _POWERED_KINDS:
@@ -106,13 +113,8 @@ def fit_unit(
                 utc_now_iso(),
             ),
         )
-        store.audit(
-            who,
-            "signal.protection_fit",
-            "stock_unit",
-            str(unit["code"]),
-            f"{fitted_system} level {SYSTEM_LEVELS[fitted_system]}",
-        )
+        detail = f"{fitted_system} level {SYSTEM_LEVELS[fitted_system]}"
+        store.audit(who, "signal.protection_fit", "stock_unit", str(unit["code"]), detail)
     return get_fitment(store, str(unit["code"]))
 
 
@@ -137,7 +139,7 @@ def get_fitment(store: Store, unit_code: str) -> ProtectionFitment:
 def list_fitments(store: Store, *, system: str | None = None) -> list[ProtectionFitment]:
     """Every powered unit with its fitment, unfitted ones included."""
     wanted = values.choice_or_none(system, PROTECTION_SYSTEMS, field="system")
-    rows = store.fetchall(
+    unit_rows = store.fetchall(
         "SELECT u.code AS unit_code, COALESCE(p.system, 'none') AS system, "
         "COALESCE(p.level, 0) AS level, COALESCE(p.fitted_on, '') AS fitted_on, "
         "p.expires_on AS expires_on, COALESCE(p.fitted_by, '') AS fitted_by, "
@@ -147,7 +149,7 @@ def list_fitments(store: Store, *, system: str | None = None) -> list[Protection
         "AND (? IS NULL OR COALESCE(p.system, 'none') = ?) ORDER BY u.code",
         (wanted, wanted),
     )
-    return [_fitment_from_row(row) for row in rows]
+    return [_fitment_from_row(unit_row) for unit_row in unit_rows]
 
 
 def _route_section_ids(store: Store, service: timetable.Service) -> list[int]:
@@ -168,7 +170,7 @@ def required_level(store: Store, service: timetable.Service) -> dict[str, object
     """The highest protection level signals on this service's route demand."""
     section_ids = _route_section_ids(store, service)
     stations = [stop.station_code for stop in service.stops]
-    rows = store.fetchall(
+    demanding_rows = store.fetchall(
         "SELECT code, kind, protection_level, section_id, station_code "
         "FROM signals WHERE status = 'active' AND protection_level > 0 "
         "ORDER BY protection_level DESC, code"
@@ -180,7 +182,7 @@ def required_level(store: Store, service: timetable.Service) -> dict[str, object
             "protection_level": row["protection_level"],
             "station_code": row["station_code"],
         }
-        for row in rows
+        for row in demanding_rows
         if row["section_id"] in section_ids or row["station_code"] in stations
     ]
     level = max((int(row["protection_level"]) for row in demanding), default=0)
@@ -203,16 +205,13 @@ def check_unit(store: Store, service: timetable.Service, unit_code: str) -> dict
             f"unit {fitment.unit_code} {fitment.system} certification expired "
             f"{fitment.expires_on}, before {service.service_date}"
         )
-    return {
-        "unit": fitment.unit_code,
-        "system": fitment.system,
-        "level": fitment.level,
-        "expires_on": fitment.expires_on,
-        "required_level": needed,
-        "demanding_signals": requirement["demanding_signals"],
-        "ok": not problems,
-        "problems": problems,
-    }
+    return _fitment_entry(
+        fitment,
+        required_level=needed,
+        demanding_signals=requirement["demanding_signals"],
+        ok=not problems,
+        problems=problems,
+    )
 
 
 def formation_problems(store: Store, service: timetable.Service) -> list[str]:
@@ -223,11 +222,11 @@ def formation_problems(store: Store, service: timetable.Service) -> list[str]:
         "AND u.kind IN ('locomotive', 'dmu', 'emu') ORDER BY u.code",
         (service.id,),
     )
-    problems: list[str] = []
+    formation: list[str] = []
     for row in units:
         verdict = check_unit(store, service, str(row["code"]))
-        problems.extend(cast(list[str], verdict["problems"]))
-    return problems
+        formation.extend(cast(list[str], verdict["problems"]))
+    return formation
 
 
 def require_unit_protection(store: Store, service: timetable.Service, unit_code: str) -> None:
@@ -297,7 +296,7 @@ def record_spad(
     """Record a signal passed at danger, tied to signal and service."""
     minute = values.int_range(occurred_min, "occurred_min", 0, 1439)
     overshoot = values.int_range(overshoot_m, "overshoot_m", 0, 10000)
-    text = values.require_text(description, field="description", max_length=500)
+    spad_text = values.require_text(description, field="description", max_length=500)
     with store.mutation(actor) as who:
         signal = signalling.live_signal(store, signal_code, "passed at danger")
         service = timetable.get_service(store, service_code, service_date)
@@ -330,22 +329,22 @@ def record_spad(
                     f"incident {incident_id} is not a signal incident on {service.ref}",
                     code="spad_incident_mismatch",
                 )
-            linked = store.fetchone(
+            incident_spad = store.fetchone(
                 "SELECT reference FROM spad_events WHERE incident_id = ?",
                 (incident_id,),
             )
-            if linked is not None:
+            if incident_spad is not None:
                 raise ConflictError(
-                    f"incident {incident_id} already carries SPAD {linked['reference']}",
+                    f"incident {incident_id} already carries SPAD {incident_spad['reference']}",
                     code="spad_incident_linked",
                 )
-        duplicate = store.fetchone(
+        prior_spad = store.fetchone(
             "SELECT reference FROM spad_events WHERE signal_code = ? AND service_id = ?",
             (signal.code, service.id),
         )
-        if duplicate is not None:
+        if prior_spad is not None:
             raise ConflictError(
-                f"{service.ref} already has SPAD {duplicate['reference']} at signal {signal.code}",
+                f"{service.ref} already has SPAD {prior_spad['reference']} at signal {signal.code}",
                 code="spad_duplicate",
             )
         reference = records.new_reference(store, "spad_events", "SP")
@@ -363,18 +362,13 @@ def record_spad(
                 service.service_date,
                 minute,
                 overshoot,
-                text,
+                spad_text,
                 who,
                 utc_now_iso(),
             ),
         )
-        store.audit(
-            who,
-            "signal.spad",
-            "signal",
-            signal.code,
-            f"{reference} {service.ref} overshoot {overshoot}m",
-        )
+        spad_detail = f"{reference} {service.ref} overshoot {overshoot}m"
+        store.audit(who, "signal.spad", "signal", signal.code, spad_detail)
     return get_spad(store, reference)
 
 
@@ -386,7 +380,7 @@ def list_spads(
     to_date: str | None = None,
 ) -> list[SpadEvent]:
     """SPAD events, newest first, optionally filtered."""
-    signal = signalling.get_signal(store, signal_code).code if signal_code else None
+    signal = signalling.signal_code_or_none(store, signal_code)
     filters = (
         signal,
         values.date_or_none(from_date, field="from"),
@@ -398,4 +392,25 @@ def list_spads(
         "ORDER BY e.occurred_on DESC, e.occurred_min DESC, e.id DESC",
         records.nullable_params(*filters),
         _spad_from_row,
+    )
+
+
+def expiry_plan(store: Store, *, on_date: str, horizon_days: int = 90) -> dict[str, object]:
+    """Protection certifications expired or expiring inside the horizon."""
+    day, horizon = values.plan_window(on_date, horizon_days)
+    expired: list[dict[str, object]] = []
+    expiring: list[dict[str, object]] = []
+    for fitment in list_fitments(store):
+        if fitment.expires_on is None:
+            continue
+        expires_in = (values.parse_date(fitment.expires_on, field="expires_on") - day).days
+        entry = _fitment_entry(fitment, expires_in_days=expires_in)
+        if expires_in < 0:
+            expired.append(entry)
+        elif expires_in <= horizon:
+            expiring.append(entry)
+    records.sort_entries_by_int(expired, "expires_in_days")
+    records.sort_entries_by_int(expiring, "expires_in_days")
+    return values.plan_fields(
+        day, horizon, expired=expired, expiring=expiring, partial=bool(expired)
     )

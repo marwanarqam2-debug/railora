@@ -8,27 +8,51 @@ through the shared helpers as a table; dispatch lives in
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-from railora import cli_parser_helpers as helpers
-
-if TYPE_CHECKING:
-    from railora.cli_parser_helpers import SubParsers
+from railora.cli_parser_helpers import (
+    SubParsers,
+    group,
+    int_options,
+    leaf,
+    named_leaves,
+    note,
+    on,
+    optional_options,
+    range_args,
+    required_options,
+    section_pair,
+    status,
+)
 
 
 def _window(parser: object) -> None:
-    helpers.on(parser, required=True)  # type: ignore[arg-type]
-    helpers.required_options(parser, "--start", "--end")  # type: ignore[arg-type]
+    on(parser, required=True)  # type: ignore[arg-type]
+    required_options(parser, "--start", "--end")  # type: ignore[arg-type]
+
+
+def _filtered_list(signal: SubParsers, name: str, help_text: str) -> object:
+    """A status/date/section filtered list leaf, as routes/degraded share."""
+    parser = leaf(signal, name, help_text)
+    status(parser)
+    on(parser)
+    section_pair(parser)
+    return parser
+
+
+def _horizon_plan(signal: SubParsers, name: str, help_text: str) -> None:
+    """A dated plan leaf: required --on plus optional --horizon-days."""
+    parser = leaf(signal, name, help_text)
+    on(parser, required=True)
+    int_options(parser, optional=("--horizon-days",))
 
 
 def add_signal_commands(commands: SubParsers) -> None:
     """Declare the signal group: register to report in one table."""
-    signal = helpers.group(commands, "signal", "signalling and train protection")
-    add = helpers.leaf(signal, "add", "register a signal", "code")
-    helpers.required_options(add, "--kind", "--name", "--installed")
-    helpers.optional_options(add, "--station", "--asset", "--direction")
-    helpers.section_pair(add)
-    helpers.int_options(
+    signal = group(commands, "signal", "signalling and train protection")
+    add = leaf(signal, "add", "register a signal", "code")
+    required_options(add, "--kind", "--name", "--installed")
+    optional_options(add, "--station", "--asset", "--direction")
+    section_pair(add)
+    int_options(
         add,
         optional=(
             "--position-m",
@@ -39,39 +63,31 @@ def add_signal_commands(commands: SubParsers) -> None:
             "--interval-days",
         ),
     )
-    listing = helpers.leaf(signal, "list", "signal register, open failures first")
-    helpers.status(listing)
-    helpers.optional_options(listing, "--kind", "--station")
-    helpers.section_pair(listing)
-    helpers.on(listing)
-    show = helpers.leaf(signal, "show", "one signal with failures and routes", "code")
-    helpers.on(show)
-    inspect = helpers.leaf(signal, "inspect", "inspect a signal", "code")
-    helpers.on(inspect, required=True)
-    helpers.required_options(inspect, "--inspector")
-    helpers.optional_options(inspect, "--condition", "--severity", "--findings")
-    helpers.named_leaves(signal, ("retire",), "a signal", "code")
-    failure = helpers.leaf(signal, "failure-report", "report a signal failure", "code")
-    helpers.required_options(failure, "--mode", "--severity", "--description", "--at")
-    helpers.on(failure, required=True)
-    restore = helpers.leaf(signal, "failure-restore", "restore a failed signal", "reference")
-    helpers.required_options(restore, "--at")
-    helpers.on(restore, required=True)
-    helpers.note(restore)
-    failures = helpers.leaf(signal, "failures", "signal failures, open first")
-    helpers.status(failures)
-    helpers.optional_options(failures, "--signal", "--mode")
-    route = helpers.leaf(
-        signal, "route-set", "set an interlocking route", "from_signal", "to_signal"
-    )
+    listing = _filtered_list(signal, "list", "signal register, open failures first")
+    optional_options(listing, "--kind", "--station")  # type: ignore[arg-type]
+    show = leaf(signal, "show", "one signal with failures and routes", "code")
+    on(show)
+    inspect = leaf(signal, "inspect", "inspect a signal", "code")
+    on(inspect, required=True)
+    required_options(inspect, "--inspector")
+    optional_options(inspect, "--condition", "--severity", "--findings")
+    named_leaves(signal, ("retire",), "a signal", "code")
+    failure = leaf(signal, "failure-report", "report a signal failure", "code")
+    required_options(failure, "--mode", "--severity", "--description", "--at")
+    on(failure, required=True)
+    restore = leaf(signal, "failure-restore", "restore a failed signal", "reference")
+    required_options(restore, "--at")
+    on(restore, required=True)
+    note(restore)
+    failures = leaf(signal, "failures", "signal failures, open first")
+    status(failures)
+    optional_options(failures, "--signal", "--mode")
+    route = leaf(signal, "route-set", "set an interlocking route", "from_signal", "to_signal")
     _window(route)
-    helpers.optional_options(route, "--service", "--service-date")
-    helpers.named_leaves(signal, ("route-release", "route-cancel"), "a route", "reference")
-    routes = helpers.leaf(signal, "routes", "interlocking routes, set first")
-    helpers.status(routes)
-    helpers.on(routes)
-    helpers.section_pair(routes)
-    degraded = helpers.leaf(
+    optional_options(route, "--service", "--service-date")
+    named_leaves(signal, ("route-release", "route-cancel"), "a route", "reference")
+    _filtered_list(signal, "routes", "interlocking routes, set first")
+    degraded = leaf(
         signal,
         "degraded-authorise",
         "authorise pilotman or single-line working",
@@ -79,33 +95,39 @@ def add_signal_commands(commands: SubParsers) -> None:
         "to_code",
     )
     _window(degraded)
-    helpers.required_options(degraded, "--kind", "--pilotman", "--requested-by", "--reason")
-    helpers.optional_options(degraded, "--failure")
-    complete = helpers.leaf(signal, "degraded-complete", "complete degraded working", "reference")
-    helpers.optional_options(complete, "--end")
-    helpers.named_leaves(signal, ("degraded-cancel",), "degraded working", "reference")
-    degraded_list = helpers.leaf(signal, "degraded-list", "degraded authorisations")
-    helpers.status(degraded_list)
-    helpers.on(degraded_list)
-    helpers.section_pair(degraded_list)
-    fit = helpers.leaf(signal, "protection-fit", "fit train protection to a unit", "unit")
-    helpers.required_options(fit, "--system", "--fitted")
-    helpers.optional_options(fit, "--expires")
-    protection = helpers.leaf(signal, "protection-list", "protection fitment by unit")
-    helpers.optional_options(protection, "--system")
-    helpers.named_leaves(signal, ("protection-show",), "protection fitment", "unit")
-    check = helpers.leaf(
-        signal, "protection-check", "check a unit against a route", "service", "date"
-    )
-    helpers.required_options(check, "--unit")
-    spad = helpers.leaf(
+    required_options(degraded, "--kind", "--pilotman", "--requested-by", "--reason")
+    optional_options(degraded, "--failure")
+    complete = leaf(signal, "degraded-complete", "complete degraded working", "reference")
+    optional_options(complete, "--end")
+    named_leaves(signal, ("degraded-cancel",), "degraded working", "reference")
+    _filtered_list(signal, "degraded-list", "degraded authorisations")
+    fit = leaf(signal, "protection-fit", "fit train protection to a unit", "unit")
+    required_options(fit, "--system", "--fitted")
+    optional_options(fit, "--expires")
+    protection = leaf(signal, "protection-list", "protection fitment by unit")
+    optional_options(protection, "--system")
+    named_leaves(signal, ("protection-show",), "protection fitment", "unit")
+    check = leaf(signal, "protection-check", "check a unit against a route", "service", "date")
+    required_options(check, "--unit")
+    spad = leaf(
         signal, "spad-record", "record a signal passed at danger", "code", "service", "date"
     )
-    helpers.required_options(spad, "--at", "--description")
-    helpers.optional_options(spad, "--driver")
-    helpers.int_options(spad, optional=("--overshoot-m", "--incident"))
-    spads = helpers.leaf(signal, "spad-list", "SPAD events, newest first")
-    helpers.optional_options(spads, "--signal")
+    required_options(spad, "--at", "--description")
+    optional_options(spad, "--driver")
+    int_options(spad, optional=("--overshoot-m", "--incident"))
+    spads = leaf(signal, "spad-list", "SPAD events, newest first")
+    optional_options(spads, "--signal")
     spads.add_argument("--from", dest="from_date", default=None)
     spads.add_argument("--to", dest="to_date", default=None)
-    helpers.range_args(helpers.leaf(signal, "report", "signalling report over a range"))
+    range_args(leaf(signal, "report", "signalling report over a range"))
+    _horizon_plan(signal, "inspection-plan", "overdue and upcoming signal inspections")
+    preview = leaf(
+        signal,
+        "route-conflicts",
+        "preview whether a route could be set",
+        "from_signal",
+        "to_signal",
+    )
+    _window(preview)
+    _horizon_plan(signal, "protection-expiry", "protection certifications expiring")
+    named_leaves(signal, ("failure-history",), "failure history", "code")

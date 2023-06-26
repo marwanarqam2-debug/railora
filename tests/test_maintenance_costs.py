@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from railora_fixtures import DAY, ServiceTestCase
-
 from railora import maintenance, maintenance_reports
+from railora_fixtures import DAY, ServiceTestCase
 
 
 class MaintenanceCostTests(ServiceTestCase):
@@ -26,12 +25,7 @@ class MaintenanceCostTests(ServiceTestCase):
     ) -> maintenance.MaintenanceRecord:
         maintenance.start_maintenance(self.store, "sam", record_id, on_date=DAY)
         return maintenance.complete_maintenance(
-            self.store,
-            "sam",
-            record_id,
-            on_date=DAY,
-            actual_cents=actual,
-            parts_cents=parts,
+            self.store, "sam", record_id, on_date=DAY, actual_cents=actual, parts_cents=parts
         )
 
     def test_variance_and_labour_are_derived(self) -> None:

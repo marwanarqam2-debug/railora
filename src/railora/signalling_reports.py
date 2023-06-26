@@ -151,3 +151,29 @@ def signalling_report(store: Store, from_date: str, to_date: str) -> dict[str, o
         "inspection_overdue": overdue,
         "partial": bool(open_critical or overdue),
     }
+
+
+def inspection_plan(store: Store, *, on_date: str, horizon_days: int = 30) -> dict[str, object]:
+    """Signals overdue or due inspection inside the horizon, worst first."""
+    day, horizon = values.plan_window(on_date, horizon_days)
+    overdue: list[dict[str, object]] = []
+    upcoming: list[dict[str, object]] = []
+    for signal in signalling.list_signals(store, status="active"):
+        due_in = (signal.next_inspection_due_on - day).days
+        entry: dict[str, object] = {
+            "code": signal.code,
+            "kind": signal.kind,
+            "place": signal.section or signal.station_code,
+            "next_inspection_due_on": signal.next_inspection_due_on.isoformat(),
+            "due_in_days": due_in,
+            "open_failures": signal.open_failures,
+        }
+        if due_in < 0:
+            overdue.append(entry)
+        elif due_in <= horizon:
+            upcoming.append(entry)
+    records.sort_entries_by_int(overdue, "due_in_days")
+    records.sort_entries_by_int(upcoming, "due_in_days")
+    return values.plan_fields(
+        day, horizon, overdue=overdue, upcoming=upcoming, partial=bool(overdue)
+    )

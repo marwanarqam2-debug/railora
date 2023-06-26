@@ -15,7 +15,7 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
-from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast
 
 from railora.errors import NotFoundError, StorageError, ValidationError
 from railora.range_reports import as_int as as_int
@@ -23,7 +23,7 @@ from railora.range_reports import dict_factory as dict_factory
 from railora.range_reports import grouped_range_report as grouped_range_report
 from railora.range_reports import range_groups as range_groups
 from railora.range_reports import range_report as range_report
-from railora.values import format_money, normalise_reference
+from railora.values import clock_window, format_money, normalise_reference
 
 if TYPE_CHECKING:
     from railora.store import Store
@@ -331,3 +331,49 @@ def new_reference(store: Store, table: str, prefix: str) -> str:
 def dict_rows(store: Store, sql: str, params: tuple[object, ...]) -> list[dict[str, object]]:
     """Query rows as plain dicts, for detail views assembled from joins."""
     return [dict(row) for row in store.fetchall(sql, params)]
+
+
+def inspection_dated(
+    entry: dict[str, object], *, status: str, due_on: date, on_day: date
+) -> dict[str, object]:
+    """Add inspection-overdue flags to a presentation dict, as of a day.
+
+    Assets and signals both carry an inspection clock; judging it
+    here keeps the overdue rule identical for both registers.
+    """
+    entry["inspection_overdue"] = status == "active" and due_on < on_day
+    entry["inspection_overdue_days"] = max(0, (on_day - due_on).days)
+    return entry
+
+
+def filtered_list(
+    store: Store,
+    select: str,
+    columns: tuple[str, ...],
+    filters: tuple[object, ...],
+    order: str,
+    factory: Callable[[sqlite3.Row], T],
+) -> list[T]:
+    """A filtered listing: nullable-parameter clauses over named columns.
+
+    Every register list was the same ``(? IS NULL OR col = ?)`` chain
+    assembled by hand; the column names are literals from the calling
+    module (never caller input) and every filter value stays a bound
+    parameter, bound twice by :func:`nullable_params`.
+    """
+    clauses = " AND ".join(f"(? IS NULL OR {column} = ?)" for column in columns)
+    return store.query(
+        select + "WHERE " + clauses + " ORDER BY " + order, nullable_params(*filters), factory
+    )
+
+
+def clock_presentation(
+    start_min: int, end_min: int, day: str, **extra: object
+) -> dict[str, object]:
+    """A dated clock window plus its date, for route-like records."""
+    return {**clock_window(start_min, end_min), "date": day, **extra}
+
+
+def sort_entries_by_int(entries: list[dict[str, object]], key: str) -> None:
+    """Sort presentation entries by one integer field, in place."""
+    entries.sort(key=lambda entry: cast(int, entry[key]))

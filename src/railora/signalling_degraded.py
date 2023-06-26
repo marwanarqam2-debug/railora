@@ -15,19 +15,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import network, records, signalling_routes, values
-from railora.errors import (
-    ConflictError,
-    Transitions,
-    ValidationError,
-    require_second_person,
-    require_transition,
-)
+from railora import network, records, signalling, signalling_routes, values
+from railora.errors import ConflictError, ValidationError, require_second_person, require_transition
+from railora.errors import Transitions as StateMap
 from railora.store import Store, utc_now_iso
 
 DEGRADED_KINDS = ("pilotman", "single_line")
 DEGRADED_STATUSES = ("active", "completed", "cancelled")
-_DEGRADED_TRANSITIONS: Transitions = {
+_DEGRADED_TRANSITIONS: StateMap = {
     "active": ("completed", "cancelled"),
     "completed": (),
     "cancelled": (),
@@ -62,11 +57,9 @@ class DegradedAuthorisation(records.Record):
         return (self.completed_end_min or self.end_min) - self.start_min
 
     def presentation_extra(self) -> dict[str, object]:
-        return {
-            **values.clock_window(self.start_min, self.end_min),
-            "date": self.auth_date,
-            "minutes": self.minutes,
-        }
+        return records.clock_presentation(
+            self.start_min, self.end_min, self.auth_date, minutes=self.minutes
+        )
 
 
 _DEGRADED_SELECT = (
@@ -76,9 +69,7 @@ _DEGRADED_SELECT = (
 _degraded_from_row = records.row_factory(DegradedAuthorisation)
 
 get_degraded = records.reference_getter(
-    _DEGRADED_SELECT + "WHERE d.reference = ?",
-    _degraded_from_row,
-    "degraded authorisation",
+    _DEGRADED_SELECT + "WHERE d.reference = ?", _degraded_from_row, "degraded authorisation"
 )
 
 
@@ -92,29 +83,29 @@ def _justification(
 ) -> str | None:
     """An open failure on the section, or a possession closing it then."""
     if failure_reference:
-        row = store.fetchone(
+        failure_row = store.fetchone(
             "SELECT f.reference, f.status, s.section_id, s.station_code "
             "FROM signal_failures f JOIN signals s ON s.code = f.signal_code "
             "WHERE f.reference = ?",
             (values.normalise_reference(failure_reference),),
         )
-        if row is None:
+        if failure_row is None:
             raise ConflictError(
                 f"signal failure {failure_reference} does not exist",
                 code="failure_not_found",
             )
-        at_end = row["station_code"] in (section.from_code, section.to_code)
-        if row["section_id"] != section.id and not at_end:
+        at_end = failure_row["station_code"] in (section.from_code, section.to_code)
+        if failure_row["section_id"] != section.id and not at_end:
             raise ConflictError(
-                f"failure {row['reference']} is not on {section.from_code}-{section.to_code}",
+                f"failure {failure_row['reference']} is not on this section",
                 code="degraded_failure_section",
             )
-        if row["status"] != "open":
+        if failure_row["status"] != "open":
             raise ConflictError(
-                f"failure {row['reference']} is already restored",
+                f"failure {failure_row['reference']} is already restored",
                 code="degraded_failure_restored",
             )
-        return str(row["reference"])
+        return str(failure_row["reference"])
     closing = [
         clash
         for clash in signalling_routes.route_conflicts(store, section.id, day, start, end)
@@ -150,16 +141,13 @@ def authorise_degraded(
     start, end = signalling_routes.window(start_min, end_min, what="degraded working")
     pilot = values.require_text(pilotman, field="pilotman", max_length=80)
     requester = values.require_text(requested_by, field="requested_by", max_length=80)
-    why = values.require_text(reason, field="reason", max_length=500)
+    reason_text = values.require_text(reason, field="reason", max_length=500)
     with store.mutation(actor) as who:
-        require_second_person(
-            who,
-            requester,
-            "degraded working must be authorised by someone other than its requester",
-        )
-        require_second_person(
-            who, pilot, "the pilotman cannot authorise their own degraded working"
-        )
+        for other, wording in (
+            (requester, "degraded working must be authorised by someone other than its requester"),
+            (pilot, "the pilotman cannot authorise their own degraded working"),
+        ):
+            require_second_person(who, other, wording)
         section = network.require_section(store, section_from, section_to)
         if working == "pilotman" and section.tracks != 1:
             raise ConflictError(
@@ -198,7 +186,7 @@ def authorise_degraded(
                 requester,
                 who,
                 failure,
-                why,
+                reason_text,
                 utc_now_iso(),
             ),
         )
@@ -257,31 +245,26 @@ def transition_degraded(
             authorisation.section or str(authorisation.section_id),
             authorisation.reference,
         )
-    return get_degraded(store, reference)
+    return get_degraded(store, authorisation.reference)
 
 
 def list_degraded(
     store: Store,
     *,
-    status: str | None = None,
     on_date: str | None = None,
+    status: str | None = None,
     section_from: str | None = None,
     section_to: str | None = None,
 ) -> list[DegradedAuthorisation]:
     """Degraded-working authorisations, active first, optionally filtered."""
-    section_id: int | None = None
-    if section_from or section_to:
-        if not section_from or not section_to:
-            raise ValidationError("a section filter needs both ends", code="signal_location")
-        section_id = network.require_section(store, section_from, section_to).id
-    filters = (
-        values.choice_or_none(status, DEGRADED_STATUSES, field="status"),
-        values.date_or_none(on_date, field="on"),
+    filters, section_id = signalling.list_window_filters(
+        store, status, DEGRADED_STATUSES, on_date, section_from, section_to
     )
-    return store.query(
-        _DEGRADED_SELECT + "WHERE (? IS NULL OR d.status = ?) AND (? IS NULL OR d.auth_date = ?) "
-        "AND (? IS NULL OR d.section_id = ?) ORDER BY CASE d.status "
-        "WHEN 'active' THEN 0 ELSE 1 END, d.auth_date, d.start_min, d.id",
-        (*records.nullable_params(*filters), section_id, section_id),
+    return records.filtered_list(
+        store,
+        _DEGRADED_SELECT,
+        ("d.status", "d.auth_date", "d.section_id"),
+        (*filters, section_id),
+        "CASE d.status WHEN 'active' THEN 0 ELSE 1 END, d.auth_date, d.start_min, d.id",
         _degraded_from_row,
     )

@@ -1013,6 +1013,14 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
 - `signal report --from DATE --to DATE` — failures by place, degraded
   minutes, SPAD count, protection coverage and overdue inspections;
   exit 1 while a critical failure is open or an inspection is overdue.
+- `signal inspection-plan --on DATE [--horizon-days N]` — overdue and
+  upcoming signal inspections, worst first.
+- `signal route-conflicts FROM TO --on DATE --start HH:MM --end HH:MM`
+  — read-only preview of whether a route could be set then.
+- `signal protection-expiry --on DATE [--horizon-days N]` — expired
+  and expiring protection certifications.
+- `signal failure-history CODE` — failure counts by mode and outage
+  durations for one signal.
 
 ## report
 

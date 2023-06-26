@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from railora_fixtures import DAY, TicketingTestCase
-
 from railora import certifications
 from railora.errors import RailoraError
+from railora_fixtures import DAY, TicketingTestCase
 
 
 class CertificationTests(TicketingTestCase):

@@ -7,36 +7,32 @@ expression each -- translation only.
 
 from __future__ import annotations
 
-import argparse
-from datetime import date
-
 from railora import asset_inspections, asset_reports, asset_restrictions, asset_work_orders, assets
-from railora.cli_handlers import Handler, listed, section_pair
-from railora.values import date_or_today, parse_money_cents
-
-
-def _dated(args: argparse.Namespace) -> date:
-    return date_or_today(args.on_date, field="on")
-
+from railora.cli_handlers import (
+    Handler,
+    dated,
+    horizon_plan,
+    inspection_kwargs,
+    listed,
+    register_kwargs,
+    section_pair,
+)
+from railora.values import parse_money_cents
 
 ASSET_COMMANDS: dict[str, Handler] = {
     "add": lambda a, s: assets.register_asset(
         s,
         a.actor,
         a.code,
-        kind=a.kind,
-        name=a.name,
-        station_code=a.station,
         condition_grade=a.condition or "fair",
-        installed_on=a.installed,
         expected_life_years=a.life_years,
         last_renewed_on=a.renewed_on,
         renewal_cost_cents=parse_money_cents(a.renewal_cost, field="renewal-cost"),
-        inspection_interval_days=a.interval_days,
+        **register_kwargs(a),
         **section_pair(a),
     ).to_dict(),
     "list": lambda a, s: [
-        asset.dated_dict(_dated(a))
+        asset.dated_dict(dated(a))
         for asset in assets.list_assets(
             s,
             kind=a.kind,
@@ -46,7 +42,7 @@ ASSET_COMMANDS: dict[str, Handler] = {
             **section_pair(a),
         )
     ],
-    "show": lambda a, s: asset_reports.asset_detail(s, a.code, on_date=str(_dated(a))),
+    "show": lambda a, s: asset_reports.asset_detail(s, a.code, on_date=str(dated(a))),
     "renew": lambda a, s: assets.renew_asset(
         s,
         a.actor,
@@ -62,14 +58,10 @@ ASSET_COMMANDS: dict[str, Handler] = {
         s,
         a.actor,
         a.code,
-        inspected_on=a.on_date,
-        inspector=a.inspector,
-        condition_grade=a.condition,
-        severity=a.severity or "none",
-        findings=a.findings or "",
         owner=a.owner,
         restrict_kmh=a.restrict_kmh,
         restrict_days=a.restrict_days or 30,
+        **inspection_kwargs(a),
         **section_pair(a),
     ),
     "inspections": listed(
@@ -126,10 +118,6 @@ ASSET_COMMANDS: dict[str, Handler] = {
     "speed": lambda a, s: asset_restrictions.effective_speed_limit(
         s, a.from_code, a.to_code, on_date=a.on_date
     ),
-    "inspection-plan": lambda a, s: asset_reports.inspection_plan(
-        s, on_date=a.on_date, horizon_days=a.horizon_days or 30
-    ),
-    "renewal-plan": lambda a, s: asset_reports.renewal_plan(
-        s, on_date=a.on_date, horizon_days=a.horizon_days or 1825
-    ),
+    "inspection-plan": horizon_plan(asset_reports.inspection_plan, default_days=30),
+    "renewal-plan": horizon_plan(asset_reports.renewal_plan, default_days=1825),
 }

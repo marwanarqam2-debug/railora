@@ -7,12 +7,8 @@ lives in :mod:`railora.cli_commands_complaints`.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from railora import cli_parser_helpers as helpers
-
-if TYPE_CHECKING:
-    from railora.cli_parser_helpers import SubParsers
+from railora.cli_parser_helpers import SubParsers
 
 
 def add_complaint_commands(commands: SubParsers) -> None:

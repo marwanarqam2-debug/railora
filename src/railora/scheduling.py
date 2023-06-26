@@ -113,11 +113,5 @@ def transition_service(
                     code="protection_insufficient",
                 )
         store.execute("UPDATE services SET status = ? WHERE id = ?", (wanted, service.id))
-        store.audit(
-            who,
-            f"service.{wanted}",
-            "service",
-            service.ref,
-            f"{service.status}->{wanted}",
-        )
+        store.audit(who, f"service.{wanted}", "service", service.ref, f"{service.status}->{wanted}")
     return timetable.get_service(store, code, service_date)

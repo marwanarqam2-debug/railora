@@ -8,7 +8,7 @@ Handlers remain one expression each -- translation only.
 from __future__ import annotations
 
 from railora import complaint_notes, complaint_recovery, complaint_reports, complaints
-from railora.cli_handlers import Handler, dicts, listed
+from railora.cli_handlers import Handler, category_kwargs, dicts, listed
 from railora.values import parse_money_cents
 
 
@@ -22,9 +22,8 @@ COMPLAINT_COMMANDS: dict[str, Handler] = {
         s,
         a.actor,
         channel=a.channel,
-        category=a.category,
-        severity=a.severity,
         complainant_name=a.name,
+        **category_kwargs(a),
         complainant_contact=a.contact,
         summary=a.summary,
         filed_on=a.on_date,

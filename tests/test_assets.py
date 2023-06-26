@@ -24,57 +24,52 @@ from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
 
 class AssetTestCase(ServiceTestCase):
     def add_asset(self, code: str = "RAIL1", **overrides: object) -> assets.Asset:
-        options: dict[str, object] = {
+        asset_options: dict[str, object] = {
             "kind": "rail",
             "name": f"Asset {code}",
             "section_from": "ALP",
             "section_to": "BRK",
             "installed_on": "2001-05-01",
         }
-        options.update(overrides)
-        return assets.register_asset(self.store, "sam", code, **options)  # type: ignore[arg-type]
+        asset_options.update(overrides)
+        return assets.register_asset(self.store, "sam", code, **asset_options)  # type: ignore[arg-type]
 
     def add_station_asset(
         self, code: str, kind: str, station: str, **overrides: object
     ) -> assets.Asset:
         return self.add_asset(
-            code,
-            kind=kind,
-            section_from=None,
-            section_to=None,
-            station_code=station,
-            **overrides,
+            code, kind=kind, section_from=None, section_to=None, station_code=station, **overrides
         )
 
     def impose(
         self, code: str, limit: int, reason: str, **overrides: object
     ) -> asset_restrictions.SpeedRestriction:
-        options: dict[str, object] = {
+        restriction_options: dict[str, object] = {
             "limit_kmh": limit,
             "imposed_on": DAY,
             "expires_on": "2027-01-31",
             "reason": reason,
         }
-        options.update(overrides)
+        restriction_options.update(overrides)
         return asset_restrictions.impose_restriction(
             self.store,
             "sam",
             code,
-            **options,  # type: ignore[arg-type]
+            **restriction_options,  # type: ignore[arg-type]
         )
 
     def inspect(self, code: str = "RAIL1", **overrides: object) -> dict[str, object]:
-        options: dict[str, object] = {
+        inspection_options: dict[str, object] = {
             "inspected_on": DAY,
             "inspector": "ivy",
             "condition_grade": "poor",
         }
-        options.update(overrides)
+        inspection_options.update(overrides)
         return asset_inspections.record_inspection(
             self.store,
             "sam",
             code,
-            **options,  # type: ignore[arg-type]
+            **inspection_options,  # type: ignore[arg-type]
         )
 
 

@@ -11,19 +11,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from typing import cast
 
 from railora import records, signalling, values
 from railora.errors import ConflictError, StateError, ValidationError
 from railora.store import Store, utc_now_iso
 
-FAILURE_MODES = (
-    "dark",
-    "aspect_failure",
-    "intermittent",
-    "track_circuit",
-    "power",
-    "wrong_side",
-)
+FAILURE_MODES = ("dark", "aspect_failure", "intermittent", "track_circuit", "power", "wrong_side")
 FAILURE_SEVERITIES = ("minor", "major", "critical")
 _SEVERITY_FLOOR = {"wrong_side": "critical", "dark": "major"}
 _SEVERITY_RANK = {name: rank for rank, name in enumerate(FAILURE_SEVERITIES)}
@@ -110,15 +104,15 @@ def report_failure(
                 f"signal {signal.code} was installed on {signal.installed_on}",
                 code="failure_before_install",
             )
-        duplicate = store.fetchone(
+        open_same_mode = store.fetchone(
             "SELECT reference FROM signal_failures WHERE signal_code = ? "
             "AND mode = ? AND status = 'open'",
             (signal.code, failure_mode),
         )
-        if duplicate is not None:
+        if open_same_mode is not None:
             raise ConflictError(
                 f"signal {signal.code} already has an open {failure_mode} "
-                f"failure {duplicate['reference']}",
+                f"failure {open_same_mode['reference']}",
                 code="failure_already_open",
             )
         reference = records.new_reference(store, "signal_failures", "SF")
@@ -175,7 +169,7 @@ def restore_failure(
             (day.isoformat(), minute, remark, who, failure.reference),
         )
         store.audit(who, "signal.restore", "signal", failure.signal_code, failure.reference)
-    return get_failure(store, reference)
+    return get_failure(store, failure.reference)
 
 
 def list_failures(
@@ -186,18 +180,20 @@ def list_failures(
     mode: str | None = None,
 ) -> list[SignalFailure]:
     """Signal failures, open and most severe first."""
-    signal = signalling.get_signal(store, signal_code).code if signal_code else None
+    signal = signalling.signal_code_or_none(store, signal_code)
     filters = (
         signal,
         values.choice_or_none(status, ("open", "restored"), field="status"),
         values.choice_or_none(mode, FAILURE_MODES, field="failure mode"),
     )
-    return store.query(
-        _FAILURE_SELECT + "WHERE (? IS NULL OR f.signal_code = ?) AND (? IS NULL OR f.status = ?) "
-        "AND (? IS NULL OR f.mode = ?) ORDER BY CASE f.status WHEN 'open' THEN 0 "
-        "ELSE 1 END, CASE f.severity WHEN 'critical' THEN 0 WHEN 'major' THEN 1 "
-        "ELSE 2 END, f.reported_on DESC, f.id DESC",
-        records.nullable_params(*filters),
+    return records.filtered_list(
+        store,
+        _FAILURE_SELECT,
+        ("f.signal_code", "f.status", "f.mode"),
+        filters,
+        "CASE f.status WHEN 'open' THEN 0 ELSE 1 END, "
+        "CASE f.severity WHEN 'critical' THEN 0 WHEN 'major' THEN 1 ELSE 2 END, "
+        "f.reported_on DESC, f.id DESC",
         _failure_from_row,
     )
 
@@ -220,4 +216,28 @@ def signal_detail(store: Store, code: str, *, on_date: str | None = None) -> dic
             failure.to_dict() for failure in list_failures(store, signal_code=signal.code)
         ],
         "routes": routes,
+    }
+
+
+def failure_history(store: Store, code: str) -> dict[str, object]:
+    """One signal's failure record: counts, modes and outage durations."""
+    subject = signalling.get_signal(store, code)
+    history = list_failures(store, signal_code=subject.code)
+    durations = [
+        cast(int, failure.to_dict()["duration_min"])
+        for failure in history
+        if failure.status == "restored"
+    ]
+    by_mode: dict[str, int] = {}
+    for failure in history:
+        by_mode[failure.mode] = by_mode.get(failure.mode, 0) + 1
+    return {
+        "signal": subject.code,
+        "failures": len(history),
+        "open": sum(1 for failure in history if failure.status == "open"),
+        "by_mode": by_mode,
+        "restored_outage_minutes": sum(durations),
+        "mean_outage_minutes": (round(sum(durations) / len(durations), 1) if durations else None),
+        "worst_outage_minutes": max(durations) if durations else None,
+        "repeat_modes": sorted(mode for mode, count in by_mode.items() if count > 1),
     }

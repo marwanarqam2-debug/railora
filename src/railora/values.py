@@ -221,6 +221,22 @@ def on_day(on_date: str) -> date:
     return parse_date(on_date, field="on_date")
 
 
+def plan_window(on_date: str, horizon_days: int, *, max_days: int = 3650) -> tuple[date, int]:
+    """The as-of day and validated horizon every dated plan shares."""
+    return on_day(on_date), int_range(horizon_days, "horizon_days", 0, max_days)
+
+
+def inspection_interval(default_days: int, stated_days: int | None) -> int:
+    """An inspection interval in days, defaulted by kind, bounded once."""
+    days = default_days if stated_days is None else stated_days
+    return int_range(days, "inspection_interval_days", 1, 3650)
+
+
+def plan_fields(day: date, horizon: int, **extra: object) -> dict[str, object]:
+    """The ``on``/``horizon_days`` envelope a dated plan answer carries."""
+    return {"on": day.isoformat(), "horizon_days": horizon, **extra}
+
+
 def note_text(note: str, *, max_length: int = 500) -> str:
     """An optional operator note, validated when given."""
     return optional_text(note, field="note", max_length=max_length)

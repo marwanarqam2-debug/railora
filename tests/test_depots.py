@@ -6,8 +6,6 @@ import io
 import json
 import unittest
 
-from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
-
 from railora import (
     crew,
     depot_reports,
@@ -20,6 +18,7 @@ from railora import (
 )
 from railora.cli import main
 from railora.values import parse_clock
+from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
 
 NEXT = "2026-12-25"
 

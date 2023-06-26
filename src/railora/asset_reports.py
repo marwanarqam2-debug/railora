@@ -12,13 +12,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from railora import (
-    asset_restrictions,
-    asset_work_orders,
-    assets,
-    records,
-    values,
-)
+from railora import asset_restrictions, asset_work_orders, assets, records, values
 from railora.store import Store
 
 
@@ -39,8 +33,7 @@ def _dated(asset: assets.Asset, on_day: date) -> dict[str, object]:
 
 def inspection_plan(store: Store, *, on_date: str, horizon_days: int = 30) -> dict[str, object]:
     """Inspections overdue now and falling due inside the horizon."""
-    plan_day = values.on_day(on_date)
-    horizon = values.int_range(horizon_days, "horizon_days", 0, 3650)
+    plan_day, horizon = values.plan_window(on_date, horizon_days)
     live = assets.list_assets(store, status="active")
     overdue = [a for a in live if a.next_inspection_due_on < plan_day]
     due_soon = [
@@ -62,7 +55,7 @@ def inspection_plan(store: Store, *, on_date: str, horizon_days: int = 30) -> di
 
 def renewal_plan(store: Store, *, on_date: str, horizon_days: int = 1825) -> dict[str, object]:
     """Assets past life or expiring in the horizon, riskiest first."""
-    day, horizon = values.on_day(on_date), values.int_range(horizon_days, "horizon_days", 0, 36500)
+    day, horizon = values.plan_window(on_date, horizon_days, max_days=36500)
     cutoff = day + timedelta(days=horizon)
     live = assets.list_assets(store, status="active")
     past_life = [a for a in live if a.life_expires_on < day]

@@ -7,41 +7,30 @@ one expression each -- translation only.
 
 from __future__ import annotations
 
-import argparse
-from datetime import date
-
-from railora import (
-    signalling,
-    signalling_degraded,
-    signalling_failures,
-    signalling_protection,
-    signalling_reports,
-    signalling_routes,
-    timetable,
+from railora import signalling, timetable
+from railora import signalling_degraded as degraded
+from railora import signalling_failures as failures
+from railora import signalling_protection as protection
+from railora import signalling_reports as reports
+from railora import signalling_routes as routes
+from railora.cli_handlers import (
+    Handler,
+    clock_window,
+    dated,
+    horizon_plan,
+    inspection_kwargs,
+    listed,
+    register_kwargs,
+    section_pair,
+    transitions,
 )
-from railora.cli_handlers import Handler, listed, section_pair, transitions
-from railora.values import date_or_today, parse_clock
-
-
-def _dated(args: argparse.Namespace) -> date:
-    return date_or_today(args.on_date, field="on")
-
-
-def _window(args: argparse.Namespace) -> dict[str, int]:
-    return {
-        "start_min": parse_clock(args.start, field="start"),
-        "end_min": parse_clock(args.end, field="end"),
-    }
-
+from railora.values import parse_clock
 
 SIGNAL_COMMANDS: dict[str, Handler] = {
     "add": lambda a, s: signalling.register_signal(
         s,
         a.actor,
         a.code,
-        kind=a.kind,
-        name=a.name,
-        station_code=a.station,
         asset_code=a.asset,
         direction=a.direction or "bidirectional",
         position_m=a.position_m,
@@ -49,33 +38,21 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
         sighting_m=a.sighting_m,
         overlap_m=a.overlap_m,
         protection_level=a.protection_level or 0,
-        installed_on=a.installed,
-        inspection_interval_days=a.interval_days,
+        **register_kwargs(a),
         **section_pair(a),
     ).to_dict(),
     "list": lambda a, s: [
-        signal.dated_dict(_dated(a))
+        signal.dated_dict(dated(a))
         for signal in signalling.list_signals(
-            s,
-            kind=a.kind,
-            status=a.status,
-            station_code=a.station,
-            **section_pair(a),
+            s, kind=a.kind, status=a.status, station_code=a.station, **section_pair(a)
         )
     ],
-    "show": lambda a, s: signalling_failures.signal_detail(s, a.code, on_date=a.on_date),
+    "show": lambda a, s: failures.signal_detail(s, a.code, on_date=a.on_date),
     "inspect": lambda a, s: signalling.inspect_signal(
-        s,
-        a.actor,
-        a.code,
-        inspected_on=a.on_date,
-        inspector=a.inspector,
-        condition_grade=a.condition or "good",
-        severity=a.severity or "none",
-        findings=a.findings or "",
+        s, a.actor, a.code, **inspection_kwargs(a, condition_default="good")
     ),
     "retire": lambda a, s: signalling.retire_signal(s, a.actor, a.code).to_dict(),
-    "failure-report": lambda a, s: signalling_failures.report_failure(
+    "failure-report": lambda a, s: failures.report_failure(
         s,
         a.actor,
         a.code,
@@ -85,7 +62,7 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
         reported_on=a.on_date,
         reported_min=parse_clock(a.at, field="at"),
     ).to_dict(),
-    "failure-restore": lambda a, s: signalling_failures.restore_failure(
+    "failure-restore": lambda a, s: failures.restore_failure(
         s,
         a.actor,
         a.reference,
@@ -94,11 +71,9 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
         note=a.note or "",
     ).to_dict(),
     "failures": listed(
-        lambda a, s: signalling_failures.list_failures(
-            s, signal_code=a.signal, status=a.status, mode=a.mode
-        )
+        lambda a, s: failures.list_failures(s, signal_code=a.signal, status=a.status, mode=a.mode)
     ),
-    "route-set": lambda a, s: signalling_routes.set_route(
+    "route-set": lambda a, s: routes.set_route(
         s,
         a.actor,
         a.from_signal,
@@ -106,20 +81,16 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
         route_date=a.on_date,
         service_code=a.service,
         service_date=a.service_date,
-        **_window(a),
+        **clock_window(a),
     ).to_dict(),
     **transitions(
-        lambda a, s, target: signalling_routes.transition_route(
-            s, a.actor, a.reference, target
-        ).to_dict(),
+        lambda a, s, target: routes.transition_route(s, a.actor, a.reference, target).to_dict(),
         (("route-release", "released"), ("route-cancel", "cancelled")),
     ),
     "routes": listed(
-        lambda a, s: signalling_routes.list_routes(
-            s, status=a.status, on_date=a.on_date, **section_pair(a)
-        )
+        lambda a, s: routes.list_routes(s, status=a.status, on_date=a.on_date, **section_pair(a))
     ),
-    "degraded-authorise": lambda a, s: signalling_degraded.authorise_degraded(
+    "degraded-authorise": lambda a, s: degraded.authorise_degraded(
         s,
         a.actor,
         a.from_code,
@@ -130,24 +101,24 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
         requested_by=a.requested_by,
         reason=a.reason,
         failure_reference=a.failure,
-        **_window(a),
+        **clock_window(a),
     ).to_dict(),
-    "degraded-complete": lambda a, s: signalling_degraded.transition_degraded(
+    "degraded-complete": lambda a, s: degraded.transition_degraded(
         s,
         a.actor,
         a.reference,
         "completed",
         completed_end_min=parse_clock(a.end, field="end") if a.end else None,
     ).to_dict(),
-    "degraded-cancel": lambda a, s: signalling_degraded.transition_degraded(
+    "degraded-cancel": lambda a, s: degraded.transition_degraded(
         s, a.actor, a.reference, "cancelled"
     ).to_dict(),
     "degraded-list": listed(
-        lambda a, s: signalling_degraded.list_degraded(
+        lambda a, s: degraded.list_degraded(
             s, status=a.status, on_date=a.on_date, **section_pair(a)
         )
     ),
-    "protection-fit": lambda a, s: signalling_protection.fit_unit(
+    "protection-fit": lambda a, s: protection.fit_unit(
         s,
         a.actor,
         a.unit,
@@ -155,12 +126,12 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
         fitted_on=a.fitted,
         expires_on=a.expires,
     ).to_dict(),
-    "protection-list": listed(lambda a, s: signalling_protection.list_fitments(s, system=a.system)),
-    "protection-show": lambda a, s: signalling_protection.get_fitment(s, a.unit).to_dict(),
-    "protection-check": lambda a, s: signalling_protection.check_unit(
+    "protection-list": listed(lambda a, s: protection.list_fitments(s, system=a.system)),
+    "protection-show": lambda a, s: protection.get_fitment(s, a.unit).to_dict(),
+    "protection-check": lambda a, s: protection.check_unit(
         s, timetable.get_service(s, a.service, a.date), a.unit
     ),
-    "spad-record": lambda a, s: signalling_protection.record_spad(
+    "spad-record": lambda a, s: protection.record_spad(
         s,
         a.actor,
         a.code,
@@ -173,9 +144,15 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
         incident_id=a.incident,
     ).to_dict(),
     "spad-list": listed(
-        lambda a, s: signalling_protection.list_spads(
+        lambda a, s: protection.list_spads(
             s, signal_code=a.signal, from_date=a.from_date, to_date=a.to_date
         )
     ),
-    "report": lambda a, s: signalling_reports.signalling_report(s, a.from_date, a.to_date),
+    "report": lambda a, s: reports.signalling_report(s, a.from_date, a.to_date),
+    "inspection-plan": horizon_plan(reports.inspection_plan, default_days=30),
+    "route-conflicts": lambda a, s: routes.route_preview(
+        s, a.from_signal, a.to_signal, route_date=a.on_date, **clock_window(a)
+    ),
+    "protection-expiry": horizon_plan(protection.expiry_plan, default_days=90),
+    "failure-history": lambda a, s: failures.failure_history(s, a.code),
 }

@@ -136,8 +136,8 @@ def plan_work_order(
 ) -> WorkOrder:
     """Plan a work order into a possession on the asset's own ground."""
     with store.mutation(actor) as who:
-        order = _live_order(store, reference, "planned")
-        asset = assets.get_asset(store, order.asset_code)
+        planned = _live_order(store, reference, "planned")
+        asset = assets.get_asset(store, planned.asset_code)
         possession = possessions.get_possession(store, possession_id)
         if possession.status in ("completed", "cancelled"):
             raise StateError(
@@ -155,16 +155,16 @@ def plan_work_order(
             )
         store.execute(
             "UPDATE asset_work_orders SET status = 'planned', possession_id = ? WHERE id = ?",
-            (possession.id, order.id),
+            (possession.id, planned.id),
         )
         store.audit(
             who,
             "asset.work_order_plan",
             "asset",
             asset.code,
-            f"{order.reference} into possession {possession.id}",
+            f"{planned.reference} into possession {possession.id}",
         )
-    return get_work_order(store, order.reference)
+    return get_work_order(store, planned.reference)
 
 
 def complete_work_order(
@@ -182,24 +182,26 @@ def complete_work_order(
     remark = values.note_text(note, max_length=1000)
     grade = assets.require_condition(condition_grade) if condition_grade else None
     with store.mutation(actor) as who:
-        order = _live_order(store, reference, "completed")
+        finishing = _live_order(store, reference, "completed")
         store.execute(
             "UPDATE asset_work_orders SET status = 'completed', completed_on = ?, "
             "completed_by = ?, completion_note = ? WHERE id = ?",
-            (completed.isoformat(), who, remark, order.id),
+            (completed.isoformat(), who, remark, finishing.id),
         )
         if renew:
             assets.renew_asset(
                 store,
                 who,
-                order.asset_code,
+                finishing.asset_code,
                 on_date=completed.isoformat(),
                 condition_grade=grade or "good",
             )
         elif grade:
-            assets.set_condition(store, order.asset_code, grade)
-        store.audit(who, "asset.work_order_complete", "asset", order.asset_code, order.reference)
-    return get_work_order(store, order.reference)
+            assets.set_condition(store, finishing.asset_code, grade)
+        store.audit(
+            who, "asset.work_order_complete", "asset", finishing.asset_code, finishing.reference
+        )
+    return get_work_order(store, finishing.reference)
 
 
 def cancel_work_order(
@@ -208,13 +210,15 @@ def cancel_work_order(
     """Cancel an open or planned work order, keeping the record."""
     remark = values.note_text(note, max_length=1000)
     with store.mutation(actor) as who:
-        order = _live_order(store, reference, "cancelled")
+        cancelling = _live_order(store, reference, "cancelled")
         store.execute(
             "UPDATE asset_work_orders SET status = 'cancelled', completion_note = ? WHERE id = ?",
-            (remark, order.id),
+            (remark, cancelling.id),
         )
-        store.audit(who, "asset.work_order_cancel", "asset", order.asset_code, order.reference)
-    return get_work_order(store, order.reference)
+        store.audit(
+            who, "asset.work_order_cancel", "asset", cancelling.asset_code, cancelling.reference
+        )
+    return get_work_order(store, cancelling.reference)
 
 
 def list_work_orders(
@@ -226,14 +230,11 @@ def list_work_orders(
 ) -> list[WorkOrder]:
     asset_code = assets.asset_code_or_none(store, asset_code)
     wanted = values.choice_or_none(status, WORK_ORDER_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM asset_work_orders WHERE (? IS NULL OR asset_code = ?) "
-        "AND (? IS NULL OR status = ?) AND (? IS NULL OR possession_id = ?) "
-        "ORDER BY due_on, id",
-        (
-            *records.nullable_params(asset_code, wanted),
-            possession_id,
-            possession_id,
-        ),
+    return records.filtered_list(
+        store,
+        "SELECT * FROM asset_work_orders ",
+        ("asset_code", "status", "possession_id"),
+        (asset_code, wanted, possession_id),
+        "due_on, id",
         _work_order_from_row,
     )

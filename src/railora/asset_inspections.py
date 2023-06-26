@@ -53,20 +53,12 @@ class AssetInspection(records.Record):
 _inspection_from_row = records.row_factory(AssetInspection)
 
 get_inspection = records.reference_getter(
-    "SELECT * FROM asset_inspections WHERE reference = ?",
-    _inspection_from_row,
-    "asset inspection",
+    "SELECT * FROM asset_inspections WHERE reference = ?", _inspection_from_row, "asset inspection"
 )
 
 
 def _critical_hazard(
-    store: Store,
-    who: str,
-    asset: assets.Asset,
-    *,
-    findings: str,
-    owner: str,
-    inspected: date,
+    store: Store, who: str, asset: assets.Asset, *, findings: str, owner: str, inspected: date
 ) -> tuple[str, str]:
     """Register the hazard and safety action a critical finding demands."""
     hazard = safety.register_hazard(
@@ -211,9 +203,11 @@ def list_inspections(
 ) -> list[AssetInspection]:
     asset_code = assets.asset_code_or_none(store, asset_code)
     level = values.choice_or_none(severity, FINDING_SEVERITIES, field="severity")
-    return store.query(
-        "SELECT * FROM asset_inspections WHERE (? IS NULL OR asset_code = ?) "
-        "AND (? IS NULL OR severity = ?) ORDER BY inspected_on DESC, id DESC",
-        records.nullable_params(asset_code, level),
+    return records.filtered_list(
+        store,
+        "SELECT * FROM asset_inspections ",
+        ("asset_code", "severity"),
+        (asset_code, level),
+        "inspected_on DESC, id DESC",
         _inspection_from_row,
     )

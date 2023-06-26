@@ -6,9 +6,9 @@ possession closing the section then, conflicts and is refused, as
 is an open signal failure anywhere on the section -- unless degraded
 working has been authorised over it. Degraded working is the
 fallback when signalling cannot be trusted: pilotman working on
-single track, single-line working where a second track exists to
-run both ways on. It takes a second person (the authoriser is
-never the requester, and never the pilotman), a stated reason, and
+single track, or single-line working over the remaining track. It
+takes a second person (the authoriser is never the requester, and
+never the pilotman), a stated reason, and
 a justification on record -- an open failure on the section or a
 possession closing it in the window -- and only one authorisation
 may cover a section at a time.
@@ -17,14 +17,10 @@ may cover a section at a time.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import cast
 
 from railora import network, records, signalling, timetable, values
-from railora.errors import (
-    ConflictError,
-    Transitions,
-    ValidationError,
-    require_transition,
-)
+from railora.errors import ConflictError, Transitions, ValidationError, require_transition
 from railora.store import Store, utc_now_iso
 
 ROUTE_STATUSES = ("set", "released", "cancelled")
@@ -69,10 +65,7 @@ class InterlockingRoute(records.Record):
     presentation_drop = ("id", "section_id", "service_id", "start_min", "end_min")
 
     def presentation_extra(self) -> dict[str, object]:
-        return {
-            **values.clock_window(self.start_min, self.end_min),
-            "date": self.route_date,
-        }
+        return records.clock_presentation(self.start_min, self.end_min, self.route_date)
 
 
 _ROUTE_SELECT = (
@@ -90,53 +83,72 @@ get_route = records.reference_getter(
 
 
 def degraded_covering(store: Store, section_id: int, day: str, start: int, end: int) -> str | None:
-    row = store.fetchone(
+    covering = store.fetchone(
         "SELECT reference FROM degraded_authorisations WHERE section_id = ? "
-        "AND status = 'active' AND auth_date = ? AND start_min < ? "
-        "AND ? < end_min ORDER BY id",
-        (section_id, day, end, start),
+        "AND status = 'active' AND auth_date = ? AND ? < end_min "
+        "AND start_min < ? ORDER BY id",
+        (section_id, day, start, end),
     )
-    return str(row["reference"]) if row is not None else None
+    return str(covering["reference"]) if covering is not None else None
 
 
 def route_conflicts(
     store: Store, section_id: int, day: str, start: int, end: int
 ) -> list[dict[str, object]]:
     """Set routes, possessions and open failures clashing with a window."""
-    conflicts: list[dict[str, object]] = []
-    for row in store.fetchall(
-        "SELECT reference FROM interlocking_routes WHERE section_id = ? "
-        "AND status = 'set' AND route_date = ? AND start_min < ? AND ? < end_min",
-        (section_id, day, end, start),
-    ):
-        conflicts.append(
-            {
-                "kind": "route",
-                "reference": row["reference"],
-                "detail": f"route {row['reference']} is already set over this section then",
-            }
-        )
-    for row in store.fetchall(
-        "SELECT id FROM possessions WHERE section_id = ? "
-        "AND status IN ('approved', 'active') AND possession_date = ? "
-        "AND start_min < ? AND ? < end_min",
-        (section_id, day, end, start),
-    ):
-        conflicts.append(
-            {
-                "kind": "possession",
-                "possession_id": row["id"],
-                "detail": f"possession {row['id']} closes this section then",
-            }
-        )
-    return conflicts
+    clashes: list[dict[str, object]] = []
+    sources = (
+        (
+            "route",
+            "reference",
+            "SELECT reference FROM interlocking_routes WHERE section_id = ? "
+            "AND status = 'set' AND route_date = ? AND start_min < ? AND ? < end_min",
+            "route {value} is already set then",
+        ),
+        (
+            "possession",
+            "possession_id",
+            "SELECT id AS possession_id FROM possessions WHERE section_id = ? "
+            "AND status IN ('approved', 'active') AND possession_date = ? "
+            "AND start_min < ? AND ? < end_min",
+            "possession {value} closes this section then",
+        ),
+    )
+    for kind, key, query, wording in sources:
+        for row in store.fetchall(query, (section_id, day, end, start)):
+            clashes.append({"kind": kind, key: row[key], "detail": wording.format(value=row[key])})
+    return clashes
+
+
+def _route_window(route_date: str, start_min: int, end_min: int) -> tuple[str, int, int]:
+    """A route's dated window, parsed and bounded once for set/preview."""
+    day = values.parse_date(route_date, field="route_date").isoformat()
+    start, end = window(start_min, end_min, what="route")
+    return day, start, end
+
+
+def _open_failures(store: Store, section_id: int) -> list[dict[str, object]]:
+    """Open signal failures anywhere on a section, oldest first."""
+    rows = store.fetchall(
+        "SELECT f.reference AS reference, f.signal_code AS signal_code, "
+        "f.mode AS mode, f.severity AS severity FROM signal_failures f "
+        "JOIN signals s ON s.code = f.signal_code "
+        "WHERE s.section_id = ? AND f.status = 'open' ORDER BY f.id",
+        (section_id,),
+    )
+    return [dict(row) for row in rows]
+
+
+def _section_conflicts(
+    store: Store, origin: signalling.Signal, day: str, start: int, end: int
+) -> tuple[network.Section, list[dict[str, object]]]:
+    """The origin signal's section and everything clashing then."""
+    section = network.get_section(store, cast(int, origin.section_id))
+    return section, route_conflicts(store, section.id, day, start, end)
 
 
 def _service_over_section(
-    store: Store,
-    service_code: str | None,
-    service_date: str | None,
-    section: network.Section,
+    store: Store, service_code: str | None, service_date: str | None, section: network.Section
 ) -> int | None:
     if not service_code and not service_date:
         return None
@@ -144,17 +156,17 @@ def _service_over_section(
         raise ValidationError(
             "a route service needs both its code and its date", code="route_service"
         )
-    service = timetable.get_service(store, service_code, service_date)
+    routed = timetable.get_service(store, service_code, service_date)
     pairs = {
         frozenset((first.station_code, second.station_code))
-        for first, second in zip(service.stops, service.stops[1:], strict=False)
+        for first, second in zip(routed.stops, routed.stops[1:], strict=False)
     }
     if frozenset((section.from_code, section.to_code)) not in pairs:
         raise ConflictError(
-            f"service {service.ref} does not traverse {section.from_code}-{section.to_code}",
+            f"service {routed.ref} does not traverse {section.from_code}-{section.to_code}",
             code="route_service_section",
         )
-    return service.id
+    return routed.id
 
 
 def set_route(
@@ -170,8 +182,7 @@ def set_route(
     service_date: str | None = None,
 ) -> InterlockingRoute:
     """Set an interlocking route, refusing every conflict on the section."""
-    day = values.parse_date(route_date, field="route_date").isoformat()
-    start, end = window(start_min, end_min, what="route")
+    day, start, end = _route_window(route_date, start_min, end_min)
     with store.mutation(actor) as who:
         origin = signalling.live_signal(store, from_signal, "routed from")
         target = signalling.live_signal(store, to_signal, "routed to")
@@ -193,21 +204,16 @@ def set_route(
                 "both signals stand at the same position on the section",
                 code="route_position",
             )
-        section = network.get_section(store, origin.section_id)
+        section, conflicts = _section_conflicts(store, origin, day, start, end)
         service_id = _service_over_section(store, service_code, service_date, section)
-        conflicts = route_conflicts(store, section.id, day, start, end)
         if conflicts:
             raise ConflictError(
                 f"setting a route over {section.from_code}-{section.to_code} "
                 f"would conflict: {conflicts[0]['detail']}",
                 code="route_conflict",
             )
-        failed = store.fetchone(
-            "SELECT f.reference, f.signal_code FROM signal_failures f "
-            "JOIN signals s ON s.code = f.signal_code "
-            "WHERE s.section_id = ? AND f.status = 'open' ORDER BY f.id LIMIT 1",
-            (section.id,),
-        )
+        failures = _open_failures(store, section.id)
+        failed = failures[0] if failures else None
         degraded = degraded_covering(store, section.id, day, start, end)
         if failed is not None and degraded is None:
             raise ConflictError(
@@ -254,7 +260,7 @@ def transition_route(
             (wanted, who, route.reference),
         )
         store.audit(who, f"signal.route_{wanted}", "signal", route.from_signal, route.reference)
-    return get_route(store, reference)
+    return get_route(store, route.reference)
 
 
 def list_routes(
@@ -266,19 +272,72 @@ def list_routes(
     section_to: str | None = None,
 ) -> list[InterlockingRoute]:
     """Interlocking routes, set ones first, optionally filtered."""
-    section_id: int | None = None
-    if section_from or section_to:
-        if not section_from or not section_to:
-            raise ValidationError("a section filter needs both ends", code="signal_location")
-        section_id = network.require_section(store, section_from, section_to).id
-    filters = (
-        values.choice_or_none(status, ROUTE_STATUSES, field="status"),
-        values.date_or_none(on_date, field="on"),
+    filters, section_id = signalling.list_window_filters(
+        store, status, ROUTE_STATUSES, on_date, section_from, section_to
     )
-    return store.query(
-        _ROUTE_SELECT + "WHERE (? IS NULL OR r.status = ?) AND (? IS NULL OR r.route_date = ?) "
-        "AND (? IS NULL OR r.section_id = ?) ORDER BY CASE r.status "
-        "WHEN 'set' THEN 0 ELSE 1 END, r.route_date, r.start_min, r.id",
-        (*records.nullable_params(*filters), section_id, section_id),
+    return records.filtered_list(
+        store,
+        _ROUTE_SELECT,
+        ("r.status", "r.route_date", "r.section_id"),
+        (*filters, section_id),
+        "CASE r.status WHEN 'set' THEN 0 ELSE 1 END, r.route_date, r.start_min, r.id",
         _route_from_row,
     )
+
+
+def route_preview(
+    store: Store,
+    from_signal: str,
+    to_signal: str,
+    *,
+    start_min: int,
+    end_min: int,
+    route_date: str,
+) -> dict[str, object]:
+    """Whether a route could be set then, and everything stopping it.
+
+    The read-only twin of :func:`set_route`: conflicts, open failures
+    on the section and any degraded authorisation covering the
+    window, judged without locking anything.
+    """
+    day, start, end = _route_window(route_date, start_min, end_min)
+    origin = signalling.get_signal(store, from_signal)
+    target = signalling.get_signal(store, to_signal)
+    preview_problems: list[str] = []
+    if origin.status == "retired" or target.status == "retired":
+        preview_problems.append("a retired signal cannot be routed over")
+    base: dict[str, object] = {
+        "from_signal": origin.code,
+        "to_signal": target.code,
+        "date": day,
+        **values.clock_window(start, end),
+        "problems": preview_problems,
+    }
+    if origin.section_id is None or origin.section_id != target.section_id:
+        preview_problems.append("the signals are not on one section")
+        return {
+            **base,
+            "settable": False,
+            "conflicts": [],
+            "open_failures": [],
+            "degraded_covering": None,
+            "partial": True,
+        }
+    section, conflicts = _section_conflicts(store, origin, day, start, end)
+    preview_problems.extend(str(conflict["detail"]) for conflict in conflicts)
+    open_failures = _open_failures(store, section.id)
+    covering = degraded_covering(store, section.id, day, start, end)
+    if open_failures and covering is None:
+        preview_problems.append(
+            f"{len(open_failures)} open failure(s) on the section and no "
+            "degraded working authorised over it"
+        )
+    return {
+        **base,
+        "section": f"{section.from_code}-{section.to_code}",
+        "settable": not preview_problems,
+        "conflicts": conflicts,
+        "open_failures": open_failures,
+        "degraded_covering": covering,
+        "partial": bool(preview_problems),
+    }
