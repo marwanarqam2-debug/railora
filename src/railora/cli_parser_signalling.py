@@ -16,10 +16,6 @@ if TYPE_CHECKING:
     from railora.cli_parser_helpers import SubParsers
 
 
-def _section_pair(parser: object) -> None:
-    helpers.optional_options(parser, "--section-from", "--section-to")  # type: ignore[arg-type]
-
-
 def _window(parser: object) -> None:
     helpers.on(parser, required=True)  # type: ignore[arg-type]
     helpers.required_options(parser, "--start", "--end")  # type: ignore[arg-type]
@@ -31,7 +27,7 @@ def add_signal_commands(commands: SubParsers) -> None:
     add = helpers.leaf(signal, "add", "register a signal", "code")
     helpers.required_options(add, "--kind", "--name", "--installed")
     helpers.optional_options(add, "--station", "--asset", "--direction")
-    _section_pair(add)
+    helpers.section_pair(add)
     helpers.int_options(
         add,
         optional=(
@@ -46,7 +42,7 @@ def add_signal_commands(commands: SubParsers) -> None:
     listing = helpers.leaf(signal, "list", "signal register, open failures first")
     helpers.status(listing)
     helpers.optional_options(listing, "--kind", "--station")
-    _section_pair(listing)
+    helpers.section_pair(listing)
     helpers.on(listing)
     show = helpers.leaf(signal, "show", "one signal with failures and routes", "code")
     helpers.on(show)
@@ -74,7 +70,7 @@ def add_signal_commands(commands: SubParsers) -> None:
     routes = helpers.leaf(signal, "routes", "interlocking routes, set first")
     helpers.status(routes)
     helpers.on(routes)
-    _section_pair(routes)
+    helpers.section_pair(routes)
     degraded = helpers.leaf(
         signal,
         "degraded-authorise",
@@ -91,7 +87,7 @@ def add_signal_commands(commands: SubParsers) -> None:
     degraded_list = helpers.leaf(signal, "degraded-list", "degraded authorisations")
     helpers.status(degraded_list)
     helpers.on(degraded_list)
-    _section_pair(degraded_list)
+    helpers.section_pair(degraded_list)
     fit = helpers.leaf(signal, "protection-fit", "fit train protection to a unit", "unit")
     helpers.required_options(fit, "--system", "--fitted")
     helpers.optional_options(fit, "--expires")

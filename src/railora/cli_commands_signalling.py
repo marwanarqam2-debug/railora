@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 from datetime import date
-from typing import TypedDict
 
 from railora import (
     signalling,
@@ -20,17 +19,8 @@ from railora import (
     signalling_routes,
     timetable,
 )
-from railora.cli_handlers import Handler, listed, transitions
+from railora.cli_handlers import Handler, listed, section_pair, transitions
 from railora.values import date_or_today, parse_clock
-
-
-class _SectionPair(TypedDict):
-    section_from: str | None
-    section_to: str | None
-
-
-def _section_pair(args: argparse.Namespace) -> _SectionPair:
-    return {"section_from": args.section_from, "section_to": args.section_to}
 
 
 def _dated(args: argparse.Namespace) -> date:
@@ -61,7 +51,7 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
         protection_level=a.protection_level or 0,
         installed_on=a.installed,
         inspection_interval_days=a.interval_days,
-        **_section_pair(a),
+        **section_pair(a),
     ).to_dict(),
     "list": lambda a, s: [
         signal.dated_dict(_dated(a))
@@ -70,7 +60,7 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
             kind=a.kind,
             status=a.status,
             station_code=a.station,
-            **_section_pair(a),
+            **section_pair(a),
         )
     ],
     "show": lambda a, s: signalling_failures.signal_detail(s, a.code, on_date=a.on_date),
@@ -126,7 +116,7 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
     ),
     "routes": listed(
         lambda a, s: signalling_routes.list_routes(
-            s, status=a.status, on_date=a.on_date, **_section_pair(a)
+            s, status=a.status, on_date=a.on_date, **section_pair(a)
         )
     ),
     "degraded-authorise": lambda a, s: signalling_degraded.authorise_degraded(
@@ -154,7 +144,7 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
     ).to_dict(),
     "degraded-list": listed(
         lambda a, s: signalling_degraded.list_degraded(
-            s, status=a.status, on_date=a.on_date, **_section_pair(a)
+            s, status=a.status, on_date=a.on_date, **section_pair(a)
         )
     ),
     "protection-fit": lambda a, s: signalling_protection.fit_unit(

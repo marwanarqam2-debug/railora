@@ -16,23 +16,19 @@ if TYPE_CHECKING:
     from railora.cli_parser_helpers import SubParsers
 
 
-def _section_pair(parser: object) -> None:
-    helpers.optional_options(parser, "--section-from", "--section-to")  # type: ignore[arg-type]
-
-
 def add_asset_commands(commands: SubParsers) -> None:
     """Declare the asset group: register, inspect, plan, restrict."""
     asset = helpers.group(commands, "asset", "infrastructure assets and track inspections")
     add = helpers.leaf(asset, "add", "register an infrastructure asset", "code")
     helpers.required_options(add, "--kind", "--name", "--installed")
     helpers.optional_options(add, "--station", "--condition", "--renewed-on")
-    _section_pair(add)
+    helpers.section_pair(add)
     helpers.int_options(add, optional=("--life-years", "--interval-days"))
     add.add_argument("--renewal-cost", default="0")
     listing = helpers.leaf(asset, "list", "asset register, worst condition first")
     helpers.status(listing)
     helpers.optional_options(listing, "--kind", "--condition", "--station")
-    _section_pair(listing)
+    helpers.section_pair(listing)
     helpers.on(listing)
     show = helpers.leaf(asset, "show", "one asset with inspections and work", "code")
     helpers.on(show)
@@ -44,7 +40,7 @@ def add_asset_commands(commands: SubParsers) -> None:
     helpers.on(inspect, required=True)
     helpers.required_options(inspect, "--inspector", "--condition")
     helpers.optional_options(inspect, "--severity", "--findings", "--owner")
-    _section_pair(inspect)
+    helpers.section_pair(inspect)
     helpers.int_options(inspect, optional=("--restrict-kmh", "--restrict-days"))
     inspections = helpers.leaf(asset, "inspections", "recorded inspections, newest first")
     helpers.optional_options(inspections, "--asset", "--severity")
@@ -69,10 +65,10 @@ def add_asset_commands(commands: SubParsers) -> None:
     helpers.int_options(restrict, required=("--limit-kmh",))
     helpers.on(restrict, required=True)
     helpers.required_options(restrict, "--expires", "--reason")
-    _section_pair(restrict)
+    helpers.section_pair(restrict)
     restrictions = helpers.leaf(asset, "restrictions", "speed restrictions by expiry")
     helpers.status(restrictions)
-    _section_pair(restrictions)
+    helpers.section_pair(restrictions)
     helpers.on(restrictions)
     lift = helpers.leaf(asset, "restriction-lift", "lift a speed restriction", "reference")
     helpers.on(lift, required=True)

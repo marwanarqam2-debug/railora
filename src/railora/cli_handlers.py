@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable
+from typing import TypedDict
 
 from railora.store import Store
 from railora.values import parse_clock, parse_money_cents
@@ -52,3 +53,15 @@ def transitions(
     as a closure-capturing dict comprehension per group.
     """
     return {name: (lambda target: lambda a, s: fn(a, s, target))(status) for name, status in pairs}
+
+
+class SectionPair(TypedDict):
+    """The --section-from/--section-to pair as domain keywords."""
+
+    section_from: str | None
+    section_to: str | None
+
+
+def section_pair(args: argparse.Namespace) -> SectionPair:
+    """Section-pair options as keywords, shared by asset/signal dispatch."""
+    return {"section_from": args.section_from, "section_to": args.section_to}

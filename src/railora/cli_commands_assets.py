@@ -9,20 +9,10 @@ from __future__ import annotations
 
 import argparse
 from datetime import date
-from typing import TypedDict
 
 from railora import asset_inspections, asset_reports, asset_restrictions, asset_work_orders, assets
-from railora.cli_handlers import Handler, listed
+from railora.cli_handlers import Handler, listed, section_pair
 from railora.values import date_or_today, parse_money_cents
-
-
-class _SectionPair(TypedDict):
-    section_from: str | None
-    section_to: str | None
-
-
-def _section_pair(args: argparse.Namespace) -> _SectionPair:
-    return {"section_from": args.section_from, "section_to": args.section_to}
 
 
 def _dated(args: argparse.Namespace) -> date:
@@ -43,7 +33,7 @@ ASSET_COMMANDS: dict[str, Handler] = {
         last_renewed_on=a.renewed_on,
         renewal_cost_cents=parse_money_cents(a.renewal_cost, field="renewal-cost"),
         inspection_interval_days=a.interval_days,
-        **_section_pair(a),
+        **section_pair(a),
     ).to_dict(),
     "list": lambda a, s: [
         asset.dated_dict(_dated(a))
@@ -53,7 +43,7 @@ ASSET_COMMANDS: dict[str, Handler] = {
             status=a.status,
             condition_grade=a.condition,
             station_code=a.station,
-            **_section_pair(a),
+            **section_pair(a),
         )
     ],
     "show": lambda a, s: asset_reports.asset_detail(s, a.code, on_date=str(_dated(a))),
@@ -80,7 +70,7 @@ ASSET_COMMANDS: dict[str, Handler] = {
         owner=a.owner,
         restrict_kmh=a.restrict_kmh,
         restrict_days=a.restrict_days or 30,
-        **_section_pair(a),
+        **section_pair(a),
     ),
     "inspections": listed(
         lambda a, s: asset_inspections.list_inspections(s, asset_code=a.asset, severity=a.severity)
@@ -123,11 +113,11 @@ ASSET_COMMANDS: dict[str, Handler] = {
         imposed_on=a.on_date,
         expires_on=a.expires,
         reason=a.reason,
-        **_section_pair(a),
+        **section_pair(a),
     ).to_dict(),
     "restrictions": listed(
         lambda a, s: asset_restrictions.list_restrictions(
-            s, status=a.status, on_date=a.on_date, **_section_pair(a)
+            s, status=a.status, on_date=a.on_date, **section_pair(a)
         )
     ),
     "restriction-lift": lambda a, s: asset_restrictions.lift_restriction(

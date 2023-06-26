@@ -148,3 +148,8 @@ def risk_options(parser: argparse.ArgumentParser, *, required_residual: bool) ->
         int_options(parser, required=flags)
     else:
         int_options(parser, optional=flags)
+
+
+def section_pair(parser: argparse.ArgumentParser) -> None:
+    """The --section-from/--section-to option pair, declared once."""
+    optional_options(parser, "--section-from", "--section-to")
