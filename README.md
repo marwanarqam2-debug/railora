@@ -94,6 +94,16 @@ MIT. Copyright (c) 2022 Marwan Othman.
   warning, penalty fare or prosecution with repeat-offender escalation
   and appeal feedback, validator fault logging, and coverage, invalid-
   rate and penalty-recovery reporting.
+- **Signalling** — colour-light, semaphore and cab-zone signals on
+  sections or at stations (sighting judged at line speed, overlap
+  fitted inside the section, optionally linked to their signalling
+  asset so inspections drive the clock), failure modes with severity
+  floors, interlocking routes that conflict with set routes,
+  possessions and open failures, pilotman/single-line degraded
+  working authorised by a second person, AWS/TPWS/ETCS protection
+  fitment checked at assignment and publication, SPAD recording
+  tied to incidents, and a range report of failures by place,
+  degraded minutes, SPADs and protection coverage.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.

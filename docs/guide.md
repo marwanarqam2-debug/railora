@@ -573,3 +573,36 @@ railora --db network.db asset work-list --asset RAIL1
 railora --db network.db asset inspection-plan --on 2022-12-24
 railora --db network.db asset renewal-plan --on 2022-12-24
 ```
+
+## Signalling and train protection
+
+Signals -- colour-light, semaphore and cab-signalling zones -- sit on one section or at one
+station, optionally linked to the signalling asset that is their physical kit, so asset
+inspections drive the signal's inspection clock. Registration judges sighting distance (eight
+seconds of reading time at line speed, floored by kind; a cab zone is read in the cab and needs
+none, but demands protection level 2 or above) and the overlap beyond the signal, which must
+fit inside the section. Failures are recorded by mode with a severity floor -- wrong-side is
+always critical, a dark signal at least major -- and stay open until restored. Setting an
+interlocking route between two signals locks their section for a dated window: another set
+route, an approved possession, or an open failure on the section conflicts, unless degraded
+working has been authorised over it. Degraded working is pilotman on single track or
+single-line working where a second track exists, authorised by a second person (never the
+requester, never the pilotman) against an open failure or a closing possession. Train
+protection is a ladder -- none, AWS, TPWS, ETCS -- fitted per powered unit with a certification
+expiry and checked against the highest level signals on a service's route demand, both when
+stock is assigned and when the service is published. A SPAD is recorded against the signal,
+the service and the incident it raised. `signal report` answers failures by place, degraded
+minutes, SPAD count and protection coverage over a range, exiting 1 while a critical failure
+is open or an inspection is overdue.
+
+```bash
+railora --db network.db --actor sam signal add UPS1 --kind colour_light --name "Up starter" --section-from ALP --section-to BRK --position-m 1000 --sighting-m 300 --protection-level 1 --installed 2020-01-01
+railora --db network.db --actor sam signal add UPS2 --kind colour_light --name "Up home" --section-from ALP --section-to BRK --position-m 9000 --sighting-m 300 --installed 2020-01-01
+railora --db network.db --actor sam signal inspect UPS1 --on 2022-12-24 --inspector ivy
+railora --db network.db --actor sam signal inspect UPS2 --on 2022-12-24 --inspector ivy
+railora --db network.db --actor sam signal route-set UPS1 UPS2 --on 2022-12-24 --start 20:00 --end 21:00
+railora --db network.db --actor sam signal protection-fit DMU1 --system aws --fitted 2022-01-01 --expires 2027-01-01
+railora --db network.db signal protection-check IC1 2022-12-24 --unit DMU1
+railora --db network.db signal list --on 2022-12-24
+railora --db network.db signal report --from 2022-12-01 --to 2022-12-24
+```

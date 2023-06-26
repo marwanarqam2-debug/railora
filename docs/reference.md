@@ -953,6 +953,67 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
 - `asset renewal-plan --on DATE [--horizon-days N]` — past-life and expiring
   assets ranked by risk, with estimated renewal cost by kind.
 
+## signal
+
+- `signal add CODE --kind colour_light|semaphore|cab_zone --name TEXT
+  --installed DATE [--station CODE | --section-from CODE --section-to CODE]
+  [--asset CODE] [--direction up|down|bidirectional] [--position-m N]
+  [--aspects N] [--sighting-m N] [--overlap-m N] [--protection-level 0-3]
+  [--interval-days N]` — exactly one station or section; sighting must give
+  eight seconds at line speed (cab zones need none but require level 2+);
+  the overlap must fit inside the section; a linked asset must be live
+  signalling kit at the same place.
+- `signal list [--kind KIND] [--status active|retired] [--station CODE]
+  [--section-from CODE --section-to CODE] [--on DATE]` — open failures
+  first, with inspection-overdue flags as of the date.
+- `signal show CODE [--on DATE]` — the signal with failures and routes.
+- `signal inspect CODE --on DATE --inspector NAME [--condition GRADE]
+  [--severity SEVERITY] [--findings TEXT]` — a linked asset records an
+  asset inspection (findings, work orders, hazards); otherwise the
+  signal's own inspection clock restarts.
+- `signal retire CODE` — refused with an open failure or a set route.
+- `signal failure-report CODE --mode dark|aspect_failure|intermittent|
+  track_circuit|power|wrong_side --severity minor|major|critical
+  --description TEXT --on DATE --at HH:MM` — wrong-side is always
+  critical, dark at least major; one open failure per mode.
+- `signal failure-restore REFERENCE --on DATE --at HH:MM [--note TEXT]`
+  — outage duration is derived from report to restoration.
+- `signal failures [--signal CODE] [--status open|restored] [--mode MODE]`
+- `signal route-set FROM TO --on DATE --start HH:MM --end HH:MM
+  [--service CODE --service-date DATE]` — both signals on one section,
+  facing compatibly; a set route, an approved possession or an open
+  failure on the section conflicts unless degraded working covers it.
+- `signal route-release|route-cancel REFERENCE`
+- `signal routes [--status set|released|cancelled] [--on DATE]
+  [--section-from CODE --section-to CODE]`
+- `signal degraded-authorise FROM TO --kind pilotman|single_line
+  --on DATE --start HH:MM --end HH:MM --pilotman NAME
+  --requested-by NAME --reason TEXT [--failure REFERENCE]` — pilotman
+  for single track, single-line for multi-track; authorised by a second
+  person against an open failure or a closing possession; one
+  authorisation covers a section at a time.
+- `signal degraded-complete REFERENCE [--end HH:MM]` — states when
+  working actually ended; minutes are derived.
+- `signal degraded-cancel REFERENCE`
+- `signal degraded-list [--status active|completed|cancelled] [--on DATE]
+  [--section-from CODE --section-to CODE]`
+- `signal protection-fit UNIT --system none|aws|tpws|etcs
+  --fitted DATE [--expires DATE]` — powered units only; a fitted system
+  needs a certification expiry, checked on the service date when stock
+  is assigned and when the service is published.
+- `signal protection-list [--system SYSTEM]` — every powered unit,
+  unfitted included. `signal protection-show UNIT`
+- `signal protection-check SERVICE DATE --unit UNIT` — the unit's level
+  against the highest level signals on the route demand.
+- `signal spad-record CODE SERVICE DATE --at HH:MM --description TEXT
+  [--overshoot-m N] [--driver CODE] [--incident ID]` — the signal must
+  be on the service's route; a linked incident must be a signal
+  incident on that service; one SPAD per signal and service.
+- `signal spad-list [--signal CODE] [--from DATE] [--to DATE]`
+- `signal report --from DATE --to DATE` — failures by place, degraded
+  minutes, SPAD count, protection coverage and overdue inspections;
+  exit 1 while a critical failure is open or an inspection is overdue.
+
 ## report
 
 - `report daily DATE`
