@@ -102,8 +102,13 @@ MIT. Copyright (c) 2022 Marwan Othman.
   possessions and open failures, pilotman/single-line degraded
   working authorised by a second person, AWS/TPWS/ETCS protection
   fitment checked at assignment and publication, SPAD recording
-  tied to incidents, and a range report of failures by place,
-  degraded minutes, SPADs and protection coverage.
+  tied to incidents, a range report of failures by place,
+  degraded minutes, SPADs and protection coverage, and reliability
+  and coverage analytics: per-signal availability and weighted
+  scores, failure-mode Pareto, place and monthly trends, degraded
+  and SPAD summaries, signal inventory, inspection and expiry
+  forecasts, fleet and service protection coverage, and route
+  utilisation.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.

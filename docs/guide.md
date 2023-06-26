@@ -606,3 +606,50 @@ railora --db network.db signal protection-check IC1 2022-12-24 --unit DMU1
 railora --db network.db signal list --on 2022-12-24
 railora --db network.db signal report --from 2022-12-01 --to 2022-12-24
 ```
+
+Beyond the range report, reliability analytics rank the register by
+weighted failure score, outage minutes and availability
+(`signal reliability`), lay failure modes out as a Pareto with
+cumulative share (`signal mode-pareto`), and collect failures,
+degraded minutes and SPADs on one row per place
+(`signal place-reliability`). Degraded working states planned
+against actual minutes and who worked it
+(`signal degraded-summary`); SPADs are summarised by signal, driver
+and overshoot band (`signal spad-summary`); and
+`signal monthly-trend` keeps quiet months as rows so the direction
+of travel cannot be flattered by removing the gaps. Coverage
+analytics answer the other half of the question: `signal inventory`
+counts the register by kind, direction, place and protection level,
+`signal inspection-forecast` buckets inspections by how soon they
+fall due, `signal protection-coverage` names every powered unit
+whose fitment or certification falls short of what the signals
+demand, `signal expiry-forecast` spreads certifications across
+buckets out to a year and beyond so a renewal cliff is visible
+before it arrives, and `signal service-coverage` judges one day's
+formations against their routes, naming unformed services rather
+than counting them as covered. `signal route-utilisation` counts
+the section minutes interlocking routes locked over a range, and
+`signal coverage-report` headlines inventory, fleet coverage and
+today's services in one dated answer. Analytics that find overdue
+inspections, expired certifications, uncovered services or an open
+critical failure exit 1, like the range report.
+
+```bash
+railora --db network.db signal reliability --from 2022-12-01 --to 2022-12-24
+railora --db network.db signal mode-pareto --from 2022-12-01 --to 2022-12-24
+railora --db network.db signal place-reliability --from 2022-12-01 --to 2022-12-24
+railora --db network.db signal degraded-summary --from 2022-12-01 --to 2022-12-24
+railora --db network.db signal spad-summary --from 2022-12-01 --to 2022-12-24
+railora --db network.db signal monthly-trend --from 2022-10-01 --to 2022-12-24
+railora --db network.db signal route-utilisation --from 2022-12-01 --to 2022-12-24
+railora --db network.db signal inventory --on 2022-12-24
+railora --db network.db signal inspection-forecast --on 2022-12-24 --horizon-days 90
+railora --db network.db signal protection-coverage --on 2022-12-24
+railora --db network.db signal expiry-forecast --on 2022-12-24
+railora --db network.db signal service-coverage --on 2022-12-24
+railora --db network.db signal coverage-report --on 2022-12-24
+railora --db network.db signal severity-summary --from 2022-12-01 --to 2022-12-24
+railora --db network.db signal restoration-summary --from 2022-12-01 --to 2022-12-24
+railora --db network.db signal demand-map --on 2022-12-24
+railora --db network.db signal level-matrix --on 2022-12-24
+```
