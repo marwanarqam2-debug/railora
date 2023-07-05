@@ -521,6 +521,109 @@ class SeverityDemandTests(AnalyticsTestCase):
         self.assertEqual(matrix["certified_units_at_or_above_demand"], 0)
 
 
+class EdgeAnalyticsTests(AnalyticsTestCase):
+    def test_empty_estate_analytics_are_quiet(self) -> None:
+        empty_inventory = coverage.signal_inventory(self.store, on_date=DAY)
+        self.assertEqual(empty_inventory["signals"], 0)
+        self.assertEqual(empty_inventory["highest_protection_level"], 0)
+        self.assertIsNone(empty_inventory["longest_overdue"])
+        self.assertFalse(empty_inventory["partial"])
+        empty_demand = analytics.demand_map(self.store, on_date=DAY)
+        self.assertEqual(empty_demand["places"], [])
+        self.assertIsNone(empty_demand["most_demanding_place"])
+        empty_matrix = analytics.level_matrix(self.store, on_date=DAY)
+        self.assertEqual(empty_matrix["highest_demand"], 0)
+        self.assertFalse(empty_matrix["partial"])
+        utilisation = coverage.route_utilisation(self.store, *DECEMBER)
+        self.assertEqual(utilisation["routes"], 0)
+        self.assertIsNone(utilisation["busiest_section"])
+        self.assertIsNone(utilisation["peak_day"])
+        pareto = reliability.mode_pareto(self.store, *DECEMBER)
+        self.assertEqual(pareto["modes"], [])
+        self.assertIsNone(pareto["dominant_mode"])
+        degraded_rows = reliability.degraded_summary(self.store, *DECEMBER)
+        self.assertEqual(degraded_rows["authorisations"], 0)
+        self.assertIsNone(degraded_rows["longest"])
+        spads = reliability.spad_summary(self.store, *DECEMBER)
+        self.assertEqual(spads["events"], 0)
+        self.assertIsNone(spads["worst_event"])
+
+    def test_analytics_refuse_reversed_ranges(self) -> None:
+        with self.assert_error("validation_error"):
+            reliability.reliability_report(self.store, "2026-12-31", "2026-12-01")
+        with self.assert_error("validation_error"):
+            coverage.route_utilisation(self.store, "2026-12-31", "2026-12-01")
+        with self.assert_error("validation_error"):
+            analytics.severity_summary(self.store, "2027-01-01", "2026-01-01")
+
+    def test_inventory_counts_retired_signals_separately(self) -> None:
+        self.add_first()
+        self.add_second()
+        signalling.retire_signal(self.store, "sam", "SIG2")
+        retired_inventory = coverage.signal_inventory(self.store, on_date=DAY)
+        self.assertEqual(retired_inventory["signals"], 2)
+        self.assertEqual(retired_inventory["active"], 1)
+        self.assertEqual(retired_inventory["retired"], 1)
+        by_status = cast(list[dict[str, object]], retired_inventory["by_status"])
+        self.assertEqual({row["status"] for row in by_status}, {"active", "retired"})
+
+    def test_expiry_forecast_expired_bucket_marks_partial(self) -> None:
+        self.add_dmu("DMU7")
+        self.fit_unit("DMU7", "tpws", "2023-05-01", "2025-05-01")
+        forecast = coverage.expiry_forecast(self.store, on_date=DAY)
+        self.assertEqual(forecast["expired"], 1)
+        self.assertTrue(forecast["partial"])
+        by_name = self.buckets_by_name(forecast)
+        expired_entries = cast(list[dict[str, object]], by_name["expired"]["entries"])
+        self.assertEqual(expired_entries[0]["unit"], "DMU7")
+        self.assertLess(cast(int, expired_entries[0]["expires_in_days"]), 0)
+
+    def test_service_coverage_uncovered_after_demand_rises(self) -> None:
+        self.add_first(level=1)
+        self.add_dmu("DMU1")
+        self.fit_unit("DMU1", "aws", "2026-01-01", "2027-06-01")
+        stock.assign_unit(self.store, "sam", "IC1", DAY, "DMU1")
+        self.add_second(level=2)
+        uncovered_report = coverage.service_coverage(self.store, on_date=DAY)
+        self.assertEqual(uncovered_report["uncovered_services"], 1)
+        self.assertEqual(uncovered_report["coverage_percent"], 0.0)
+        self.assertTrue(uncovered_report["partial"])
+        entries = cast(list[dict[str, object]], uncovered_report["entries"])
+        self.assertEqual(entries[0]["standing"], "uncovered")
+        self.assertTrue(cast(list[str], entries[0]["problems"]))
+
+    def test_spad_bands_at_signal_and_medium(self) -> None:
+        self.add_first()
+        self.add_second()
+        self.record_spad("SIG1", "09:01", "stopped at the signal", 0)
+        self.record_spad("SIG2", "09:12", "medium overshoot", 30)
+        summary = reliability.spad_summary(self.store, *DECEMBER)
+        bands = cast(dict[str, int], summary["overshoot_bands"])
+        self.assertEqual(bands["at_the_signal"], 1)
+        self.assertEqual(bands["medium"], 1)
+        self.assertEqual(summary["without_driver"], 2)
+        self.assertEqual(summary["with_incident"], 0)
+
+    def test_monthly_trend_improving_direction(self) -> None:
+        self.add_first()
+        self.fail("SIG1", "dark", "major", "2026-10-03", "08:00", ("2026-10-03", "09:00"))
+        self.fail("SIG1", "power", "major", "2026-10-20", "08:00", ("2026-10-20", "09:00"))
+        trend = reliability.monthly_trend(self.store, "2026-10-01", "2026-12-31")
+        self.assertEqual(trend["direction"], "improving")
+        self.assertEqual(trend["busiest_month"], "2026-10")
+        self.assertEqual(trend["total_failures"], 2)
+
+    def test_protection_coverage_without_demand_covers_fleet(self) -> None:
+        self.add_first()
+        self.seed_fleet()
+        undemanded_report = coverage.protection_coverage(self.store, on_date=DAY)
+        self.assertEqual(undemanded_report["highest_required_level"], 0)
+        self.assertEqual(undemanded_report["covered_units"], 3)
+        self.assertEqual(undemanded_report["coverage_percent"], 100.0)
+        self.assertEqual(undemanded_report["shortfalls"], [])
+        self.assertFalse(undemanded_report["partial"])
+
+
 class AnalyticsCliTests(AnalyticsTestCase):
     def run_cli(self, *argv: str) -> tuple[int, dict[str, object]]:
         out, err = io.StringIO(), io.StringIO()
