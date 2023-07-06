@@ -672,6 +672,24 @@ class AnalyticsCliTests(AnalyticsTestCase):
         self.assertIn(code, (0, 1))
         self.assertEqual(payload["horizon_days"], 60)
 
+    def test_cli_partial_exit_codes(self) -> None:
+        self.add_first(level=2)
+        self.add_dmu("DMU1")
+        code, payload = self.run_cli("signal", "protection-coverage", "--on", DAY)
+        self.assertEqual(code, 1)
+        self.assertTrue(payload["partial"])
+        matrix_code, matrix_payload = self.run_cli("signal", "level-matrix", "--on", DAY)
+        self.assertEqual(matrix_code, 1)
+        self.assertTrue(matrix_payload["demand_without_supply"])
+        quiet_code, quiet_payload = self.run_cli(
+            "signal", "reliability", "--from", DECEMBER[0], "--to", DECEMBER[1]
+        )
+        self.assertEqual(quiet_code, 0)
+        self.assertFalse(quiet_payload["partial"])
+        demand_code, demand_payload = self.run_cli("signal", "demand-map", "--on", DAY)
+        self.assertEqual(demand_code, 0)
+        self.assertEqual(demand_payload["highest_level_anywhere"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()
