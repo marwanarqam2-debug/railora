@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable
+from datetime import date
+from typing import TypedDict
 
 from railora.store import Store
-from railora.values import parse_clock, parse_money_cents
+from railora.values import date_or_today, parse_clock, parse_money_cents
 
 Handler = Callable[[argparse.Namespace, Store], object]
 
@@ -41,8 +43,7 @@ def clock_or_none(text: str | None, *, field: str) -> int | None:
 
 
 def transitions(
-    fn: Callable[[argparse.Namespace, Store, str], object],
-    pairs: tuple[tuple[str, str], ...],
+    fn: Callable[[argparse.Namespace, Store, str], object], pairs: tuple[tuple[str, str], ...]
 ) -> dict[str, Handler]:
     """Handlers for one transition function under several command names.
 
@@ -52,3 +53,108 @@ def transitions(
     as a closure-capturing dict comprehension per group.
     """
     return {name: (lambda target: lambda a, s: fn(a, s, target))(status) for name, status in pairs}
+
+
+class SectionPair(TypedDict):
+    """The --section-from/--section-to pair as domain keywords."""
+
+    section_from: str | None
+    section_to: str | None
+
+
+def section_pair(args: argparse.Namespace) -> SectionPair:
+    """Section-pair options as keywords, shared by asset/signal dispatch."""
+    return {"section_from": args.section_from, "section_to": args.section_to}
+
+
+def dated(args: argparse.Namespace) -> date:
+    """The --on option as a date, today when absent."""
+    return date_or_today(args.on_date, field="on")
+
+
+class RegisterKwargs(TypedDict):
+    """The register options asset/signal add commands share."""
+
+    kind: str
+    name: str
+    installed_on: str
+    station_code: str | None
+    inspection_interval_days: int | None
+
+
+def register_kwargs(args: argparse.Namespace) -> RegisterKwargs:
+    """Kind/name/installed/station/interval options as domain keywords."""
+    return {
+        "kind": args.kind,
+        "name": args.name,
+        "installed_on": args.installed,
+        "station_code": args.station,
+        "inspection_interval_days": args.interval_days,
+    }
+
+
+class InspectionKwargs(TypedDict):
+    """The inspection options asset/signal inspect commands share."""
+
+    inspected_on: str
+    inspector: str
+    condition_grade: str
+    severity: str
+    findings: str
+
+
+def inspection_kwargs(args: argparse.Namespace, *, condition_default: str = "") -> InspectionKwargs:
+    """Inspection options as domain keywords, condition defaulted per group."""
+    return {
+        "inspected_on": args.on_date,
+        "inspector": args.inspector,
+        "condition_grade": args.condition or condition_default,
+        "severity": args.severity or "none",
+        "findings": args.findings or "",
+    }
+
+
+class CategoryKwargs(TypedDict):
+    """The category/severity pair incident and complaint filing share."""
+
+    category: str
+    severity: str
+
+
+def category_kwargs(args: argparse.Namespace) -> CategoryKwargs:
+    """Category/severity options as domain keywords."""
+    return {"category": args.category, "severity": args.severity}
+
+
+class ResidualKwargs(TypedDict):
+    """The controls/residual-risk options safety commands share."""
+
+    controls: str
+    residual_likelihood: int
+    residual_severity: int
+
+
+def residual_kwargs(args: argparse.Namespace) -> ResidualKwargs:
+    """Controls and residual likelihood/severity as domain keywords."""
+    return {
+        "controls": args.controls,
+        "residual_likelihood": args.residual_likelihood,
+        "residual_severity": args.residual_severity,
+    }
+
+
+def horizon_plan(fn: Callable[..., dict[str, object]], *, default_days: int) -> Handler:
+    """A dated-plan handler: ``--on`` plus ``--horizon-days`` defaulted."""
+
+    def handler(args: argparse.Namespace, store: Store) -> dict[str, object]:
+        return fn(store, on_date=args.on_date, horizon_days=args.horizon_days or default_days)
+
+    return handler
+
+
+def clock_window(args: argparse.Namespace) -> dict[str, int]:
+    """--start/--end clock options as minutes, for windowed commands."""
+    return {
+        "start_min": parse_clock(args.start, field="start"),
+        "end_min": parse_clock(args.end, field="end"),
+    }

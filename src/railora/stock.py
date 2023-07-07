@@ -14,15 +14,10 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date
 
-from railora import network, records, scheduling, timetable
+from railora import network, records, scheduling, signalling_protection, timetable
 from railora.errors import ConflictError, NotFoundError, StateError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
-from railora.values import (
-    choice_or_none,
-    require_choice,
-    require_code,
-    require_int_range,
-)
+from railora.values import choice_or_none, require_choice, require_code, require_int_range
 
 UNIT_KINDS = ("locomotive", "dmu", "emu", "coach", "wagon")
 POWER_TYPES = ("diesel", "electric", "none")
@@ -183,7 +178,7 @@ def _formation_after(store: Store, service_code: str, service_date: str) -> list
 
 
 def _check_assignable(store: Store, service: timetable.Service, unit: StockUnit) -> None:
-    """Availability, electrification, overlap and maintenance-due rules."""
+    """Availability, protection, electrification, overlap, maintenance."""
     if unit.status != "available":
         raise StateError(
             f"unit {unit.code} is {unit.status}, not available", code="unit_unavailable"
@@ -208,6 +203,8 @@ def _check_assignable(store: Store, service: timetable.Service, unit: StockUnit)
             "cancel it before assigning on or after the due date",
             code="maintenance_overdue",
         )
+    if unit.kind in _POWERED:
+        signalling_protection.require_unit_protection(store, service, unit.code)
     if unit.power == "electric":
         for traversal in scheduling.traversals(store, service):
             if not traversal.electrified:
@@ -302,13 +299,7 @@ def unassign_unit(
                 f"unit {unit.code} is not in the formation of {unassign_service.code}",
                 code="unit_not_assigned",
             )
-        store.audit(
-            who,
-            "formation.unassign",
-            "service",
-            unassign_service.ref,
-            unit.code,
-        )
+        store.audit(who, "formation.unassign", "service", unassign_service.ref, unit.code)
     return _formation_after(store, service_code, service_date)
 
 

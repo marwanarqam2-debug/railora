@@ -19,7 +19,17 @@ FORBIDDEN_NAMES = {
     ".coverage",
 }
 FORBIDDEN_SUFFIXES = (".db", ".sqlite", ".sqlite3", ".log", ".pyc", ".pem", ".key")
-FORBIDDEN_PARTS = {"__pycache__", ".venv", "htmlcov", "dist", "build", "node_modules"}
+FORBIDDEN_PARTS = {
+    "__pycache__",
+    ".venv",
+    "htmlcov",
+    "dist",
+    "build",
+    "node_modules",
+    ".ruff_cache",
+    ".mypy_cache",
+    ".pytest_cache",
+}
 
 
 def tracked_files() -> list[str]:
@@ -39,19 +49,37 @@ def tracked_files() -> list[str]:
     return [line for line in result.stdout.splitlines() if line]
 
 
+def is_forbidden(name: str) -> bool:
+    """Whether a tracked path is an internal note, secret or artifact.
+
+    An ``*.egg-info`` directory is caught by any path part, not just
+    the file name: its contents (``PKG-INFO`` and friends) are the
+    artifacts that actually get committed by accident.
+    """
+    path = Path(name)
+    return (
+        path.name in FORBIDDEN_NAMES
+        or name.endswith(FORBIDDEN_SUFFIXES)
+        or bool(FORBIDDEN_PARTS.intersection(path.parts))
+        or any(part.endswith(".egg-info") for part in path.parts)
+    )
+
+
 class HygieneTests(unittest.TestCase):
     def test_no_internal_or_private_files_are_tracked(self) -> None:
-        offenders = []
-        for name in tracked_files():
-            path = Path(name)
-            if (
-                path.name in FORBIDDEN_NAMES
-                or name.endswith(FORBIDDEN_SUFFIXES)
-                or FORBIDDEN_PARTS.intersection(path.parts)
-                or path.name.endswith(".egg-info")
-            ):
-                offenders.append(name)
+        offenders = [name for name in tracked_files() if is_forbidden(name)]
         self.assertEqual(offenders, [])
+
+    def test_artifact_directories_are_forbidden_by_part(self) -> None:
+        for name in (
+            "src/railora.egg-info/PKG-INFO",
+            "railora.egg-info/SOURCES.txt",
+            ".ruff_cache/0.1/cache",
+            ".mypy_cache/3.12/module.json",
+            ".pytest_cache/v/cache/lastfailed",
+        ):
+            self.assertTrue(is_forbidden(name), name)
+        self.assertFalse(is_forbidden("src/railora/signalling.py"))
 
     def test_gitignore_covers_the_required_patterns(self) -> None:
         ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")

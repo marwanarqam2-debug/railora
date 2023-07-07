@@ -6,6 +6,20 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.59.0] - 2023-12-24
+
+### Added
+- Signalling and train protection (schema v47): colour-light, semaphore and cab-zone signals on sections or stations, sighting judged at line speed and overlap fitted inside the section, optionally linked to their signalling asset so asset inspections drive the inspection clock.
+- Signal failure modes with severity floors, interlocking routes conflicting with set routes, approved possessions and open failures, and pilotman/single-line degraded working authorised by a second person against a failure or closing possession.
+- AWS/TPWS/ETCS protection fitment per powered unit, checked against route demand at assignment and publication, SPAD recording tied to signals, services, drivers and incidents, and a range report of failures by place, degraded minutes, SPADs and protection coverage.
+- Reliability and coverage analytics: per-signal availability and weighted scores, failure-mode Pareto, place and monthly trends, degraded and SPAD summaries, severity and restoration summaries, signal inventory, inspection and expiry forecasts, fleet and service protection coverage, demand map, level matrix and route utilisation, all under the `signal` command group with health and Prometheus hooks.
+- Root `SECURITY.md` pointing to the security policy in `docs/security.md`.
+
+### Changed
+- Split migrations, asset work orders, complaint and signalling CLI groups, and degraded working at their natural seams; shared helpers for filtered lists, location resolution, inspection clocks, plan windows and CLI option groups.
+- Hygiene guard now fails on egg-info and cache artifacts anywhere in the tree, and test fixture imports are normalised to the house style.
+
+
 ## [0.58.0] - 2023-12-24
 
 ### Added

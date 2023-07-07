@@ -116,11 +116,9 @@ class Asset(records.Record):
         remaining = (self.life_expires_on - on_day).days
         entry["remaining_life_days"] = remaining
         entry["past_life"] = self.status == "active" and remaining < 0
-        entry["inspection_overdue"] = (
-            self.status == "active" and self.next_inspection_due_on < on_day
+        return records.inspection_dated(
+            entry, status=self.status, due_on=self.next_inspection_due_on, on_day=on_day
         )
-        entry["inspection_overdue_days"] = max(0, (on_day - self.next_inspection_due_on).days)
-        return entry
 
 
 def add_years(day: date, years: int) -> date:
@@ -168,16 +166,10 @@ def asset_code_or_none(store: Store, code: str | None) -> str | None:
 def _asset_location(
     store: Store, station_code: str | None, section_from: str | None, section_to: str | None
 ) -> tuple[int | None, str | None]:
-    """Resolve the one location an asset names, refusing stray extras."""
-    named = [part for part in (station_code, section_from, section_to) if part]
-    if station_code and len(named) == 1:
-        return None, network.require_station_code(store, station_code)
-    if section_from and section_to and not station_code:
-        return network.require_section(store, section_from, section_to).id, None
-    raise ValidationError(
-        "an asset must name exactly one station or one section (both ends)",
-        code="asset_location",
+    section, station = network.resolve_location(
+        store, station_code, section_from, section_to, noun="asset"
     )
+    return (section.id if section else None), station
 
 
 def register_asset(
@@ -216,13 +208,8 @@ def register_asset(
         1,
         150,
     )
-    interval = values.int_range(
-        default_interval_days(asset_kind)
-        if inspection_interval_days is None
-        else inspection_interval_days,
-        "inspection_interval_days",
-        1,
-        3650,
+    interval = values.inspection_interval(
+        default_interval_days(asset_kind), inspection_interval_days
     )
     cost = values.int_range(renewal_cost_cents, "renewal_cost_cents", 0, 10**12)
     with store.mutation(actor) as who:
@@ -275,13 +262,13 @@ def list_assets(
     section_id: int | None = None
     if section_from or section_to:
         section_id, _station = _asset_location(store, None, section_from, section_to)
-    return store.query(
-        _ASSET_SELECT + "WHERE (? IS NULL OR a.kind = ?) AND (? IS NULL OR a.status = ?) "
-        "AND (? IS NULL OR a.condition_grade = ?) AND (? IS NULL OR a.station_code = ?) "
-        "AND (? IS NULL OR a.section_id = ?) "
-        "ORDER BY CASE a.condition_grade WHEN 'critical' THEN 0 WHEN 'poor' THEN 1 "
+    return records.filtered_list(
+        store,
+        _ASSET_SELECT,
+        ("a.kind", "a.status", "a.condition_grade", "a.station_code", "a.section_id"),
+        (*filters, section_id),
+        "CASE a.condition_grade WHEN 'critical' THEN 0 WHEN 'poor' THEN 1 "
         "WHEN 'fair' THEN 2 ELSE 3 END, a.code",
-        (*records.nullable_params(*filters), section_id, section_id),
         _asset_from_row,
     )
 

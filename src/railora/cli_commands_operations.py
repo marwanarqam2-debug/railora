@@ -12,10 +12,6 @@ import argparse
 
 from railora import (
     compensation,
-    complaint_notes,
-    complaint_recovery,
-    complaint_reports,
-    complaints,
     incident_reviews,
     incidents,
     possession_costs,
@@ -26,18 +22,21 @@ from railora import (
     safety_assessments,
 )
 from railora.cli_commands_assets import ASSET_COMMANDS
+from railora.cli_commands_complaints import COMPLAINT_COMMANDS
 from railora.cli_commands_depot import DEPOT_COMMANDS
 from railora.cli_commands_energy import ENERGY_COMMANDS
-from railora.cli_handlers import Handler, dicts, listed, parse_weekdays, transitions
-from railora.values import parse_clock, parse_milli, parse_money_cents
-
-
-def _possession_window(args: argparse.Namespace) -> dict[str, int]:
-    """Start/end clock options as minutes, shared by propose and series."""
-    return {
-        "start_min": parse_clock(args.start, field="start"),
-        "end_min": parse_clock(args.end, field="end"),
-    }
+from railora.cli_commands_signalling import SIGNAL_COMMANDS
+from railora.cli_handlers import (
+    Handler,
+    category_kwargs,
+    clock_window,
+    dicts,
+    listed,
+    parse_weekdays,
+    residual_kwargs,
+    transitions,
+)
+from railora.values import parse_milli, parse_money_cents
 
 
 def _milli(args: argparse.Namespace, attr: str, field: str) -> int:
@@ -52,11 +51,6 @@ def _category_amount(args: argparse.Namespace) -> dict[str, object]:
     }
 
 
-def _dated_reference(fn: object) -> Handler:
-    """Handler for complaint leaves taking a reference and an --on date."""
-    return lambda a, s: fn(s, a.actor, a.reference, on_date=a.on_date).to_dict()  # type: ignore[operator]
-
-
 def _possession_transition(target: str) -> Handler:
     return lambda a, s: possessions.transition_possession(s, a.actor, a.id, target).to_dict()
 
@@ -69,7 +63,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             a.from_code,
             a.to_code,
             a.date,
-            **_possession_window(a),
+            **clock_window(a),
             reason=a.reason,
         ).to_dict(),
         "approve": _possession_transition("approved"),
@@ -113,7 +107,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             start_date=a.start_date,
             end_date=a.end_date,
             weekdays=parse_weekdays(a.weekdays),
-            **_possession_window(a),
+            **clock_window(a),
             reason=a.reason,
         ),
     },
@@ -123,9 +117,8 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             a.actor,
             a.service,
             a.date,
-            category=a.category,
-            severity=a.severity,
             delay_min=a.delay_min,
+            **category_kwargs(a),
             description=a.description,
             at_station=a.at_station,
         ).to_dict(),
@@ -194,10 +187,8 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             section_to=a.section_to,
             likelihood=a.likelihood,
             severity=a.severity,
-            controls=a.controls,
-            residual_likelihood=a.residual_likelihood,
-            residual_severity=a.residual_severity,
             owner=a.owner,
+            **residual_kwargs(a),
             review_due_on=a.review_due,
         ).to_dict(),
         "hazard-list": lambda a, s: safety.list_hazards(
@@ -213,9 +204,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             s,
             a.actor,
             a.reference,
-            controls=a.controls,
-            residual_likelihood=a.residual_likelihood,
-            residual_severity=a.residual_severity,
+            **residual_kwargs(a),
         ).to_dict(),
         "hazard-review": lambda a, s: safety.review_hazard(
             s, a.actor, a.reference, on_date=a.on_date, next_review_on=a.next_review
@@ -252,11 +241,9 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             kind=a.kind,
             title=a.title,
             hazard_references=tuple(a.hazard),
-            residual_likelihood=a.residual_likelihood,
-            residual_severity=a.residual_severity,
             possession_id=a.possession,
             description=a.description,
-            controls=a.controls,
+            **residual_kwargs(a),
         ).to_dict(),
         "assessment-submit": lambda a, s: safety_assessments.submit_assessment(
             s, a.actor, a.reference
@@ -274,64 +261,9 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             s, a.from_date, a.to_date, on_date=a.on_date
         ),
     },
-    "complaint": {
-        "file": lambda a, s: complaints.file_complaint(
-            s,
-            a.actor,
-            channel=a.channel,
-            category=a.category,
-            severity=a.severity,
-            complainant_name=a.name,
-            complainant_contact=a.contact,
-            summary=a.summary,
-            filed_on=a.on_date,
-            detail=a.detail or "",
-            ticket_reference=a.ticket,
-            service_code=a.service,
-            service_date=a.date,
-            station_code=a.station,
-            incident_id=a.incident,
-            loyalty_member_code=a.member,
-        ).to_dict(),
-        "show": lambda a, s: complaint_notes.complaint_detail(s, a.reference),
-        "notes": lambda a, s: dicts(complaint_notes.list_notes(s, a.reference)),
-        "list": listed(
-            lambda a, s: complaints.list_complaints(
-                s,
-                status=a.status,
-                category=a.category,
-                station_code=a.station,
-                assigned_to=a.assignee,
-                severity=a.severity,
-            )
-        ),
-        "triage": lambda a, s: complaints.triage_complaint(
-            s, a.actor, a.reference, assigned_to=a.assign, on_date=a.on_date, severity=a.severity
-        ).to_dict(),
-        "investigate": _dated_reference(complaints.investigate_complaint),
-        "note": lambda a, s: complaint_notes.add_note(
-            s, a.actor, a.reference, note=a.note, on_date=a.on_date, kind=a.kind
-        ).to_dict(),
-        "resolve": lambda a, s: complaint_recovery.resolve_complaint(
-            s,
-            a.actor,
-            a.reference,
-            outcome=a.outcome,
-            on_date=a.on_date,
-            amount_cents=parse_money_cents(a.amount, field="amount"),
-            note=a.note or "",
-            root_cause_category=a.root_cause_category,
-            root_cause=a.root_cause or "",
-        ).to_dict(),
-        "close": _dated_reference(complaint_recovery.close_complaint),
-        "reopen": lambda a, s: complaint_recovery.reopen_complaint(
-            s, a.actor, a.reference, on_date=a.on_date, reason=a.reason
-        ).to_dict(),
-        "escalate": lambda a, s: complaint_recovery.escalate_overdue(s, a.actor, on_date=a.on_date),
-        "sla": lambda a, s: complaint_recovery.sla_board(s, on_date=a.on_date),
-        "report": lambda a, s: complaint_reports.complaints_report(s, a.from_date, a.to_date),
-    },
+    "complaint": COMPLAINT_COMMANDS,
     "energy": ENERGY_COMMANDS,
     "depot": DEPOT_COMMANDS,
     "asset": ASSET_COMMANDS,
+    "signal": SIGNAL_COMMANDS,
 }

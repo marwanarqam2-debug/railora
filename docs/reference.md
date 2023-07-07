@@ -953,6 +953,118 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
 - `asset renewal-plan --on DATE [--horizon-days N]` — past-life and expiring
   assets ranked by risk, with estimated renewal cost by kind.
 
+## signal
+
+- `signal add CODE --kind colour_light|semaphore|cab_zone --name TEXT
+  --installed DATE [--station CODE | --section-from CODE --section-to CODE]
+  [--asset CODE] [--direction up|down|bidirectional] [--position-m N]
+  [--aspects N] [--sighting-m N] [--overlap-m N] [--protection-level 0-3]
+  [--interval-days N]` — exactly one station or section; sighting must give
+  eight seconds at line speed (cab zones need none but require level 2+);
+  the overlap must fit inside the section; a linked asset must be live
+  signalling kit at the same place.
+- `signal list [--kind KIND] [--status active|retired] [--station CODE]
+  [--section-from CODE --section-to CODE] [--on DATE]` — open failures
+  first, with inspection-overdue flags as of the date.
+- `signal show CODE [--on DATE]` — the signal with failures and routes.
+- `signal inspect CODE --on DATE --inspector NAME [--condition GRADE]
+  [--severity SEVERITY] [--findings TEXT]` — a linked asset records an
+  asset inspection (findings, work orders, hazards); otherwise the
+  signal's own inspection clock restarts.
+- `signal retire CODE` — refused with an open failure or a set route.
+- `signal failure-report CODE --mode dark|aspect_failure|intermittent|
+  track_circuit|power|wrong_side --severity minor|major|critical
+  --description TEXT --on DATE --at HH:MM` — wrong-side is always
+  critical, dark at least major; one open failure per mode.
+- `signal failure-restore REFERENCE --on DATE --at HH:MM [--note TEXT]`
+  — outage duration is derived from report to restoration.
+- `signal failures [--signal CODE] [--status open|restored] [--mode MODE]`
+- `signal route-set FROM TO --on DATE --start HH:MM --end HH:MM
+  [--service CODE --service-date DATE]` — both signals on one section,
+  facing compatibly; a set route, an approved possession or an open
+  failure on the section conflicts unless degraded working covers it.
+- `signal route-release|route-cancel REFERENCE`
+- `signal routes [--status set|released|cancelled] [--on DATE]
+  [--section-from CODE --section-to CODE]`
+- `signal degraded-authorise FROM TO --kind pilotman|single_line
+  --on DATE --start HH:MM --end HH:MM --pilotman NAME
+  --requested-by NAME --reason TEXT [--failure REFERENCE]` — pilotman
+  for single track, single-line for multi-track; authorised by a second
+  person against an open failure or a closing possession; one
+  authorisation covers a section at a time.
+- `signal degraded-complete REFERENCE [--end HH:MM]` — states when
+  working actually ended; minutes are derived.
+- `signal degraded-cancel REFERENCE`
+- `signal degraded-list [--status active|completed|cancelled] [--on DATE]
+  [--section-from CODE --section-to CODE]`
+- `signal protection-fit UNIT --system none|aws|tpws|etcs
+  --fitted DATE [--expires DATE]` — powered units only; a fitted system
+  needs a certification expiry, checked on the service date when stock
+  is assigned and when the service is published.
+- `signal protection-list [--system SYSTEM]` — every powered unit,
+  unfitted included. `signal protection-show UNIT`
+- `signal protection-check SERVICE DATE --unit UNIT` — the unit's level
+  against the highest level signals on the route demand.
+- `signal spad-record CODE SERVICE DATE --at HH:MM --description TEXT
+  [--overshoot-m N] [--driver CODE] [--incident ID]` — the signal must
+  be on the service's route; a linked incident must be a signal
+  incident on that service; one SPAD per signal and service.
+- `signal spad-list [--signal CODE] [--from DATE] [--to DATE]`
+- `signal report --from DATE --to DATE` — failures by place, degraded
+  minutes, SPAD count, protection coverage and overdue inspections;
+  exit 1 while a critical failure is open or an inspection is overdue.
+- `signal inspection-plan --on DATE [--horizon-days N]` — overdue and
+  upcoming signal inspections, worst first.
+- `signal route-conflicts FROM TO --on DATE --start HH:MM --end HH:MM`
+  — read-only preview of whether a route could be set then.
+- `signal protection-expiry --on DATE [--horizon-days N]` — expired
+  and expiring protection certifications.
+- `signal failure-history CODE` — failure counts by mode and outage
+  durations for one signal.
+- `signal reliability --from DATE --to DATE` — per-signal failures,
+  outage minutes, availability and weighted severity score, worst
+  first; open outages count to the end of the range; exit 1 while
+  a critical failure is open.
+- `signal mode-pareto --from DATE --to DATE` — failure modes by
+  share and cumulative share, with the vital few named.
+- `signal place-reliability --from DATE --to DATE` — failures,
+  degraded minutes and SPADs collected per section or station.
+- `signal degraded-summary --from DATE --to DATE` — degraded
+  working planned against actual minutes, by kind, section and
+  pilotman; cancelled authorisations count in neither.
+- `signal spad-summary --from DATE --to DATE` — SPADs by signal,
+  driver and overshoot band, with repeat signals and drivers.
+- `signal monthly-trend --from DATE --to DATE` — month-by-month
+  failures, outage, degraded minutes and SPADs, quiet months
+  included, with a direction of travel.
+- `signal route-utilisation --from DATE --to DATE` — interlocking
+  route minutes by section and status, busiest section and peak
+  day.
+- `signal inventory --on DATE` — the register counted by kind,
+  direction, place, protection level and aspects, with overdue
+  inspections; exit 1 while any inspection is overdue.
+- `signal inspection-forecast --on DATE [--horizon-days N]` —
+  signal inspections bucketed by how soon they fall due.
+- `signal protection-coverage --on DATE` — powered-fleet coverage
+  against the highest level active signals demand, naming every
+  shortfall and its reasons; exit 1 while any unit falls short.
+- `signal expiry-forecast --on DATE` — protection certifications
+  bucketed by time left to run, out to a year and beyond.
+- `signal service-coverage --on DATE` — one day's services against
+  their route's protection demand; unformed services are named,
+  uncovered formed services exit 1.
+- `signal coverage-report --on DATE` — inventory, protection and
+  service coverage in one dated headline answer.
+- `signal severity-summary --from DATE --to DATE` — failures by
+  severity with weighted share of the risk each carried.
+- `signal restoration-summary --from DATE --to DATE` — median and
+  upper-quartile restoration times, slowest failure named; open
+  failures counted separately, never averaged in.
+- `signal demand-map --on DATE` — highest protection level demanded
+  by each section and station.
+- `signal level-matrix --on DATE` — signals demanding and units
+  carrying each protection level, certified supply against demand.
+
 ## report
 
 - `report daily DATE`

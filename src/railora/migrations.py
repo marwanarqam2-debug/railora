@@ -5,9 +5,10 @@ in version order. Never edit a shipped migration; append the next one.
 Splitting this declaration out of the store keeps the store focused on
 connection, transaction and audit behaviour. Later migrations live in
 sibling modules by version range -- late (10-24), middle (25-28),
-latest (29-37), recent (38-41) and current (42 onward) -- so no
-file grows into a god file; the combined tuple is still applied in
-version order, and new migrations are appended to the current module.
+latest (29-37), recent (38-41), current (42-44) and newest (45
+onward) -- so no file grows into a god file; the combined tuple is
+still applied in version order, and new migrations are appended to
+the newest module.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from railora.migrations_current import CURRENT_MIGRATIONS
 from railora.migrations_late import LATE_MIGRATIONS
 from railora.migrations_latest import LATEST_MIGRATIONS
 from railora.migrations_middle import MIDDLE_MIGRATIONS
+from railora.migrations_newest import NEWEST_MIGRATIONS
 from railora.migrations_recent import RECENT_MIGRATIONS
 
 # Each migration is applied atomically, statement by statement, exactly once.
@@ -364,4 +366,5 @@ MIGRATIONS = (
     + LATEST_MIGRATIONS
     + RECENT_MIGRATIONS
     + CURRENT_MIGRATIONS
+    + NEWEST_MIGRATIONS
 )

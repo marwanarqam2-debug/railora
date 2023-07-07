@@ -12,7 +12,7 @@ failing on the first.
 
 from __future__ import annotations
 
-from railora import timetable
+from railora import signalling_protection, timetable
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.scheduling_conflicts import (
     HEADWAY_MIN,
@@ -75,6 +75,7 @@ def validate_service(store: Store, service: timetable.Service) -> dict[str, obje
     conflicts = find_conflicts(store, service)
     problems = structural_problems(service)
     problems.extend(str(conflict["detail"]) for conflict in conflicts)
+    problems.extend(signalling_protection.formation_problems(store, service))
     return {
         **service.summary_fields(),
         "stops": len(service.stops),
@@ -105,12 +106,12 @@ def transition_service(
                     f"publishing {service.code} would conflict: {conflicts[0]['detail']}",
                     code="timetable_conflict",
                 )
+            protection = signalling_protection.formation_problems(store, service)
+            if protection:
+                raise ConflictError(
+                    f"publishing {service.code} is blocked: {protection[0]}",
+                    code="protection_insufficient",
+                )
         store.execute("UPDATE services SET status = ? WHERE id = ?", (wanted, service.id))
-        store.audit(
-            who,
-            f"service.{wanted}",
-            "service",
-            service.ref,
-            f"{service.status}->{wanted}",
-        )
+        store.audit(who, f"service.{wanted}", "service", service.ref, f"{service.status}->{wanted}")
     return timetable.get_service(store, code, service_date)

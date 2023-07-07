@@ -573,3 +573,131 @@ railora --db network.db asset work-list --asset RAIL1
 railora --db network.db asset inspection-plan --on 2022-12-24
 railora --db network.db asset renewal-plan --on 2022-12-24
 ```
+
+## Signalling and train protection
+
+Signals -- colour-light, semaphore and cab-signalling zones -- sit on one section or at one
+station, optionally linked to the signalling asset that is their physical kit, so asset
+inspections drive the signal's inspection clock. Registration judges sighting distance (eight
+seconds of reading time at line speed, floored by kind; a cab zone is read in the cab and needs
+none, but demands protection level 2 or above) and the overlap beyond the signal, which must
+fit inside the section. Failures are recorded by mode with a severity floor -- wrong-side is
+always critical, a dark signal at least major -- and stay open until restored. Setting an
+interlocking route between two signals locks their section for a dated window: another set
+route, an approved possession, or an open failure on the section conflicts, unless degraded
+working has been authorised over it. Degraded working is pilotman on single track or
+single-line working where a second track exists, authorised by a second person (never the
+requester, never the pilotman) against an open failure or a closing possession. Train
+protection is a ladder -- none, AWS, TPWS, ETCS -- fitted per powered unit with a certification
+expiry and checked against the highest level signals on a service's route demand, both when
+stock is assigned and when the service is published. A SPAD is recorded against the signal,
+the service and the incident it raised. `signal report` answers failures by place, degraded
+minutes, SPAD count and protection coverage over a range, exiting 1 while a critical failure
+is open or an inspection is overdue.
+
+```bash
+railora --db network.db --actor sam signal add UPS1 --kind colour_light --name "Up starter" --section-from ALP --section-to BRK --position-m 1000 --sighting-m 300 --protection-level 1 --installed 2020-01-01
+railora --db network.db --actor sam signal add UPS2 --kind colour_light --name "Up home" --section-from ALP --section-to BRK --position-m 9000 --sighting-m 300 --installed 2020-01-01
+railora --db network.db --actor sam signal inspect UPS1 --on 2022-12-24 --inspector ivy
+railora --db network.db --actor sam signal inspect UPS2 --on 2022-12-24 --inspector ivy
+railora --db network.db --actor sam signal route-set UPS1 UPS2 --on 2022-12-24 --start 20:00 --end 21:00
+railora --db network.db --actor sam signal protection-fit DMU1 --system aws --fitted 2022-01-01 --expires 2027-01-01
+railora --db network.db signal protection-check IC1 2022-12-24 --unit DMU1
+railora --db network.db signal list --on 2022-12-24
+railora --db network.db signal report --from 2022-12-01 --to 2022-12-24
+```
+
+Beyond the range report, reliability analytics rank the register by
+weighted failure score, outage minutes and availability
+(`signal reliability`), lay failure modes out as a Pareto with
+cumulative share (`signal mode-pareto`), and collect failures,
+degraded minutes and SPADs on one row per place
+(`signal place-reliability`). Degraded working states planned
+against actual minutes and who worked it
+(`signal degraded-summary`); SPADs are summarised by signal, driver
+and overshoot band (`signal spad-summary`); and
+`signal monthly-trend` keeps quiet months as rows so the direction
+of travel cannot be flattered by removing the gaps. Coverage
+analytics answer the other half of the question: `signal inventory`
+counts the register by kind, direction, place and protection level,
+`signal inspection-forecast` buckets inspections by how soon they
+fall due, `signal protection-coverage` names every powered unit
+whose fitment or certification falls short of what the signals
+demand, `signal expiry-forecast` spreads certifications across
+buckets out to a year and beyond so a renewal cliff is visible
+before it arrives, and `signal service-coverage` judges one day's
+formations against their routes, naming unformed services rather
+than counting them as covered. `signal route-utilisation` counts
+the section minutes interlocking routes locked over a range, and
+`signal coverage-report` headlines inventory, fleet coverage and
+today's services in one dated answer. Analytics that find overdue
+inspections, expired certifications, uncovered services or an open
+critical failure exit 1, like the range report.
+
+```bash
+railora --db network.db signal reliability --from 2022-12-01 --to 2022-12-24
+railora --db network.db signal mode-pareto --from 2022-12-01 --to 2022-12-24
+railora --db network.db signal place-reliability --from 2022-12-01 --to 2022-12-24
+railora --db network.db signal degraded-summary --from 2022-12-01 --to 2022-12-24
+railora --db network.db signal spad-summary --from 2022-12-01 --to 2022-12-24
+railora --db network.db signal monthly-trend --from 2022-10-01 --to 2022-12-24
+railora --db network.db signal route-utilisation --from 2022-12-01 --to 2022-12-24
+railora --db network.db signal inventory --on 2022-12-24
+railora --db network.db signal inspection-forecast --on 2022-12-24 --horizon-days 90
+railora --db network.db signal protection-coverage --on 2022-12-24
+railora --db network.db signal expiry-forecast --on 2022-12-24
+railora --db network.db signal service-coverage --on 2022-12-24
+railora --db network.db signal coverage-report --on 2022-12-24
+railora --db network.db signal severity-summary --from 2022-12-01 --to 2022-12-24
+railora --db network.db signal restoration-summary --from 2022-12-01 --to 2022-12-24
+railora --db network.db signal demand-map --on 2022-12-24
+railora --db network.db signal level-matrix --on 2022-12-24
+```
+
+Reading the analytics together is where they earn their keep. A
+signal at the top of `signal reliability` with repeat modes and a
+weighted score driven by critical failures is a renewal candidate,
+while one whose outage minutes are high but whose failures are
+minor and restored inside the hour is a maintenance-response
+question instead; `signal restoration-summary` separates those two
+stories with its median and upper quartile. `signal mode-pareto`
+states whether the estate's failures are concentrated enough for a
+single programme -- lamp proving, power supplies, track circuits --
+to move the total, and `signal severity-summary` weights the same
+range so a handful of minor failures cannot outvote one wrong-side
+failure. `signal place-reliability` is the section-level view for
+possession planning: a place collecting failures, degraded minutes
+and SPADs together wants engineering access, not three separate
+conversations. On the coverage side, `signal demand-map` and
+`signal level-matrix` should be read before stock is diagrammed:
+the first names the sections and stations demanding each level,
+the second whether certified units exist at or above that demand.
+`signal expiry-forecast` and `signal inspection-forecast` are the
+forward workload -- certifications and inspections bucketed by
+time left -- and `signal service-coverage` is the daily check that
+today's formations can legally work today's routes. None of the
+analytics mutate anything; they are read-only answers over the
+register, failures, authorisations, fitments, routes and SPADs the
+operational commands maintain, and their partial exit status is
+the same contract as the range report: something in the answer
+needs attention before the railway can be called covered.
+
+Two cautions belong with every analytics answer. First, ranges are
+inclusive and open failures are counted to the end of the stated
+range, so the same estate questioned over December and over
+December-to-January will report different outage minutes for a
+failure still open at New Year; that is deliberate, because the
+alternative -- counting to whenever the question happened to be
+asked -- would make last month's report impossible to reproduce.
+Second, coverage is judged against the highest level any active
+signal demands, which is a fleet-planning answer, not a diagramming
+one: a unit below that level may still legally work every service
+it is actually rostered to, and `signal service-coverage` together
+with `signal protection-check` is the per-service judgement. The
+fleet answer exists to show whether the stock could cover the
+whole railway if diagrams changed tomorrow, and its shortfall list
+names the units that would need fitting or recertification first.
+Inspection and expiry forecasts carry the same forward-looking
+contract: buckets are counted from the stated day, overdue and
+expired entries sort worst first, and a bucket with many entries is
+a workload to staff, not a surprise to discover on the due date.
