@@ -539,10 +539,8 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON weather_restrictions(section_id, status, imposed_on)",
             "CREATE INDEX weather_restrictions_reading_idx "
             "ON weather_restrictions(reading_id, status)",
-            "CREATE INDEX treatment_runs_section_idx "
-            "ON treatment_runs(section_id, run_on, status)",
-            "CREATE INDEX treatment_runs_unit_idx "
-            "ON treatment_runs(unit_code, run_on, status)",
+            "CREATE INDEX treatment_runs_section_idx ON treatment_runs(section_id, run_on, status)",
+            "CREATE INDEX treatment_runs_unit_idx ON treatment_runs(unit_code, run_on, status)",
             "CREATE INDEX seasonal_checklist_plan_idx "
             "ON seasonal_checklist_items(plan_code, status, due_on)",
             "CREATE INDEX seasonal_activations_plan_idx "

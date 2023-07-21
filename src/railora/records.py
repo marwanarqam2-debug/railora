@@ -309,6 +309,11 @@ _REFERENCE_QUERIES = {
     "interlocking_routes": "SELECT id FROM interlocking_routes WHERE reference = ?",
     "degraded_authorisations": "SELECT id FROM degraded_authorisations WHERE reference = ?",
     "spad_events": "SELECT id FROM spad_events WHERE reference = ?",
+    "weather_readings": "SELECT id FROM weather_readings WHERE reference = ?",
+    "weather_restrictions": "SELECT id FROM weather_restrictions WHERE reference = ?",
+    "treatment_runs": "SELECT id FROM treatment_runs WHERE reference = ?",
+    "seasonal_checklist_items": "SELECT id FROM seasonal_checklist_items WHERE reference = ?",
+    "seasonal_activations": "SELECT id FROM seasonal_activations WHERE reference = ?",
 }
 
 
