@@ -12,8 +12,9 @@ person's act, and lifting a closure can resolve its disruption in
 the same breath.
 
 The effective speed on a section combines line speed, asset
-restrictions in force that day and weather restrictions in force
-that minute, so control asks one question and gets one answer.
+restrictions in force that day, weather restrictions in force
+that minute and any seasonal cap covering the day, so control asks
+one question and gets one answer.
 Service impact prices a limit against the published timetable: the
 extra minutes a leg needs at the restricted speed, and whether the
 scheduled leg still contains them.
@@ -34,6 +35,7 @@ from railora import (
     timetable,
     values,
     weather,
+    weather_activations,
 )
 from railora.errors import ConflictError, StateError, ValidationError, require_second_person
 from railora.store import Store, utc_now_iso
@@ -443,8 +445,10 @@ def effective_limit(
         )
         if row.in_force_on(values.parse_date(day, field="on"))
     ]
+    covering = weather_activations.covering_activations(store, day)
+    seasonal_caps = [row.speed_cap_kmh for row in covering if row.speed_cap_kmh is not None]
     closed = any(row.kind == "closure" for row in weather_live)
-    limits = [section.max_speed_kmh]
+    limits = [section.max_speed_kmh, *seasonal_caps]
     limits += [row.limit_kmh for row in weather_live if row.limit_kmh is not None]
     limits += [row.limit_kmh for row in asset_live]
     return {
@@ -456,6 +460,8 @@ def effective_limit(
         "effective_kmh": None if closed else min(limits),
         "weather_restrictions": [row.to_dict() for row in weather_live],
         "asset_restrictions": [row.to_dict() for row in asset_live],
+        "seasonal_cap_kmh": min(seasonal_caps) if seasonal_caps else None,
+        "seasonal_activations": [row.to_dict() for row in covering],
         "partial": closed,
     }
 
