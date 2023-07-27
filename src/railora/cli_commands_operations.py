@@ -26,6 +26,7 @@ from railora.cli_commands_complaints import COMPLAINT_COMMANDS
 from railora.cli_commands_depot import DEPOT_COMMANDS
 from railora.cli_commands_energy import ENERGY_COMMANDS
 from railora.cli_commands_signalling import SIGNAL_COMMANDS
+from railora.cli_commands_weather import WEATHER_COMMANDS
 from railora.cli_handlers import (
     Handler,
     category_kwargs,
@@ -266,4 +267,5 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
     "depot": DEPOT_COMMANDS,
     "asset": ASSET_COMMANDS,
     "signal": SIGNAL_COMMANDS,
+    "weather": WEATHER_COMMANDS,
 }
