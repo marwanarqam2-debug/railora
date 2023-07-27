@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import argparse
+from typing import TypedDict
+
 from railora import (
     accessibility,
     accessibility_reports,
@@ -21,15 +24,21 @@ from railora.cli_handlers import Handler, amount_cents, clock_or_none, dicts, li
 from railora.values import parse_money_cents
 
 
-def _lease_terms(a: object) -> dict[str, object]:
+class LeaseTerms(TypedDict):
     """Shared create/renew lease options from parsed arguments."""
+
+    escalation_percent: int
+    deposit_cents: int
+    break_on: str | None
+    notice_days: int
+
+
+def _lease_terms(a: argparse.Namespace) -> LeaseTerms:
     return {
-        "escalation_percent": a.escalation_percent,  # type: ignore[attr-defined]
-        "deposit_cents": (
-            parse_money_cents(a.deposit, field="deposit") if a.deposit else 0  # type: ignore[attr-defined]
-        ),
-        "break_on": a.break_on,  # type: ignore[attr-defined]
-        "notice_days": a.notice_days,  # type: ignore[attr-defined]
+        "escalation_percent": a.escalation_percent,
+        "deposit_cents": parse_money_cents(a.deposit, field="deposit") if a.deposit else 0,
+        "break_on": a.break_on,
+        "notice_days": a.notice_days,
     }
 
 
@@ -266,7 +275,7 @@ STATION_COMMANDS: dict[str, Handler] = {
         starts_on=a.starts_on,
         ends_on=a.ends_on,
         rent_cents_monthly=parse_money_cents(a.rent, field="rent"),
-        **_lease_terms(a),  # type: ignore[arg-type]
+        **_lease_terms(a),
     ).to_dict(),
     "retail-lease-list": listed(
         lambda a, s: leases.list_leases(
@@ -281,7 +290,7 @@ STATION_COMMANDS: dict[str, Handler] = {
         ends_on=a.ends_on,
         starts_on=a.starts_on,
         rent_cents_monthly=parse_money_cents(a.rent, field="rent") if a.rent else None,
-        **_lease_terms(a),  # type: ignore[arg-type]
+        **_lease_terms(a),
     ).to_dict(),
     "retail-lease-terminate": lambda a, s: lease_lifecycle.terminate_lease(
         s, a.actor, a.reference, on_date=a.on_date, notice_on=a.notice_on, reason=a.reason
