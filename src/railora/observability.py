@@ -145,8 +145,22 @@ def health(store: Store, *, on_date: str | None = None) -> dict[str, object]:
         "(SELECT COUNT(*) FROM degraded_authorisations "
         "WHERE status = 'active' AND auth_date = ?) "
         "AS active_degraded_authorisations, "
-        "(SELECT COUNT(*) FROM spad_events WHERE occurred_on = ?) AS spads_on_day",
-        (day.isoformat(),) * 14,
+        "(SELECT COUNT(*) FROM spad_events WHERE occurred_on = ?) AS spads_on_day, "
+        "(SELECT COUNT(*) FROM weather_restrictions WHERE status = 'active' "
+        "AND imposed_on <= ? AND expires_on >= ?) AS active_weather_restrictions, "
+        "(SELECT COUNT(*) FROM weather_restrictions WHERE status = 'active' "
+        "AND kind = 'closure' AND imposed_on <= ? AND expires_on >= ?) "
+        "AS active_weather_closures, "
+        "(SELECT COUNT(*) FROM weather_readings WHERE status = 'active' "
+        "AND severity = 'critical' AND valid_on = ?) AS critical_weather_readings_on_day, "
+        "(SELECT COUNT(*) FROM treatment_runs "
+        "WHERE status IN ('planned', 'authorised') AND run_on = ?) "
+        "AS treatment_runs_on_day, "
+        "(SELECT COUNT(*) FROM seasonal_checklist_items "
+        "WHERE status = 'open' AND due_on < ?) AS overdue_seasonal_checklist, "
+        "(SELECT COUNT(*) FROM seasonal_activations WHERE status = 'active') "
+        "AS active_seasonal_activations",
+        (day.isoformat(),) * 21,
     )
     warnings = dict(row) if row is not None else {}
     return {
@@ -273,6 +287,26 @@ def metrics_text(store: Store) -> str:
             "railora_degraded_authorisations_by_status",
             "SELECT ? AS metric, status, COUNT(*) AS n FROM degraded_authorisations "
             "GROUP BY status",
+        ),
+        (
+            "railora_weather_readings_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM weather_readings GROUP BY status",
+        ),
+        (
+            "railora_weather_restrictions_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM weather_restrictions GROUP BY status",
+        ),
+        (
+            "railora_treatment_runs_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM treatment_runs GROUP BY status",
+        ),
+        (
+            "railora_seasonal_plans_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM seasonal_plans GROUP BY status",
+        ),
+        (
+            "railora_seasonal_activations_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM seasonal_activations GROUP BY status",
         ),
         (
             "railora_safety_assessments_by_status",
