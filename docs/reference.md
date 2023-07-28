@@ -1065,6 +1065,103 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
 - `signal level-matrix --on DATE` — signals demanding and units
   carrying each protection level, certified supply against demand.
 
+## weather
+
+- `weather forecast|observe --phenomenon wind|rain|snow|ice|heat|fog|leaf_fall|flood
+  --severity minor|major|critical --on DATE --start HH:MM --end HH:MM
+  (--station CODE | --section-from CODE --section-to CODE) [--source TEXT]
+  [--temp-tenths-c N] [--wind-kmh N] [--gust-kmh N] [--precip-tenths-mm N]
+  [--snow-cm N] [--visibility-m N] [--adhesion-risk N]` — each phenomenon
+  carries its defining measurement (gust, visibility, adhesion risk,
+  temperature, precipitation) and incoherent readings are refused. A
+  forecast may add `--supersedes REFERENCE` to replace an active forecast
+  of the same phenomenon at the same place. Every reading is assessed:
+  the answer names the speed limit the weather warrants, or a closure.
+- `weather readings [--kind forecast|observed] [--phenomenon KIND]
+  [--severity LEVEL] [--status active|superseded|withdrawn] [--on DATE]
+  [--station CODE] [--section-from CODE --section-to CODE]`
+- `weather reading-show REFERENCE` — the reading with its restrictions
+  and treatment runs. `weather assess REFERENCE` — the reading and its
+  threshold assessment alone.
+- `weather reading-withdraw REFERENCE --note TEXT` — a second person;
+  refused while a restriction from the reading is still active.
+- `weather restrict REFERENCE --on DATE --at HH:MM --expires-on DATE
+  --expires-at HH:MM --reason TEXT (--limit-kmh N | --closure)
+  [--section-from CODE --section-to CODE] [--declare-disruption]
+  [--propose-possession]` — never looser than the reading warrants,
+  never a mere restriction where closure is warranted, at most 72
+  hours. A closure may declare (or link) its weather disruption and
+  propose the inspection possession.
+- `weather lift REFERENCE --on DATE --at HH:MM [--note TEXT]
+  [--resolve-disruption]` — a second person, never the imposer.
+- `weather restrictions [--status active|lifted] [--kind restriction|closure]
+  [--phenomenon KIND] [--section-from CODE --section-to CODE]
+  [--on DATE --at HH:MM]` — closures first; `--on` keeps only those in force.
+- `weather effective FROM TO --on DATE [--at HH:MM]` — line speed as
+  slowed by asset restrictions, weather restrictions and any seasonal
+  cap together; exit 1 while the section is closed.
+- `weather impact FROM TO --on DATE --start HH:MM --end HH:MM
+  [--limit-kmh N | --closure]` — published services the limit would
+  catch, extra minutes and slack per leg; without a limit the
+  effective limit is judged. Exit 1 on a timetable conflict.
+- `weather treatment-plan FROM TO --kind sanding|railhead_treatment|de_icing|snow_clearing|leaf_clearing
+  --on DATE --start HH:MM --end HH:MM --unit CODE --driver CODE
+  [--reading REFERENCE] [--note TEXT]` — an available powered unit and
+  a driver qualified for both ends, clear of formed services, rostered
+  duties, approved possessions and weather closures.
+- `weather treatment-authorise|treatment-cancel REFERENCE` —
+  authorisation is a second person and re-checks every commitment.
+- `weather treatment-complete REFERENCE --end HH:MM [--sand-kg N]
+  [--note TEXT]` — sanding kinds record the sand laid.
+- `weather treatments [--status planned|authorised|completed|cancelled]
+  [--kind KIND] [--on DATE] [--unit CODE] [--driver CODE]
+  [--section-from CODE --section-to CODE]`
+- `weather adhesion-state FROM TO --on DATE [--at HH:MM]` — latest
+  leaf-fall/ice risk less treatment completed in the previous twelve
+  hours; exit 1 while residual risk is severe.
+- `weather season-add CODE --kind leaf_fall|winter|heat|flood --name TEXT
+  --valid-from DATE --valid-to DATE --trigger PHENOMENON
+  [--trigger-severity LEVEL] [--adhesion-risk-at-least N]
+  [--temp-at-least-tenths N] [--temp-at-most-tenths N]
+  [--gust-at-least-kmh N] [--precip-at-least-tenths-mm N]
+  [--speed-cap-kmh N] [--extra-minutes-per-leg N]
+  [--treatment-interval-days N]` — thresholds the kind must state, and
+  a response: cap, extra minutes, or a treatment interval.
+- `weather season-approve|season-retire CODE` — approval is a second
+  person; retiring is refused with a live activation.
+- `weather seasons [--kind KIND] [--status draft|active|retired] [--on DATE]`
+- `weather checklist-add CODE --title TEXT --owner NAME --due DATE` —
+  due within 90 days before the season or during it.
+- `weather checklist-done|checklist-waive REFERENCE --on DATE [--note TEXT]`
+  — waiving is someone other than the owner, with a reason.
+- `weather checklist [--plan CODE] [--status open|done|waived] [--on DATE]`
+  — overdue judged as of `--on`.
+- `weather season-activate CODE --on DATE --at HH:MM
+  [--reading REFERENCE | --authorised-by NAME --reason TEXT]` — a
+  qualifying reading meeting every threshold, or manual activation
+  authorised by a second person. One live activation per kind.
+- `weather season-end REFERENCE --on DATE --at HH:MM [--note TEXT]`
+- `weather activations [--plan CODE] [--status active|ended]`
+- `weather season-impact --on DATE` — the day's published services
+  priced against running seasons: extra minutes per leg and worst
+  slack; exit 1 on a conflict the allowance cannot absorb.
+- `weather report --from DATE --to DATE` — readings, restrictions,
+  closures, treatment and activations over the range, delay attributed;
+  exit 1 with a critical active reading or open weather incident.
+- `weather accuracy --from DATE --to DATE` — forecasts scored against
+  observations: hits, severity exact/under/over, false alarms, misses
+  and measured error; exit 1 on a miss or under-forecast.
+- `weather delay-attribution --from DATE --to DATE` — weather delay
+  against all incident delay, by severity and worst service.
+- `weather adhesion --on DATE [--at HH:MM]` — adhesion risk by
+  section, untreated high-risk sections named; exit 1 while any stand.
+- `weather heat-watch --on DATE` — rail assets a hot day threatens,
+  buckling risk scored from temperature, condition and overdue
+  inspection; exit 1 while any asset should be inspected first.
+- `weather readiness --on DATE` — plans approaching or in season
+  against their checklists; exit 1 on overdue work or an unready
+  season starting within 30 days.
+
 ## report
 
 - `report daily DATE`

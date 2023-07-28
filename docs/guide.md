@@ -701,3 +701,107 @@ Inspection and expiry forecasts carry the same forward-looking
 contract: buckets are counted from the stated day, overdue and
 expired entries sort worst first, and a bucket with many entries is
 a workload to staff, not a surprise to discover on the due date.
+
+## Weather, adhesion and seasonal operations
+
+Weather enters Railora as readings: a forecast or an observation of one
+phenomenon -- wind, rain, snow, ice, heat, fog, leaf-fall or flood -- at
+one station or on one section for a dated window, carrying the
+measurement that defines it. Leaf-fall carries an adhesion risk score,
+fog a visibility, heat and ice a temperature in tenths of a degree,
+wind a gust speed, rain and flood a precipitation depth. A reading
+whose numbers contradict its phenomenon is refused, so the register
+can be trusted downstream. A revised forecast supersedes the one it
+replaces by reference; the replaced forecast stays as history, and a
+reading recorded wrong is withdrawn by a second person, never while a
+restriction still stands on it.
+
+Every reading is assessed against stated thresholds: the speed the
+weather warrants, a closure where running at any speed is unsafe, or
+nothing where the weather is merely noted. Severity floors the
+answer -- a critical reading never warrants more than 60 km/h, a major
+one never more than 90 -- however mild its single measured number
+looks. Imposing a restriction looser than the assessment is refused,
+as is a mere restriction where the assessment warrants closure, and
+a restriction where the assessment warrants nothing. Restrictions run
+at most 72 hours; longer weather is a seasonal plan. A flood closure
+can carry its paperwork with it: the weather disruption declared for
+passengers and the possession proposed for the engineers who inspect
+the line before it reopens. Lifting is a second person's act, and
+lifting a closure can resolve its disruption in the same breath.
+
+```bash
+railora --db network.db --actor sam weather observe --phenomenon leaf_fall \
+  --severity major --on 2022-12-24 --start 06:00 --end 18:00 \
+  --section-from ALP --section-to BRK --adhesion-risk 80
+railora --db network.db --actor sam weather restrict WX1A2B3C4D \
+  --on 2022-12-24 --at 07:00 --expires-on 2022-12-24 --expires-at 17:00 \
+  --limit-kmh 55 --reason "leaf-fall adhesion"
+railora --db network.db weather effective ALP BRK --on 2022-12-24 --at 09:00
+railora --db network.db weather impact ALP BRK --on 2022-12-24 \
+  --start 08:00 --end 10:00 --limit-kmh 55
+```
+
+`weather effective` is the one speed question control asks: line
+speed as slowed by asset restrictions in force that day, weather
+restrictions in force that minute and any seasonal cap covering the
+day, with closure stated plainly. `weather impact` prices a limit
+against the published timetable before it is imposed -- the extra
+minutes each leg needs at the restricted speed and whether the
+scheduled leg still contains them -- so a restriction that cannot be
+timetabled is a named conflict, not a surprise at the platform.
+
+Adhesion treatment is a train, and is planned like one: a powered
+unit and a driver qualified for both ends of the section, clear of
+formed services, rostered duties, approved possessions and weather
+closures, authorised by a second person who re-checks every
+commitment, and completed with the sand actually laid. Treatment
+decays over twelve hours, so `weather adhesion` judges every section
+from its latest leaf-fall or ice reading less recent treatment, and
+names the high-risk sections that are untreated rather than merely
+hoped for.
+
+Seasonal plans are the standing answer prepared before the season:
+leaf-fall, winter, heat and flood plans state the measured thresholds
+that trigger them, the timetable response while they run -- a speed
+cap, extra minutes per leg, a treatment interval -- and the readiness
+checklist that must be worked in the run-up. A plan is drafted,
+approved by a second person, then activated by a qualifying reading
+that meets every threshold or by hand with a second person's
+authority and a stated reason. One live activation per kind keeps two
+leaf-fall timetables from running at once. While an activation covers
+a day its cap joins the effective speed everywhere and
+`weather season-impact` prices its extra minutes into the day's
+services leg by leg, naming the services whose worst leg the
+allowance cannot absorb. Checklist work is done, or waived over its
+owner's head with a reason -- waived counts toward readiness as
+waived, never as done -- and `weather readiness` exits 1 while work
+is overdue or a season starts within 30 days unready.
+
+```bash
+railora --db network.db --actor sam weather season-add LEAF26 \
+  --kind leaf_fall --name "Leaf-fall 2022" --valid-from 2022-10-01 \
+  --valid-to 2022-12-31 --trigger leaf_fall --adhesion-risk-at-least 70 \
+  --speed-cap-kmh 65 --extra-minutes-per-leg 3 --treatment-interval-days 2
+railora --db network.db --actor pat weather season-approve LEAF26
+railora --db network.db weather readiness --on 2022-12-24
+railora --db network.db weather season-impact --on 2022-12-24
+```
+
+Two reports keep the system honest after the fact. `weather accuracy`
+scores every forecast against the observation that followed it at the
+same place: hits, severity exact, under- and over-forecast, false
+alarms and misses counted separately because a railway feels them
+differently, plus measured error in temperature, gust and
+precipitation. `weather delay-attribution` sets weather incident
+delay against all incident delay over a range, by severity and worst
+service, so a bad month cannot hide behind a good average; the range
+report carries it alongside readings, restrictions, closure minutes,
+treatment and activations. On a hot day `weather heat-watch` scores
+the rail assets a heat reading touches -- temperature band plus
+condition plus overdue inspection -- because hot, poor and unexamined
+rail is the combination that buckles, and it sorts to the top for
+inspection first. Health warnings count active weather restrictions
+and closures, critical readings, the day's treatment runs, overdue
+seasonal checklist work and live activations, and Prometheus gauges
+carry each weather register by status.

@@ -109,6 +109,17 @@ MIT. Copyright (c) 2022 Marwan Othman.
   and SPAD summaries, signal inventory, inspection and expiry
   forecasts, fleet and service protection coverage, and route
   utilisation.
+- **Weather and seasons** — forecast and observed readings (wind,
+  rain, snow, ice, heat, fog, leaf-fall adhesion, flood) assessed
+  against stated thresholds, speed restrictions and closures that
+  cannot run looser than the weather warrants and carry their
+  disruption and inspection possession, timetable impact priced per
+  leg, adhesion treatment runs crewed and conflict-checked with
+  twelve-hour decay, seasonal leaf-fall/winter/heat/flood plans with
+  measured activation thresholds, readiness checklists and a priced
+  timetable allowance, forecast accuracy scored against observations,
+  weather delay attribution, and a heat buckling watch over rail
+  assets.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.
