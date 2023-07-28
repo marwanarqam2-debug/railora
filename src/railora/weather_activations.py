@@ -192,13 +192,13 @@ def end_activation(
     actor: str | None,
     reference: str,
     *,
-    on_date: str,
-    at_min: int,
+    ended_on: str,
+    ended_min: int,
     note: str = "",
 ) -> SeasonalActivation:
     """End a live activation when the season's weather passes."""
-    ended_day = values.parse_date(on_date, field="on_date").isoformat()
-    ended_min = values.int_range(at_min, "at_min", 0, 1439)
+    finish_day = values.parse_date(ended_on, field="ended_on").isoformat()
+    finish_min = values.int_range(ended_min, "ended_min", 0, 1439)
     remark = values.note_text(note, max_length=500)
     with store.mutation(actor) as who:
         activation = get_activation(store, reference)
@@ -206,18 +206,12 @@ def end_activation(
             raise StateError(
                 f"activation {activation.reference} has already ended", code="season_state"
             )
-        if weather.moment(ended_day, ended_min) <= activation.starts_at:
+        if weather.moment(finish_day, finish_min) <= activation.starts_at:
             raise ValidationError("an activation ends after it starts", code="season_window")
         store.execute(
             "UPDATE seasonal_activations SET status = 'ended', ended_on = ?, "
             "ended_min = ?, ended_by = ?, reason = ? WHERE id = ?",
-            (
-                ended_day,
-                ended_min,
-                who,
-                remark or activation.reason,
-                activation.id,
-            ),
+            (finish_day, finish_min, who, remark or activation.reason, activation.id),
         )
         store.audit(who, "weather.season_end", "seasonal_plan", activation.plan_code, reference)
     return get_activation(store, reference)

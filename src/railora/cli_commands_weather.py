@@ -8,7 +8,6 @@ expression each -- translation only.
 from __future__ import annotations
 
 import argparse
-from typing import TypedDict
 
 from railora import weather, weather_activations, weather_reports, weather_seasons
 from railora import weather_impact as impact
@@ -18,54 +17,9 @@ from railora.cli_handlers import Handler, clock_or_none, dated, listed, section_
 from railora.values import parse_clock
 
 
-class MeasureKwargs(TypedDict):
-    """The measured quantities a forecast/observe leaf may state."""
-
-    temp_tenths_c: int | None
-    wind_kmh: int | None
-    gust_kmh: int | None
-    precip_tenths_mm: int | None
-    snow_cm: int | None
-    visibility_m: int | None
-    adhesion_risk: int | None
-
-
-def _measures(args: argparse.Namespace) -> MeasureKwargs:
-    return {
-        "temp_tenths_c": args.temp_tenths_c,
-        "wind_kmh": args.wind_kmh,
-        "gust_kmh": args.gust_kmh,
-        "precip_tenths_mm": args.precip_tenths_mm,
-        "snow_cm": args.snow_cm,
-        "visibility_m": args.visibility_m,
-        "adhesion_risk": args.adhesion_risk,
-    }
-
-
-class ThresholdKwargs(TypedDict):
-    """The thresholds and response a season-add leaf may state."""
-
-    adhesion_risk_at_least: int | None
-    temp_at_least_tenths: int | None
-    temp_at_most_tenths: int | None
-    gust_at_least_kmh: int | None
-    precip_at_least_tenths_mm: int | None
-    speed_cap_kmh: int | None
-    extra_minutes_per_leg: int
-    treatment_interval_days: int | None
-
-
-def _thresholds(args: argparse.Namespace) -> ThresholdKwargs:
-    return {
-        "adhesion_risk_at_least": args.adhesion_risk_at_least,
-        "temp_at_least_tenths": args.temp_at_least_tenths,
-        "temp_at_most_tenths": args.temp_at_most_tenths,
-        "gust_at_least_kmh": args.gust_at_least_kmh,
-        "precip_at_least_tenths_mm": args.precip_at_least_tenths_mm,
-        "speed_cap_kmh": args.speed_cap_kmh,
-        "extra_minutes_per_leg": args.extra_minutes_per_leg or 0,
-        "treatment_interval_days": args.treatment_interval_days,
-    }
+def _at(args: argparse.Namespace) -> int:
+    """The --at clock option as minutes, stated once for every leaf."""
+    return parse_clock(args.at, field="at")
 
 
 def _reading(kind: str) -> Handler:
@@ -82,7 +36,13 @@ def _reading(kind: str) -> Handler:
         station_code=a.station,
         source=a.source or "",
         supersedes=getattr(a, "supersedes", None),
-        **_measures(a),
+        temp_tenths_c=a.temp_tenths_c,
+        wind_kmh=a.wind_kmh,
+        gust_kmh=a.gust_kmh,
+        precip_tenths_mm=a.precip_tenths_mm,
+        snow_cm=a.snow_cm,
+        visibility_m=a.visibility_m,
+        adhesion_risk=a.adhesion_risk,
         **section_pair(a),
     ).to_dict()
 
@@ -112,7 +72,7 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         a.actor,
         a.reference,
         imposed_on=a.on_date,
-        imposed_min=parse_clock(a.at, field="at"),
+        imposed_min=_at(a),
         expires_on=a.expires_on,
         expires_min=parse_clock(a.expires_at, field="expires-at"),
         reason=a.reason,
@@ -127,7 +87,7 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         a.actor,
         a.reference,
         on_date=a.on_date,
-        at_min=parse_clock(a.at, field="at"),
+        at_min=_at(a),
         note=a.note or "",
         resolve_disruption=a.resolve_disruption,
     ).to_dict(),
@@ -206,7 +166,14 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         valid_to=a.valid_to,
         trigger_phenomenon=a.trigger,
         trigger_severity=a.trigger_severity or "major",
-        **_thresholds(a),
+        adhesion_risk_at_least=a.adhesion_risk_at_least,
+        temp_at_least_tenths=a.temp_at_least_tenths,
+        temp_at_most_tenths=a.temp_at_most_tenths,
+        gust_at_least_kmh=a.gust_at_least_kmh,
+        precip_at_least_tenths_mm=a.precip_at_least_tenths_mm,
+        speed_cap_kmh=a.speed_cap_kmh,
+        extra_minutes_per_leg=a.extra_minutes_per_leg or 0,
+        treatment_interval_days=a.treatment_interval_days,
     ).to_dict(),
     **transitions(
         lambda a, s, target: weather_seasons.transition_plan(s, a.actor, a.code, target).to_dict(),
@@ -233,7 +200,7 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         a.actor,
         a.code,
         activated_on=a.on_date,
-        activated_min=parse_clock(a.at, field="at"),
+        activated_min=_at(a),
         reading_reference=a.reading,
         authorised_by=a.authorised_by,
         reason=a.reason or "",
@@ -242,8 +209,8 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         s,
         a.actor,
         a.reference,
-        on_date=a.on_date,
-        at_min=parse_clock(a.at, field="at"),
+        ended_on=a.on_date,
+        ended_min=_at(a),
         note=a.note or "",
     ).to_dict(),
     "activations": listed(

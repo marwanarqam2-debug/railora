@@ -244,6 +244,19 @@ def resolve_location(
     )
 
 
+def section_filter_id(store: Store, section_from: str | None, section_to: str | None) -> int | None:
+    """An optional section filter as its id; one end alone is refused.
+
+    Signal, weather and treatment listings all filter by an optional
+    named section; resolving it here keeps the refusal identical.
+    """
+    if not section_from and not section_to:
+        return None
+    if not section_from or not section_to:
+        raise ValidationError("a section filter needs both ends", code="section_filter")
+    return require_section(store, section_from, section_to).id
+
+
 def sections_by_pair(store: Store) -> dict[tuple[str, str], Section]:
     """Every section keyed by both station orders, loaded in one query.
 

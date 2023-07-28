@@ -95,7 +95,7 @@ get_plan = records.key_getter(
 def create_plan(
     store: Store,
     actor: str | None,
-    code: str,
+    plan_code: str,
     *,
     kind: str,
     name: str,
@@ -113,7 +113,7 @@ def create_plan(
     treatment_interval_days: int | None = None,
 ) -> SeasonalPlan:
     """Draft one seasonal plan, thresholds and response judged coherent."""
-    plan_code = values.require_code(code, field="plan code")
+    plan_code = values.require_code(plan_code, field="plan code")
     plan_kind = values.require_choice(kind, PLAN_KINDS, field="plan kind")
     title = values.require_text(name, field="plan name", max_length=200)
     starts = values.parse_date(valid_from, field="valid_from")
@@ -151,8 +151,7 @@ def create_plan(
             thresholds[field_name] = values.int_range(stated, field_name, *bounds[field_name])
     if thresholds[required_field] is None:
         raise ValidationError(
-            f"a {plan_kind} plan states its {required_field} threshold",
-            code="season_threshold",
+            f"a {plan_kind} plan states its {required_field} threshold", code="season_threshold"
         )
     if plan_kind == "heat" and (temp_at_least_tenths or 0) < 300:
         raise ValidationError("a heat plan triggers at 30.0C or above", code="season_threshold")
@@ -214,8 +213,7 @@ def transition_plan(store: Store, actor: str | None, code: str, target: str) -> 
         if wanted == "active":
             if plan.status != "draft":
                 raise StateError(
-                    f"plan {plan.code} is {plan.status}, not draft to approve",
-                    code="season_state",
+                    f"plan {plan.code} is {plan.status}, not draft to approve", code="season_state"
                 )
             require_second_person(
                 who, plan.created_by, "a seasonal plan is approved by someone other than its author"
@@ -229,8 +227,7 @@ def transition_plan(store: Store, actor: str | None, code: str, target: str) -> 
                 raise StateError(f"plan {plan.code} is already retired", code="season_state")
             if plan.live_activations:
                 raise ConflictError(
-                    f"plan {plan.code} has a live activation; end it first",
-                    code="season_live",
+                    f"plan {plan.code} has a live activation; end it first", code="season_live"
                 )
             store.execute(
                 "UPDATE seasonal_plans SET status = 'retired' WHERE code = ?", (plan.code,)
@@ -248,12 +245,7 @@ def list_plans(
         values.choice_or_none(status, PLAN_STATUSES, field="status"),
     )
     rows = records.filtered_list(
-        store,
-        _PLAN_SELECT,
-        ("p.kind", "p.status"),
-        filters,
-        "p.valid_from, p.code",
-        _plan_from_row,
+        store, _PLAN_SELECT, ("p.kind", "p.status"), filters, "p.valid_from, p.code", _plan_from_row
     )
     if on_date is not None:
         day = values.parse_date(on_date, field="on")
@@ -293,13 +285,7 @@ get_item = records.reference_getter(
 
 
 def add_checklist_item(
-    store: Store,
-    actor: str | None,
-    plan_code: str,
-    *,
-    title: str,
-    owner: str,
-    due_on: str,
+    store: Store, actor: str | None, plan_code: str, *, title: str, owner: str, due_on: str
 ) -> ChecklistItem:
     """One readiness task for a plan, due in the run-up or the season."""
     heading = values.require_text(title, field="title", max_length=200)
@@ -336,13 +322,7 @@ def add_checklist_item(
 
 
 def settle_checklist_item(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    target: str,
-    *,
-    on_date: str,
-    note: str = "",
+    store: Store, actor: str | None, reference: str, target: str, *, on_date: str, note: str = ""
 ) -> ChecklistItem:
     """Mark readiness work done, or waive it over its owner's head.
 

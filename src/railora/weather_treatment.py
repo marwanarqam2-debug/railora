@@ -143,8 +143,7 @@ def _require_clear(
     clashes = _service_clashes(store, unit_code, driver_code, window, day)
     if clashes:
         raise ConflictError(
-            f"the unit or driver is committed to {clashes[0]} then",
-            code="treatment_committed",
+            f"the unit or driver is committed to {clashes[0]} then", code="treatment_committed"
         )
     for row in store.fetchall(
         "SELECT id, possession_date, start_min, end_min FROM possessions "
@@ -179,8 +178,8 @@ def _require_clear(
 def plan_run(
     store: Store,
     actor: str | None,
-    section_from: str,
-    section_to: str,
+    from_code: str,
+    to_code: str,
     *,
     kind: str,
     run_on: str,
@@ -202,7 +201,7 @@ def plan_run(
         )
     remark = values.note_text(note, max_length=500)
     with store.mutation(actor) as who:
-        section = network.require_section(store, section_from, section_to)
+        section = network.require_section(store, from_code, to_code)
         unit = stock.get_unit(store, unit_code)
         if unit.kind not in _POWERED or unit.status != "available":
             raise StateError(
@@ -237,8 +236,7 @@ def plan_run(
             acted = weather.section_for_reading(store, reading, section.from_code, section.to_code)
             if acted.id != section.id:
                 raise ConflictError(
-                    f"reading {reading.reference} acts on another section",
-                    code="treatment_section",
+                    f"reading {reading.reference} acts on another section", code="treatment_section"
                 )
             reading_window = (
                 weather.moment(reading.valid_on, reading.start_min),
@@ -287,8 +285,8 @@ def plan_run(
 def transition_run(
     store: Store,
     actor: str | None,
-    reference: str,
-    target: str,
+    run_reference: str,
+    wanted_status: str,
     *,
     completed_end_min: int | None = None,
     sand_kg: int = 0,
@@ -301,10 +299,12 @@ def transition_run(
     planning and authorising. Completion records when the run
     actually finished and, for sanding kinds, the sand it laid.
     """
-    wanted = values.require_choice(target, ("authorised", "completed", "cancelled"), field="status")
+    wanted = values.require_choice(
+        wanted_status, ("authorised", "completed", "cancelled"), field="status"
+    )
     remark = values.note_text(note, max_length=500)
     with store.mutation(actor) as who:
-        run = get_run(store, reference)
+        run = get_run(store, run_reference)
         allowed = {
             "authorised": ("planned",),
             "completed": ("authorised",),
@@ -367,7 +367,7 @@ def transition_run(
                 (remark or run.note, run.id),
             )
         store.audit(who, f"weather.treatment_{wanted}", "treatment_run", run.reference, remark)
-    return get_run(store, reference)
+    return get_run(store, run_reference)
 
 
 def list_runs(
@@ -382,11 +382,7 @@ def list_runs(
     section_to: str | None = None,
 ) -> list[TreatmentRun]:
     """Treatment runs in running order, optionally filtered."""
-    section_id: int | None = None
-    if section_from or section_to:
-        if not section_from or not section_to:
-            raise ValidationError("a section filter needs both ends", code="weather_location")
-        section_id = network.require_section(store, section_from, section_to).id
+    section_id = network.section_filter_id(store, section_from, section_to)
     filters = (
         values.choice_or_none(status, TREATMENT_STATUSES, field="status"),
         values.choice_or_none(kind, TREATMENT_KINDS, field="treatment kind"),
@@ -434,10 +430,7 @@ def adhesion_state(
     recent = [
         run
         for run in list_runs(
-            store,
-            status="completed",
-            section_from=section.from_code,
-            section_to=section.to_code,
+            store, status="completed", section_from=section.from_code, section_to=section.to_code
         )
         if run.ends_at <= judged_at < run.ends_at + _TREATMENT_EFFECT_MIN
     ]

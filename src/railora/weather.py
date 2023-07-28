@@ -21,7 +21,6 @@ refused there; this module owns the thresholds themselves.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
 
 from railora import network, records, values
 from railora.errors import ConflictError, StateError, ValidationError, require_second_person
@@ -49,9 +48,7 @@ def severity_rank(severity: str) -> int:
     return _SEVERITY_RANK[severity]
 
 
-def moment(day: str, minute: int) -> int:
-    """Absolute minute of a date/clock pair, windows past midnight included."""
-    return date.fromisoformat(day).toordinal() * 1440 + minute
+moment = values.moment
 
 
 def windows_overlap(first: tuple[int, int], second: tuple[int, int]) -> bool:
@@ -76,17 +73,7 @@ def _banded(value: int, bands: tuple[tuple[int, int], ...]) -> int | None:
     return None
 
 
-def assess(
-    phenomenon: str,
-    severity: str,
-    *,
-    temp_tenths_c: int | None = None,
-    gust_kmh: int | None = None,
-    precip_tenths_mm: int | None = None,
-    snow_cm: int | None = None,
-    visibility_m: int | None = None,
-    adhesion_risk: int | None = None,
-) -> Assessment:
+def assess(phenomenon: str, severity: str, measures: dict[str, int | None]) -> Assessment:
     """The speed the weather warrants, from its defining measurement.
 
     Bands are stated per phenomenon; severity then floors the answer,
@@ -95,6 +82,12 @@ def assess(
     number looks. Flood, extreme gust and deep snow can warrant a
     closure outright.
     """
+    temp_tenths_c = measures.get("temp_tenths_c")
+    gust_kmh = measures.get("gust_kmh")
+    precip_tenths_mm = measures.get("precip_tenths_mm")
+    snow_cm = measures.get("snow_cm")
+    visibility_m = measures.get("visibility_m")
+    adhesion_risk = measures.get("adhesion_risk")
     limit: int | None = None
     closure = False
     if phenomenon == "wind" and gust_kmh is not None:
@@ -168,12 +161,14 @@ class WeatherReading(records.Record):
         return assess(
             self.phenomenon,
             self.severity,
-            temp_tenths_c=self.temp_tenths_c,
-            gust_kmh=self.gust_kmh,
-            precip_tenths_mm=self.precip_tenths_mm,
-            snow_cm=self.snow_cm,
-            visibility_m=self.visibility_m,
-            adhesion_risk=self.adhesion_risk,
+            {
+                "temp_tenths_c": self.temp_tenths_c,
+                "gust_kmh": self.gust_kmh,
+                "precip_tenths_mm": self.precip_tenths_mm,
+                "snow_cm": self.snow_cm,
+                "visibility_m": self.visibility_m,
+                "adhesion_risk": self.adhesion_risk,
+            },
         )
 
     @property
@@ -442,11 +437,7 @@ def list_readings(
     section_to: str | None = None,
 ) -> list[WeatherReading]:
     """The reading register, severest first within a day, optionally filtered."""
-    section_id: int | None = None
-    if section_from or section_to:
-        if not section_from or not section_to:
-            raise ValidationError("a section filter needs both ends", code="weather_location")
-        section_id = network.require_section(store, section_from, section_to).id
+    section_id = network.section_filter_id(store, section_from, section_to)
     filters = (
         values.choice_or_none(kind, READING_KINDS, field="reading kind"),
         values.choice_or_none(phenomenon, PHENOMENA, field="phenomenon"),
@@ -486,10 +477,7 @@ def active_reading(store: Store, reference: str, action: str) -> WeatherReading:
 
 
 def section_for_reading(
-    store: Store,
-    reading: WeatherReading,
-    section_from: str | None,
-    section_to: str | None,
+    store: Store, reading: WeatherReading, section_from: str | None, section_to: str | None
 ) -> network.Section:
     """The section a reading acts on: its own, or a named neighbour of its station."""
     if reading.section_id is not None:

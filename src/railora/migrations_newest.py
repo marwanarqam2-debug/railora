@@ -350,9 +350,8 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     'leaf_fall', 'flood')),
                 severity TEXT NOT NULL CHECK (
                     severity IN ('minor', 'major', 'critical')),
-                station_code TEXT REFERENCES stations(code),
+                station_code TEXT REFERENCES stations(code), valid_on TEXT NOT NULL,
                 section_id INTEGER REFERENCES sections(id),
-                valid_on TEXT NOT NULL,
                 start_min INTEGER NOT NULL CHECK (start_min BETWEEN 0 AND 1439),
                 end_min INTEGER NOT NULL CHECK (end_min BETWEEN 1 AND 2879),
                 temp_tenths_c INTEGER CHECK (
@@ -370,8 +369,7 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     visibility_m IS NULL OR visibility_m BETWEEN 0 AND 100000),
                 adhesion_risk INTEGER CHECK (
                     adhesion_risk IS NULL OR adhesion_risk BETWEEN 0 AND 100),
-                source TEXT NOT NULL DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'active' CHECK (
+                source TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'active' CHECK (
                     status IN ('active', 'superseded', 'withdrawn')),
                 supersedes_id INTEGER REFERENCES weather_readings(id),
                 recorded_by TEXT NOT NULL, withdrawn_by TEXT,
@@ -392,12 +390,10 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 kind TEXT NOT NULL CHECK (kind IN ('restriction', 'closure')),
                 limit_kmh INTEGER CHECK (
                     limit_kmh IS NULL OR limit_kmh BETWEEN 5 AND 350),
-                reason TEXT NOT NULL,
-                imposed_on TEXT NOT NULL,
+                reason TEXT NOT NULL, imposed_on TEXT NOT NULL,
                 imposed_min INTEGER NOT NULL CHECK (
                     imposed_min BETWEEN 0 AND 1439),
-                expires_on TEXT NOT NULL,
-                expires_min INTEGER NOT NULL CHECK (
+                expires_on TEXT NOT NULL, expires_min INTEGER NOT NULL CHECK (
                     expires_min BETWEEN 0 AND 2879),
                 status TEXT NOT NULL DEFAULT 'active' CHECK (
                     status IN ('active', 'lifted')),
@@ -405,9 +401,8 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 lifted_min INTEGER CHECK (
                     lifted_min IS NULL OR lifted_min BETWEEN 0 AND 1439),
                 lift_note TEXT NOT NULL DEFAULT '',
-                disruption_id INTEGER REFERENCES disruptions(id),
+                disruption_id INTEGER REFERENCES disruptions(id), created_at TEXT NOT NULL,
                 possession_id INTEGER REFERENCES possessions(id),
-                created_at TEXT NOT NULL,
                 CHECK ((kind = 'closure') = (limit_kmh IS NULL)),
                 CHECK (expires_on > imposed_on
                     OR (expires_on = imposed_on AND expires_min > imposed_min)),
@@ -422,16 +417,14 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     'sanding', 'railhead_treatment', 'de_icing',
                     'snow_clearing', 'leaf_clearing')),
                 section_id INTEGER NOT NULL REFERENCES sections(id),
-                reading_id INTEGER REFERENCES weather_readings(id),
-                run_on TEXT NOT NULL,
+                reading_id INTEGER REFERENCES weather_readings(id), run_on TEXT NOT NULL,
                 start_min INTEGER NOT NULL CHECK (start_min BETWEEN 0 AND 1439),
                 end_min INTEGER NOT NULL CHECK (end_min BETWEEN 1 AND 2879),
                 unit_code TEXT NOT NULL REFERENCES stock_units(code),
                 driver_code TEXT NOT NULL REFERENCES crew_members(code),
                 status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
                     'planned', 'authorised', 'completed', 'cancelled')),
-                planned_by TEXT NOT NULL, authorised_by TEXT,
-                completed_by TEXT,
+                planned_by TEXT NOT NULL, authorised_by TEXT, completed_by TEXT,
                 completed_end_min INTEGER CHECK (
                     completed_end_min IS NULL
                     OR completed_end_min BETWEEN 1 AND 2879),
@@ -447,11 +440,9 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """,
             """
             CREATE TABLE seasonal_plans (
-                code TEXT PRIMARY KEY,
-                kind TEXT NOT NULL CHECK (kind IN (
+                code TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN (
                     'leaf_fall', 'winter', 'heat', 'flood')),
-                name TEXT NOT NULL,
-                valid_from TEXT NOT NULL, valid_to TEXT NOT NULL,
+                name TEXT NOT NULL, valid_from TEXT NOT NULL, valid_to TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'draft' CHECK (
                     status IN ('draft', 'active', 'retired')),
                 trigger_phenomenon TEXT NOT NULL CHECK (trigger_phenomenon IN (
@@ -481,8 +472,7 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 treatment_interval_days INTEGER CHECK (
                     treatment_interval_days IS NULL
                     OR treatment_interval_days BETWEEN 1 AND 90),
-                created_by TEXT NOT NULL, approved_by TEXT,
-                created_at TEXT NOT NULL,
+                created_by TEXT NOT NULL, approved_by TEXT, created_at TEXT NOT NULL,
                 CHECK (valid_to >= valid_from),
                 CHECK (adhesion_risk_at_least IS NOT NULL
                     OR temp_at_least_tenths IS NOT NULL
@@ -499,12 +489,11 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
                 plan_code TEXT NOT NULL REFERENCES seasonal_plans(code),
                 title TEXT NOT NULL, owner TEXT NOT NULL,
-                due_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open' CHECK (
+                due_on TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open' CHECK (
                     status IN ('open', 'done', 'waived')),
                 completed_by TEXT, completed_on TEXT,
-                note TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                note TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
                 CHECK ((status = 'open') = (completed_on IS NULL)),
                 CHECK ((completed_on IS NULL) = (completed_by IS NULL))
             )
@@ -516,11 +505,9 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 reading_id INTEGER REFERENCES weather_readings(id),
                 status TEXT NOT NULL DEFAULT 'active' CHECK (
                     status IN ('active', 'ended')),
-                activated_on TEXT NOT NULL,
-                activated_min INTEGER NOT NULL CHECK (
+                activated_on TEXT NOT NULL, activated_min INTEGER NOT NULL CHECK (
                     activated_min BETWEEN 0 AND 1439),
-                ended_on TEXT,
-                ended_min INTEGER CHECK (
+                ended_on TEXT, ended_min INTEGER CHECK (
                     ended_min IS NULL OR ended_min BETWEEN 0 AND 1439),
                 activated_by TEXT NOT NULL, authorised_by TEXT,
                 ended_by TEXT, reason TEXT NOT NULL DEFAULT '',

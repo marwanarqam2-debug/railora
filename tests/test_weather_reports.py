@@ -67,34 +67,9 @@ class ReportTests(WeatherTestCase):
         self.assertEqual(report["sections"][0]["residual_risk"], 80)  # type: ignore[index]
 
     def test_heat_watch_ranks_buckling_risk(self) -> None:
-        self.reading(
-            phenomenon="heat",
-            severity="critical",
-            adhesion_risk=None,
-            temp_tenths_c=410,
-        )
-        assets.register_asset(
-            self.store,
-            "sam",
-            "RAIL1",
-            kind="rail",
-            name="Up line rail",
-            section_from="ALP",
-            section_to="BRK",
-            condition_grade="poor",
-            installed_on="2010-01-01",
-        )
-        assets.register_asset(
-            self.store,
-            "sam",
-            "SLP1",
-            kind="sleeper",
-            name="New sleepers",
-            section_from="ALP",
-            section_to="BRK",
-            condition_grade="good",
-            installed_on="2026-12-01",
-        )
+        self.reading(phenomenon="heat", severity="critical", adhesion_risk=None, temp_tenths_c=410)
+        self.rail_asset("RAIL1", "rail", "poor", "2010-01-01")
+        self.rail_asset("SLP1", "sleeper", "good", "2026-12-01")
         watch = reports.heat_watch(self.store, DAY)
         self.assertEqual(watch["hottest_tenths_c"], 410)
         self.assertEqual(watch["inspect_first"], ["RAIL1"])
@@ -103,14 +78,7 @@ class ReportTests(WeatherTestCase):
 
     def test_seasonal_readiness_against_the_clock(self) -> None:
         plan = self.plan_leaf_season()
-        item = seasons.add_checklist_item(
-            self.store,
-            "sam",
-            plan.code,
-            title="Stock sand at Alpine",
-            owner="sam",
-            due_on="2026-09-15",
-        )
+        item = self.sand_item(plan)
         readiness = reports.seasonal_readiness(self.store, DAY)
         self.assertTrue(readiness["partial"])
         entry = readiness["plans"][0]  # type: ignore[index]
@@ -126,9 +94,7 @@ class CliAndUpgradeTests(WeatherTestCase):
     def run_cli(self, *argv: str) -> tuple[int, dict[str, object]]:
         out, err = io.StringIO(), io.StringIO()
         code = main(
-            ["--db", str(self.store.path), "--actor", "sam", "--json", *argv],
-            out=out,
-            err=err,
+            ["--db", str(self.store.path), "--actor", "sam", "--json", *argv], out=out, err=err
         )
         payload = json.loads(out.getvalue()) if out.getvalue() else {}
         return code, payload

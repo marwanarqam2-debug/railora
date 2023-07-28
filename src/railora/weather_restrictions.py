@@ -19,14 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import (
-    disruptions,
-    network,
-    possessions,
-    records,
-    values,
-    weather,
-)
+from railora import disruptions, network, possessions, records, values, weather
 from railora.errors import ConflictError, StateError, ValidationError, require_second_person
 from railora.store import Store, utc_now_iso
 
@@ -359,12 +352,7 @@ def lift_restriction(
             linked = disruptions.get_disruption(store, restriction.disruption_reference)
             if linked.live:
                 disruptions.transition_disruption(
-                    store,
-                    who,
-                    linked.reference,
-                    "resolved",
-                    on_date=lifted_day,
-                    at_min=lifted_min,
+                    store, who, linked.reference, "resolved", on_date=lifted_day, at_min=lifted_min
                 )
         store.execute(
             "UPDATE weather_restrictions SET status = 'lifted', lifted_by = ?, "
@@ -387,11 +375,7 @@ def list_restrictions(
     at_min: int | None = None,
 ) -> list[WeatherRestriction]:
     """Weather restrictions, closures first, optionally only those in force."""
-    section_id: int | None = None
-    if section_from or section_to:
-        if not section_from or not section_to:
-            raise ValidationError("a section filter needs both ends", code="weather_location")
-        section_id = network.require_section(store, section_from, section_to).id
+    section_id = network.section_filter_id(store, section_from, section_to)
     filters = (
         values.choice_or_none(status, WEATHER_RESTRICTION_STATUSES, field="status"),
         values.choice_or_none(kind, RESTRICTION_KINDS, field="kind"),

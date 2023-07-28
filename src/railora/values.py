@@ -273,6 +273,15 @@ def moment_or_now(now: datetime | None) -> datetime:
     return now if now is not None else datetime.now(timezone.utc)
 
 
+def moment(day: str, minute: int) -> int:
+    """Absolute minute of a date/clock pair, past-midnight minutes included.
+
+    Disruptions and weather windows both order dated clocks this way;
+    one home keeps the arithmetic identical.
+    """
+    return date.fromisoformat(day).toordinal() * 1440 + minute
+
+
 def minutes_between(later: datetime, earlier: datetime) -> int:
     """Whole minutes from earlier to later, for departure ladders."""
     return int((later - earlier).total_seconds() // 60)

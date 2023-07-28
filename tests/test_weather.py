@@ -54,10 +54,7 @@ class WeatherTestCase(ServiceTestCase):
 
     def flood(self) -> weather.WeatherReading:
         return self.reading(
-            phenomenon="flood",
-            severity="critical",
-            adhesion_risk=None,
-            precip_tenths_mm=1600,
+            phenomenon="flood", severity="critical", adhesion_risk=None, precip_tenths_mm=1600
         )
 
     def plan_leaf_season(self, code: str = "LEAF26") -> seasons.SeasonalPlan:
@@ -77,23 +74,67 @@ class WeatherTestCase(ServiceTestCase):
         )
         return seasons.transition_plan(self.store, "pat", plan.code, "active")
 
+    def priced_impact(self, **overrides: object) -> dict[str, object]:
+        options: dict[str, object] = {
+            "on_date": DAY,
+            "start_min": parse_clock("08:00"),
+            "end_min": parse_clock("10:00"),
+            **overrides,
+        }
+        return impact.service_impact(self.store, "ALP", "BRK", **options)  # type: ignore[arg-type]
+
+    def draft_plan(self, code: str, **overrides: object) -> seasons.SeasonalPlan:
+        options: dict[str, object] = {
+            "kind": "leaf_fall",
+            "name": f"Plan {code}",
+            "valid_from": "2026-10-01",
+            "valid_to": "2026-12-31",
+            "trigger_phenomenon": "leaf_fall",
+            "adhesion_risk_at_least": 70,
+            "speed_cap_kmh": 65,
+            **overrides,
+        }
+        return seasons.create_plan(self.store, "sam", code, **options)  # type: ignore[arg-type]
+
+    def sand_item(self, plan: seasons.SeasonalPlan, **overrides: object) -> seasons.ChecklistItem:
+        options: dict[str, object] = {
+            "title": "Stock sand at Alpine",
+            "owner": "sam",
+            "due_on": "2026-09-15",
+            **overrides,
+        }
+        return seasons.add_checklist_item(self.store, "sam", plan.code, **options)  # type: ignore[arg-type]
+
+    def rail_asset(self, code: str, kind: str, condition: str, installed: str) -> assets.Asset:
+        return assets.register_asset(
+            self.store,
+            "sam",
+            code,
+            kind=kind,
+            name=f"{kind} {code}",
+            section_from="ALP",
+            section_to="BRK",
+            condition_grade=condition,
+            installed_on=installed,
+        )
+
 
 class AssessmentTests(WeatherTestCase):
     def test_threshold_bands_and_severity_floor(self) -> None:
-        gust = weather.assess("wind", "major", gust_kmh=95)
+        gust = weather.assess("wind", "major", {"gust_kmh": 95})
         self.assertEqual(gust.limit_kmh, 60)
-        fog = weather.assess("fog", "minor", visibility_m=150)
+        fog = weather.assess("fog", "minor", {"visibility_m": 150})
         self.assertEqual(fog.limit_kmh, 50)
-        heat = weather.assess("heat", "minor", temp_tenths_c=410)
+        heat = weather.assess("heat", "minor", {"temp_tenths_c": 410})
         self.assertEqual(heat.limit_kmh, 55)
-        mild_rain = weather.assess("rain", "minor", precip_tenths_mm=50)
+        mild_rain = weather.assess("rain", "minor", {"precip_tenths_mm": 50})
         self.assertIsNone(mild_rain.limit_kmh)
         self.assertFalse(mild_rain.closure)
-        critical_mild = weather.assess("rain", "critical", precip_tenths_mm=50)
+        critical_mild = weather.assess("rain", "critical", {"precip_tenths_mm": 50})
         self.assertEqual(critical_mild.limit_kmh, 60)
-        flood = weather.assess("flood", "critical", precip_tenths_mm=900)
+        flood = weather.assess("flood", "critical", {"precip_tenths_mm": 900})
         self.assertTrue(flood.closure)
-        deep_snow = weather.assess("snow", "critical", snow_cm=45)
+        deep_snow = weather.assess("snow", "critical", {"snow_cm": 45})
         self.assertTrue(deep_snow.closure)
 
     def test_reading_coherence_refusals(self) -> None:
@@ -169,11 +210,7 @@ class RestrictionTests(WeatherTestCase):
         with self.assert_error("weather_closure_unwarranted"):
             self.restrict(reading, limit_kmh=None, closure=True)
         with self.assert_error("weather_window"):
-            self.restrict(
-                reading,
-                imposed_on="2026-12-25",
-                expires_on="2026-12-25",
-            )
+            self.restrict(reading, imposed_on="2026-12-25", expires_on="2026-12-25")
         mild = self.reading(
             phenomenon="rain",
             severity="minor",
@@ -240,54 +277,20 @@ class RestrictionTests(WeatherTestCase):
         self.assertEqual(resolved.status, "resolved")
 
     def test_service_impact_prices_the_timetable(self) -> None:
-        priced = impact.service_impact(
-            self.store,
-            "ALP",
-            "BRK",
-            on_date=DAY,
-            start_min=parse_clock("08:00"),
-            end_min=parse_clock("10:00"),
-            limit_kmh=55,
-        )
+        priced = self.priced_impact(limit_kmh=55)
         self.assertEqual(priced["affected"], 1)
         self.assertEqual(priced["conflicts"], 1)
         self.assertTrue(priced["partial"])
         entry = priced["services"][0]  # type: ignore[index]
         self.assertEqual(entry["verdict"], "conflict")
         self.assertEqual(entry["extra_minutes"], 11)
-        closed = impact.service_impact(
-            self.store,
-            "ALP",
-            "BRK",
-            on_date=DAY,
-            start_min=parse_clock("08:00"),
-            end_min=parse_clock("10:00"),
-            closure=True,
-        )
+        closed = self.priced_impact(closure=True)
         self.assertEqual(closed["services"][0]["verdict"], "must_cancel_or_divert")  # type: ignore[index]
-        gentle = impact.service_impact(
-            self.store,
-            "ALP",
-            "BRK",
-            on_date=DAY,
-            start_min=parse_clock("08:00"),
-            end_min=parse_clock("10:00"),
-            limit_kmh=110,
-        )
+        gentle = self.priced_impact(limit_kmh=110)
         self.assertEqual(gentle["services"][0]["verdict"], "ok")  # type: ignore[index]
 
     def test_effective_combines_asset_and_weather_limits(self) -> None:
-        assets.register_asset(
-            self.store,
-            "sam",
-            "RAIL1",
-            kind="rail",
-            name="Up line rail",
-            section_from="ALP",
-            section_to="BRK",
-            condition_grade="poor",
-            installed_on="2010-01-01",
-        )
+        self.rail_asset("RAIL1", "rail", "poor", "2010-01-01")
         asset_limits.impose_restriction(
             self.store,
             "sam",
@@ -366,10 +369,7 @@ class TreatmentTests(WeatherTestCase):
             self.plan(start_min=parse_clock("06:00"), end_min=parse_clock("07:00"))
         self.assign_unit()
         with self.assert_error("treatment_committed"):
-            self.plan(
-                start_min=parse_clock("08:45"),
-                end_min=parse_clock("09:45"),
-            )
+            self.plan(start_min=parse_clock("08:45"), end_min=parse_clock("09:45"))
         night = self.propose_possession("22:00", "23:30")
         possessions.transition_possession(self.store, "pat", night.id, "approved")
         with self.assert_error("treatment_possession"):
@@ -398,54 +398,18 @@ class TreatmentTests(WeatherTestCase):
 class SeasonTests(WeatherTestCase):
     def test_plan_coherence_and_approval(self) -> None:
         with self.assert_error("season_trigger"):
-            seasons.create_plan(
-                self.store,
-                "sam",
+            self.draft_plan(
                 "BAD1",
                 kind="heat",
-                name="Bad heat plan",
                 valid_from="2026-06-01",
                 valid_to="2026-08-31",
-                trigger_phenomenon="leaf_fall",
                 temp_at_least_tenths=350,
-                speed_cap_kmh=70,
             )
         with self.assert_error("season_threshold"):
-            seasons.create_plan(
-                self.store,
-                "sam",
-                "BAD2",
-                kind="leaf_fall",
-                name="No threshold",
-                valid_from="2026-10-01",
-                valid_to="2026-12-31",
-                trigger_phenomenon="leaf_fall",
-                speed_cap_kmh=65,
-            )
+            self.draft_plan("BAD2", adhesion_risk_at_least=None)
         with self.assert_error("season_response"):
-            seasons.create_plan(
-                self.store,
-                "sam",
-                "BAD3",
-                kind="leaf_fall",
-                name="No response",
-                valid_from="2026-10-01",
-                valid_to="2026-12-31",
-                trigger_phenomenon="leaf_fall",
-                adhesion_risk_at_least=70,
-            )
-        draft = seasons.create_plan(
-            self.store,
-            "sam",
-            "LEAF26",
-            kind="leaf_fall",
-            name="Leaf-fall 2022",
-            valid_from="2026-10-01",
-            valid_to="2026-12-31",
-            trigger_phenomenon="leaf_fall",
-            adhesion_risk_at_least=70,
-            speed_cap_kmh=65,
-        )
+            self.draft_plan("BAD3", speed_cap_kmh=None)
+        draft = self.draft_plan("LEAF26", name="Leaf-fall 2022")
         with self.assert_error("segregation_of_duties"):
             seasons.transition_plan(self.store, "sam", draft.code, "active")
         approved = seasons.transition_plan(self.store, "pat", draft.code, "active")
@@ -453,23 +417,9 @@ class SeasonTests(WeatherTestCase):
 
     def test_checklist_done_waive_and_overdue(self) -> None:
         plan = self.plan_leaf_season()
-        item = seasons.add_checklist_item(
-            self.store,
-            "sam",
-            plan.code,
-            title="Stock sand at Alpine",
-            owner="sam",
-            due_on="2026-09-15",
-        )
+        item = self.sand_item(plan)
         with self.assert_error("season_checklist_duplicate"):
-            seasons.add_checklist_item(
-                self.store,
-                "sam",
-                plan.code,
-                title="Stock sand at Alpine",
-                owner="pat",
-                due_on="2026-09-20",
-            )
+            self.sand_item(plan, owner="pat", due_on="2026-09-20")
         with self.assert_error("segregation_of_duties"):
             seasons.settle_checklist_item(
                 self.store, "sam", item.reference, "waived", on_date="2026-09-10", note="no sand"
@@ -484,12 +434,7 @@ class SeasonTests(WeatherTestCase):
         )
         self.assertEqual(waived.status, "waived")
         late = seasons.add_checklist_item(
-            self.store,
-            "sam",
-            plan.code,
-            title="Brief drivers",
-            owner="pat",
-            due_on="2026-09-20",
+            self.store, "sam", plan.code, title="Brief drivers", owner="pat", due_on="2026-09-20"
         )
         self.assertTrue(late.dated_dict(date(2026, 10, 1))["overdue"])
         done = seasons.settle_checklist_item(
@@ -511,11 +456,7 @@ class SeasonTests(WeatherTestCase):
                 activated_min=parse_clock("06:00"),
                 reading_reference=weak.reference,
             )
-        strong = self.reading(
-            adhesion_risk=85,
-            section_from="BRK",
-            section_to="CRD",
-        )
+        strong = self.reading(adhesion_risk=85, section_from="BRK", section_to="CRD")
         live = activations.activate_plan(
             self.store,
             "sam",
@@ -544,7 +485,7 @@ class SeasonTests(WeatherTestCase):
         self.assertEqual(priced["extra_minutes_per_leg"], 3)
         self.assertEqual(priced["extra_minutes_total"], 6)
         ended = activations.end_activation(
-            self.store, "pat", live.reference, on_date=DAY, at_min=parse_clock("20:00")
+            self.store, "pat", live.reference, ended_on=DAY, ended_min=parse_clock("20:00")
         )
         self.assertEqual(ended.status, "ended")
         manual = activations.activate_plan(

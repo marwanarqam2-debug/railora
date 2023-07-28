@@ -300,13 +300,7 @@ def list_window_filters(
     return filters, section_filter_id(store, section_from, section_to)
 
 
-def section_filter_id(store: Store, section_from: str | None, section_to: str | None) -> int | None:
-    """An optional section filter as its id; one end alone is refused."""
-    if not section_from and not section_to:
-        return None
-    if not section_from or not section_to:
-        raise ValidationError("a section filter needs both ends", code="signal_location")
-    return network.require_section(store, section_from, section_to).id
+section_filter_id = network.section_filter_id
 
 
 def list_signals(
