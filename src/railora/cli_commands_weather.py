@@ -11,6 +11,7 @@ import argparse
 from typing import TypedDict
 
 from railora import weather, weather_activations, weather_reports, weather_seasons
+from railora import weather_impact as impact
 from railora import weather_restrictions as restrictions
 from railora import weather_treatment as treatment
 from railora.cli_handlers import Handler, clock_or_none, dated, listed, section_pair, transitions
@@ -141,10 +142,10 @@ WEATHER_COMMANDS: dict[str, Handler] = {
             **section_pair(a),
         )
     ),
-    "effective": lambda a, s: restrictions.effective_limit(
+    "effective": lambda a, s: impact.effective_limit(
         s, a.from_code, a.to_code, on_date=a.on_date, at_min=clock_or_none(a.at, field="at") or 0
     ),
-    "impact": lambda a, s: restrictions.service_impact(
+    "impact": lambda a, s: impact.service_impact(
         s,
         a.from_code,
         a.to_code,

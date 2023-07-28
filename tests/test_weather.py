@@ -8,6 +8,7 @@ from datetime import date
 from railora import asset_restrictions as asset_limits
 from railora import assets, disruptions, possessions, weather
 from railora import weather_activations as activations
+from railora import weather_impact as impact
 from railora import weather_restrictions as restrictions
 from railora import weather_seasons as seasons
 from railora import weather_treatment as treatment
@@ -135,7 +136,7 @@ class RestrictionTests(WeatherTestCase):
         reading = self.reading()
         imposed = self.restrict(reading)
         self.assertEqual(imposed.limit_kmh, 55)
-        effective = restrictions.effective_limit(
+        effective = impact.effective_limit(
             self.store, "ALP", "BRK", on_date=DAY, at_min=parse_clock("09:00")
         )
         self.assertEqual(effective["effective_kmh"], 55)
@@ -221,7 +222,7 @@ class RestrictionTests(WeatherTestCase):
         self.assertEqual((linked.cause, linked.severity, linked.live), ("weather", "severe", True))
         proposed = possessions.get_possession(self.store, closure.possession_id or 0)
         self.assertEqual(proposed.status, "proposed")
-        effective = restrictions.effective_limit(
+        effective = impact.effective_limit(
             self.store, "ALP", "BRK", on_date=DAY, at_min=parse_clock("09:00")
         )
         self.assertTrue(effective["closed"])
@@ -239,7 +240,7 @@ class RestrictionTests(WeatherTestCase):
         self.assertEqual(resolved.status, "resolved")
 
     def test_service_impact_prices_the_timetable(self) -> None:
-        impact = restrictions.service_impact(
+        priced = impact.service_impact(
             self.store,
             "ALP",
             "BRK",
@@ -248,13 +249,13 @@ class RestrictionTests(WeatherTestCase):
             end_min=parse_clock("10:00"),
             limit_kmh=55,
         )
-        self.assertEqual(impact["affected"], 1)
-        self.assertEqual(impact["conflicts"], 1)
-        self.assertTrue(impact["partial"])
-        entry = impact["services"][0]  # type: ignore[index]
+        self.assertEqual(priced["affected"], 1)
+        self.assertEqual(priced["conflicts"], 1)
+        self.assertTrue(priced["partial"])
+        entry = priced["services"][0]  # type: ignore[index]
         self.assertEqual(entry["verdict"], "conflict")
         self.assertEqual(entry["extra_minutes"], 11)
-        closed = restrictions.service_impact(
+        closed = impact.service_impact(
             self.store,
             "ALP",
             "BRK",
@@ -264,7 +265,7 @@ class RestrictionTests(WeatherTestCase):
             closure=True,
         )
         self.assertEqual(closed["services"][0]["verdict"], "must_cancel_or_divert")  # type: ignore[index]
-        gentle = restrictions.service_impact(
+        gentle = impact.service_impact(
             self.store,
             "ALP",
             "BRK",
@@ -297,7 +298,7 @@ class RestrictionTests(WeatherTestCase):
             reason="rail head wear",
         )
         self.restrict(self.reading())
-        effective = restrictions.effective_limit(
+        effective = impact.effective_limit(
             self.store, "ALP", "BRK", on_date=DAY, at_min=parse_clock("09:00")
         )
         self.assertEqual(effective["effective_kmh"], 55)
@@ -534,14 +535,14 @@ class SeasonTests(WeatherTestCase):
                 authorised_by="pat",
                 reason="still slippery",
             )
-        effective = restrictions.effective_limit(
+        effective = impact.effective_limit(
             self.store, "BRK", "CRD", on_date=DAY, at_min=parse_clock("09:00")
         )
         self.assertEqual(effective["seasonal_cap_kmh"], 65)
         self.assertEqual(effective["effective_kmh"], 65)
-        impact = activations.seasonal_impact(self.store, DAY)
-        self.assertEqual(impact["extra_minutes_per_leg"], 3)
-        self.assertEqual(impact["extra_minutes_total"], 6)
+        priced = activations.seasonal_impact(self.store, DAY)
+        self.assertEqual(priced["extra_minutes_per_leg"], 3)
+        self.assertEqual(priced["extra_minutes_total"], 6)
         ended = activations.end_activation(
             self.store, "pat", live.reference, on_date=DAY, at_min=parse_clock("20:00")
         )
