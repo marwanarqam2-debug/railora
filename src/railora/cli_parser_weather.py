@@ -155,9 +155,21 @@ def add_weather_commands(commands: SubParsers) -> None:
         ("report", "weather over a range, delay attributed"),
         ("accuracy", "forecasts scored against observations"),
         ("delay-attribution", "weather delay against all delay"),
+        ("pareto", "phenomena ranked by weighted severity"),
+        ("monthly-trend", "weather burden by month"),
+        ("place-summary", "weather burden by place"),
+        ("restriction-summary", "restrictions and closures over a range"),
+        ("treatment-summary", "adhesion treatment over a range"),
+        ("activation-summary", "seasonal activations over a range"),
+        ("exceedances", "readings past the closure thresholds"),
+        ("forecast-coverage", "forecasts against observations by phenomenon"),
     ):
         helpers.range_args(helpers.leaf(weather, name, help_text))
     adhesion = _dated_leaf(weather, "adhesion", "adhesion risk by section")
     helpers.optional_options(adhesion, "--at")
     _dated_leaf(weather, "heat-watch", "rail assets a hot day threatens")
     _dated_leaf(weather, "readiness", "seasonal readiness against the checklist")
+    _dated_leaf(weather, "coverage", "sections a day's readings cover")
+    _dated_leaf(weather, "seasonal-coverage", "seasonal plans covering a day")
+    _dated_leaf(weather, "treatment-coverage", "treatment around a day, high risk untreated")
+    _dated_leaf(weather, "coverage-report", "reading, seasonal and treatment coverage")

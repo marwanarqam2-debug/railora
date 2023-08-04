@@ -199,7 +199,7 @@ def end_activation(
     """End a live activation when the season's weather passes."""
     finish_day = values.parse_date(ended_on, field="ended_on").isoformat()
     finish_min = values.int_range(ended_min, "ended_min", 0, 1439)
-    remark = values.note_text(note, max_length=500)
+    end_remark = values.note_text(note)
     with store.mutation(actor) as who:
         activation = get_activation(store, reference)
         if activation.status != "active":
@@ -211,7 +211,7 @@ def end_activation(
         store.execute(
             "UPDATE seasonal_activations SET status = 'ended', ended_on = ?, "
             "ended_min = ?, ended_by = ?, reason = ? WHERE id = ?",
-            (finish_day, finish_min, who, remark or activation.reason, activation.id),
+            (finish_day, finish_min, who, end_remark or activation.reason, activation.id),
         )
         store.audit(who, "weather.season_end", "seasonal_plan", activation.plan_code, reference)
     return get_activation(store, reference)

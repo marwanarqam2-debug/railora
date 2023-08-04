@@ -199,7 +199,7 @@ def plan_run(
         raise ValidationError(
             "a treatment run lasts 15 minutes to 12 hours", code="treatment_window"
         )
-    remark = values.note_text(note, max_length=500)
+    plan_remark = values.note_text(note)
     with store.mutation(actor) as who:
         section = network.require_section(store, from_code, to_code)
         unit = stock.get_unit(store, unit_code)
@@ -274,7 +274,7 @@ def plan_run(
                 unit.code,
                 driver.code,
                 who,
-                remark,
+                plan_remark,
                 utc_now_iso(),
             ),
         )
@@ -302,7 +302,7 @@ def transition_run(
     wanted = values.require_choice(
         wanted_status, ("authorised", "completed", "cancelled"), field="status"
     )
-    remark = values.note_text(note, max_length=500)
+    transition_remark = values.note_text(note)
     with store.mutation(actor) as who:
         run = get_run(store, run_reference)
         allowed = {
@@ -359,14 +359,16 @@ def transition_run(
             store.execute(
                 "UPDATE treatment_runs SET status = 'completed', completed_by = ?, "
                 "completed_end_min = ?, sand_kg = ?, note = ? WHERE id = ?",
-                (who, finished, laid, remark or run.note, run.id),
+                (who, finished, laid, transition_remark or run.note, run.id),
             )
         else:
             store.execute(
                 "UPDATE treatment_runs SET status = 'cancelled', note = ? WHERE id = ?",
-                (remark or run.note, run.id),
+                (transition_remark or run.note, run.id),
             )
-        store.audit(who, f"weather.treatment_{wanted}", "treatment_run", run.reference, remark)
+        store.audit(
+            who, f"weather.treatment_{wanted}", "treatment_run", run.reference, transition_remark
+        )
     return get_run(store, run_reference)
 
 

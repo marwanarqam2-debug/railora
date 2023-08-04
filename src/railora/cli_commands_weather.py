@@ -9,7 +9,14 @@ from __future__ import annotations
 
 import argparse
 
-from railora import weather, weather_activations, weather_reports, weather_seasons
+from railora import (
+    weather,
+    weather_activations,
+    weather_analytics,
+    weather_coverage,
+    weather_reports,
+    weather_seasons,
+)
 from railora import weather_impact as impact
 from railora import weather_restrictions as restrictions
 from railora import weather_treatment as treatment
@@ -225,4 +232,22 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     ),
     "heat-watch": lambda a, s: weather_reports.heat_watch(s, a.on_date),
     "readiness": lambda a, s: weather_reports.seasonal_readiness(s, a.on_date),
+    "pareto": lambda a, s: weather_analytics.phenomenon_pareto(s, a.from_date, a.to_date),
+    "monthly-trend": lambda a, s: weather_analytics.monthly_trend(s, a.from_date, a.to_date),
+    "place-summary": lambda a, s: weather_analytics.place_summary(s, a.from_date, a.to_date),
+    "restriction-summary": lambda a, s: weather_analytics.restriction_summary(
+        s, a.from_date, a.to_date
+    ),
+    "treatment-summary": lambda a, s: weather_analytics.treatment_summary(
+        s, a.from_date, a.to_date
+    ),
+    "activation-summary": lambda a, s: weather_analytics.activation_summary(
+        s, a.from_date, a.to_date
+    ),
+    "exceedances": lambda a, s: weather_coverage.threshold_exceedances(s, a.from_date, a.to_date),
+    "forecast-coverage": lambda a, s: weather_coverage.forecast_coverage(s, a.from_date, a.to_date),
+    "coverage": lambda a, s: weather_coverage.reading_coverage(s, a.on_date),
+    "seasonal-coverage": lambda a, s: weather_coverage.seasonal_coverage(s, a.on_date),
+    "treatment-coverage": lambda a, s: weather_coverage.treatment_coverage(s, a.on_date),
+    "coverage-report": lambda a, s: weather_coverage.coverage_report(s, a.on_date),
 }

@@ -1161,6 +1161,38 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
 - `weather readiness --on DATE` — plans approaching or in season
   against their checklists; exit 1 on overdue work or an unready
   season starting within 30 days.
+- `weather pareto --from DATE --to DATE` — phenomena ranked by
+  severity-weighted readings with cumulative share; exit 1 while a
+  critical reading stands in the range.
+- `weather monthly-trend --from DATE --to DATE` — readings,
+  restrictions, closures, completed treatment and weather delay by
+  month, worst delay month named.
+- `weather place-summary --from DATE --to DATE` — readings,
+  restrictions and closure minutes collected by section or station.
+- `weather restriction-summary --from DATE --to DATE` — imposed,
+  lifted and still-active restrictions, mean and longest duration,
+  closure minutes; exit 1 on a closure still active.
+- `weather treatment-summary --from DATE --to DATE` — treatment by
+  kind, completion rate, mean minutes and sand laid; exit 1 while a
+  run stands merely planned.
+- `weather activation-summary --from DATE --to DATE` — seasonal
+  activations by kind, triggered against manual, mean days run.
+- `weather exceedances --from DATE --to DATE` — readings that
+  warranted a limit of 60 km/h or closure; exit 1 when closure was
+  warranted.
+- `weather forecast-coverage --from DATE --to DATE` — forecasts
+  against observations by phenomenon; exit 1 on unforecast
+  observations.
+- `weather coverage --on DATE` — sections and stations the day's
+  active readings cover; exit 1 while a section stands uncovered.
+- `weather seasonal-coverage --on DATE` — plans covering the day,
+  kinds covered and missing, checklist readiness; exit 1 on an
+  active plan not ready.
+- `weather treatment-coverage --on DATE` — treatment completed in
+  the last week and planned in the next, against untreated
+  high-risk sections.
+- `weather coverage-report --on DATE` — reading, seasonal and
+  treatment coverage in one dated headline.
 
 ## report
 

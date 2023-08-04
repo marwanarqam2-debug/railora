@@ -6,9 +6,13 @@ import io
 import json
 import unittest
 
-from railora import assets, network, observability, weather
+from railora import network, observability, weather
+from railora import weather_activations as activations
+from railora import weather_analytics as analytics
+from railora import weather_coverage as coverage
 from railora import weather_reports as reports
 from railora import weather_seasons as seasons
+from railora import weather_treatment as treatment
 from railora.cli import main
 from railora.values import parse_clock
 from railora_fixtures import DAY, table_names, upgraded_store
@@ -194,3 +198,142 @@ class CliAndUpgradeTests(WeatherTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AnalyticsTests(WeatherTestCase):
+    def seed_weather_day(self) -> None:
+        leaf = self.reading()
+        self.restrict(leaf)
+        flood = self.reading(
+            phenomenon="flood",
+            severity="critical",
+            adhesion_risk=None,
+            precip_tenths_mm=1600,
+            section_from="BRK",
+            section_to="CRD",
+        )
+        self.restrict(flood, limit_kmh=None, closure=True, reason="washout at the culvert")
+        self.report("weather", "major", 25, "leaf-fall slipping")
+
+    def test_pareto_monthly_and_place_summaries(self) -> None:
+        self.seed_weather_day()
+        pareto = analytics.phenomenon_pareto(self.store, *RANGE)
+        self.assertEqual(pareto["readings"], 2)
+        self.assertEqual(pareto["dominant_phenomenon"], "flood")
+        self.assertEqual(pareto["phenomena"][0]["weighted_score"], 9)  # type: ignore[index]
+        self.assertEqual(pareto["phenomena"][0]["cumulative_share_percent"], 50.0)  # type: ignore[index]
+        self.assertTrue(pareto["partial"])
+        trend = analytics.monthly_trend(self.store, *RANGE)
+        december = trend["months"][0]  # type: ignore[index]
+        self.assertEqual(december["month"], "2026-12")
+        self.assertEqual(december["readings"], 2)
+        self.assertEqual(december["closures"], 1)
+        self.assertEqual(december["weather_delay_minutes"], 25)
+        self.assertEqual(trend["worst_delay_month"], "2026-12")
+        places = analytics.place_summary(self.store, *RANGE)
+        self.assertEqual(places["places_affected"], 2)
+        washed_out = places["places"][0]  # type: ignore[index]
+        self.assertEqual(washed_out["place"], "BRK-CRD")
+        self.assertEqual(washed_out["closure_minutes"], 600)
+        self.assertEqual(places["places"][1]["restrictions"], 1)  # type: ignore[index]
+
+    def test_restriction_treatment_and_activation_summaries(self) -> None:
+        self.seed_weather_day()
+        summary = analytics.restriction_summary(self.store, *RANGE)
+        self.assertEqual(summary["imposed"], 2)
+        self.assertEqual(summary["closures"], 1)
+        self.assertEqual(summary["still_active"], 2)
+        self.assertEqual(summary["mean_duration_minutes"], 600.0)
+        self.assertEqual(summary["closure_minutes"], 600)
+        self.assertTrue(summary["partial"])
+        self.add_dmu()
+        self.add_driver()
+        run = treatment.plan_run(
+            self.store,
+            "ops",
+            "BRK",
+            "CRD",
+            kind="sanding",
+            run_on=DAY,
+            start_min=parse_clock("04:30"),
+            end_min=parse_clock("05:45"),
+            unit_code="DMU1",
+            driver_code="DRV1",
+        )
+        treatment.transition_run(self.store, "pat", run.reference, "authorised")
+        treatment.transition_run(
+            self.store,
+            "pat",
+            run.reference,
+            "completed",
+            completed_end_min=parse_clock("05:40"),
+            sand_kg=300,
+        )
+        treated = analytics.treatment_summary(self.store, *RANGE)
+        self.assertEqual(treated["completed"], 1)
+        self.assertEqual(treated["sand_kg"], 300)
+        sanding = treated["treatment_kinds"][0]  # type: ignore[index]
+        self.assertEqual(sanding["completion_rate_percent"], 100.0)
+        self.assertEqual(sanding["mean_minutes"], 70.0)
+        plan = self.plan_leaf_season()
+        activation = activations.activate_plan(
+            self.store,
+            "sam",
+            plan.code,
+            activated_on=DAY,
+            activated_min=parse_clock("06:30"),
+            authorised_by="pat",
+            reason="leaf-fall peak",
+        )
+        activations.end_activation(
+            self.store,
+            "pat",
+            activation.reference,
+            ended_on=DAY,
+            ended_min=parse_clock("20:00"),
+        )
+        seasons_summary = analytics.activation_summary(self.store, *RANGE)
+        self.assertEqual(seasons_summary["activations"], 1)
+        self.assertEqual(seasons_summary["manual"], 1)
+        self.assertEqual(seasons_summary["triggered"], 0)
+        self.assertFalse(seasons_summary["partial"])
+
+
+class CoverageTests(WeatherTestCase):
+    def test_reading_exceedance_and_forecast_coverage(self) -> None:
+        self.reading(kind="forecast")
+        self.reading(severity="critical", adhesion_risk=88)
+        self.flood()
+        covered = coverage.reading_coverage(self.store, DAY)
+        self.assertEqual(covered["active_readings"], 3)
+        self.assertEqual(covered["sections_covered"], 1)
+        self.assertEqual(covered["uncovered_sections"], ["BRK-CRD"])
+        self.assertEqual(covered["coverage_percent"], 50.0)
+        self.assertTrue(covered["partial"])
+        hard = coverage.threshold_exceedances(self.store, *RANGE)
+        self.assertEqual(hard["exceedances"], 3)
+        self.assertEqual(hard["closures_warranted"], 1)
+        self.assertTrue(hard["partial"])
+        forecast = coverage.forecast_coverage(self.store, *RANGE)
+        self.assertEqual(forecast["forecasts"], 1)
+        self.assertEqual(forecast["observations"], 2)
+        self.assertTrue(forecast["partial"])
+
+    def test_seasonal_treatment_and_headline_coverage(self) -> None:
+        self.reading()
+        plan = self.plan_leaf_season()
+        item = self.sand_item(plan)
+        seasonal = coverage.seasonal_coverage(self.store, DAY)
+        self.assertEqual(seasonal["kinds_covered"], ["leaf_fall"])
+        self.assertIn("winter", seasonal["kinds_missing"])  # type: ignore[arg-type]
+        self.assertTrue(seasonal["partial"])
+        treated = coverage.treatment_coverage(self.store, DAY)
+        self.assertEqual(treated["untreated_high_risk"], ["ALP-BRK"])
+        self.assertTrue(treated["partial"])
+        headline = coverage.coverage_report(self.store, DAY)
+        self.assertEqual(headline["reading_coverage_percent"], 50.0)
+        self.assertEqual(headline["live_activations"], [])
+        self.assertTrue(headline["partial"])
+        seasons.settle_checklist_item(self.store, "sam", item.reference, "done", on_date=DAY)
+        settled = coverage.seasonal_coverage(self.store, DAY)
+        self.assertFalse(settled["partial"])

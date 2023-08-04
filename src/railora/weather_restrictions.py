@@ -327,7 +327,7 @@ def lift_restriction(
     """Lift a restriction early; a second person, never its imposer."""
     lifted_day = values.parse_date(on_date, field="on_date").isoformat()
     lifted_min = values.int_range(at_min, "at_min", 0, 1439)
-    remark = values.note_text(note, max_length=500)
+    lift_remark = values.note_text(note)
     with store.mutation(actor) as who:
         restriction = get_restriction(store, reference)
         if restriction.status != "active":
@@ -357,9 +357,9 @@ def lift_restriction(
         store.execute(
             "UPDATE weather_restrictions SET status = 'lifted', lifted_by = ?, "
             "lifted_on = ?, lifted_min = ?, lift_note = ? WHERE id = ?",
-            (who, lifted_day, lifted_min, remark, restriction.id),
+            (who, lifted_day, lifted_min, lift_remark, restriction.id),
         )
-        store.audit(who, "weather.lift", "weather_restriction", restriction.reference, remark)
+        store.audit(who, "weather.lift", "weather_restriction", restriction.reference, lift_remark)
     return get_restriction(store, reference)
 
 

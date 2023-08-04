@@ -29,13 +29,13 @@ _HEAT_ASSET_KINDS = ("rail", "sleeper", "ballast", "points")
 
 
 def _range(from_date: str, to_date: str) -> tuple[str, str]:
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
-    return start.isoformat(), end.isoformat()
+    first_day, last_day = values.parse_date_range(from_date, to_date, max_days=366)
+    return first_day.isoformat(), last_day.isoformat()
 
 
 def delay_attribution(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Weather delay against all delay, by severity and worst service."""
-    start, end = _range(from_date, to_date)
+    first_day, last_day = _range(from_date, to_date)
     totals = store.fetchone(
         "SELECT COALESCE(SUM(i.delay_min), 0) AS total_delay, "
         "COALESCE(SUM(CASE WHEN i.category = 'weather' THEN i.delay_min END), 0) "
@@ -45,7 +45,7 @@ def delay_attribution(store: Store, from_date: str, to_date: str) -> dict[str, o
         "THEN 1 ELSE 0 END) AS open_weather_incidents, COUNT(*) AS incidents "
         "FROM incidents i JOIN services s ON s.id = i.service_id "
         "WHERE s.service_date BETWEEN ? AND ?",
-        (start, end),
+        (first_day, last_day),
     )
     by_severity = records.dict_rows(
         store,
@@ -54,7 +54,7 @@ def delay_attribution(store: Store, from_date: str, to_date: str) -> dict[str, o
         "FROM incidents i JOIN services s ON s.id = i.service_id "
         "WHERE i.category = 'weather' AND s.service_date BETWEEN ? AND ? "
         "GROUP BY i.severity ORDER BY delay_minutes DESC, i.severity",
-        (start, end),
+        (first_day, last_day),
     )
     worst_services = records.dict_rows(
         store,
@@ -63,77 +63,83 @@ def delay_attribution(store: Store, from_date: str, to_date: str) -> dict[str, o
         "FROM incidents i JOIN services s ON s.id = i.service_id "
         "WHERE i.category = 'weather' AND s.service_date BETWEEN ? AND ? "
         "GROUP BY s.code, s.service_date ORDER BY delay_minutes DESC, s.code LIMIT 10",
-        (start, end),
+        (first_day, last_day),
     )
     disruptions_row = store.fetchone(
         "SELECT COUNT(*) AS declared, "
         "SUM(CASE WHEN status IN ('declared', 'active') THEN 1 ELSE 0 END) AS live "
         "FROM disruptions WHERE cause = 'weather' AND declared_on BETWEEN ? AND ?",
-        (start, end),
+        (first_day, last_day),
     )
     total_delay = int(totals["total_delay"]) if totals else 0
     weather_delay = int(totals["weather_delay"]) if totals else 0
     open_weather = int(totals["open_weather_incidents"] or 0) if totals else 0
-    return {
-        **values.range_fields(start, end),
-        "incidents": int(totals["incidents"]) if totals else 0,
-        "total_delay_minutes": total_delay,
-        "weather_incidents": int(totals["weather_incidents"] or 0) if totals else 0,
-        "weather_delay_minutes": weather_delay,
-        "weather_share_percent": values.ratio_percent(weather_delay, total_delay),
-        "open_weather_incidents": open_weather,
-        "by_severity": by_severity,
-        "worst_services": worst_services,
-        "weather_disruptions_declared": int(disruptions_row["declared"]) if disruptions_row else 0,
-        "weather_disruptions_live": int(disruptions_row["live"] or 0) if disruptions_row else 0,
-        "partial": open_weather > 0,
-    }
+    return values.range_entry(
+        first_day,
+        last_day,
+        incidents=int(totals["incidents"]) if totals else 0,
+        total_delay_minutes=total_delay,
+        weather_incidents=int(totals["weather_incidents"] or 0) if totals else 0,
+        weather_delay_minutes=weather_delay,
+        weather_share_percent=values.ratio_percent(weather_delay, total_delay),
+        open_weather_incidents=open_weather,
+        by_severity=by_severity,
+        worst_services=worst_services,
+        weather_disruptions_declared=int(disruptions_row["declared"]) if disruptions_row else 0,
+        weather_disruptions_live=int(disruptions_row["live"] or 0) if disruptions_row else 0,
+        partial=open_weather > 0,
+    )
 
 
 def weather_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """The range in one answer: readings, restrictions, treatment, delay."""
-    start, end = _range(from_date, to_date)
+    first_day, last_day = _range(from_date, to_date)
     by_phenomenon = records.dict_rows(
         store,
         "SELECT phenomenon, kind, COUNT(*) AS readings, "
         "SUM(CASE WHEN severity = 'critical' THEN 1 ELSE 0 END) AS critical "
         "FROM weather_readings WHERE valid_on BETWEEN ? AND ? AND status <> 'withdrawn' "
         "GROUP BY phenomenon, kind ORDER BY phenomenon, kind",
-        (start, end),
+        (first_day, last_day),
     )
     imposed = [
-        row for row in restrictions.list_restrictions(store) if start <= row.imposed_on <= end
+        row
+        for row in restrictions.list_restrictions(store)
+        if first_day <= row.imposed_on <= last_day
     ]
-    runs = [row for row in treatment.list_runs(store) if start <= row.run_on <= end]
+    runs = [row for row in treatment.list_runs(store) if first_day <= row.run_on <= last_day]
     started = [
-        row for row in activations.list_activations(store) if start <= row.activated_on <= end
+        row
+        for row in activations.list_activations(store)
+        if first_day <= row.activated_on <= last_day
     ]
     critical_active = store.scalar_int(
         "SELECT COUNT(*) AS n FROM weather_readings WHERE valid_on BETWEEN ? AND ? "
         "AND status = 'active' AND severity = 'critical'",
-        (start, end),
+        (first_day, last_day),
         "n",
     )
     closures = [row for row in imposed if row.kind == "closure"]
-    attribution = delay_attribution(store, start, end)
-    return {
-        **values.range_fields(start, end),
-        "readings_by_phenomenon": by_phenomenon,
-        "readings": sum(records.as_int(row["readings"]) for row in by_phenomenon),
-        "critical_active_readings": critical_active,
-        "restrictions_imposed": len(imposed) - len(closures),
-        "closures_imposed": len(closures),
-        "closure_minutes": sum(row.ends_at - row.starts_at for row in closures),
-        "restrictions_lifted": sum(1 for row in imposed if row.status == "lifted"),
-        "treatment_runs": len(runs),
-        "treatment_completed": sum(1 for row in runs if row.status == "completed"),
-        "treatment_cancelled": sum(1 for row in runs if row.status == "cancelled"),
-        "sand_kg": sum(row.sand_kg for row in runs if row.status == "completed"),
-        "seasonal_activations": len(started),
-        "manual_activations": sum(1 for row in started if row.reading_id is None),
-        "delay": attribution,
-        "partial": critical_active > 0 or bool(attribution["partial"]),
-    }
+    attribution = delay_attribution(store, first_day, last_day)
+    return values.range_entry(
+        first_day,
+        last_day,
+        readings_by_phenomenon=by_phenomenon,
+        readings=sum(records.as_int(row["readings"]) for row in by_phenomenon),
+        critical_active_readings=critical_active,
+        restrictions_imposed=len(imposed) - len(closures),
+        closures_imposed=len(closures),
+        closure_minutes=sum(row.ends_at - row.starts_at for row in closures),
+        restrictions_lifted=sum(1 for row in imposed if row.status == "lifted"),
+        treatment_runs=len(runs),
+        treatment_completed=sum(1 for row in runs if row.status == "completed"),
+        treatment_cancelled=sum(1 for row in runs if row.status == "cancelled"),
+        sand_kg=sum(row.sand_kg for row in runs if row.status == "completed"),
+        seasonal_activations=len(started),
+        manual_activations=sum(1 for row in started if row.reading_id is None),
+        delay=attribution,
+        partial=critical_active > 0 or bool(attribution["partial"]),
+    )
 
 
 def _same_place(first: weather.WeatherReading, second: weather.WeatherReading) -> bool:
@@ -156,8 +162,10 @@ def forecast_accuracy(store: Store, from_date: str, to_date: str) -> dict[str, o
     nobody forecast is a miss -- the two errors a railway feels
     differently, counted separately.
     """
-    start, end = _range(from_date, to_date)
-    readings = [row for row in weather.list_readings(store) if start <= row.valid_on <= end]
+    first_day, last_day = _range(from_date, to_date)
+    readings = [
+        row for row in weather.list_readings(store) if first_day <= row.valid_on <= last_day
+    ]
     forecasts = [row for row in readings if row.kind == "forecast" and row.status != "withdrawn"]
     observed = [row for row in readings if row.kind == "observed" and row.status == "active"]
 
@@ -207,23 +215,24 @@ def forecast_accuracy(store: Store, from_date: str, to_date: str) -> dict[str, o
         if row.id not in matched_observed and weather.severity_rank(row.severity) >= 1
     ]
     hits = exact + under + over
-    return {
-        **values.range_fields(start, end),
-        "forecasts": len(forecasts),
-        "observations": len(observed),
-        "hits": hits,
-        "hit_rate_percent": values.ratio_percent(hits, len(forecasts)),
-        "severity_exact": exact,
-        "under_forecast": under,
-        "over_forecast": over,
-        "false_alarms": false_alarms,
-        "misses": len(misses),
-        "missed_readings": [row.reference for row in misses],
-        "mean_temp_error_tenths_c": _mean_error(temp_pairs),
-        "mean_gust_error_kmh": _mean_error(gust_pairs),
-        "mean_precip_error_tenths_mm": _mean_error(precip_pairs),
-        "partial": bool(misses) or under > 0,
-    }
+    return values.range_entry(
+        first_day,
+        last_day,
+        forecasts=len(forecasts),
+        observations=len(observed),
+        hits=hits,
+        hit_rate_percent=values.ratio_percent(hits, len(forecasts)),
+        severity_exact=exact,
+        under_forecast=under,
+        over_forecast=over,
+        false_alarms=false_alarms,
+        misses=len(misses),
+        missed_readings=[row.reference for row in misses],
+        mean_temp_error_tenths_c=_mean_error(temp_pairs),
+        mean_gust_error_kmh=_mean_error(gust_pairs),
+        mean_precip_error_tenths_mm=_mean_error(precip_pairs),
+        partial=bool(misses) or under > 0,
+    )
 
 
 def adhesion_report(store: Store, on_date: str, *, at_min: int = 0) -> dict[str, object]:

@@ -805,3 +805,15 @@ inspection first. Health warnings count active weather restrictions
 and closures, critical readings, the day's treatment runs, overdue
 seasonal checklist work and live activations, and Prometheus gauges
 carry each weather register by status.
+Analytics over a range say where to spend attention: `weather pareto`
+ranks phenomena by severity-weighted readings, `weather place-summary`
+collects closure minutes by section, `weather monthly-trend` shows
+whether the burden is growing, and the restriction, treatment and
+activation summaries judge how long closures lasted, whether treatment
+trains ran when planned and how often a season was switched on by a
+reading rather than by hand. Coverage on a day says whether anyone is
+looking: `weather coverage` names sections no active reading covers,
+`weather exceedances` counts readings past the hard thresholds,
+`weather seasonal-coverage` and `weather treatment-coverage` set plans
+and treatment against the risk, and `weather coverage-report`
+headlines them together.

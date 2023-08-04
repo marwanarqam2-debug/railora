@@ -18,7 +18,7 @@ from railora_fixtures import DAY, ServiceTestCase
 
 class WeatherTestCase(ServiceTestCase):
     def reading(self, **overrides: object) -> weather.WeatherReading:
-        options: dict[str, object] = {
+        reading_options: dict[str, object] = {
             "kind": "observed",
             "phenomenon": "leaf_fall",
             "severity": "major",
@@ -31,12 +31,12 @@ class WeatherTestCase(ServiceTestCase):
             "source": "lineside sensor",
             **overrides,
         }
-        return weather.record_reading(self.store, "sam", **options)  # type: ignore[arg-type]
+        return weather.record_reading(self.store, "sam", **reading_options)  # type: ignore[arg-type]
 
     def restrict(
         self, reading: weather.WeatherReading, **overrides: object
     ) -> restrictions.WeatherRestriction:
-        options: dict[str, object] = {
+        restriction_options: dict[str, object] = {
             "imposed_on": DAY,
             "imposed_min": parse_clock("07:00"),
             "expires_on": DAY,
@@ -49,7 +49,7 @@ class WeatherTestCase(ServiceTestCase):
             self.store,
             "sam",
             reading.reference,
-            **options,  # type: ignore[arg-type]
+            **restriction_options,  # type: ignore[arg-type]
         )
 
     def flood(self) -> weather.WeatherReading:
@@ -75,16 +75,16 @@ class WeatherTestCase(ServiceTestCase):
         return seasons.transition_plan(self.store, "pat", plan.code, "active")
 
     def priced_impact(self, **overrides: object) -> dict[str, object]:
-        options: dict[str, object] = {
+        impact_options: dict[str, object] = {
             "on_date": DAY,
             "start_min": parse_clock("08:00"),
             "end_min": parse_clock("10:00"),
             **overrides,
         }
-        return impact.service_impact(self.store, "ALP", "BRK", **options)  # type: ignore[arg-type]
+        return impact.service_impact(self.store, "ALP", "BRK", **impact_options)  # type: ignore[arg-type]
 
     def draft_plan(self, code: str, **overrides: object) -> seasons.SeasonalPlan:
-        options: dict[str, object] = {
+        plan_options: dict[str, object] = {
             "kind": "leaf_fall",
             "name": f"Plan {code}",
             "valid_from": "2026-10-01",
@@ -94,16 +94,16 @@ class WeatherTestCase(ServiceTestCase):
             "speed_cap_kmh": 65,
             **overrides,
         }
-        return seasons.create_plan(self.store, "sam", code, **options)  # type: ignore[arg-type]
+        return seasons.create_plan(self.store, "sam", code, **plan_options)  # type: ignore[arg-type]
 
     def sand_item(self, plan: seasons.SeasonalPlan, **overrides: object) -> seasons.ChecklistItem:
-        options: dict[str, object] = {
+        item_options: dict[str, object] = {
             "title": "Stock sand at Alpine",
             "owner": "sam",
             "due_on": "2026-09-15",
             **overrides,
         }
-        return seasons.add_checklist_item(self.store, "sam", plan.code, **options)  # type: ignore[arg-type]
+        return seasons.add_checklist_item(self.store, "sam", plan.code, **item_options)  # type: ignore[arg-type]
 
     def rail_asset(self, code: str, kind: str, condition: str, installed: str) -> assets.Asset:
         return assets.register_asset(
@@ -315,7 +315,7 @@ class TreatmentTests(WeatherTestCase):
         self.add_driver()
 
     def plan(self, **overrides: object) -> treatment.TreatmentRun:
-        options: dict[str, object] = {
+        run_options: dict[str, object] = {
             "kind": "railhead_treatment",
             "run_on": DAY,
             "start_min": parse_clock("05:00"),
@@ -324,7 +324,7 @@ class TreatmentTests(WeatherTestCase):
             "driver_code": "DRV1",
             **overrides,
         }
-        return treatment.plan_run(self.store, "sam", "ALP", "BRK", **options)  # type: ignore[arg-type]
+        return treatment.plan_run(self.store, "sam", "ALP", "BRK", **run_options)  # type: ignore[arg-type]
 
     def test_plan_authorise_complete_and_residual_risk(self) -> None:
         reading = self.reading(start_min=parse_clock("04:00"))

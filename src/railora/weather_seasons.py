@@ -332,8 +332,8 @@ def settle_checklist_item(
     """
     wanted = values.require_choice(target, ("done", "waived"), field="status")
     settled = values.parse_date(on_date, field="on_date").isoformat()
-    remark = values.note_text(note, max_length=500)
-    if wanted == "waived" and not remark:
+    settle_remark = values.note_text(note)
+    if wanted == "waived" and not settle_remark:
         raise ValidationError("waiving readiness work states why", code="season_checklist_waive")
     with store.mutation(actor) as who:
         item = get_item(store, reference)
@@ -348,7 +348,7 @@ def settle_checklist_item(
         store.execute(
             "UPDATE seasonal_checklist_items SET status = ?, completed_by = ?, "
             "completed_on = ?, note = ? WHERE id = ?",
-            (wanted, who, settled, remark, item.id),
+            (wanted, who, settled, settle_remark, item.id),
         )
         store.audit(who, f"weather.checklist_{wanted}", "seasonal_plan", item.plan_code, item.title)
     return get_item(store, reference)

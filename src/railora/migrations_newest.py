@@ -346,8 +346,7 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
                 kind TEXT NOT NULL CHECK (kind IN ('forecast', 'observed')),
                 phenomenon TEXT NOT NULL CHECK (phenomenon IN (
-                    'wind', 'rain', 'snow', 'ice', 'heat', 'fog',
-                    'leaf_fall', 'flood')),
+                    'wind', 'rain', 'snow', 'ice', 'heat', 'fog', 'leaf_fall', 'flood')),
                 severity TEXT NOT NULL CHECK (
                     severity IN ('minor', 'major', 'critical')),
                 station_code TEXT REFERENCES stations(code), valid_on TEXT NOT NULL,
@@ -357,15 +356,12 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 temp_tenths_c INTEGER CHECK (
                     temp_tenths_c IS NULL OR temp_tenths_c BETWEEN -600 AND 600),
                 wind_kmh INTEGER CHECK (
-                    wind_kmh IS NULL OR wind_kmh BETWEEN 0 AND 300),
-                gust_kmh INTEGER CHECK (
+                    wind_kmh IS NULL OR wind_kmh BETWEEN 0 AND 300), gust_kmh INTEGER CHECK (
                     gust_kmh IS NULL OR gust_kmh BETWEEN 0 AND 350),
                 precip_tenths_mm INTEGER CHECK (
                     precip_tenths_mm IS NULL
-                    OR precip_tenths_mm BETWEEN 0 AND 20000),
-                snow_cm INTEGER CHECK (
-                    snow_cm IS NULL OR snow_cm BETWEEN 0 AND 500),
-                visibility_m INTEGER CHECK (
+                    OR precip_tenths_mm BETWEEN 0 AND 20000), snow_cm INTEGER CHECK (
+                    snow_cm IS NULL OR snow_cm BETWEEN 0 AND 500), visibility_m INTEGER CHECK (
                     visibility_m IS NULL OR visibility_m BETWEEN 0 AND 100000),
                 adhesion_risk INTEGER CHECK (
                     adhesion_risk IS NULL OR adhesion_risk BETWEEN 0 AND 100),
@@ -373,11 +369,9 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     status IN ('active', 'superseded', 'withdrawn')),
                 supersedes_id INTEGER REFERENCES weather_readings(id),
                 recorded_by TEXT NOT NULL, withdrawn_by TEXT,
-                withdraw_note TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL,
+                withdraw_note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
                 CHECK ((section_id IS NULL) != (station_code IS NULL)),
-                CHECK (end_min > start_min),
-                CHECK (gust_kmh IS NULL OR wind_kmh IS NULL
+                CHECK (end_min > start_min), CHECK (gust_kmh IS NULL OR wind_kmh IS NULL
                     OR gust_kmh >= wind_kmh),
                 CHECK ((status = 'withdrawn') = (withdrawn_by IS NOT NULL))
             )
@@ -403,8 +397,7 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 lift_note TEXT NOT NULL DEFAULT '',
                 disruption_id INTEGER REFERENCES disruptions(id), created_at TEXT NOT NULL,
                 possession_id INTEGER REFERENCES possessions(id),
-                CHECK ((kind = 'closure') = (limit_kmh IS NULL)),
-                CHECK (expires_on > imposed_on
+                CHECK ((kind = 'closure') = (limit_kmh IS NULL)), CHECK (expires_on > imposed_on
                     OR (expires_on = imposed_on AND expires_min > imposed_min)),
                 CHECK ((status = 'lifted') = (lifted_on IS NOT NULL)),
                 CHECK ((lifted_on IS NULL) = (lifted_min IS NULL))
@@ -427,8 +420,7 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 planned_by TEXT NOT NULL, authorised_by TEXT, completed_by TEXT,
                 completed_end_min INTEGER CHECK (
                     completed_end_min IS NULL
-                    OR completed_end_min BETWEEN 1 AND 2879),
-                sand_kg INTEGER NOT NULL DEFAULT 0
+                    OR completed_end_min BETWEEN 1 AND 2879), sand_kg INTEGER NOT NULL DEFAULT 0
                     CHECK (sand_kg BETWEEN 0 AND 100000),
                 note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
                 CHECK (end_min - start_min BETWEEN 15 AND 720),
@@ -446,8 +438,7 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 status TEXT NOT NULL DEFAULT 'draft' CHECK (
                     status IN ('draft', 'active', 'retired')),
                 trigger_phenomenon TEXT NOT NULL CHECK (trigger_phenomenon IN (
-                    'wind', 'rain', 'snow', 'ice', 'heat', 'fog',
-                    'leaf_fall', 'flood')),
+                    'wind', 'rain', 'snow', 'ice', 'heat', 'fog', 'leaf_fall', 'flood')),
                 trigger_severity TEXT NOT NULL DEFAULT 'major' CHECK (
                     trigger_severity IN ('minor', 'major', 'critical')),
                 adhesion_risk_at_least INTEGER CHECK (
@@ -473,13 +464,11 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     treatment_interval_days IS NULL
                     OR treatment_interval_days BETWEEN 1 AND 90),
                 created_by TEXT NOT NULL, approved_by TEXT, created_at TEXT NOT NULL,
-                CHECK (valid_to >= valid_from),
-                CHECK (adhesion_risk_at_least IS NOT NULL
+                CHECK (valid_to >= valid_from), CHECK (adhesion_risk_at_least IS NOT NULL
                     OR temp_at_least_tenths IS NOT NULL
                     OR temp_at_most_tenths IS NOT NULL
                     OR gust_at_least_kmh IS NOT NULL
-                    OR precip_at_least_tenths_mm IS NOT NULL),
-                CHECK (speed_cap_kmh IS NOT NULL
+                    OR precip_at_least_tenths_mm IS NOT NULL), CHECK (speed_cap_kmh IS NOT NULL
                     OR extra_minutes_per_leg > 0
                     OR treatment_interval_days IS NOT NULL)
             )
@@ -490,11 +479,9 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 plan_code TEXT NOT NULL REFERENCES seasonal_plans(code),
                 title TEXT NOT NULL, owner TEXT NOT NULL,
                 due_on TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open' CHECK (
-                    status IN ('open', 'done', 'waived')),
-                completed_by TEXT, completed_on TEXT,
+                    status IN ('open', 'done', 'waived')), completed_by TEXT, completed_on TEXT,
                 note TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                CHECK ((status = 'open') = (completed_on IS NULL)),
+                created_at TEXT NOT NULL, CHECK ((status = 'open') = (completed_on IS NULL)),
                 CHECK ((completed_on IS NULL) = (completed_by IS NULL))
             )
             """,
@@ -506,12 +493,10 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 status TEXT NOT NULL DEFAULT 'active' CHECK (
                     status IN ('active', 'ended')),
                 activated_on TEXT NOT NULL, activated_min INTEGER NOT NULL CHECK (
-                    activated_min BETWEEN 0 AND 1439),
-                ended_on TEXT, ended_min INTEGER CHECK (
+                    activated_min BETWEEN 0 AND 1439), ended_on TEXT, ended_min INTEGER CHECK (
                     ended_min IS NULL OR ended_min BETWEEN 0 AND 1439),
                 activated_by TEXT NOT NULL, authorised_by TEXT,
-                ended_by TEXT, reason TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL,
+                ended_by TEXT, reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
                 CHECK ((status = 'ended') = (ended_on IS NOT NULL)),
                 CHECK ((ended_on IS NULL) = (ended_min IS NULL)),
                 CHECK (ended_on IS NULL OR ended_on > activated_on
