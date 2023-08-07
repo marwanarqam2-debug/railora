@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import io
-import json
 import unittest
 
 from railora import network, observability, weather
@@ -13,7 +11,6 @@ from railora import weather_coverage as coverage
 from railora import weather_reports as reports
 from railora import weather_seasons as seasons
 from railora import weather_treatment as treatment
-from railora.cli import main
 from railora.values import parse_clock
 from railora_fixtures import DAY, table_names, upgraded_store
 from test_weather import WeatherTestCase
@@ -95,14 +92,6 @@ class ReportTests(WeatherTestCase):
 
 
 class CliAndUpgradeTests(WeatherTestCase):
-    def run_cli(self, *argv: str) -> tuple[int, dict[str, object]]:
-        out, err = io.StringIO(), io.StringIO()
-        code = main(
-            ["--db", str(self.store.path), "--actor", "sam", "--json", *argv], out=out, err=err
-        )
-        payload = json.loads(out.getvalue()) if out.getvalue() else {}
-        return code, payload
-
     def test_cli_round_trip_and_partial_exits(self) -> None:
         code, reading = self.run_cli(
             "weather",

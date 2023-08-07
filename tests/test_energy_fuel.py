@@ -335,13 +335,6 @@ class ReportTests(EnergyTestCase):
 
 
 class CliTests(EnergyTestCase):
-    def run_cli(self, *argv: str) -> tuple[int, object]:
-        db_path = Path(self.tmp.name) / "network.db"
-        buffer = StringIO()
-        exit_code = main(["--db", str(db_path), "--json", *argv], out=buffer)
-        payload = buffer.getvalue().strip()
-        return exit_code, json_loads(payload) if payload else None
-
     def cli_ok(self, *argv: str) -> object:
         code, payload = self.run_cli(*argv)
         self.assertEqual(code, 0, argv)

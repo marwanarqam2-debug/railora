@@ -8,6 +8,8 @@ import unittest
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from io import StringIO
+from json import loads as json_loads
 from pathlib import Path
 
 from railora import (
@@ -24,6 +26,7 @@ from railora import (
     tickets,
     timetable,
 )
+from railora.cli import main as cli_main
 from railora.errors import RailoraError
 from railora.migrations import MIGRATIONS
 from railora.reports import daily_summary, revenue_by_fare
@@ -131,6 +134,21 @@ class RailoraTestCase(unittest.TestCase):
             end_min=parse_clock(end),
             reason=reason,
         )
+
+    def run_cli(self, *argv: str, actor: str | None = "sam") -> tuple[int, dict[str, object]]:
+        """One CLI invocation against this case's database, JSON parsed.
+
+        Every suite that drives the CLI was restating the StringIO
+        pair, the --db/--json framing and the payload parse; the
+        framing lives here so a CLI change lands once.
+        """
+        out, err = StringIO(), StringIO()
+        framing = ["--db", str(self.store.path), "--json"]
+        if actor is not None:
+            framing += ["--actor", actor]
+        code = cli_main([*framing, *argv], out=out, err=err)
+        payload = json_loads(out.getvalue()) if out.getvalue().strip() else {}
+        return code, payload
 
     @contextmanager
     def assert_error(self, code: str) -> Iterator[None]:
