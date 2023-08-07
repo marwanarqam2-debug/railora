@@ -1193,6 +1193,17 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   high-risk sections.
 - `weather coverage-report --on DATE` — reading, seasonal and
   treatment coverage in one dated headline.
+- `weather stress-test --on DATE --phenomenon KIND --severity LEVEL`
+  with the phenomenon's measure flags — a hypothetical phenomenon
+  priced against every section and published service that day;
+  exit 1 on conflicting legs.
+- `weather briefing --on DATE` — the morning briefing: active
+  readings, restrictions and closures in force, untreated high-risk
+  sections, inspect-first assets, activations and readiness.
+- `weather recovery --on DATE [--at HH:MM]` — restrictions in force
+  judged ready to lift, expiring within six hours, or holding.
+- `weather treatment-gap --on DATE` — each section's last treatment
+  against the running season's interval; exit 1 on a gap section.
 
 ## report
 

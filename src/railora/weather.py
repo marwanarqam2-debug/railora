@@ -400,9 +400,7 @@ def withdraw_reading(
                 f"reading {reading.reference} is {reading.status}, not active to withdraw",
                 code="weather_state",
             )
-        require_second_person(
-            who, reading.recorded_by, "a reading is withdrawn by someone other than its recorder"
-        )
+        require_second_person(who, reading.recorded_by, "withdrawal needs a second person")
         live = store.scalar_int(
             "SELECT COUNT(*) AS n FROM weather_restrictions "
             "WHERE reading_id = ? AND status = 'active'",

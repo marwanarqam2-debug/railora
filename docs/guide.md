@@ -817,3 +817,11 @@ looking: `weather coverage` names sections no active reading covers,
 `weather seasonal-coverage` and `weather treatment-coverage` set plans
 and treatment against the risk, and `weather coverage-report`
 headlines them together.
+Scenarios look forward: `weather stress-test` prices a hypothetical
+flood, gust front or leaf-fall peak against a whole day's published
+services before the reading is real, `weather briefing` gathers the
+morning's sky, limits, adhesion risk, heat watch and readiness into
+one answer, `weather recovery` judges which restrictions in force
+are ready to lift and which still guard a live reading, and
+`weather treatment-gap` sets each section's last treatment against
+the interval its running season promises.

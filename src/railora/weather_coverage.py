@@ -26,9 +26,9 @@ from railora.store import Store
 
 
 def reading_coverage(store: Store, on_date: str) -> dict[str, object]:
-    """Sections and stations an active reading covers on the judged_day."""
-    judged_day = values.parse_date(on_date, field="on").isoformat()
-    active = weather.list_readings(store, status="active", on_date=judged_day)
+    """Sections and stations an active reading covers on the coverage_day."""
+    coverage_day = values.parse_date(on_date, field="on").isoformat()
+    active = weather.list_readings(store, status="active", on_date=coverage_day)
     covered_sections: set[int] = set()
     covered_stations: set[str] = set()
     phenomena: Counter[str] = Counter()
@@ -49,7 +49,7 @@ def reading_coverage(store: Store, on_date: str) -> dict[str, object]:
     ]
     stations = network.list_stations(store)
     return {
-        "on_date": judged_day,
+        "on_date": coverage_day,
         "active_readings": len(active),
         "phenomena": records.ranked_counter(dict(phenomena), key="phenomenon"),
         "sections_total": len(sections),
@@ -64,11 +64,11 @@ def reading_coverage(store: Store, on_date: str) -> dict[str, object]:
 
 def threshold_exceedances(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Readings that warranted a hard limit or closure, by phenomenon."""
-    first_day, last_day = values.parse_date_range(from_date, to_date, max_days=366)
+    exceedance_from, exceedance_to = values.parse_date_range(from_date, to_date, max_days=366)
     hard: list[dict[str, object]] = []
     by_phenomenon: Counter[str] = Counter()
     for reading in weather.list_readings(store):
-        if not first_day.isoformat() <= reading.valid_on <= last_day.isoformat():
+        if not exceedance_from.isoformat() <= reading.valid_on <= exceedance_to.isoformat():
             continue
         if reading.status == "withdrawn":
             continue
@@ -88,8 +88,8 @@ def threshold_exceedances(store: Store, from_date: str, to_date: str) -> dict[st
             )
     hard.sort(key=lambda entry: (str(entry["valid_on"]), str(entry["reference"])))
     return values.range_entry(
-        first_day,
-        last_day,
+        exceedance_from,
+        exceedance_to,
         exceedances=len(hard),
         closures_warranted=sum(1 for entry in hard if entry["closure_recommended"]),
         by_phenomenon=records.ranked_counter(dict(by_phenomenon), key="phenomenon"),
@@ -99,9 +99,9 @@ def threshold_exceedances(store: Store, from_date: str, to_date: str) -> dict[st
 
 
 def seasonal_coverage(store: Store, on_date: str) -> dict[str, object]:
-    """Plans covering the judged_day by kind, readiness and live activation."""
-    judged_day = values.parse_date(on_date, field="on")
-    covering = [plan for plan in seasons.list_plans(store) if plan.covers(judged_day)]
+    """Plans covering the seasonal_day by kind, readiness and live activation."""
+    seasonal_day = values.parse_date(on_date, field="on")
+    covering = [plan for plan in seasons.list_plans(store) if plan.covers(seasonal_day)]
     entries = []
     for plan in covering:
         items = seasons.list_checklist(store, plan_code=plan.code)
@@ -121,7 +121,7 @@ def seasonal_coverage(store: Store, on_date: str) -> dict[str, object]:
         )
     kinds = {str(entry["kind"]) for entry in entries if entry["status"] == "active"}
     return {
-        "on_date": judged_day.isoformat(),
+        "on_date": seasonal_day.isoformat(),
         "plans": entries,
         "kinds_covered": sorted(kinds),
         "kinds_missing": [kind for kind in seasons.PLAN_KINDS if kind not in kinds],
@@ -132,24 +132,24 @@ def seasonal_coverage(store: Store, on_date: str) -> dict[str, object]:
 
 def treatment_coverage(store: Store, on_date: str) -> dict[str, object]:
     """Recent and planned treatment set against sections at risk."""
-    judged_day = values.parse_date(on_date, field="on")
-    recent_from = (judged_day - timedelta(days=7)).isoformat()
-    planned_to = (judged_day + timedelta(days=7)).isoformat()
+    treatment_day = values.parse_date(on_date, field="on")
+    recent_from = (treatment_day - timedelta(days=7)).isoformat()
+    planned_to = (treatment_day + timedelta(days=7)).isoformat()
     recent = [
         run
         for run in treatment.list_runs(store, status="completed")
-        if recent_from <= run.run_on <= judged_day.isoformat()
+        if recent_from <= run.run_on <= treatment_day.isoformat()
     ]
     upcoming = [
         run
         for run in treatment.list_runs(store)
         if run.status in ("planned", "authorised")
-        and judged_day.isoformat() <= run.run_on <= planned_to
+        and treatment_day.isoformat() <= run.run_on <= planned_to
     ]
-    adhesion = reports.adhesion_report(store, judged_day.isoformat(), at_min=12 * 60)
+    adhesion = reports.adhesion_report(store, treatment_day.isoformat(), at_min=12 * 60)
     untreated = adhesion["untreated_high_risk"]
     return {
-        "on_date": judged_day.isoformat(),
+        "on_date": treatment_day.isoformat(),
         "completed_last_7_days": len(recent),
         "sections_treated_recently": sorted({run.section for run in recent}),
         "planned_next_7_days": len(upcoming),
@@ -162,11 +162,11 @@ def treatment_coverage(store: Store, on_date: str) -> dict[str, object]:
 
 def forecast_coverage(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Forecasts against observations, phenomenon by phenomenon."""
-    first_day, last_day = values.parse_date_range(from_date, to_date, max_days=366)
+    forecast_from, forecast_to = values.parse_date_range(from_date, to_date, max_days=366)
     forecasts: Counter[str] = Counter()
     observations: Counter[str] = Counter()
     for reading in weather.list_readings(store):
-        if not first_day.isoformat() <= reading.valid_on <= last_day.isoformat():
+        if not forecast_from.isoformat() <= reading.valid_on <= forecast_to.isoformat():
             continue
         if reading.status == "withdrawn":
             continue
@@ -188,8 +188,8 @@ def forecast_coverage(store: Store, from_date: str, to_date: str) -> dict[str, o
             }
         )
     return values.range_entry(
-        first_day,
-        last_day,
+        forecast_from,
+        forecast_to,
         phenomena=entries,
         forecasts=sum(forecasts.values()),
         observations=sum(observations.values()),
@@ -199,13 +199,13 @@ def forecast_coverage(store: Store, from_date: str, to_date: str) -> dict[str, o
 
 def coverage_report(store: Store, on_date: str) -> dict[str, object]:
     """Reading, seasonal and treatment coverage in one dated headline."""
-    judged_day = values.parse_date(on_date, field="on").isoformat()
-    reading = reading_coverage(store, judged_day)
-    seasonal = seasonal_coverage(store, judged_day)
-    treated = treatment_coverage(store, judged_day)
-    running = activations.covering_activations(store, judged_day)
+    headline_day = values.parse_date(on_date, field="on").isoformat()
+    reading = reading_coverage(store, headline_day)
+    seasonal = seasonal_coverage(store, headline_day)
+    treated = treatment_coverage(store, headline_day)
+    running = activations.covering_activations(store, headline_day)
     return {
-        "on_date": judged_day,
+        "on_date": headline_day,
         "reading_coverage_percent": reading["coverage_percent"],
         "uncovered_sections": reading["uncovered_sections"],
         "seasonal_kinds_covered": seasonal["kinds_covered"],

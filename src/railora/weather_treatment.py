@@ -316,11 +316,7 @@ def transition_run(
                 code="treatment_state",
             )
         if wanted == "authorised":
-            require_second_person(
-                who,
-                run.planned_by,
-                "a treatment run is authorised by someone other than its planner",
-            )
+            require_second_person(who, run.planned_by, "authorising needs a second person")
             section = network.get_section(store, run.section_id)
             _require_clear(
                 store,
@@ -406,19 +402,19 @@ def list_runs(
 def adhesion_state(
     store: Store, section_from: str, section_to: str, *, on_date: str, at_min: int = 0
 ) -> dict[str, object]:
-    """A section's adhesion risk now: latest reading less recent treatment."""
-    day = values.parse_date(on_date, field="on").isoformat()
+    """A state_section's adhesion risk now: latest reading less recent treatment."""
+    state_day = values.parse_date(on_date, field="on").isoformat()
     minute = values.int_range(at_min, "at_min", 0, 1439)
-    section = network.require_section(store, section_from, section_to)
-    judged_at = weather.moment(day, minute)
+    state_section = network.require_section(store, section_from, section_to)
+    judged_at = weather.moment(state_day, minute)
     candidates = [
         reading
         for reading in weather.list_readings(store, status="active")
         if reading.phenomenon in ("leaf_fall", "ice")
         and reading.adhesion_risk is not None
         and (
-            reading.section_id == section.id
-            or reading.station_code in (section.from_code, section.to_code)
+            reading.section_id == state_section.id
+            or reading.station_code in (state_section.from_code, state_section.to_code)
         )
         and weather.moment(reading.valid_on, reading.start_min) <= judged_at
         and judged_at < weather.moment(reading.valid_on, reading.end_min) + 1440
@@ -432,7 +428,10 @@ def adhesion_state(
     recent = [
         run
         for run in list_runs(
-            store, status="completed", section_from=section.from_code, section_to=section.to_code
+            store,
+            status="completed",
+            section_from=state_section.from_code,
+            section_to=state_section.to_code,
         )
         if run.ends_at <= judged_at < run.ends_at + _TREATMENT_EFFECT_MIN
     ]
@@ -440,8 +439,8 @@ def adhesion_state(
     reduction = _KIND_ANSWERS[treatment.kind][1] if treatment else 0
     residual = max(0, base - reduction) if base is not None else None
     return {
-        "section": f"{section.from_code}-{section.to_code}",
-        "on_date": day,
+        "section": f"{state_section.from_code}-{state_section.to_code}",
+        "on_date": state_day,
         "at": values.format_clock(minute),
         "reading": latest.reference if latest else None,
         "phenomenon": latest.phenomenon if latest else None,

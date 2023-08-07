@@ -174,7 +174,7 @@ class AssessmentTests(WeatherTestCase):
 
 class RestrictionTests(WeatherTestCase):
     def test_impose_effective_and_lift(self) -> None:
-        reading = self.reading()
+        reading = self.reading(adhesion_risk=81)
         imposed = self.restrict(reading)
         self.assertEqual(imposed.limit_kmh, 55)
         effective = impact.effective_limit(
@@ -202,7 +202,7 @@ class RestrictionTests(WeatherTestCase):
         self.assertEqual(lifted.to_dict()["duration_minutes"], 300)
 
     def test_restriction_refusals(self) -> None:
-        reading = self.reading()
+        reading = self.reading(adhesion_risk=82)
         with self.assert_error("weather_too_loose"):
             self.restrict(reading, limit_kmh=80)
         with self.assert_error("weather_not_slower"):
@@ -361,7 +361,7 @@ class TreatmentTests(WeatherTestCase):
         self.assertEqual(stale["residual_risk"], 80)
 
     def test_treatment_conflicts(self) -> None:
-        reading = self.reading()
+        reading = self.reading(adhesion_risk=83)
         with self.assert_error("treatment_phenomenon"):
             self.plan(kind="snow_clearing", reading_reference=reading.reference)
         self.plan()
@@ -416,8 +416,8 @@ class SeasonTests(WeatherTestCase):
         self.assertEqual(approved.approved_by, "pat")
 
     def test_checklist_done_waive_and_overdue(self) -> None:
-        plan = self.plan_leaf_season()
-        item = self.sand_item(plan)
+        plan = self.plan_leaf_season("LEAF26")
+        item = self.sand_item(plan, title="Stock sand at Alpine")
         with self.assert_error("season_checklist_duplicate"):
             self.sand_item(plan, owner="pat", due_on="2026-09-20")
         with self.assert_error("segregation_of_duties"):
@@ -445,7 +445,7 @@ class SeasonTests(WeatherTestCase):
         self.assertEqual(refreshed.to_dict()["readiness_percent"], 100.0)
 
     def test_activation_by_reading_and_by_hand(self) -> None:
-        plan = self.plan_leaf_season()
+        plan = self.plan_leaf_season("WINT26")
         weak = self.reading(adhesion_risk=50)
         with self.assert_error("season_threshold"):
             activations.activate_plan(

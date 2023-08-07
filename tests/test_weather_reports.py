@@ -9,6 +9,7 @@ from railora import weather_activations as activations
 from railora import weather_analytics as analytics
 from railora import weather_coverage as coverage
 from railora import weather_reports as reports
+from railora import weather_scenarios as scenarios
 from railora import weather_seasons as seasons
 from railora import weather_treatment as treatment
 from railora.values import parse_clock
@@ -78,8 +79,8 @@ class ReportTests(WeatherTestCase):
         self.assertEqual(watch["assets_at_risk"][0]["buckling_risk_score"], 10)  # type: ignore[index]
 
     def test_seasonal_readiness_against_the_clock(self) -> None:
-        plan = self.plan_leaf_season()
-        item = self.sand_item(plan)
+        plan = self.plan_leaf_season("HEAT26")
+        item = self.sand_item(plan, title="Stock sand at Alpine")
         readiness = reports.seasonal_readiness(self.store, DAY)
         self.assertTrue(readiness["partial"])
         entry = readiness["plans"][0]  # type: ignore[index]
@@ -264,7 +265,7 @@ class AnalyticsTests(WeatherTestCase):
         sanding = treated["treatment_kinds"][0]  # type: ignore[index]
         self.assertEqual(sanding["completion_rate_percent"], 100.0)
         self.assertEqual(sanding["mean_minutes"], 70.0)
-        plan = self.plan_leaf_season()
+        plan = self.plan_leaf_season("FLOOD26")
         activation = activations.activate_plan(
             self.store,
             "sam",
@@ -310,8 +311,8 @@ class CoverageTests(WeatherTestCase):
 
     def test_seasonal_treatment_and_headline_coverage(self) -> None:
         self.reading()
-        plan = self.plan_leaf_season()
-        item = self.sand_item(plan)
+        plan = self.plan_leaf_season("SNOW26")
+        item = self.sand_item(plan, title="Order de-icing salt")
         seasonal = coverage.seasonal_coverage(self.store, DAY)
         self.assertEqual(seasonal["kinds_covered"], ["leaf_fall"])
         self.assertIn("winter", seasonal["kinds_missing"])  # type: ignore[arg-type]
@@ -326,3 +327,71 @@ class CoverageTests(WeatherTestCase):
         seasons.settle_checklist_item(self.store, "sam", item.reference, "done", on_date=DAY)
         settled = coverage.seasonal_coverage(self.store, DAY)
         self.assertFalse(settled["partial"])
+
+
+class ScenarioTests(WeatherTestCase):
+    def test_stress_test_prices_a_hypothetical_flood(self) -> None:
+        calm = scenarios.stress_test(
+            self.store,
+            DAY,
+            phenomenon="rain",
+            severity="minor",
+            measures={"precip_tenths_mm": 50},
+        )
+        self.assertIsNone(calm["recommended_limit_kmh"])
+        self.assertEqual(calm["conflicting_legs"], 0)
+        self.assertFalse(calm["partial"])
+        flood = scenarios.stress_test(
+            self.store,
+            DAY,
+            phenomenon="flood",
+            severity="critical",
+            measures={"precip_tenths_mm": 1600},
+        )
+        self.assertTrue(flood["closure_recommended"])
+        self.assertEqual(flood["affected_services"], ["IC1"])
+        self.assertEqual(flood["conflicting_legs"], 2)
+        self.assertEqual(flood["sections_total"], 2)
+        self.assertTrue(flood["partial"])
+        leaf = scenarios.stress_test(
+            self.store,
+            DAY,
+            phenomenon="leaf_fall",
+            severity="major",
+            measures={"adhesion_risk": 80},
+        )
+        self.assertEqual(leaf["recommended_limit_kmh"], 55)
+        self.assertEqual(leaf["worst_section"], "ALP-BRK")
+        self.assertGreater(leaf["extra_minutes_total"], 0)  # type: ignore[arg-type]
+
+    def test_briefing_recovery_and_treatment_gap(self) -> None:
+        leaf = self.reading()
+        restriction = self.restrict(leaf)
+        briefing = scenarios.morning_briefing(self.store, DAY)
+        self.assertEqual(briefing["active_readings"], 1)
+        self.assertEqual(briefing["restrictions_in_force"], [restriction.reference])
+        self.assertEqual(briefing["closures_in_force"], [])
+        self.assertEqual(briefing["untreated_high_risk"], ["ALP-BRK"])
+        self.assertTrue(briefing["partial"])
+        holding = scenarios.recovery_judging(self.store, DAY, at_min=parse_clock("09:00"))
+        self.assertEqual(holding["in_force"], 1)
+        self.assertEqual(holding["holding"], 1)
+        self.assertEqual(holding["restrictions"][0]["verdict"], "holding")  # type: ignore[index]
+        late = scenarios.recovery_judging(self.store, DAY, at_min=parse_clock("16:30"))
+        self.assertEqual(late["expires_soon"], 1)
+        after = scenarios.recovery_judging(self.store, DAY, at_min=parse_clock("18:30"))
+        self.assertEqual(after["in_force"], 0)
+        plan = self.plan_leaf_season("GAP26")
+        activations.activate_plan(
+            self.store,
+            "sam",
+            plan.code,
+            activated_on=DAY,
+            activated_min=parse_clock("07:15"),
+            authorised_by="pat",
+            reason="adhesion reports from drivers",
+        )
+        gap = scenarios.treatment_gap(self.store, DAY)
+        self.assertEqual(gap["interval_days"], 2)
+        self.assertIn("ALP-BRK", gap["gap_sections"])  # type: ignore[arg-type]
+        self.assertTrue(gap["partial"])

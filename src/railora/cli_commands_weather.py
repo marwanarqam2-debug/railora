@@ -15,12 +15,14 @@ from railora import (
     weather_analytics,
     weather_coverage,
     weather_reports,
+    weather_scenarios,
     weather_seasons,
 )
 from railora import weather_impact as impact
 from railora import weather_restrictions as restrictions
 from railora import weather_treatment as treatment
 from railora.cli_handlers import Handler, clock_or_none, dated, listed, section_pair, transitions
+from railora.store import Store
 from railora.values import parse_clock
 
 
@@ -54,6 +56,22 @@ def _reading(kind: str) -> Handler:
     ).to_dict()
 
 
+def _assess(store: Store, reference: str) -> dict[str, object]:
+    """One reading's threshold assessment alone, closure partial."""
+    reading = weather.get_reading(store, reference)
+    judged = reading.assessment
+    return {
+        "reference": reading.reference,
+        "phenomenon": reading.phenomenon,
+        "severity": reading.severity,
+        "place": reading.place,
+        "recommended_limit_kmh": judged.limit_kmh,
+        "closure_recommended": judged.closure,
+        "rationale": judged.rationale,
+        "partial": judged.closure,
+    }
+
+
 WEATHER_COMMANDS: dict[str, Handler] = {
     "forecast": _reading("forecast"),
     "observe": _reading("observed"),
@@ -70,7 +88,7 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         )
     ),
     "reading-show": lambda a, s: weather.reading_detail(s, a.reference),
-    "assess": lambda a, s: weather.get_reading(s, a.reference).to_dict(),
+    "assess": lambda a, s: _assess(s, a.reference),
     "reading-withdraw": lambda a, s: weather.withdraw_reading(
         s, a.actor, a.reference, note=a.note
     ).to_dict(),
@@ -250,4 +268,24 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "seasonal-coverage": lambda a, s: weather_coverage.seasonal_coverage(s, a.on_date),
     "treatment-coverage": lambda a, s: weather_coverage.treatment_coverage(s, a.on_date),
     "coverage-report": lambda a, s: weather_coverage.coverage_report(s, a.on_date),
+    "stress-test": lambda a, s: weather_scenarios.stress_test(
+        s,
+        a.on_date,
+        phenomenon=a.phenomenon,
+        severity=a.severity,
+        measures={
+            "temp_tenths_c": a.temp_tenths_c,
+            "wind_kmh": a.wind_kmh,
+            "gust_kmh": a.gust_kmh,
+            "precip_tenths_mm": a.precip_tenths_mm,
+            "snow_cm": a.snow_cm,
+            "visibility_m": a.visibility_m,
+            "adhesion_risk": a.adhesion_risk,
+        },
+    ),
+    "briefing": lambda a, s: weather_scenarios.morning_briefing(s, a.on_date),
+    "recovery": lambda a, s: weather_scenarios.recovery_judging(
+        s, a.on_date, at_min=clock_or_none(a.at, field="at") or 0
+    ),
+    "treatment-gap": lambda a, s: weather_scenarios.treatment_gap(s, a.on_date),
 }

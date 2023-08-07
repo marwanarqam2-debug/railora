@@ -215,9 +215,7 @@ def transition_plan(store: Store, actor: str | None, code: str, target: str) -> 
                 raise StateError(
                     f"plan {plan.code} is {plan.status}, not draft to approve", code="season_state"
                 )
-            require_second_person(
-                who, plan.created_by, "a seasonal plan is approved by someone other than its author"
-            )
+            require_second_person(who, plan.created_by, "approval needs a second person")
             store.execute(
                 "UPDATE seasonal_plans SET status = 'active', approved_by = ? WHERE code = ?",
                 (who, plan.code),
@@ -342,9 +340,7 @@ def settle_checklist_item(
                 f"checklist item {item.reference} is {item.status}", code="season_checklist_state"
             )
         if wanted == "waived":
-            require_second_person(
-                who, item.owner, "readiness work is waived by someone other than its owner"
-            )
+            require_second_person(who, item.owner, "waiving needs someone other than the owner")
         store.execute(
             "UPDATE seasonal_checklist_items SET status = ?, completed_by = ?, "
             "completed_on = ?, note = ? WHERE id = ?",

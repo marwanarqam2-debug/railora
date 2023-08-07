@@ -35,7 +35,7 @@ def _range(from_date: str, to_date: str) -> tuple[str, str]:
 
 def delay_attribution(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Weather delay against all delay, by severity and worst service."""
-    first_day, last_day = _range(from_date, to_date)
+    delay_from, delay_to = _range(from_date, to_date)
     totals = store.fetchone(
         "SELECT COALESCE(SUM(i.delay_min), 0) AS total_delay, "
         "COALESCE(SUM(CASE WHEN i.category = 'weather' THEN i.delay_min END), 0) "
@@ -45,7 +45,7 @@ def delay_attribution(store: Store, from_date: str, to_date: str) -> dict[str, o
         "THEN 1 ELSE 0 END) AS open_weather_incidents, COUNT(*) AS incidents "
         "FROM incidents i JOIN services s ON s.id = i.service_id "
         "WHERE s.service_date BETWEEN ? AND ?",
-        (first_day, last_day),
+        (delay_from, delay_to),
     )
     by_severity = records.dict_rows(
         store,
@@ -54,7 +54,7 @@ def delay_attribution(store: Store, from_date: str, to_date: str) -> dict[str, o
         "FROM incidents i JOIN services s ON s.id = i.service_id "
         "WHERE i.category = 'weather' AND s.service_date BETWEEN ? AND ? "
         "GROUP BY i.severity ORDER BY delay_minutes DESC, i.severity",
-        (first_day, last_day),
+        (delay_from, delay_to),
     )
     worst_services = records.dict_rows(
         store,
@@ -63,20 +63,20 @@ def delay_attribution(store: Store, from_date: str, to_date: str) -> dict[str, o
         "FROM incidents i JOIN services s ON s.id = i.service_id "
         "WHERE i.category = 'weather' AND s.service_date BETWEEN ? AND ? "
         "GROUP BY s.code, s.service_date ORDER BY delay_minutes DESC, s.code LIMIT 10",
-        (first_day, last_day),
+        (delay_from, delay_to),
     )
     disruptions_row = store.fetchone(
         "SELECT COUNT(*) AS declared, "
         "SUM(CASE WHEN status IN ('declared', 'active') THEN 1 ELSE 0 END) AS live "
         "FROM disruptions WHERE cause = 'weather' AND declared_on BETWEEN ? AND ?",
-        (first_day, last_day),
+        (delay_from, delay_to),
     )
     total_delay = int(totals["total_delay"]) if totals else 0
     weather_delay = int(totals["weather_delay"]) if totals else 0
     open_weather = int(totals["open_weather_incidents"] or 0) if totals else 0
     return values.range_entry(
-        first_day,
-        last_day,
+        delay_from,
+        delay_to,
         incidents=int(totals["incidents"]) if totals else 0,
         total_delay_minutes=total_delay,
         weather_incidents=int(totals["weather_incidents"] or 0) if totals else 0,
@@ -93,37 +93,37 @@ def delay_attribution(store: Store, from_date: str, to_date: str) -> dict[str, o
 
 def weather_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """The range in one answer: readings, restrictions, treatment, delay."""
-    first_day, last_day = _range(from_date, to_date)
+    report_from, report_to = _range(from_date, to_date)
     by_phenomenon = records.dict_rows(
         store,
         "SELECT phenomenon, kind, COUNT(*) AS readings, "
         "SUM(CASE WHEN severity = 'critical' THEN 1 ELSE 0 END) AS critical "
         "FROM weather_readings WHERE valid_on BETWEEN ? AND ? AND status <> 'withdrawn' "
         "GROUP BY phenomenon, kind ORDER BY phenomenon, kind",
-        (first_day, last_day),
+        (report_from, report_to),
     )
     imposed = [
         row
         for row in restrictions.list_restrictions(store)
-        if first_day <= row.imposed_on <= last_day
+        if report_from <= row.imposed_on <= report_to
     ]
-    runs = [row for row in treatment.list_runs(store) if first_day <= row.run_on <= last_day]
+    runs = [row for row in treatment.list_runs(store) if report_from <= row.run_on <= report_to]
     started = [
         row
         for row in activations.list_activations(store)
-        if first_day <= row.activated_on <= last_day
+        if report_from <= row.activated_on <= report_to
     ]
     critical_active = store.scalar_int(
         "SELECT COUNT(*) AS n FROM weather_readings WHERE valid_on BETWEEN ? AND ? "
         "AND status = 'active' AND severity = 'critical'",
-        (first_day, last_day),
+        (report_from, report_to),
         "n",
     )
     closures = [row for row in imposed if row.kind == "closure"]
-    attribution = delay_attribution(store, first_day, last_day)
+    attribution = delay_attribution(store, report_from, report_to)
     return values.range_entry(
-        first_day,
-        last_day,
+        report_from,
+        report_to,
         readings_by_phenomenon=by_phenomenon,
         readings=sum(records.as_int(row["readings"]) for row in by_phenomenon),
         critical_active_readings=critical_active,
@@ -162,9 +162,9 @@ def forecast_accuracy(store: Store, from_date: str, to_date: str) -> dict[str, o
     nobody forecast is a miss -- the two errors a railway feels
     differently, counted separately.
     """
-    first_day, last_day = _range(from_date, to_date)
+    accuracy_from, accuracy_to = _range(from_date, to_date)
     readings = [
-        row for row in weather.list_readings(store) if first_day <= row.valid_on <= last_day
+        row for row in weather.list_readings(store) if accuracy_from <= row.valid_on <= accuracy_to
     ]
     forecasts = [row for row in readings if row.kind == "forecast" and row.status != "withdrawn"]
     observed = [row for row in readings if row.kind == "observed" and row.status == "active"]
@@ -216,8 +216,8 @@ def forecast_accuracy(store: Store, from_date: str, to_date: str) -> dict[str, o
     ]
     hits = exact + under + over
     return values.range_entry(
-        first_day,
-        last_day,
+        accuracy_from,
+        accuracy_to,
         forecasts=len(forecasts),
         observations=len(observed),
         hits=hits,
@@ -237,11 +237,11 @@ def forecast_accuracy(store: Store, from_date: str, to_date: str) -> dict[str, o
 
 def adhesion_report(store: Store, on_date: str, *, at_min: int = 0) -> dict[str, object]:
     """Every section's adhesion risk, treated or merely hoped for."""
-    day = values.parse_date(on_date, field="on").isoformat()
+    adhesion_day = values.parse_date(on_date, field="on").isoformat()
     minute = values.int_range(at_min, "at_min", 0, 1439)
     states = [
         treatment.adhesion_state(
-            store, section.from_code, section.to_code, on_date=day, at_min=minute
+            store, section.from_code, section.to_code, on_date=adhesion_day, at_min=minute
         )
         for section in network.list_sections(store)
     ]
@@ -260,7 +260,7 @@ def adhesion_report(store: Store, on_date: str, *, at_min: int = 0) -> dict[str,
         and not entry["treated"]
     ]
     return {
-        "on_date": day,
+        "on_date": adhesion_day,
         "at": values.format_clock(minute),
         "sections": states,
         "untreated_high_risk": [entry["section"] for entry in untreated_high],
@@ -274,14 +274,16 @@ def adhesion_report(store: Store, on_date: str, *, at_min: int = 0) -> dict[str,
 
 
 def heat_watch(store: Store, on_date: str) -> dict[str, object]:
-    """Rail assets a hot day threatens, buckling risk scored and ranked.
+    """Rail assets a hot heat_day threatens, buckling risk scored and ranked.
 
     Score is temperature band plus condition risk plus overdue
     inspection: hot, poor and unexamined rail is the combination
     that buckles, and it sorts to the top for inspection first.
     """
-    day = values.parse_date(on_date, field="on")
-    heat = weather.list_readings(store, phenomenon="heat", status="active", on_date=day.isoformat())
+    heat_day = values.parse_date(on_date, field="on")
+    heat = weather.list_readings(
+        store, phenomenon="heat", status="active", on_date=heat_day.isoformat()
+    )
     hottest = max((row.temp_tenths_c or 0 for row in heat), default=None)
     sections = network.list_sections(store)
     touched_sections: set[int] = set()
@@ -307,7 +309,7 @@ def heat_watch(store: Store, on_date: str) -> dict[str, object]:
             temp_points = (
                 4 if hottest >= 400 else 3 if hottest >= 350 else 2 if hottest >= 320 else 1
             )
-        overdue = asset.next_inspection_due_on < day
+        overdue = asset.next_inspection_due_on < heat_day
         score = temp_points + assets.CONDITION_RISK[asset.condition_grade] + (3 if overdue else 0)
         entries.append(
             {
@@ -325,7 +327,7 @@ def heat_watch(store: Store, on_date: str) -> dict[str, object]:
         key=lambda entry: (-records.as_int(entry["buckling_risk_score"]), str(entry["asset"]))
     )
     return {
-        "on_date": day.isoformat(),
+        "on_date": heat_day.isoformat(),
         "heat_readings": [row.to_dict() for row in heat],
         "hottest_tenths_c": hottest,
         "assets_at_risk": entries,
@@ -336,21 +338,21 @@ def heat_watch(store: Store, on_date: str) -> dict[str, object]:
 
 def seasonal_readiness(store: Store, on_date: str) -> dict[str, object]:
     """Plans approaching or in season, judged against their checklists."""
-    day = values.parse_date(on_date, field="on")
-    horizon = day + timedelta(days=90)
-    entries: list[dict[str, object]] = []
+    readiness_day = values.parse_date(on_date, field="on")
+    horizon = readiness_day + timedelta(days=90)
+    plan_entries: list[dict[str, object]] = []
     for plan in seasons.list_plans(store):
-        if plan.status == "retired" or plan.valid_to < day.isoformat():
+        if plan.status == "retired" or plan.valid_to < readiness_day.isoformat():
             continue
         if plan.valid_from > horizon.isoformat():
             continue
         items = seasons.list_checklist(store, plan_code=plan.code)
         open_items = [item for item in items if item.status == "open"]
-        overdue = [item for item in open_items if item.due_on < day.isoformat()]
+        overdue = [item for item in open_items if item.due_on < readiness_day.isoformat()]
         done = sum(1 for item in items if item.status in ("done", "waived"))
-        days_to_start = (date.fromisoformat(plan.valid_from) - day).days
+        days_to_start = (date.fromisoformat(plan.valid_from) - readiness_day).days
         ready = bool(items) and not open_items
-        entries.append(
+        plan_entries.append(
             {
                 "plan": plan.code,
                 "kind": plan.kind,
@@ -369,10 +371,12 @@ def seasonal_readiness(store: Store, on_date: str) -> dict[str, object]:
                 "needs_attention": bool(overdue) or (days_to_start <= 30 and not ready),
             }
         )
-    entries.sort(key=lambda entry: (records.as_int(entry["days_to_start"]), str(entry["plan"])))
+    plan_entries.sort(
+        key=lambda entry: (records.as_int(entry["days_to_start"]), str(entry["plan"]))
+    )
     return {
-        "on_date": day.isoformat(),
-        "plans": entries,
-        "ready_plans": sum(1 for entry in entries if entry["ready"]),
-        "partial": any(entry["needs_attention"] for entry in entries),
+        "on_date": readiness_day.isoformat(),
+        "plans": plan_entries,
+        "ready_plans": sum(1 for entry in plan_entries if entry["ready"]),
+        "partial": any(entry["needs_attention"] for entry in plan_entries),
     }

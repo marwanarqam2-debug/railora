@@ -41,13 +41,13 @@ def _mean(total: int, count: int) -> float | None:
 
 def phenomenon_pareto(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Readings by phenomenon, weighted, with cumulative share."""
-    first_day, last_day = _range(from_date, to_date)
+    pareto_from, pareto_to = _range(from_date, to_date)
     rows = records.dict_rows(
         store,
         "SELECT phenomenon, severity, COUNT(*) AS readings FROM weather_readings "
         "WHERE valid_on BETWEEN ? AND ? AND status <> 'withdrawn' "
         "GROUP BY phenomenon, severity",
-        (first_day.isoformat(), last_day.isoformat()),
+        (pareto_from.isoformat(), pareto_to.isoformat()),
     )
     counts: Counter[str] = Counter()
     weighted: Counter[str] = Counter()
@@ -78,8 +78,8 @@ def phenomenon_pareto(store: Store, from_date: str, to_date: str) -> dict[str, o
         key=lambda entry: (-records.as_int(entry["weighted_score"]), str(entry["phenomenon"]))
     )
     return values.range_entry(
-        first_day,
-        last_day,
+        pareto_from,
+        pareto_to,
         phenomena=phenomenon_entries,
         readings=total,
         dominant_phenomenon=phenomenon_entries[0]["phenomenon"] if phenomenon_entries else None,
@@ -89,10 +89,10 @@ def phenomenon_pareto(store: Store, from_date: str, to_date: str) -> dict[str, o
 
 def monthly_trend(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Month by month: readings, closures, treatment and weather delay."""
-    first_day, last_day = _range(from_date, to_date)
+    trend_from, trend_to = _range(from_date, to_date)
     months: dict[str, dict[str, object]] = {}
-    cursor = first_day.replace(day=1)
-    while cursor <= last_day:
+    cursor = trend_from.replace(day=1)
+    while cursor <= trend_to:
         key = cursor.isoformat()[:7]
         months[key] = {
             "month": key,
@@ -112,17 +112,17 @@ def monthly_trend(store: Store, from_date: str, to_date: str) -> dict[str, objec
 
     for reading in weather.list_readings(store):
         if (
-            first_day.isoformat() <= reading.valid_on <= last_day.isoformat()
+            trend_from.isoformat() <= reading.valid_on <= trend_to.isoformat()
             and reading.status != "withdrawn"
         ):
             bump(reading.valid_on, "readings")
             if reading.severity == "critical":
                 bump(reading.valid_on, "critical_readings")
     for row in restrictions.list_restrictions(store):
-        if first_day.isoformat() <= row.imposed_on <= last_day.isoformat():
+        if trend_from.isoformat() <= row.imposed_on <= trend_to.isoformat():
             bump(row.imposed_on, "closures" if row.kind == "closure" else "restrictions")
     for run in treatment.list_runs(store, status="completed"):
-        if first_day.isoformat() <= run.run_on <= last_day.isoformat():
+        if trend_from.isoformat() <= run.run_on <= trend_to.isoformat():
             bump(run.run_on, "treatment_completed")
     delay_rows = records.dict_rows(
         store,
@@ -130,7 +130,7 @@ def monthly_trend(store: Store, from_date: str, to_date: str) -> dict[str, objec
         "COALESCE(SUM(i.delay_min), 0) AS delay_minutes FROM incidents i "
         "JOIN services s ON s.id = i.service_id WHERE i.category = 'weather' "
         "AND s.service_date BETWEEN ? AND ? GROUP BY month",
-        (first_day.isoformat(), last_day.isoformat()),
+        (trend_from.isoformat(), trend_to.isoformat()),
     )
     for delay_row in delay_rows:
         bump(
@@ -145,8 +145,8 @@ def monthly_trend(store: Store, from_date: str, to_date: str) -> dict[str, objec
         default=None,
     )
     return values.range_entry(
-        first_day,
-        last_day,
+        trend_from,
+        trend_to,
         months=monthly_entries,
         worst_delay_month=worst["month"]
         if worst and records.as_int(worst["weather_delay_minutes"])
@@ -157,7 +157,7 @@ def monthly_trend(store: Store, from_date: str, to_date: str) -> dict[str, objec
 
 def place_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Readings, restrictions and closure minutes collected by place."""
-    first_day, last_day = _range(from_date, to_date)
+    place_from, place_to = _range(from_date, to_date)
     reading_rows = records.dict_rows(
         store,
         "SELECT CASE WHEN sec.id IS NULL THEN w.station_code "
@@ -165,7 +165,7 @@ def place_summary(store: Store, from_date: str, to_date: str) -> dict[str, objec
         "SUM(CASE WHEN w.severity = 'critical' THEN 1 ELSE 0 END) AS critical "
         "FROM weather_readings w LEFT JOIN sections sec ON sec.id = w.section_id "
         "WHERE w.valid_on BETWEEN ? AND ? AND w.status <> 'withdrawn' GROUP BY place",
-        (first_day.isoformat(), last_day.isoformat()),
+        (place_from.isoformat(), place_to.isoformat()),
     )
     places: dict[str, dict[str, object]] = {}
     for row in reading_rows:
@@ -178,7 +178,7 @@ def place_summary(store: Store, from_date: str, to_date: str) -> dict[str, objec
             "closure_minutes": 0,
         }
     for imposed in restrictions.list_restrictions(store):
-        if not first_day.isoformat() <= imposed.imposed_on <= last_day.isoformat():
+        if not place_from.isoformat() <= imposed.imposed_on <= place_to.isoformat():
             continue
         entry = places.setdefault(
             imposed.section,
@@ -207,8 +207,8 @@ def place_summary(store: Store, from_date: str, to_date: str) -> dict[str, objec
         ),
     )
     return values.range_entry(
-        first_day,
-        last_day,
+        place_from,
+        place_to,
         places=place_entries,
         places_affected=len(place_entries),
         partial=any(records.as_int(entry["closures"]) > 0 for entry in place_entries),
@@ -217,13 +217,13 @@ def place_summary(store: Store, from_date: str, to_date: str) -> dict[str, objec
 
 def restriction_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Restrictions by kind and phenomenon, durations and the longest."""
-    first_day, last_day = _range(from_date, to_date)
+    restriction_from, restriction_to = _range(from_date, to_date)
     imposed = [
         row
         for row in restrictions.list_restrictions(store)
-        if first_day.isoformat() <= row.imposed_on <= last_day.isoformat()
+        if restriction_from.isoformat() <= row.imposed_on <= restriction_to.isoformat()
     ]
-    range_end = weather.moment(last_day.isoformat(), 1440)
+    range_end = weather.moment(restriction_to.isoformat(), 1440)
     by_phenomenon: Counter[str] = Counter()
     durations: list[int] = []
     longest: restrictions.WeatherRestriction | None = None
@@ -235,8 +235,8 @@ def restriction_summary(store: Store, from_date: str, to_date: str) -> dict[str,
             longest = row
     closures = [row for row in imposed if row.kind == "closure"]
     return values.range_entry(
-        first_day,
-        last_day,
+        restriction_from,
+        restriction_to,
         imposed=len(imposed),
         closures=len(closures),
         lifted=sum(1 for row in imposed if row.status == "lifted"),
@@ -254,11 +254,11 @@ def restriction_summary(store: Store, from_date: str, to_date: str) -> dict[str,
 
 def treatment_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Treatment runs by kind: planned against completed, sand laid."""
-    first_day, last_day = _range(from_date, to_date)
+    treatment_from, treatment_to = _range(from_date, to_date)
     runs = [
         row
         for row in treatment.list_runs(store)
-        if first_day.isoformat() <= row.run_on <= last_day.isoformat()
+        if treatment_from.isoformat() <= row.run_on <= treatment_to.isoformat()
     ]
     treatment_kinds: dict[str, dict[str, object]] = {}
     for run in runs:
@@ -290,8 +290,8 @@ def treatment_summary(store: Store, from_date: str, to_date: str) -> dict[str, o
         treatment_entries.append(entry)
     treatment_entries.sort(key=lambda entry: str(entry["kind"]))
     return values.range_entry(
-        first_day,
-        last_day,
+        treatment_from,
+        treatment_to,
         treatment_kinds=treatment_entries,
         runs=len(runs),
         completed=sum(1 for row in runs if row.status == "completed"),
@@ -303,11 +303,11 @@ def treatment_summary(store: Store, from_date: str, to_date: str) -> dict[str, o
 
 def activation_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Seasonal activations by kind, triggered against manual, durations."""
-    first_day, last_day = _range(from_date, to_date)
+    activation_from, activation_to = _range(from_date, to_date)
     started = [
         row
         for row in activations.list_activations(store)
-        if first_day.isoformat() <= row.activated_on <= last_day.isoformat()
+        if activation_from.isoformat() <= row.activated_on <= activation_to.isoformat()
     ]
     activation_kinds: dict[str, dict[str, object]] = {}
     for row in started:
@@ -328,7 +328,7 @@ def activation_summary(store: Store, from_date: str, to_date: str) -> dict[str, 
         )
         if row.status == "active":
             entry["still_active"] = records.as_int(entry["still_active"]) + 1
-        ended = date.fromisoformat(row.ended_on) if row.ended_on else last_day
+        ended = date.fromisoformat(row.ended_on) if row.ended_on else activation_to
         entry["days"] = records.as_int(entry["days"]) + max(
             0, (ended - date.fromisoformat(row.activated_on)).days
         )
@@ -340,8 +340,8 @@ def activation_summary(store: Store, from_date: str, to_date: str) -> dict[str, 
         activation_entries.append(entry)
     activation_entries.sort(key=lambda entry: str(entry["kind"]))
     return values.range_entry(
-        first_day,
-        last_day,
+        activation_from,
+        activation_to,
         activation_kinds=activation_entries,
         activations=len(started),
         manual=sum(1 for row in started if row.reading_id is None),
