@@ -193,9 +193,9 @@ def plan_run(
     """Plan one treatment run, crewed, powered and clear of commitments."""
     run_kind = values.require_choice(kind, TREATMENT_KINDS, field="treatment kind")
     day = values.parse_date(run_on, field="run_on")
-    start = values.int_range(start_min, "start_min", 0, 1439)
-    end = values.int_range(end_min, "end_min", 1, 2879)
-    if not 15 <= end - start <= 720:
+    run_start = values.int_range(start_min, "start_min", 0, 1439)
+    run_end = values.int_range(end_min, "end_min", 1, 2879)
+    if not 15 <= run_end - run_start <= 720:
         raise ValidationError(
             "a treatment run lasts 15 minutes to 12 hours", code="treatment_window"
         )
@@ -244,7 +244,10 @@ def plan_run(
             )
             if not weather.windows_overlap(
                 reading_window,
-                (weather.moment(day.isoformat(), start), weather.moment(day.isoformat(), end)),
+                (
+                    weather.moment(day.isoformat(), run_start),
+                    weather.moment(day.isoformat(), run_end),
+                ),
             ):
                 raise ValidationError(
                     "the run does not overlap the reading that called for it",
@@ -256,7 +259,10 @@ def plan_run(
             unit_code=unit.code,
             driver_code=driver.code,
             day=day,
-            window=(weather.moment(day.isoformat(), start), weather.moment(day.isoformat(), end)),
+            window=(
+                weather.moment(day.isoformat(), run_start),
+                weather.moment(day.isoformat(), run_end),
+            ),
         )
         reference = records.new_reference(store, "treatment_runs", "TR")
         store.execute(
@@ -269,8 +275,8 @@ def plan_run(
                 section.id,
                 reading.id if reading else None,
                 day.isoformat(),
-                start,
-                end,
+                run_start,
+                run_end,
                 unit.code,
                 driver.code,
                 who,
@@ -380,20 +386,20 @@ def list_runs(
     section_to: str | None = None,
 ) -> list[TreatmentRun]:
     """Treatment runs in running order, optionally filtered."""
-    section_id = network.section_filter_id(store, section_from, section_to)
-    filters = (
+    run_section_id = network.section_filter_id(store, section_from, section_to)
+    run_filters = (
         values.choice_or_none(status, TREATMENT_STATUSES, field="status"),
         values.choice_or_none(kind, TREATMENT_KINDS, field="treatment kind"),
         values.date_or_none(on_date, field="on"),
         values.code_or_none(unit_code, field="unit code"),
         values.code_or_none(driver_code, field="driver code"),
-        section_id,
+        run_section_id,
     )
     return records.filtered_list(
         store,
         _RUN_SELECT,
         ("t.status", "t.kind", "t.run_on", "t.unit_code", "t.driver_code", "t.section_id"),
-        filters,
+        run_filters,
         "t.run_on, t.start_min, t.reference",
         _run_from_row,
     )

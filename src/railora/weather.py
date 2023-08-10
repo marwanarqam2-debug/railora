@@ -285,9 +285,9 @@ def record_reading(
     weather = values.require_choice(phenomenon, PHENOMENA, field="phenomenon")
     level = values.require_choice(severity, WEATHER_SEVERITIES, field="severity")
     day = values.parse_date(valid_on, field="valid_on")
-    start = values.int_range(start_min, "start_min", 0, 1439)
-    end = values.int_range(end_min, "end_min", 1, 2879)
-    if end <= start or end - start > 1440:
+    window_start = values.int_range(start_min, "start_min", 0, 1439)
+    window_end = values.int_range(end_min, "end_min", 1, 2879)
+    if window_end <= window_start or window_end - window_start > 1440:
         raise ValidationError(
             "a reading window runs forward at most 24 hours", code="weather_window"
         )
@@ -339,8 +339,8 @@ def record_reading(
                 day.isoformat(),
                 section.id if section else None,
                 station,
-                end,
-                start,
+                window_end,
+                window_start,
                 replaced.id if replaced else -1,
             ),
         )
@@ -365,8 +365,8 @@ def record_reading(
                 station,
                 section.id if section else None,
                 day.isoformat(),
-                start,
-                end,
+                window_start,
+                window_end,
                 measures["temp_tenths_c"],
                 measures["wind_kmh"],
                 measures["gust_kmh"],
@@ -394,31 +394,33 @@ def withdraw_reading(
     """Withdraw a reading as wrong; a second person, and never under a live restriction."""
     remark = values.require_text(note, field="note", max_length=500)
     with store.mutation(actor) as who:
-        reading = get_reading(store, reference)
-        if reading.status != "active":
+        withdrawn_reading = get_reading(store, reference)
+        if withdrawn_reading.status != "active":
             raise StateError(
-                f"reading {reading.reference} is {reading.status}, not active to withdraw",
+                f"reading {withdrawn_reading.reference} is {withdrawn_reading.status}, not active",
                 code="weather_state",
             )
-        require_second_person(who, reading.recorded_by, "withdrawal needs a second person")
+        require_second_person(
+            who, withdrawn_reading.recorded_by, "withdrawal needs a second person"
+        )
         live = store.scalar_int(
             "SELECT COUNT(*) AS n FROM weather_restrictions "
             "WHERE reading_id = ? AND status = 'active'",
-            (reading.id,),
+            (withdrawn_reading.id,),
             "n",
         )
         if live:
             raise ConflictError(
-                f"reading {reading.reference} still carries {live} active restriction(s); "
+                f"reading {withdrawn_reading.reference} carries {live} active restriction(s); "
                 "lift them first",
                 code="weather_live_restriction",
             )
         store.execute(
             "UPDATE weather_readings SET status = 'withdrawn', withdrawn_by = ?, "
             "withdraw_note = ? WHERE id = ?",
-            (who, remark, reading.id),
+            (who, remark, withdrawn_reading.id),
         )
-        store.audit(who, "weather.withdraw", "weather_reading", reading.reference, remark)
+        store.audit(who, "weather.withdraw", "weather_reading", withdrawn_reading.reference, remark)
     return get_reading(store, reference)
 
 
@@ -435,15 +437,15 @@ def list_readings(
     section_to: str | None = None,
 ) -> list[WeatherReading]:
     """The reading register, severest first within a day, optionally filtered."""
-    section_id = network.section_filter_id(store, section_from, section_to)
-    filters = (
+    reading_section_id = network.section_filter_id(store, section_from, section_to)
+    reading_filters = (
         values.choice_or_none(kind, READING_KINDS, field="reading kind"),
         values.choice_or_none(phenomenon, PHENOMENA, field="phenomenon"),
         values.choice_or_none(severity, WEATHER_SEVERITIES, field="severity"),
         values.choice_or_none(status, READING_STATUSES, field="status"),
         values.date_or_none(on_date, field="on"),
         network.station_code_or_none(store, station_code),
-        section_id,
+        reading_section_id,
     )
     return records.filtered_list(
         store,
@@ -457,7 +459,7 @@ def list_readings(
             "w.station_code",
             "w.section_id",
         ),
-        filters,
+        reading_filters,
         "w.valid_on, w.start_min, w.reference",
         _reading_from_row,
     )
@@ -465,13 +467,13 @@ def list_readings(
 
 def active_reading(store: Store, reference: str, action: str) -> WeatherReading:
     """A reading still in force; superseded and withdrawn ones are history."""
-    reading = get_reading(store, reference)
-    if reading.status != "active":
+    live_reading = get_reading(store, reference)
+    if live_reading.status != "active":
         raise StateError(
-            f"reading {reading.reference} is {reading.status} and cannot be {action}",
+            f"reading {live_reading.reference} is {live_reading.status}, cannot be {action}",
             code="weather_state",
         )
-    return reading
+    return live_reading
 
 
 def section_for_reading(
@@ -507,19 +509,23 @@ def section_for_reading(
 
 def reading_detail(store: Store, reference: str) -> dict[str, object]:
     """One reading with the restrictions and treatment runs it triggered."""
-    reading = get_reading(store, reference)
+    detailed_reading = get_reading(store, reference)
     restrictions = records.dict_rows(
         store,
         "SELECT r.reference AS reference, r.kind AS kind, r.limit_kmh AS limit_kmh, "
         "r.status AS status, s.from_code || '-' || s.to_code AS section "
         "FROM weather_restrictions r JOIN sections s ON s.id = r.section_id "
         "WHERE r.reading_id = ? ORDER BY r.imposed_on, r.imposed_min, r.reference",
-        (reading.id,),
+        (detailed_reading.id,),
     )
     treatments = records.dict_rows(
         store,
         "SELECT reference, kind, status, run_on FROM treatment_runs "
         "WHERE reading_id = ? ORDER BY run_on, start_min, reference",
-        (reading.id,),
+        (detailed_reading.id,),
     )
-    return {"reading": reading.to_dict(), "restrictions": restrictions, "treatments": treatments}
+    return {
+        "detailed_reading": detailed_reading.to_dict(),
+        "restrictions": restrictions,
+        "treatments": treatments,
+    }

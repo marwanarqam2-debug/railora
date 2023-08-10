@@ -112,18 +112,18 @@ def _judged_limit(
     closure: bool,
 ) -> int | None:
     """The limit a reading warrants on this section, or the refusal why not."""
-    judged = reading.assessment
+    assessed = reading.assessment
     if closure:
         if limit_kmh is not None:
             raise ValidationError("a closure has no speed limit", code="weather_closure")
-        if not judged.closure:
+        if not assessed.closure:
             raise ValidationError(
                 f"{reading.phenomenon} reading {reading.reference} does not warrant closure: "
-                f"{judged.rationale}",
+                f"{assessed.rationale}",
                 code="weather_closure_unwarranted",
             )
         return None
-    if judged.closure:
+    if assessed.closure:
         raise ValidationError(
             f"reading {reading.reference} warrants closure, not a restriction; "
             "running trains under it at any speed is refused",
@@ -138,14 +138,14 @@ def _judged_limit(
             f"(line speed {section.max_speed_kmh})",
             code="weather_not_slower",
         )
-    if judged.limit_kmh is None:
+    if assessed.limit_kmh is None:
         raise ValidationError(
-            f"reading {reading.reference} warrants no restriction: {judged.rationale}",
+            f"reading {reading.reference} warrants no restriction: {assessed.rationale}",
             code="weather_unjustified",
         )
-    if limit > judged.limit_kmh:
+    if limit > assessed.limit_kmh:
         raise ValidationError(
-            f"{limit} km/h is looser than the {judged.limit_kmh} km/h "
+            f"{limit} km/h is looser than the {assessed.limit_kmh} km/h "
             f"{reading.phenomenon} warrants here",
             code="weather_too_loose",
         )
@@ -371,18 +371,18 @@ def list_restrictions(
     at_min: int | None = None,
 ) -> list[WeatherRestriction]:
     """Weather restrictions, closures first, optionally only those in force."""
-    section_id = network.section_filter_id(store, section_from, section_to)
-    filters = (
+    restriction_section_id = network.section_filter_id(store, section_from, section_to)
+    restriction_filters = (
         values.choice_or_none(status, WEATHER_RESTRICTION_STATUSES, field="status"),
         values.choice_or_none(kind, RESTRICTION_KINDS, field="kind"),
         values.choice_or_none(phenomenon, weather.PHENOMENA, field="phenomenon"),
-        section_id,
+        restriction_section_id,
     )
     rows = records.filtered_list(
         store,
         _RESTRICTION_SELECT,
         ("r.status", "r.kind", "w.phenomenon", "r.section_id"),
-        filters,
+        restriction_filters,
         "CASE r.kind WHEN 'closure' THEN 0 ELSE 1 END, r.imposed_on, r.imposed_min, r.reference",
         _restriction_from_row,
     )

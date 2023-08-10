@@ -90,13 +90,13 @@ def service_impact(
     """Published services a limit or closure would catch, priced in minutes.
 
     With no limit stated the priced_section's effective limit at the window
-    start is judged, so the same command previews a proposed
+    window_start is judged, so the same command previews a proposed
     restriction and audits one already imposed.
     """
     impact_day = values.parse_date(on_date, field="on").isoformat()
-    start = values.int_range(start_min, "start_min", 0, 2879)
-    end = values.int_range(end_min, "end_min", 1, 2879)
-    if end <= start:
+    window_start = values.int_range(start_min, "start_min", 0, 2879)
+    window_end = values.int_range(end_min, "end_min", 1, 2879)
+    if window_end <= window_start:
         raise ValidationError("the impact window runs forward", code="weather_window")
     priced_section = network.require_section(store, section_from, section_to)
     if limit_kmh is None and not closure:
@@ -105,7 +105,7 @@ def service_impact(
             priced_section.from_code,
             priced_section.to_code,
             on_date=impact_day,
-            at_min=min(start, 1439),
+            at_min=min(window_start, 1439),
         )
         closure = bool(effective["closed"])
         stated = effective["effective_kmh"]
@@ -118,7 +118,9 @@ def service_impact(
         for leg in scheduling.traversals(store, service, sections):
             if leg.section_id != priced_section.id:
                 continue
-            if not weather.windows_overlap((leg.start_min, leg.end_min), (start, end)):
+            if not weather.windows_overlap(
+                (leg.start_min, leg.end_min), (window_start, window_end)
+            ):
                 continue
             scheduled = leg.end_min - leg.start_min
             entry: dict[str, object] = {
@@ -150,7 +152,7 @@ def service_impact(
     return {
         "section": f"{priced_section.from_code}-{priced_section.to_code}",
         "on_date": impact_day,
-        "window": values.clock_window(start, end),
+        "window": values.clock_window(window_start, window_end),
         "limit_kmh": limit_kmh,
         "closure": closure,
         "services": service_entries,

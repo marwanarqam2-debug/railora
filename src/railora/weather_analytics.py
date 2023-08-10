@@ -77,14 +77,13 @@ def phenomenon_pareto(store: Store, from_date: str, to_date: str) -> dict[str, o
     phenomenon_entries.sort(
         key=lambda entry: (-records.as_int(entry["weighted_score"]), str(entry["phenomenon"]))
     )
-    return values.range_entry(
-        pareto_from,
-        pareto_to,
-        phenomena=phenomenon_entries,
-        readings=total,
-        dominant_phenomenon=phenomenon_entries[0]["phenomenon"] if phenomenon_entries else None,
-        partial=any(records.as_int(entry["critical"]) > 0 for entry in phenomenon_entries),
-    )
+    return {
+        **values.range_fields(pareto_from, pareto_to),
+        "phenomena": phenomenon_entries,
+        "readings": total,
+        "dominant_phenomenon": phenomenon_entries[0]["phenomenon"] if phenomenon_entries else None,
+        "partial": any(records.as_int(entry["critical"]) > 0 for entry in phenomenon_entries),
+    }
 
 
 def monthly_trend(store: Store, from_date: str, to_date: str) -> dict[str, object]:
@@ -144,15 +143,14 @@ def monthly_trend(store: Store, from_date: str, to_date: str) -> dict[str, objec
         key=lambda entry: records.as_int(entry["weather_delay_minutes"]),
         default=None,
     )
-    return values.range_entry(
-        trend_from,
-        trend_to,
-        months=monthly_entries,
-        worst_delay_month=worst["month"]
+    return {
+        **values.range_fields(trend_from, trend_to),
+        "months": monthly_entries,
+        "worst_delay_month": worst["month"]
         if worst and records.as_int(worst["weather_delay_minutes"])
         else None,
-        partial=any(records.as_int(entry["critical_readings"]) > 0 for entry in monthly_entries),
-    )
+        "partial": any(records.as_int(entry["critical_readings"]) > 0 for entry in monthly_entries),
+    }
 
 
 def place_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
@@ -206,13 +204,12 @@ def place_summary(store: Store, from_date: str, to_date: str) -> dict[str, objec
             str(entry["place"]),
         ),
     )
-    return values.range_entry(
-        place_from,
-        place_to,
-        places=place_entries,
-        places_affected=len(place_entries),
-        partial=any(records.as_int(entry["closures"]) > 0 for entry in place_entries),
-    )
+    return {
+        **values.range_fields(place_from, place_to),
+        "places": place_entries,
+        "places_affected": len(place_entries),
+        "partial": any(records.as_int(entry["closures"]) > 0 for entry in place_entries),
+    }
 
 
 def restriction_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
@@ -234,22 +231,21 @@ def restriction_summary(store: Store, from_date: str, to_date: str) -> dict[str,
         if longest is None or duration > min(longest.ends_at, range_end) - longest.starts_at:
             longest = row
     closures = [row for row in imposed if row.kind == "closure"]
-    return values.range_entry(
-        restriction_from,
-        restriction_to,
-        imposed=len(imposed),
-        closures=len(closures),
-        lifted=sum(1 for row in imposed if row.status == "lifted"),
-        still_active=sum(1 for row in imposed if row.status == "active"),
-        by_phenomenon=records.ranked_counter(dict(by_phenomenon), key="phenomenon"),
-        mean_duration_minutes=_mean(sum(durations), len(durations)),
-        longest_reference=longest.reference if longest else None,
-        longest_kind=longest.kind if longest else None,
-        closure_minutes=sum(
+    return {
+        **values.range_fields(restriction_from, restriction_to),
+        "imposed": len(imposed),
+        "closures": len(closures),
+        "lifted": sum(1 for row in imposed if row.status == "lifted"),
+        "still_active": sum(1 for row in imposed if row.status == "active"),
+        "by_phenomenon": records.ranked_counter(dict(by_phenomenon), key="phenomenon"),
+        "mean_duration_minutes": _mean(sum(durations), len(durations)),
+        "longest_reference": longest.reference if longest else None,
+        "longest_kind": longest.kind if longest else None,
+        "closure_minutes": sum(
             max(0, min(row.ends_at, range_end) - row.starts_at) for row in closures
         ),
-        partial=any(row.status == "active" and row.kind == "closure" for row in imposed),
-    )
+        "partial": any(row.status == "active" and row.kind == "closure" for row in imposed),
+    }
 
 
 def treatment_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
@@ -289,16 +285,15 @@ def treatment_summary(store: Store, from_date: str, to_date: str) -> dict[str, o
         )
         treatment_entries.append(entry)
     treatment_entries.sort(key=lambda entry: str(entry["kind"]))
-    return values.range_entry(
-        treatment_from,
-        treatment_to,
-        treatment_kinds=treatment_entries,
-        runs=len(runs),
-        completed=sum(1 for row in runs if row.status == "completed"),
-        cancelled=sum(1 for row in runs if row.status == "cancelled"),
-        sand_kg=sum(row.sand_kg for row in runs if row.status == "completed"),
-        partial=any(row.status == "planned" for row in runs),
-    )
+    return {
+        **values.range_fields(treatment_from, treatment_to),
+        "treatment_kinds": treatment_entries,
+        "runs": len(runs),
+        "completed": sum(1 for row in runs if row.status == "completed"),
+        "cancelled": sum(1 for row in runs if row.status == "cancelled"),
+        "sand_kg": sum(row.sand_kg for row in runs if row.status == "completed"),
+        "partial": any(row.status == "planned" for row in runs),
+    }
 
 
 def activation_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
@@ -339,12 +334,11 @@ def activation_summary(store: Store, from_date: str, to_date: str) -> dict[str, 
         )
         activation_entries.append(entry)
     activation_entries.sort(key=lambda entry: str(entry["kind"]))
-    return values.range_entry(
-        activation_from,
-        activation_to,
-        activation_kinds=activation_entries,
-        activations=len(started),
-        manual=sum(1 for row in started if row.reading_id is None),
-        triggered=sum(1 for row in started if row.reading_id is not None),
-        partial=any(row.status == "active" for row in started),
-    )
+    return {
+        **values.range_fields(activation_from, activation_to),
+        "activation_kinds": activation_entries,
+        "activations": len(started),
+        "manual": sum(1 for row in started if row.reading_id is None),
+        "triggered": sum(1 for row in started if row.reading_id is not None),
+        "partial": any(row.status == "active" for row in started),
+    }

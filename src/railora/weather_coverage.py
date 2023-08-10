@@ -72,8 +72,8 @@ def threshold_exceedances(store: Store, from_date: str, to_date: str) -> dict[st
             continue
         if reading.status == "withdrawn":
             continue
-        judged = reading.assessment
-        if judged.closure or (judged.limit_kmh is not None and judged.limit_kmh <= 60):
+        assessed = reading.assessment
+        if assessed.closure or (assessed.limit_kmh is not None and assessed.limit_kmh <= 60):
             by_phenomenon[reading.phenomenon] += 1
             hard.append(
                 {
@@ -82,20 +82,19 @@ def threshold_exceedances(store: Store, from_date: str, to_date: str) -> dict[st
                     "place": reading.place,
                     "valid_on": reading.valid_on,
                     "severity": reading.severity,
-                    "recommended_limit_kmh": judged.limit_kmh,
-                    "closure_recommended": judged.closure,
+                    "recommended_limit_kmh": assessed.limit_kmh,
+                    "closure_recommended": assessed.closure,
                 }
             )
     hard.sort(key=lambda entry: (str(entry["valid_on"]), str(entry["reference"])))
-    return values.range_entry(
-        exceedance_from,
-        exceedance_to,
-        exceedances=len(hard),
-        closures_warranted=sum(1 for entry in hard if entry["closure_recommended"]),
-        by_phenomenon=records.ranked_counter(dict(by_phenomenon), key="phenomenon"),
-        readings=hard,
-        partial=any(entry["closure_recommended"] for entry in hard),
-    )
+    return {
+        **values.range_fields(exceedance_from, exceedance_to),
+        "exceedances": len(hard),
+        "closures_warranted": sum(1 for entry in hard if entry["closure_recommended"]),
+        "by_phenomenon": records.ranked_counter(dict(by_phenomenon), key="phenomenon"),
+        "readings": hard,
+        "partial": any(entry["closure_recommended"] for entry in hard),
+    }
 
 
 def seasonal_coverage(store: Store, on_date: str) -> dict[str, object]:
@@ -187,14 +186,13 @@ def forecast_coverage(store: Store, from_date: str, to_date: str) -> dict[str, o
                 "unforecast_observations": max(0, observations[phenomenon] - forecasts[phenomenon]),
             }
         )
-    return values.range_entry(
-        forecast_from,
-        forecast_to,
-        phenomena=entries,
-        forecasts=sum(forecasts.values()),
-        observations=sum(observations.values()),
-        partial=any(records.as_int(entry["unforecast_observations"]) > 0 for entry in entries),
-    )
+    return {
+        **values.range_fields(forecast_from, forecast_to),
+        "phenomena": entries,
+        "forecasts": sum(forecasts.values()),
+        "observations": sum(observations.values()),
+        "partial": any(records.as_int(entry["unforecast_observations"]) > 0 for entry in entries),
+    }
 
 
 def coverage_report(store: Store, on_date: str) -> dict[str, object]:

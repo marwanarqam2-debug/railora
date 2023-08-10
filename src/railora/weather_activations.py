@@ -218,12 +218,12 @@ def list_activations(
 ) -> list[SeasonalActivation]:
     """Activations in starting order, optionally for one plan or state."""
     plan = get_plan(store, plan_code).code if plan_code else None
-    filters = (plan, values.choice_or_none(status, ACTIVATION_STATUSES, field="status"))
+    activation_filters = (plan, values.choice_or_none(status, ACTIVATION_STATUSES, field="status"))
     return records.filtered_list(
         store,
         _ACTIVATION_SELECT,
         ("a.plan_code", "a.status"),
-        filters,
+        activation_filters,
         "a.activated_on, a.activated_min, a.reference",
         _activation_from_row,
     )

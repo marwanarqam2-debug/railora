@@ -238,12 +238,17 @@ def list_plans(
     store: Store, *, kind: str | None = None, status: str | None = None, on_date: str | None = None
 ) -> list[SeasonalPlan]:
     """Seasonal plans by validity, optionally only those covering a day."""
-    filters = (
+    plan_filters = (
         values.choice_or_none(kind, PLAN_KINDS, field="plan kind"),
         values.choice_or_none(status, PLAN_STATUSES, field="status"),
     )
     rows = records.filtered_list(
-        store, _PLAN_SELECT, ("p.kind", "p.status"), filters, "p.valid_from, p.code", _plan_from_row
+        store,
+        _PLAN_SELECT,
+        ("p.kind", "p.status"),
+        plan_filters,
+        "p.valid_from, p.code",
+        _plan_from_row,
     )
     if on_date is not None:
         day = values.parse_date(on_date, field="on")
@@ -355,12 +360,12 @@ def list_checklist(
 ) -> list[ChecklistItem]:
     """Checklist items by due date, optionally for one plan or state."""
     plan = get_plan(store, plan_code).code if plan_code else None
-    filters = (plan, values.choice_or_none(status, CHECKLIST_STATUSES, field="status"))
+    item_filters = (plan, values.choice_or_none(status, CHECKLIST_STATUSES, field="status"))
     return records.filtered_list(
         store,
         "SELECT * FROM seasonal_checklist_items ",
         ("plan_code", "status"),
-        filters,
+        item_filters,
         "due_on, reference",
         _item_from_row,
     )
