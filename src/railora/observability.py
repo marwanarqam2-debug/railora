@@ -309,6 +309,11 @@ def metrics_text(store: Store) -> str:
             "SELECT ? AS metric, status, COUNT(*) AS n FROM seasonal_activations GROUP BY status",
         ),
         (
+            "railora_seasonal_checklist_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM seasonal_checklist_items "
+            "GROUP BY status",
+        ),
+        (
             "railora_safety_assessments_by_status",
             "SELECT ? AS metric, status, COUNT(*) AS n FROM safety_assessments GROUP BY status",
         ),

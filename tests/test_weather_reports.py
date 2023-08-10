@@ -146,14 +146,75 @@ class CliAndUpgradeTests(WeatherTestCase):
         self.assertEqual(code, 0)
         self.assertEqual(summary["restrictions_imposed"], 1)
 
+    def test_cli_analytics_and_scenario_leaves(self) -> None:
+        leaf = self.reading()
+        self.restrict(leaf)
+        code, pareto = self.run_cli("weather", "pareto", "--from", "2026-12-01", "--to", DAY)
+        self.assertEqual((code, pareto["dominant_phenomenon"]), (0, "leaf_fall"))
+        code, trend = self.run_cli("weather", "monthly-trend", "--from", "2026-12-01", "--to", DAY)
+        self.assertEqual(trend["months"][0]["restrictions"], 1)  # type: ignore[index]
+        code, places = self.run_cli("weather", "place-summary", "--from", "2026-12-01", "--to", DAY)
+        self.assertEqual(places["places"][0]["place"], "ALP-BRK")  # type: ignore[index]
+        code, summary = self.run_cli(
+            "weather", "restriction-summary", "--from", "2026-12-01", "--to", DAY
+        )
+        self.assertEqual(summary["imposed"], 1)
+        code, treated = self.run_cli(
+            "weather", "treatment-summary", "--from", "2026-12-01", "--to", DAY
+        )
+        self.assertEqual(treated["runs"], 0)
+        code, seasons = self.run_cli(
+            "weather", "activation-summary", "--from", "2026-12-01", "--to", DAY
+        )
+        self.assertEqual(seasons["activations"], 0)
+        code, hard = self.run_cli("weather", "exceedances", "--from", "2026-12-01", "--to", DAY)
+        self.assertEqual(hard["exceedances"], 1)
+        code, forecast = self.run_cli(
+            "weather", "forecast-coverage", "--from", "2026-12-01", "--to", DAY
+        )
+        self.assertEqual(forecast["observations"], 1)
+        code, covered = self.run_cli("weather", "coverage", "--on", DAY)
+        self.assertEqual((code, covered["uncovered_sections"]), (1, ["BRK-CRD"]))
+        code, seasonal = self.run_cli("weather", "seasonal-coverage", "--on", DAY)
+        self.assertEqual(seasonal["kinds_covered"], [])
+        code, headline = self.run_cli("weather", "coverage-report", "--on", DAY)
+        self.assertEqual(headline["reading_coverage_percent"], 50.0)
+        code, stress = self.run_cli(
+            "weather",
+            "stress-test",
+            "--on",
+            DAY,
+            "--phenomenon",
+            "flood",
+            "--severity",
+            "critical",
+            "--precip-tenths-mm",
+            "1600",
+        )
+        self.assertEqual((code, stress["conflicting_legs"]), (1, 2))
+        code, briefing = self.run_cli("weather", "briefing", "--on", DAY)
+        self.assertEqual(briefing["active_readings"], 1)
+        code, recovery = self.run_cli("weather", "recovery", "--on", DAY, "--at", "09:00")
+        self.assertEqual(recovery["holding"], 1)
+        code, gap = self.run_cli("weather", "treatment-gap", "--on", DAY)
+        self.assertEqual(gap["gap_sections"], ["ALP-BRK"])
+        code, assessed = self.run_cli("weather", "assess", leaf.reference)
+        self.assertEqual(assessed["recommended_limit_kmh"], 55)
+        self.assertEqual(assessed["phenomenon"], "leaf_fall")
+
     def test_health_and_metrics_carry_weather(self) -> None:
         self.restrict(self.reading())
+        plan = self.plan_leaf_season("HEALTH26")
+        self.sand_item(plan, title="Health checklist sand")
         health = observability.health(self.store, on_date=DAY)
         self.assertEqual(health["warnings"]["active_weather_restrictions"], 1)  # type: ignore[index]
         self.assertEqual(health["warnings"]["active_weather_closures"], 0)  # type: ignore[index]
         metrics = observability.metrics_text(self.store)
         self.assertIn('railora_weather_restrictions_by_status{status="active"} 1', metrics)
         self.assertIn('railora_weather_readings_by_status{status="active"} 1', metrics)
+        self.assertEqual(health["warnings"]["overdue_seasonal_checklist"], 1)  # type: ignore[index]
+        self.assertIn('railora_seasonal_checklist_by_status{status="open"} 1', metrics)
+        self.assertIn('railora_seasonal_plans_by_status{status="active"} 1', metrics)
 
     def test_upgrade_from_v47(self) -> None:
         upgraded = upgraded_store(self.tmp.name, upto=47)
