@@ -21,7 +21,17 @@ from railora import (
 from railora import weather_impact as impact
 from railora import weather_restrictions as restrictions
 from railora import weather_treatment as treatment
-from railora.cli_handlers import Handler, clock_or_none, dated, listed, section_pair, transitions
+from railora.cli_handlers import (
+    Handler,
+    clock_or_none,
+    clock_window,
+    dated,
+    dated_report,
+    listed,
+    range_report,
+    section_pair,
+    transitions,
+)
 from railora.store import Store
 from railora.values import parse_clock
 
@@ -40,8 +50,7 @@ def _reading(kind: str) -> Handler:
         phenomenon=a.phenomenon,
         severity=a.severity,
         valid_on=a.on_date,
-        start_min=parse_clock(a.start, field="start"),
-        end_min=parse_clock(a.end, field="end"),
+        **clock_window(a),
         station_code=a.station,
         source=a.source or "",
         supersedes=getattr(a, "supersedes", None),
@@ -135,8 +144,7 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         a.from_code,
         a.to_code,
         on_date=a.on_date,
-        start_min=parse_clock(a.start, field="start"),
-        end_min=parse_clock(a.end, field="end"),
+        **clock_window(a),
         limit_kmh=a.limit_kmh,
         closure=a.closure,
     ),
@@ -147,8 +155,7 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         a.to_code,
         kind=a.kind,
         run_on=a.on_date,
-        start_min=parse_clock(a.start, field="start"),
-        end_min=parse_clock(a.end, field="end"),
+        **clock_window(a),
         unit_code=a.unit,
         driver_code=a.driver,
         reading_reference=a.reading,
@@ -241,33 +248,27 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "activations": listed(
         lambda a, s: weather_activations.list_activations(s, plan_code=a.plan, status=a.status)
     ),
-    "season-impact": lambda a, s: weather_activations.seasonal_impact(s, a.on_date),
-    "report": lambda a, s: weather_reports.weather_report(s, a.from_date, a.to_date),
-    "accuracy": lambda a, s: weather_reports.forecast_accuracy(s, a.from_date, a.to_date),
-    "delay-attribution": lambda a, s: weather_reports.delay_attribution(s, a.from_date, a.to_date),
+    "season-impact": dated_report(weather_activations.seasonal_impact),
+    "report": range_report(weather_reports.weather_report),
+    "accuracy": range_report(weather_reports.forecast_accuracy),
+    "delay-attribution": range_report(weather_reports.delay_attribution),
     "adhesion": lambda a, s: weather_reports.adhesion_report(
         s, a.on_date, at_min=clock_or_none(a.at, field="at") or 0
     ),
-    "heat-watch": lambda a, s: weather_reports.heat_watch(s, a.on_date),
-    "readiness": lambda a, s: weather_reports.seasonal_readiness(s, a.on_date),
-    "pareto": lambda a, s: weather_analytics.phenomenon_pareto(s, a.from_date, a.to_date),
-    "monthly-trend": lambda a, s: weather_analytics.monthly_trend(s, a.from_date, a.to_date),
-    "place-summary": lambda a, s: weather_analytics.place_summary(s, a.from_date, a.to_date),
-    "restriction-summary": lambda a, s: weather_analytics.restriction_summary(
-        s, a.from_date, a.to_date
-    ),
-    "treatment-summary": lambda a, s: weather_analytics.treatment_summary(
-        s, a.from_date, a.to_date
-    ),
-    "activation-summary": lambda a, s: weather_analytics.activation_summary(
-        s, a.from_date, a.to_date
-    ),
-    "exceedances": lambda a, s: weather_coverage.threshold_exceedances(s, a.from_date, a.to_date),
-    "forecast-coverage": lambda a, s: weather_coverage.forecast_coverage(s, a.from_date, a.to_date),
-    "coverage": lambda a, s: weather_coverage.reading_coverage(s, a.on_date),
-    "seasonal-coverage": lambda a, s: weather_coverage.seasonal_coverage(s, a.on_date),
-    "treatment-coverage": lambda a, s: weather_coverage.treatment_coverage(s, a.on_date),
-    "coverage-report": lambda a, s: weather_coverage.coverage_report(s, a.on_date),
+    "heat-watch": dated_report(weather_reports.heat_watch),
+    "readiness": dated_report(weather_reports.seasonal_readiness),
+    "pareto": range_report(weather_analytics.phenomenon_pareto),
+    "monthly-trend": range_report(weather_analytics.monthly_trend),
+    "place-summary": range_report(weather_analytics.place_summary),
+    "restriction-summary": range_report(weather_analytics.restriction_summary),
+    "treatment-summary": range_report(weather_analytics.treatment_summary),
+    "activation-summary": range_report(weather_analytics.activation_summary),
+    "exceedances": range_report(weather_coverage.threshold_exceedances),
+    "forecast-coverage": range_report(weather_coverage.forecast_coverage),
+    "coverage": dated_report(weather_coverage.reading_coverage),
+    "seasonal-coverage": dated_report(weather_coverage.seasonal_coverage),
+    "treatment-coverage": dated_report(weather_coverage.treatment_coverage),
+    "coverage-report": dated_report(weather_coverage.coverage_report),
     "stress-test": lambda a, s: weather_scenarios.stress_test(
         s,
         a.on_date,
@@ -283,9 +284,9 @@ WEATHER_COMMANDS: dict[str, Handler] = {
             "adhesion_risk": a.adhesion_risk,
         },
     ),
-    "briefing": lambda a, s: weather_scenarios.morning_briefing(s, a.on_date),
+    "briefing": dated_report(weather_scenarios.morning_briefing),
     "recovery": lambda a, s: weather_scenarios.recovery_judging(
         s, a.on_date, at_min=clock_or_none(a.at, field="at") or 0
     ),
-    "treatment-gap": lambda a, s: weather_scenarios.treatment_gap(s, a.on_date),
+    "treatment-gap": dated_report(weather_scenarios.treatment_gap),
 }

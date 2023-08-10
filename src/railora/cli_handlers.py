@@ -172,3 +172,13 @@ def clock_window(args: argparse.Namespace) -> dict[str, int]:
         "start_min": parse_clock(args.start, field="start"),
         "end_min": parse_clock(args.end, field="end"),
     }
+
+
+def range_report(fn: Callable[[Store, str, str], dict[str, object]]) -> Handler:
+    """A range-report handler: --from/--to straight into the domain call."""
+    return lambda a, s: fn(s, a.from_date, a.to_date)
+
+
+def dated_report(fn: Callable[[Store, str], dict[str, object]]) -> Handler:
+    """A dated-report handler: --on straight into the domain call."""
+    return lambda a, s: fn(s, a.on_date)
