@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from railora import interchange, network, reports, timetable
+from railora import interchange, network, reports, timetable, weather, weather_seasons
 from railora.errors import StorageError, ValidationError
 from railora.store import Store
 from railora_fixtures import DAY, TicketingTestCase
@@ -52,7 +52,10 @@ class ReportInterchangeTests(TicketingTestCase):
             try:
                 result = interchange.import_network(other, "pat", payload)
                 self.assertFalse(result["partial"])
-                self.assertEqual(result["imported"], {"stations": 3, "sections": 2})
+                self.assertEqual(
+                    result["imported"],
+                    {"stations": 3, "sections": 2, "weather_readings": 0, "seasonal_plans": 0},
+                )
                 self.assertEqual(
                     [s.code for s in network.list_stations(other)], ["ALP", "BRK", "CRD"]
                 )
@@ -75,9 +78,63 @@ class ReportInterchangeTests(TicketingTestCase):
         }
         result = interchange.import_network(self.store, "pat", payload)
         self.assertTrue(result["partial"])
-        self.assertEqual(result["imported"], {"stations": 1, "sections": 1})
+        self.assertEqual(
+            result["imported"],
+            {"stations": 1, "sections": 1, "weather_readings": 0, "seasonal_plans": 0},
+        )
         self.assertEqual(len(result["errors"]), 3)
         self.assertEqual(network.get_station(self.store, "EAST").name, "Eastfield")
+
+    def test_weather_export_import_round_trip(self) -> None:
+        weather.record_reading(
+            self.store,
+            "sam",
+            kind="observed",
+            phenomenon="leaf_fall",
+            severity="major",
+            valid_on=DAY,
+            start_min=360,
+            end_min=1080,
+            section_from="ALP",
+            section_to="BRK",
+            adhesion_risk=80,
+            source="lineside sensor",
+        )
+        plan = weather_seasons.create_plan(
+            self.store,
+            "sam",
+            "LEAF26",
+            kind="leaf_fall",
+            name="Leaf-fall export season",
+            valid_from="2026-10-05",
+            valid_to="2026-12-20",
+            trigger_phenomenon="leaf_fall",
+            adhesion_risk_at_least=70,
+            speed_cap_kmh=60,
+            extra_minutes_per_leg=4,
+            treatment_interval_days=3,
+        )
+        weather_seasons.transition_plan(self.store, "pat", plan.code, "active")
+        payload = interchange.export_network(self.store)
+        self.assertEqual(len(payload["weather_readings"]), 1)  # type: ignore[arg-type]
+        self.assertEqual(payload["seasonal_plans"][0]["code"], "LEAF26")  # type: ignore[index]
+        with tempfile.TemporaryDirectory() as tmp:
+            other = Store(Path(tmp) / "weather-copy.db")
+            try:
+                result = interchange.import_network(other, "pat", payload)
+                self.assertFalse(result["partial"])
+                self.assertEqual(result["imported"]["weather_readings"], 1)  # type: ignore[index]
+                self.assertEqual(result["imported"]["seasonal_plans"], 1)  # type: ignore[index]
+                imported = weather.list_readings(other, status="active")
+                self.assertEqual(imported[0].phenomenon, "leaf_fall")
+                self.assertEqual(imported[0].adhesion_risk, 80)
+                self.assertEqual(imported[0].section, "ALP-BRK")
+                plans = weather_seasons.list_plans(other)
+                self.assertEqual(plans[0].code, "LEAF26")
+                self.assertEqual(plans[0].status, "draft")
+                self.assertEqual(plans[0].speed_cap_kmh, 60)
+            finally:
+                other.close()
 
     def test_import_rejects_wrong_format(self) -> None:
         with self.assertRaises(ValidationError):
