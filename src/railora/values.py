@@ -247,6 +247,24 @@ def code_or_none(value: str | None, *, field: str) -> str | None:
     return require_code(value, field=field) if value else None
 
 
+def year_range(from_date: str, to_date: str) -> tuple[date, date]:
+    """A report range capped at a year, the span every analytics answer allows."""
+    return parse_date_range(from_date, to_date, max_days=366)
+
+
+def mean_or_none(total: int, count: int) -> float | None:
+    """A one-decimal mean, or None when there is nothing to average."""
+    return round(total / count, 1) if count else None
+
+
+_SEVERITY_WEIGHTS = {"minor": 1, "major": 3, "critical": 9}
+
+
+def severity_weight(severity: str) -> int:
+    """Minor/major/critical weighted 1/3/9 for Pareto-style ranking."""
+    return _SEVERITY_WEIGHTS[severity]
+
+
 def ratio_percent(part: int, whole: int) -> float | None:
     """Part as a one-decimal percent of whole; None when unjudged."""
     return round(part * 100 / whole, 1) if whole else None

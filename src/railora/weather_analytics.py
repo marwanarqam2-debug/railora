@@ -23,25 +23,14 @@ from railora import weather_restrictions as restrictions
 from railora import weather_treatment as treatment
 from railora.store import Store
 
-_SEVERITY_WEIGHT = {"minor": 1, "major": 3, "critical": 9}
 _PLACE_LABEL = (
     "CASE WHEN sec.id IS NULL THEN w.station_code ELSE sec.from_code || '-' || sec.to_code END"
 )
 
 
-def _range(from_date: str, to_date: str) -> tuple[date, date]:
-    """An analytics range, capped at a year like the range report."""
-    return values.parse_date_range(from_date, to_date, max_days=366)
-
-
-def _mean(total: int, count: int) -> float | None:
-    """A one-decimal mean, or None when there is nothing to average."""
-    return round(total / count, 1) if count else None
-
-
 def phenomenon_pareto(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Readings by phenomenon, weighted, with cumulative share."""
-    pareto_from, pareto_to = _range(from_date, to_date)
+    pareto_from, pareto_to = values.year_range(from_date, to_date)
     rows = records.dict_rows(
         store,
         "SELECT phenomenon, severity, COUNT(*) AS readings FROM weather_readings "
@@ -56,7 +45,7 @@ def phenomenon_pareto(store: Store, from_date: str, to_date: str) -> dict[str, o
         phenomenon = str(row["phenomenon"])
         readings = records.as_int(row["readings"])
         counts[phenomenon] += readings
-        weighted[phenomenon] += readings * _SEVERITY_WEIGHT[str(row["severity"])]
+        weighted[phenomenon] += readings * values.severity_weight(str(row["severity"]))
         if row["severity"] == "critical":
             critical[phenomenon] += readings
     total = sum(counts.values())
@@ -88,7 +77,7 @@ def phenomenon_pareto(store: Store, from_date: str, to_date: str) -> dict[str, o
 
 def monthly_trend(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Month by month: readings, closures, treatment and weather delay."""
-    trend_from, trend_to = _range(from_date, to_date)
+    trend_from, trend_to = values.year_range(from_date, to_date)
     months: dict[str, dict[str, object]] = {}
     cursor = trend_from.replace(day=1)
     while cursor <= trend_to:
@@ -155,7 +144,7 @@ def monthly_trend(store: Store, from_date: str, to_date: str) -> dict[str, objec
 
 def place_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Readings, restrictions and closure minutes collected by place."""
-    place_from, place_to = _range(from_date, to_date)
+    place_from, place_to = values.year_range(from_date, to_date)
     reading_rows = records.dict_rows(
         store,
         "SELECT CASE WHEN sec.id IS NULL THEN w.station_code "
@@ -214,7 +203,7 @@ def place_summary(store: Store, from_date: str, to_date: str) -> dict[str, objec
 
 def restriction_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Restrictions by kind and phenomenon, durations and the longest."""
-    restriction_from, restriction_to = _range(from_date, to_date)
+    restriction_from, restriction_to = values.year_range(from_date, to_date)
     imposed = [
         row
         for row in restrictions.list_restrictions(store)
@@ -238,7 +227,7 @@ def restriction_summary(store: Store, from_date: str, to_date: str) -> dict[str,
         "lifted": sum(1 for row in imposed if row.status == "lifted"),
         "still_active": sum(1 for row in imposed if row.status == "active"),
         "by_phenomenon": records.ranked_counter(dict(by_phenomenon), key="phenomenon"),
-        "mean_duration_minutes": _mean(sum(durations), len(durations)),
+        "mean_duration_minutes": values.mean_or_none(sum(durations), len(durations)),
         "longest_reference": longest.reference if longest else None,
         "longest_kind": longest.kind if longest else None,
         "closure_minutes": sum(
@@ -250,7 +239,7 @@ def restriction_summary(store: Store, from_date: str, to_date: str) -> dict[str,
 
 def treatment_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Treatment runs by kind: planned against completed, sand laid."""
-    treatment_from, treatment_to = _range(from_date, to_date)
+    treatment_from, treatment_to = values.year_range(from_date, to_date)
     runs = [
         row
         for row in treatment.list_runs(store)
@@ -280,7 +269,7 @@ def treatment_summary(store: Store, from_date: str, to_date: str) -> dict[str, o
         entry["completion_rate_percent"] = values.ratio_percent(
             records.as_int(entry["completed"]), settled
         )
-        entry["mean_minutes"] = _mean(
+        entry["mean_minutes"] = values.mean_or_none(
             records.as_int(entry["minutes"]), records.as_int(entry["completed"])
         )
         treatment_entries.append(entry)
@@ -298,7 +287,7 @@ def treatment_summary(store: Store, from_date: str, to_date: str) -> dict[str, o
 
 def activation_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
     """Seasonal activations by kind, triggered against manual, durations."""
-    activation_from, activation_to = _range(from_date, to_date)
+    activation_from, activation_to = values.year_range(from_date, to_date)
     started = [
         row
         for row in activations.list_activations(store)
@@ -329,7 +318,7 @@ def activation_summary(store: Store, from_date: str, to_date: str) -> dict[str, 
         )
     activation_entries = []
     for entry in activation_kinds.values():
-        entry["mean_days"] = _mean(
+        entry["mean_days"] = values.mean_or_none(
             records.as_int(entry["days"]), records.as_int(entry["activations"])
         )
         activation_entries.append(entry)

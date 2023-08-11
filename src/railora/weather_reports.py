@@ -29,7 +29,7 @@ _HEAT_ASSET_KINDS = ("rail", "sleeper", "ballast", "points")
 
 
 def _range(from_date: str, to_date: str) -> tuple[str, str]:
-    first_day, last_day = values.parse_date_range(from_date, to_date, max_days=366)
+    first_day, last_day = values.year_range(from_date, to_date)
     return first_day.isoformat(), last_day.isoformat()
 
 

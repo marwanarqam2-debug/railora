@@ -26,15 +26,15 @@ def severity_summary(store: Store, from_date: str, to_date: str) -> dict[str, ob
     the risk each severity actually carried, and the open column
     separates history from what is still dark tonight.
     """
-    sev_start, sev_end = reliability._range(from_date, to_date)
+    sev_start, sev_end = values.year_range(from_date, to_date)
     rows = reliability._failure_rows(store, sev_start, sev_end)
     total = len(rows)
-    total_weight = sum(reliability._SEVERITY_WEIGHT[str(row["severity"])] for row in rows)
+    total_weight = sum(values.severity_weight(str(row["severity"])) for row in rows)
     severities: list[dict[str, object]] = []
     for name in ("critical", "major", "minor"):
         named = [row for row in rows if row["severity"] == name]
         outage = sum(reliability._outage_minutes(row, sev_end) for row in named)
-        weight = reliability._SEVERITY_WEIGHT[name] * len(named)
+        weight = values.severity_weight(name) * len(named)
         severities.append(
             {
                 "severity": name,
@@ -45,7 +45,7 @@ def severity_summary(store: Store, from_date: str, to_date: str) -> dict[str, ob
                 "open": sum(1 for row in named if row["status"] == "open"),
                 "restored": sum(1 for row in named if row["status"] == "restored"),
                 "outage_minutes": outage,
-                "mean_outage_minutes": reliability._mean(outage, len(named)),
+                "mean_outage_minutes": values.mean_or_none(outage, len(named)),
                 "signals_affected": len({str(row["signal_code"]) for row in named}),
                 "modes": records.ranked_counter(Counter(str(row["mode"]) for row in named), "mode"),
             }
@@ -75,7 +75,7 @@ def restoration_summary(store: Store, from_date: str, to_date: str) -> dict[str,
     Open failures are counted separately, never averaged in as if
     their outage had already ended.
     """
-    res_start, res_end = reliability._range(from_date, to_date)
+    res_start, res_end = values.year_range(from_date, to_date)
     rows = reliability._failure_rows(store, res_start, res_end)
     restored = [row for row in rows if row["status"] == "restored"]
     durations = sorted(reliability._outage_minutes(row, res_end) for row in restored)
@@ -105,7 +105,7 @@ def restoration_summary(store: Store, from_date: str, to_date: str) -> dict[str,
         upper_quartile_minutes=percentile(0.75),
         slowest_minutes=durations[-1] if durations else None,
         fastest_minutes=durations[0] if durations else None,
-        mean_minutes=reliability._mean(sum(durations), len(durations)),
+        mean_minutes=values.mean_or_none(sum(durations), len(durations)),
         restored_within_hour=within_hour,
         restored_within_day=within_day,
         within_hour_percent=values.ratio_percent(within_hour, len(durations)),
@@ -124,7 +124,7 @@ def restoration_summary(store: Store, from_date: str, to_date: str) -> dict[str,
             {
                 "mode": mode,
                 "restored": len(minutes_list),
-                "mean_minutes": reliability._mean(sum(minutes_list), len(minutes_list)),
+                "mean_minutes": values.mean_or_none(sum(minutes_list), len(minutes_list)),
                 "slowest_minutes": max(minutes_list),
             }
             for mode, minutes_list in sorted(by_mode.items())
