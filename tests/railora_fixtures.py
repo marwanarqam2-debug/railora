@@ -150,6 +150,15 @@ class RailoraTestCase(unittest.TestCase):
         payload = json_loads(out.getvalue()) if out.getvalue().strip() else {}
         return code, payload
 
+    def run_cli_text(self, *argv: str, json_output: bool = False) -> tuple[int, str, str]:
+        """One CLI invocation as raw text, for suites asserting on output."""
+        out, err = StringIO(), StringIO()
+        framing = ["--db", str(self.store.path)]
+        if json_output:
+            framing.append("--json")
+        code = cli_main([*framing, *argv], out=out, err=err)
+        return code, out.getvalue(), err.getvalue()
+
     @contextmanager
     def assert_error(self, code: str) -> Iterator[None]:
         """Assert the enclosed call raises a RailoraError with exactly this code."""

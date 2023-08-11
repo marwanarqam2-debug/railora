@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import io
 import json
 import unittest
 
@@ -16,7 +15,6 @@ from railora import (
     stabling_departures,
     stock,
 )
-from railora.cli import main
 from railora.values import parse_clock
 from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
 
@@ -333,14 +331,9 @@ class ReportTests(DepotTestCase):
 
 class CliAndUpgradeTests(DepotTestCase):
     def cli_ok(self, *argv: str) -> str:
-        code, out, err = self.run_cli(*argv)
+        code, out, err = self.run_cli_text(*argv, json_output=True)
         self.assertEqual(code, 0, err)
         return out
-
-    def run_cli(self, *argv: str) -> tuple[int, str, str]:
-        cli_out, cli_err = io.StringIO(), io.StringIO()
-        code = main(["--db", str(self.store.path), "--json", *argv], out=cli_out, err=cli_err)
-        return code, cli_out.getvalue(), cli_err.getvalue()
 
     def test_cli_round_trip(self) -> None:
         self.add_dmu()
@@ -383,7 +376,9 @@ class CliAndUpgradeTests(DepotTestCase):
             "SHU1",
         )
         reference = json.loads(out)["reference"]
-        code, _, err = self.run_cli("--actor", "sam", "depot", "shunt-authorise", reference)
+        code, _, err = self.run_cli_text(
+            "--actor", "sam", "depot", "shunt-authorise", reference, json_output=True
+        )
         self.assertEqual(code, 1)
         self.assertIn("segregation_of_duties", err)
         self.cli_ok("--actor", "jo", "depot", "shunt-authorise", reference)
