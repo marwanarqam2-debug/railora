@@ -17,7 +17,7 @@ from __future__ import annotations
 import collections
 from datetime import timedelta
 
-from railora import network, records, values, weather
+from railora import crew, network, records, stock, timetable, values, weather
 from railora import weather_activations as activations
 from railora import weather_coverage as coverage
 from railora import weather_impact as impact
@@ -251,4 +251,215 @@ def treatment_gap(store: Store, on_date: str) -> dict[str, object]:
         "sections": gap_entries,
         "gap_sections": gaps,
         "partial": bool(gaps),
+    }
+
+
+def seasonal_variant(store: Store, on_date: str) -> dict[str, object]:
+    """The day's timetable as the running seasons rewrite it.
+
+    Each published service's stops are re-timed leg by leg: the
+    seasonal extra minutes accumulate, and a speed cap slower than
+    the leg was scheduled for adds its shortfall on top. The answer
+    is the variant timetable control would publish, with the final
+    delay each service carries into its destination.
+    """
+    variant_day = values.parse_date(on_date, field="on").isoformat()
+    covering = activations.covering_activations(store, variant_day)
+    caps = [row.speed_cap_kmh for row in covering if row.speed_cap_kmh is not None]
+    cap = min(caps) if caps else None
+    extra_per_leg = sum(row.extra_minutes_per_leg for row in covering)
+    sections = network.sections_by_pair(store)
+    variant_services: list[dict[str, object]] = []
+    for service in timetable.list_services(store, service_date=variant_day, status="published"):
+        adjusted_stops: list[dict[str, object]] = []
+        cumulative_delay = 0
+        previous = None
+        for stop in service.stops:
+            if previous is not None:
+                leg_section = sections.get((previous.station_code, stop.station_code))
+                leg_delay = extra_per_leg
+                if cap is not None and leg_section is not None:
+                    scheduled_leg = (stop.arrival_min or 0) - (previous.departure_min or 0)
+                    capped_leg = leg_section.length_m / 1000.0 / cap * 60.0
+                    leg_delay += max(0, round(capped_leg - scheduled_leg))
+                cumulative_delay += leg_delay
+            adjusted_stops.append(
+                {
+                    "station": stop.station_code,
+                    "platform": stop.platform,
+                    "scheduled_arrival": (
+                        values.format_clock(stop.arrival_min)
+                        if stop.arrival_min is not None
+                        else None
+                    ),
+                    "adjusted_arrival": (
+                        values.format_clock(stop.arrival_min + cumulative_delay)
+                        if stop.arrival_min is not None
+                        else None
+                    ),
+                    "scheduled_departure": (
+                        values.format_clock(stop.departure_min)
+                        if stop.departure_min is not None
+                        else None
+                    ),
+                    "adjusted_departure": (
+                        values.format_clock(stop.departure_min + cumulative_delay)
+                        if stop.departure_min is not None
+                        else None
+                    ),
+                    "delay_minutes": cumulative_delay,
+                }
+            )
+            previous = stop
+        variant_services.append(
+            {
+                **service.identity_fields(),
+                "kind": service.kind,
+                "stops": adjusted_stops,
+                "final_delay_minutes": cumulative_delay,
+                "verdict": "severe" if cumulative_delay > 20 else "absorbed",
+            }
+        )
+    return {
+        "on_date": variant_day,
+        "activations": [row.reference for row in covering],
+        "speed_cap_kmh": cap,
+        "extra_minutes_per_leg": extra_per_leg,
+        "services": variant_services,
+        "services_total": len(variant_services),
+        "worst_final_delay_minutes": max(
+            (records.as_int(entry["final_delay_minutes"]) for entry in variant_services),
+            default=0,
+        ),
+        "partial": any(entry["verdict"] == "severe" for entry in variant_services),
+    }
+
+
+def treatment_proposal(store: Store, on_date: str) -> dict[str, object]:
+    """Proposed treatment runs for gap sections, crewed on paper.
+
+    For every section the treatment gap names, a run is proposed in
+    the small hours of the next day with the first available powered
+    unit and a driver qualified for both ends. A section with no
+    unit or no qualified driver is named unproposable rather than
+    silently dropped, so the roster problem is visible.
+    """
+    proposal_day = values.parse_date(on_date, field="on")
+    run_day = (proposal_day + timedelta(days=1)).isoformat()
+    gap = treatment_gap(store, proposal_day.isoformat())
+    gap_sections = gap["gap_sections"]
+    labels = [str(label) for label in gap_sections] if isinstance(gap_sections, list) else []
+    units = [
+        unit
+        for unit in stock.list_units(store)
+        if unit.kind in ("locomotive", "dmu", "emu") and unit.status == "available"
+    ]
+    drivers = [member for member in crew.list_members(store) if member.role == "driver"]
+    proposals: list[dict[str, object]] = []
+    used_units: set[str] = set()
+    used_drivers: set[str] = set()
+    for label in labels:
+        from_code, to_code = label.split("-", 1)
+        unit = next((candidate for candidate in units if candidate.code not in used_units), None)
+        driver = next(
+            (
+                candidate
+                for candidate in drivers
+                if candidate.code not in used_drivers
+                and from_code in candidate.qualifications
+                and to_code in candidate.qualifications
+            ),
+            None,
+        )
+        if unit is not None:
+            used_units.add(unit.code)
+        if driver is not None:
+            used_drivers.add(driver.code)
+        proposals.append(
+            {
+                "section": label,
+                "kind": "railhead_treatment",
+                "run_on": run_day,
+                "window": values.clock_window(4 * 60, 6 * 60),
+                "unit": unit.code if unit else None,
+                "driver": driver.code if driver else None,
+                "proposable": unit is not None and driver is not None,
+                "blocked_by": (
+                    None
+                    if unit is not None and driver is not None
+                    else "no available powered unit"
+                    if unit is None
+                    else "no driver qualified for both ends"
+                ),
+            }
+        )
+    return {
+        "on_date": proposal_day.isoformat(),
+        "run_on": run_day,
+        "proposals": proposals,
+        "proposals_total": len(proposals),
+        "proposable": sum(1 for entry in proposals if entry["proposable"]),
+        "unproposable": [entry["section"] for entry in proposals if not entry["proposable"]],
+        "partial": any(not entry["proposable"] for entry in proposals),
+    }
+
+
+def alert_digest(store: Store, on_date: str) -> dict[str, object]:
+    """Passenger-facing weather alerts for the day, worst first.
+
+    Critical readings, closures and restrictions in force become
+    alert lines a passenger information system can publish verbatim:
+    phenomenon, place, window and what it means for trains. Minor
+    weather with no restriction stays out of the digest.
+    """
+    digest_day = values.parse_date(on_date, field="on").isoformat()
+    alerts: list[dict[str, object]] = []
+    for reading in weather.list_readings(store, status="active", on_date=digest_day):
+        judged = reading.assessment
+        if reading.severity != "critical" and judged.limit_kmh is None and not judged.closure:
+            continue
+        alerts.append(
+            {
+                "level": "closure" if judged.closure else reading.severity,
+                "phenomenon": reading.phenomenon,
+                "place": reading.place,
+                "window": values.clock_window(reading.start_min, reading.end_min),
+                "message": (
+                    f"{reading.phenomenon} at {reading.place}: "
+                    + (
+                        "line closed"
+                        if judged.closure
+                        else f"trains limited to {judged.limit_kmh} km/h"
+                        if judged.limit_kmh is not None
+                        else "delays possible"
+                    )
+                ),
+                "reading": reading.reference,
+            }
+        )
+    for row in restrictions.list_restrictions(store, status="active"):
+        if not row.in_force(digest_day, 12 * 60):
+            continue
+        alerts.append(
+            {
+                "level": "closure" if row.kind == "closure" else "restriction",
+                "phenomenon": row.phenomenon,
+                "place": row.section,
+                "window": values.clock_window(row.imposed_min, row.expires_min),
+                "message": (
+                    f"{row.section} closed for {row.phenomenon}: {row.reason}"
+                    if row.kind == "closure"
+                    else f"{row.section} limited to {row.limit_kmh} km/h: {row.reason}"
+                ),
+                "reading": row.reading_reference,
+            }
+        )
+    level_rank = {"closure": 0, "critical": 1, "restriction": 2, "major": 3, "minor": 4}
+    alerts.sort(key=lambda entry: (level_rank.get(str(entry["level"]), 9), str(entry["place"])))
+    return {
+        "on_date": digest_day,
+        "alerts": alerts,
+        "alerts_total": len(alerts),
+        "closures": sum(1 for entry in alerts if entry["level"] == "closure"),
+        "partial": any(entry["level"] == "closure" for entry in alerts),
     }

@@ -456,3 +456,79 @@ class ScenarioTests(WeatherTestCase):
         self.assertEqual(gap["interval_days"], 2)
         self.assertIn("ALP-BRK", gap["gap_sections"])  # type: ignore[arg-type]
         self.assertTrue(gap["partial"])
+
+
+class VariantProposalAlertTests(WeatherTestCase):
+    def activate_leaf_season(self, code: str) -> None:
+        plan = self.plan_leaf_season(code)
+        activations.activate_plan(
+            self.store,
+            "sam",
+            plan.code,
+            activated_on=DAY,
+            activated_min=parse_clock("05:45"),
+            authorised_by="pat",
+            reason="variant test activation",
+        )
+
+    def test_seasonal_variant_retimes_published_services(self) -> None:
+        quiet = scenarios.seasonal_variant(self.store, DAY)
+        self.assertEqual(quiet["services_total"], 1)
+        self.assertEqual(quiet["worst_final_delay_minutes"], 0)
+        self.assertFalse(quiet["partial"])
+        self.activate_leaf_season("VARIANT26")
+        variant = scenarios.seasonal_variant(self.store, DAY)
+        self.assertEqual(variant["speed_cap_kmh"], 65)
+        self.assertEqual(variant["extra_minutes_per_leg"], 3)
+        service = variant["services"][0]  # type: ignore[index]
+        self.assertEqual(service["service"], "IC1")
+        self.assertGreater(service["final_delay_minutes"], 6)
+        stops = service["stops"]
+        self.assertEqual(stops[0]["station"], "ALP")
+        self.assertEqual(stops[0]["delay_minutes"], 0)
+        self.assertEqual(stops[-1]["station"], "CRD")
+        self.assertEqual(stops[-1]["delay_minutes"], service["final_delay_minutes"])
+        self.assertNotEqual(stops[-1]["adjusted_arrival"], stops[-1]["scheduled_arrival"])
+
+    def test_treatment_proposal_crews_gap_sections(self) -> None:
+        self.reading()
+        uncrewed = scenarios.treatment_proposal(self.store, DAY)
+        self.assertEqual(uncrewed["proposals_total"], 1)
+        self.assertEqual(uncrewed["proposable"], 0)
+        self.assertEqual(uncrewed["unproposable"], ["ALP-BRK"])
+        self.assertTrue(uncrewed["partial"])
+        self.add_dmu()
+        self.add_driver()
+        proposal = scenarios.treatment_proposal(self.store, DAY)
+        self.assertEqual(proposal["proposable"], 1)
+        entry = proposal["proposals"][0]  # type: ignore[index]
+        self.assertEqual(entry["section"], "ALP-BRK")
+        self.assertEqual(entry["unit"], "DMU1")
+        self.assertEqual(entry["driver"], "DRV1")
+        self.assertEqual(entry["kind"], "railhead_treatment")
+        self.assertEqual(entry["run_on"], "2026-12-25")
+        self.assertFalse(proposal["partial"])
+
+    def test_alert_digest_worst_first(self) -> None:
+        quiet = scenarios.alert_digest(self.store, DAY)
+        self.assertEqual(quiet["alerts_total"], 0)
+        self.assertFalse(quiet["partial"])
+        leaf = self.reading(adhesion_risk=84)
+        self.restrict(leaf)
+        flood = self.reading(
+            phenomenon="flood",
+            severity="critical",
+            adhesion_risk=None,
+            precip_tenths_mm=1750,
+            section_from="BRK",
+            section_to="CRD",
+        )
+        self.restrict(flood, limit_kmh=None, closure=True, reason="culvert washout, ballast gone")
+        digest = scenarios.alert_digest(self.store, DAY)
+        self.assertGreaterEqual(digest["alerts_total"], 3)
+        self.assertEqual(digest["alerts"][0]["level"], "closure")  # type: ignore[index]
+        self.assertEqual(digest["closures"], 2)
+        self.assertTrue(digest["partial"])
+        messages = [entry["message"] for entry in digest["alerts"]]  # type: ignore[union-attr]
+        self.assertTrue(any("BRK-CRD closed" in message for message in messages))
+        self.assertTrue(any("limited to 55 km/h" in message for message in messages))

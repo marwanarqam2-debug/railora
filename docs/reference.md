@@ -1204,6 +1204,15 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   judged ready to lift, expiring within six hours, or holding.
 - `weather treatment-gap --on DATE` — each section's last treatment
   against the running season's interval; exit 1 on a gap section.
+- `weather seasonal-variant --on DATE` — published services re-timed
+  leg by leg under the running seasons' caps and extra minutes,
+  final delay per service.
+- `weather treatment-proposal --on DATE` — proposed small-hours
+  treatment runs for gap sections, with unit and qualified driver,
+  or the reason none can be proposed.
+- `weather alerts --on DATE` — passenger-facing alert lines for
+  critical readings, closures and restrictions in force, worst
+  first; exit 1 while a closure alert stands.
 
 ## report
 

@@ -289,4 +289,7 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         s, a.on_date, at_min=clock_or_none(a.at, field="at") or 0
     ),
     "treatment-gap": dated_report(weather_scenarios.treatment_gap),
+    "seasonal-variant": dated_report(weather_scenarios.seasonal_variant),
+    "treatment-proposal": dated_report(weather_scenarios.treatment_proposal),
+    "alerts": dated_report(weather_scenarios.alert_digest),
 }

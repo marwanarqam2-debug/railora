@@ -180,3 +180,6 @@ def add_weather_commands(commands: SubParsers) -> None:
     recovery = _dated_leaf(weather, "recovery", "restrictions judged ready to lift")
     helpers.optional_options(recovery, "--at")
     _dated_leaf(weather, "treatment-gap", "treatment against the season interval")
+    _dated_leaf(weather, "seasonal-variant", "the day re-timed by running seasons")
+    _dated_leaf(weather, "treatment-proposal", "proposed runs for gap sections")
+    _dated_leaf(weather, "alerts", "passenger weather alerts for the day")

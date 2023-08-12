@@ -825,3 +825,11 @@ one answer, `weather recovery` judges which restrictions in force
 are ready to lift and which still guard a live reading, and
 `weather treatment-gap` sets each section's last treatment against
 the interval its running season promises.
+The seasonal variant re-times a day's published services under the
+running seasons, stop by stop, so the timetable passengers see already
+carries the leaf-fall allowance. Where the treatment gap names a
+section, `weather treatment-proposal` crews a small-hours run on paper
+-- first available powered unit, a driver qualified for both ends --
+or says plainly why none can be proposed. `weather alerts` turns
+critical readings, closures and restrictions into passenger-facing
+lines, worst first.
