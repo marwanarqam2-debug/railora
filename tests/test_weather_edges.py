@@ -5,15 +5,11 @@ from __future__ import annotations
 import unittest
 
 from railora import weather
+from railora import weather_analytics as analytics
+from railora import weather_coverage as coverage
+from railora import weather_reports as reports
+from railora import weather_scenarios as scenarios
 from railora.errors import RailoraError
-from railora import weather
-from railora.errors import RailoraError_analytics as analytics
-from railora import weather
-from railora.errors import RailoraError_coverage as coverage
-from railora import weather
-from railora.errors import RailoraError_reports as reports
-from railora import weather
-from railora.errors import RailoraError_scenarios as scenarios
 from railora.values import parse_clock
 from railora_fixtures import DAY
 from test_weather import WeatherTestCase
