@@ -833,3 +833,126 @@ section, `weather treatment-proposal` crews a small-hours run on paper
 or says plainly why none can be proposed. `weather alerts` turns
 critical readings, closures and restrictions into passenger-facing
 lines, worst first.
+
+### Thresholds in full
+
+The assessment bands are stated once, in the weather module, and every
+surface -- restriction imposition, exceedance counting, stress tests,
+alerts -- reads the same answer. Wind is judged by gust: 60 km/h of
+gust warrants 100 km/h on the line, 75 warrants 80, 90 warrants 60 and
+110 warrants 40; a critical gust of 140 or more warrants closure. Fog
+is judged by visibility: 1000 metres warrants 80, 500 warrants 65,
+200 warrants 50 and 50 warrants 30. Snow depth bands run 1, 5, 15 and
+30 centimetres against 80, 65, 50 and 40, with 40 centimetres at
+critical severity closing the line. Ice is judged by temperature:
+2.0 degrees warrants 80, freezing warrants 65 and minus five warrants
+50. Heat runs the other way: 32 degrees warrants 85, 35 warrants 70,
+40 warrants 55 and 45 warrants 40, because rail that is hot, poor and
+unexamined is the rail that buckles. Leaf-fall adhesion risk bands at
+25, 40, 55, 70 and 85 against 95, 80, 65, 55 and 45. Rain bands by
+precipitation depth at 10, 25, 50 and 100 millimetres against 85, 70,
+55 and 40. Flood is the blunt instrument: 50 at minor severity, 30 at
+major, and closure at critical severity or 150 millimetres of rain,
+whichever arrives first. Severity then floors every answer, major at
+90 and critical at 60, so the word a forecaster chose can never be
+argued away by one mild number.
+
+### A leaf-fall season, end to end
+
+In September the leaf-fall plan is drafted: validity October to
+December, trigger leaf-fall at major severity, adhesion risk at least
+70, a 65 km/h cap, three extra minutes per leg and treatment every
+two days. The checklist is written while the weather is still kind --
+sand stocked at the depots, railhead gel ordered, drivers briefed on
+the low-adhesion driving technique, the worst sections walked. A
+second person approves the plan; approval with an empty checklist is
+allowed, but readiness reporting will say so every morning until the
+work is done or waived by someone other than its owner.
+
+When the first qualifying reading lands -- leaf-fall, major, risk 80
+on the Alpine section -- the plan activates against that reading, and
+the seasonal variant re-times the published day: three minutes a leg,
+the cap priced into every leg that was scheduled faster, final delay
+stated per service. Treatment proposals crew the small-hours runs for
+the sections the gap names. Control watches the briefing each
+morning: readings by phenomenon, restrictions in force, untreated
+high-risk sections, inspect-first assets, readiness. When the leaves
+are done, the activation ends, the checklist is reviewed against what
+actually ran, and the activation summary -- triggered against manual,
+mean days run -- becomes the evidence for next year's plan.
+
+### A winter night
+
+Snow is forecast from midnight, depth building to 20 centimetres by
+dawn. The forecast reading is recorded in the evening; the winter
+plan, trigger snow at major severity with a temperature ceiling,
+activates against the forecast inside its 48-hour reach. Snow
+clearing runs are planned before the first passenger service, de-icing
+for the points ends, sanding for the gradients. As observations
+replace forecasts, forecast accuracy scores the night honestly: a
+hit where severity matched, under-forecast where the sky was worse
+than promised, a false alarm where the snow never came. Restrictions
+imposed at 50 km/h are judged by recovery in the morning -- ready to
+lift where the reading has ended, expiring soon inside six hours,
+holding where snow still falls -- and lifting remains a second
+person's act, because the person who imposed a restriction at 3 a.m.
+is not the person who should quietly remove it at dawn.
+
+### Heat, flood and the hard cases
+
+Heat is slow and cumulative. The heat watch scores every rail,
+sleeper, ballast and points asset a heat reading touches: temperature
+band, condition grade and overdue inspection add up, and the assets
+scoring seven or more are inspect-first. The point is not the score;
+it is that hot, poor and unexamined is a combination no single
+register shows. Flood is the opposite: fast and binary. A critical
+flood reading warrants closure, a mere restriction is refused, and
+the closure carries its disruption for passengers and its inspection
+possession for engineers in the same act. Reopening is judged, not
+assumed: the possession completes, the reading ends or is withdrawn,
+a second person lifts, and the disruption resolves in the same
+breath if control says so.
+
+### Reading the analytics
+
+The Pareto answers where money goes: phenomena ranked by
+severity-weighted readings, cumulative share stated, so a railway
+whose top two phenomena carry eighty percent of the weighted burden
+knows what to fix first. Place summary answers where: closure
+minutes by section, because a section that closes for ten hours a
+year is a culvert, a cutting or a leaf trap with a name. Monthly
+trend answers whether it is getting worse, with weather delay beside
+readings so a quiet month with one catastrophic day is not averaged
+into comfort. Restriction summary judges control itself: mean
+duration, longest restriction, closures still active. Treatment
+summary judges the treatment trains: completion rate, mean minutes,
+sand laid. Activation summary judges the seasons: how often a
+reading switched the plan on, how often a person had to, and how
+long each activation ran. Coverage answers the prior question --
+whether anyone was looking at all: sections no reading covers,
+forecasts against observations, plans covering the day against their
+checklists, treatment against the sections at risk.
+
+### Alerts and the passenger
+
+Alerts are deliberately blunt. A closure alert names the section and
+the reason; a restriction alert names the limit; a critical reading
+alert names the phenomenon and place. Minor weather with no
+restriction never reaches the digest, because an alert channel that
+cries wolf on drizzle will be ignored on the flood day. The digest
+is sorted worst first so a passenger information system can publish
+the head of the list verbatim and truncate the tail.
+
+### Weather in interchange, health and metrics
+
+Active readings and non-retired seasonal plans travel in the network
+export, so a railway can be handed over with its weather picture
+intact. Imported readings are judged coherent at the boundary like
+any other; imported plans land as drafts, because approval is a
+second person's act in the receiving railway, not something a file
+grants. Health warnings count active restrictions and closures,
+critical readings on the day, treatment runs, overdue checklist work
+and live activations. Prometheus gauges carry every weather register
+by status -- readings, restrictions, treatment runs, seasonal plans,
+checklist items and activations -- so a dashboard can watch the
+season arrive without querying the database.
