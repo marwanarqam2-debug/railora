@@ -183,3 +183,5 @@ def add_weather_commands(commands: SubParsers) -> None:
     _dated_leaf(weather, "seasonal-variant", "the day re-timed by running seasons")
     _dated_leaf(weather, "treatment-proposal", "proposed runs for gap sections")
     _dated_leaf(weather, "alerts", "passenger weather alerts for the day")
+    template = helpers.leaf(weather, "checklist-template", "seed standard readiness work", "code")
+    helpers.required_options(template, "--owner")

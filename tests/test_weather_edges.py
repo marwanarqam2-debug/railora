@@ -8,6 +8,7 @@ from railora import weather
 from railora import weather_analytics as analytics
 from railora import weather_coverage as coverage
 from railora import weather_reports as reports
+from railora import weather_seasons as seasons
 from railora import weather_scenarios as scenarios
 from railora.errors import RailoraError
 from railora.values import parse_clock
@@ -214,3 +215,37 @@ class ScenarioCliEdgeTests(WeatherTestCase):
         self.assertTrue(assessed["closure_recommended"])
         self.assertIsNone(assessed["recommended_limit_kmh"])
         self.assertEqual(assessed["place"], "ALP-BRK")
+
+
+class ChecklistTemplateTests(WeatherTestCase):
+    def test_template_seeds_and_skips_duplicates(self) -> None:
+        plan = self.draft_plan("TEMPLATE26")
+        applied = seasons.apply_checklist_template(self.store, "sam", plan.code, owner="sam")
+        self.assertEqual(applied["created_total"], 6)
+        self.assertEqual(applied["skipped"], [])
+        self.assertFalse(applied["partial"])
+        items = seasons.list_checklist(self.store, plan_code=plan.code)
+        self.assertEqual(len(items), 6)
+        self.assertEqual(items[0].title, "Stock sand at every depot")
+        self.assertEqual(items[0].due_on, "2026-08-17")
+        again = seasons.apply_checklist_template(self.store, "sam", plan.code, owner="sam")
+        self.assertEqual(again["created_total"], 0)
+        self.assertEqual(len(again["skipped"]), 6)  # type: ignore[arg-type]
+        self.assertTrue(again["partial"])
+        code, cli_applied = self.run_cli(
+            "weather", "checklist-template", plan.code, "--owner", "pat"
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(cli_applied["created_total"], 0)
+
+    def test_template_for_every_kind(self) -> None:
+        for kind in ("leaf_fall", "winter", "heat", "flood"):
+            template = seasons.checklist_template(kind)
+            self.assertEqual(len(template), 6)
+            self.assertTrue(all(entry["due_days_before_season"] for entry in template))
+        winter_titles = [entry["title"] for entry in seasons.checklist_template("winter")]
+        self.assertIn("Test point heaters on every route", winter_titles)
+        flood_titles = [entry["title"] for entry in seasons.checklist_template("flood")]
+        self.assertIn("Clear culverts under flood-prone sections", flood_titles)
+        with self.assertRaises(RailoraError):
+            seasons.checklist_template("monsoon")

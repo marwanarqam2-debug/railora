@@ -1213,6 +1213,9 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
 - `weather alerts --on DATE` — passenger-facing alert lines for
   critical readings, closures and restrictions in force, worst
   first; exit 1 while a closure alert stands.
+- `weather checklist-template CODE --owner NAME` — seed a plan's
+  checklist from its kind's standard readiness template, skipping
+  tasks already open.
 
 ## report
 

@@ -292,4 +292,7 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "seasonal-variant": dated_report(weather_scenarios.seasonal_variant),
     "treatment-proposal": dated_report(weather_scenarios.treatment_proposal),
     "alerts": dated_report(weather_scenarios.alert_digest),
+    "checklist-template": lambda a, s: weather_seasons.apply_checklist_template(
+        s, a.actor, a.code, owner=a.owner
+    ),
 }

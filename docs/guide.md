@@ -956,3 +956,9 @@ and live activations. Prometheus gauges carry every weather register
 by status -- readings, restrictions, treatment runs, seasonal plans,
 checklist items and activations -- so a dashboard can watch the
 season arrive without querying the database.
+Each season kind carries a standard readiness template -- sand and
+gel for leaf-fall, point heaters for winter, expansion gaps for heat,
+culverts for flood -- seeded onto a plan with
+`weather checklist-template`, due dates counting back from the season
+start and tasks already open skipped, so the checklist starts from
+the railway's memory instead of a blank page.
