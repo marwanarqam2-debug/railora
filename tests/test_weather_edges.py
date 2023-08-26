@@ -8,8 +8,8 @@ from railora import weather
 from railora import weather_analytics as analytics
 from railora import weather_coverage as coverage
 from railora import weather_reports as reports
-from railora import weather_seasons as seasons
 from railora import weather_scenarios as scenarios
+from railora import weather_seasons as seasons
 from railora.errors import RailoraError
 from railora.values import parse_clock
 from railora_fixtures import DAY
