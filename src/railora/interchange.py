@@ -415,9 +415,25 @@ def export_weather_csv(store: Store, kind: str) -> str:
     writer = csv.writer(buffer)
     if kind == "readings":
         writer.writerow(
-            "reference kind phenomenon severity place valid_on start_min end_min "
-            "temp_tenths_c wind_kmh gust_kmh precip_tenths_mm snow_cm visibility_m "
-            "adhesion_risk status source".split()
+            [
+                "reference",
+                "kind",
+                "phenomenon",
+                "severity",
+                "place",
+                "valid_on",
+                "start_min",
+                "end_min",
+                "temp_tenths_c",
+                "wind_kmh",
+                "gust_kmh",
+                "precip_tenths_mm",
+                "snow_cm",
+                "visibility_m",
+                "adhesion_risk",
+                "status",
+                "source",
+            ]
         )
         for reading in weather.list_readings(store):
             writer.writerow(
