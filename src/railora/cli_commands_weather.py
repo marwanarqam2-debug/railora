@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 
 from railora import (
+    interchange,
     weather,
     weather_activations,
     weather_analytics,
@@ -295,4 +296,6 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "checklist-template": lambda a, s: weather_seasons.apply_checklist_template(
         s, a.actor, a.code, owner=a.owner
     ),
+    "station-digest": dated_report(weather_scenarios.station_digest),
+    "export-csv": lambda a, s: {"kind": a.kind, "csv": interchange.export_weather_csv(s, a.kind)},
 }

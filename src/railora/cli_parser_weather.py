@@ -185,3 +185,5 @@ def add_weather_commands(commands: SubParsers) -> None:
     _dated_leaf(weather, "alerts", "passenger weather alerts for the day")
     template = helpers.leaf(weather, "checklist-template", "seed standard readiness work", "code")
     helpers.required_options(template, "--owner")
+    _dated_leaf(weather, "station-digest", "weather by station for the day")
+    helpers.leaf(weather, "export-csv", "a weather register as CSV", "kind")

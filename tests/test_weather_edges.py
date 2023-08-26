@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import weather
+from railora import interchange, weather
 from railora import weather_analytics as analytics
 from railora import weather_coverage as coverage
 from railora import weather_reports as reports
@@ -249,3 +249,52 @@ class ChecklistTemplateTests(WeatherTestCase):
         self.assertIn("Clear culverts under flood-prone sections", flood_titles)
         with self.assertRaises(RailoraError):
             seasons.checklist_template("monsoon")
+
+
+class CsvAndStationDigestTests(WeatherTestCase):
+    def test_weather_csv_registers(self) -> None:
+        leaf = self.reading(adhesion_risk=83)
+        self.restrict(leaf, limit_kmh=55)
+        readings_csv = interchange.export_weather_csv(self.store, "readings")
+        self.assertIn("reference,kind,phenomenon,severity,place", readings_csv)
+        self.assertIn("leaf_fall,major,ALP-BRK", readings_csv)
+        self.assertIn(",83,active,lineside sensor", readings_csv)
+        restrictions_csv = interchange.export_weather_csv(self.store, "restrictions")
+        self.assertIn("reference,kind,phenomenon,section,limit_kmh", restrictions_csv)
+        self.assertIn("restriction,leaf_fall,ALP-BRK,55", restrictions_csv)
+        treatment_csv = interchange.export_weather_csv(self.store, "treatment")
+        self.assertIn("reference,kind,section,run_on", treatment_csv)
+        with self.assertRaises(RailoraError):
+            interchange.export_weather_csv(self.store, "seasons")
+        code, exported = self.run_cli("weather", "export-csv", "readings")
+        self.assertEqual(code, 0)
+        self.assertEqual(exported["kind"], "readings")
+        self.assertIn("leaf_fall", exported["csv"])  # type: ignore[arg-type]
+
+    def test_station_digest_worst_first(self) -> None:
+        quiet = scenarios.station_digest(self.store, DAY)
+        self.assertEqual(quiet["stations_total"], 3)
+        self.assertEqual(quiet["stations_partial"], 0)
+        self.assertFalse(quiet["partial"])
+        self.reading(
+            phenomenon="heat",
+            severity="critical",
+            adhesion_risk=None,
+            temp_tenths_c=410,
+            section_from=None,
+            section_to=None,
+            station_code="BRK",
+        )
+        leaf = self.reading(adhesion_risk=87)
+        self.restrict(leaf, limit_kmh=45)
+        digest = scenarios.station_digest(self.store, DAY)
+        self.assertTrue(digest["partial"])
+        stations = {entry["station"]: entry for entry in digest["stations"]}  # type: ignore[union-attr]
+        self.assertEqual(stations["BRK"]["active_readings"], 1)
+        self.assertEqual(stations["BRK"]["phenomena"], ["heat"])
+        self.assertEqual(len(stations["BRK"]["critical_readings"]), 1)
+        self.assertEqual(len(stations["ALP"]["restrictions_touching"]), 1)
+        self.assertEqual(stations["CRD"]["active_readings"], 0)
+        code, cli_digest = self.run_cli("weather", "station-digest", "--on", DAY)
+        self.assertEqual(code, 1)
+        self.assertEqual(cli_digest["stations_total"], 3)

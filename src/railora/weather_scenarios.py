@@ -463,3 +463,60 @@ def alert_digest(store: Store, on_date: str) -> dict[str, object]:
         "closures": sum(1 for entry in alerts if entry["level"] == "closure"),
         "partial": any(entry["level"] == "closure" for entry in alerts),
     }
+
+
+def station_digest(store: Store, on_date: str) -> dict[str, object]:
+    """Weather by station: readings, touching restrictions, alerts.
+
+    Station staff ask a narrower question than control: what is
+    happening at my station today? Each station collects the active
+    readings pinned to it, the restrictions on sections touching it,
+    and the alert lines naming it, worst station first.
+    """
+    digest_day = values.parse_date(on_date, field="on").isoformat()
+    active = weather.list_readings(store, status="active", on_date=digest_day)
+    in_force = [
+        row
+        for row in restrictions.list_restrictions(store, status="active")
+        if row.in_force(digest_day, 12 * 60)
+    ]
+    digest = alert_digest(store, digest_day)
+    alert_rows = digest["alerts"]
+    alerts = alert_rows if isinstance(alert_rows, list) else []
+    station_entries: list[dict[str, object]] = []
+    for station in network.list_stations(store):
+        station_readings = [row for row in active if row.station_code == station.code]
+        touching = [row for row in in_force if station.code in row.section.split("-")]
+        station_alerts = [
+            entry
+            for entry in alerts
+            if isinstance(entry, dict) and entry.get("place") == station.code
+        ]
+        critical = [row for row in station_readings if row.severity == "critical"]
+        station_entries.append(
+            {
+                "station": station.code,
+                "name": station.name,
+                "active_readings": len(station_readings),
+                "critical_readings": [row.reference for row in critical],
+                "phenomena": sorted({row.phenomenon for row in station_readings}),
+                "restrictions_touching": [row.reference for row in touching],
+                "closures_touching": [row.reference for row in touching if row.kind == "closure"],
+                "alerts": len(station_alerts),
+                "partial": bool(critical or any(row.kind == "closure" for row in touching)),
+            }
+        )
+    station_entries.sort(
+        key=lambda entry: (
+            -len(entry["closures_touching"]),  # type: ignore[arg-type]
+            -len(entry["critical_readings"]),  # type: ignore[arg-type]
+            str(entry["station"]),
+        )
+    )
+    return {
+        "on_date": digest_day,
+        "stations": station_entries,
+        "stations_total": len(station_entries),
+        "stations_partial": sum(1 for entry in station_entries if entry["partial"]),
+        "partial": any(entry["partial"] for entry in station_entries),
+    }

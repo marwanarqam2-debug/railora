@@ -1216,6 +1216,10 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
 - `weather checklist-template CODE --owner NAME` — seed a plan's
   checklist from its kind's standard readiness template, skipping
   tasks already open.
+- `weather station-digest --on DATE` — weather by station: active
+  readings, restrictions touching the station, alerts naming it.
+- `weather export-csv KIND` — the readings, restrictions or
+  treatment register as CSV text.
 
 ## report
 

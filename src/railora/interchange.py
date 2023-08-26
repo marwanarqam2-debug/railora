@@ -18,7 +18,14 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from railora import network, tickets, weather, weather_seasons
+from railora import (
+    network,
+    tickets,
+    weather,
+    weather_restrictions,
+    weather_seasons,
+    weather_treatment,
+)
 from railora.errors import RailoraError, StorageError, ValidationError, require_actor
 from railora.store import Store
 
@@ -395,3 +402,119 @@ def restore(
     except (sqlite3.Error, OSError) as exc:
         raise StorageError(f"restore failed: {exc}") from exc
     return {"path": str(target), "schema_version": int(version), "integrity": integrity}
+
+
+def export_weather_csv(store: Store, kind: str) -> str:
+    """One weather register as CSV an operator can open in a spreadsheet.
+
+    Readings, restrictions and treatment runs each export their
+    register columns in register order; text cells are formula-safe
+    like the station export.
+    """
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    if kind == "readings":
+        writer.writerow(
+            "reference kind phenomenon severity place valid_on start_min end_min "
+            "temp_tenths_c wind_kmh gust_kmh precip_tenths_mm snow_cm visibility_m "
+            "adhesion_risk status source".split()
+        )
+        for reading in weather.list_readings(store):
+            writer.writerow(
+                [
+                    _csv_safe(value)
+                    for value in (
+                        reading.reference,
+                        reading.kind,
+                        reading.phenomenon,
+                        reading.severity,
+                        reading.place,
+                        reading.valid_on,
+                        reading.start_min,
+                        reading.end_min,
+                        reading.temp_tenths_c if reading.temp_tenths_c is not None else "",
+                        reading.wind_kmh if reading.wind_kmh is not None else "",
+                        reading.gust_kmh if reading.gust_kmh is not None else "",
+                        reading.precip_tenths_mm if reading.precip_tenths_mm is not None else "",
+                        reading.snow_cm if reading.snow_cm is not None else "",
+                        reading.visibility_m if reading.visibility_m is not None else "",
+                        reading.adhesion_risk if reading.adhesion_risk is not None else "",
+                        reading.status,
+                        reading.source,
+                    )
+                ]
+            )
+    elif kind == "restrictions":
+        writer.writerow(
+            [
+                "reference",
+                "kind",
+                "phenomenon",
+                "section",
+                "limit_kmh",
+                "imposed_on",
+                "imposed_min",
+                "expires_on",
+                "expires_min",
+                "status",
+                "reason",
+            ]
+        )
+        for row in weather_restrictions.list_restrictions(store):
+            writer.writerow(
+                [
+                    _csv_safe(value)
+                    for value in (
+                        row.reference,
+                        row.kind,
+                        row.phenomenon,
+                        row.section,
+                        row.limit_kmh if row.limit_kmh is not None else "",
+                        row.imposed_on,
+                        row.imposed_min,
+                        row.expires_on,
+                        row.expires_min,
+                        row.status,
+                        row.reason,
+                    )
+                ]
+            )
+    elif kind == "treatment":
+        writer.writerow(
+            [
+                "reference",
+                "kind",
+                "section",
+                "run_on",
+                "start_min",
+                "end_min",
+                "unit",
+                "driver",
+                "status",
+                "sand_kg",
+            ]
+        )
+        for run in weather_treatment.list_runs(store):
+            writer.writerow(
+                [
+                    _csv_safe(value)
+                    for value in (
+                        run.reference,
+                        run.kind,
+                        run.section,
+                        run.run_on,
+                        run.start_min,
+                        run.end_min,
+                        run.unit_code,
+                        run.driver_code,
+                        run.status,
+                        run.sand_kg,
+                    )
+                ]
+            )
+    else:
+        raise ValidationError(
+            f"weather csv kind must be readings, restrictions or treatment, not {kind!r}",
+            code="weather_csv_kind",
+        )
+    return buffer.getvalue()

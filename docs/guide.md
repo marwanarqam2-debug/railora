@@ -962,3 +962,8 @@ culverts for flood -- seeded onto a plan with
 `weather checklist-template`, due dates counting back from the season
 start and tasks already open skipped, so the checklist starts from
 the railway's memory instead of a blank page.
+Station staff get their own cut: `weather station-digest` collects
+each station's readings, the restrictions touching it and the alerts
+naming it, worst station first. And every weather register exports as
+CSV -- readings, restrictions, treatment -- for the spreadsheet work
+that still runs half the railway.
