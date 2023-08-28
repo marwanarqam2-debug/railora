@@ -16,6 +16,7 @@ from railora import (
     weather_analytics,
     weather_coverage,
     weather_diary,
+    weather_outlook,
     weather_reports,
     weather_sand,
     weather_scenarios,
@@ -344,4 +345,7 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         lambda a, s: weather_sand.list_movements(s, station_code=a.station, kind=a.kind)
     ),
     "sand-report": dated_report(weather_sand.stock_report),
+    "outlook": dated_report(weather_outlook.weekly_outlook),
+    "risk-register": dated_report(weather_outlook.section_risk_register),
+    "sand-cover": dated_report(weather_outlook.sand_cover_outlook),
 }

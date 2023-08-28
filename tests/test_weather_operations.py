@@ -475,3 +475,83 @@ class SandStockTests(WeatherTestCase):
         self.assertEqual(stores["stores"][0]["balance_kg"], 700)
         code, movements = self.run_cli("weather", "sand-movements", "--station", "ALP")
         self.assertEqual(len(movements), 2)
+
+
+class OutlookTests(WeatherTestCase):
+    def seed_outlook_week(self) -> None:
+        from railora import weather, weather_sand
+
+        weather.record_reading(
+            self.store,
+            "sam",
+            kind="forecast",
+            phenomenon="leaf_fall",
+            severity="critical",
+            valid_on="2026-12-26",
+            start_min=parse_clock("05:00"),
+            end_min=parse_clock("11:00"),
+            section_from="ALP",
+            section_to="BRK",
+            adhesion_risk=88,
+        )
+        weather.record_reading(
+            self.store,
+            "sam",
+            kind="forecast",
+            phenomenon="fog",
+            severity="major",
+            valid_on="2026-12-27",
+            start_min=parse_clock("06:00"),
+            end_min=parse_clock("09:00"),
+            station_code="CRD",
+            visibility_m=180,
+        )
+        weather_sand.register_store(self.store, "sam", "BRK", capacity_kg=6000, reorder_kg=800)
+        weather_sand.deliver(self.store, "sam", "BRK", quantity_kg=2400, moved_on=DAY)
+
+    def test_weekly_outlook_and_risk_register(self) -> None:
+        from railora import weather_outlook as outlook
+
+        self.seed_outlook_week()
+        plan = self.plan_leaf_season("OUTLOOK26")
+        week = outlook.weekly_outlook(self.store, DAY)
+        self.assertEqual(week["from"], DAY)
+        self.assertEqual(week["to"], "2026-12-30")
+        self.assertEqual(week["forecasts_total"], 2)
+        self.assertEqual(week["critical_forecasts"], 1)
+        self.assertEqual(week["seasonal_plans_covering"], [plan.code])
+        self.assertEqual(week["sand_total_balance_kg"], 2400)
+        self.assertTrue(week["partial"])
+        register = outlook.section_risk_register(self.store, DAY)
+        self.assertEqual(register["sections"][0]["section"], "ALP-BRK")  # type: ignore[index]
+        self.assertEqual(register["sections"][0]["critical_forecasts"], 1)  # type: ignore[index]
+        self.assertIn("ALP-BRK", register["watch_list"])  # type: ignore[operator]
+        code, cli_week = self.run_cli("weather", "outlook", "--on", DAY)
+        self.assertEqual(code, 1)
+        self.assertEqual(cli_week["forecasts_total"], 2)
+        code, cli_register = self.run_cli("weather", "risk-register", "--on", DAY)
+        self.assertIn("ALP-BRK", cli_register["watch_list"])
+
+    def test_sand_cover_against_forecast_demand(self) -> None:
+        from railora import weather_outlook as outlook
+
+        self.seed_outlook_week()
+        cover = outlook.sand_cover_outlook(self.store, DAY)
+        self.assertEqual(cover["major_adhesion_forecasts"], 1)
+        self.assertEqual(cover["average_sand_load_kg"], 500)
+        self.assertEqual(cover["forecast_demand_kg"], 500)
+        self.assertEqual(cover["cover_after_demand_kg"], 1900)
+        self.assertFalse(cover["partial"])
+        code, cli_cover = self.run_cli("weather", "sand-cover", "--on", DAY)
+        self.assertEqual(code, 0)
+        self.assertEqual(cli_cover["forecast_demand_kg"], 500)
+
+    def test_sand_health_and_metrics(self) -> None:
+        from railora import observability, weather_sand
+
+        weather_sand.register_store(self.store, "sam", "ALP", capacity_kg=3000, reorder_kg=900)
+        weather_sand.deliver(self.store, "sam", "ALP", quantity_kg=700, moved_on=DAY)
+        health = observability.health(self.store, on_date=DAY)
+        self.assertEqual(health["warnings"]["sand_stores_below_reorder"], 1)
+        metrics = observability.metrics_text(self.store)
+        self.assertIn("railora_sand_movements_by_kind", metrics)

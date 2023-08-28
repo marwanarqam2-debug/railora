@@ -222,3 +222,6 @@ def add_weather_commands(commands: SubParsers) -> None:
     sand_moves = helpers.leaf(weather, "sand-movements", "the sand ledger")
     helpers.optional_options(sand_moves, "--station", "--kind")
     _dated_leaf(weather, "sand-report", "sand balances and days of cover")
+    _dated_leaf(weather, "outlook", "the coming week of weather")
+    _dated_leaf(weather, "risk-register", "sections ranked by forecast risk")
+    _dated_leaf(weather, "sand-cover", "sand cover against forecast demand")

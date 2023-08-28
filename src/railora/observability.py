@@ -159,7 +159,11 @@ def health(store: Store, *, on_date: str | None = None) -> dict[str, object]:
         "(SELECT COUNT(*) FROM seasonal_checklist_items "
         "WHERE status = 'open' AND due_on < ?) AS overdue_seasonal_checklist, "
         "(SELECT COUNT(*) FROM seasonal_activations WHERE status = 'active') "
-        "AS active_seasonal_activations",
+        "AS active_seasonal_activations, "
+        "(SELECT COUNT(*) FROM sand_stores s WHERE COALESCE("
+        "(SELECT SUM(quantity_kg) FROM sand_movements m "
+        "WHERE m.station_code = s.station_code), 0) <= s.reorder_kg) "
+        "AS sand_stores_below_reorder",
         (day.isoformat(),) * 21,
     )
     warnings = dict(row) if row is not None else {}
@@ -312,6 +316,10 @@ def metrics_text(store: Store) -> str:
             "railora_seasonal_checklist_by_status",
             "SELECT ? AS metric, status, COUNT(*) AS n FROM seasonal_checklist_items "
             "GROUP BY status",
+        ),
+        (
+            "railora_sand_movements_by_kind",
+            "SELECT ? AS metric, kind AS status, COUNT(*) AS n FROM sand_movements GROUP BY kind",
         ),
         (
             "railora_safety_assessments_by_status",

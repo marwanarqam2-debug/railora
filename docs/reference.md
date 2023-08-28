@@ -1252,6 +1252,12 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   append-only sand ledger.
 - `weather sand-report --on DATE` — balances, stores below reorder
   and days of cover from the last fourteen days of issues.
+- `weather outlook --on DATE` — the coming seven days: forecasts by
+  day, covering seasonal plans, planned treatment and sand state.
+- `weather risk-register --on DATE` — every section ranked by worst
+  forecast limit, closure forecasts and adhesion residual.
+- `weather sand-cover --on DATE` — sand balance against forecast
+  treatment demand at the recent average load.
 
 ## report
 

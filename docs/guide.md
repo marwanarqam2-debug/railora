@@ -1074,3 +1074,8 @@ against the completed treatment run so material reconciles with
 work laid. `weather sand-report` names stores below reorder level
 and their days of cover at the recent issue rate -- the order to
 place before the hopper runs dry mid-season.
+Plan the week from `weather outlook`: forecasts by day, the plans
+covering them, treatment already planned and sand below reorder.
+`weather risk-register` ranks sections so the morning meeting
+starts with the one most likely to fail, and `weather sand-cover`
+prices forecast adhesion demand against the balance in store.
