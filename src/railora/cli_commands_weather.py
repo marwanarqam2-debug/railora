@@ -298,4 +298,11 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     ),
     "station-digest": dated_report(weather_scenarios.station_digest),
     "export-csv": lambda a, s: {"kind": a.kind, "csv": interchange.export_weather_csv(s, a.kind)},
+    "season-clone": lambda a, s: weather_seasons.clone_plan(
+        s, a.actor, a.code, a.new_code, valid_from=a.valid_from, valid_to=a.valid_to
+    ),
+    "reading-chain": lambda a, s: weather_reports.reading_chain(s, a.reference),
+    "expiry": lambda a, s: weather_coverage.expiry_digest(
+        s, a.on_date, horizon_days=a.horizon_days or 7
+    ),
 }

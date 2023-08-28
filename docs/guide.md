@@ -967,3 +967,10 @@ each station's readings, the restrictions touching it and the alerts
 naming it, worst station first. And every weather register exports as
 CSV -- readings, restrictions, treatment -- for the spreadsheet work
 that still runs half the railway.
+Seasons clone forward: last year's plan, thresholds, response and
+checklist titles carry into the new validity, due dates shifted by
+the season offset, landing as a draft for approval. Forecasts keep
+their history: `weather reading-chain` walks a supersede chain from
+the first forecast to the one that finally stood. And control plans
+ahead with `weather expiry`, restrictions expiring and seasons
+ending inside the horizon, soonest first.

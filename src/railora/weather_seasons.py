@@ -451,3 +451,69 @@ def apply_checklist_template(
         "skipped": skipped,
         "partial": bool(skipped),
     }
+
+
+def clone_plan(
+    store: Store,
+    actor: str | None,
+    plan_code: str,
+    new_code: str,
+    *,
+    valid_from: str,
+    valid_to: str,
+    copy_checklist: bool = True,
+) -> dict[str, object]:
+    """Clone a seasonal plan into a new season, checklist included.
+
+    Last year's leaf-fall plan is this year's starting point: kind,
+    trigger, thresholds and response carry over, validity is stated
+    fresh, and open checklist titles are copied with due dates
+    shifted by the same offset from the season start. The clone
+    lands as a draft for a second person to approve.
+    """
+    source = get_plan(store, plan_code)
+    clone = create_plan(
+        store,
+        actor,
+        new_code,
+        kind=source.kind,
+        name=source.name,
+        valid_from=valid_from,
+        valid_to=valid_to,
+        trigger_phenomenon=source.trigger_phenomenon,
+        trigger_severity=source.trigger_severity,
+        adhesion_risk_at_least=source.adhesion_risk_at_least,
+        temp_at_least_tenths=source.temp_at_least_tenths,
+        temp_at_most_tenths=source.temp_at_most_tenths,
+        gust_at_least_kmh=source.gust_at_least_kmh,
+        precip_at_least_tenths_mm=source.precip_at_least_tenths_mm,
+        speed_cap_kmh=source.speed_cap_kmh,
+        extra_minutes_per_leg=source.extra_minutes_per_leg,
+        treatment_interval_days=source.treatment_interval_days,
+    )
+    copied: list[dict[str, object]] = []
+    if copy_checklist:
+        source_start = date.fromisoformat(source.valid_from)
+        clone_start = date.fromisoformat(clone.valid_from)
+        for item in list_checklist(store, plan_code=source.code):
+            offset = (date.fromisoformat(item.due_on) - source_start).days
+            shifted = clone_start + timedelta(days=offset)
+            if (clone_start - shifted).days > 90 or shifted.isoformat() > clone.valid_to:
+                continue
+            copied.append(
+                add_checklist_item(
+                    store,
+                    actor,
+                    clone.code,
+                    title=item.title,
+                    owner=item.owner,
+                    due_on=shifted.isoformat(),
+                ).to_dict()
+            )
+    return {
+        "source": source.code,
+        "clone": clone.to_dict(),
+        "checklist_copied": copied,
+        "checklist_copied_total": len(copied),
+        "partial": False,
+    }

@@ -1220,6 +1220,13 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   readings, restrictions touching the station, alerts naming it.
 - `weather export-csv KIND` — the readings, restrictions or
   treatment register as CSV text.
+- `weather season-clone CODE NEW_CODE --valid-from DATE
+  --valid-to DATE` — clone a seasonal plan into a new season,
+  checklist copied with shifted due dates, landing as a draft.
+- `weather reading-chain REFERENCE` — a forecast's supersede chain,
+  oldest first, current last.
+- `weather expiry --on DATE [--horizon-days N]` — restrictions
+  expiring and activations ending inside the horizon.
 
 ## report
 

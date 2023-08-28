@@ -1,0 +1,182 @@
+"""Weather operations lifecycles: clone, chain, expiry, seasons."""
+
+from __future__ import annotations
+
+from railora import weather_activations as activations
+from railora import weather_coverage as coverage
+from railora import weather_reports as reports
+from railora import weather_scenarios as scenarios
+from railora import weather_seasons as seasons
+from railora.values import parse_clock
+from railora_fixtures import DAY
+from test_weather import WeatherTestCase
+
+
+class ClonePlanTests(WeatherTestCase):
+    def test_clone_carries_thresholds_response_and_checklist(self) -> None:
+        plan = self.plan_leaf_season("LEAF26")
+        self.sand_item(plan, title="Stock sand at Alpine")
+        self.sand_item(plan, title="Order railhead gel", due_on="2026-09-20")
+        cloned = seasons.clone_plan(
+            self.store,
+            "sam",
+            plan.code,
+            "LEAF27",
+            valid_from="2027-10-01",
+            valid_to="2027-12-31",
+        )
+        self.assertEqual(cloned["source"], "LEAF26")
+        self.assertEqual(cloned["checklist_copied_total"], 2)
+        clone = seasons.get_plan(self.store, "LEAF27")
+        self.assertEqual(clone.kind, "leaf_fall")
+        self.assertEqual(clone.status, "draft")
+        self.assertEqual(clone.adhesion_risk_at_least, 70)
+        self.assertEqual(clone.speed_cap_kmh, 65)
+        self.assertEqual(clone.extra_minutes_per_leg, 3)
+        self.assertEqual(clone.treatment_interval_days, 2)
+        items = seasons.list_checklist(self.store, plan_code="LEAF27")
+        self.assertEqual(items[0].title, "Stock sand at Alpine")
+        self.assertEqual(items[0].due_on, "2027-09-15")
+        self.assertEqual(items[1].due_on, "2027-09-20")
+        self.assertTrue(all(item.status == "open" for item in items))
+
+    def test_clone_without_checklist_and_cli(self) -> None:
+        plan = self.plan_leaf_season("WINTER26")
+        cloned = seasons.clone_plan(
+            self.store,
+            "sam",
+            plan.code,
+            "WINTER27",
+            valid_from="2027-10-01",
+            valid_to="2027-12-31",
+            copy_checklist=False,
+        )
+        self.assertEqual(cloned["checklist_copied_total"], 0)
+        self.assertEqual(seasons.list_checklist(self.store, plan_code="WINTER27"), [])
+        code, cli_clone = self.run_cli(
+            "weather",
+            "season-clone",
+            plan.code,
+            "WINTER28",
+            "--valid-from",
+            "2028-10-01",
+            "--valid-to",
+            "2028-12-31",
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(cli_clone["clone"]["code"], "WINTER28")  # type: ignore[index]
+        self.assertEqual(seasons.get_plan(self.store, "WINTER28").status, "draft")
+
+
+class ReadingChainTests(WeatherTestCase):
+    def test_forecast_supersede_chain_walks_both_ways(self) -> None:
+        first = self.reading(kind="forecast", adhesion_risk=60)
+        second = self.reading(kind="forecast", adhesion_risk=75, supersedes=first.reference)
+        third = self.reading(kind="forecast", adhesion_risk=88, supersedes=second.reference)
+        chain = reports.reading_chain(self.store, second.reference)
+        self.assertEqual(chain["links"], 3)
+        self.assertEqual(chain["current"], third.reference)
+        self.assertEqual(chain["phenomenon"], "leaf_fall")
+        self.assertEqual(chain["place"], "ALP-BRK")
+        entries = chain["chain"]
+        self.assertEqual(entries[0]["reference"], first.reference)  # type: ignore[index]
+        self.assertEqual(entries[0]["status"], "superseded")  # type: ignore[index]
+        self.assertEqual(entries[0]["recommended_limit_kmh"], 65)  # type: ignore[index]
+        self.assertEqual(entries[1]["recommended_limit_kmh"], 55)  # type: ignore[index]
+        self.assertEqual(entries[2]["recommended_limit_kmh"], 45)  # type: ignore[index]
+        self.assertEqual(entries[2]["status"], "active")  # type: ignore[index]
+        self.assertFalse(chain["partial"])
+        from_first = reports.reading_chain(self.store, first.reference)
+        self.assertEqual(from_first["links"], 3)
+        self.assertEqual(from_first["current"], third.reference)
+        code, cli_chain = self.run_cli("weather", "reading-chain", third.reference)
+        self.assertEqual(code, 0)
+        self.assertEqual(cli_chain["links"], 3)
+
+    def test_single_reading_chain_is_itself(self) -> None:
+        reading = self.reading(adhesion_risk=72)
+        chain = reports.reading_chain(self.store, reading.reference)
+        self.assertEqual(chain["links"], 1)
+        self.assertEqual(chain["current"], reading.reference)
+        self.assertFalse(chain["partial"])
+
+
+class ExpiryDigestTests(WeatherTestCase):
+    def test_expiry_digest_names_restrictions_and_seasons(self) -> None:
+        leaf = self.reading(adhesion_risk=81)
+        restriction = self.restrict(leaf, limit_kmh=55)
+        plan = self.plan_leaf_season("EXPIRY26")
+        activations.activate_plan(
+            self.store,
+            "sam",
+            plan.code,
+            activated_on=DAY,
+            activated_min=parse_clock("06:00"),
+            authorised_by="pat",
+            reason="expiry digest test",
+        )
+        digest = coverage.expiry_digest(self.store, DAY, horizon_days=7)
+        self.assertEqual(digest["horizon_end"], "2026-12-31")
+        expiring = digest["expiring_restrictions"]
+        self.assertEqual(len(expiring), 1)  # type: ignore[arg-type]
+        self.assertEqual(expiring[0]["reference"], restriction.reference)  # type: ignore[index]
+        self.assertEqual(expiring[0]["days_left"], 0)  # type: ignore[index]
+        ending = digest["ending_activations"]
+        self.assertEqual(len(ending), 1)  # type: ignore[arg-type]
+        self.assertEqual(ending[0]["plan"], "EXPIRY26")  # type: ignore[index]
+        self.assertEqual(ending[0]["days_left"], 7)  # type: ignore[index]
+        self.assertTrue(digest["partial"])
+        code, cli_digest = self.run_cli("weather", "expiry", "--on", DAY, "--horizon-days", "7")
+        self.assertEqual(code, 1)
+        self.assertEqual(cli_digest["horizon_days"], 7)
+
+    def test_expiry_digest_quiet_outside_horizon(self) -> None:
+        digest = coverage.expiry_digest(self.store, "2026-11-01", horizon_days=7)
+        self.assertEqual(digest["expiring_restrictions"], [])
+        self.assertEqual(digest["ending_activations"], [])
+        self.assertFalse(digest["partial"])
+
+
+class SeasonLifecycleTests(WeatherTestCase):
+    def test_full_leaf_fall_season_lifecycle(self) -> None:
+        plan = self.draft_plan("SEASON26")
+        applied = seasons.apply_checklist_template(self.store, "sam", plan.code, owner="sam")
+        self.assertEqual(applied["created_total"], 6)
+        for item in seasons.list_checklist(self.store, plan_code=plan.code):
+            seasons.settle_checklist_item(
+                self.store, "sam", item.reference, "done", on_date="2026-09-30"
+            )
+        seasons.transition_plan(self.store, "pat", plan.code, "active")
+        reading = self.reading(adhesion_risk=85)
+        activation = activations.activate_plan(
+            self.store,
+            "sam",
+            plan.code,
+            activated_on=DAY,
+            activated_min=parse_clock("06:30"),
+            reading_reference=reading.reference,
+        )
+        self.assertEqual(activation.status, "active")
+        variant = scenarios.seasonal_variant(self.store, DAY)
+        self.assertEqual(variant["activations"], [activation.reference])
+        briefing = scenarios.morning_briefing(self.store, DAY)
+        self.assertEqual(briefing["seasonal_activations"], [activation.reference])
+        ended = activations.end_activation(
+            self.store,
+            "pat",
+            activation.reference,
+            ended_on=DAY,
+            ended_min=parse_clock("20:00"),
+        )
+        self.assertEqual(ended.status, "ended")
+        cloned = seasons.clone_plan(
+            self.store,
+            "sam",
+            plan.code,
+            "SEASON27",
+            valid_from="2027-10-01",
+            valid_to="2027-12-31",
+        )
+        self.assertEqual(cloned["checklist_copied_total"], 6)
+        seasons.transition_plan(self.store, "pat", plan.code, "retired")
+        self.assertEqual(seasons.get_plan(self.store, plan.code).status, "retired")

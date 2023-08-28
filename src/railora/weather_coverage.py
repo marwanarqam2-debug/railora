@@ -15,11 +15,12 @@ runs unready.
 from __future__ import annotations
 
 from collections import Counter
-from datetime import timedelta
+from datetime import date, timedelta
 
 from railora import network, records, values, weather
 from railora import weather_activations as activations
 from railora import weather_reports as reports
+from railora import weather_restrictions as restrictions
 from railora import weather_seasons as seasons
 from railora import weather_treatment as treatment
 from railora.store import Store
@@ -212,4 +213,53 @@ def coverage_report(store: Store, on_date: str) -> dict[str, object]:
         "untreated_high_risk": treated["untreated_high_risk"],
         "planned_treatment_next_7_days": treated["planned_next_7_days"],
         "partial": bool(reading["partial"] or seasonal["partial"] or treated["partial"]),
+    }
+
+
+def expiry_digest(store: Store, on_date: str, *, horizon_days: int = 7) -> dict[str, object]:
+    """Restrictions and activations expiring inside the horizon.
+
+    Control plans lifts and season ends ahead: every active
+    restriction expiring within the horizon, and every live
+    activation whose plan validity ends inside it, soonest first.
+    """
+    digest_day = values.parse_date(on_date, field="on")
+    horizon = values.int_range(horizon_days, "horizon_days", 1, 90)
+    horizon_end = (digest_day + timedelta(days=horizon)).isoformat()
+    expiring: list[dict[str, object]] = []
+    for row in restrictions.list_restrictions(store, status="active"):
+        if digest_day.isoformat() <= row.expires_on <= horizon_end:
+            expiring.append(
+                {
+                    "reference": row.reference,
+                    "kind": row.kind,
+                    "section": row.section,
+                    "phenomenon": row.phenomenon,
+                    "expires_on": row.expires_on,
+                    "expires_at": values.format_clock(row.expires_min),
+                    "days_left": (date.fromisoformat(row.expires_on) - digest_day).days,
+                }
+            )
+    expiring.sort(key=lambda entry: (str(entry["expires_on"]), str(entry["reference"])))
+    ending: list[dict[str, object]] = []
+    for activation in activations.list_activations(store, status="active"):
+        plan = seasons.get_plan(store, activation.plan_code)
+        if digest_day.isoformat() <= plan.valid_to <= horizon_end:
+            ending.append(
+                {
+                    "reference": activation.reference,
+                    "plan": activation.plan_code,
+                    "kind": activation.plan_kind,
+                    "plan_valid_to": plan.valid_to,
+                    "days_left": (date.fromisoformat(plan.valid_to) - digest_day).days,
+                }
+            )
+    ending.sort(key=lambda entry: (str(entry["plan_valid_to"]), str(entry["reference"])))
+    return {
+        "on_date": digest_day.isoformat(),
+        "horizon_days": horizon,
+        "horizon_end": horizon_end,
+        "expiring_restrictions": expiring,
+        "ending_activations": ending,
+        "partial": bool(expiring or ending),
     }

@@ -187,3 +187,8 @@ def add_weather_commands(commands: SubParsers) -> None:
     helpers.required_options(template, "--owner")
     _dated_leaf(weather, "station-digest", "weather by station for the day")
     helpers.leaf(weather, "export-csv", "a weather register as CSV", "kind")
+    clone = helpers.leaf(weather, "season-clone", "clone a seasonal plan", "code", "new_code")
+    helpers.required_options(clone, "--valid-from", "--valid-to")
+    helpers.named_leaves(weather, ("reading-chain",), "a weather reading", "reference")
+    expiry = _dated_leaf(weather, "expiry", "restrictions and seasons expiring soon")
+    helpers.int_options(expiry, optional=("--horizon-days",))

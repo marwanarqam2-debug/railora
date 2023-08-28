@@ -377,3 +377,56 @@ def seasonal_readiness(store: Store, on_date: str) -> dict[str, object]:
         "ready_plans": sum(1 for entry in plan_entries if entry["ready"]),
         "partial": any(entry["needs_attention"] for entry in plan_entries),
     }
+
+
+def reading_chain(store: Store, reference: str) -> dict[str, object]:
+    """A forecast's supersede chain, oldest first, current last.
+
+    Forecasts revise: each superseding forecast names the one it
+    replaces, and the replaced forecast stays as history. The chain
+    walks both ways from any link so control can see how the
+    forecast evolved and what finally stood.
+    """
+    start = weather.get_reading(store, reference)
+    ancestors: list[weather.WeatherReading] = []
+    cursor = start
+    while cursor.supersedes_id is not None:
+        row = store.fetchone(
+            "SELECT reference FROM weather_readings WHERE id = ?", (cursor.supersedes_id,)
+        )
+        if row is None:
+            break
+        cursor = weather.get_reading(store, str(row["reference"]))
+        ancestors.append(cursor)
+    descendants: list[weather.WeatherReading] = []
+    cursor = start
+    while True:
+        row = store.fetchone(
+            "SELECT reference FROM weather_readings WHERE supersedes_id = ?", (cursor.id,)
+        )
+        if row is None:
+            break
+        cursor = weather.get_reading(store, str(row["reference"]))
+        descendants.append(cursor)
+    chain = [*reversed(ancestors), start, *descendants]
+    return {
+        "reference": start.reference,
+        "phenomenon": start.phenomenon,
+        "place": start.place,
+        "chain": [
+            {
+                "reference": reading.reference,
+                "kind": reading.kind,
+                "severity": reading.severity,
+                "status": reading.status,
+                "valid_on": reading.valid_on,
+                "window": values.clock_window(reading.start_min, reading.end_min),
+                "recommended_limit_kmh": reading.assessment.limit_kmh,
+                "closure_recommended": reading.assessment.closure,
+            }
+            for reading in chain
+        ],
+        "links": len(chain),
+        "current": chain[-1].reference,
+        "partial": chain[-1].status != "active",
+    }
