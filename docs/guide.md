@@ -1068,3 +1068,9 @@ totals with the worst day named, `weather season-review` closes a
 plan's story, and section and station histories give one place its
 whole weather past -- the evidence base for the culvert, the leaf
 trap and the heat restriction that keeps coming back.
+Sand is stock, not hope: register a store per station with
+`weather sand-store`, record deliveries as they arrive, and issue
+against the completed treatment run so material reconciles with
+work laid. `weather sand-report` names stores below reorder level
+and their days of cover at the recent issue rate -- the order to
+place before the hopper runs dry mid-season.

@@ -360,3 +360,118 @@ class DiaryTests(WeatherTestCase):
             "weather", "station-history", "BRK", "--from", "2026-12-01", "--to", DAY
         )
         self.assertEqual(cli_station["station"], "BRK")
+
+
+class SandStockTests(WeatherTestCase):
+    def test_sand_ledger_reconciles_with_treatment(self) -> None:
+        from railora import weather_sand as sand
+        from railora import weather_treatment as treatment
+        from railora.errors import ConflictError, ValidationError
+
+        store_row = sand.register_store(self.store, "sam", "BRK", capacity_kg=5000, reorder_kg=1000)
+        self.assertEqual(store_row.station_code, "BRK")
+        with self.assertRaises(ConflictError):
+            sand.register_store(self.store, "sam", "BRK", capacity_kg=4000, reorder_kg=500)
+        delivery = sand.deliver(
+            self.store, "sam", "BRK", quantity_kg=3000, moved_on=DAY, note="winter order"
+        )
+        self.assertEqual(delivery.kind, "delivery")
+        self.assertEqual(sand.balance_kg(self.store, "BRK"), 3000)
+        with self.assertRaises(ConflictError):
+            sand.deliver(self.store, "sam", "BRK", quantity_kg=2500, moved_on=DAY)
+        with self.assertRaises(ConflictError):
+            sand.issue(self.store, "sam", "BRK", quantity_kg=3500, moved_on=DAY)
+        self.add_dmu()
+        self.add_driver()
+        run = treatment.plan_run(
+            self.store,
+            "sam",
+            "BRK",
+            "CRD",
+            kind="sanding",
+            run_on=DAY,
+            start_min=parse_clock("03:40"),
+            end_min=parse_clock("04:40"),
+            unit_code="DMU1",
+            driver_code="DRV1",
+        )
+        treatment.transition_run(self.store, "pat", run.reference, "authorised")
+        treatment.transition_run(
+            self.store,
+            "pat",
+            run.reference,
+            "completed",
+            completed_end_min=parse_clock("04:25"),
+            sand_kg=620,
+        )
+        with self.assertRaises(ValidationError):
+            sand.issue(
+                self.store,
+                "sam",
+                "BRK",
+                quantity_kg=600,
+                moved_on=DAY,
+                run_reference=run.reference,
+            )
+        issued = sand.issue(
+            self.store,
+            "sam",
+            "BRK",
+            quantity_kg=620,
+            moved_on=DAY,
+            run_reference=run.reference,
+        )
+        self.assertEqual(issued.quantity_kg, -620)
+        self.assertEqual(sand.balance_kg(self.store, "BRK"), 2380)
+        with self.assertRaises(ConflictError):
+            sand.issue(
+                self.store,
+                "sam",
+                "BRK",
+                quantity_kg=620,
+                moved_on=DAY,
+                run_reference=run.reference,
+            )
+        with self.assertRaises(ValidationError):
+            sand.adjust(self.store, "sam", "BRK", quantity_kg=-80, moved_on=DAY, note="")
+        sand.adjust(
+            self.store,
+            "sam",
+            "BRK",
+            quantity_kg=-80,
+            moved_on=DAY,
+            note="counted hopper, spillage swept",
+        )
+        self.assertEqual(sand.balance_kg(self.store, "BRK"), 2300)
+        report = sand.stock_report(self.store, DAY)
+        self.assertEqual(report["total_balance_kg"], 2300)
+        self.assertEqual(report["stores_below_reorder"], [])
+        self.assertEqual(report["stores"][0]["issued_last_14_days_kg"], 620)  # type: ignore[index]
+        self.assertIsNotNone(report["stores"][0]["days_cover"])  # type: ignore[index]
+        movements = sand.list_movements(self.store, station_code="BRK")
+        self.assertEqual(len(movements), 3)
+        code, cli_report = self.run_cli("weather", "sand-report", "--on", DAY)
+        self.assertEqual(code, 0)
+        self.assertEqual(cli_report["total_balance_kg"], 2300)
+
+    def test_sand_cli_round_trip_and_low_stock(self) -> None:
+        code, created = self.run_cli(
+            "weather", "sand-store", "ALP", "--capacity-kg", "2000", "--reorder-kg", "900"
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(created["station_code"], "ALP")
+        code, delivered = self.run_cli(
+            "weather", "sand-deliver", "ALP", "--quantity-kg", "1200", "--on", DAY
+        )
+        self.assertEqual(delivered["quantity_kg"], 1200)
+        code, issued = self.run_cli(
+            "weather", "sand-issue", "ALP", "--quantity-kg", "500", "--on", DAY
+        )
+        self.assertEqual(issued["quantity_kg"], -500)
+        code, report = self.run_cli("weather", "sand-report", "--on", DAY)
+        self.assertEqual(code, 1)
+        self.assertEqual(report["stores_below_reorder"], ["ALP"])
+        code, stores = self.run_cli("weather", "sand-stores")
+        self.assertEqual(stores["stores"][0]["balance_kg"], 700)
+        code, movements = self.run_cli("weather", "sand-movements", "--station", "ALP")
+        self.assertEqual(len(movements), 2)

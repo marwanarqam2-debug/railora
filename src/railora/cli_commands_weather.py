@@ -17,6 +17,7 @@ from railora import (
     weather_coverage,
     weather_diary,
     weather_reports,
+    weather_sand,
     weather_scenarios,
     weather_seasons,
 )
@@ -315,4 +316,32 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "station-history": lambda a, s: weather_diary.station_history(
         s, a.station, from_date=a.from_date, to_date=a.to_date
     ),
+    "sand-store": lambda a, s: weather_sand.register_store(
+        s, a.actor, a.station, capacity_kg=a.capacity_kg, reorder_kg=a.reorder_kg
+    ).to_dict(),
+    "sand-deliver": lambda a, s: weather_sand.deliver(
+        s,
+        a.actor,
+        a.station,
+        quantity_kg=a.quantity_kg,
+        moved_on=a.on_date,
+        note=a.note or "",
+    ).to_dict(),
+    "sand-issue": lambda a, s: weather_sand.issue(
+        s,
+        a.actor,
+        a.station,
+        quantity_kg=a.quantity_kg,
+        moved_on=a.on_date,
+        run_reference=a.run,
+        note=a.note or "",
+    ).to_dict(),
+    "sand-adjust": lambda a, s: weather_sand.adjust(
+        s, a.actor, a.station, quantity_kg=a.quantity_kg, moved_on=a.on_date, note=a.note
+    ).to_dict(),
+    "sand-stores": lambda _a, s: {"stores": weather_sand.list_stores(s)},
+    "sand-movements": listed(
+        lambda a, s: weather_sand.list_movements(s, station_code=a.station, kind=a.kind)
+    ),
+    "sand-report": dated_report(weather_sand.stock_report),
 }

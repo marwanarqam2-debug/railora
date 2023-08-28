@@ -1238,6 +1238,20 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   section's readings, restrictions, closures and treatment.
 - `weather station-history STATION --from DATE --to DATE` — one
   station's readings and touching restrictions.
+- `weather sand-store STATION --capacity-kg N --reorder-kg N` —
+  register a sand store at a station.
+- `weather sand-deliver STATION --quantity-kg N --on DATE [--note T]`
+  — record a delivery into the store.
+- `weather sand-issue STATION --quantity-kg N --on DATE [--run REF]
+  [--note T]` — draw sand, optionally reconciled against a completed
+  treatment run that laid exactly that quantity.
+- `weather sand-adjust STATION --quantity-kg N --on DATE --note T` —
+  correct a counted balance; the note is required.
+- `weather sand-stores` — every store with balance and reorder state.
+- `weather sand-movements [--station CODE] [--kind KIND]` — the
+  append-only sand ledger.
+- `weather sand-report --on DATE` — balances, stores below reorder
+  and days of cover from the last fourteen days of issues.
 
 ## report
 

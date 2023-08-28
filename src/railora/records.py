@@ -314,6 +314,7 @@ _REFERENCE_QUERIES = {
     "treatment_runs": "SELECT id FROM treatment_runs WHERE reference = ?",
     "seasonal_checklist_items": "SELECT id FROM seasonal_checklist_items WHERE reference = ?",
     "seasonal_activations": "SELECT id FROM seasonal_activations WHERE reference = ?",
+    "sand_movements": "SELECT id FROM sand_movements WHERE reference = ?",
 }
 
 
