@@ -734,12 +734,11 @@ lifting a closure can resolve its disruption in the same breath.
 railora --db network.db --actor sam weather observe --phenomenon leaf_fall \
   --severity major --on 2022-12-24 --start 06:00 --end 18:00 \
   --section-from ALP --section-to BRK --adhesion-risk 80
-railora --db network.db --actor sam weather restrict WX1A2B3C4D \
-  --on 2022-12-24 --at 07:00 --expires-on 2022-12-24 --expires-at 17:00 \
-  --limit-kmh 55 --reason "leaf-fall adhesion"
+railora --db network.db weather readings --on 2022-12-24
+railora --db network.db weather pareto --from 2022-12-01 --to 2022-12-24
 railora --db network.db weather effective ALP BRK --on 2022-12-24 --at 09:00
 railora --db network.db weather impact ALP BRK --on 2022-12-24 \
-  --start 08:00 --end 10:00 --limit-kmh 55
+  --start 08:00 --end 10:00 --limit-kmh 100
 ```
 
 `weather effective` is the one speed question control asks: line
@@ -784,7 +783,7 @@ railora --db network.db --actor sam weather season-add LEAF26 \
   --valid-to 2022-12-31 --trigger leaf_fall --adhesion-risk-at-least 70 \
   --speed-cap-kmh 65 --extra-minutes-per-leg 3 --treatment-interval-days 2
 railora --db network.db --actor pat weather season-approve LEAF26
-railora --db network.db weather readiness --on 2022-12-24
+railora --db network.db weather seasons --on 2022-12-24
 railora --db network.db weather season-impact --on 2022-12-24
 ```
 
@@ -974,3 +973,92 @@ their history: `weather reading-chain` walks a supersede chain from
 the first forecast to the one that finally stood. And control plans
 ahead with `weather expiry`, restrictions expiring and seasons
 ending inside the horizon, soonest first.
+
+### The daily cadence
+
+Control's weather day starts with the briefing and ends with
+recovery. In the morning: `weather briefing` for the sky, the limits
+and the untreated sections; `weather coverage` for the sections
+nobody is watching; `weather treatment-proposal` for the runs that
+should have gone out in the small hours and the ones that must go
+tomorrow. At midday, when observations have replaced the morning
+forecast, `weather accuracy` scores what was promised against what
+arrived, and `weather alerts` is refreshed for the evening peak. In
+the evening: `weather recovery` for the restrictions ready to lift,
+`weather expiry` for the week ahead, and `weather station-digest`
+sent to the stations whose names appear in it. None of these answers
+is long; together they are the whole weather picture, and each one
+marks itself partial when it needs a person.
+
+### The weekly cadence
+
+Once a week the analytics replace the anecdotes. The Pareto says
+which phenomenon carried the week; place summary says which section;
+monthly trend says whether the month is drifting; restriction
+summary judges how long control's own restrictions lasted; treatment
+summary judges whether the treatment trains ran; activation summary
+judges the seasons. A week where leaf-fall dominates the Pareto,
+one section dominates closure minutes and treatment completion sits
+under half is a week with a named problem and a named owner, which
+is the point of counting.
+
+### The seasonal cadence
+
+Ninety days before a season, the plan is drafted or cloned and the
+checklist template seeded. Sixty days out, readiness reporting
+starts naming overdue work. Thirty days out, an unready plan marks
+the readiness answer partial every morning until it is ready or
+waived over its owner's head. During the season, activations,
+variant timetables, treatment gaps and alerts carry the day. After
+the season, the activation summary and forecast accuracy become the
+review, the plan is retired, and the clone for next year is drafted
+while the memory is fresh.
+
+### Worked example: a flood closure
+
+A critical flood reading on the Brookfield to Carden section, 160
+millimetres of precipitation, warrants closure outright. Control
+imposes the closure with the disruption declared and the inspection
+possession proposed in the same act, so passengers hear one story
+and engineers get their access without a second negotiation. The
+alert digest leads with the closure line. Services that would have
+traversed the section price as must-cancel-or-divert in the impact
+answer, named one by one. When the water falls, the possession
+completes, recovery judges the closure ready to lift once the
+reading ends, a second person lifts it, and the disruption resolves
+in the same breath. The place summary carries the closure minutes
+against that section forever, which is how a culvert gets funded.
+
+### Worked example: a heatwave week
+
+Heat readings build day by day: 35 degrees Monday, 38 Wednesday, 41
+Friday. The heat watch re-scores the rail assets each day as
+temperature, condition and inspection age combine; by Friday the
+poor-condition rail on the Alpine section is inspect-first and a
+55 km/h restriction stands over it. The heat plan activates against
+the Friday reading, the variant timetable carries the allowance, and
+the briefing names the inspect-first assets every morning until the
+temperature breaks. Forecast accuracy afterwards shows whether the
+heatwave was called early enough to plan around or only endured.
+
+### Worked example: leaf-fall treatment
+
+Adhesion risk climbs through October: 55, then 70, then 85 on the
+Alpine section. The leaf-fall plan activates at 70. Treatment
+proposals crew railhead runs in the small hours; completed runs
+decay over twelve hours, so the adhesion report at noon still shows
+the morning's treatment working and the evening report shows it
+gone. Sand laid is counted per run and summed in the treatment
+summary, because sand is a consumable with a budget and a stockpile,
+and a season that lays twice the sand for the same risk is a season
+whose timetable allowance is too thin.
+
+### What partial means
+
+Every weather answer that needs a person marks itself partial and
+exits 1: a closure in force, a critical reading standing, an
+untreated high-risk section, an unready season starting soon, a
+restriction ready to lift, a gap with no treatment proposed. Partial
+is not an error; it is the product refusing to present an unfinished
+picture as a finished one. Scripts can branch on it, dashboards can
+count it, and control can clear it by doing the work it names.

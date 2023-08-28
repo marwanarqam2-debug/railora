@@ -180,3 +180,75 @@ class SeasonLifecycleTests(WeatherTestCase):
         self.assertEqual(cloned["checklist_copied_total"], 6)
         seasons.transition_plan(self.store, "pat", plan.code, "retired")
         self.assertEqual(seasons.get_plan(self.store, plan.code).status, "retired")
+
+
+class TreatmentLifecycleTests(WeatherTestCase):
+    def test_proposal_to_completed_run_clears_the_gap(self) -> None:
+        from railora import weather_treatment as treatment
+
+        self.reading(adhesion_risk=88)
+        self.add_dmu()
+        self.add_driver()
+        proposal = scenarios.treatment_proposal(self.store, DAY)
+        entry = proposal["proposals"][0]  # type: ignore[index]
+        self.assertTrue(entry["proposable"])
+        run = treatment.plan_run(
+            self.store,
+            "sam",
+            "ALP",
+            "BRK",
+            kind=str(entry["kind"]),
+            run_on=str(entry["run_on"]),
+            start_min=parse_clock("04:00"),
+            end_min=parse_clock("06:00"),
+            unit_code=str(entry["unit"]),
+            driver_code=str(entry["driver"]),
+        )
+        treatment.transition_run(self.store, "pat", run.reference, "authorised")
+        completed = treatment.transition_run(
+            self.store,
+            "pat",
+            run.reference,
+            "completed",
+            completed_end_min=parse_clock("05:40"),
+            sand_kg=650,
+        )
+        self.assertEqual(completed.sand_kg, 650)
+        self.assertEqual(completed.status, "completed")
+        state = treatment.adhesion_state(
+            self.store, "ALP", "BRK", on_date="2026-12-25", at_min=parse_clock("09:00")
+        )
+        self.assertTrue(state["treated"])
+        self.assertLess(state["residual_risk"], state["base_risk"])  # type: ignore[arg-type]
+
+    def test_closure_lifecycle_with_disruption_and_possession(self) -> None:
+        from railora import weather_restrictions as restrictions
+
+        flood = self.flood()
+        closure = self.restrict(
+            flood,
+            limit_kmh=None,
+            closure=True,
+            reason="washout",
+            declare_disruption=True,
+            propose_possession=True,
+        )
+        self.assertEqual(closure.kind, "closure")
+        self.assertIsNotNone(closure.disruption_reference)
+        self.assertIsNotNone(closure.possession_id)
+        briefing = scenarios.morning_briefing(self.store, DAY)
+        self.assertEqual(briefing["closures_in_force"], [closure.reference])
+        alerts = scenarios.alert_digest(self.store, DAY)
+        self.assertEqual(alerts["alerts"][0]["level"], "closure")  # type: ignore[index]
+        lifted = restrictions.lift_restriction(
+            self.store,
+            "pat",
+            closure.reference,
+            on_date=DAY,
+            at_min=parse_clock("16:00"),
+            note="inspected and reopened",
+            resolve_disruption=True,
+        )
+        self.assertEqual(lifted.status, "lifted")
+        recovery = scenarios.recovery_judging(self.store, DAY, at_min=parse_clock("16:30"))
+        self.assertEqual(recovery["in_force"], 0)

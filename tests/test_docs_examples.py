@@ -19,7 +19,9 @@ def documented_commands() -> list[list[str]]:
     guide = (ROOT / "docs" / "guide.md").read_text(encoding="utf-8")
     commands: list[list[str]] = []
     for block in re.findall(r"```bash\n(.*?)```", guide, flags=re.DOTALL):
-        for line in block.splitlines():
+        # Join backslash continuations so a wrapped command reads whole.
+        joined = block.replace("\\\n", " ")
+        for line in joined.splitlines():
             line = line.strip()
             if line.startswith("railora "):
                 commands.append(shlex.split(line)[1:])

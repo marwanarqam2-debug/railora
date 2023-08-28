@@ -119,7 +119,12 @@ MIT. Copyright (c) 2022 Marwan Othman.
   measured activation thresholds, readiness checklists and a priced
   timetable allowance, forecast accuracy scored against observations,
   weather delay attribution, and a heat buckling watch over rail
-  assets.
+  assets. Analytics rank phenomena, places and months; coverage
+  names unwatched sections; scenarios stress-test a hypothetical
+  phenomenon, brief the morning, judge recovery, propose treatment
+  runs, re-time the seasonal variant and publish passenger alerts.
+  Plans clone forward with their checklists, forecasts keep their
+  supersede chains, and every register exports as CSV.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.
