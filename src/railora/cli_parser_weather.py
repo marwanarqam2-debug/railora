@@ -192,3 +192,14 @@ def add_weather_commands(commands: SubParsers) -> None:
     helpers.named_leaves(weather, ("reading-chain",), "a weather reading", "reference")
     expiry = _dated_leaf(weather, "expiry", "restrictions and seasons expiring soon")
     helpers.int_options(expiry, optional=("--horizon-days",))
+    _dated_leaf(weather, "diary", "the weather diary for one day")
+    _dated_leaf(weather, "weekly", "seven weather diaries rolled into totals")
+    helpers.named_leaves(weather, ("season-review",), "a seasonal plan", "code")
+    section_history = helpers.leaf(
+        weather, "section-history", "one section's weather past", "from_code", "to_code"
+    )
+    helpers.range_args(section_history)
+    station_history = helpers.leaf(
+        weather, "station-history", "one station's weather past", "station"
+    )
+    helpers.range_args(station_history)

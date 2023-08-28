@@ -15,6 +15,7 @@ from railora import (
     weather_activations,
     weather_analytics,
     weather_coverage,
+    weather_diary,
     weather_reports,
     weather_scenarios,
     weather_seasons,
@@ -304,5 +305,14 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "reading-chain": lambda a, s: weather_reports.reading_chain(s, a.reference),
     "expiry": lambda a, s: weather_coverage.expiry_digest(
         s, a.on_date, horizon_days=a.horizon_days or 7
+    ),
+    "diary": dated_report(weather_diary.daily_diary),
+    "weekly": dated_report(weather_diary.weekly_summary),
+    "season-review": lambda a, s: weather_diary.season_review(s, a.code),
+    "section-history": lambda a, s: weather_diary.section_history(
+        s, a.from_code, a.to_code, from_date=a.from_date, to_date=a.to_date
+    ),
+    "station-history": lambda a, s: weather_diary.station_history(
+        s, a.station, from_date=a.from_date, to_date=a.to_date
     ),
 }

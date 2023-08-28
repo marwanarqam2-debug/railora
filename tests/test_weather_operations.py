@@ -111,9 +111,9 @@ class ExpiryDigestTests(WeatherTestCase):
             "sam",
             plan.code,
             activated_on=DAY,
-            activated_min=parse_clock("06:00"),
+            activated_min=parse_clock("06:10"),
             authorised_by="pat",
-            reason="expiry digest test",
+            reason="expiry horizon check",
         )
         digest = coverage.expiry_digest(self.store, DAY, horizon_days=7)
         self.assertEqual(digest["horizon_end"], "2026-12-31")
@@ -147,13 +147,13 @@ class SeasonLifecycleTests(WeatherTestCase):
                 self.store, "sam", item.reference, "done", on_date="2026-09-30"
             )
         seasons.transition_plan(self.store, "pat", plan.code, "active")
-        reading = self.reading(adhesion_risk=85)
+        reading = self.reading(adhesion_risk=86)
         activation = activations.activate_plan(
             self.store,
             "sam",
             plan.code,
             activated_on=DAY,
-            activated_min=parse_clock("06:30"),
+            activated_min=parse_clock("06:40"),
             reading_reference=reading.reference,
         )
         self.assertEqual(activation.status, "active")
@@ -166,7 +166,7 @@ class SeasonLifecycleTests(WeatherTestCase):
             "pat",
             activation.reference,
             ended_on=DAY,
-            ended_min=parse_clock("20:00"),
+            ended_min=parse_clock("20:15"),
         )
         self.assertEqual(ended.status, "ended")
         cloned = seasons.clone_plan(
@@ -252,3 +252,111 @@ class TreatmentLifecycleTests(WeatherTestCase):
         self.assertEqual(lifted.status, "lifted")
         recovery = scenarios.recovery_judging(self.store, DAY, at_min=parse_clock("16:30"))
         self.assertEqual(recovery["in_force"], 0)
+
+
+class DiaryTests(WeatherTestCase):
+    def seed_diary_day(self) -> None:
+        from railora import weather_treatment as treatment
+
+        leaf = self.reading(adhesion_risk=84)
+        self.restrict(leaf, limit_kmh=55)
+        self.report("weather", "major", 25, "leaf-fall slipping")
+        self.add_dmu()
+        self.add_driver()
+        run = treatment.plan_run(
+            self.store,
+            "sam",
+            "BRK",
+            "CRD",
+            kind="sanding",
+            run_on=DAY,
+            start_min=parse_clock("04:35"),
+            end_min=parse_clock("05:30"),
+            unit_code="DMU1",
+            driver_code="DRV1",
+        )
+        treatment.transition_run(self.store, "pat", run.reference, "authorised")
+        treatment.transition_run(
+            self.store,
+            "pat",
+            run.reference,
+            "completed",
+            completed_end_min=parse_clock("05:20"),
+            sand_kg=485,
+        )
+
+    def test_daily_diary_and_weekly_summary(self) -> None:
+        from railora import weather_diary as diary
+
+        self.seed_diary_day()
+        entry = diary.daily_diary(self.store, DAY)
+        self.assertEqual(entry["on_date"], DAY)
+        self.assertEqual(len(entry["readings"]), 1)  # type: ignore[arg-type]
+        self.assertEqual(entry["readings"][0]["phenomenon"], "leaf_fall")  # type: ignore[index]
+        self.assertEqual(len(entry["restrictions_imposed"]), 1)  # type: ignore[arg-type]
+        self.assertEqual(entry["closures_imposed"], [])
+        self.assertEqual(len(entry["treatment_completed"]), 1)  # type: ignore[arg-type]
+        self.assertEqual(entry["sand_kg_laid"], 485)
+        self.assertEqual(entry["weather_delay_minutes"], 25)
+        weekly = diary.weekly_summary(self.store, DAY)
+        self.assertEqual(weekly["from"], "2026-12-18")
+        self.assertEqual(weekly["to"], DAY)
+        self.assertEqual(weekly["readings_total"], 1)
+        self.assertEqual(weekly["treatment_total"], 1)
+        self.assertEqual(weekly["sand_kg_total"], 485)
+        self.assertEqual(weekly["weather_delay_total"], 25)
+        self.assertEqual(weekly["worst_day"], DAY)
+        code, cli_diary = self.run_cli("weather", "diary", "--on", DAY)
+        self.assertEqual(code, 1)
+        self.assertTrue(cli_diary["partial"])
+        self.assertEqual(cli_diary["sand_kg_laid"], 485)
+        code, cli_weekly = self.run_cli("weather", "weekly", "--on", DAY)
+        self.assertEqual(cli_weekly["worst_day"], DAY)
+
+    def test_season_review_and_place_histories(self) -> None:
+        from railora import weather_diary as diary
+
+        self.seed_diary_day()
+        plan = self.plan_leaf_season("DIARY26")
+        item = self.sand_item(plan, title="Diary sand stock")
+        seasons.settle_checklist_item(
+            self.store, "sam", item.reference, "done", on_date="2026-09-30"
+        )
+        activations.activate_plan(
+            self.store,
+            "sam",
+            plan.code,
+            activated_on=DAY,
+            activated_min=parse_clock("06:20"),
+            authorised_by="pat",
+            reason="diary season review",
+        )
+        review = diary.season_review(self.store, plan.code)
+        self.assertEqual(review["plan"], "DIARY26")
+        self.assertEqual(review["activations"], 1)
+        self.assertEqual(review["manual_activations"], 1)
+        self.assertEqual(review["checklist_done"], 1)
+        self.assertEqual(review["readiness_percent"], 100.0)
+        self.assertEqual(review["treatment_completed_in_season"], 1)
+        self.assertEqual(review["sand_kg_in_season"], 485)
+        section = diary.section_history(
+            self.store, "ALP", "BRK", from_date="2026-12-01", to_date=DAY
+        )
+        self.assertEqual(section["section"], "ALP-BRK")
+        self.assertEqual(section["readings"], 1)
+        self.assertEqual(section["restrictions"], 1)
+        self.assertEqual(section["closures"], 0)
+        station = diary.station_history(self.store, "BRK", from_date="2026-12-01", to_date=DAY)
+        self.assertEqual(station["station"], "BRK")
+        self.assertEqual(station["restrictions_touching"], 1)
+        code, cli_review = self.run_cli("weather", "season-review", plan.code)
+        self.assertEqual(cli_review["plan"], "DIARY26")
+        code, cli_section = self.run_cli(
+            "weather", "section-history", "ALP", "BRK", "--from", "2026-12-01", "--to", DAY
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(cli_section["section"], "ALP-BRK")
+        code, cli_station = self.run_cli(
+            "weather", "station-history", "BRK", "--from", "2026-12-01", "--to", DAY
+        )
+        self.assertEqual(cli_station["station"], "BRK")

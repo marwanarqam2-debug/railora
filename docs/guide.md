@@ -1062,3 +1062,9 @@ restriction ready to lift, a gap with no treatment proposed. Partial
 is not an error; it is the product refusing to present an unfinished
 picture as a finished one. Scripts can branch on it, dashboards can
 count it, and control can clear it by doing the work it names.
+The diary is the written record behind the counts: `weather diary`
+files one day whole, `weather weekly` rolls seven diaries into
+totals with the worst day named, `weather season-review` closes a
+plan's story, and section and station histories give one place its
+whole weather past -- the evidence base for the culvert, the leaf
+trap and the heat restriction that keeps coming back.

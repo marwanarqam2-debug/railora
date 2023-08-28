@@ -1227,6 +1227,17 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   oldest first, current last.
 - `weather expiry --on DATE [--horizon-days N]` — restrictions
   expiring and activations ending inside the horizon.
+- `weather diary --on DATE` — the day's weather as a written record:
+  readings, restrictions imposed and lifted, treatment, activations
+  and weather delay.
+- `weather weekly --on DATE` — seven diaries rolled into totals,
+  worst delay day named.
+- `weather season-review CODE` — one plan's whole story:
+  activations, checklist outcome, treatment and delay in season.
+- `weather section-history FROM TO --from DATE --to DATE` — one
+  section's readings, restrictions, closures and treatment.
+- `weather station-history STATION --from DATE --to DATE` — one
+  station's readings and touching restrictions.
 
 ## report
 
