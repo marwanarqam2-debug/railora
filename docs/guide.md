@@ -1084,3 +1084,122 @@ judge delay before and after the response, phenomenon profiles
 show where each kind of weather actually bites, and the annual
 review is the evidence the next season plan is written from --
 not memory of the worst night.
+
+## Weather operations handbook
+
+The sections below are the worked practice behind the weather
+commands: what control actually does with each phenomenon, in the
+order a shift meets it. They are guidance, not new rules -- every
+limit, refusal and partial flag they mention is enforced by the
+domain, and the handbook exists so a new controller can see why.
+
+### Wind
+
+Wind is judged on gusts, not sustained speed, because the gust is
+what moves a pantograph, a lineside cabinet door or a tree. A
+forecast gusting to 75 km/h already earns a restriction; at
+110 km/h the limit falls to 40 km/h and single-track sections with
+exposed embankments should be inspected before the first train,
+not after the first report. Record the forecast when it arrives,
+supersede it when the met office revises it, and let the chain
+show which forecast each restriction was imposed from. When the
+observed gust comes in under the forecast, accuracy reporting
+credits the forecast only if an observation actually matched it;
+an unmatched major forecast is a false alarm in the review, which
+is the honest price of acting early.
+
+### Rain and flood
+
+Rain restricts by accumulation; flood closes by consequence. A
+critical flood reading, or precipitation at the closure threshold,
+warrants closure and the domain refuses a mere restriction in its
+place: running slowly through washout water is not caution, it is
+exposure. Close with the disruption declared and an inspection
+possession proposed in the same act, so passenger information and
+the inspection gang are never waiting on a second decision. After
+the water falls, the restriction is lifted by a second person and
+the linked disruption resolved in the same motion; the diary then
+shows closure, inspection and reopening as one story.
+
+### Snow and ice
+
+Snow depth bands set the limit, but ice is judged on temperature
+because a clear, freezing railhead fails adhesion before it fails
+visibility. De-icing and snow-clearing runs are planned against
+the reading that called for them and authorised by a second
+person; a run planned into a closure or an approved possession
+is refused, because a treatment train is still a train. Winter
+plans trigger on snow or ice readings at or below the stated
+temperature threshold, and the checklist -- points heaters tested,
+sand stocked, cab heaters checked -- is due before the season,
+with waivers named and reasoned rather than silently skipped.
+
+### Heat
+
+Heat is an asset problem wearing a weather costume. The limit
+bands protect the track, and the heat watch ranks rail, sleeper,
+ballast and points assets by temperature, condition and overdue
+inspection, so the buckling inspection starts where failure is
+likeliest. A heat plan triggers at or above its temperature
+threshold and caps speed for the afternoon peak; the seasonal
+variant re-times services under the cap so connections are judged
+before passengers are. When the evening cools, lift restrictions
+promptly: a heat restriction held into a cold night is delay
+bought for nothing, and effectiveness review will say so.
+
+### Fog
+
+Fog limits follow visibility bands, and the honest sequence is
+forecast, restriction, observation, lift. Because fog burns off
+unevenly, station readings matter: a section reading covers the
+section, a station reading must name the touching section it
+restricts, and the station digest shows which platforms are
+actually in the murk. Forecast accuracy is where fog practice
+improves -- repeated under-forecasts on one section argue for a
+lower local threshold next season, argued from the profile, not
+from anecdote.
+
+### Leaf-fall
+
+Leaf-fall is the adhesion season: risk scores drive limits from
+95 km/h down to 45 km/h, railhead treatment earns the largest
+residual reduction, and completed treatment decays after twelve
+hours. The daily rhythm is adhesion state at dawn, treatment
+proposed for gap sections before the morning peak, sand issued
+against completed runs so stock reconciles, and the risk register
+re-ranked as forecasts land. A leaf-fall plan with a speed cap
+and a treatment interval turns individual decisions into a season
+posture; activation by trigger reading keeps the posture honest,
+and manual activation needs a reason and a second person.
+
+### Seasonal posture
+
+Four plan kinds -- leaf-fall, winter, heat and flood -- each with
+coherent triggers: adhesion threshold, maximum temperature,
+minimum temperature at or above 30 degrees, precipitation
+threshold. Templates seed the standard checklist six tasks deep,
+due from forty-five days before the season; cloning last year's
+plan shifts the work into the new validity as a draft, because
+approval is a fresh act each year. Readiness reporting names
+overdue work and unready plans starting within thirty days as
+partial: the season does not wait for the checklist.
+
+### The control day
+
+Morning: briefing, risk register, adhesion state, sand cover.
+Midday: restrictions in force against services priced for impact,
+treatment gaps proposed, heat watch if the afternoon threatens.
+Evening: recovery judging for restrictions ready to lift, expiry
+digest for the week ahead, diary filed. Weekly: outlook, forecast
+accuracy, delay attribution, stock report. Seasonally: readiness,
+activation summary, season review. Annually: the annual review
+closes the year and the next plan is written from it.
+
+### Partial answers
+
+Every partial flag in this handbook names work: a closure to
+inspect, a critical reading to answer, an untreated section to
+treat, a store to reorder, a checklist to finish. Clearing the
+flag means doing the work, never editing the answer. That is the
+whole design in one sentence, and it is why the weather register
+can be trusted at 03:00 by someone who was not on shift at 15:00.
