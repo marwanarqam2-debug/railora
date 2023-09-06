@@ -1266,6 +1266,13 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   one phenomenon: readings, places, restrictions and closures.
 - `weather annual-review --year YYYY` — the weather year closed:
   dominant phenomenon, worst month, delay, seasons and sand.
+- `weather treatment-rota --on DATE [--days N]` — proposed early
+  treatment slots per section, unstaffed slots named.
+- `weather restriction-calendar --on DATE [--days N]` — active
+  restrictions laid over the coming days.
+- `weather readiness-gate CODE --on DATE` — whether a plan may
+  activate cleanly, every blocker named.
+- `weather planning --on DATE` — rota, calendar and gates together.
 
 ## report
 

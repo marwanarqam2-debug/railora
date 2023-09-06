@@ -604,3 +604,33 @@ class ReviewTests(WeatherTestCase):
             "2026-12-31",
         )
         self.assertEqual(cli_effect["restrictions_judged"], 1)
+
+
+class PlanningTests(WeatherTestCase):
+    def test_rota_calendar_gate_and_digest(self) -> None:
+        from railora import weather_planning as planning
+
+        self.add_dmu()
+        self.add_driver()
+        leaf = self.reading(adhesion_risk=79)
+        self.restrict(leaf, limit_kmh=55)
+        plan = self.plan_leaf_season("PLAN26")
+        rota = planning.treatment_rota(self.store, DAY, days=2)
+        self.assertEqual(rota["days"], 2)
+        self.assertGreaterEqual(rota["proposed"], 1)
+        calendar = planning.restriction_calendar(self.store, DAY)
+        self.assertEqual(len(calendar["entries"]), 1)  # type: ignore[arg-type]
+        self.assertEqual(calendar["sections_affected"], ["ALP-BRK"])
+        gate = planning.readiness_gate(self.store, plan.code, DAY)
+        self.assertTrue(gate["ready"])
+        self.assertEqual(gate["blockers"], [])
+        digest = planning.planning_digest(self.store, DAY)
+        self.assertEqual(digest["plans_ready"], 1)
+        self.assertEqual(digest["restrictions_calendared"], 1)
+        code, cli_rota = self.run_cli("weather", "treatment-rota", "--on", DAY)
+        self.assertGreaterEqual(cli_rota["proposed"], 1)
+        code, cli_gate = self.run_cli("weather", "readiness-gate", plan.code, "--on", DAY)
+        self.assertEqual(code, 0)
+        self.assertTrue(cli_gate["ready"])
+        code, cli_digest = self.run_cli("weather", "planning", "--on", DAY)
+        self.assertEqual(cli_digest["plans_ready"], 1)

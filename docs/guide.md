@@ -1203,3 +1203,8 @@ treat, a store to reorder, a checklist to finish. Clearing the
 flag means doing the work, never editing the answer. That is the
 whole design in one sentence, and it is why the weather register
 can be trusted at 03:00 by someone who was not on shift at 15:00.
+Planning turns outlook into staffing: the treatment rota proposes
+early slots with unit and driver named, the restriction calendar
+shows weather already committed against the coming fortnight, and
+the readiness gate names every blocker between a plan and clean
+activation -- checklist, validity, live activation, sand.
