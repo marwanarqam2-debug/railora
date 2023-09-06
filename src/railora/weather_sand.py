@@ -14,6 +14,8 @@ season plan assumed is named before the hopper is.
 
 from __future__ import annotations
 
+import csv
+import io
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -342,9 +344,6 @@ def stock_report(store: Store, on_date: str) -> dict[str, object]:
 
 def export_csv(store: Store) -> str:
     """The sand ledger as CSV for the stores audit."""
-    import csv
-    import io
-
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow(

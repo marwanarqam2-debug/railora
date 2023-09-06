@@ -1218,8 +1218,8 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   tasks already open.
 - `weather station-digest --on DATE` — weather by station: active
   readings, restrictions touching the station, alerts naming it.
-- `weather export-csv KIND` — the readings, restrictions or
-  treatment register as CSV text.
+- `weather export-csv KIND` — the readings, restrictions,
+  treatment or sand register as CSV text.
 - `weather season-clone CODE NEW_CODE --valid-from DATE
   --valid-to DATE` — clone a seasonal plan into a new season,
   checklist copied with shifted due dates, landing as a draft.
