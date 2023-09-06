@@ -634,3 +634,24 @@ class PlanningTests(WeatherTestCase):
         self.assertTrue(cli_gate["ready"])
         code, cli_digest = self.run_cli("weather", "planning", "--on", DAY)
         self.assertEqual(cli_digest["plans_ready"], 1)
+
+
+class SandCsvTests(WeatherTestCase):
+    def test_sand_ledger_csv_export(self) -> None:
+        from railora import weather_sand as sand
+
+        sand.register_store(self.store, "sam", "CRD", capacity_kg=4000, reorder_kg=700)
+        sand.deliver(self.store, "sam", "CRD", quantity_kg=1800, moved_on=DAY)
+        sand.issue(self.store, "sam", "CRD", quantity_kg=450, moved_on=DAY)
+        text = sand.export_csv(self.store)
+        lines = text.strip().splitlines()
+        self.assertEqual(
+            lines[0],
+            "reference,station_code,kind,quantity_kg,run_reference,moved_on,note,created_by",
+        )
+        self.assertEqual(len(lines), 3)
+        self.assertIn("delivery,1800", lines[1])
+        self.assertIn("issue,-450", lines[2])
+        code, exported = self.run_cli("weather", "export-csv", "sand")
+        self.assertEqual(code, 0)
+        self.assertIn("station_code", exported["csv"])

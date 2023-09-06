@@ -302,7 +302,12 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         s, a.actor, a.code, owner=a.owner
     ),
     "station-digest": dated_report(weather_scenarios.station_digest),
-    "export-csv": lambda a, s: {"kind": a.kind, "csv": interchange.export_weather_csv(s, a.kind)},
+    "export-csv": lambda a, s: {
+        "kind": a.kind,
+        "csv": weather_sand.export_csv(s)
+        if a.kind == "sand"
+        else interchange.export_weather_csv(s, a.kind),
+    },
     "season-clone": lambda a, s: weather_seasons.clone_plan(
         s, a.actor, a.code, a.new_code, valid_from=a.valid_from, valid_to=a.valid_to
     ),

@@ -338,3 +338,38 @@ def stock_report(store: Store, on_date: str) -> dict[str, object]:
         "total_balance_kg": sum(records.as_int(entry["balance_kg"]) for entry in stores),
         "partial": bool(low),
     }
+
+
+def export_csv(store: Store) -> str:
+    """The sand ledger as CSV for the stores audit."""
+    import csv
+    import io
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(
+        [
+            "reference",
+            "station_code",
+            "kind",
+            "quantity_kg",
+            "run_reference",
+            "moved_on",
+            "note",
+            "created_by",
+        ]
+    )
+    for movement in reversed(list_movements(store)):
+        writer.writerow(
+            [
+                movement.reference,
+                movement.station_code,
+                movement.kind,
+                movement.quantity_kg,
+                movement.run_reference or "",
+                movement.moved_on,
+                movement.note,
+                movement.created_by,
+            ]
+        )
+    return buffer.getvalue()
