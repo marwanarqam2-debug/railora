@@ -18,6 +18,7 @@ from railora import (
     weather_diary,
     weather_outlook,
     weather_reports,
+    weather_review,
     weather_sand,
     weather_scenarios,
     weather_seasons,
@@ -348,4 +349,10 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "outlook": dated_report(weather_outlook.weekly_outlook),
     "risk-register": dated_report(weather_outlook.section_risk_register),
     "sand-cover": dated_report(weather_outlook.sand_cover_outlook),
+    "restriction-effectiveness": range_report(weather_review.restriction_effectiveness),
+    "treatment-effectiveness": range_report(weather_review.treatment_effectiveness),
+    "phenomenon-profile": lambda a, s: weather_review.phenomenon_profile(
+        s, a.phenomenon, from_date=a.from_date, to_date=a.to_date
+    ),
+    "annual-review": lambda a, s: weather_review.annual_review(s, a.year),
 }

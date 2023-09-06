@@ -1079,3 +1079,8 @@ covering them, treatment already planned and sand below reorder.
 `weather risk-register` ranks sections so the morning meeting
 starts with the one most likely to fail, and `weather sand-cover`
 prices forecast adhesion demand against the balance in store.
+Review closes the loop: restriction and treatment effectiveness
+judge delay before and after the response, phenomenon profiles
+show where each kind of weather actually bites, and the annual
+review is the evidence the next season plan is written from --
+not memory of the worst night.

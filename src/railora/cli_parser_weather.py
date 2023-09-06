@@ -225,3 +225,13 @@ def add_weather_commands(commands: SubParsers) -> None:
     _dated_leaf(weather, "outlook", "the coming week of weather")
     _dated_leaf(weather, "risk-register", "sections ranked by forecast risk")
     _dated_leaf(weather, "sand-cover", "sand cover against forecast demand")
+    for review_name, review_help in (
+        ("restriction-effectiveness", "delay before and after restrictions"),
+        ("treatment-effectiveness", "delay before and after treatment"),
+    ):
+        review_leaf = helpers.leaf(weather, review_name, review_help)
+        helpers.range_args(review_leaf)
+    profile = helpers.leaf(weather, "phenomenon-profile", "one phenomenon in profile", "phenomenon")
+    helpers.range_args(profile)
+    annual = helpers.leaf(weather, "annual-review", "the weather year closed")
+    helpers.int_options(annual, required=("--year",))

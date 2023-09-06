@@ -555,3 +555,52 @@ class OutlookTests(WeatherTestCase):
         self.assertEqual(health["warnings"]["sand_stores_below_reorder"], 1)
         metrics = observability.metrics_text(self.store)
         self.assertIn("railora_sand_movements_by_kind", metrics)
+
+
+class ReviewTests(WeatherTestCase):
+    def seed_review(self) -> None:
+        leaf = self.reading(adhesion_risk=82)
+        self.restrict(leaf, limit_kmh=55)
+        self.report("weather", "major", 40, "slipping before treatment")
+
+    def test_effectiveness_profiles_and_annual_review(self) -> None:
+        from railora import weather_review as review
+
+        self.seed_review()
+        restriction = review.restriction_effectiveness(self.store, "2026-12-01", "2026-12-31")
+        self.assertEqual(restriction["restrictions_judged"], 1)
+        self.assertEqual(restriction["entries"][0]["phenomenon"], "leaf_fall")  # type: ignore[index]
+        treatment = review.treatment_effectiveness(self.store, "2026-12-01", "2026-12-31")
+        self.assertEqual(treatment["runs_judged"], 0)
+        profile = review.phenomenon_profile(
+            self.store, "leaf_fall", from_date="2026-12-01", to_date="2026-12-31"
+        )
+        self.assertEqual(profile["readings"], 1)
+        self.assertEqual(profile["restrictions"], 1)
+        self.assertEqual(profile["places_affected"], ["ALP-BRK"])
+        annual = review.annual_review(self.store, 2022)
+        self.assertEqual(annual["year"], 2022)
+        self.assertEqual(annual["dominant_phenomenon"], "leaf_fall")
+        self.assertEqual(annual["weather_delay_minutes"], 40)
+        code, cli_profile = self.run_cli(
+            "weather",
+            "phenomenon-profile",
+            "leaf_fall",
+            "--from",
+            "2026-12-01",
+            "--to",
+            "2026-12-31",
+        )
+        self.assertEqual(cli_profile["phenomenon"], "leaf_fall")
+        code, cli_annual = self.run_cli("weather", "annual-review", "--year", "2026")
+        self.assertEqual(code, 1)
+        self.assertEqual(cli_annual["year"], 2022)
+        code, cli_effect = self.run_cli(
+            "weather",
+            "restriction-effectiveness",
+            "--from",
+            "2026-12-01",
+            "--to",
+            "2026-12-31",
+        )
+        self.assertEqual(cli_effect["restrictions_judged"], 1)

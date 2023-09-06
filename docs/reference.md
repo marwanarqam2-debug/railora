@@ -1258,6 +1258,14 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   forecast limit, closure forecasts and adhesion residual.
 - `weather sand-cover --on DATE` — sand balance against forecast
   treatment demand at the recent average load.
+- `weather restriction-effectiveness --from DATE --to DATE` —
+  weather delay three days before and after each restriction.
+- `weather treatment-effectiveness --from DATE --to DATE` — delay
+  around completed treatment, by kind.
+- `weather phenomenon-profile PHENOMENON --from DATE --to DATE` —
+  one phenomenon: readings, places, restrictions and closures.
+- `weather annual-review --year YYYY` — the weather year closed:
+  dominant phenomenon, worst month, delay, seasons and sand.
 
 ## report
 
