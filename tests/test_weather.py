@@ -105,6 +105,34 @@ class WeatherTestCase(ServiceTestCase):
         }
         return seasons.add_checklist_item(self.store, "sam", plan.code, **item_options)  # type: ignore[arg-type]
 
+    def completed_sanding(
+        self, *, start: str, end: str, completed_end: str, sand_kg: int, actor: str = "sam"
+    ) -> treatment.TreatmentRun:
+        """A BRK-CRD sanding run planned, authorised and completed."""
+        self.add_dmu()
+        self.add_driver()
+        run = treatment.plan_run(
+            self.store,
+            actor,
+            "BRK",
+            "CRD",
+            kind="sanding",
+            run_on=DAY,
+            start_min=parse_clock(start),
+            end_min=parse_clock(end),
+            unit_code="DMU1",
+            driver_code="DRV1",
+        )
+        treatment.transition_run(self.store, "pat", run.reference, "authorised")
+        return treatment.transition_run(
+            self.store,
+            "pat",
+            run.reference,
+            "completed",
+            completed_end_min=parse_clock(completed_end),
+            sand_kg=sand_kg,
+        )
+
     def rail_asset(self, code: str, kind: str, condition: str, installed: str) -> assets.Asset:
         return assets.register_asset(
             self.store,

@@ -11,7 +11,6 @@ from railora import weather_coverage as coverage
 from railora import weather_reports as reports
 from railora import weather_scenarios as scenarios
 from railora import weather_seasons as seasons
-from railora import weather_treatment as treatment
 from railora.values import parse_clock
 from railora_fixtures import DAY, table_names, upgraded_store
 from test_weather import WeatherTestCase
@@ -94,7 +93,7 @@ class ReportTests(WeatherTestCase):
 
 class CliAndUpgradeTests(WeatherTestCase):
     def test_cli_round_trip_and_partial_exits(self) -> None:
-        code, reading = self.run_cli(
+        reading = self.cli_ok(
             "weather",
             "observe",
             "--phenomenon",
@@ -114,9 +113,8 @@ class CliAndUpgradeTests(WeatherTestCase):
             "--adhesion-risk",
             "80",
         )
-        self.assertEqual(code, 0)
         self.assertEqual(reading["recommended_limit_kmh"], 55)
-        code, imposed = self.run_cli(
+        imposed = self.cli_ok(
             "weather",
             "restrict",
             str(reading["reference"]),
@@ -133,17 +131,12 @@ class CliAndUpgradeTests(WeatherTestCase):
             "--reason",
             "leaf-fall adhesion",
         )
-        self.assertEqual(code, 0)
         self.assertEqual(imposed["kind"], "restriction")
-        code, effective = self.run_cli(
-            "weather", "effective", "ALP", "BRK", "--on", DAY, "--at", "09:00"
-        )
-        self.assertEqual((code, effective["effective_kmh"]), (0, 55))
-        code, adhesion = self.run_cli("weather", "adhesion", "--on", DAY, "--at", "09:00")
-        self.assertEqual(code, 1)
+        effective = self.cli_ok("weather", "effective", "ALP", "BRK", "--on", DAY, "--at", "09:00")
+        self.assertEqual(effective["effective_kmh"], 55)
+        adhesion = self.cli_partial("weather", "adhesion", "--on", DAY, "--at", "09:00")
         self.assertEqual(adhesion["untreated_high_risk"], ["ALP-BRK"])
-        code, summary = self.run_cli("weather", "report", "--from", "2026-12-01", "--to", DAY)
-        self.assertEqual(code, 0)
+        summary = self.cli_ok("weather", "report", "--from", "2026-12-01", "--to", DAY)
         self.assertEqual(summary["restrictions_imposed"], 1)
 
     def test_cli_analytics_and_scenario_leaves(self) -> None:
@@ -297,28 +290,8 @@ class AnalyticsTests(WeatherTestCase):
         self.assertEqual(summary["mean_duration_minutes"], 600.0)
         self.assertEqual(summary["closure_minutes"], 600)
         self.assertTrue(summary["partial"])
-        self.add_dmu()
-        self.add_driver()
-        run = treatment.plan_run(
-            self.store,
-            "ops",
-            "BRK",
-            "CRD",
-            kind="sanding",
-            run_on=DAY,
-            start_min=parse_clock("04:30"),
-            end_min=parse_clock("05:45"),
-            unit_code="DMU1",
-            driver_code="DRV1",
-        )
-        treatment.transition_run(self.store, "pat", run.reference, "authorised")
-        treatment.transition_run(
-            self.store,
-            "pat",
-            run.reference,
-            "completed",
-            completed_end_min=parse_clock("05:40"),
-            sand_kg=300,
+        self.completed_sanding(
+            start="04:30", end="05:45", completed_end="05:40", sand_kg=300, actor="ops"
         )
         treated = analytics.treatment_summary(self.store, *RANGE)
         self.assertEqual(treated["completed"], 1)

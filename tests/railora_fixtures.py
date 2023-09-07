@@ -150,6 +150,18 @@ class RailoraTestCase(unittest.TestCase):
         payload = json_loads(out.getvalue()) if out.getvalue().strip() else {}
         return code, payload
 
+    def cli_ok(self, *argv: str) -> dict[str, object]:
+        """One CLI invocation that must succeed cleanly, payload only."""
+        code, payload = self.run_cli(*argv)
+        self.assertEqual(code, 0, payload)
+        return payload
+
+    def cli_partial(self, *argv: str) -> dict[str, object]:
+        """One CLI invocation that must answer partial, payload only."""
+        code, payload = self.run_cli(*argv)
+        self.assertEqual(code, 1, payload)
+        return payload
+
     def run_cli_text(self, *argv: str, json_output: bool = False) -> tuple[int, str, str]:
         """One CLI invocation as raw text, for suites asserting on output."""
         out, err = StringIO(), StringIO()

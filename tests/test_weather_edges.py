@@ -192,16 +192,13 @@ class ScenarioCliEdgeTests(WeatherTestCase):
     def test_variant_proposal_alerts_leaves(self) -> None:
         leaf = self.reading(adhesion_risk=86)
         self.restrict(leaf, limit_kmh=45)
-        code, variant = self.run_cli("weather", "seasonal-variant", "--on", DAY)
-        self.assertEqual(code, 0)
+        variant = self.cli_ok("weather", "seasonal-variant", "--on", DAY)
         self.assertEqual(variant["services_total"], 1)
-        code, proposal = self.run_cli("weather", "treatment-proposal", "--on", DAY)
-        self.assertEqual(code, 1)
+        proposal = self.cli_partial("weather", "treatment-proposal", "--on", DAY)
         self.assertEqual(proposal["unproposable"], ["ALP-BRK"])
-        code, alerts = self.run_cli("weather", "alerts", "--on", DAY)
-        self.assertEqual(code, 0)
+        alerts = self.cli_ok("weather", "alerts", "--on", DAY)
         self.assertGreaterEqual(alerts["alerts_total"], 1)
-        code, briefing = self.run_cli("weather", "briefing", "--on", DAY)
+        briefing = self.cli_partial("weather", "briefing", "--on", DAY)
         self.assertEqual(briefing["restrictions_in_force"] != [], True)
         code, recovery = self.run_cli("weather", "recovery", "--on", DAY, "--at", "16:30")
         self.assertEqual(recovery["expires_soon"], 1)
@@ -210,8 +207,7 @@ class ScenarioCliEdgeTests(WeatherTestCase):
 
     def test_assess_leaf_for_a_closure_reading_is_partial(self) -> None:
         flood = self.flood()
-        code, assessed = self.run_cli("weather", "assess", flood.reference)
-        self.assertEqual(code, 1)
+        assessed = self.cli_partial("weather", "assess", flood.reference)
         self.assertTrue(assessed["closure_recommended"])
         self.assertIsNone(assessed["recommended_limit_kmh"])
         self.assertEqual(assessed["place"], "ALP-BRK")
@@ -232,10 +228,7 @@ class ChecklistTemplateTests(WeatherTestCase):
         self.assertEqual(again["created_total"], 0)
         self.assertEqual(len(again["skipped"]), 6)  # type: ignore[arg-type]
         self.assertTrue(again["partial"])
-        code, cli_applied = self.run_cli(
-            "weather", "checklist-template", plan.code, "--owner", "pat"
-        )
-        self.assertEqual(code, 1)
+        cli_applied = self.cli_partial("weather", "checklist-template", plan.code, "--owner", "pat")
         self.assertEqual(cli_applied["created_total"], 0)
 
     def test_template_for_every_kind(self) -> None:
@@ -266,8 +259,7 @@ class CsvAndStationDigestTests(WeatherTestCase):
         self.assertIn("reference,kind,section,run_on", treatment_csv)
         with self.assertRaises(RailoraError):
             interchange.export_weather_csv(self.store, "seasons")
-        code, exported = self.run_cli("weather", "export-csv", "readings")
-        self.assertEqual(code, 0)
+        exported = self.cli_ok("weather", "export-csv", "readings")
         self.assertEqual(exported["kind"], "readings")
         self.assertIn("leaf_fall", exported["csv"])  # type: ignore[arg-type]
 
@@ -295,6 +287,5 @@ class CsvAndStationDigestTests(WeatherTestCase):
         self.assertEqual(len(stations["BRK"]["critical_readings"]), 1)
         self.assertEqual(len(stations["ALP"]["restrictions_touching"]), 1)
         self.assertEqual(stations["CRD"]["active_readings"], 0)
-        code, cli_digest = self.run_cli("weather", "station-digest", "--on", DAY)
-        self.assertEqual(code, 1)
+        cli_digest = self.cli_partial("weather", "station-digest", "--on", DAY)
         self.assertEqual(cli_digest["stations_total"], 3)

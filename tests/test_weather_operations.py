@@ -53,7 +53,7 @@ class ClonePlanTests(WeatherTestCase):
         )
         self.assertEqual(cloned["checklist_copied_total"], 0)
         self.assertEqual(seasons.list_checklist(self.store, plan_code="WINTER27"), [])
-        code, cli_clone = self.run_cli(
+        cli_clone = self.cli_ok(
             "weather",
             "season-clone",
             plan.code,
@@ -63,7 +63,6 @@ class ClonePlanTests(WeatherTestCase):
             "--valid-to",
             "2028-12-31",
         )
-        self.assertEqual(code, 0)
         self.assertEqual(cli_clone["clone"]["code"], "WINTER28")  # type: ignore[index]
         self.assertEqual(seasons.get_plan(self.store, "WINTER28").status, "draft")
 
@@ -89,8 +88,7 @@ class ReadingChainTests(WeatherTestCase):
         from_first = reports.reading_chain(self.store, first.reference)
         self.assertEqual(from_first["links"], 3)
         self.assertEqual(from_first["current"], third.reference)
-        code, cli_chain = self.run_cli("weather", "reading-chain", third.reference)
-        self.assertEqual(code, 0)
+        cli_chain = self.cli_ok("weather", "reading-chain", third.reference)
         self.assertEqual(cli_chain["links"], 3)
 
     def test_single_reading_chain_is_itself(self) -> None:
@@ -126,8 +124,7 @@ class ExpiryDigestTests(WeatherTestCase):
         self.assertEqual(ending[0]["plan"], "EXPIRY26")  # type: ignore[index]
         self.assertEqual(ending[0]["days_left"], 7)  # type: ignore[index]
         self.assertTrue(digest["partial"])
-        code, cli_digest = self.run_cli("weather", "expiry", "--on", DAY, "--horizon-days", "7")
-        self.assertEqual(code, 1)
+        cli_digest = self.cli_partial("weather", "expiry", "--on", DAY, "--horizon-days", "7")
         self.assertEqual(cli_digest["horizon_days"], 7)
 
     def test_expiry_digest_quiet_outside_horizon(self) -> None:
@@ -256,34 +253,11 @@ class TreatmentLifecycleTests(WeatherTestCase):
 
 class DiaryTests(WeatherTestCase):
     def seed_diary_day(self) -> None:
-        from railora import weather_treatment as treatment
 
         leaf = self.reading(adhesion_risk=84)
         self.restrict(leaf, limit_kmh=55)
         self.report("weather", "major", 25, "leaf-fall slipping")
-        self.add_dmu()
-        self.add_driver()
-        run = treatment.plan_run(
-            self.store,
-            "sam",
-            "BRK",
-            "CRD",
-            kind="sanding",
-            run_on=DAY,
-            start_min=parse_clock("04:35"),
-            end_min=parse_clock("05:30"),
-            unit_code="DMU1",
-            driver_code="DRV1",
-        )
-        treatment.transition_run(self.store, "pat", run.reference, "authorised")
-        treatment.transition_run(
-            self.store,
-            "pat",
-            run.reference,
-            "completed",
-            completed_end_min=parse_clock("05:20"),
-            sand_kg=485,
-        )
+        self.completed_sanding(start="04:35", end="05:30", completed_end="05:20", sand_kg=485)
 
     def test_daily_diary_and_weekly_summary(self) -> None:
         from railora import weather_diary as diary
@@ -306,11 +280,10 @@ class DiaryTests(WeatherTestCase):
         self.assertEqual(weekly["sand_kg_total"], 485)
         self.assertEqual(weekly["weather_delay_total"], 25)
         self.assertEqual(weekly["worst_day"], DAY)
-        code, cli_diary = self.run_cli("weather", "diary", "--on", DAY)
-        self.assertEqual(code, 1)
+        cli_diary = self.cli_partial("weather", "diary", "--on", DAY)
         self.assertTrue(cli_diary["partial"])
         self.assertEqual(cli_diary["sand_kg_laid"], 485)
-        code, cli_weekly = self.run_cli("weather", "weekly", "--on", DAY)
+        cli_weekly = self.cli_partial("weather", "weekly", "--on", DAY)
         self.assertEqual(cli_weekly["worst_day"], DAY)
 
     def test_season_review_and_place_histories(self) -> None:
@@ -349,14 +322,13 @@ class DiaryTests(WeatherTestCase):
         station = diary.station_history(self.store, "BRK", from_date="2026-12-01", to_date=DAY)
         self.assertEqual(station["station"], "BRK")
         self.assertEqual(station["restrictions_touching"], 1)
-        code, cli_review = self.run_cli("weather", "season-review", plan.code)
+        cli_review = self.cli_ok("weather", "season-review", plan.code)
         self.assertEqual(cli_review["plan"], "DIARY26")
-        code, cli_section = self.run_cli(
+        cli_section = self.cli_ok(
             "weather", "section-history", "ALP", "BRK", "--from", "2026-12-01", "--to", DAY
         )
-        self.assertEqual(code, 0)
         self.assertEqual(cli_section["section"], "ALP-BRK")
-        code, cli_station = self.run_cli(
+        cli_station = self.cli_ok(
             "weather", "station-history", "BRK", "--from", "2026-12-01", "--to", DAY
         )
         self.assertEqual(cli_station["station"], "BRK")
@@ -365,7 +337,6 @@ class DiaryTests(WeatherTestCase):
 class SandStockTests(WeatherTestCase):
     def test_sand_ledger_reconciles_with_treatment(self) -> None:
         from railora import weather_sand as sand
-        from railora import weather_treatment as treatment
         from railora.errors import ConflictError, ValidationError
 
         store_row = sand.register_store(self.store, "sam", "BRK", capacity_kg=5000, reorder_kg=1000)
@@ -381,29 +352,7 @@ class SandStockTests(WeatherTestCase):
             sand.deliver(self.store, "sam", "BRK", quantity_kg=2500, moved_on=DAY)
         with self.assertRaises(ConflictError):
             sand.issue(self.store, "sam", "BRK", quantity_kg=3500, moved_on=DAY)
-        self.add_dmu()
-        self.add_driver()
-        run = treatment.plan_run(
-            self.store,
-            "sam",
-            "BRK",
-            "CRD",
-            kind="sanding",
-            run_on=DAY,
-            start_min=parse_clock("03:40"),
-            end_min=parse_clock("04:40"),
-            unit_code="DMU1",
-            driver_code="DRV1",
-        )
-        treatment.transition_run(self.store, "pat", run.reference, "authorised")
-        treatment.transition_run(
-            self.store,
-            "pat",
-            run.reference,
-            "completed",
-            completed_end_min=parse_clock("04:25"),
-            sand_kg=620,
-        )
+        self.completed_sanding(start="03:40", end="04:40", completed_end="04:25", sand_kg=620)
         with self.assertRaises(ValidationError):
             sand.issue(
                 self.store,
@@ -450,30 +399,25 @@ class SandStockTests(WeatherTestCase):
         self.assertIsNotNone(report["stores"][0]["days_cover"])  # type: ignore[index]
         movements = sand.list_movements(self.store, station_code="BRK")
         self.assertEqual(len(movements), 3)
-        code, cli_report = self.run_cli("weather", "sand-report", "--on", DAY)
-        self.assertEqual(code, 0)
+        cli_report = self.cli_ok("weather", "sand-report", "--on", DAY)
         self.assertEqual(cli_report["total_balance_kg"], 2300)
 
     def test_sand_cli_round_trip_and_low_stock(self) -> None:
-        code, created = self.run_cli(
+        created = self.cli_ok(
             "weather", "sand-store", "ALP", "--capacity-kg", "2000", "--reorder-kg", "900"
         )
-        self.assertEqual(code, 0)
         self.assertEqual(created["station_code"], "ALP")
-        code, delivered = self.run_cli(
+        delivered = self.cli_ok(
             "weather", "sand-deliver", "ALP", "--quantity-kg", "1200", "--on", DAY
         )
         self.assertEqual(delivered["quantity_kg"], 1200)
-        code, issued = self.run_cli(
-            "weather", "sand-issue", "ALP", "--quantity-kg", "500", "--on", DAY
-        )
+        issued = self.cli_ok("weather", "sand-issue", "ALP", "--quantity-kg", "500", "--on", DAY)
         self.assertEqual(issued["quantity_kg"], -500)
-        code, report = self.run_cli("weather", "sand-report", "--on", DAY)
-        self.assertEqual(code, 1)
+        report = self.cli_partial("weather", "sand-report", "--on", DAY)
         self.assertEqual(report["stores_below_reorder"], ["ALP"])
-        code, stores = self.run_cli("weather", "sand-stores")
+        stores = self.cli_ok("weather", "sand-stores")
         self.assertEqual(stores["stores"][0]["balance_kg"], 700)
-        code, movements = self.run_cli("weather", "sand-movements", "--station", "ALP")
+        movements = self.cli_ok("weather", "sand-movements", "--station", "ALP")
         self.assertEqual(len(movements), 2)
 
 
@@ -526,10 +470,9 @@ class OutlookTests(WeatherTestCase):
         self.assertEqual(register["sections"][0]["section"], "ALP-BRK")  # type: ignore[index]
         self.assertEqual(register["sections"][0]["critical_forecasts"], 1)  # type: ignore[index]
         self.assertIn("ALP-BRK", register["watch_list"])  # type: ignore[operator]
-        code, cli_week = self.run_cli("weather", "outlook", "--on", DAY)
-        self.assertEqual(code, 1)
+        cli_week = self.cli_partial("weather", "outlook", "--on", DAY)
         self.assertEqual(cli_week["forecasts_total"], 2)
-        code, cli_register = self.run_cli("weather", "risk-register", "--on", DAY)
+        cli_register = self.cli_partial("weather", "risk-register", "--on", DAY)
         self.assertIn("ALP-BRK", cli_register["watch_list"])
 
     def test_sand_cover_against_forecast_demand(self) -> None:
@@ -542,8 +485,7 @@ class OutlookTests(WeatherTestCase):
         self.assertEqual(cover["forecast_demand_kg"], 500)
         self.assertEqual(cover["cover_after_demand_kg"], 1900)
         self.assertFalse(cover["partial"])
-        code, cli_cover = self.run_cli("weather", "sand-cover", "--on", DAY)
-        self.assertEqual(code, 0)
+        cli_cover = self.cli_ok("weather", "sand-cover", "--on", DAY)
         self.assertEqual(cli_cover["forecast_demand_kg"], 500)
 
     def test_sand_health_and_metrics(self) -> None:
@@ -582,7 +524,7 @@ class ReviewTests(WeatherTestCase):
         self.assertEqual(annual["year"], 2022)
         self.assertEqual(annual["dominant_phenomenon"], "leaf_fall")
         self.assertEqual(annual["weather_delay_minutes"], 40)
-        code, cli_profile = self.run_cli(
+        cli_profile = self.cli_ok(
             "weather",
             "phenomenon-profile",
             "leaf_fall",
@@ -592,10 +534,9 @@ class ReviewTests(WeatherTestCase):
             "2026-12-31",
         )
         self.assertEqual(cli_profile["phenomenon"], "leaf_fall")
-        code, cli_annual = self.run_cli("weather", "annual-review", "--year", "2026")
-        self.assertEqual(code, 1)
+        cli_annual = self.cli_partial("weather", "annual-review", "--year", "2026")
         self.assertEqual(cli_annual["year"], 2022)
-        code, cli_effect = self.run_cli(
+        cli_effect = self.cli_partial(
             "weather",
             "restriction-effectiveness",
             "--from",
@@ -627,12 +568,11 @@ class PlanningTests(WeatherTestCase):
         digest = planning.planning_digest(self.store, DAY)
         self.assertEqual(digest["plans_ready"], 1)
         self.assertEqual(digest["restrictions_calendared"], 1)
-        code, cli_rota = self.run_cli("weather", "treatment-rota", "--on", DAY)
+        cli_rota = self.cli_ok("weather", "treatment-rota", "--on", DAY)
         self.assertGreaterEqual(cli_rota["proposed"], 1)
-        code, cli_gate = self.run_cli("weather", "readiness-gate", plan.code, "--on", DAY)
-        self.assertEqual(code, 0)
+        cli_gate = self.cli_ok("weather", "readiness-gate", plan.code, "--on", DAY)
         self.assertTrue(cli_gate["ready"])
-        code, cli_digest = self.run_cli("weather", "planning", "--on", DAY)
+        cli_digest = self.cli_ok("weather", "planning", "--on", DAY)
         self.assertEqual(cli_digest["plans_ready"], 1)
 
 
@@ -652,6 +592,5 @@ class SandCsvTests(WeatherTestCase):
         self.assertEqual(len(lines), 3)
         self.assertIn("delivery,1800", lines[1])
         self.assertIn("issue,-450", lines[2])
-        code, exported = self.run_cli("weather", "export-csv", "sand")
-        self.assertEqual(code, 0)
+        exported = self.cli_ok("weather", "export-csv", "sand")
         self.assertIn("station_code", exported["csv"])
