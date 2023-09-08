@@ -352,7 +352,7 @@ class SandStockTests(WeatherTestCase):
             sand.deliver(self.store, "sam", "BRK", quantity_kg=2500, moved_on=DAY)
         with self.assertRaises(ConflictError):
             sand.issue(self.store, "sam", "BRK", quantity_kg=3500, moved_on=DAY)
-        self.completed_sanding(start="03:40", end="04:40", completed_end="04:25", sand_kg=620)
+        run = self.completed_sanding(start="03:40", end="04:40", completed_end="04:25", sand_kg=620)
         with self.assertRaises(ValidationError):
             sand.issue(
                 self.store,
