@@ -25,7 +25,7 @@ from railora import weather_treatment as treatment
 from railora.store import Store
 
 
-def daily_diary(store: Store, on_date: str) -> dict[str, object]:
+def daily_diary(store: Store, on_date: str) -> values.Report:
     """Everything the weather did on one date, in window order."""
     diary_day = values.parse_date(on_date, field="on").isoformat()
     readings = [
@@ -70,13 +70,13 @@ def daily_diary(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def _diary_count(diary: dict[str, object], key: str) -> int:
+def _diary_count(diary: values.Report, key: str) -> int:
     """Length of one list field in a daily diary entry."""
     value = diary[key]
     return len(value) if isinstance(value, list) else 0
 
 
-def weekly_summary(store: Store, on_date: str) -> dict[str, object]:
+def weekly_summary(store: Store, on_date: str) -> values.Report:
     """Seven diaries rolled into totals, worst day named."""
     week_end = values.parse_date(on_date, field="on")
     week_start = week_end - timedelta(days=6)
@@ -116,7 +116,7 @@ def weekly_summary(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def season_review(store: Store, plan_code: str) -> dict[str, object]:
+def season_review(store: Store, plan_code: str) -> values.Report:
     """One seasonal plan's whole story, for the end-of-season review."""
     plan = seasons.get_plan(store, plan_code)
     plan_activations = activations.list_activations(store, plan_code=plan.code)
@@ -156,7 +156,7 @@ def season_review(store: Store, plan_code: str) -> dict[str, object]:
 
 def section_history(
     store: Store, section_from: str, section_to: str, *, from_date: str, to_date: str
-) -> dict[str, object]:
+) -> values.Report:
     """One section's weather past over a range."""
     history_from, history_to = values.year_range(from_date, to_date)
     section = network.require_section(store, section_from, section_to)
@@ -205,7 +205,7 @@ def section_history(
 
 def station_history(
     store: Store, station_code: str, *, from_date: str, to_date: str
-) -> dict[str, object]:
+) -> values.Report:
     """One station's weather past over a range."""
     history_from, history_to = values.year_range(from_date, to_date)
     station_code_checked = network.require_station_code(store, station_code)

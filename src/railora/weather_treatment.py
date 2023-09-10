@@ -75,7 +75,7 @@ class TreatmentRun(records.Record):
         end = self.completed_end_min if self.status == "completed" else self.end_min
         return weather.moment(self.run_on, end or self.end_min)
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {"window": values.clock_window(self.start_min, self.end_min)}
 
 
@@ -407,7 +407,7 @@ def list_runs(
 
 def adhesion_state(
     store: Store, section_from: str, section_to: str, *, on_date: str, at_min: int = 0
-) -> dict[str, object]:
+) -> values.Report:
     """A state_section's adhesion risk now: latest reading less recent treatment."""
     state_day = values.parse_date(on_date, field="on").isoformat()
     minute = values.int_range(at_min, "at_min", 0, 1439)

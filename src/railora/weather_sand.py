@@ -158,6 +158,18 @@ def _record_movement(
     return _movement_from_row(row)
 
 
+def _checked_store_day(store: Store, station_code: str, moved_on: str) -> tuple[SandStore, str]:
+    """The store a movement draws on and its checked movement date."""
+    return get_store(store, station_code), values.parse_date(moved_on, field="moved_on").isoformat()
+
+
+def _positive_quantity(quantity_kg: int, refusal: str) -> int:
+    """A delivery or issue quantity, refused when not positive."""
+    if quantity_kg <= 0:
+        raise ValidationError(refusal, code="sand_quantity")
+    return quantity_kg
+
+
 def deliver(
     store: Store,
     actor: str,
@@ -169,10 +181,8 @@ def deliver(
 ) -> SandMovement:
     """Record a sand delivery into a station store."""
     with store.mutation(actor) as who:
-        sand_store = get_store(store, station_code)
-        if quantity_kg <= 0:
-            raise ValidationError("a delivery must add a positive quantity", code="sand_quantity")
-        day = values.parse_date(moved_on, field="moved_on").isoformat()
+        sand_store, day = _checked_store_day(store, station_code, moved_on)
+        _positive_quantity(quantity_kg, "a delivery must add a positive quantity")
         return _record_movement(
             store,
             who,
@@ -197,10 +207,8 @@ def issue(
 ) -> SandMovement:
     """Draw sand from a store, optionally against a completed run."""
     with store.mutation(actor) as who:
-        sand_store = get_store(store, station_code)
-        if quantity_kg <= 0:
-            raise ValidationError("an issue must draw a positive quantity", code="sand_quantity")
-        day = values.parse_date(moved_on, field="moved_on").isoformat()
+        sand_store, day = _checked_store_day(store, station_code, moved_on)
+        _positive_quantity(quantity_kg, "an issue must draw a positive quantity")
         checked_run = None
         if run_reference is not None:
             run = treatment.get_run(store, run_reference)
@@ -249,7 +257,7 @@ def adjust(
 ) -> SandMovement:
     """Correct a counted balance; the note says why, always."""
     with store.mutation(actor) as who:
-        sand_store = get_store(store, station_code)
+        sand_store, day = _checked_store_day(store, station_code, moved_on)
         if quantity_kg == 0:
             raise ValidationError("an adjustment must change the balance", code="sand_quantity")
         if not note.strip():
@@ -257,7 +265,6 @@ def adjust(
                 "an adjustment needs a note saying what the count found",
                 code="sand_adjustment_note",
             )
-        day = values.parse_date(moved_on, field="moved_on").isoformat()
         return _record_movement(
             store,
             who,
@@ -270,13 +277,13 @@ def adjust(
         )
 
 
-def list_stores(store: Store) -> list[dict[str, object]]:
+def list_stores(store: Store) -> list[values.Report]:
     """Every sand store with its balance and reorder state."""
     rows = store.fetchall(
         "SELECT station_code, capacity_kg, reorder_kg, created_by "
         "FROM sand_stores ORDER BY station_code"
     )
-    answer: list[dict[str, object]] = []
+    answer: list[values.Report] = []
     for row in rows:
         sand_store = _store_from_row(row)
         balance = balance_kg(store, sand_store.station_code)
@@ -309,11 +316,11 @@ def list_movements(
     return [_movement_from_row(row) for row in rows]
 
 
-def stock_report(store: Store, on_date: str) -> dict[str, object]:
+def stock_report(store: Store, on_date: str) -> values.Report:
     """Balances, reorder state and days of cover from recent issues."""
     report_day = values.parse_date(on_date, field="on")
     window_start = (report_day - timedelta(days=13)).isoformat()
-    stores: list[dict[str, object]] = []
+    stores: list[values.Report] = []
     for entry in list_stores(store):
         station = str(entry["station_code"])
         issued_row = store.fetchone(

@@ -186,7 +186,7 @@ class WeatherReading(records.Record):
         start = moment(self.valid_on, self.start_min)
         return start <= moment(day, minute) < moment(self.valid_on, self.end_min)
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         judged = self.assessment
         return {
             "place": self.place,
@@ -507,7 +507,7 @@ def section_for_reading(
     return section
 
 
-def reading_detail(store: Store, reference: str) -> dict[str, object]:
+def reading_detail(store: Store, reference: str) -> values.Report:
     """One reading with the restrictions and treatment runs it triggered."""
     detailed_reading = get_reading(store, reference)
     restrictions = records.dict_rows(

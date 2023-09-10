@@ -30,10 +30,10 @@ def _weather_delay_between(store: Store, start: str, end: str) -> int:
     return records.as_int(delay["weather_delay_minutes"])
 
 
-def restriction_effectiveness(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def restriction_effectiveness(store: Store, from_date: str, to_date: str) -> values.Report:
     """Weather delay in the days before and after each restriction."""
     review_from, review_to = values.year_range(from_date, to_date)
-    judged: list[dict[str, object]] = []
+    judged: list[values.Report] = []
     for row in restrictions.list_restrictions(store):
         if not review_from.isoformat() <= row.imposed_on <= review_to.isoformat():
             continue
@@ -74,10 +74,10 @@ def restriction_effectiveness(store: Store, from_date: str, to_date: str) -> dic
     }
 
 
-def treatment_effectiveness(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def treatment_effectiveness(store: Store, from_date: str, to_date: str) -> values.Report:
     """Completed treatment judged by delay in the days that followed."""
     review_from, review_to = values.year_range(from_date, to_date)
-    judged: list[dict[str, object]] = []
+    judged: list[values.Report] = []
     for run in treatment.list_runs(store, status="completed"):
         if not review_from.isoformat() <= run.run_on <= review_to.isoformat():
             continue
@@ -100,7 +100,7 @@ def treatment_effectiveness(store: Store, from_date: str, to_date: str) -> dict[
                 "delay_change": after - before,
             }
         )
-    by_kind: dict[str, dict[str, object]] = {}
+    by_kind: dict[str, values.Report] = {}
     for entry in judged:
         bucket = by_kind.setdefault(
             str(entry["kind"]), {"runs": 0, "sand_kg": 0, "delay_change": 0}
@@ -121,7 +121,7 @@ def treatment_effectiveness(store: Store, from_date: str, to_date: str) -> dict[
 
 def phenomenon_profile(
     store: Store, phenomenon: str, *, from_date: str, to_date: str
-) -> dict[str, object]:
+) -> values.Report:
     """One phenomenon across a range: readings, response, delay."""
     profile_from, profile_to = values.year_range(from_date, to_date)
     if phenomenon not in weather.PHENOMENA:
@@ -162,7 +162,7 @@ def phenomenon_profile(
     }
 
 
-def annual_review(store: Store, year: int) -> dict[str, object]:
+def annual_review(store: Store, year: int) -> values.Report:
     """The weather year closed: pareto, trend, sand, seasons, delay."""
     if not 2000 <= year <= 2100:
         raise ValidationError("year must be between 2000 and 2100", code="review_year")

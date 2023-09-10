@@ -42,7 +42,7 @@ def _available_unit(store: Store) -> str | None:
     return None
 
 
-def treatment_rota(store: Store, on_date: str, *, days: int = 3) -> dict[str, object]:
+def treatment_rota(store: Store, on_date: str, *, days: int = 3) -> values.Report:
     """Proposed treatment slots for season-covered sections."""
     rota_start = values.parse_date(on_date, field="on")
     horizon = values.int_range(days, "days", 1, 14)
@@ -56,8 +56,8 @@ def treatment_rota(store: Store, on_date: str, *, days: int = 3) -> dict[str, ob
                 if interval is None
                 else min(interval, plan.treatment_interval_days)
             )
-    slots: list[dict[str, object]] = []
-    unstaffed: list[dict[str, object]] = []
+    slots: list[values.Report] = []
+    unstaffed: list[values.Report] = []
     unit_code = _available_unit(store)
     for section in network.list_sections(store):
         label = f"{section.from_code}-{section.to_code}"
@@ -116,12 +116,12 @@ def treatment_rota(store: Store, on_date: str, *, days: int = 3) -> dict[str, ob
     }
 
 
-def restriction_calendar(store: Store, on_date: str, *, days: int = 14) -> dict[str, object]:
+def restriction_calendar(store: Store, on_date: str, *, days: int = 14) -> values.Report:
     """Imposed restrictions laid over the coming fortnight."""
     calendar_start = values.parse_date(on_date, field="on")
     horizon = values.int_range(days, "days", 1, 31)
     calendar_end = calendar_start + timedelta(days=horizon - 1)
-    entries: list[dict[str, object]] = []
+    entries: list[values.Report] = []
     for row in restrictions.list_restrictions(store, status="active"):
         if row.expires_on < calendar_start.isoformat():
             continue
@@ -151,7 +151,7 @@ def restriction_calendar(store: Store, on_date: str, *, days: int = 14) -> dict[
     }
 
 
-def readiness_gate(store: Store, plan_code: str, on_date: str) -> dict[str, object]:
+def readiness_gate(store: Store, plan_code: str, on_date: str) -> values.Report:
     """Whether a seasonal plan may activate cleanly, blockers named."""
     gate_day = values.parse_date(on_date, field="on").isoformat()
     plan = seasons.get_plan(store, plan_code)
@@ -193,7 +193,7 @@ def readiness_gate(store: Store, plan_code: str, on_date: str) -> dict[str, obje
     }
 
 
-def planning_digest(store: Store, on_date: str) -> dict[str, object]:
+def planning_digest(store: Store, on_date: str) -> values.Report:
     """Rota, calendar and gates for every covering plan, one answer."""
     digest_day = values.parse_date(on_date, field="on").isoformat()
     rota = treatment_rota(store, digest_day)

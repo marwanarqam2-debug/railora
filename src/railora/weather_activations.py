@@ -51,7 +51,7 @@ class SeasonalActivation(records.Record):
     def covers_day(self, day: str) -> bool:
         return self.activated_on <= day and (self.ended_on is None or day <= self.ended_on)
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "activated_at": values.format_clock(self.activated_min),
             "ended_at": values.format_clock(self.ended_min) if self.ended_min is not None else None,
@@ -235,7 +235,7 @@ def covering_activations(store: Store, on_date: str) -> list[SeasonalActivation]
     return [row for row in list_activations(store) if row.covers_day(covering_day)]
 
 
-def seasonal_impact(store: Store, on_date: str) -> dict[str, object]:
+def seasonal_impact(store: Store, on_date: str) -> values.Report:
     """One season_day's published services priced against the running seasons.
 
     Extra minutes accumulate per leg; a speed cap is judged leg by
@@ -249,7 +249,7 @@ def seasonal_impact(store: Store, on_date: str) -> dict[str, object]:
     cap = min(caps) if caps else None
     extra_per_leg = sum(row.extra_minutes_per_leg for row in covering)
     sections = network.sections_by_pair(store)
-    leg_entries: list[dict[str, object]] = []
+    leg_entries: list[values.Report] = []
     for service in timetable.list_services(store, service_date=season_day, status="published"):
         legs = scheduling.traversals(store, service, sections)
         if not legs:

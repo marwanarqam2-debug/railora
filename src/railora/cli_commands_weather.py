@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 
 from railora import (
+from railora.values import Report
     interchange,
     weather,
     weather_activations,
@@ -71,7 +72,7 @@ def _reading(kind: str) -> Handler:
     ).to_dict()
 
 
-def _assess(store: Store, reference: str) -> dict[str, object]:
+def _assess(store: Store, reference: str) -> Report:
     """One reading's threshold assessment alone, closure partial."""
     reading = weather.get_reading(store, reference)
     judged = reading.assessment

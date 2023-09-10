@@ -35,7 +35,7 @@ def stress_test(
     phenomenon: str,
     severity: str,
     measures: dict[str, int | None],
-) -> dict[str, object]:
+) -> values.Report:
     """One hypothetical phenomenon priced against the whole day.
 
     The assessment every section would carry is applied section by
@@ -46,7 +46,7 @@ def stress_test(
     """
     stress_day = values.parse_date(on_date, field="on").isoformat()
     judged = weather.assess(phenomenon, severity, measures)
-    section_entries: list[dict[str, object]] = []
+    section_entries: list[values.Report] = []
     affected_services: set[str] = set()
     for section in network.list_sections(store):
         priced = impact.service_impact(
@@ -101,7 +101,7 @@ def stress_test(
     }
 
 
-def morning_briefing(store: Store, on_date: str) -> dict[str, object]:
+def morning_briefing(store: Store, on_date: str) -> values.Report:
     """The day's weather in one answer: sky, limits, risk, readiness."""
     briefing_day = values.parse_date(on_date, field="on").isoformat()
     active = weather.list_readings(store, status="active", on_date=briefing_day)
@@ -136,7 +136,7 @@ def morning_briefing(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def recovery_judging(store: Store, on_date: str, *, at_min: int = 0) -> dict[str, object]:
+def recovery_judging(store: Store, on_date: str, *, at_min: int = 0) -> values.Report:
     """Restrictions in force, judged ready to lift, expiring, or holding.
 
     A restriction is ready to lift when its reading has ended or
@@ -147,7 +147,7 @@ def recovery_judging(store: Store, on_date: str, *, at_min: int = 0) -> dict[str
     recovery_day = values.parse_date(on_date, field="on").isoformat()
     minute = values.int_range(at_min, "at_min", 0, 1439)
     judged_at = weather.moment(recovery_day, minute)
-    recovery_entries: list[dict[str, object]] = []
+    recovery_entries: list[values.Report] = []
     for row in restrictions.list_restrictions(store, status="active"):
         if not row.in_force(recovery_day, minute):
             continue
@@ -193,7 +193,7 @@ def recovery_judging(store: Store, on_date: str, *, at_min: int = 0) -> dict[str
     }
 
 
-def treatment_gap(store: Store, on_date: str) -> dict[str, object]:
+def treatment_gap(store: Store, on_date: str) -> values.Report:
     """Each section's last treatment against its season's interval.
 
     While a seasonal activation covers the day, its plan's treatment
@@ -222,7 +222,7 @@ def treatment_gap(store: Store, on_date: str) -> dict[str, object]:
     untreated = (
         {str(label) for label in untreated_raw} if isinstance(untreated_raw, list) else set()
     )
-    gap_entries: list[dict[str, object]] = []
+    gap_entries: list[values.Report] = []
     for section in network.list_sections(store):
         label = f"{section.from_code}-{section.to_code}"
         mine = [run for run in completed if run.section == label]
@@ -254,7 +254,7 @@ def treatment_gap(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def seasonal_variant(store: Store, on_date: str) -> dict[str, object]:
+def seasonal_variant(store: Store, on_date: str) -> values.Report:
     """The day's timetable as the running seasons rewrite it.
 
     Each published service's stops are re-timed leg by leg: the
@@ -269,9 +269,9 @@ def seasonal_variant(store: Store, on_date: str) -> dict[str, object]:
     cap = min(caps) if caps else None
     extra_per_leg = sum(row.extra_minutes_per_leg for row in covering)
     sections = network.sections_by_pair(store)
-    variant_services: list[dict[str, object]] = []
+    variant_services: list[values.Report] = []
     for service in timetable.list_services(store, service_date=variant_day, status="published"):
-        adjusted_stops: list[dict[str, object]] = []
+        adjusted_stops: list[values.Report] = []
         cumulative_delay = 0
         previous = None
         for stop in service.stops:
@@ -335,7 +335,7 @@ def seasonal_variant(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def treatment_proposal(store: Store, on_date: str) -> dict[str, object]:
+def treatment_proposal(store: Store, on_date: str) -> values.Report:
     """Proposed treatment runs for gap sections, crewed on paper.
 
     For every section the treatment gap names, a run is proposed in
@@ -355,7 +355,7 @@ def treatment_proposal(store: Store, on_date: str) -> dict[str, object]:
         if unit.kind in ("locomotive", "dmu", "emu") and unit.status == "available"
     ]
     drivers = [member for member in crew.list_members(store) if member.role == "driver"]
-    proposals: list[dict[str, object]] = []
+    proposals: list[values.Report] = []
     used_units: set[str] = set()
     used_drivers: set[str] = set()
     for label in labels:
@@ -404,7 +404,7 @@ def treatment_proposal(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def alert_digest(store: Store, on_date: str) -> dict[str, object]:
+def alert_digest(store: Store, on_date: str) -> values.Report:
     """Passenger-facing weather alerts for the day, worst first.
 
     Critical readings, closures and restrictions in force become
@@ -413,7 +413,7 @@ def alert_digest(store: Store, on_date: str) -> dict[str, object]:
     weather with no restriction stays out of the digest.
     """
     digest_day = values.parse_date(on_date, field="on").isoformat()
-    alerts: list[dict[str, object]] = []
+    alerts: list[values.Report] = []
     for reading in weather.list_readings(store, status="active", on_date=digest_day):
         judged = reading.assessment
         if reading.severity != "critical" and judged.limit_kmh is None and not judged.closure:
@@ -465,7 +465,7 @@ def alert_digest(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def station_digest(store: Store, on_date: str) -> dict[str, object]:
+def station_digest(store: Store, on_date: str) -> values.Report:
     """Weather by station: readings, touching restrictions, alerts.
 
     Station staff ask a narrower question than control: what is
@@ -483,7 +483,7 @@ def station_digest(store: Store, on_date: str) -> dict[str, object]:
     digest = alert_digest(store, digest_day)
     alert_rows = digest["alerts"]
     alerts = alert_rows if isinstance(alert_rows, list) else []
-    station_entries: list[dict[str, object]] = []
+    station_entries: list[values.Report] = []
     for station in network.list_stations(store):
         station_readings = [row for row in active if row.station_code == station.code]
         touching = [row for row in in_force if station.code in row.section.split("-")]

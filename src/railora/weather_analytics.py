@@ -28,7 +28,7 @@ _PLACE_LABEL = (
 )
 
 
-def phenomenon_pareto(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def phenomenon_pareto(store: Store, from_date: str, to_date: str) -> values.Report:
     """Readings by phenomenon, weighted, with cumulative share."""
     pareto_from, pareto_to = values.year_range(from_date, to_date)
     rows = records.dict_rows(
@@ -49,7 +49,7 @@ def phenomenon_pareto(store: Store, from_date: str, to_date: str) -> dict[str, o
         if row["severity"] == "critical":
             critical[phenomenon] += readings
     total = sum(counts.values())
-    phenomenon_entries: list[dict[str, object]] = []
+    phenomenon_entries: list[values.Report] = []
     cumulative = 0
     for phenomenon, readings in counts.most_common():
         cumulative += readings
@@ -75,10 +75,10 @@ def phenomenon_pareto(store: Store, from_date: str, to_date: str) -> dict[str, o
     }
 
 
-def monthly_trend(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def monthly_trend(store: Store, from_date: str, to_date: str) -> values.Report:
     """Month by month: readings, closures, treatment and weather delay."""
     trend_from, trend_to = values.year_range(from_date, to_date)
-    months: dict[str, dict[str, object]] = {}
+    months: dict[str, values.Report] = {}
     cursor = trend_from.replace(day=1)
     while cursor <= trend_to:
         key = cursor.isoformat()[:7]
@@ -142,7 +142,7 @@ def monthly_trend(store: Store, from_date: str, to_date: str) -> dict[str, objec
     }
 
 
-def place_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def place_summary(store: Store, from_date: str, to_date: str) -> values.Report:
     """Readings, restrictions and closure minutes collected by place."""
     place_from, place_to = values.year_range(from_date, to_date)
     reading_rows = records.dict_rows(
@@ -154,7 +154,7 @@ def place_summary(store: Store, from_date: str, to_date: str) -> dict[str, objec
         "WHERE w.valid_on BETWEEN ? AND ? AND w.status <> 'withdrawn' GROUP BY place",
         (place_from.isoformat(), place_to.isoformat()),
     )
-    places: dict[str, dict[str, object]] = {}
+    places: dict[str, values.Report] = {}
     for row in reading_rows:
         places[str(row["place"])] = {
             "place": row["place"],
@@ -201,7 +201,7 @@ def place_summary(store: Store, from_date: str, to_date: str) -> dict[str, objec
     }
 
 
-def restriction_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def restriction_summary(store: Store, from_date: str, to_date: str) -> values.Report:
     """Restrictions by kind and phenomenon, durations and the longest."""
     restriction_from, restriction_to = values.year_range(from_date, to_date)
     imposed = [
@@ -237,7 +237,7 @@ def restriction_summary(store: Store, from_date: str, to_date: str) -> dict[str,
     }
 
 
-def treatment_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def treatment_summary(store: Store, from_date: str, to_date: str) -> values.Report:
     """Treatment runs by kind: planned against completed, sand laid."""
     treatment_from, treatment_to = values.year_range(from_date, to_date)
     runs = [
@@ -245,7 +245,7 @@ def treatment_summary(store: Store, from_date: str, to_date: str) -> dict[str, o
         for row in treatment.list_runs(store)
         if treatment_from.isoformat() <= row.run_on <= treatment_to.isoformat()
     ]
-    treatment_kinds: dict[str, dict[str, object]] = {}
+    treatment_kinds: dict[str, values.Report] = {}
     for run in runs:
         entry = treatment_kinds.setdefault(
             run.kind,
@@ -285,7 +285,7 @@ def treatment_summary(store: Store, from_date: str, to_date: str) -> dict[str, o
     }
 
 
-def activation_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def activation_summary(store: Store, from_date: str, to_date: str) -> values.Report:
     """Seasonal activations by kind, triggered against manual, durations."""
     activation_from, activation_to = values.year_range(from_date, to_date)
     started = [
@@ -293,7 +293,7 @@ def activation_summary(store: Store, from_date: str, to_date: str) -> dict[str, 
         for row in activations.list_activations(store)
         if activation_from.isoformat() <= row.activated_on <= activation_to.isoformat()
     ]
-    activation_kinds: dict[str, dict[str, object]] = {}
+    activation_kinds: dict[str, values.Report] = {}
     for row in started:
         entry = activation_kinds.setdefault(
             row.plan_kind,

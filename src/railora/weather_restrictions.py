@@ -80,7 +80,7 @@ class WeatherRestriction(records.Record):
             weather.moment(self.expires_on, self.expires_min)
         )
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "imposed_at": values.format_clock(self.imposed_min),
             "expires_at": values.format_clock(self.expires_min),

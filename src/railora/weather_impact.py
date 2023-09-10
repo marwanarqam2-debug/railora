@@ -31,7 +31,7 @@ from railora.store import Store
 
 def effective_limit(
     store: Store, section_from: str, section_to: str, *, on_date: str, at_min: int = 0
-) -> dict[str, object]:
+) -> values.Report:
     """Line speed as slowed by asset and weather restrictions together."""
     effective_day = values.parse_date(on_date, field="on").isoformat()
     minute = values.int_range(at_min, "at_min", 0, 2879)
@@ -86,7 +86,7 @@ def service_impact(
     end_min: int,
     limit_kmh: int | None = None,
     closure: bool = False,
-) -> dict[str, object]:
+) -> values.Report:
     """Published services a limit or closure would catch, priced in minutes.
 
     With no limit stated the priced_section's effective limit at the window
@@ -113,7 +113,7 @@ def service_impact(
     if limit_kmh is not None:
         limit_kmh = values.int_range(limit_kmh, "limit_kmh", 5, 350)
     sections = network.sections_by_pair(store)
-    service_entries: list[dict[str, object]] = []
+    service_entries: list[values.Report] = []
     for service in timetable.list_services(store, service_date=impact_day, status="published"):
         for leg in scheduling.traversals(store, service, sections):
             if leg.section_id != priced_section.id:
@@ -123,7 +123,7 @@ def service_impact(
             ):
                 continue
             scheduled = leg.end_min - leg.start_min
-            entry: dict[str, object] = {
+            entry: values.Report = {
                 **service.identity_fields(),
                 "leg": f"{leg.from_code}-{leg.to_code}",
                 "departs": values.format_clock(leg.start_min),

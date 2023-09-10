@@ -26,7 +26,7 @@ from railora import weather_treatment as treatment
 from railora.store import Store
 
 
-def reading_coverage(store: Store, on_date: str) -> dict[str, object]:
+def reading_coverage(store: Store, on_date: str) -> values.Report:
     """Sections and stations an active reading covers on the coverage_day."""
     coverage_day = values.parse_date(on_date, field="on").isoformat()
     active = weather.list_readings(store, status="active", on_date=coverage_day)
@@ -63,10 +63,10 @@ def reading_coverage(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def threshold_exceedances(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def threshold_exceedances(store: Store, from_date: str, to_date: str) -> values.Report:
     """Readings that warranted a hard limit or closure, by phenomenon."""
     exceedance_from, exceedance_to = values.parse_date_range(from_date, to_date, max_days=366)
-    hard: list[dict[str, object]] = []
+    hard: list[values.Report] = []
     by_phenomenon: Counter[str] = Counter()
     for reading in weather.list_readings(store):
         if not exceedance_from.isoformat() <= reading.valid_on <= exceedance_to.isoformat():
@@ -98,7 +98,7 @@ def threshold_exceedances(store: Store, from_date: str, to_date: str) -> dict[st
     }
 
 
-def seasonal_coverage(store: Store, on_date: str) -> dict[str, object]:
+def seasonal_coverage(store: Store, on_date: str) -> values.Report:
     """Plans covering the seasonal_day by kind, readiness and live activation."""
     seasonal_day = values.parse_date(on_date, field="on")
     covering = [plan for plan in seasons.list_plans(store) if plan.covers(seasonal_day)]
@@ -130,7 +130,7 @@ def seasonal_coverage(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def treatment_coverage(store: Store, on_date: str) -> dict[str, object]:
+def treatment_coverage(store: Store, on_date: str) -> values.Report:
     """Recent and planned treatment set against sections at risk."""
     treatment_day = values.parse_date(on_date, field="on")
     recent_from = (treatment_day - timedelta(days=7)).isoformat()
@@ -160,7 +160,7 @@ def treatment_coverage(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def forecast_coverage(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def forecast_coverage(store: Store, from_date: str, to_date: str) -> values.Report:
     """Forecasts against observations, phenomenon by phenomenon."""
     forecast_from, forecast_to = values.parse_date_range(from_date, to_date, max_days=366)
     forecasts: Counter[str] = Counter()
@@ -196,7 +196,7 @@ def forecast_coverage(store: Store, from_date: str, to_date: str) -> dict[str, o
     }
 
 
-def coverage_report(store: Store, on_date: str) -> dict[str, object]:
+def coverage_report(store: Store, on_date: str) -> values.Report:
     """Reading, seasonal and treatment coverage in one dated headline."""
     headline_day = values.parse_date(on_date, field="on").isoformat()
     reading = reading_coverage(store, headline_day)
@@ -216,7 +216,7 @@ def coverage_report(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def expiry_digest(store: Store, on_date: str, *, horizon_days: int = 7) -> dict[str, object]:
+def expiry_digest(store: Store, on_date: str, *, horizon_days: int = 7) -> values.Report:
     """Restrictions and activations expiring inside the horizon.
 
     Control plans lifts and season ends ahead: every active
@@ -226,7 +226,7 @@ def expiry_digest(store: Store, on_date: str, *, horizon_days: int = 7) -> dict[
     digest_day = values.parse_date(on_date, field="on")
     horizon = values.int_range(horizon_days, "horizon_days", 1, 90)
     horizon_end = (digest_day + timedelta(days=horizon)).isoformat()
-    expiring: list[dict[str, object]] = []
+    expiring: list[values.Report] = []
     for row in restrictions.list_restrictions(store, status="active"):
         if digest_day.isoformat() <= row.expires_on <= horizon_end:
             expiring.append(
@@ -241,7 +241,7 @@ def expiry_digest(store: Store, on_date: str, *, horizon_days: int = 7) -> dict[
                 }
             )
     expiring.sort(key=lambda entry: (str(entry["expires_on"]), str(entry["reference"])))
-    ending: list[dict[str, object]] = []
+    ending: list[values.Report] = []
     for activation in activations.list_activations(store, status="active"):
         plan = seasons.get_plan(store, activation.plan_code)
         if digest_day.isoformat() <= plan.valid_to <= horizon_end:

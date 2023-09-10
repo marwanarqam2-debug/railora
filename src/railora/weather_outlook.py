@@ -36,10 +36,10 @@ def _forecast_window(store: Store, on_date: str) -> tuple[str, str, list[weather
     return start.isoformat(), end.isoformat(), forecasts
 
 
-def weekly_outlook(store: Store, on_date: str) -> dict[str, object]:
+def weekly_outlook(store: Store, on_date: str) -> values.Report:
     """Seven days of forecasts, seasons, sand and planned treatment."""
     start, end, forecasts = _forecast_window(store, on_date)
-    by_day: list[dict[str, object]] = []
+    by_day: list[values.Report] = []
     for offset in range(_OUTLOOK_DAYS):
         day = (values.parse_date(start) + timedelta(days=offset)).isoformat()
         day_forecasts = [reading for reading in forecasts if reading.valid_on == day]
@@ -93,7 +93,7 @@ def weekly_outlook(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def section_risk_register(store: Store, on_date: str) -> dict[str, object]:
+def section_risk_register(store: Store, on_date: str) -> values.Report:
     """Every section ranked by its worst forecast in the coming week."""
     start, end, forecasts = _forecast_window(store, on_date)
     adhesion = reports.adhesion_report(store, start, at_min=12 * 60)
@@ -106,7 +106,7 @@ def section_risk_register(store: Store, on_date: str) -> dict[str, object]:
         for entry in section_entries
         if isinstance(entry, dict)
     }
-    register: list[dict[str, object]] = []
+    register: list[values.Report] = []
     for section in network.list_sections(store):
         label = f"{section.from_code}-{section.to_code}"
         touching = [
@@ -155,7 +155,7 @@ def section_risk_register(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def sand_cover_outlook(store: Store, on_date: str) -> dict[str, object]:
+def sand_cover_outlook(store: Store, on_date: str) -> values.Report:
     """Sand cover judged against forecast treatment demand."""
     start, end, forecasts = _forecast_window(store, on_date)
     stock = sand.stock_report(store, start)

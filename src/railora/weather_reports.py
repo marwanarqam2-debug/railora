@@ -33,7 +33,7 @@ def _range(from_date: str, to_date: str) -> tuple[str, str]:
     return first_day.isoformat(), last_day.isoformat()
 
 
-def delay_attribution(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def delay_attribution(store: Store, from_date: str, to_date: str) -> values.Report:
     """Weather delay against all delay, by severity and worst service."""
     delay_from, delay_to = _range(from_date, to_date)
     totals = store.fetchone(
@@ -90,7 +90,7 @@ def delay_attribution(store: Store, from_date: str, to_date: str) -> dict[str, o
     }
 
 
-def weather_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def weather_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """The range in one answer: readings, restrictions, treatment, delay."""
     report_from, report_to = _range(from_date, to_date)
     by_phenomenon = records.dict_rows(
@@ -150,7 +150,7 @@ def _mean_error(pairs: list[tuple[int, int]]) -> float | None:
     return round(sum(abs(forecast - observed) for forecast, observed in pairs) / len(pairs), 1)
 
 
-def forecast_accuracy(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def forecast_accuracy(store: Store, from_date: str, to_date: str) -> values.Report:
     """Forecasts scored against the observations that followed them.
 
     A forecast hits when an observation of the same phenomenon at
@@ -232,7 +232,7 @@ def forecast_accuracy(store: Store, from_date: str, to_date: str) -> dict[str, o
     }
 
 
-def adhesion_report(store: Store, on_date: str, *, at_min: int = 0) -> dict[str, object]:
+def adhesion_report(store: Store, on_date: str, *, at_min: int = 0) -> values.Report:
     """Every section's adhesion risk, treated or merely hoped for."""
     adhesion_day = values.parse_date(on_date, field="on").isoformat()
     minute = values.int_range(at_min, "at_min", 0, 1439)
@@ -270,7 +270,7 @@ def adhesion_report(store: Store, on_date: str, *, at_min: int = 0) -> dict[str,
     }
 
 
-def heat_watch(store: Store, on_date: str) -> dict[str, object]:
+def heat_watch(store: Store, on_date: str) -> values.Report:
     """Rail assets a hot heat_day threatens, buckling risk scored and ranked.
 
     Score is temperature band plus condition risk plus overdue
@@ -295,7 +295,7 @@ def heat_watch(store: Store, on_date: str) -> dict[str, object]:
                 for section in sections
                 if reading.station_code in (section.from_code, section.to_code)
             )
-    entries: list[dict[str, object]] = []
+    entries: list[values.Report] = []
     for asset in assets.list_assets(store, status="active"):
         if asset.kind not in _HEAT_ASSET_KINDS:
             continue
@@ -333,11 +333,11 @@ def heat_watch(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def seasonal_readiness(store: Store, on_date: str) -> dict[str, object]:
+def seasonal_readiness(store: Store, on_date: str) -> values.Report:
     """Plans approaching or in season, judged against their checklists."""
     readiness_day = values.parse_date(on_date, field="on")
     horizon = readiness_day + timedelta(days=90)
-    plan_entries: list[dict[str, object]] = []
+    plan_entries: list[values.Report] = []
     for plan in seasons.list_plans(store):
         if plan.status == "retired" or plan.valid_to < readiness_day.isoformat():
             continue
@@ -379,7 +379,7 @@ def seasonal_readiness(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def reading_chain(store: Store, reference: str) -> dict[str, object]:
+def reading_chain(store: Store, reference: str) -> values.Report:
     """A forecast's supersede chain, oldest first, current last.
 
     Forecasts revise: each superseding forecast names the one it

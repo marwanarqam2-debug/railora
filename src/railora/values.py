@@ -15,6 +15,9 @@ from decimal import Decimal, InvalidOperation
 
 from railora.errors import ValidationError
 
+#: A report envelope: named values a CLI leaf or report returns.
+Report = dict[str, object]
+
 _CODE_RE = re.compile(r"^[A-Z][A-Z0-9-]{1,11}$")
 _TIME_RE = re.compile(r"^(\d{1,2}):([0-5]\d)$")
 _MONEY_RE = re.compile(r"^-?\d+(\.\d{1,2})?$")

@@ -65,7 +65,7 @@ class SeasonalPlan(records.Record):
     def covers(self, day: date) -> bool:
         return self.valid_from <= day.isoformat() <= self.valid_to
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         total = self.checklist_open + self.checklist_done
         return {
             "checklist_total": total,
@@ -272,7 +272,7 @@ class ChecklistItem(records.Record):
 
     presentation_drop = ("id",)
 
-    def dated_dict(self, on_day: date) -> dict[str, object]:
+    def dated_dict(self, on_day: date) -> values.Report:
         entry = self.to_dict()
         entry["overdue"] = self.status == "open" and self.due_on < on_day.isoformat()
         entry["days_overdue"] = (
@@ -407,7 +407,7 @@ _CHECKLIST_TEMPLATES: dict[str, tuple[tuple[str, int], ...]] = {
 }
 
 
-def checklist_template(plan_kind: str) -> list[dict[str, object]]:
+def checklist_template(plan_kind: str) -> list[values.Report]:
     """The standard readiness tasks for a season kind, due offsets stated."""
     kind = values.require_choice(plan_kind, PLAN_KINDS, field="plan kind")
     return [
@@ -418,7 +418,7 @@ def checklist_template(plan_kind: str) -> list[dict[str, object]]:
 
 def apply_checklist_template(
     store: Store, actor: str | None, plan_code: str, *, owner: str
-) -> dict[str, object]:
+) -> values.Report:
     """Seed a plan's checklist from its kind's standard template.
 
     Tasks already open on the plan are skipped by title, so applying
@@ -428,7 +428,7 @@ def apply_checklist_template(
     plan = get_plan(store, plan_code)
     season_start = date.fromisoformat(plan.valid_from)
     existing = {item.title for item in list_checklist(store, plan_code=plan.code, status="open")}
-    created: list[dict[str, object]] = []
+    created: list[values.Report] = []
     skipped: list[str] = []
     for title, offset in _CHECKLIST_TEMPLATES[plan.kind]:
         if title in existing:
@@ -462,7 +462,7 @@ def clone_plan(
     valid_from: str,
     valid_to: str,
     copy_checklist: bool = True,
-) -> dict[str, object]:
+) -> values.Report:
     """Clone a seasonal plan into a new season, checklist included.
 
     Last year's leaf-fall plan is this year's starting point: kind,
@@ -491,7 +491,7 @@ def clone_plan(
         extra_minutes_per_leg=source.extra_minutes_per_leg,
         treatment_interval_days=source.treatment_interval_days,
     )
-    copied: list[dict[str, object]] = []
+    copied: list[values.Report] = []
     if copy_checklist:
         source_start = date.fromisoformat(source.valid_from)
         clone_start = date.fromisoformat(clone.valid_from)
