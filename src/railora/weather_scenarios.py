@@ -14,6 +14,8 @@ against the interval its running season demands.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 import collections
 from datetime import timedelta
 
@@ -34,7 +36,7 @@ def stress_test(
     *,
     phenomenon: str,
     severity: str,
-    measures: dict[str, int | None],
+    measures: Mapping[str, int | None],
 ) -> values.Report:
     """One hypothetical phenomenon priced against the whole day.
 
