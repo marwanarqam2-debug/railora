@@ -66,7 +66,7 @@ def stress_test(
                     affected_services.add(str(entry["service"]))
         section_entries.append(
             {
-                "section": f"{section.from_code}-{section.to_code}",
+                "section": section.label,
                 "line_speed_kmh": section.max_speed_kmh,
                 "affected": priced["affected"],
                 "conflicts": priced["conflicts"],
@@ -224,7 +224,7 @@ def treatment_gap(store: Store, on_date: str) -> values.Report:
     )
     gap_entries: list[values.Report] = []
     for section in network.list_sections(store):
-        label = f"{section.from_code}-{section.to_code}"
+        label = section.label
         mine = [run for run in completed if run.section == label]
         last = max(mine, key=lambda run: run.ends_at, default=None)
         days_since = None

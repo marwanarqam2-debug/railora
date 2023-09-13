@@ -108,7 +108,7 @@ def section_risk_register(store: Store, on_date: str) -> values.Report:
     }
     register: list[values.Report] = []
     for section in network.list_sections(store):
-        label = f"{section.from_code}-{section.to_code}"
+        label = section.label
         touching = [
             reading
             for reading in forecasts

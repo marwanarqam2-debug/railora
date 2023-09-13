@@ -44,19 +44,7 @@ def daily_diary(store: Store, on_date: str) -> values.Report:
     delay = reports.delay_attribution(store, diary_day, diary_day)
     return {
         "on_date": diary_day,
-        "readings": [
-            {
-                "reference": reading.reference,
-                "kind": reading.kind,
-                "phenomenon": reading.phenomenon,
-                "severity": reading.severity,
-                "place": reading.place,
-                "window": values.clock_window(reading.start_min, reading.end_min),
-                "recommended_limit_kmh": reading.assessment.limit_kmh,
-                "closure_recommended": reading.assessment.closure,
-            }
-            for reading in readings
-        ],
+        "readings": [reading.summary() for reading in readings],
         "restrictions_imposed": [imposed_row.reference for imposed_row in imposed],
         "closures_imposed": [row.reference for row in imposed if row.kind == "closure"],
         "restrictions_lifted": [lifted_row.reference for lifted_row in lifted],
@@ -160,7 +148,7 @@ def section_history(
     """One section's weather past over a range."""
     history_from, history_to = values.year_range(from_date, to_date)
     section = network.require_section(store, section_from, section_to)
-    label = f"{section.from_code}-{section.to_code}"
+    label = section.label
     readings = [
         reading
         for reading in weather.list_readings(

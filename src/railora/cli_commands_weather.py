@@ -8,6 +8,7 @@ expression each -- translation only.
 from __future__ import annotations
 
 import argparse
+from typing import TypedDict
 
 from railora import (
     interchange,
@@ -47,6 +48,29 @@ def _at(args: argparse.Namespace) -> int:
     return parse_clock(args.at, field="at")
 
 
+class _MeasureKwargs(TypedDict):
+    temp_tenths_c: int | None
+    wind_kmh: int | None
+    gust_kmh: int | None
+    precip_tenths_mm: int | None
+    snow_cm: int | None
+    visibility_m: int | None
+    adhesion_risk: int | None
+
+
+def _measure_kwargs(args: argparse.Namespace) -> _MeasureKwargs:
+    """The seven measure options, named once for forecast and stress."""
+    return {
+        "temp_tenths_c": args.temp_tenths_c,
+        "wind_kmh": args.wind_kmh,
+        "gust_kmh": args.gust_kmh,
+        "precip_tenths_mm": args.precip_tenths_mm,
+        "snow_cm": args.snow_cm,
+        "visibility_m": args.visibility_m,
+        "adhesion_risk": args.adhesion_risk,
+    }
+
+
 def _reading(kind: str) -> Handler:
     """A forecast/observe handler, the kind fixed by the leaf name."""
     return lambda a, s: weather.record_reading(
@@ -60,13 +84,7 @@ def _reading(kind: str) -> Handler:
         station_code=a.station,
         source=a.source or "",
         supersedes=getattr(a, "supersedes", None),
-        temp_tenths_c=a.temp_tenths_c,
-        wind_kmh=a.wind_kmh,
-        gust_kmh=a.gust_kmh,
-        precip_tenths_mm=a.precip_tenths_mm,
-        snow_cm=a.snow_cm,
-        visibility_m=a.visibility_m,
-        adhesion_risk=a.adhesion_risk,
+        **_measure_kwargs(a),
         **section_pair(a),
     ).to_dict()
 
@@ -280,15 +298,7 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         a.on_date,
         phenomenon=a.phenomenon,
         severity=a.severity,
-        measures={
-            "temp_tenths_c": a.temp_tenths_c,
-            "wind_kmh": a.wind_kmh,
-            "gust_kmh": a.gust_kmh,
-            "precip_tenths_mm": a.precip_tenths_mm,
-            "snow_cm": a.snow_cm,
-            "visibility_m": a.visibility_m,
-            "adhesion_risk": a.adhesion_risk,
-        },
+        measures=_measure_kwargs(a),
     ),
     "briefing": dated_report(weather_scenarios.morning_briefing),
     "recovery": lambda a, s: weather_scenarios.recovery_judging(

@@ -413,19 +413,7 @@ def reading_chain(store: Store, reference: str) -> values.Report:
         "reference": start.reference,
         "phenomenon": start.phenomenon,
         "place": start.place,
-        "chain": [
-            {
-                "reference": reading.reference,
-                "kind": reading.kind,
-                "severity": reading.severity,
-                "status": reading.status,
-                "valid_on": reading.valid_on,
-                "window": values.clock_window(reading.start_min, reading.end_min),
-                "recommended_limit_kmh": reading.assessment.limit_kmh,
-                "closure_recommended": reading.assessment.closure,
-            }
-            for reading in chain
-        ],
+        "chain": [{**reading.summary(), "status": reading.status} for reading in chain],
         "links": len(chain),
         "current": chain[-1].reference,
         "partial": chain[-1].status != "active",

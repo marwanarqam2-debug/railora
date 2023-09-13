@@ -43,11 +43,7 @@ def reading_coverage(store: Store, on_date: str) -> values.Report:
     for section in sections:
         if section.from_code in covered_stations or section.to_code in covered_stations:
             covered_sections.add(section.id)
-    uncovered = [
-        f"{section.from_code}-{section.to_code}"
-        for section in sections
-        if section.id not in covered_sections
-    ]
+    uncovered = [section.label for section in sections if section.id not in covered_sections]
     stations = network.list_stations(store)
     return {
         "on_date": coverage_day,

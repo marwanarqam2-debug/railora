@@ -171,6 +171,22 @@ class WeatherReading(records.Record):
             },
         )
 
+    def summary(self) -> values.Report:
+        """The reading in one register line, assessment included."""
+        judged = self.assessment
+        return {
+            "reference": self.reference,
+            "kind": self.kind,
+            "phenomenon": self.phenomenon,
+            "severity": self.severity,
+            "place": self.place,
+            "valid_on": self.valid_on,
+            "window": values.clock_window(self.start_min, self.end_min),
+            "recommended_limit_kmh": judged.limit_kmh,
+            "closure_recommended": judged.closure,
+            "rationale": judged.rationale,
+        }
+
     @property
     def adhesion_band(self) -> str | None:
         """Leaf-fall/ice adhesion risk as a word, where one was measured."""

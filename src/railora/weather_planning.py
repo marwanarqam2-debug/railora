@@ -60,7 +60,7 @@ def treatment_rota(store: Store, on_date: str, *, days: int = 3) -> values.Repor
     unstaffed: list[values.Report] = []
     unit_code = _available_unit(store)
     for section in network.list_sections(store):
-        label = f"{section.from_code}-{section.to_code}"
+        label = section.label
         driver_code = _qualified_driver(store, section)
         for offset in range(horizon):
             slot_day = (rota_start + timedelta(days=offset)).isoformat()

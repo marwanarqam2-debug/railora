@@ -48,6 +48,11 @@ class Section(records.Record):
     freight_capacity_kg: int = 2000000
 
     @property
+    def label(self) -> str:
+        """The section as FROM-TO, the form every register prints."""
+        return f"{self.from_code}-{self.to_code}"
+
+    @property
     def min_running_minutes(self) -> float:
         """Fastest possible traversal, ignoring acceleration and dwell."""
         return self.length_m / 1000.0 / self.max_speed_kmh * 60.0
