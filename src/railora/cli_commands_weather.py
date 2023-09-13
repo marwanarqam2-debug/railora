@@ -298,7 +298,7 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         a.on_date,
         phenomenon=a.phenomenon,
         severity=a.severity,
-        measures=_measure_kwargs(a),
+        measures=dict(_measure_kwargs(a)),
     ),
     "briefing": dated_report(weather_scenarios.morning_briefing),
     "recovery": lambda a, s: weather_scenarios.recovery_judging(
