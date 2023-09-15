@@ -8,7 +8,6 @@ expression each -- translation only.
 from __future__ import annotations
 
 import argparse
-from typing import TypedDict
 
 from railora import (
     interchange,
@@ -48,17 +47,7 @@ def _at(args: argparse.Namespace) -> int:
     return parse_clock(args.at, field="at")
 
 
-class _MeasureKwargs(TypedDict):
-    temp_tenths_c: int | None
-    wind_kmh: int | None
-    gust_kmh: int | None
-    precip_tenths_mm: int | None
-    snow_cm: int | None
-    visibility_m: int | None
-    adhesion_risk: int | None
-
-
-def _measure_kwargs(args: argparse.Namespace) -> _MeasureKwargs:
+def _measure_kwargs(args: argparse.Namespace) -> dict[str, int | None]:
     """The seven measure options, named once for forecast and stress."""
     return {
         "temp_tenths_c": args.temp_tenths_c,
@@ -84,7 +73,13 @@ def _reading(kind: str) -> Handler:
         station_code=a.station,
         source=a.source or "",
         supersedes=getattr(a, "supersedes", None),
-        **_measure_kwargs(a),
+        temp_tenths_c=a.temp_tenths_c,
+        wind_kmh=a.wind_kmh,
+        gust_kmh=a.gust_kmh,
+        precip_tenths_mm=a.precip_tenths_mm,
+        snow_cm=a.snow_cm,
+        visibility_m=a.visibility_m,
+        adhesion_risk=a.adhesion_risk,
         **section_pair(a),
     ).to_dict()
 

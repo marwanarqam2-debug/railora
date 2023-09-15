@@ -14,9 +14,8 @@ against the interval its running season demands.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-
 import collections
+from collections.abc import Mapping
 from datetime import timedelta
 
 from railora import crew, network, records, stock, timetable, values, weather
