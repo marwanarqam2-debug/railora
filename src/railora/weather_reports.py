@@ -343,12 +343,9 @@ def seasonal_readiness(store: Store, on_date: str) -> values.Report:
             continue
         if plan.valid_from > horizon.isoformat():
             continue
-        items = seasons.list_checklist(store, plan_code=plan.code)
-        open_items = [item for item in items if item.status == "open"]
-        overdue = [item for item in open_items if item.due_on < readiness_day.isoformat()]
-        done = sum(1 for item in items if item.status in ("done", "waived"))
+        counts = seasons.checklist_counts(store, plan.code, on_date=readiness_day.isoformat())
         days_to_start = (date.fromisoformat(plan.valid_from) - readiness_day).days
-        ready = bool(items) and not open_items
+        ready = bool(counts["ready"])
         plan_entries.append(
             {
                 "plan": plan.code,
@@ -357,15 +354,16 @@ def seasonal_readiness(store: Store, on_date: str) -> values.Report:
                 "valid_from": plan.valid_from,
                 "valid_to": plan.valid_to,
                 "days_to_start": days_to_start,
-                "checklist_total": len(items),
-                "checklist_done": done,
-                "checklist_open": len(open_items),
-                "checklist_overdue": len(overdue),
-                "overdue_items": [item.reference for item in overdue],
-                "readiness_percent": values.ratio_percent(done, len(items)),
+                "checklist_total": counts["checklist_total"],
+                "checklist_done": counts["checklist_settled"],
+                "checklist_open": counts["checklist_open"],
+                "checklist_overdue": counts["checklist_overdue"],
+                "overdue_items": counts["overdue_items"],
+                "readiness_percent": counts["readiness_percent"],
                 "live_activation": plan.live_activations > 0,
                 "ready": ready,
-                "needs_attention": bool(overdue) or (days_to_start <= 30 and not ready),
+                "needs_attention": bool(counts["checklist_overdue"])
+                or (days_to_start <= 30 and not ready),
             }
         )
     plan_entries.sort(

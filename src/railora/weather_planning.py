@@ -160,11 +160,9 @@ def readiness_gate(store: Store, plan_code: str, on_date: str) -> values.Report:
         blockers.append(f"plan is {plan.status}, not approved")
     if not plan.valid_from <= gate_day <= plan.valid_to:
         blockers.append(f"{gate_day} is outside validity {plan.valid_from}..{plan.valid_to}")
-    items = seasons.list_checklist(store, plan_code=plan.code)
-    open_items = [item for item in items if item.status == "open"]
-    overdue = [item for item in open_items if item.due_on < gate_day]
-    if overdue:
-        blockers.append(f"{len(overdue)} checklist item(s) overdue")
+    counts = seasons.checklist_counts(store, plan.code, on_date=gate_day)
+    if counts["checklist_overdue"]:
+        blockers.append(f"{counts['checklist_overdue']} checklist item(s) overdue")
     live = [
         row
         for row in activations.list_activations(store, status="active")
@@ -177,17 +175,16 @@ def readiness_gate(store: Store, plan_code: str, on_date: str) -> values.Report:
     below_names = [str(name) for name in below] if isinstance(below, list) else []
     if plan.treatment_interval_days is not None and below_names:
         blockers.append(f"sand below reorder at {', '.join(below_names)}")
-    settled = len(items) - len(open_items)
     return {
         "plan": plan.code,
         "kind": plan.kind,
         "on_date": gate_day,
         "ready": not blockers,
         "blockers": blockers,
-        "checklist_total": len(items),
-        "checklist_settled": settled,
-        "checklist_overdue": len(overdue),
-        "readiness_percent": values.ratio_percent(settled, len(items)),
+        "checklist_total": counts["checklist_total"],
+        "checklist_settled": counts["checklist_settled"],
+        "checklist_overdue": counts["checklist_overdue"],
+        "readiness_percent": counts["readiness_percent"],
         "sand_stores_below_reorder": below,
         "partial": bool(blockers),
     }

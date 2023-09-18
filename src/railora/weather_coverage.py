@@ -100,16 +100,15 @@ def seasonal_coverage(store: Store, on_date: str) -> values.Report:
     covering = [plan for plan in seasons.list_plans(store) if plan.covers(seasonal_day)]
     entries = []
     for plan in covering:
-        items = seasons.list_checklist(store, plan_code=plan.code)
-        open_items = sum(1 for item in items if item.status == "open")
+        counts = seasons.checklist_counts(store, plan.code)
         entries.append(
             {
                 "plan": plan.code,
                 "kind": plan.kind,
                 "status": plan.status,
-                "checklist_total": len(items),
-                "checklist_open": open_items,
-                "ready": bool(items) and open_items == 0,
+                "checklist_total": counts["checklist_total"],
+                "checklist_open": counts["checklist_open"],
+                "ready": counts["ready"],
                 "live_activation": plan.live_activations > 0,
                 "speed_cap_kmh": plan.speed_cap_kmh,
                 "extra_minutes_per_leg": plan.extra_minutes_per_leg,

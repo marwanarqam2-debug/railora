@@ -371,6 +371,27 @@ def list_checklist(
     )
 
 
+def checklist_counts(store: Store, plan_code: str, *, on_date: str | None = None) -> values.Report:
+    """One plan's checklist judged in counts, readiness included."""
+    items = list_checklist(store, plan_code=plan_code)
+    open_items = [item for item in items if item.status == "open"]
+    done = [item for item in items if item.status == "done"]
+    waived = [item for item in items if item.status == "waived"]
+    overdue = [item for item in open_items if on_date is not None and item.due_on < on_date]
+    settled = len(done) + len(waived)
+    return {
+        "checklist_total": len(items),
+        "checklist_done": len(done),
+        "checklist_waived": len(waived),
+        "checklist_open": len(open_items),
+        "checklist_settled": settled,
+        "checklist_overdue": len(overdue),
+        "overdue_items": [item.reference for item in overdue],
+        "readiness_percent": values.ratio_percent(settled, len(items)),
+        "ready": bool(items) and not open_items,
+    }
+
+
 _CHECKLIST_TEMPLATES: dict[str, tuple[tuple[str, int], ...]] = {
     "leaf_fall": (
         ("Stock sand at every depot", 45),

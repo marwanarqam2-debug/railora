@@ -108,10 +108,7 @@ def season_review(store: Store, plan_code: str) -> values.Report:
     """One seasonal plan's whole story, for the end-of-season review."""
     plan = seasons.get_plan(store, plan_code)
     plan_activations = activations.list_activations(store, plan_code=plan.code)
-    items = seasons.list_checklist(store, plan_code=plan.code)
-    done = [item for item in items if item.status == "done"]
-    waived = [item for item in items if item.status == "waived"]
-    open_items = [item for item in items if item.status == "open"]
+    counts = seasons.checklist_counts(store, plan.code)
     completed = [
         run
         for run in treatment.list_runs(store, status="completed")
@@ -129,16 +126,16 @@ def season_review(store: Store, plan_code: str) -> values.Report:
         "activations": len(plan_activations),
         "triggered_activations": len(triggered),
         "manual_activations": len(manual),
-        "checklist_total": len(items),
-        "checklist_done": len(done),
-        "checklist_waived": len(waived),
-        "checklist_open": len(open_items),
-        "readiness_percent": values.ratio_percent(len(done) + len(waived), len(items)),
+        "checklist_total": counts["checklist_total"],
+        "checklist_done": counts["checklist_done"],
+        "checklist_waived": counts["checklist_waived"],
+        "checklist_open": counts["checklist_open"],
+        "readiness_percent": counts["readiness_percent"],
         "treatment_completed_in_season": len(completed),
         "sand_kg_in_season": sum(run.sand_kg for run in completed),
         "weather_delay_minutes": delay["weather_delay_minutes"],
         "weather_share_percent": delay["weather_share_percent"],
-        "partial": bool(open_items),
+        "partial": bool(counts["checklist_open"]),
     }
 
 
