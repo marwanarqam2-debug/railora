@@ -20,6 +20,7 @@ refused there; this module owns the thresholds themselves.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from railora import network, records, values
@@ -73,7 +74,7 @@ def _banded(value: int, bands: tuple[tuple[int, int], ...]) -> int | None:
     return None
 
 
-def assess(phenomenon: str, severity: str, measures: dict[str, int | None]) -> Assessment:
+def assess(phenomenon: str, severity: str, measures: Mapping[str, int | None]) -> Assessment:
     """The speed the weather warrants, from its defining measurement.
 
     Bands are stated per phenomenon; severity then floors the answer,
