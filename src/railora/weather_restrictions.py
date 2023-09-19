@@ -197,8 +197,8 @@ def impose_restriction(
     reason: str,
     limit_kmh: int | None = None,
     closure: bool = False,
-    section_from: str | None = None,
-    section_to: str | None = None,
+    section_from: values.MaybeStr = None,
+    section_to: values.MaybeStr = None,
     declare_disruption: bool = False,
     propose_possession: bool = False,
 ) -> WeatherRestriction:
@@ -362,12 +362,12 @@ def lift_restriction(
 def list_restrictions(
     store: Store,
     *,
-    status: str | None = None,
-    kind: str | None = None,
-    phenomenon: str | None = None,
-    section_from: str | None = None,
-    section_to: str | None = None,
-    on_date: str | None = None,
+    status: values.MaybeStr = None,
+    kind: values.MaybeStr = None,
+    phenomenon: values.MaybeStr = None,
+    section_from: values.MaybeStr = None,
+    section_to: values.MaybeStr = None,
+    on_date: values.MaybeStr = None,
     at_min: int | None = None,
 ) -> list[WeatherRestriction]:
     """Weather restrictions, closures first, optionally only those in force."""

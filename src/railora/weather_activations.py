@@ -111,8 +111,8 @@ def activate_plan(
     *,
     activated_on: str,
     activated_min: int,
-    reading_reference: str | None = None,
-    authorised_by: str | None = None,
+    reading_reference: values.MaybeStr = None,
+    authorised_by: values.MaybeStr = None,
     reason: str = "",
 ) -> SeasonalActivation:
     """Activate a plan on a qualifying reading, or by hand with authority."""
@@ -214,7 +214,7 @@ def end_activation(
 
 
 def list_activations(
-    store: Store, *, plan_code: str | None = None, status: str | None = None
+    store: Store, *, plan_code: values.MaybeStr = None, status: values.MaybeStr = None
 ) -> list[SeasonalActivation]:
     """Activations in starting order, optionally for one plan or state."""
     plan = get_plan(store, plan_code).code if plan_code else None

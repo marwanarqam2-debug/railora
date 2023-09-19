@@ -235,7 +235,11 @@ def transition_plan(store: Store, actor: str | None, code: str, target: str) -> 
 
 
 def list_plans(
-    store: Store, *, kind: str | None = None, status: str | None = None, on_date: str | None = None
+    store: Store,
+    *,
+    kind: values.MaybeStr = None,
+    status: values.MaybeStr = None,
+    on_date: values.MaybeStr = None,
 ) -> list[SeasonalPlan]:
     """Seasonal plans by validity, optionally only those covering a day."""
     plan_filters = (
@@ -356,7 +360,7 @@ def settle_checklist_item(
 
 
 def list_checklist(
-    store: Store, *, plan_code: str | None = None, status: str | None = None
+    store: Store, *, plan_code: values.MaybeStr = None, status: values.MaybeStr = None
 ) -> list[ChecklistItem]:
     """Checklist items by due date, optionally for one plan or state."""
     plan = get_plan(store, plan_code).code if plan_code else None
@@ -371,7 +375,9 @@ def list_checklist(
     )
 
 
-def checklist_counts(store: Store, plan_code: str, *, on_date: str | None = None) -> values.Report:
+def checklist_counts(
+    store: Store, plan_code: str, *, on_date: values.MaybeStr = None
+) -> values.Report:
     """One plan's checklist judged in counts, readiness included."""
     items = list_checklist(store, plan_code=plan_code)
     open_items = [item for item in items if item.status == "open"]

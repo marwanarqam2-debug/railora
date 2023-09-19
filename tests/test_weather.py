@@ -105,6 +105,20 @@ class WeatherTestCase(ServiceTestCase):
         }
         return seasons.add_checklist_item(self.store, "sam", plan.code, **item_options)  # type: ignore[arg-type]
 
+    def activate(
+        self, plan: seasons.SeasonalPlan, *, at: str = "06:00", **overrides: object
+    ) -> activations.SeasonalActivation:
+        """Activate a plan on DAY, manually unless a reading is given."""
+        options: dict[str, object] = {
+            "activated_on": DAY,
+            "activated_min": parse_clock(at),
+            **overrides,
+        }
+        if "reading_reference" not in options:
+            options.setdefault("authorised_by", "pat")
+            options.setdefault("reason", "season conditions met")
+        return activations.activate_plan(self.store, "sam", plan.code, **options)  # type: ignore[arg-type]
+
     def completed_sanding(
         self, *, start: str, end: str, completed_end: str, sand_kg: int, actor: str = "sam"
     ) -> treatment.TreatmentRun:
@@ -476,34 +490,12 @@ class SeasonTests(WeatherTestCase):
         plan = self.plan_leaf_season("WINT26")
         weak = self.reading(adhesion_risk=50)
         with self.assert_error("season_threshold"):
-            activations.activate_plan(
-                self.store,
-                "sam",
-                plan.code,
-                activated_on=DAY,
-                activated_min=parse_clock("06:00"),
-                reading_reference=weak.reference,
-            )
+            self.activate(plan, at="06:00", reading_reference=weak.reference)
         strong = self.reading(adhesion_risk=85, section_from="BRK", section_to="CRD")
-        live = activations.activate_plan(
-            self.store,
-            "sam",
-            plan.code,
-            activated_on=DAY,
-            activated_min=parse_clock("06:00"),
-            reading_reference=strong.reference,
-        )
+        live = self.activate(plan, at="06:00", reading_reference=strong.reference)
         self.assertEqual(live.plan_kind, "leaf_fall")
         with self.assert_error("season_already_active"):
-            activations.activate_plan(
-                self.store,
-                "sam",
-                plan.code,
-                activated_on=DAY,
-                activated_min=parse_clock("07:00"),
-                authorised_by="pat",
-                reason="still slippery",
-            )
+            self.activate(plan, at="07:00", reason="still slippery")
         effective = impact.effective_limit(
             self.store, "BRK", "CRD", on_date=DAY, at_min=parse_clock("09:00")
         )
@@ -516,15 +508,7 @@ class SeasonTests(WeatherTestCase):
             self.store, "pat", live.reference, ended_on=DAY, ended_min=parse_clock("20:00")
         )
         self.assertEqual(ended.status, "ended")
-        manual = activations.activate_plan(
-            self.store,
-            "sam",
-            plan.code,
-            activated_on=DAY,
-            activated_min=parse_clock("21:00"),
-            authorised_by="pat",
-            reason="drivers report slipping",
-        )
+        manual = self.activate(plan, at="21:00", reason="drivers report slipping")
         self.assertTrue(manual.to_dict()["manual"])
         with self.assert_error("season_live"):
             seasons.transition_plan(self.store, "pat", plan.code, "retired")

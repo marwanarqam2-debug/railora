@@ -187,7 +187,7 @@ def plan_run(
     end_min: int,
     unit_code: str,
     driver_code: str,
-    reading_reference: str | None = None,
+    reading_reference: values.MaybeStr = None,
     note: str = "",
 ) -> TreatmentRun:
     """Plan one treatment run, crewed, powered and clear of commitments."""
@@ -377,13 +377,13 @@ def transition_run(
 def list_runs(
     store: Store,
     *,
-    status: str | None = None,
-    kind: str | None = None,
-    on_date: str | None = None,
-    unit_code: str | None = None,
-    driver_code: str | None = None,
-    section_from: str | None = None,
-    section_to: str | None = None,
+    status: values.MaybeStr = None,
+    kind: values.MaybeStr = None,
+    on_date: values.MaybeStr = None,
+    unit_code: values.MaybeStr = None,
+    driver_code: values.MaybeStr = None,
+    section_from: values.MaybeStr = None,
+    section_to: values.MaybeStr = None,
 ) -> list[TreatmentRun]:
     """Treatment runs in running order, optionally filtered."""
     run_section_id = network.section_filter_id(store, section_from, section_to)

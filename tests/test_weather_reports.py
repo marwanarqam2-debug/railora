@@ -300,15 +300,7 @@ class AnalyticsTests(WeatherTestCase):
         self.assertEqual(sanding["completion_rate_percent"], 100.0)
         self.assertEqual(sanding["mean_minutes"], 70.0)
         plan = self.plan_leaf_season("FLOOD26")
-        activation = activations.activate_plan(
-            self.store,
-            "sam",
-            plan.code,
-            activated_on=DAY,
-            activated_min=parse_clock("06:30"),
-            authorised_by="pat",
-            reason="leaf-fall peak",
-        )
+        activation = self.activate(plan, at="06:30", reason="leaf-fall peak")
         activations.end_activation(
             self.store,
             "pat",
@@ -416,15 +408,7 @@ class ScenarioTests(WeatherTestCase):
         after = scenarios.recovery_judging(self.store, DAY, at_min=parse_clock("18:30"))
         self.assertEqual(after["in_force"], 0)
         plan = self.plan_leaf_season("GAP26")
-        activations.activate_plan(
-            self.store,
-            "sam",
-            plan.code,
-            activated_on=DAY,
-            activated_min=parse_clock("07:15"),
-            authorised_by="pat",
-            reason="adhesion reports from drivers",
-        )
+        self.activate(plan, at="07:15", reason="adhesion reports from drivers")
         gap = scenarios.treatment_gap(self.store, DAY)
         self.assertEqual(gap["interval_days"], 2)
         self.assertIn("ALP-BRK", gap["gap_sections"])  # type: ignore[arg-type]
@@ -434,15 +418,7 @@ class ScenarioTests(WeatherTestCase):
 class VariantProposalAlertTests(WeatherTestCase):
     def activate_leaf_season(self, code: str) -> None:
         plan = self.plan_leaf_season(code)
-        activations.activate_plan(
-            self.store,
-            "sam",
-            plan.code,
-            activated_on=DAY,
-            activated_min=parse_clock("05:45"),
-            authorised_by="pat",
-            reason="variant test activation",
-        )
+        self.activate(plan, at="05:45", reason="variant test activation")
 
     def test_seasonal_variant_retimes_published_services(self) -> None:
         quiet = scenarios.seasonal_variant(self.store, DAY)

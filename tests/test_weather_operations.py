@@ -104,15 +104,7 @@ class ExpiryDigestTests(WeatherTestCase):
         leaf = self.reading(adhesion_risk=81)
         restriction = self.restrict(leaf, limit_kmh=55)
         plan = self.plan_leaf_season("EXPIRY26")
-        activations.activate_plan(
-            self.store,
-            "sam",
-            plan.code,
-            activated_on=DAY,
-            activated_min=parse_clock("06:10"),
-            authorised_by="pat",
-            reason="expiry horizon check",
-        )
+        self.activate(plan, at="06:10", reason="expiry horizon check")
         digest = coverage.expiry_digest(self.store, DAY, horizon_days=7)
         self.assertEqual(digest["horizon_end"], "2026-12-31")
         expiring = digest["expiring_restrictions"]
@@ -145,14 +137,7 @@ class SeasonLifecycleTests(WeatherTestCase):
             )
         seasons.transition_plan(self.store, "pat", plan.code, "active")
         reading = self.reading(adhesion_risk=86)
-        activation = activations.activate_plan(
-            self.store,
-            "sam",
-            plan.code,
-            activated_on=DAY,
-            activated_min=parse_clock("06:40"),
-            reading_reference=reading.reference,
-        )
+        activation = self.activate(plan, at="06:40", reading_reference=reading.reference)
         self.assertEqual(activation.status, "active")
         variant = scenarios.seasonal_variant(self.store, DAY)
         self.assertEqual(variant["activations"], [activation.reference])
@@ -295,15 +280,7 @@ class DiaryTests(WeatherTestCase):
         seasons.settle_checklist_item(
             self.store, "sam", item.reference, "done", on_date="2026-09-30"
         )
-        activations.activate_plan(
-            self.store,
-            "sam",
-            plan.code,
-            activated_on=DAY,
-            activated_min=parse_clock("06:20"),
-            authorised_by="pat",
-            reason="diary season review",
-        )
+        self.activate(plan, at="06:20", reason="diary season review")
         review = diary.season_review(self.store, plan.code)
         self.assertEqual(review["plan"], "DIARY26")
         self.assertEqual(review["activations"], 1)

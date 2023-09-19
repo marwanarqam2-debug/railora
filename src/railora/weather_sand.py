@@ -202,7 +202,7 @@ def issue(
     *,
     quantity_kg: int,
     moved_on: str,
-    run_reference: str | None = None,
+    run_reference: values.MaybeStr = None,
     note: str = "",
 ) -> SandMovement:
     """Draw sand from a store, optionally against a completed run."""
@@ -299,7 +299,7 @@ def list_stores(store: Store) -> list[values.Report]:
 
 
 def list_movements(
-    store: Store, *, station_code: str | None = None, kind: str | None = None
+    store: Store, *, station_code: values.MaybeStr = None, kind: values.MaybeStr = None
 ) -> list[SandMovement]:
     """Ledger movements, newest date first."""
     if kind is not None and kind not in MOVEMENT_KINDS:
