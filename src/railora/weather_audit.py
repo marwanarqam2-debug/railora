@@ -49,12 +49,13 @@ def restrictions_without_treatment(store: Store, from_date: str, to_date: str) -
     audit_from, audit_to = values.year_range(from_date, to_date)
     rows = records.dict_rows(
         store,
-        "SELECT w.reference AS reference, w.phenomenon AS phenomenon, "
+        SELECT w.reference AS reference, r.phenomenon AS phenomenon, "
         "w.imposed_on AS imposed_on, w.limit_kmh AS limit_kmh, "
         "s.from_code || '-' || s.to_code AS section "
         "FROM weather_restrictions w "
+        "JOIN weather_readings r ON r.id = w.reading_id "
         "JOIN sections s ON s.id = w.section_id "
-        "WHERE w.phenomenon IN ('leaf_fall', 'ice') AND w.kind = 'restriction' "
+        "WHERE r.phenomenon IN ('leaf_fall', 'ice') AND w.kind = 'restriction' "
         "AND w.imposed_on BETWEEN ? AND ? "
         "AND NOT EXISTS (SELECT 1 FROM treatment_runs t "
         "WHERE t.section_id = w.section_id AND t.run_on = w.imposed_on "
@@ -75,11 +76,12 @@ def closures_without_inspection(store: Store, from_date: str, to_date: str) -> v
     audit_from, audit_to = values.year_range(from_date, to_date)
     rows = records.dict_rows(
         store,
-        "SELECT w.reference AS reference, w.phenomenon AS phenomenon, "
+        SELECT w.reference AS reference, r.phenomenon AS phenomenon, "
         "w.imposed_on AS imposed_on, w.status AS status, "
         "s.from_code || '-' || s.to_code AS section, "
         "p.id AS possession_id, p.status AS possession_status "
         "FROM weather_restrictions w "
+        "JOIN weather_readings r ON r.id = w.reading_id "
         "JOIN sections s ON s.id = w.section_id "
         "LEFT JOIN possessions p ON p.id = w.possession_id "
         "WHERE w.kind = 'closure' AND w.imposed_on BETWEEN ? AND ? "
