@@ -1273,6 +1273,19 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
 - `weather readiness-gate CODE --on DATE` — whether a plan may
   activate cleanly, every blocker named.
 - `weather planning --on DATE` — rota, calendar and gates together.
+- `weather audit-unanswered --from DATE --to DATE` — critical
+  readings no restriction answered.
+- `weather audit-untreated --from DATE --to DATE` — adhesion
+  restrictions with no completed treatment that day.
+- `weather audit-closures --from DATE --to DATE` — closures whose
+  inspection possession is missing or unfinished.
+- `weather audit-unjustified --from DATE --to DATE` — completed
+  treatment with no reading behind it.
+- `weather audit-sand --from DATE --to DATE` — sand laid against
+  sand issued, runs without an issue named.
+- `weather audit-withdrawn` — activations whose trigger reading
+  was withdrawn afterwards.
+- `weather audit --from DATE --to DATE` — every audit join counted.
 
 ## report
 

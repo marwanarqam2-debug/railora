@@ -1208,3 +1208,9 @@ early slots with unit and driver named, the restriction calendar
 shows weather already committed against the coming fortnight, and
 the readiness gate names every blocker between a plan and clean
 activation -- checklist, validity, live activation, sand.
+Audit joins the registers against each other: critical readings
+nobody answered, adhesion restrictions with no treatment behind
+them, closures whose inspection never completed, treatment with
+no reading to justify it, activations standing on withdrawn
+triggers, and sand laid that no store issued. Each finding names
+its reference, because an audit that cannot be chased is a mood.

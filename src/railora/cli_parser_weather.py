@@ -241,3 +241,14 @@ def add_weather_commands(commands: SubParsers) -> None:
     helpers.int_options(calendar, optional=("--days",))
     _dated_leaf(weather, "readiness-gate", "may this plan activate cleanly", "code")
     _dated_leaf(weather, "planning", "rota, calendar and readiness gates")
+    for audit_name, audit_help in (
+        ("audit-unanswered", "critical readings nobody answered"),
+        ("audit-untreated", "adhesion restrictions without treatment"),
+        ("audit-closures", "closures without completed inspection"),
+        ("audit-unjustified", "treatment with no reading behind it"),
+        ("audit-sand", "sand laid against sand issued"),
+        ("audit", "every weather audit join counted"),
+    ):
+        audit_leaf = helpers.leaf(weather, audit_name, audit_help)
+        helpers.range_args(audit_leaf)
+    helpers.leaf(weather, "audit-withdrawn", "activations on withdrawn readings")

@@ -571,3 +571,49 @@ class SandCsvTests(WeatherTestCase):
         self.assertIn("issue,-450", lines[2])
         exported = self.cli_ok("weather", "export-csv", "sand")
         self.assertIn("station_code", exported["csv"])
+
+
+class AuditTests(WeatherTestCase):
+    def test_audit_joins_name_the_gaps(self) -> None:
+        from railora import weather_audit as audit
+
+        critical = self.reading(
+            phenomenon="wind", severity="critical", adhesion_risk=None, gust_kmh=118
+        )
+        leaf = self.reading(adhesion_risk=83)
+        self.restrict(leaf, limit_kmh=55)
+        flood = self.reading(
+            phenomenon="flood",
+            severity="critical",
+            adhesion_risk=None,
+            precip_tenths_mm=1600,
+            section_from="BRK",
+            section_to="CRD",
+        )
+        self.restrict(flood, closure=True, limit_kmh=None)
+        unanswered = audit.unanswered_critical(self.store, "2026-12-01", DAY)
+        self.assertEqual(unanswered["unanswered_total"], 1)
+        self.assertEqual(unanswered["unanswered"][0]["reference"], critical.reference)  # type: ignore[index]
+        untreated = audit.restrictions_without_treatment(self.store, "2026-12-01", DAY)
+        self.assertEqual(untreated["untreated_total"], 1)
+        closures = audit.closures_without_inspection(self.store, "2026-12-01", DAY)
+        self.assertEqual(closures["closures_total"], 1)
+        self.assertEqual(closures["without_possession"], 1)
+        digest = audit.audit_digest(self.store, "2026-12-01", DAY)
+        self.assertGreaterEqual(digest["findings_total"], 3)
+        self.assertTrue(digest["partial"])
+        cli_digest = self.cli_partial("weather", "audit", "--from", "2026-12-01", "--to", DAY)
+        self.assertEqual(cli_digest["unanswered_critical"], 1)
+
+    def test_sand_reconciliation_and_withdrawn(self) -> None:
+        from railora import weather_audit as audit
+
+        run = self.completed_sanding(start="02:50", end="03:50", completed_end="03:35", sand_kg=540)
+        reconciliation = audit.sand_reconciliation(self.store, "2026-12-01", DAY)
+        self.assertEqual(reconciliation["sand_laid_kg"], 540)
+        self.assertEqual(reconciliation["sand_issued_kg"], 0)
+        self.assertEqual(reconciliation["runs_without_issue"], [run.reference])
+        withdrawn = audit.withdrawn_triggers(self.store)
+        self.assertEqual(withdrawn["withdrawn_total"], 0)
+        cli_sand = self.cli_partial("weather", "audit-sand", "--from", "2026-12-01", "--to", DAY)
+        self.assertEqual(cli_sand["difference_kg"], 540)
