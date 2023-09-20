@@ -49,7 +49,7 @@ def restrictions_without_treatment(store: Store, from_date: str, to_date: str) -
     audit_from, audit_to = values.year_range(from_date, to_date)
     rows = records.dict_rows(
         store,
-        SELECT w.reference AS reference, r.phenomenon AS phenomenon, "
+        "SELECT w.reference AS reference, r.phenomenon AS phenomenon, "
         "w.imposed_on AS imposed_on, w.limit_kmh AS limit_kmh, "
         "s.from_code || '-' || s.to_code AS section "
         "FROM weather_restrictions w "
@@ -76,7 +76,7 @@ def closures_without_inspection(store: Store, from_date: str, to_date: str) -> v
     audit_from, audit_to = values.year_range(from_date, to_date)
     rows = records.dict_rows(
         store,
-        SELECT w.reference AS reference, r.phenomenon AS phenomenon, "
+        "SELECT w.reference AS reference, r.phenomenon AS phenomenon, "
         "w.imposed_on AS imposed_on, w.status AS status, "
         "s.from_code || '-' || s.to_code AS section, "
         "p.id AS possession_id, p.status AS possession_status "
