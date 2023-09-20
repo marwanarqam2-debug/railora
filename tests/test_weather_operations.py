@@ -617,3 +617,79 @@ class AuditTests(WeatherTestCase):
         self.assertEqual(withdrawn["withdrawn_total"], 0)
         cli_sand = self.cli_partial("weather", "audit-sand", "--from", "2026-12-01", "--to", DAY)
         self.assertEqual(cli_sand["difference_kg"], 540)
+
+
+class NoticeTests(WeatherTestCase):
+    def test_notice_lifecycle_and_digest(self) -> None:
+        from railora import weather_notices as notices
+        from railora.errors import RailoraError
+
+        leaf = self.reading(adhesion_risk=84)
+        restriction = self.restrict(leaf, limit_kmh=55)
+        notice = notices.draft_notice(
+            self.store,
+            "sam",
+            headline="Slippery rails between Alpine and Brook",
+            body="Trains are running at reduced speed; allow extra time.",
+            channel="all",
+            valid_from=DAY,
+            valid_to=DAY,
+            station_code="BRK",
+            reading_reference=leaf.reference,
+            restriction_reference=restriction.reference,
+        )
+        self.assertEqual(notice.status, "draft")
+        published = notices.publish_notice(self.store, "sam", notice.reference, on_date=DAY)
+        self.assertEqual(published.status, "published")
+        digest = notices.notice_digest(self.store, DAY)
+        self.assertEqual(digest["published_total"], 1)
+        self.assertEqual(digest["by_channel"], {"all": 1})
+        withdrawn = notices.withdraw_notice(
+            self.store, "pat", notice.reference, reason="restriction lifted early"
+        )
+        self.assertEqual(withdrawn.status, "withdrawn")
+        with self.assertRaises(RailoraError):
+            notices.withdraw_notice(self.store, "pat", notice.reference, reason="again")
+        cli_notice = self.cli_ok(
+            "weather",
+            "notice-draft",
+            "--headline",
+            "Fog at Crest",
+            "--body",
+            "Services may be delayed by fog.",
+            "--channel",
+            "station",
+            "--valid-from",
+            DAY,
+            "--valid-to",
+            DAY,
+            "--station",
+            "CRD",
+        )
+        self.assertEqual(cli_notice["status"], "draft")
+        cli_digest = self.cli_partial("weather", "notice-digest", "--on", DAY)
+        self.assertEqual(cli_digest["drafts_waiting"], [cli_notice["reference"]])
+
+    def test_closure_notice_needs_second_person_and_expires(self) -> None:
+        from railora import weather_notices as notices
+        from railora.errors import RailoraError
+
+        flood = self.flood()
+        closure = self.restrict(flood, closure=True, limit_kmh=None)
+        notice = notices.draft_notice(
+            self.store,
+            "sam",
+            headline="Line closed by flooding",
+            body="No trains between Alpine and Brook until inspection.",
+            channel="website",
+            valid_from=DAY,
+            valid_to=DAY,
+            restriction_reference=closure.reference,
+        )
+        with self.assertRaises(RailoraError):
+            notices.publish_notice(self.store, "sam", notice.reference, on_date=DAY)
+        published = notices.publish_notice(self.store, "pat", notice.reference, on_date=DAY)
+        self.assertEqual(published.published_by, "pat")
+        expired = notices.expire_notices(self.store, "sam", on_date="2026-12-26")
+        self.assertEqual(expired["expired"], [notice.reference])
+        self.assertEqual(notices.get_notice(self.store, notice.reference).status, "expired")

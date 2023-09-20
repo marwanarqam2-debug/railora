@@ -1214,3 +1214,8 @@ them, closures whose inspection never completed, treatment with
 no reading to justify it, activations standing on withdrawn
 triggers, and sand laid that no store issued. Each finding names
 its reference, because an audit that cannot be chased is a mood.
+Passenger notices are the published face of the weather register:
+drafted against the reading or restriction that caused them,
+published by a second person when they announce a closure,
+withdrawn with a reason, and expired rather than deleted so what
+passengers were told can always be reconstructed.

@@ -252,3 +252,18 @@ def add_weather_commands(commands: SubParsers) -> None:
         audit_leaf = helpers.leaf(weather, audit_name, audit_help)
         helpers.range_args(audit_leaf)
     helpers.leaf(weather, "audit-withdrawn", "activations on withdrawn readings")
+    notice = helpers.leaf(weather, "notice-draft", "draft a passenger weather notice")
+    helpers.required_options(
+        notice, "--headline", "--body", "--channel", "--valid-from", "--valid-to"
+    )
+    helpers.optional_options(notice, "--station", "--reading", "--restriction")
+    publish = helpers.leaf(weather, "notice-publish", "publish a notice", "reference")
+    helpers.on(publish, required=True)
+    withdraw = helpers.leaf(weather, "notice-withdraw", "withdraw a notice", "reference")
+    helpers.required_options(withdraw, "--reason")
+    notices = helpers.leaf(weather, "notices", "passenger weather notices")
+    helpers.optional_options(notices, "--status", "--channel", "--station")
+    helpers.on(notices)
+    expire = helpers.leaf(weather, "notice-expire", "expire stale notices")
+    helpers.on(expire, required=True)
+    _dated_leaf(weather, "notice-digest", "what passengers are told today")

@@ -1286,6 +1286,19 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
 - `weather audit-withdrawn` — activations whose trigger reading
   was withdrawn afterwards.
 - `weather audit --from DATE --to DATE` — every audit join counted.
+- `weather notice-draft --headline T --body T --channel C
+  --valid-from DATE --valid-to DATE [--station CODE] [--reading REF]
+  [--restriction REF]` — draft passenger advice tied to its cause.
+- `weather notice-publish REFERENCE --on DATE` — publish; closure
+  notices need a second person.
+- `weather notice-withdraw REFERENCE --reason T` — withdraw with
+  the reason stated.
+- `weather notices [--status S] [--channel C] [--station CODE]
+  [--on DATE]` — the notice register.
+- `weather notice-expire --on DATE` — expire published notices
+  whose validity has passed.
+- `weather notice-digest --on DATE` — what passengers are told
+  today, by channel, drafts waiting named.
 
 ## report
 

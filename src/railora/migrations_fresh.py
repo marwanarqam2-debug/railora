@@ -39,4 +39,37 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON sand_movements(station_code, moved_on, kind)",
         ),
     ),
+    (
+        50,
+        (
+            # Passenger weather notices: published advice tied to a
+            # reading, restriction or seasonal activation, with a
+            # validity window and a withdrawal that needs a reason.
+            """
+            CREATE TABLE weather_notices (
+                id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
+                headline TEXT NOT NULL,
+                body TEXT NOT NULL,
+                channel TEXT NOT NULL CHECK (channel IN (
+                    'station', 'onboard', 'website', 'app', 'all')),
+                station_code TEXT REFERENCES stations(code),
+                reading_reference TEXT REFERENCES weather_readings(reference),
+                restriction_reference TEXT REFERENCES weather_restrictions(reference),
+                valid_from TEXT NOT NULL, valid_to TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'draft' CHECK (
+                    status IN ('draft', 'published', 'withdrawn', 'expired')),
+                published_by TEXT, published_on TEXT,
+                withdrawn_by TEXT, withdraw_reason TEXT NOT NULL DEFAULT '',
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                CHECK (valid_to >= valid_from),
+                CHECK ((status != 'draft') = (published_by IS NOT NULL)),
+                CHECK ((status = 'withdrawn') = (withdrawn_by IS NOT NULL))
+            )
+            """,
+            "CREATE INDEX weather_notices_status_idx "
+            "ON weather_notices(status, valid_from, valid_to)",
+            "CREATE INDEX weather_notices_station_idx ON weather_notices(station_code, status)",
+        ),
+    ),
 )

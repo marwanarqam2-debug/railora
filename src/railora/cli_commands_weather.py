@@ -17,6 +17,7 @@ from railora import (
     weather_audit,
     weather_coverage,
     weather_diary,
+    weather_notices,
     weather_outlook,
     weather_planning,
     weather_reports,
@@ -380,4 +381,29 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "audit-sand": range_report(weather_audit.sand_reconciliation),
     "audit": range_report(weather_audit.audit_digest),
     "audit-withdrawn": lambda _a, s: weather_audit.withdrawn_triggers(s),
+    "notice-draft": lambda a, s: weather_notices.draft_notice(
+        s,
+        a.actor,
+        headline=a.headline,
+        body=a.body,
+        channel=a.channel,
+        valid_from=a.valid_from,
+        valid_to=a.valid_to,
+        station_code=a.station,
+        reading_reference=a.reading,
+        restriction_reference=a.restriction,
+    ).to_dict(),
+    "notice-publish": lambda a, s: weather_notices.publish_notice(
+        s, a.actor, a.reference, on_date=a.on_date
+    ).to_dict(),
+    "notice-withdraw": lambda a, s: weather_notices.withdraw_notice(
+        s, a.actor, a.reference, reason=a.reason
+    ).to_dict(),
+    "notices": listed(
+        lambda a, s: weather_notices.list_notices(
+            s, status=a.status, channel=a.channel, station_code=a.station, on_date=a.on_date
+        )
+    ),
+    "notice-expire": lambda a, s: weather_notices.expire_notices(s, a.actor, on_date=a.on_date),
+    "notice-digest": dated_report(weather_notices.notice_digest),
 }
