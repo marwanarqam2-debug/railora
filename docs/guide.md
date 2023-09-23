@@ -1219,3 +1219,93 @@ drafted against the reading or restriction that caused them,
 published by a second person when they announce a closure,
 withdrawn with a reason, and expired rather than deleted so what
 passengers were told can always be reconstructed.
+
+## A week in weather operations
+
+Monday opens with the outlook. The forecast register holds a
+leaf-fall reading for Wednesday and fog for Thursday; the risk
+register ranks the leaf-fall section first, sand cover says the
+store at the junction holds nine days at the recent issue rate,
+and the treatment rota proposes early slots with unit and driver
+named. Control authorises Wednesday's run before the peak and
+drafts the passenger notice while the words are still calm.
+
+Tuesday is quiet, which is also information. The diary files a
+day with no critical readings, the weekly summary rolls it into
+the totals, and forecast accuracy credits Monday's fog forecast
+because an observation matched it. Quiet days are when checklist
+work gets done: the readiness gate for the winter plan names two
+overdue items, and both are settled before the season argues.
+
+Wednesday arrives as forecast. The adhesion state at dawn shows
+residual risk in the high band on the leaf-fall section; the
+restriction is imposed at the assessed limit, services are priced
+for impact, and the two conflicting legs are retimed under the
+seasonal variant rather than discovered at the platform. The
+treatment run completes before the peak, sand is issued against
+it from the junction store, and the notice drafted on Monday is
+published by the duty manager -- a second person, because it
+announces reduced speeds on a named section.
+
+Thursday's fog is thinner than forecast. The observation comes
+in at twice the forecast visibility, the restriction is lifted by
+the controller who did not impose it, and the diary records both.
+Accuracy reporting will call the forecast an overstatement; that
+is the honest price of acting on the forecast you had, and the
+phenomenon profile for fog gains one more data point arguing
+about local thresholds with evidence instead of memory.
+
+Friday brings rain the forecast understated. Precipitation
+crosses the flood plan threshold by midday, the plan activates
+on its trigger reading, and a closure is imposed on the low
+section with the disruption declared and the inspection
+possession proposed in the same act. The closure notice is
+published by a second person. Audit will later ask whether the
+inspection possession completed; tonight the answer is already
+in the register, because the closure and its inspection were
+never separate decisions.
+
+Saturday is recovery. The recovery judging names the closure
+ready to lift once inspection completes, expiry digest shows the
+flood activation ending with the plan validity on Sunday, and
+the sand report flags the junction store below reorder after a
+week of treatment. The order is placed from the report, not from
+an empty hopper on Monday.
+
+Sunday closes the week. The weekly summary names Wednesday the
+worst delay day, restriction effectiveness shows delay falling
+after Wednesday's limit and rising before Friday's closure --
+the restriction worked, the flood was weather -- and the season
+review for leaf-fall records activations, checklist outcome,
+sand laid and delay share in one place. Next Monday's outlook
+starts from that record. That is the whole system: forecast,
+act, publish, treat, lift, audit, review, and let each step
+leave the evidence the next step needs.
+
+### What good looks like
+
+A good weather week is not a week without weather. It is a week
+where every critical reading was answered, every restriction had
+treatment or a reason it did not, every closure had an
+inspection, every notice matched the register, sand laid
+reconciled with sand issued, and the diary can prove all of it
+to someone who was not there. The partial flags are the
+difference between that week and a hopeful one: they name the
+work while it can still be done.
+
+### Escalation
+
+Escalate when the register says so: a closure forecast, a
+critical reading unanswered, an untreated high-risk section with
+no proposable treatment, sand below reorder with demand ahead,
+a season starting unready. Each is a partial answer with a name
+attached. Escalation is not a louder voice; it is the same
+register, read by the person who can clear the flag.
+
+### Handover
+
+Hand over the diary, the outlook and the audit digest. The diary
+says what happened, the outlook says what is coming, the audit
+says where practice drifted. A handover that needs the outgoing
+controller's memory to complete is a register with holes in it,
+and the holes are where the next incident is already forming.
