@@ -163,8 +163,12 @@ def health(store: Store, *, on_date: str | None = None) -> dict[str, object]:
         "(SELECT COUNT(*) FROM sand_stores s WHERE COALESCE("
         "(SELECT SUM(quantity_kg) FROM sand_movements m "
         "WHERE m.station_code = s.station_code), 0) <= s.reorder_kg) "
-        "AS sand_stores_below_reorder",
-        (day.isoformat(),) * 21,
+        "AS sand_stores_below_reorder, "
+        "(SELECT COUNT(*) FROM weather_notices WHERE status = 'published' "
+        "AND valid_from <= ? AND valid_to >= ?) AS published_weather_notices, "
+        "(SELECT COUNT(*) FROM weather_notices WHERE status = 'draft' "
+        "AND valid_from <= ? AND valid_to >= ?) AS draft_weather_notices",
+        (day.isoformat(),) * 25,
     )
     warnings = dict(row) if row is not None else {}
     return {
@@ -320,6 +324,10 @@ def metrics_text(store: Store) -> str:
         (
             "railora_sand_movements_by_kind",
             "SELECT ? AS metric, kind AS status, COUNT(*) AS n FROM sand_movements GROUP BY kind",
+        ),
+        (
+            "railora_weather_notices_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM weather_notices GROUP BY status",
         ),
         (
             "railora_safety_assessments_by_status",

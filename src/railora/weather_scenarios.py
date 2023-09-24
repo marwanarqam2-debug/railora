@@ -20,6 +20,7 @@ from datetime import timedelta
 
 from railora import crew, network, records, stock, timetable, values, weather
 from railora import weather_activations as activations
+from railora import weather_notices as notices
 from railora import weather_coverage as coverage
 from railora import weather_impact as impact
 from railora import weather_reports as reports
@@ -121,6 +122,7 @@ def morning_briefing(store: Store, on_date: str) -> values.Report:
     readiness = reports.seasonal_readiness(store, briefing_day)
     treated = coverage.treatment_coverage(store, briefing_day)
     running = activations.covering_activations(store, briefing_day)
+    passenger = notices.notice_digest(store, briefing_day)
     return {
         "on_date": briefing_day,
         "active_readings": len(active),
@@ -133,6 +135,8 @@ def morning_briefing(store: Store, on_date: str) -> values.Report:
         "seasonal_activations": [row.reference for row in running],
         "planned_treatment_next_7_days": treated["planned_next_7_days"],
         "readiness_partial": readiness["partial"],
+        "published_notices": passenger["published_total"],
+        "draft_notices_waiting": passenger["drafts_waiting"],
         "partial": bool(critical or closures or adhesion["partial"] or heat["partial"]),
     }
 
