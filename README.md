@@ -124,7 +124,14 @@ MIT. Copyright (c) 2022 Marwan Othman.
   phenomenon, brief the morning, judge recovery, propose treatment
   runs, re-time the seasonal variant and publish passenger alerts.
   Plans clone forward with their checklists, forecasts keep their
-  supersede chains, and every register exports as CSV.
+  supersede chains, and every register exports as CSV. A weather
+  diary files each day whole, the outlook and risk register plan
+  the coming week, sand stock reconciles material with treatment
+  runs, passenger notices publish advice tied to its cause, and
+  cross-register audit names critical readings nobody answered,
+  closures without inspection and sand laid that no store issued.
+  Effectiveness review and the annual review close the loop the
+  next season plan is written from.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.
