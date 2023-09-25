@@ -167,3 +167,94 @@ class GateBlockerTests(WeatherTestCase):
         self.assertEqual(rota["proposed"], 0)
         self.assertTrue(rota["partial"])
         self.assertTrue(rota["unstaffed"])  # type: ignore[arg-type]
+
+
+class DrillTests(WeatherTestCase):
+    def test_drill_lifecycle_and_coverage(self) -> None:
+        from railora import weather_drills as drills
+
+        drill = drills.schedule_drill(
+            self.store,
+            "sam",
+            title="Leaf-fall morning peak tabletop",
+            scenario="leaf_fall",
+            kind="tabletop",
+            scheduled_on=DAY,
+            lead="pat",
+        )
+        self.assertEqual(drill.status, "scheduled")
+        completed = drills.complete_drill(
+            self.store,
+            "pat",
+            drill.reference,
+            on_date=DAY,
+            participants=14,
+            findings="Rota staffing thin on Sundays; second driver to roster.",
+        )
+        self.assertEqual(completed.status, "completed")
+        coverage = drills.drill_coverage(self.store, DAY)
+        self.assertEqual(coverage["completed_total"], 1)
+        self.assertIn("flood", coverage["unrehearsed_scenarios"])  # type: ignore[operator]
+        self.assertNotIn("leaf_fall", coverage["unrehearsed_scenarios"])  # type: ignore[operator]
+        cli_drill = self.cli_ok(
+            "weather",
+            "drill-schedule",
+            "--title",
+            "Flood closure live exercise",
+            "--scenario",
+            "flood",
+            "--kind",
+            "live",
+            "--lead",
+            "sam",
+            "--on",
+            "2027-01-15",
+        )
+        self.assertEqual(cli_drill["scenario"], "flood")
+        cli_coverage = self.cli_partial("weather", "drill-coverage", "--on", DAY)
+        self.assertEqual(cli_coverage["completed_total"], 1)
+
+    def test_drill_refusals(self) -> None:
+        from railora import weather_drills as drills
+
+        with self.assert_error("drill_text"):
+            drills.schedule_drill(
+                self.store,
+                "sam",
+                title="",
+                scenario="heat",
+                kind="live",
+                scheduled_on=DAY,
+                lead="pat",
+            )
+        drill = drills.schedule_drill(
+            self.store,
+            "sam",
+            title="Heat afternoon",
+            scenario="heat",
+            kind="tabletop",
+            scheduled_on="2027-01-10",
+            lead="pat",
+        )
+        with self.assert_error("drill_date"):
+            drills.complete_drill(
+                self.store,
+                "pat",
+                drill.reference,
+                on_date=DAY,
+                participants=5,
+                findings="early",
+            )
+        with self.assert_error("drill_participants"):
+            drills.complete_drill(
+                self.store,
+                "pat",
+                drill.reference,
+                on_date="2027-01-10",
+                participants=0,
+                findings="nobody came",
+            )
+        cancelled = drills.cancel_drill(self.store, "sam", drill.reference)
+        self.assertEqual(cancelled.status, "cancelled")
+        with self.assert_error("drill_state"):
+            drills.cancel_drill(self.store, "sam", drill.reference)

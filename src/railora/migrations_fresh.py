@@ -72,4 +72,31 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX weather_notices_station_idx ON weather_notices(station_code, status)",
         ),
     ),
+    (
+        51,
+        (
+            # Weather drills: tabletop and live exercises rehearsing
+            # the seasonal playbooks, with findings tracked to close.
+            """
+            CREATE TABLE weather_drills (
+                id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
+                title TEXT NOT NULL,
+                scenario TEXT NOT NULL CHECK (scenario IN (
+                    'leaf_fall', 'winter', 'heat', 'flood', 'fog', 'wind')),
+                kind TEXT NOT NULL CHECK (kind IN ('tabletop', 'live')),
+                scheduled_on TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'scheduled' CHECK (
+                    status IN ('scheduled', 'completed', 'cancelled')),
+                lead TEXT NOT NULL,
+                participants INTEGER NOT NULL DEFAULT 0 CHECK (participants >= 0),
+                findings TEXT NOT NULL DEFAULT '',
+                completed_on TEXT, completed_by TEXT,
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                CHECK ((status = 'completed') = (completed_on IS NOT NULL))
+            )
+            """,
+            "CREATE INDEX weather_drills_status_idx ON weather_drills(status, scheduled_on)",
+        ),
+    ),
 )

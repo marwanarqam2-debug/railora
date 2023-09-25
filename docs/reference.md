@@ -1299,6 +1299,14 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   whose validity has passed.
 - `weather notice-digest --on DATE` — what passengers are told
   today, by channel, drafts waiting named.
+- `weather drill-schedule --title T --scenario S --kind K --lead NAME
+  --on DATE` — schedule a tabletop or live playbook drill.
+- `weather drill-complete REFERENCE --on DATE --participants N
+  --findings T` — complete a drill, findings stated.
+- `weather drill-cancel REFERENCE` — cancel a scheduled drill.
+- `weather drills [--status S] [--scenario S]` — the drill register.
+- `weather drill-coverage --on DATE` — scenarios rehearsed in the
+  last year, unrehearsed named.
 
 ## report
 

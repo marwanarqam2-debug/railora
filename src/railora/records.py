@@ -316,6 +316,7 @@ _REFERENCE_QUERIES = {
     "seasonal_activations": "SELECT id FROM seasonal_activations WHERE reference = ?",
     "sand_movements": "SELECT id FROM sand_movements WHERE reference = ?",
     "weather_notices": "SELECT id FROM weather_notices WHERE reference = ?",
+    "weather_drills": "SELECT id FROM weather_drills WHERE reference = ?",
 }
 
 

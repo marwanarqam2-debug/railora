@@ -1378,3 +1378,7 @@ sections before the first train after a critical gust -- not
 after the first report of a tree. The reading chain shows which
 forecast each restriction was imposed from when the inquiry
 asks, and it will ask.
+Drills rehearse the playbooks before the weather does: tabletop
+for the decisions, live for the hands. Coverage names scenarios
+not rehearsed in the last year, because a plan nobody has
+practised is a hypothesis with a checklist attached.

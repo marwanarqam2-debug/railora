@@ -17,6 +17,7 @@ from railora import (
     weather_audit,
     weather_coverage,
     weather_diary,
+    weather_drills,
     weather_notices,
     weather_outlook,
     weather_planning,
@@ -406,4 +407,26 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     ),
     "notice-expire": lambda a, s: weather_notices.expire_notices(s, a.actor, on_date=a.on_date),
     "notice-digest": dated_report(weather_notices.notice_digest),
+    "drill-schedule": lambda a, s: weather_drills.schedule_drill(
+        s,
+        a.actor,
+        title=a.title,
+        scenario=a.scenario,
+        kind=a.kind,
+        scheduled_on=a.on_date,
+        lead=a.lead,
+    ).to_dict(),
+    "drill-complete": lambda a, s: weather_drills.complete_drill(
+        s,
+        a.actor,
+        a.reference,
+        on_date=a.on_date,
+        participants=a.participants,
+        findings=a.findings,
+    ).to_dict(),
+    "drill-cancel": lambda a, s: weather_drills.cancel_drill(s, a.actor, a.reference).to_dict(),
+    "drills": listed(
+        lambda a, s: weather_drills.list_drills(s, status=a.status, scenario=a.scenario)
+    ),
+    "drill-coverage": dated_report(weather_drills.drill_coverage),
 }
