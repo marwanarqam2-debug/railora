@@ -1309,3 +1309,72 @@ says what happened, the outlook says what is coming, the audit
 says where practice drifted. A handover that needs the outgoing
 controller's memory to complete is a register with holes in it,
 and the holes are where the next incident is already forming.
+
+## Seasonal playbooks
+
+### Leaf-fall playbook
+
+Six weeks before the season, clone last year's plan and settle
+the checklist template: sand stocked, gel ordered, drivers
+briefed, worst sections walked, treatment trains proved, variant
+timetable published. Approve the plan, register sand stores at
+every treatment origin, and set the reorder level from last
+year's issue rate in the annual review -- not from the capacity
+of the hopper. During the season, activate on the trigger
+reading, run the rota before the morning peak, issue sand
+against completed runs, and read the risk register at the
+morning meeting. After the season, the season review records
+activations, sand laid and delay share; clone from evidence,
+not from the plan you wish you had run.
+
+### Winter playbook
+
+Winter readiness is equipment proved before it is needed: snow
+clearing, points heaters, de-icing stock, cab heating, and a
+driver roster that survives the first absence. The winter plan
+triggers on snow or ice at or below its temperature threshold;
+treatment runs answer the reading that called for them and are
+refused into closures and possessions, because a de-icing train
+in a closed section is an incident looking for a report. Heat
+the points, clear the snow, restrict for ice, and let the diary
+show which came first.
+
+### Heat playbook
+
+Heat planning starts with the asset register. The heat watch
+ranks rail, sleeper, ballast and points by temperature,
+condition and overdue inspection; inspect in that order, cap
+speed under the heat plan for the afternoon, and re-time
+services under the seasonal variant so connections are judged
+before passengers are. Lift restrictions as the evening cools.
+A heat restriction held into a cold night buys delay for
+nothing, and effectiveness review will name it.
+
+### Flood playbook
+
+Flood is the closure playbook. Critical flood readings warrant
+closure and refuse a mere restriction; close with the disruption
+declared, the inspection possession proposed, and the passenger
+notice published by a second person, all in the same act. After
+the water falls, inspection completes, the closure lifts, the
+disruption resolves, and audit confirms the inspection happened.
+The culvert that floods twice gets a phenomenon profile, a
+section history and a capital argument, in that order.
+
+### Fog playbook
+
+Fog is the accuracy playbook. Forecast, restrict by visibility
+band, observe, lift promptly as it burns off. Station readings
+name the touching section they restrict; the station digest
+shows which platforms are in the murk. Repeated under-forecasts
+on one section argue for a lower local threshold next season,
+argued from the profile with numbers attached.
+
+### Wind playbook
+
+Wind is judged on gusts. Record the forecast, supersede it when
+revised, restrict at the assessed band, and inspect exposed
+sections before the first train after a critical gust -- not
+after the first report of a tree. The reading chain shows which
+forecast each restriction was imposed from when the inquiry
+asks, and it will ask.
