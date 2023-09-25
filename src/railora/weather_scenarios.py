@@ -20,9 +20,9 @@ from datetime import timedelta
 
 from railora import crew, network, records, stock, timetable, values, weather
 from railora import weather_activations as activations
-from railora import weather_notices as notices
 from railora import weather_coverage as coverage
 from railora import weather_impact as impact
+from railora import weather_notices as notices
 from railora import weather_reports as reports
 from railora import weather_restrictions as restrictions
 from railora import weather_seasons as seasons
