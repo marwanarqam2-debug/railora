@@ -1,0 +1,169 @@
+"""Weather depth: empty answers, refusals and boundary behaviour.
+
+The happy paths live in the operations suites; this suite pins the
+edges a controller meets on a quiet day or a bad one -- reports with
+nothing to report, notices refused for the reasons stated, sand
+stores at their limits, and audit joins with no findings.
+"""
+
+from __future__ import annotations
+
+from railora import weather_audit as audit
+from railora import weather_diary as diary
+from railora import weather_notices as notices
+from railora import weather_outlook as outlook
+from railora import weather_planning as planning
+from railora import weather_review as review
+from railora import weather_sand as sand
+from railora.errors import RailoraError
+from railora_fixtures import DAY
+from test_weather import WeatherTestCase
+
+RANGE = ("2026-12-01", DAY)
+
+
+class EmptyAnswerTests(WeatherTestCase):
+    def test_diary_and_weekly_on_a_quiet_day(self) -> None:
+        entry = diary.daily_diary(self.store, DAY)
+        self.assertEqual(entry["readings"], [])
+        self.assertEqual(entry["restrictions_imposed"], [])
+        self.assertEqual(entry["sand_kg_laid"], 0)
+        self.assertFalse(entry["partial"])
+        weekly = diary.weekly_summary(self.store, DAY)
+        self.assertEqual(weekly["readings_total"], 0)
+        self.assertIsNone(weekly["worst_day"])
+        self.assertFalse(weekly["partial"])
+
+    def test_outlook_and_register_without_forecasts(self) -> None:
+        week = outlook.weekly_outlook(self.store, DAY)
+        self.assertEqual(week["forecasts_total"], 0)
+        self.assertEqual(week["critical_forecasts"], 0)
+        register = outlook.section_risk_register(self.store, DAY)
+        self.assertEqual(register["watch_list"], [])
+        self.assertFalse(register["partial"])
+        cover = outlook.sand_cover_outlook(self.store, DAY)
+        self.assertEqual(cover["forecast_demand_kg"], 0)
+        self.assertEqual(cover["total_balance_kg"], 0)
+
+    def test_audit_with_no_findings(self) -> None:
+        digest = audit.audit_digest(self.store, *RANGE)
+        self.assertEqual(digest["findings_total"], 0)
+        self.assertFalse(digest["partial"])
+        self.assertEqual(audit.unanswered_critical(self.store, *RANGE)["unanswered"], [])
+        self.assertEqual(
+            audit.restrictions_without_treatment(self.store, *RANGE)["untreated_total"], 0
+        )
+        self.assertEqual(audit.closures_without_inspection(self.store, *RANGE)["closures"], [])
+        self.assertEqual(audit.unjustified_treatment(self.store, *RANGE)["unjustified"], [])
+        self.assertEqual(audit.withdrawn_triggers(self.store)["withdrawn_total"], 0)
+
+    def test_review_and_planning_without_history(self) -> None:
+        annual = review.annual_review(self.store, 2022)
+        self.assertEqual(annual["readings"], 0)
+        self.assertIsNone(annual["dominant_phenomenon"])
+        profile = review.phenomenon_profile(self.store, "fog", from_date=RANGE[0], to_date=RANGE[1])
+        self.assertEqual(profile["readings"], 0)
+        self.assertEqual(profile["places_affected"], [])
+        calendar = planning.restriction_calendar(self.store, DAY)
+        self.assertEqual(calendar["entries"], [])
+        self.assertFalse(calendar["partial"])
+
+
+class NoticeRefusalTests(WeatherTestCase):
+    def draft(self, **overrides: object) -> notices.WeatherNotice:
+        options: dict[str, object] = {
+            "headline": "Weather advice",
+            "body": "Allow extra time for your journey.",
+            "channel": "app",
+            "valid_from": DAY,
+            "valid_to": DAY,
+            **overrides,
+        }
+        return notices.draft_notice(self.store, "sam", **options)  # type: ignore[arg-type]
+
+    def test_notice_text_channel_and_validity_refusals(self) -> None:
+        with self.assert_error("notice_text"):
+            self.draft(headline="  ")
+        with self.assert_error("notice_text"):
+            self.draft(body="")
+        with self.assertRaises(RailoraError):
+            self.draft(channel="carrier_pigeon")
+        with self.assert_error("notice_validity"):
+            self.draft(valid_from="2026-12-25", valid_to=DAY)
+        with self.assert_error("notice_validity"):
+            self.draft(valid_from=DAY, valid_to="2027-02-15")
+
+    def test_notice_state_refusals(self) -> None:
+        notice = self.draft()
+        with self.assert_error("notice_state"):
+            notices.withdraw_notice(self.store, "pat", notice.reference, reason="early")
+        notices.publish_notice(self.store, "sam", notice.reference, on_date=DAY)
+        with self.assert_error("notice_state"):
+            notices.publish_notice(self.store, "pat", notice.reference, on_date=DAY)
+        with self.assert_error("notice_reason"):
+            notices.withdraw_notice(self.store, "pat", notice.reference, reason=" ")
+        stale = self.draft(valid_from="2026-12-20", valid_to="2026-12-21")
+        with self.assert_error("notice_validity"):
+            notices.publish_notice(self.store, "sam", stale.reference, on_date=DAY)
+
+    def test_notice_listing_filters(self) -> None:
+        first = self.draft(channel="station", station_code="ALP")
+        self.draft(channel="website", headline="Network advice")
+        notices.publish_notice(self.store, "sam", first.reference, on_date=DAY)
+        by_channel = notices.list_notices(self.store, channel="station")
+        self.assertEqual([notice.reference for notice in by_channel], [first.reference])
+        by_station = notices.list_notices(self.store, station_code="ALP")
+        self.assertEqual(len(by_station), 1)
+        live = notices.list_notices(self.store, status="published", on_date=DAY)
+        self.assertEqual(len(live), 1)
+        with self.assertRaises(RailoraError):
+            notices.list_notices(self.store, status="archived")
+
+
+class SandBoundaryTests(WeatherTestCase):
+    def test_store_registration_refusals(self) -> None:
+        with self.assert_error("sand_capacity"):
+            sand.register_store(self.store, "sam", "ALP", capacity_kg=50, reorder_kg=10)
+        with self.assert_error("sand_reorder"):
+            sand.register_store(self.store, "sam", "ALP", capacity_kg=1000, reorder_kg=1000)
+        with self.assertRaises(RailoraError):
+            sand.register_store(self.store, "sam", "ZZZ", capacity_kg=1000, reorder_kg=100)
+        with self.assertRaises(RailoraError):
+            sand.get_store(self.store, "ALP")
+
+    def test_movement_quantity_refusals(self) -> None:
+        sand.register_store(self.store, "sam", "BRK", capacity_kg=2000, reorder_kg=300)
+        with self.assert_error("sand_quantity"):
+            sand.deliver(self.store, "sam", "BRK", quantity_kg=0, moved_on=DAY)
+        with self.assert_error("sand_quantity"):
+            sand.issue(self.store, "sam", "BRK", quantity_kg=-5, moved_on=DAY)
+        with self.assert_error("sand_quantity"):
+            sand.adjust(self.store, "sam", "BRK", quantity_kg=0, moved_on=DAY, note="count")
+        with self.assert_error("sand_adjustment_note"):
+            sand.adjust(self.store, "sam", "BRK", quantity_kg=10, moved_on=DAY, note="")
+        with self.assertRaises(RailoraError):
+            sand.list_movements(self.store, kind="theft")
+
+    def test_stock_report_cover_without_issues(self) -> None:
+        sand.register_store(self.store, "sam", "CRD", capacity_kg=3000, reorder_kg=500)
+        sand.deliver(self.store, "sam", "CRD", quantity_kg=1500, moved_on=DAY)
+        report = sand.stock_report(self.store, DAY)
+        self.assertEqual(report["total_balance_kg"], 1500)
+        self.assertIsNone(report["stores"][0]["days_cover"])  # type: ignore[index]
+        self.assertFalse(report["partial"])
+
+
+class GateBlockerTests(WeatherTestCase):
+    def test_gate_names_each_blocker(self) -> None:
+        plan = self.draft_plan("GATE26")
+        gate = planning.readiness_gate(self.store, plan.code, DAY)
+        self.assertFalse(gate["ready"])
+        self.assertTrue(any("not approved" in blocker for blocker in gate["blockers"]))  # type: ignore[union-attr]
+        outside = planning.readiness_gate(self.store, plan.code, "2027-06-01")
+        self.assertTrue(any("outside validity" in b for b in outside["blockers"]))  # type: ignore[union-attr]
+
+    def test_rota_without_unit_or_driver(self) -> None:
+        rota = planning.treatment_rota(self.store, DAY, days=1)
+        self.assertEqual(rota["proposed"], 0)
+        self.assertTrue(rota["partial"])
+        self.assertTrue(rota["unstaffed"])  # type: ignore[arg-type]
