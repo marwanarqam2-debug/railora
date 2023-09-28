@@ -1382,3 +1382,339 @@ Drills rehearse the playbooks before the weather does: tabletop
 for the decisions, live for the hands. Coverage names scenarios
 not rehearsed in the last year, because a plan nobody has
 practised is a hypothesis with a checklist attached.
+
+## Weather command cookbook
+
+Every weather leaf, what it is for, and the habit that makes it
+useful. The reference states the flags; this cookbook states
+the practice.
+
+### forecast and observe
+
+Record what the sky is expected to do and what it did, each with its defining measurement, place and window; supersede forecasts rather than editing them, withdraw with a note and a second person.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### readings and reading-show
+
+List the register by kind, phenomenon, severity, status, day, station or section, and open one reading with the restrictions and treatment it triggered.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### assess
+
+Ask what limit a reading warrants before imposing anything; closure recommended means a restriction alone will be refused.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### restrict and lift
+
+Impose at or below the assessed limit, declare the disruption and propose the inspection possession for closures, and lift with a second person, resolving the disruption in the same act.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### restrictions
+
+See what is in force by status, kind, phenomenon, section or moment, the register control actually runs from.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### effective and impact
+
+Combine line speed, asset restrictions, weather restrictions and seasonal caps into one effective limit, and price published services leg by leg against it.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### treatment-plan, authorise, complete and cancel
+
+Plan sanding and railhead runs with unit and driver conflict-checked, authorise with a second person, complete with material actually laid.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### adhesion-state
+
+Judge a section from its latest leaf-fall or ice reading less treatment completed in the last twelve hours.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### season-add, approve and retire
+
+Draft plans with coherent triggers, approve with a second person, retire only when no activation is live.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### checklist-add, done, waive and template
+
+Seed standard readiness work from templates, settle items done, waive only with a reason and someone other than the owner.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### season-activate and season-end
+
+Activate on a trigger reading that meets every threshold, or manually with reason and authoriser; end after the start, never before.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### season-impact and seasonal-variant
+
+Price the season allowance across published services and re-time stops leg by leg under cap and extra minutes.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### report, accuracy and delay-attribution
+
+Count the period, score forecasts against observations, and attribute delay to weather against all delay.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### adhesion, heat-watch and readiness
+
+Rank untreated adhesion risk, heat-threatened assets and unready seasons starting soon.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### pareto, monthly-trend and place-summary
+
+Rank phenomena by weighted severity, months by delay, and places by closures.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### restriction, treatment and activation summaries
+
+Close each register over a range with durations, sand, completion rates and manual share.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### coverage family
+
+Name uncovered sections, unready plans, untreated sections and unforecast observations before they name themselves.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### stress-test, briefing and recovery
+
+Price a hypothetical phenomenon across the day, brief the morning in one answer, judge restrictions ready to lift.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### treatment-gap and treatment-proposal
+
+Find sections past their treatment interval and propose staffed early runs for them.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### alerts and station-digest
+
+Publish passenger-facing alert lines worst first, and see weather station by station.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### diary, weekly and season-review
+
+File the day whole, roll seven diaries into totals, close a plan's story at season end.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### section-history and station-history
+
+Give one place its whole weather past, the evidence for the culvert and the leaf trap.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### sand-store, deliver, issue, adjust and report
+
+Hold treatment material in station stores, issue against completed runs, adjust counted balances with reasons, report days of cover.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### outlook, risk-register and sand-cover
+
+Plan the coming week from forecasts, rank sections by risk, price sand demand against balance.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### effectiveness, profile and annual-review
+
+Judge delay before and after the response, profile one phenomenon, close the weather year.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### rota, calendar, gate and planning
+
+Propose treatment slots, calendar committed restrictions, name readiness blockers, answer planning in one digest.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### audit family
+
+Join registers against each other and name every gap with its reference.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### notice family
+
+Draft, publish, withdraw and expire passenger advice tied to its cause.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### drill family
+
+Schedule, complete and cover playbook rehearsals so plans are practised, not hypothesised.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### export-csv, season-clone, reading-chain and expiry
+
+Export registers, clone plans forward as drafts, walk forecast chains, and see what expires inside the horizon.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
