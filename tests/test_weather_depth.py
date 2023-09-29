@@ -258,3 +258,137 @@ class DrillTests(WeatherTestCase):
         self.assertEqual(cancelled.status, "cancelled")
         with self.assert_error("drill_state"):
             drills.cancel_drill(self.store, "sam", drill.reference)
+
+
+class NewLeafCliTests(WeatherTestCase):
+    def test_audit_leaves(self) -> None:
+        for leaf in (
+            "audit-unanswered",
+            "audit-untreated",
+            "audit-closures",
+            "audit-unjustified",
+            "audit-sand",
+            "audit",
+        ):
+            payload = self.cli_ok("weather", leaf, "--from", RANGE[0], "--to", DAY)
+            self.assertIn("partial", payload)
+        withdrawn = self.cli_ok("weather", "audit-withdrawn")
+        self.assertEqual(withdrawn["withdrawn_total"], 0)
+
+    def test_notice_and_drill_leaves(self) -> None:
+        notice = self.cli_ok(
+            "weather",
+            "notice-draft",
+            "--headline",
+            "Ice on the line",
+            "--body",
+            "Trains may run at reduced speed.",
+            "--channel",
+            "onboard",
+            "--valid-from",
+            DAY,
+            "--valid-to",
+            DAY,
+        )
+        published = self.cli_ok(
+            "weather",
+            "notice-publish",
+            notice["reference"],
+            "--on",
+            DAY,  # type: ignore[arg-type]
+        )
+        self.assertEqual(published["status"], "published")
+        listed = self.cli_ok("weather", "notices", "--status", "published")
+        self.assertEqual(len(listed), 1)  # type: ignore[arg-type]
+        withdrawn = self.cli_ok(
+            "weather",
+            "notice-withdraw",
+            notice["reference"],  # type: ignore[arg-type]
+            "--reason",
+            "ice cleared",
+        )
+        self.assertEqual(withdrawn["status"], "withdrawn")
+        expired = self.cli_ok("weather", "notice-expire", "--on", "2026-12-26")
+        self.assertEqual(expired["expired_total"], 0)
+        drill = self.cli_ok(
+            "weather",
+            "drill-schedule",
+            "--title",
+            "Fog morning tabletop",
+            "--scenario",
+            "fog",
+            "--kind",
+            "tabletop",
+            "--lead",
+            "pat",
+            "--on",
+            DAY,
+        )
+        completed = self.cli_ok(
+            "weather",
+            "drill-complete",
+            drill["reference"],  # type: ignore[arg-type]
+            "--on",
+            DAY,
+            "--participants",
+            "9",
+            "--findings",
+            "Station digest needs a bigger screen.",
+        )
+        self.assertEqual(completed["status"], "completed")
+        drills = self.cli_ok("weather", "drills", "--scenario", "fog")
+        self.assertEqual(len(drills), 1)  # type: ignore[arg-type]
+        second = self.cli_ok(
+            "weather",
+            "drill-schedule",
+            "--title",
+            "Wind gust live",
+            "--scenario",
+            "wind",
+            "--kind",
+            "live",
+            "--lead",
+            "sam",
+            "--on",
+            "2027-02-01",
+        )
+        cancelled = self.cli_ok("weather", "drill-cancel", second["reference"])  # type: ignore[arg-type]
+        self.assertEqual(cancelled["status"], "cancelled")
+
+    def test_sand_and_planning_leaves(self) -> None:
+        self.cli_ok(
+            "weather",
+            "sand-store",
+            "ALP",
+            "--capacity-kg",
+            "5000",
+            "--reorder-kg",
+            "1000",
+        )
+        self.cli_ok(
+            "weather",
+            "sand-deliver",
+            "ALP",
+            "--quantity-kg",
+            "3000",
+            "--on",
+            DAY,
+        )
+        adjusted = self.cli_ok(
+            "weather",
+            "sand-adjust",
+            "ALP",
+            "--quantity-kg",
+            "-100",
+            "--on",
+            DAY,
+            "--note",
+            "counted",
+        )
+        self.assertEqual(adjusted["quantity_kg"], -100)
+        rota = self.cli_partial("weather", "treatment-rota", "--on", DAY, "--days", "2")
+        self.assertEqual(rota["days"], 2)
+        calendar = self.cli_ok("weather", "restriction-calendar", "--on", DAY, "--days", "7")
+        self.assertEqual(calendar["entries"], [])
+        digest = self.cli_partial("weather", "planning", "--on", DAY)
+        self.assertEqual(digest["plans_ready"], 0)
