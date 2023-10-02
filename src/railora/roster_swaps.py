@@ -55,7 +55,7 @@ _SWAP_SELECT = (
 
 def roster_check(
     store: Store, service_code: str, service_date: str, crew_code: str
-) -> dict[str, object]:
+) -> values.Report:
     """Dry-run the rule engine for one prospective rostering."""
     checked_service = timetable.get_service(store, service_code, service_date)
     checked_member = crew.get_member(store, crew_code)
@@ -84,7 +84,7 @@ def _incoming_violations(store: Store, swap: DutySwap) -> list[duty_rules.Violat
     return crew_roster.violations_for(store, swap_service, incoming_member)
 
 
-def _swap_view(store: Store, swap: DutySwap) -> dict[str, object]:
+def _swap_view(store: Store, swap: DutySwap) -> values.Report:
     current = _incoming_violations(store, swap)
     return {
         **swap.to_dict(),
@@ -102,7 +102,7 @@ def request_swap(
     to_crew: str,
     *,
     reason: str,
-) -> dict[str, object]:
+) -> values.Report:
     """Ask to hand one rostered duty to another member of the same role.
 
     The request records even when the incoming member currently breaks
@@ -170,7 +170,7 @@ def request_swap(
 
 def list_swaps(
     store: Store, *, status: str | None = None, crew_code: str | None = None
-) -> list[dict[str, object]]:
+) -> list[values.Report]:
     wanted = values.choice_or_none(status, SWAP_STATUSES, field="status")
     member_id = crew.get_member(store, crew_code).id if crew_code else None
     swaps = store.query(
@@ -184,7 +184,7 @@ def list_swaps(
 
 def _decide_swap(
     store: Store, actor: str | None, reference: str, *, decision: str, note: str | None
-) -> dict[str, object]:
+) -> values.Report:
     with store.mutation(actor) as who:
         swap = get_swap(store, reference)
         if swap.status != "requested":
@@ -212,22 +212,22 @@ def _decide_swap(
 
 def approve_swap(
     store: Store, actor: str | None, reference: str, *, note: str | None = None
-) -> dict[str, object]:
+) -> values.Report:
     """Approve after revalidating the incoming member against every rule."""
     return _decide_swap(store, actor, reference, decision="approved", note=note)
 
 
 def reject_swap(
     store: Store, actor: str | None, reference: str, *, note: str | None = None
-) -> dict[str, object]:
+) -> values.Report:
     return _decide_swap(store, actor, reference, decision="rejected", note=note)
 
 
-def cancel_swap(store: Store, actor: str | None, reference: str) -> dict[str, object]:
+def cancel_swap(store: Store, actor: str | None, reference: str) -> values.Report:
     return _decide_swap(store, actor, reference, decision="cancelled", note=None)
 
 
-def fatigue_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def fatigue_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Fatigue score per member from the roster payroll also prices.
 
     Score points are transparent arithmetic, not a black box: one per
@@ -236,7 +236,7 @@ def fatigue_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
     in the range ride along so fatigue and pay can be read together.
     """
     start, end = values.parse_date_range(from_date, to_date, max_days=366)
-    scored_members: list[dict[str, object]] = []
+    scored_members: list[values.Report] = []
     for member in crew.list_members(store):
         duties = [
             (duty_service, duty_window)
@@ -302,13 +302,11 @@ def fatigue_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
     )
 
 
-def escalation_report(
-    store: Store, from_date: str, to_date: str, *, on_date: str
-) -> dict[str, object]:
+def escalation_report(store: Store, from_date: str, to_date: str, *, on_date: str) -> values.Report:
     """Uncovered duties ranked by how soon they bite, worst first."""
     judged_on = values.parse_date(on_date, field="on date")
     gaps = crew_coverage.coverage_gaps(store, from_date, to_date)
-    ranked_gaps: list[dict[str, object]] = []
+    ranked_gaps: list[values.Report] = []
     for gap in gaps["entries"]:  # type: ignore[attr-defined]
         if not isinstance(gap, dict):
             continue

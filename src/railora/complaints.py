@@ -114,7 +114,7 @@ class Complaint(records.Record):
 
     presentation_drop: ClassVar[tuple[str, ...]] = ("id",)
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {"outcome_amount": values.format_money(self.outcome_amount_cents)}
 
 

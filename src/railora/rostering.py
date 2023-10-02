@@ -54,7 +54,7 @@ class RosterPeriod(records.Record):
         span = date.fromisoformat(self.ends_on) - date.fromisoformat(self.starts_on)
         return span.days + 1
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {"days": self.days}
 
 
@@ -67,7 +67,7 @@ class RosterTemplate(records.Record):
     pattern: str
     created_by: str
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "day_duties": self.pattern.count("D"),
             "night_duties": self.pattern.count("N"),
@@ -207,7 +207,7 @@ def _template_member_rows(store: Store, period_id: int) -> list[sqlite3.Row]:
     )
 
 
-def period_detail(store: Store, code: str) -> dict[str, object]:
+def period_detail(store: Store, code: str) -> values.Report:
     period = get_period(store, code)
     gaps = crew_coverage.coverage_gaps(store, period.starts_on, period.ends_on)
     member_rows = _template_member_rows(store, period.id)
@@ -270,7 +270,7 @@ def list_templates(store: Store, *, role: str | None = None) -> list[RosterTempl
 
 def assign_template(
     store: Store, actor: str | None, period_code: str, template_code: str, crew_code: str
-) -> dict[str, object]:
+) -> values.Report:
     """Put a member on a weekly template for one roster period."""
     with store.mutation(actor) as who:
         period = get_period(store, period_code)
@@ -312,12 +312,12 @@ def assign_template(
     }
 
 
-def template_adherence(store: Store, period_code: str) -> dict[str, object]:
+def template_adherence(store: Store, period_code: str) -> values.Report:
     """Planned pattern against the actual roster, member by member."""
     period = get_period(store, period_code)
     member_rows = _template_member_rows(store, period.id)
     start = date.fromisoformat(period.starts_on)
-    member_entries: list[dict[str, object]] = []
+    member_entries: list[values.Report] = []
     total_mismatches = 0
     for row in member_rows:
         member = crew.get_member(store, str(row["crew"]))
@@ -328,7 +328,7 @@ def template_adherence(store: Store, period_code: str) -> dict[str, object]:
             if actual.get(duty_day) != "N":
                 actual[duty_day] = mark
         matched = planned = 0
-        mismatches: list[dict[str, object]] = []
+        mismatches: list[values.Report] = []
         for offset in range(period.days):
             day = start + timedelta(days=offset)
             expected = str(row["pattern"])[day.weekday()]

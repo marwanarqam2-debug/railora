@@ -145,8 +145,8 @@ def cancel_drill(store: Store, actor: str, reference: str) -> WeatherDrill:
 def list_drills(
     store: Store,
     *,
-    status: str | None = None,
-    scenario: str | None = None,
+    status: values.MaybeStr = None,
+    scenario: values.MaybeStr = None,
 ) -> list[WeatherDrill]:
     """Drills by state or scenario, soonest first."""
     rows = store.fetchall(

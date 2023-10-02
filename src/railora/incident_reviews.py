@@ -49,7 +49,7 @@ class IncidentReview(records.Record):
     def findings_complete(self) -> bool:
         return bool(self.root_cause_category and self.root_cause and self.lessons)
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {"findings_complete": self.findings_complete}
 
 
@@ -206,7 +206,7 @@ def list_reviews(
     )
 
 
-def review_queue(store: Store) -> dict[str, object]:
+def review_queue(store: Store) -> values.Report:
     """Major/critical incidents without an approved review, worst first."""
     rows = store.fetchall(
         "SELECT i.id AS incident_id, i.category AS category, i.severity AS severity, "
@@ -229,7 +229,7 @@ def review_queue(store: Store) -> dict[str, object]:
     }
 
 
-def recurrence_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def recurrence_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Approved root causes over a service-date range, repeats flagged."""
     summary, groups = records.range_report(
         store,

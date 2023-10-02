@@ -56,7 +56,7 @@ class DegradedAuthorisation(records.Record):
             return 0
         return (self.completed_end_min or self.end_min) - self.start_min
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return records.clock_presentation(
             self.start_min, self.end_min, self.auth_date, minutes=self.minutes
         )

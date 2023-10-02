@@ -18,7 +18,7 @@ from railora import signalling_reliability as reliability
 from railora.store import Store
 
 
-def severity_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def severity_summary(store: Store, from_date: str, to_date: str) -> values.Report:
     """Failures by severity over a range, weighted as reliability weighs them.
 
     Counts alone flatter a range with one wrong-side failure and
@@ -30,7 +30,7 @@ def severity_summary(store: Store, from_date: str, to_date: str) -> dict[str, ob
     rows = reliability._failure_rows(store, sev_start, sev_end)
     total = len(rows)
     total_weight = sum(values.severity_weight(str(row["severity"])) for row in rows)
-    severities: list[dict[str, object]] = []
+    severities: list[values.Report] = []
     for name in ("critical", "major", "minor"):
         named = [row for row in rows if row["severity"] == name]
         outage = sum(reliability._outage_minutes(row, sev_end) for row in named)
@@ -66,7 +66,7 @@ def severity_summary(store: Store, from_date: str, to_date: str) -> dict[str, ob
     )
 
 
-def restoration_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def restoration_summary(store: Store, from_date: str, to_date: str) -> values.Report:
     """How quickly failures were restored: median, quartiles and slowest.
 
     The mean outage hides the long tail; the median and upper
@@ -132,7 +132,7 @@ def restoration_summary(store: Store, from_date: str, to_date: str) -> dict[str,
     )
 
 
-def demand_map(store: Store, *, on_date: str) -> dict[str, object]:
+def demand_map(store: Store, *, on_date: str) -> values.Report:
     """Where protection demand sits: highest level by section and station.
 
     A route requirement is only ever the maximum over the places a
@@ -141,7 +141,7 @@ def demand_map(store: Store, *, on_date: str) -> dict[str, object]:
     planned around stock that cannot cover it.
     """
     demand_day = values.on_day(on_date)
-    places: dict[str, dict[str, object]] = {}
+    places: dict[str, values.Report] = {}
     for signal in signalling.list_signals(store, status="active"):
         place = signal.section or signal.station_code or "unplaced"
         entry = places.setdefault(
@@ -159,7 +159,7 @@ def demand_map(store: Store, *, on_date: str) -> dict[str, object]:
         if signal.protection_level > cast(int, entry["highest_level"]):
             entry["highest_level"] = signal.protection_level
         if signal.protection_level > 0:
-            cast(list[dict[str, object]], entry["demanding_signals"]).append(
+            cast(list[values.Report], entry["demanding_signals"]).append(
                 {
                     "signal": signal.code,
                     "kind": signal.kind,
@@ -186,7 +186,7 @@ def demand_map(store: Store, *, on_date: str) -> dict[str, object]:
     }
 
 
-def level_matrix(store: Store, *, on_date: str) -> dict[str, object]:
+def level_matrix(store: Store, *, on_date: str) -> values.Report:
     """Signals and fleet side by side at every protection level.
 
     The demand ladder and the supply ladder in one table: how many
@@ -197,7 +197,7 @@ def level_matrix(store: Store, *, on_date: str) -> dict[str, object]:
     matrix_day = values.on_day(on_date)
     signals = signalling.list_signals(store, status="active")
     fitments = signalling_protection.list_fitments(store)
-    levels: list[dict[str, object]] = []
+    levels: list[values.Report] = []
     for level in range(4):
         demanding = [signal for signal in signals if signal.protection_level == level]
         carrying = [fitment for fitment in fitments if fitment.level == level]

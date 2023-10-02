@@ -41,7 +41,7 @@ class ServicePattern(records.Record):
 
     presentation_drop = ("stops",)
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "weekday_list": list(self.weekday_set),
             "stops": [stop.to_dict() for stop in self.stops],
@@ -204,7 +204,7 @@ def _stop_kwargs(stop: timetable.Stop) -> dict[str, int | None]:
 
 def generate_services(
     store: Store, actor: str | None, code: str, from_date: str, to_date: str
-) -> dict[str, object]:
+) -> values.Report:
     """Materialise draft services for matching dates, skipping existing."""
     start, end = values.parse_date_range(from_date, to_date, max_days=366)
     generating = get_pattern(store, code)
@@ -243,7 +243,7 @@ def generate_services(
     )
 
 
-def pattern_coverage(store: Store, code: str) -> dict[str, object]:
+def pattern_coverage(store: Store, code: str) -> values.Report:
     """Generated services for a pattern inside its validity, by status."""
     covered = get_pattern(store, code)
     rows = store.fetchall(

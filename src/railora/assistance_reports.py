@@ -25,7 +25,7 @@ def _lead_bucket(lead_days: int) -> str:
     return "two_to_six_days" if lead_days < 7 else "week_plus"
 
 
-def assistance_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def assistance_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Kind/status groups plus the SLA view: lead time and fulfilment.
 
     One computation serves the plain report and the SLA report, so the
@@ -94,7 +94,7 @@ def assistance_report(store: Store, from_date: str, to_date: str) -> dict[str, o
     }
 
 
-def upcoming_unconfirmed(store: Store, *, on_date: str, within_days: int = 7) -> dict[str, object]:
+def upcoming_unconfirmed(store: Store, *, on_date: str, within_days: int = 7) -> values.Report:
     pending_from = values.parse_date(on_date, field="on date")
     horizon_days = values.require_int_range(within_days, field="within_days", minimum=0, maximum=90)
     pending = [

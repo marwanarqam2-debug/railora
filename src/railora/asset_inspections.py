@@ -102,7 +102,7 @@ def record_inspection(
     restrict_days: int = 30,
     section_from: str | None = None,
     section_to: str | None = None,
-) -> dict[str, object]:
+) -> values.Report:
     """Record an inspection and everything a serious finding triggers."""
     inspected = values.parse_date(inspected_on, field="inspected_on")
     examiner = values.require_text(inspector, field="inspector", max_length=80)

@@ -36,7 +36,7 @@ class PayRate(records.Record):
 
     presentation_drop = ("id", "hourly_cents")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return records.money_presentation(hourly=self.hourly_cents)
 
 
@@ -57,7 +57,7 @@ class Payslip(records.Record):
 
     presentation_drop = ("id", "gross_cents")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return records.money_presentation(gross=self.gross_cents)
 
 
@@ -141,7 +141,7 @@ def _minutes_cents(hourly_cents: int, minutes: int) -> int:
 
 def _priced_duties(
     store: Store, member: crew.CrewMember, start: date, end: date
-) -> list[dict[str, object]]:
+) -> list[values.Report]:
     """Duty lines with base/overtime split, chronological per ISO week."""
     duties = sorted(
         (
@@ -152,7 +152,7 @@ def _priced_duties(
         key=lambda item: item[1][0],
     )
     weekly_seen: dict[tuple[int, int], int] = {}
-    lines: list[dict[str, object]] = []
+    lines: list[values.Report] = []
     for service, window in duties:
         minutes = window[1] - window[0]
         day = date.fromisoformat(service.service_date)
@@ -299,7 +299,7 @@ def void_payslip(store: Store, actor: str | None, payslip_id: int) -> Payslip:
     return _transition_payslip(store, actor, payslip_id, "void")
 
 
-def payslip_detail(store: Store, payslip_id: int) -> dict[str, object]:
+def payslip_detail(store: Store, payslip_id: int) -> values.Report:
     slip = get_payslip(store, payslip_id)
     rows = store.fetchall(
         "SELECT service_code AS service, service_date AS date, minutes, base_minutes, "
@@ -322,7 +322,7 @@ def list_payslips(
     )
 
 
-def payroll_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def payroll_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Payslips starting in a range by role and status, with gross totals."""
     start, end = values.parse_date_range(from_date, to_date, max_days=366)
     slips = [
@@ -330,7 +330,7 @@ def payroll_report(store: Store, from_date: str, to_date: str) -> dict[str, obje
         for slip in list_payslips(store)
         if start.isoformat() <= slip.period_start <= end.isoformat()
     ]
-    groups: dict[tuple[str, str], dict[str, object]] = {}
+    groups: dict[tuple[str, str], values.Report] = {}
     for slip in slips:
         key = (slip.role, slip.status)
         group = groups.setdefault(

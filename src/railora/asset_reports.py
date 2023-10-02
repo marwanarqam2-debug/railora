@@ -27,11 +27,11 @@ def _risk_score(asset: assets.Asset, on_day: date) -> int:
     return score + min(asset.open_work_orders * 5, 20)
 
 
-def _dated(asset: assets.Asset, on_day: date) -> dict[str, object]:
+def _dated(asset: assets.Asset, on_day: date) -> values.Report:
     return {**asset.dated_dict(on_day), "risk_score": _risk_score(asset, on_day)}
 
 
-def inspection_plan(store: Store, *, on_date: str, horizon_days: int = 30) -> dict[str, object]:
+def inspection_plan(store: Store, *, on_date: str, horizon_days: int = 30) -> values.Report:
     """Inspections overdue now and falling due inside the horizon."""
     plan_day, horizon = values.plan_window(on_date, horizon_days)
     live = assets.list_assets(store, status="active")
@@ -53,7 +53,7 @@ def inspection_plan(store: Store, *, on_date: str, horizon_days: int = 30) -> di
     }
 
 
-def renewal_plan(store: Store, *, on_date: str, horizon_days: int = 1825) -> dict[str, object]:
+def renewal_plan(store: Store, *, on_date: str, horizon_days: int = 1825) -> values.Report:
     """Assets past life or expiring in the horizon, riskiest first."""
     day, horizon = values.plan_window(on_date, horizon_days, max_days=36500)
     cutoff = day + timedelta(days=horizon)
@@ -85,7 +85,7 @@ def renewal_plan(store: Store, *, on_date: str, horizon_days: int = 1825) -> dic
     }
 
 
-def asset_detail(store: Store, code: str, *, on_date: str) -> dict[str, object]:
+def asset_detail(store: Store, code: str, *, on_date: str) -> values.Report:
     """One asset with its inspections, work orders and restrictions."""
     asset, day = assets.get_asset(store, code), values.on_day(on_date)
     orders = asset_work_orders.list_work_orders(store, asset_code=asset.code)

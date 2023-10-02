@@ -67,12 +67,12 @@ def _failure_rows(store: Store, start: date, end: date) -> list[sqlite3.Row]:
     )
 
 
-def _bump(entry: dict[str, object], key: str, amount: int = 1) -> None:
+def _bump(entry: values.Report, key: str, amount: int = 1) -> None:
     """Add to one integer counter field of a report entry."""
     entry[key] = cast(int, entry[key]) + amount
 
 
-def reliability_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def reliability_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Per-signal reliability over a range, worst signals first.
 
     Availability is judged against the whole range: a signal dark
@@ -87,7 +87,7 @@ def reliability_report(store: Store, from_date: str, to_date: str) -> dict[str, 
     grouped: dict[str, list[sqlite3.Row]] = {}
     for row in _failure_rows(store, range_start, range_end):
         grouped.setdefault(str(row["signal_code"]), []).append(row)
-    entries: list[dict[str, object]] = []
+    entries: list[values.Report] = []
     for code, rows in grouped.items():
         outage = sum(_outage_minutes(row, range_end) for row in rows)
         modes = Counter(str(row["mode"]) for row in rows)
@@ -143,7 +143,7 @@ def reliability_report(store: Store, from_date: str, to_date: str) -> dict[str, 
     )
 
 
-def mode_pareto(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def mode_pareto(store: Store, from_date: str, to_date: str) -> values.Report:
     """Failure modes as a Pareto: share and cumulative share of the range.
 
     The cumulative column is the point of the exercise -- it states
@@ -156,7 +156,7 @@ def mode_pareto(store: Store, from_date: str, to_date: str) -> dict[str, object]
     for row in rows:
         by_mode.setdefault(str(row["mode"]), []).append(row)
     total = len(rows)
-    pareto: list[dict[str, object]] = []
+    pareto: list[values.Report] = []
     cumulative = 0
     for mode, mode_rows in sorted(by_mode.items(), key=lambda item: (-len(item[1]), item[0])):
         cumulative += len(mode_rows)
@@ -213,7 +213,7 @@ def _degraded_minutes(row: sqlite3.Row, *, actual: bool) -> int:
     return max(0, int(finish) - int(row["start_min"]))
 
 
-def degraded_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def degraded_summary(store: Store, from_date: str, to_date: str) -> values.Report:
     """Degraded working over a range: planned against actual, and who.
 
     Planned minutes are what was authorised, actual minutes what
@@ -229,7 +229,7 @@ def degraded_summary(store: Store, from_date: str, to_date: str) -> dict[str, ob
     section_minutes: Counter[str] = Counter()
     pilotman_minutes: Counter[str] = Counter()
     statuses: Counter[str] = Counter(str(row["status"]) for row in rows)
-    longest: dict[str, object] | None = None
+    longest: values.Report | None = None
     for row in rows:
         minutes = _degraded_minutes(row, actual=True)
         by_kind[str(row["kind"])] += 1
@@ -291,7 +291,7 @@ def _overshoot_band(metres: int) -> str:
     return "long"
 
 
-def spad_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def spad_summary(store: Store, from_date: str, to_date: str) -> values.Report:
     """SPADs over a range by signal, driver and overshoot band.
 
     Repeat signals point at sighting or layout, repeat drivers at
@@ -338,7 +338,7 @@ def spad_summary(store: Store, from_date: str, to_date: str) -> dict[str, object
     )
 
 
-def place_reliability(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def place_reliability(store: Store, from_date: str, to_date: str) -> values.Report:
     """Reliability by place: failures, degraded minutes and SPADs together.
 
     A section that fails, needs degraded working and collects SPADs
@@ -347,9 +347,9 @@ def place_reliability(store: Store, from_date: str, to_date: str) -> dict[str, o
     report under their station, section signals under their section.
     """
     place_start, place_end = values.year_range(from_date, to_date)
-    places: dict[str, dict[str, object]] = {}
+    places: dict[str, values.Report] = {}
 
-    def bucket(place: str) -> dict[str, object]:
+    def bucket(place: str) -> values.Report:
         return places.setdefault(
             place,
             {
@@ -413,7 +413,7 @@ def _month_keys(start: date, end: date) -> list[str]:
     return keys
 
 
-def monthly_trend(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def monthly_trend(store: Store, from_date: str, to_date: str) -> values.Report:
     """Month-by-month failures, outage, degraded minutes and SPADs.
 
     Quiet months are rows too: a trend with the gaps removed would

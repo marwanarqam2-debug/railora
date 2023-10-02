@@ -53,7 +53,7 @@ class GroupBooking(records.LegRecord):
 
     presentation_drop = ("id", "price_cents", "paid_cents")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return records.money_presentation(
             unit_price=self.price_cents,
             gross=self.gross_cents,
@@ -144,7 +144,7 @@ def create_group(
     return get_group(store, reference)
 
 
-def members(store: Store, group_id: int) -> list[dict[str, object]]:
+def members(store: Store, group_id: int) -> list[values.Report]:
     rows = store.fetchall(
         "SELECT id, passenger_name, ticket_reference FROM group_members "
         "WHERE group_id = ? ORDER BY id",
@@ -153,7 +153,7 @@ def members(store: Store, group_id: int) -> list[dict[str, object]]:
     return [dict(row) for row in rows]
 
 
-def group_detail(store: Store, reference: str) -> dict[str, object]:
+def group_detail(store: Store, reference: str) -> values.Report:
     group = get_group(store, reference)
     return {**group.to_dict(), "members": members(store, group.id)}
 
@@ -165,9 +165,7 @@ def _open_group(store: Store, reference: str) -> GroupBooking:
     return group
 
 
-def add_member(
-    store: Store, actor: str | None, reference: str, traveller: str
-) -> dict[str, object]:
+def add_member(store: Store, actor: str | None, reference: str, traveller: str) -> values.Report:
     """Name one traveller in the block, before payment."""
     name = values.require_passenger_name(traveller)
     with store.mutation(actor) as who:
@@ -196,9 +194,7 @@ def add_member(
     return group_detail(store, reference)
 
 
-def remove_member(
-    store: Store, actor: str | None, reference: str, traveller: str
-) -> dict[str, object]:
+def remove_member(store: Store, actor: str | None, reference: str, traveller: str) -> values.Report:
     """Remove a named traveller before payment."""
     name = values.require_passenger_name(traveller)
     with store.mutation(actor) as who:
@@ -269,7 +265,7 @@ def list_groups(
     )
 
 
-def group_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def group_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Groups by status over service dates, with seats and money."""
     summary, groups = records.range_report(
         store,
@@ -291,7 +287,7 @@ def group_report(store: Store, from_date: str, to_date: str) -> dict[str, object
     return summary
 
 
-def group_occupancy(store: Store, service_code: str, service_date: str) -> dict[str, object]:
+def group_occupancy(store: Store, service_code: str, service_date: str) -> values.Report:
     """Seat occupancy split between individual sales and group blocks.
 
     Confirmed groups reserve seats without tickets; paid groups occupy

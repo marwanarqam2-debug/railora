@@ -86,10 +86,10 @@ class Signal(records.Record):
     def next_inspection_due_on(self) -> date:
         return self.inspected_anchor + timedelta(days=self.inspection_interval_days)
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {"next_inspection_due_on": self.next_inspection_due_on.isoformat()}
 
-    def dated_dict(self, on_day: date) -> dict[str, object]:
+    def dated_dict(self, on_day: date) -> values.Report:
         """Presentation as of a day, with the inspection clock judged."""
         return records.inspection_dated(
             self.to_dict(), status=self.status, due_on=self.next_inspection_due_on, on_day=on_day
@@ -339,7 +339,7 @@ def inspect_signal(
     condition_grade: str = "good",
     severity: str = "none",
     findings: str = "",
-) -> dict[str, object]:
+) -> values.Report:
     """Inspect a signal; a linked asset records it as an asset inspection.
 
     That is the integration point with the asset register: findings,

@@ -69,9 +69,9 @@ def draft_notice(
     channel: str,
     valid_from: str,
     valid_to: str,
-    station_code: str | None = None,
-    reading_reference: str | None = None,
-    restriction_reference: str | None = None,
+    station_code: values.MaybeStr = None,
+    reading_reference: values.MaybeStr = None,
+    restriction_reference: values.MaybeStr = None,
 ) -> WeatherNotice:
     """Draft a passenger notice, tied to its cause where one is named."""
     with store.mutation(actor) as who:
@@ -182,10 +182,10 @@ def withdraw_notice(store: Store, actor: str, reference: str, *, reason: str) ->
 def list_notices(
     store: Store,
     *,
-    status: str | None = None,
-    channel: str | None = None,
-    station_code: str | None = None,
-    on_date: str | None = None,
+    status: values.MaybeStr = None,
+    channel: values.MaybeStr = None,
+    station_code: values.MaybeStr = None,
+    on_date: values.MaybeStr = None,
 ) -> list[WeatherNotice]:
     """Notices by state, channel, station or the day they speak for."""
     rows = store.fetchall(

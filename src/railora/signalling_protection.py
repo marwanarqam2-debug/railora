@@ -45,7 +45,7 @@ _FITMENT_SELECT = (
 _fitment_from_row = records.row_factory(ProtectionFitment)
 
 
-def _fitment_entry(fitment: ProtectionFitment, **extra: object) -> dict[str, object]:
+def _fitment_entry(fitment: ProtectionFitment, **extra: object) -> values.Report:
     """One fitment as a report entry, shared by check and expiry."""
     return {
         "unit": fitment.unit_code,
@@ -61,7 +61,7 @@ def _expiry_error(message: str) -> ValidationError:
     return ValidationError(message, code="protection_expiry")
 
 
-def _unit_row(store: Store, unit_code: str) -> dict[str, object]:
+def _unit_row(store: Store, unit_code: str) -> values.Report:
     code = values.require_code(unit_code, field="unit code")
     row = store.fetchone("SELECT code, kind, status FROM stock_units WHERE code = ?", (code,))
     if row is None:
@@ -166,7 +166,7 @@ def _route_section_ids(store: Store, service: timetable.Service) -> list[int]:
     return [sections[frozenset(pair)] for pair in pairs if frozenset(pair) in sections]
 
 
-def required_level(store: Store, service: timetable.Service) -> dict[str, object]:
+def required_level(store: Store, service: timetable.Service) -> values.Report:
     """The highest protection level signals on this service's route demand."""
     section_ids = _route_section_ids(store, service)
     stations = [stop.station_code for stop in service.stops]
@@ -189,7 +189,7 @@ def required_level(store: Store, service: timetable.Service) -> dict[str, object
     return {"required_level": level, "demanding_signals": demanding}
 
 
-def check_unit(store: Store, service: timetable.Service, unit_code: str) -> dict[str, object]:
+def check_unit(store: Store, service: timetable.Service, unit_code: str) -> values.Report:
     """Whether one unit may work a service, protection-wise, and why not."""
     fitment = get_fitment(store, unit_code)
     requirement = required_level(store, service)
@@ -255,7 +255,7 @@ class SpadEvent(records.Record):
 
     presentation_drop = ("id", "service_id", "occurred_min")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {"occurred_at": values.format_clock(self.occurred_min)}
 
 
@@ -395,11 +395,11 @@ def list_spads(
     )
 
 
-def expiry_plan(store: Store, *, on_date: str, horizon_days: int = 90) -> dict[str, object]:
+def expiry_plan(store: Store, *, on_date: str, horizon_days: int = 90) -> values.Report:
     """Protection certifications expired or expiring inside the horizon."""
     day, horizon = values.plan_window(on_date, horizon_days)
-    expired: list[dict[str, object]] = []
-    expiring: list[dict[str, object]] = []
+    expired: list[values.Report] = []
+    expiring: list[values.Report] = []
     for fitment in list_fitments(store):
         if fitment.expires_on is None:
             continue

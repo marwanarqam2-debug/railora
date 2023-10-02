@@ -64,7 +64,7 @@ class InterlockingRoute(records.Record):
 
     presentation_drop = ("id", "section_id", "service_id", "start_min", "end_min")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return records.clock_presentation(self.start_min, self.end_min, self.route_date)
 
 
@@ -94,9 +94,9 @@ def degraded_covering(store: Store, section_id: int, day: str, start: int, end: 
 
 def route_conflicts(
     store: Store, section_id: int, day: str, start: int, end: int
-) -> list[dict[str, object]]:
+) -> list[values.Report]:
     """Set routes, possessions and open failures clashing with a window."""
-    clashes: list[dict[str, object]] = []
+    clashes: list[values.Report] = []
     sources = (
         (
             "route",
@@ -127,7 +127,7 @@ def _route_window(route_date: str, start_min: int, end_min: int) -> tuple[str, i
     return day, start, end
 
 
-def _open_failures(store: Store, section_id: int) -> list[dict[str, object]]:
+def _open_failures(store: Store, section_id: int) -> list[values.Report]:
     """Open signal failures anywhere on a section, oldest first."""
     rows = store.fetchall(
         "SELECT f.reference AS reference, f.signal_code AS signal_code, "
@@ -141,7 +141,7 @@ def _open_failures(store: Store, section_id: int) -> list[dict[str, object]]:
 
 def _section_conflicts(
     store: Store, origin: signalling.Signal, day: str, start: int, end: int
-) -> tuple[network.Section, list[dict[str, object]]]:
+) -> tuple[network.Section, list[values.Report]]:
     """The origin signal's section and everything clashing then."""
     section = network.get_section(store, cast(int, origin.section_id))
     return section, route_conflicts(store, section.id, day, start, end)
@@ -293,7 +293,7 @@ def route_preview(
     start_min: int,
     end_min: int,
     route_date: str,
-) -> dict[str, object]:
+) -> values.Report:
     """Whether a route could be set then, and everything stopping it.
 
     The read-only twin of :func:`set_route`: conflicts, open failures
@@ -306,7 +306,7 @@ def route_preview(
     preview_problems: list[str] = []
     if origin.status == "retired" or target.status == "retired":
         preview_problems.append("a retired signal cannot be routed over")
-    base: dict[str, object] = {
+    base: values.Report = {
         "from_signal": origin.code,
         "to_signal": target.code,
         "date": day,

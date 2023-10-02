@@ -228,7 +228,7 @@ def list_restrictions(
 
 def effective_speed_limit(
     store: Store, from_code: str, to_code: str, *, on_date: str
-) -> dict[str, object]:
+) -> values.Report:
     """Line speed on a section as slowed by restrictions in force that day."""
     speed_day = values.on_day(on_date)
     section = network.require_section(store, from_code, to_code)

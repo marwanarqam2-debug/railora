@@ -280,7 +280,7 @@ def set_tenant_status(store: Store, actor: str | None, code: str, status: str) -
     return get_tenant(store, code)
 
 
-def tenant_billing(store: Store, code: str) -> dict[str, object]:
+def tenant_billing(store: Store, code: str) -> values.Report:
     """Tenant plus the billing customer rent invoices are raised against."""
     tenant = get_tenant(store, code)
     customer = invoicing_customers.get_customer(store, tenant.code)

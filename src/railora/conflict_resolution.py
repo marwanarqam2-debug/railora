@@ -20,7 +20,7 @@ from railora.store import Store
 
 _SEVERITY_RANK = {"low": 1, "medium": 2, "high": 3}
 # Every diagnosis/gate answer is one JSON-ready report dict.
-Report = dict[str, object]
+Report = values.Report
 
 
 def _knock_on(store: Store, service: timetable.Service, conflicts: list[Report]) -> list[Report]:

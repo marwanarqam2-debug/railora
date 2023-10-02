@@ -135,7 +135,7 @@ def earn_points(
     ticket_reference: str,
     *,
     earned_on: str,
-) -> dict[str, object]:
+) -> values.Report:
     """Credit points for one presented ticket, once only."""
     earned = values.parse_date(earned_on, field="earned date")
     with store.mutation(actor) as who:
@@ -201,7 +201,7 @@ def _live_lots(store: Store, member: LoyaltyMember, day: date) -> list[PointsLot
     )
 
 
-def points_balance(store: Store, code: str, *, on_date: str | None = None) -> dict[str, object]:
+def points_balance(store: Store, code: str, *, on_date: str | None = None) -> values.Report:
     holder = get_member(store, code)
     balance_day = values.date_or_today(on_date, field="on date")
     live = _live_lots(store, holder, balance_day)
@@ -281,14 +281,14 @@ def redeem_points(
 
 def list_members(
     store: Store, *, status: str | None = None, on_date: str | None = None
-) -> list[dict[str, object]]:
+) -> list[values.Report]:
     clauses = ""
     params: tuple[object, ...] = ()
     if status is not None:
         clauses = "WHERE status = ? "
         params = (values.require_choice(status, ("active", "suspended"), field="status"),)
     members = store.query(_MEMBER_SELECT + clauses + "ORDER BY code", params, _member_from_row)
-    standings: list[dict[str, object]] = []
+    standings: list[values.Report] = []
     for person in members:
         balance = points_balance(store, person.code, on_date=on_date)
         standings.append(
@@ -301,7 +301,7 @@ def list_members(
     return standings
 
 
-def loyalty_report(store: Store, *, on_date: str | None = None) -> dict[str, object]:
+def loyalty_report(store: Store, *, on_date: str | None = None) -> values.Report:
     report_day = values.date_or_today(on_date, field="on date")
     members = store.query(_MEMBER_SELECT + "ORDER BY code", (), _member_from_row)
     tiers = {"bronze": 0, "silver": 0, "gold": 0}

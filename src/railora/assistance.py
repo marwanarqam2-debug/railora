@@ -53,7 +53,7 @@ class AssistanceBooking(records.Record):
     compensation_status: str = "none"
     compensation_note: str = ""
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return records.money_presentation(compensation=self.compensation_cents)
 
 
@@ -279,7 +279,7 @@ def list_bookings(
     )
 
 
-def station_day_list(store: Store, station: str, service_date: str) -> dict[str, object]:
+def station_day_list(store: Store, station: str, service_date: str) -> values.Report:
     """Boardings and alightings needing staff at one station on one day."""
     day_station = network.require_station_code(store, station)
     day = values.parse_date(service_date, field="service date")

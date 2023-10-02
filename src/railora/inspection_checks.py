@@ -313,7 +313,7 @@ def list_checks(
     )
 
 
-def shift_detail(store: Store, reference: str) -> dict[str, object]:
+def shift_detail(store: Store, reference: str) -> values.Report:
     shift = inspections.get_shift(store, reference)
     checks = list_checks(store, shift_reference=reference)
     return {

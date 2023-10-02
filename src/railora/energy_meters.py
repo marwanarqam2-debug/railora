@@ -143,7 +143,7 @@ def record_reading(
     read_on: str,
     cumulative_milli_kwh: int,
     regenerated_milli_kwh: int = 0,
-) -> dict[str, object]:
+) -> values.Report:
     """Append a cumulative reading; both counters only move forward.
 
     A reading is checked against its neighbours on both sides, so a
@@ -195,7 +195,7 @@ def record_reading(
     return reading_entry(store, meter.code, day)
 
 
-def reading_entry(store: Store, meter_code: str, read_on: str) -> dict[str, object]:
+def reading_entry(store: Store, meter_code: str, read_on: str) -> values.Report:
     row = store.fetchone(
         "SELECT meter_code, read_on, cumulative_milli_kwh, regenerated_milli_kwh, created_by "
         "FROM energy_readings WHERE meter_code = ? AND read_on = ?",
@@ -207,7 +207,7 @@ def reading_entry(store: Store, meter_code: str, read_on: str) -> dict[str, obje
     return entry
 
 
-def list_readings(store: Store, meter_code: str) -> list[dict[str, object]]:
+def list_readings(store: Store, meter_code: str) -> list[values.Report]:
     meter = get_meter(store, meter_code)
     rows = store.fetchall(
         "SELECT read_on FROM energy_readings WHERE meter_code = ? ORDER BY read_on",
@@ -216,7 +216,7 @@ def list_readings(store: Store, meter_code: str) -> list[dict[str, object]]:
     return [reading_entry(store, meter.code, str(row["read_on"])) for row in rows]
 
 
-def meter_usage(store: Store, meter_code: str, from_date: str, to_date: str) -> dict[str, object]:
+def meter_usage(store: Store, meter_code: str, from_date: str, to_date: str) -> values.Report:
     """Net kWh between the readings bracketing a range, priced at the rate.
 
     Usage is the counter delta between the last reading on or before

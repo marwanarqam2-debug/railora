@@ -64,7 +64,7 @@ class RetailLease(records.Record):
         """Last day the tenant holds the unit, termination included."""
         return self.ended_on or self.ends_on
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return records.money_presentation(
             rent_monthly=self.rent_cents_monthly,
             deposit=self.deposit_cents,

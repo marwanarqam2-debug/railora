@@ -39,7 +39,7 @@ class WorkOrder(records.Record):
 
     presentation_drop = ("id", "estimated_cost_cents")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return records.money_presentation(estimated_cost=self.estimated_cost_cents)
 
 

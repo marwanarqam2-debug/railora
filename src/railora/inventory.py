@@ -43,7 +43,7 @@ def set_inventory(
     travel_class: str = "standard",
     capacity: int | None = None,
     overbook_allowance: int = 0,
-) -> dict[str, object]:
+) -> values.Report:
     chosen = travel_class_of(travel_class)
     allowance = values.require_int_range(
         overbook_allowance, field="overbook_allowance", minimum=0, maximum=1000
@@ -101,7 +101,7 @@ def set_inventory(
 
 def inventory_view(
     store: Store, service_code: str, service_date: str, *, travel_class: str = "standard"
-) -> dict[str, object]:
+) -> values.Report:
     view_class = travel_class_of(travel_class)
     viewed = timetable.get_service(store, service_code, service_date)
     row = inventory_row(store, viewed, view_class)
@@ -147,7 +147,7 @@ def set_bucket(
     rank: int,
     booking_limit: int,
     travel_class: str = "standard",
-) -> dict[str, object]:
+) -> values.Report:
     bucket_class = travel_class_of(travel_class)
     bucket_name = values.require_code(bucket_code, field="bucket code")
     bucket_rank = values.require_int_range(rank, field="rank", minimum=1, maximum=20)
@@ -206,7 +206,7 @@ def set_status(
     status: str,
     travel_class: str = "standard",
     bucket_code: str | None = None,
-) -> dict[str, object]:
+) -> values.Report:
     """Open or close a whole class inventory, or one bucket within it."""
     status_class = travel_class_of(travel_class)
     wanted = values.require_choice(status, OPEN_CLOSED, field="status")
@@ -294,7 +294,7 @@ def check_sale(
 
 def record_denied_boarding(
     store: Store, actor: str | None, ticket_reference: str, *, compensation_cents: int
-) -> dict[str, object]:
+) -> values.Report:
     """Compensate a sold ticket holder when the service is oversold."""
     amount = values.require_int_range(
         compensation_cents, field="compensation_cents", minimum=0, maximum=10**6

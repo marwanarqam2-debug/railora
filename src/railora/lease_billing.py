@@ -28,7 +28,12 @@ def _period_start(period: str) -> date:
 
 
 def invoice_rent(
-    store: Store, actor: str | None, reference: str, *, period: str, issued_on: str | None = None
+    store: Store,
+    actor: str | None,
+    reference: str,
+    *,
+    period: str,
+    issued_on: str | None = None,
 ) -> invoicing.FreightInvoice:
     """Bill one month of rent, issued through the invoice lifecycle.
 
@@ -197,7 +202,7 @@ def return_deposit(
     return leases.get_lease(store, reference)
 
 
-def lease_detail(store: Store, reference: str) -> dict[str, object]:
+def lease_detail(store: Store, reference: str) -> values.Report:
     """One lease with its deposit ledger and rent invoices."""
     lease = leases.get_lease(store, reference)
     events = records.dict_rows(

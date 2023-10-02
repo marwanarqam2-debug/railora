@@ -76,7 +76,7 @@ def _unit_distance_m(store: Store, unit_code: str, start: str, end: str | None) 
 
 def component_view(
     store: Store, component: UnitComponent, *, on_date: str | None = None
-) -> dict[str, object]:
+) -> values.Report:
     """One component with derived mileage and remaining life."""
     day = values.date_or_today(on_date, field="date")
     worked_m = _unit_distance_m(
@@ -126,7 +126,7 @@ def _installed_component(store: Store, component_id: int) -> UnitComponent:
     return component
 
 
-def health_counts(views: list[dict[str, object]]) -> dict[str, object]:
+def health_counts(views: list[values.Report]) -> values.Report:
     return {
         "overdue": sum(1 for view in views if view["health"] == "overdue"),
         "partial": any(view["health"] == "overdue" for view in views),
@@ -143,7 +143,7 @@ def install_component(
     installed_on: str,
     life_km: int | None = None,
     life_days: int | None = None,
-) -> dict[str, object]:
+) -> values.Report:
     """Install a serialised component on a unit with a life limit."""
     chosen_kind = values.require_choice(kind, COMPONENT_KINDS, field="kind")
     serial_text = values.require_text(serial, field="serial", max_length=64)
@@ -203,7 +203,7 @@ def install_component(
 
 def remove_component(
     store: Store, actor: str | None, component_id: int, *, removed_on: str
-) -> dict[str, object]:
+) -> values.Report:
     """Remove an installed component, freezing its worked mileage."""
     removed = values.parse_date(removed_on, field="removed date")
     with store.mutation(actor) as who:
@@ -232,7 +232,7 @@ def inspect_component(
     *,
     inspected_on: str,
     extend_days: int = 0,
-) -> dict[str, object]:
+) -> values.Report:
     """Record a passed inspection, optionally extending calendar life."""
     inspected = values.parse_date(inspected_on, field="inspected date")
     extension = values.require_int_range(extend_days, field="extend_days", minimum=0, maximum=3650)
@@ -267,7 +267,7 @@ def replace_component(
     on_date: str,
     life_km: int | None = None,
     life_days: int | None = None,
-) -> dict[str, object]:
+) -> values.Report:
     """Atomically remove a component and install its successor."""
     old = get_component(store, component_id)
     remove_component(store, actor, component_id, removed_on=on_date)
@@ -290,7 +290,7 @@ def list_components(
     status: str | None = None,
     kind: str | None = None,
     on_date: str | None = None,
-) -> list[dict[str, object]]:
+) -> list[values.Report]:
     wanted_status = values.choice_or_none(status, COMPONENT_STATUSES, field="status")
     wanted_kind = values.choice_or_none(kind, COMPONENT_KINDS, field="kind")
     rows = store.query(

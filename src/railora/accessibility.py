@@ -50,7 +50,7 @@ class AccessibilityProfile(records.Record):
 
     presentation_drop = ("staffed_from_min", "staffed_to_min")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "staffed_from": (
                 values.format_clock(self.staffed_from_min)
@@ -270,7 +270,7 @@ def list_audits(
     )
 
 
-def audits_due(store: Store, on_date: str, *, within_days: int = 90) -> dict[str, object]:
+def audits_due(store: Store, on_date: str, *, within_days: int = 90) -> values.Report:
     """Active audits expired or expiring inside the horizon, oldest first."""
     audits_day = values.parse_date(on_date, field="date")
     horizon = values.require_int_range(within_days, field="within_days", minimum=0, maximum=730)

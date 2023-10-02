@@ -73,7 +73,7 @@ class InspectionShift(records.Record):
 
     presentation_drop = ("starts_min", "ends_min")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return values.clock_window(self.starts_min, self.ends_min)
 
 
@@ -104,7 +104,7 @@ def _require_inspector(store: Store, code: str, day: date, station: str) -> crew
         )
     standing = certifications.member_compliance(store, member.code, on_date=day.isoformat())
     if not standing["compliant"]:
-        gap_rows = cast("list[dict[str, object]]", standing["gaps"])
+        gap_rows = cast("list[values.Report]", standing["gaps"])
         gaps = ", ".join(str(gap["kind"]) for gap in gap_rows)
         raise ConflictError(
             f"{member.code} lacks current {gaps} certification on {day}",

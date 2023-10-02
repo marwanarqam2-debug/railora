@@ -16,7 +16,7 @@ from railora.store import Store
 
 def _issued_between(
     store: Store, from_date: str, to_date: str, customer_code: str | None = None
-) -> tuple[dict[str, object], list[invoicing.FreightInvoice]]:
+) -> tuple[values.Report, list[invoicing.FreightInvoice]]:
     start, end = values.parse_date_range(from_date, to_date, max_days=366)
     invoices = [
         invoice
@@ -26,7 +26,7 @@ def _issued_between(
     return values.range_fields(start, end), invoices
 
 
-def overdue_invoices(store: Store, on_date: str) -> list[dict[str, object]]:
+def overdue_invoices(store: Store, on_date: str) -> list[values.Report]:
     """Open invoices past due, oldest due date first, with days overdue."""
     overdue_day = values.parse_date(on_date, field="date")
     entries = []
@@ -47,7 +47,7 @@ def overdue_invoices(store: Store, on_date: str) -> list[dict[str, object]]:
 
 def customer_statement(
     store: Store, customer_code: str, from_date: str, to_date: str
-) -> dict[str, object]:
+) -> values.Report:
     """A customer's invoices in a range with outstanding and headroom."""
     customer = invoicing_customers.get_customer(store, customer_code)
     envelope, invoices = _issued_between(store, from_date, to_date, customer.code)
@@ -66,10 +66,10 @@ def customer_statement(
     }
 
 
-def invoicing_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def invoicing_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Invoices issued in a range by customer and status."""
     envelope, invoices = _issued_between(store, from_date, to_date)
-    groups: dict[tuple[str, str], dict[str, object]] = {}
+    groups: dict[tuple[str, str], values.Report] = {}
     for invoice in invoices:
         key = (invoice.customer_code, invoice.status)
         group = groups.setdefault(
@@ -96,7 +96,7 @@ def invoicing_report(store: Store, from_date: str, to_date: str) -> dict[str, ob
     }
 
 
-def invoice_aging(store: Store, on_date: str) -> dict[str, object]:
+def invoice_aging(store: Store, on_date: str) -> values.Report:
     """Open balances bucketed by how far past due they are on a date.
 
     Buckets are current (not yet due), 1-30, 31-60, 61-90 and over 90

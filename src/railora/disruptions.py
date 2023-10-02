@@ -95,7 +95,7 @@ class Disruption(records.Record):
             self.declared_on, self.declared_min
         )
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "section": (f"{self.section_from}-{self.section_to}" if self.section_from else None),
             "declared_at": values.format_clock(self.declared_min),

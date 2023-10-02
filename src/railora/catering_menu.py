@@ -27,7 +27,7 @@ class CateringItem(records.Record):
     price_cents: int
     active: bool = True
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {"price": values.format_money(self.price_cents)}
 
 

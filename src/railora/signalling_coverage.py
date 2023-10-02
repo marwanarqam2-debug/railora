@@ -48,9 +48,7 @@ def _bucket_name(days: int, buckets: tuple[tuple[str, int | None, int | None], .
     return buckets[-1][0]
 
 
-def _unit_entry(
-    fitment: signalling_protection.ProtectionFitment, **extra: object
-) -> dict[str, object]:
+def _unit_entry(fitment: signalling_protection.ProtectionFitment, **extra: object) -> values.Report:
     """One powered unit's fitment as a coverage entry."""
     return {
         "unit": fitment.unit_code,
@@ -62,7 +60,7 @@ def _unit_entry(
     }
 
 
-def signal_inventory(store: Store, *, on_date: str) -> dict[str, object]:
+def signal_inventory(store: Store, *, on_date: str) -> values.Report:
     """The signal register counted every way the manager asks for.
 
     Kind, direction, status, place and protection level, plus the
@@ -123,7 +121,7 @@ def signal_inventory(store: Store, *, on_date: str) -> dict[str, object]:
     }
 
 
-def inspection_forecast(store: Store, *, on_date: str, horizon_days: int = 90) -> dict[str, object]:
+def inspection_forecast(store: Store, *, on_date: str, horizon_days: int = 90) -> values.Report:
     """Signal inspections bucketed by how soon they fall due.
 
     The plan command lists the signals; the forecast counts them
@@ -131,7 +129,7 @@ def inspection_forecast(store: Store, *, on_date: str, horizon_days: int = 90) -
     as a workload problem, not discovered one due date at a time.
     """
     day, horizon = values.plan_window(on_date, horizon_days)
-    buckets: dict[str, list[dict[str, object]]] = {name: [] for name, _, _ in _DUE_BUCKETS}
+    buckets: dict[str, list[values.Report]] = {name: [] for name, _, _ in _DUE_BUCKETS}
     for signal in signalling.list_signals(store, status="active"):
         due_in = (signal.next_inspection_due_on - day).days
         if due_in > horizon and due_in > 90:
@@ -178,7 +176,7 @@ def _fitment_state(fitment: signalling_protection.ProtectionFitment, day: date) 
     return "certified"
 
 
-def protection_coverage(store: Store, *, on_date: str) -> dict[str, object]:
+def protection_coverage(store: Store, *, on_date: str) -> values.Report:
     """Powered-fleet protection coverage judged on a stated day.
 
     A unit counts as covered only when its level meets the highest
@@ -197,7 +195,7 @@ def protection_coverage(store: Store, *, on_date: str) -> dict[str, object]:
     by_system = Counter(fitment.system for fitment in fitments)
     by_state = Counter(_fitment_state(fitment, coverage_day) for fitment in fitments)
     kinds: dict[str, dict[str, int]] = {}
-    shortfalls: list[dict[str, object]] = []
+    shortfalls: list[values.Report] = []
     covered = 0
     for fitment in fitments:
         kind_entry = kinds.setdefault(fitment.unit_kind or "unknown", {"units": 0, "covered": 0})
@@ -241,7 +239,7 @@ def protection_coverage(store: Store, *, on_date: str) -> dict[str, object]:
     }
 
 
-def expiry_forecast(store: Store, *, on_date: str) -> dict[str, object]:
+def expiry_forecast(store: Store, *, on_date: str) -> values.Report:
     """Protection certifications bucketed by time left to run.
 
     The expiry plan lists units inside one horizon; the forecast
@@ -250,7 +248,7 @@ def expiry_forecast(store: Store, *, on_date: str) -> dict[str, object]:
     the same quarter -- is a planning fact, not a surprise.
     """
     forecast_day = values.on_day(on_date)
-    buckets: dict[str, list[dict[str, object]]] = {name: [] for name, _, _ in _EXPIRY_BUCKETS}
+    buckets: dict[str, list[values.Report]] = {name: [] for name, _, _ in _EXPIRY_BUCKETS}
     no_expiry: list[str] = []
     for fitment in signalling_protection.list_fitments(store):
         if fitment.expires_on is None:
@@ -283,7 +281,7 @@ def expiry_forecast(store: Store, *, on_date: str) -> dict[str, object]:
     }
 
 
-def service_coverage(store: Store, *, on_date: str) -> dict[str, object]:
+def service_coverage(store: Store, *, on_date: str) -> values.Report:
     """One service_day's services judged against their route's protection demand.
 
     Every service states the level its route demands, the powered
@@ -293,7 +291,7 @@ def service_coverage(store: Store, *, on_date: str) -> dict[str, object]:
     """
     service_day = values.on_day(on_date)
     services = timetable.list_services(store, service_date=service_day.isoformat())
-    entries: list[dict[str, object]] = []
+    entries: list[values.Report] = []
     covered_services = 0
     uncovered_services = 0
     unformed_services = 0
@@ -362,7 +360,7 @@ def _route_rows(store: Store, start: date, end: date) -> list[Row]:
     )
 
 
-def route_utilisation(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def route_utilisation(store: Store, from_date: str, to_date: str) -> values.Report:
     """How hard interlocking routes worked each section over a range.
 
     Route minutes are the section time locked by set routes;
@@ -372,7 +370,7 @@ def route_utilisation(store: Store, from_date: str, to_date: str) -> dict[str, o
     """
     start, end = values.parse_date_range(from_date, to_date, max_days=366)
     rows = _route_rows(store, start, end)
-    sections: dict[str, dict[str, object]] = {}
+    sections: dict[str, values.Report] = {}
     statuses: Counter[str] = Counter()
     status_minutes: Counter[str] = Counter()
     day_routes: Counter[str] = Counter()
@@ -435,7 +433,7 @@ def route_utilisation(store: Store, from_date: str, to_date: str) -> dict[str, o
     )
 
 
-def coverage_report(store: Store, *, on_date: str) -> dict[str, object]:
+def coverage_report(store: Store, *, on_date: str) -> values.Report:
     """Inventory, protection and service coverage in one dated answer.
 
     The headline a signalling manager opens the report_day with: how many

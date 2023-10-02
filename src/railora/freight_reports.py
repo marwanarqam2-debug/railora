@@ -31,7 +31,7 @@ def consignment_events(store: Store, reference: str) -> list[freight.Consignment
 _FREIGHT_REPORT_FIELDS = ("consignments", "weight_kg", "revenue_cents", "demurrage_cents")
 
 
-def _report_group(row: sqlite3.Row) -> dict[str, object]:
+def _report_group(row: sqlite3.Row) -> values.Report:
     group = records.dict_factory(
         "commodity", "status", *_FREIGHT_REPORT_FIELDS, int_fields=_FREIGHT_REPORT_FIELDS
     )(row)
@@ -39,7 +39,7 @@ def _report_group(row: sqlite3.Row) -> dict[str, object]:
     return group
 
 
-def freight_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def freight_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Consignments, weight and revenue by commodity and status over a range.
 
     Revenue excludes cancelled consignments; weight is reported for every

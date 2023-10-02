@@ -269,7 +269,7 @@ def list_entries(store: Store, possession_id: int) -> list[CostEntry]:
     return cast("list[CostEntry]", rows)
 
 
-def _totals(estimate_cents: int, actual_cents: int) -> dict[str, object]:
+def _totals(estimate_cents: int, actual_cents: int) -> values.Report:
     """Money presentation plus variance: the summary/report envelope."""
     return {
         **records.money_presentation(estimate=estimate_cents, actual=actual_cents),
@@ -277,10 +277,10 @@ def _totals(estimate_cents: int, actual_cents: int) -> dict[str, object]:
     }
 
 
-def cost_summary(store: Store, possession_id: int) -> dict[str, object]:
+def cost_summary(store: Store, possession_id: int) -> values.Report:
     """Estimate vs actual by category, with derived variance."""
     possession = possessions.get_possession(store, possession_id)
-    categories: list[dict[str, object]] = []
+    categories: list[values.Report] = []
     total_estimate = 0
     total_actual = 0
     overrun: list[str] = []
@@ -311,7 +311,7 @@ def cost_summary(store: Store, possession_id: int) -> dict[str, object]:
     }
 
 
-def cost_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def cost_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Approved estimates and actuals by category over a possession range."""
     start, end, estimate_rows = records.range_groups(
         store,

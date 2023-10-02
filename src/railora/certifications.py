@@ -47,7 +47,7 @@ class Certification(records.Record):
             return "due_soon"
         return "current"
 
-    def view(self, day: date) -> dict[str, object]:
+    def view(self, day: date) -> values.Report:
         shown = self.to_dict()
         shown["state"] = self.state_on(day)
         shown["days_left"] = (date.fromisoformat(self.expires_on) - day).days
@@ -196,7 +196,7 @@ def list_certifications(
     crew_code: str | None = None,
     kind: str | None = None,
     on_date: str | None = None,
-) -> list[dict[str, object]]:
+) -> list[values.Report]:
     as_of = _standing_day(on_date)
     cert_crew_id = crew.get_member(store, crew_code).id if crew_code else None
     cert_kind = values.choice_or_none(kind, CERT_KINDS, field="kind")
@@ -209,14 +209,12 @@ def list_certifications(
     return [cert.view(as_of) for cert in listed_certs]
 
 
-def member_compliance(
-    store: Store, crew_code: str, *, on_date: str | None = None
-) -> dict[str, object]:
+def member_compliance(store: Store, crew_code: str, *, on_date: str | None = None) -> values.Report:
     """Whether a member holds every certificate their role requires."""
     assessed = crew.get_member(store, crew_code)
     checked_on = _standing_day(on_date)
-    held: list[dict[str, object]] = []
-    missing: list[dict[str, object]] = []
+    held: list[values.Report] = []
+    missing: list[values.Report] = []
     for required_kind in REQUIRED_CERTS.get(assessed.role, ()):
         live = _live_cert(store, assessed.id, required_kind)
         if live is None:
@@ -238,7 +236,7 @@ def member_compliance(
     }
 
 
-def compliance_gaps(store: Store, *, on_date: str | None = None) -> dict[str, object]:
+def compliance_gaps(store: Store, *, on_date: str | None = None) -> values.Report:
     """Every member who may not work their role on the given day."""
     census_day = _standing_day(on_date)
     members = crew.list_members(store)
@@ -258,7 +256,7 @@ def compliance_gaps(store: Store, *, on_date: str | None = None) -> dict[str, ob
     }
 
 
-def expiry_horizon(store: Store, *, on_date: str, within_days: int = 90) -> dict[str, object]:
+def expiry_horizon(store: Store, *, on_date: str, within_days: int = 90) -> values.Report:
     """Live certificates expiring inside the horizon, soonest first."""
     horizon_start = values.parse_date(on_date, field="on date")
     span = values.require_int_range(within_days, field="within_days", minimum=0, maximum=3650)
@@ -278,7 +276,7 @@ def expiry_horizon(store: Store, *, on_date: str, within_days: int = 90) -> dict
     }
 
 
-def certification_report(store: Store, *, on_date: str | None = None) -> dict[str, object]:
+def certification_report(store: Store, *, on_date: str | None = None) -> values.Report:
     report_day = _standing_day(on_date)
     certs = store.query(_CERT_SELECT + "ORDER BY c.kind", (), _cert_from_row)
     by_kind: dict[str, dict[str, int]] = {}
@@ -301,11 +299,11 @@ def certification_report(store: Store, *, on_date: str | None = None) -> dict[st
     }
 
 
-def requirement_matrix(store: Store, *, on_date: str | None = None) -> dict[str, object]:
+def requirement_matrix(store: Store, *, on_date: str | None = None) -> values.Report:
     """Required kinds per role with how many members currently satisfy each."""
     matrix_day = _standing_day(on_date)
     roster = crew.list_members(store)
-    roles: dict[str, dict[str, object]] = {}
+    roles: dict[str, values.Report] = {}
     for role_name, kinds in REQUIRED_CERTS.items():
         holders = [person for person in roster if person.role == role_name]
         per_kind: dict[str, int] = {}

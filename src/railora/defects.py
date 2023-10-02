@@ -117,7 +117,7 @@ def list_defects(
     )
 
 
-def open_defects_for_service(store: Store, service: timetable.Service) -> list[dict[str, object]]:
+def open_defects_for_service(store: Store, service: timetable.Service) -> list[values.Report]:
     """Open defects on formed units, worst first, for readiness."""
     return store.query(
         "SELECT u.code AS unit, d.id AS defect_id, d.severity AS severity, "
@@ -134,7 +134,7 @@ def open_defects_for_service(store: Store, service: timetable.Service) -> list[d
     )
 
 
-def defect_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def defect_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Defects reported in a range, grouped by severity and status."""
     defect_summary, _groups = records.range_report(
         store,
@@ -161,7 +161,7 @@ def defect_report(store: Store, from_date: str, to_date: str) -> dict[str, objec
     return defect_summary
 
 
-def stale_defects(store: Store, on_date: str, *, min_age_days: int = 7) -> dict[str, object]:
+def stale_defects(store: Store, on_date: str, *, min_age_days: int = 7) -> values.Report:
     """Open defects at least ``min_age_days`` old on ``on_date``.
 
     Age is whole days from the report date; blocking defects sort
@@ -170,7 +170,7 @@ def stale_defects(store: Store, on_date: str, *, min_age_days: int = 7) -> dict[
     """
     on_day = values.parse_date(on_date, field="on date")
     floor = values.require_int_range(min_age_days, field="min_age_days", minimum=0, maximum=3650)
-    entries: list[dict[str, object]] = []
+    entries: list[values.Report] = []
     for defect in list_defects(store, status="open"):
         reported_day = date.fromisoformat(defect.reported_at[:10])
         age_days = (on_day - reported_day).days

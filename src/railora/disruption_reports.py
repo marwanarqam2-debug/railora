@@ -24,7 +24,7 @@ from railora.errors import ValidationError
 from railora.store import Store
 
 
-def disruption_detail(store: Store, reference: str) -> dict[str, object]:
+def disruption_detail(store: Store, reference: str) -> values.Report:
     """One disruption with every alteration and notice attached to it."""
     detailed = disruptions.get_disruption(store, reference)
     return {
@@ -43,7 +43,7 @@ def disruption_detail(store: Store, reference: str) -> dict[str, object]:
     }
 
 
-def disruption_summary(store: Store, reference: str) -> dict[str, object]:
+def disruption_summary(store: Store, reference: str) -> values.Report:
     """Duration, services touched and alteration mix for one event."""
     summarised = disruptions.get_disruption(store, reference)
     summary_alterations = disruption_alterations.list_alterations(
@@ -83,9 +83,7 @@ def disruption_summary(store: Store, reference: str) -> dict[str, object]:
     }
 
 
-def affected_services(
-    store: Store, reference: str, *, on_date: str | None = None
-) -> dict[str, object]:
+def affected_services(store: Store, reference: str, *, on_date: str | None = None) -> values.Report:
     """Published services touching the location on one date (default: declared)."""
     scoped = disruptions.get_disruption(store, reference)
     scoped_day = (
@@ -97,7 +95,7 @@ def affected_services(
         for alteration in disruption_alterations.list_alterations(store)
         if alteration.status in ("planned", "applied")
     }
-    touching: list[dict[str, object]] = []
+    touching: list[values.Report] = []
     for candidate in timetable.list_services(store, service_date=scoped_day, status="published"):
         if not disruptions.service_affected(scoped, candidate, scoped_sections):
             continue
@@ -131,10 +129,10 @@ def _alteration_percent(alteration: disruption_alterations.Alteration) -> int:
     return 0
 
 
-def compensation_eligibility(store: Store, reference: str) -> dict[str, object]:
+def compensation_eligibility(store: Store, reference: str) -> values.Report:
     """Tickets the delay ladder would pay for, priced but not filed."""
     priced_parent = disruptions.get_disruption(store, reference)
-    eligible_rows: list[dict[str, object]] = []
+    eligible_rows: list[values.Report] = []
     exposure_cents = 0
     for priced_alteration in disruption_alterations.list_alterations(
         store, disruption_reference=priced_parent.reference
@@ -173,7 +171,7 @@ def compensation_eligibility(store: Store, reference: str) -> dict[str, object]:
     }
 
 
-def station_notices(store: Store, station: str, *, on_date: str) -> dict[str, object]:
+def station_notices(store: Store, station: str, *, on_date: str) -> values.Report:
     """Live passenger notices relevant to one station on one date."""
     board_station = network.require_station_code(store, station)
     board_day = values.parse_date(on_date, field="on date").isoformat()
@@ -211,7 +209,7 @@ def station_notices(store: Store, station: str, *, on_date: str) -> dict[str, ob
     }
 
 
-def disruption_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def disruption_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Declared disruptions in a range, by cause/severity/status."""
     report_start, report_end = values.parse_date_range(from_date, to_date)
     if (report_end - report_start).days > 366:

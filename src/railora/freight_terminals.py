@@ -133,7 +133,7 @@ def list_terminals(store: Store, *, status: str | None = None) -> list[FreightTe
 
 def set_section_capacity(
     store: Store, actor: str | None, from_code: str, to_code: str, *, capacity_kg: int
-) -> dict[str, object]:
+) -> values.Report:
     """Set a section's daily freight capacity; zero closes it to flows."""
     capacity = values.int_range(capacity_kg, "capacity_kg", 0, 100000000)
     with store.mutation(actor) as who:

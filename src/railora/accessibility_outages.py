@@ -50,7 +50,7 @@ _OUTAGE_SELECT = (
 )
 
 
-def _affected_bookings(store: Store, outage: AccessibilityOutage) -> list[dict[str, object]]:
+def _affected_bookings(store: Store, outage: AccessibilityOutage) -> list[values.Report]:
     """Live assistance at the outage station inside its window."""
     window_end = outage.restored_on or outage.expected_restore_on
     rows = store.fetchall(
@@ -65,7 +65,7 @@ def _affected_bookings(store: Store, outage: AccessibilityOutage) -> list[dict[s
     return [dict(row) for row in rows]
 
 
-def _outage_entry(store: Store, outage: AccessibilityOutage) -> dict[str, object]:
+def _outage_entry(store: Store, outage: AccessibilityOutage) -> values.Report:
     affected = _affected_bookings(store, outage)
     return {
         **outage.to_dict(),
@@ -85,7 +85,7 @@ def open_outage(
     started_on: str,
     expected_restore_on: str | None = None,
     note: str = "",
-) -> dict[str, object]:
+) -> values.Report:
     """Open an outage over an accessibility facility, closing it meanwhile."""
     reason = values.require_choice(cause, OUTAGE_CAUSES, field="cause")
     started = values.parse_date(started_on, field="started_on")
@@ -165,13 +165,13 @@ get_outage = records.reference_getter(
 )
 
 
-def outage_detail(store: Store, reference: str) -> dict[str, object]:
+def outage_detail(store: Store, reference: str) -> values.Report:
     return _outage_entry(store, get_outage(store, reference))
 
 
 def restore_outage(
     store: Store, actor: str | None, reference: str, *, restored_on: str
-) -> dict[str, object]:
+) -> values.Report:
     """Restore an outage and reopen its facility."""
     restored = values.parse_date(restored_on, field="restored_on")
     with store.mutation(actor) as who:

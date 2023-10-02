@@ -53,7 +53,7 @@ class RiskAssessment(records.Record):
     def residual_score(self) -> int:
         return safety.risk_score(self.residual_likelihood, self.residual_severity)
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         band = safety.risk_band(self.residual_score)
         return {
             "residual_score": self.residual_score,
@@ -280,7 +280,7 @@ def _service_kilometres(store: Store, first: str, last: str) -> float:
 
 def performance_report(
     store: Store, from_date: str, to_date: str, *, on_date: str
-) -> dict[str, object]:
+) -> values.Report:
     """Safety performance over a range, judged as of ``on_date``."""
     first, last = values.parse_date_range(from_date, to_date)
     report_day = values.on_day(on_date)
