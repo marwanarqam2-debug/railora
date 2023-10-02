@@ -167,8 +167,10 @@ def health(store: Store, *, on_date: str | None = None) -> dict[str, object]:
         "(SELECT COUNT(*) FROM weather_notices WHERE status = 'published' "
         "AND valid_from <= ? AND valid_to >= ?) AS published_weather_notices, "
         "(SELECT COUNT(*) FROM weather_notices WHERE status = 'draft' "
-        "AND valid_from <= ? AND valid_to >= ?) AS draft_weather_notices",
-        (day.isoformat(),) * 25,
+        "AND valid_from <= ? AND valid_to >= ?) AS draft_weather_notices, "
+        "(SELECT COUNT(*) FROM weather_drills WHERE status = 'scheduled' "
+        "AND scheduled_on < ?) AS overdue_weather_drills",
+        (day.isoformat(),) * 26,
     )
     warnings = dict(row) if row is not None else {}
     return {
@@ -328,6 +330,10 @@ def metrics_text(store: Store) -> str:
         (
             "railora_weather_notices_by_status",
             "SELECT ? AS metric, status, COUNT(*) AS n FROM weather_notices GROUP BY status",
+        ),
+        (
+            "railora_weather_drills_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM weather_drills GROUP BY status",
         ),
         (
             "railora_safety_assessments_by_status",
