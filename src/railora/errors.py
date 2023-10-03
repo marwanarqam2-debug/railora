@@ -15,6 +15,8 @@ parsing message text.
 
 from __future__ import annotations
 
+from railora import values
+
 
 class RailoraError(Exception):
     """Base class for every error Railora raises on purpose."""
@@ -28,7 +30,7 @@ class RailoraError(Exception):
         if code is not None:
             self.code = code
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self) -> values.Report:
         return {"error": self.code, "message": self.message, "exit_status": self.exit_status}
 
 

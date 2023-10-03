@@ -7,12 +7,12 @@ integer cents until the final formatting step.
 
 from __future__ import annotations
 
-from railora import journeys, network, records, stock, timetable
+from railora import journeys, network, records, stock, timetable, values
 from railora.store import Store
 from railora.values import format_clock, format_money, parse_date, parse_date_range, range_entry
 
 
-def daily_summary(store: Store, service_date: str) -> dict[str, object]:
+def daily_summary(store: Store, service_date: str) -> values.Report:
     """One day in two queries: service mix, then every aggregate at once."""
     day = parse_date(service_date, field="date").isoformat()
     mix_rows = store.fetchall(
@@ -78,7 +78,7 @@ def daily_summary(store: Store, service_date: str) -> dict[str, object]:
 
 def departure_board(
     store: Store, station_code: str, service_date: str, *, after_min: int = 0, limit: int = 50
-) -> list[dict[str, object]]:
+) -> list[values.Report]:
     """Published departures from a station, in time order, capped loudly.
 
     The limit is explicit in the result contract: callers asking for more
@@ -89,7 +89,7 @@ def departure_board(
     """
     departure_station = network.get_station(store, station_code)
     day = parse_date(service_date, field="date").isoformat()
-    departures: list[tuple[int, str, dict[str, object]]] = []
+    departures: list[tuple[int, str, values.Report]] = []
     for service in timetable.list_services(store, service_date=day, status="published"):
         for stop in service.stops:
             if stop.station_code != departure_station.code or stop.departure_min is None:
@@ -106,7 +106,7 @@ def departure_board(
     return board
 
 
-def revenue_by_fare(store: Store, *, service_date: str | None = None) -> list[dict[str, object]]:
+def revenue_by_fare(store: Store, *, service_date: str | None = None) -> list[values.Report]:
     day = parse_date(service_date, field="date").isoformat() if service_date else None
     return store.query(
         "SELECT f.code AS fare, COUNT(*) AS tickets, "
@@ -129,7 +129,7 @@ def revenue_by_fare(store: Store, *, service_date: str | None = None) -> list[di
     )
 
 
-def network_overview(store: Store) -> dict[str, object]:
+def network_overview(store: Store) -> values.Report:
     row = store.fetchone(
         "SELECT (SELECT COUNT(*) FROM stations) AS stations, "
         "(SELECT COUNT(*) FROM sections) AS sections, "
@@ -152,7 +152,7 @@ def network_overview(store: Store) -> dict[str, object]:
     }
 
 
-def service_load(store: Store, service: timetable.Service) -> dict[str, object]:
+def service_load(store: Store, service: timetable.Service) -> values.Report:
     """Seats sold against formation capacity for one service."""
     seats = stock.formation_seats(store, service)
     row = store.fetchone(
@@ -177,7 +177,7 @@ def _date_range(from_date: str, to_date: str) -> tuple[str, str]:
     return start.isoformat(), end.isoformat()
 
 
-def punctuality(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def punctuality(store: Store, from_date: str, to_date: str) -> values.Report:
     """Incident delay by service over a range, worst first.
 
     Delay minutes are the recorded incident delay, not a claim about
@@ -213,7 +213,7 @@ def punctuality(store: Store, from_date: str, to_date: str) -> dict[str, object]
     )
 
 
-def possession_calendar(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def possession_calendar(store: Store, from_date: str, to_date: str) -> values.Report:
     """Engineering possessions in a range, grouped by day with durations."""
     start, end = _date_range(from_date, to_date)
     possession_rows = store.fetchall(
@@ -225,7 +225,7 @@ def possession_calendar(store: Store, from_date: str, to_date: str) -> dict[str,
         "ORDER BY p.possession_date, p.start_min, p.id",
         (start, end),
     )
-    days: dict[str, list[dict[str, object]]] = {}
+    days: dict[str, list[values.Report]] = {}
     minutes_by_status: dict[str, int] = {}
     for row in possession_rows:
         duration = int(row["end_min"]) - int(row["start_min"])
@@ -250,7 +250,7 @@ def possession_calendar(store: Store, from_date: str, to_date: str) -> dict[str,
     )
 
 
-def revenue_range(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def revenue_range(store: Store, from_date: str, to_date: str) -> values.Report:
     """Daily net revenue across tickets, freight, passes and penalties.
 
     Ticket revenue is attributed to the service date, freight to its

@@ -16,7 +16,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from railora import reports
+from railora import reports, values
 from railora.store import Store
 from railora.values import date_or_today
 
@@ -27,7 +27,7 @@ class JsonFormatter(logging.Formatter):
     """One JSON object per log record, with stable field names."""
 
     def format(self, record: logging.LogRecord) -> str:
-        payload: dict[str, object] = {
+        payload: values.Report = {
             "level": record.levelname.lower(),
             "logger": record.name,
             "message": record.getMessage(),
@@ -74,7 +74,7 @@ def log_command(logger: logging.Logger, command: str) -> Iterator[dict[str, int 
         )
 
 
-def health(store: Store, *, on_date: str | None = None) -> dict[str, object]:
+def health(store: Store, *, on_date: str | None = None) -> values.Report:
     """Database integrity, schema, headline counts and operational warnings.
 
     Warnings are counts an operator should act on -- open incident

@@ -16,7 +16,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date
 
-from railora import duty_rules, network, records, stock, timetable
+from railora import duty_rules, network, records, stock, timetable, values
 from railora.errors import ConflictError, StateError
 from railora.store import Store, utc_now_iso
 from railora.values import (
@@ -76,7 +76,7 @@ class Unavailability(records.Record):
         start = date.fromisoformat(self.from_date)
         return (date.fromisoformat(self.to_date) - start).days + 1
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {"days": self.days}
 
 

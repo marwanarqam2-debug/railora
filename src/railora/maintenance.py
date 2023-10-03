@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import records, stock
+from railora import records, stock, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import (
@@ -68,7 +68,7 @@ class MaintenanceRecord(records.Record):
 
     presentation_drop = ("estimated_cents", "actual_cents", "parts_cents")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "estimated": format_money(self.estimated_cents),
             "estimated_cents": self.estimated_cents,

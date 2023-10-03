@@ -14,7 +14,7 @@ import heapq
 from dataclasses import dataclass
 from typing import ClassVar
 
-from railora import records
+from railora import records, values
 from railora.errors import ConflictError, NotFoundError, ValidationError
 from railora.store import Store, utc_now_iso
 from railora.values import (
@@ -66,7 +66,7 @@ class Section(records.Record):
 
     presentation_rename: ClassVar[dict[str, str]] = {"from_code": "from", "to_code": "to"}
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {"min_running_minutes": round(self.min_running_minutes, 2)}
 
 
@@ -283,7 +283,7 @@ class Route:
     distance_m: int
     min_running_minutes: float
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self) -> values.Report:
         return {
             "stations": list(self.stations),
             "section_ids": [section.id for section in self.sections],

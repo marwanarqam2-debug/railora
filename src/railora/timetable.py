@@ -26,7 +26,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Protocol
 
-from railora import network, records
+from railora import network, records, values
 from railora.errors import (
     ConflictError,
     StateError,
@@ -62,7 +62,7 @@ class Stop:
     def end_min(self) -> int:
         return self.departure_min if self.departure_min is not None else (self.arrival_min or 0)
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self) -> values.Report:
         return {
             "seq": self.seq,
             "station": self.station_code,
@@ -83,15 +83,15 @@ class Service:
     status: str
     stops: tuple[Stop, ...] = ()
 
-    def identity_fields(self) -> dict[str, object]:
+    def identity_fields(self) -> values.Report:
         """The service/date pair every report row about a service carries."""
         return {"service": self.code, "date": self.service_date}
 
-    def entry(self, **extra: object) -> dict[str, object]:
+    def entry(self, **extra: object) -> values.Report:
         """Identity fields plus report-specific extras, one dict."""
         return {**self.identity_fields(), **extra}
 
-    def summary_fields(self) -> dict[str, object]:
+    def summary_fields(self) -> values.Report:
         """Identity plus kind/status, for planning reports over services."""
         return {**self.identity_fields(), "kind": self.kind, "status": self.status}
 
@@ -108,8 +108,8 @@ class Service:
     def destination(self) -> str | None:
         return self.stops[-1].station_code if self.stops else None
 
-    def to_dict(self, *, with_stops: bool = True) -> dict[str, object]:
-        result: dict[str, object] = {
+    def to_dict(self, *, with_stops: bool = True) -> values.Report:
+        result: values.Report = {
             "id": self.id,
             "code": self.code,
             "date": self.service_date,

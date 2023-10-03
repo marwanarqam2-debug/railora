@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import incidents, records, ticket_changes, tickets
+from railora import incidents, records, ticket_changes, tickets, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import choice_or_none, format_money, percent_of, require_choice
@@ -193,7 +193,7 @@ def list_claims(
     )
 
 
-def compensation_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def compensation_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Claims by status over a range, attributed to the service date.
 
     Filed, approved and paid money are stated separately so the report

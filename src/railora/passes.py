@@ -22,7 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from railora import network, records, ticket_changes, tickets
+from railora import network, records, ticket_changes, tickets, values
 from railora.errors import ConflictError, StateError, ValidationError
 from railora.store import Store, utc_now_iso
 from railora.values import (
@@ -92,7 +92,7 @@ class SeasonPass(records.Record):
 
     presentation_drop = ("id", "refund_cents", "extension_cents")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             **records.money_pair(self.price_cents, self.refund_cents),
             "duration_days": self.duration_days,
@@ -243,7 +243,7 @@ def list_passes(
 
 def validate_pass(
     store: Store, reference: str, *, on_date: str, origin: str, destination: str
-) -> dict[str, object]:
+) -> values.Report:
     """Whether a pass covers a journey, with every reason it does not."""
     season_pass = get_pass(store, reference)
     day = parse_date(on_date, field="date")
@@ -324,7 +324,7 @@ _PASS_REPORT_FIELDS = (
 )
 
 
-def pass_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def pass_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Season passes starting in a range, by class, with money and freezes.
 
     Attribution is the first valid day. Extension money is stated apart

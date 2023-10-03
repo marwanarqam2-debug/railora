@@ -12,17 +12,17 @@ from __future__ import annotations
 
 from datetime import date
 
-from railora import crew, crew_coverage, defects, stock, timetable
+from railora import crew, crew_coverage, defects, stock, timetable, values
 from railora.store import Store
 from railora.values import format_clock, parse_date_range, range_entry
 
 
-def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> dict[str, object]:
+def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> values.Report:
     """Duties, rest gaps and weekly totals for one member over a range."""
     duty_member = crew.get_member(store, crew_code)
     start, end = parse_date_range(from_date, to_date)
     duties = sorted(crew.duties_for(store, duty_member), key=lambda item: item[1][0])
-    entries: list[dict[str, object]] = []
+    entries: list[values.Report] = []
     weekly: dict[str, int] = {}
     previous_end: int | None = None
     total = 0
@@ -68,7 +68,7 @@ def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> d
     )
 
 
-def readiness(store: Store, service: timetable.Service) -> dict[str, object]:
+def readiness(store: Store, service: timetable.Service) -> values.Report:
     """Whether stock and crew make this service operable, and what is missing."""
     units = stock.formation(store, service)
     members = crew.roster_for(store, service)

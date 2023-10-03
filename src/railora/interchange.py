@@ -21,6 +21,7 @@ from typing import Any
 from railora import (
     network,
     tickets,
+    values,
     weather,
     weather_restrictions,
     weather_seasons,
@@ -93,7 +94,7 @@ _READING_CSV_COLUMNS = (
 )
 
 
-def export_network(store: Store) -> dict[str, object]:
+def export_network(store: Store) -> values.Report:
     return {
         "format": EXPORT_FORMAT,
         "version": EXPORT_VERSION,
@@ -178,10 +179,10 @@ def _import_rows(
     rows: list[Any],
     fields: set[str],
     add: Callable[[dict[str, Any]], None],
-) -> tuple[int, list[dict[str, object]]]:
+) -> tuple[int, list[values.Report]]:
     """Apply one kind of import row, savepoint per row, errors by number."""
     imported = 0
-    errors: list[dict[str, object]] = []
+    errors: list[values.Report] = []
     for index, raw in enumerate(rows, 1):
         try:
             with store.savepoint(f"{kind}_{index}"):
@@ -194,7 +195,7 @@ def _import_rows(
     return imported, errors
 
 
-def import_network(store: Store, actor: str | None, payload: Any) -> dict[str, object]:
+def import_network(store: Store, actor: str | None, payload: Any) -> values.Report:
     """Import stations and sections; per-row failures are reported, not fatal.
 
     The result carries ``partial: true`` when any row failed, so the CLI can
@@ -218,7 +219,7 @@ def import_network(store: Store, actor: str | None, payload: Any) -> dict[str, o
             "stations, sections, weather_readings and seasonal_plans must be arrays"
         )
     imported = {"stations": 0, "sections": 0, "weather_readings": 0, "seasonal_plans": 0}
-    errors: list[dict[str, object]] = []
+    errors: list[values.Report] = []
 
     def add_station(row: dict[str, Any]) -> None:
         network.add_station(
@@ -338,9 +339,7 @@ def export_stations_csv(store: Store) -> str:
     return buffer.getvalue()
 
 
-def write_export(
-    store: Store, path: str | Path, *, csv_stations: bool = False
-) -> dict[str, object]:
+def write_export(store: Store, path: str | Path, *, csv_stations: bool = False) -> values.Report:
     target = Path(path)
     try:
         if csv_stations:
@@ -367,7 +366,7 @@ def read_import(path: str | Path) -> Any:
         raise ValidationError(f"import file is not valid JSON: {exc}", code="bad_json") from exc
 
 
-def backup(store: Store, path: str | Path) -> dict[str, object]:
+def backup(store: Store, path: str | Path) -> values.Report:
     target = Path(path)
     if target.exists():
         raise StorageError(f"backup target {target} already exists; refusing to overwrite")
@@ -389,7 +388,7 @@ def backup(store: Store, path: str | Path) -> dict[str, object]:
 
 def restore(
     backup_path: str | Path, target_path: str | Path, *, force: bool = False
-) -> dict[str, object]:
+) -> values.Report:
     source = Path(backup_path)
     target = Path(target_path)
     if not source.exists():

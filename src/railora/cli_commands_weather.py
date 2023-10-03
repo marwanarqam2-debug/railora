@@ -11,6 +11,7 @@ import argparse
 
 from railora import (
     interchange,
+    values,
     weather,
     weather_activations,
     weather_analytics,
@@ -87,7 +88,7 @@ def _reading(kind: str) -> Handler:
     ).to_dict()
 
 
-def _assess(store: Store, reference: str) -> dict[str, object]:
+def _assess(store: Store, reference: str) -> values.Report:
     """One reading's threshold assessment alone, closure partial."""
     reading = weather.get_reading(store, reference)
     judged = reading.assessment

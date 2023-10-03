@@ -10,12 +10,12 @@ from __future__ import annotations
 
 import argparse
 
-from railora import depot_reports, depots, shunt_moves, stabling, stabling_departures
+from railora import depot_reports, depots, shunt_moves, stabling, stabling_departures, values
 from railora.cli_handlers import Handler, dicts, listed
 from railora.values import parse_clock
 
 
-def _planned_out(args: argparse.Namespace) -> dict[str, object]:
+def _planned_out(args: argparse.Namespace) -> values.Report:
     return {
         "planned_out_on": args.planned_out_on,
         "planned_out_min": (

@@ -14,7 +14,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date
 
-from railora import network, records, scheduling, signalling_protection, timetable
+from railora import network, records, scheduling, signalling_protection, timetable, values
 from railora.errors import ConflictError, NotFoundError, StateError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import choice_or_none, require_choice, require_code, require_int_range
@@ -233,9 +233,7 @@ def _check_assignable(store: Store, service: timetable.Service, unit: StockUnit)
             )
 
 
-def _open_maintenance_due(
-    store: Store, unit: StockUnit, service_date: str
-) -> dict[str, object] | None:
+def _open_maintenance_due(store: Store, unit: StockUnit, service_date: str) -> values.Report | None:
     row = store.fetchone(
         "SELECT kind, description, due_date FROM maintenance_records "
         "WHERE unit_id = ? AND status IN ('scheduled', 'in_progress') "
@@ -245,7 +243,7 @@ def _open_maintenance_due(
     return dict(row) if row is not None else None
 
 
-def maintenance_warnings(store: Store, service: timetable.Service) -> list[dict[str, object]]:
+def maintenance_warnings(store: Store, service: timetable.Service) -> list[values.Report]:
     """Open maintenance due on/before the service date for formed units."""
     return store.query(
         "SELECT u.code AS unit, m.kind AS kind, m.description AS description, "
@@ -307,7 +305,7 @@ def formation_capacity_kg(store: Store, service: timetable.Service) -> int:
     return _formation_total(store, service, "capacity_kg")
 
 
-def unit_history(store: Store, unit_code: str, *, limit: int = 100) -> dict[str, object]:
+def unit_history(store: Store, unit_code: str, *, limit: int = 100) -> values.Report:
     """Audit trail touching one unit: status, formation and maintenance.
 
     Formation and maintenance audit rows name the service/record as the
