@@ -586,7 +586,7 @@ class AuditTests(WeatherTestCase):
             phenomenon="flood",
             severity="critical",
             adhesion_risk=None,
-            precip_tenths_mm=1600,
+            precip_tenths_mm=1650,
             section_from="BRK",
             section_to="CRD",
         )

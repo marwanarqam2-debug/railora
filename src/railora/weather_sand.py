@@ -114,7 +114,6 @@ def _record_movement(
     store: Store,
     who: str,
     sand_store: SandStore,
-    *,
     kind: str,
     quantity_kg: int,
     moved_on: str,
@@ -183,16 +182,7 @@ def deliver(
     with store.mutation(actor) as who:
         sand_store, day = _checked_store_day(store, station_code, moved_on)
         _positive_quantity(quantity_kg, "a delivery must add a positive quantity")
-        return _record_movement(
-            store,
-            who,
-            sand_store,
-            kind="delivery",
-            quantity_kg=quantity_kg,
-            moved_on=day,
-            run_reference=None,
-            note=note,
-        )
+        return _record_movement(store, who, sand_store, "delivery", quantity_kg, day, None, note)
 
 
 def issue(
@@ -235,14 +225,7 @@ def issue(
                 )
             checked_run = run.reference
         return _record_movement(
-            store,
-            who,
-            sand_store,
-            kind="issue",
-            quantity_kg=-quantity_kg,
-            moved_on=day,
-            run_reference=checked_run,
-            note=note,
+            store, who, sand_store, "issue", -quantity_kg, day, checked_run, note
         )
 
 
@@ -265,16 +248,7 @@ def adjust(
                 "an adjustment needs a note saying what the count found",
                 code="sand_adjustment_note",
             )
-        return _record_movement(
-            store,
-            who,
-            sand_store,
-            kind="adjustment",
-            quantity_kg=quantity_kg,
-            moved_on=day,
-            run_reference=None,
-            note=note,
-        )
+        return _record_movement(store, who, sand_store, "adjustment", quantity_kg, day, None, note)
 
 
 def list_stores(store: Store) -> list[values.Report]:
