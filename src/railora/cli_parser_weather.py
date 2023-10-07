@@ -289,3 +289,13 @@ def add_weather_commands(commands: SubParsers) -> None:
     _dated_leaf(weather, "unit-readiness", "one unit's weather kit judged", "unit")
     equipment_expiry = _dated_leaf(weather, "equipment-expiry", "weather kit checks expiring soon")
     helpers.int_options(equipment_expiry, optional=("--horizon-days",))
+    for verify_name, verify_help in (
+        ("calibration", "forecast severity against observed severity"),
+        ("measure-bias", "signed forecast error by measure"),
+        ("phenomenon-skill", "which phenomena verify worst"),
+        ("place-skill", "which places verify worst"),
+        ("source-skill", "which forecast source verifies worst"),
+        ("verification", "calibration, bias and skill together"),
+    ):
+        verify_leaf = helpers.leaf(weather, verify_name, verify_help)
+        helpers.range_args(verify_leaf)

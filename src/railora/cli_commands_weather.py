@@ -28,6 +28,7 @@ from railora import (
     weather_sand,
     weather_scenarios,
     weather_seasons,
+    weather_verification,
 )
 from railora import weather_impact as impact
 from railora import weather_restrictions as restrictions
@@ -451,4 +452,10 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "equipment-expiry": lambda a, s: weather_equipment.equipment_expiry(
         s, a.on_date, horizon_days=a.horizon_days or 30
     ),
+    "calibration": range_report(weather_verification.calibration),
+    "measure-bias": range_report(weather_verification.measure_bias),
+    "phenomenon-skill": range_report(weather_verification.phenomenon_skill),
+    "place-skill": range_report(weather_verification.place_skill),
+    "source-skill": range_report(weather_verification.source_skill),
+    "verification": range_report(weather_verification.verification_digest),
 }

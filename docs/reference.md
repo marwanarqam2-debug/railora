@@ -1319,6 +1319,19 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   kind by kind: pass, conditional, fail, expired or unchecked.
 - `weather equipment-expiry --on DATE [--horizon-days N]` — standing
   checks expiring inside the horizon, soonest first.
+- `weather calibration --from DATE --to DATE` — forecast severity
+  against observed severity, critical reliability stated.
+- `weather measure-bias --from DATE --to DATE` — signed forecast
+  error by measure: temperature, gust, precipitation, snow,
+  visibility.
+- `weather phenomenon-skill --from DATE --to DATE` — phenomena
+  ranked by forecast skill, worst first.
+- `weather place-skill --from DATE --to DATE` — places ranked by
+  forecast skill, worst first.
+- `weather source-skill --from DATE --to DATE` — forecast sources
+  ranked by skill, worst first.
+- `weather verification --from DATE --to DATE` — calibration, bias
+  and skill in one season-review answer.
 
 ## report
 

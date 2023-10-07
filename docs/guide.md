@@ -1738,3 +1738,20 @@ gives the same judgement for one unit at the depot gate, and
 inside the horizon so re-checks are booked before the kit goes stale
 rather than after. Health counts standing failed checks, and the
 Prometheus gauges break equipment checks down by result.
+
+### Forecast verification
+
+Accuracy counts hits; verification asks whether a forecast deserves
+its authority. `weather calibration --from DATE --to DATE` sets
+forecast severity against observed severity cell by cell, so a source
+that cries critical and delivers major is visible in the matrix, and
+critical reliability states how often a critical forecast was a
+critical day. `weather measure-bias` shows the signed error by
+measure -- forecasts running hot, gusty or wet against what arrived
+-- where unsigned accuracy hid the direction. Phenomenon, place and
+source skill rank where verification fails worst, under-forecasts
+named, because a missed critical on one exposed section matters more
+than a tidy network average. `weather verification` gathers the
+three into the answer a season review writes its next thresholds
+from: which phenomena to distrust, which places to watch, and which
+source has earned the right to trigger an activation.

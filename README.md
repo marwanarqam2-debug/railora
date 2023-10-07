@@ -135,6 +135,9 @@ MIT. Copyright (c) 2022 Marwan Othman.
   each powered unit's sanders, wipers, demisters, heating, cooling
   and de-icing kit, and fleet readiness names the units whose kit
   is failed, conditional or stale before the season arrives.
+  Forecast verification calibrates severity against what arrived,
+  signs the measure bias, and ranks phenomenon, place and source
+  skill for the season review.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.

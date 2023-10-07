@@ -16,6 +16,7 @@ from railora import weather_planning as planning
 from railora import weather_review as review
 from railora import weather_sand as sand
 from railora.errors import RailoraError
+from railora.values import parse_clock
 from railora_fixtures import DAY
 from test_weather import WeatherTestCase
 
@@ -544,3 +545,71 @@ class EquipmentTests(WeatherTestCase):
             "weather", "equipment-expiry", "--on", DAY, "--horizon-days", "90"
         )
         self.assertEqual(expiry["expiring_total"], 1)
+
+
+class VerificationTests(WeatherTestCase):
+    def seed_forecast_pairs(self) -> None:
+        self.reading(kind="forecast", severity="critical", adhesion_risk=90, source="met office")
+        self.reading(severity="major", adhesion_risk=75)
+        self.reading(
+            kind="forecast",
+            phenomenon="wind",
+            severity="major",
+            adhesion_risk=None,
+            gust_kmh=95,
+            wind_kmh=70,
+            source="lineside sensor",
+            start_min=parse_clock("12:00"),
+            end_min=parse_clock("18:00"),
+        )
+        self.reading(
+            phenomenon="wind",
+            severity="critical",
+            adhesion_risk=None,
+            gust_kmh=125,
+            wind_kmh=90,
+            start_min=parse_clock("12:00"),
+            end_min=parse_clock("18:00"),
+        )
+
+    def test_calibration_and_bias(self) -> None:
+        from railora import weather_verification as verification
+
+        self.seed_forecast_pairs()
+        calibrated = verification.calibration(self.store, *RANGE)
+        self.assertEqual(calibrated["forecasts"], 2)
+        critical = calibrated["calibration"][2]
+        self.assertEqual(critical["observed"], {"minor": 0, "major": 1, "critical": 0})
+        self.assertEqual(calibrated["critical_reliability_percent"], 0.0)
+        self.assertTrue(calibrated["partial"])
+        biased = verification.measure_bias(self.store, *RANGE)
+        gust = next(entry for entry in biased["measures"] if entry["measure"] == "gust_kmh")
+        self.assertEqual(gust["mean_bias"], -30.0)
+        self.assertEqual(gust["forecast_low"], 1)
+
+    def test_skill_by_phenomenon_place_and_source(self) -> None:
+        from railora import weather_verification as verification
+
+        self.seed_forecast_pairs()
+        phenomena = verification.phenomenon_skill(self.store, *RANGE)
+        self.assertEqual(phenomena["worst_phenomenon"], "leaf_fall")
+        self.assertTrue(phenomena["partial"])
+        places = verification.place_skill(self.store, *RANGE)
+        self.assertEqual(places["places"][0]["place"], "ALP-BRK")
+        sources = verification.source_skill(self.store, *RANGE)
+        self.assertEqual(len(sources["sources"]), 2)
+        digest = verification.verification_digest(self.store, *RANGE)
+        self.assertEqual(digest["forecasts"], 2)
+        self.assertTrue(digest["partial"])
+
+    def test_verification_cli_and_empty_range(self) -> None:
+        from railora import weather_verification as verification
+
+        empty = verification.verification_digest(self.store, "2027-01-01", "2027-01-31")
+        self.assert_fields(empty, forecasts=0, worst_phenomenon=None)
+        self.assertFalse(empty["partial"])
+        self.seed_forecast_pairs()
+        payload = self.cli_partial("weather", "verification", "--from", "2026-12-01", "--to", DAY)
+        self.assertEqual(payload["forecasts"], 2)
+        calibrated = self.cli_partial("weather", "calibration", "--from", "2026-12-01", "--to", DAY)
+        self.assertEqual(calibrated["critical_reliability_percent"], 0.0)
