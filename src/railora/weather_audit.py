@@ -21,7 +21,7 @@ from railora.store import Store
 
 def unanswered_critical(store: Store, from_date: str, to_date: str) -> values.Report:
     """Critical readings no restriction or closure ever answered."""
-    audit_from, audit_to = values.year_range(from_date, to_date)
+    audit_from, audit_to = values.year_range_text(from_date, to_date)
     rows = records.dict_rows(
         store,
         "SELECT r.reference AS reference, r.phenomenon AS phenomenon, "
@@ -34,7 +34,7 @@ def unanswered_critical(store: Store, from_date: str, to_date: str) -> values.Re
         "AND NOT EXISTS (SELECT 1 FROM weather_restrictions w "
         "WHERE w.reading_id = r.id) "
         "ORDER BY r.valid_on, r.reference",
-        (audit_from.isoformat(), audit_to.isoformat()),
+        (audit_from, audit_to),
     )
     return {
         **values.range_fields(audit_from, audit_to),
@@ -46,7 +46,7 @@ def unanswered_critical(store: Store, from_date: str, to_date: str) -> values.Re
 
 def restrictions_without_treatment(store: Store, from_date: str, to_date: str) -> values.Report:
     """Adhesion restrictions with no completed treatment that day."""
-    audit_from, audit_to = values.year_range(from_date, to_date)
+    audit_from, audit_to = values.year_range_text(from_date, to_date)
     rows = records.dict_rows(
         store,
         "SELECT w.reference AS reference, r.phenomenon AS phenomenon, "
@@ -61,7 +61,7 @@ def restrictions_without_treatment(store: Store, from_date: str, to_date: str) -
         "WHERE t.section_id = w.section_id AND t.run_on = w.imposed_on "
         "AND t.status = 'completed') "
         "ORDER BY w.imposed_on, w.reference",
-        (audit_from.isoformat(), audit_to.isoformat()),
+        (audit_from, audit_to),
     )
     return {
         **values.range_fields(audit_from, audit_to),
@@ -73,7 +73,7 @@ def restrictions_without_treatment(store: Store, from_date: str, to_date: str) -
 
 def closures_without_inspection(store: Store, from_date: str, to_date: str) -> values.Report:
     """Weather closures whose inspection possession is missing or open."""
-    audit_from, audit_to = values.year_range(from_date, to_date)
+    audit_from, audit_to = values.year_range_text(from_date, to_date)
     rows = records.dict_rows(
         store,
         "SELECT w.reference AS reference, r.phenomenon AS phenomenon, "
@@ -87,7 +87,7 @@ def closures_without_inspection(store: Store, from_date: str, to_date: str) -> v
         "WHERE w.kind = 'closure' AND w.imposed_on BETWEEN ? AND ? "
         "AND (w.possession_id IS NULL OR p.status NOT IN ('completed', 'cancelled')) "
         "ORDER BY w.imposed_on, w.reference",
-        (audit_from.isoformat(), audit_to.isoformat()),
+        (audit_from, audit_to),
     )
     return {
         **values.range_fields(audit_from, audit_to),
@@ -100,7 +100,7 @@ def closures_without_inspection(store: Store, from_date: str, to_date: str) -> v
 
 def unjustified_treatment(store: Store, from_date: str, to_date: str) -> values.Report:
     """Completed treatment with no reading linked or standing nearby."""
-    audit_from, audit_to = values.year_range(from_date, to_date)
+    audit_from, audit_to = values.year_range_text(from_date, to_date)
     rows = records.dict_rows(
         store,
         "SELECT t.reference AS reference, t.kind AS kind, t.run_on AS run_on, "
@@ -114,7 +114,7 @@ def unjustified_treatment(store: Store, from_date: str, to_date: str) -> values.
         "AND r.status = 'active' "
         "AND r.phenomenon IN ('leaf_fall', 'ice', 'snow')) "
         "ORDER BY t.run_on, t.reference",
-        (audit_from.isoformat(), audit_to.isoformat()),
+        (audit_from, audit_to),
     )
     return {
         **values.range_fields(audit_from, audit_to),
@@ -151,22 +151,22 @@ def withdrawn_triggers(store: Store) -> values.Report:
 
 def sand_reconciliation(store: Store, from_date: str, to_date: str) -> values.Report:
     """Sand laid by completed runs against sand issued from stores."""
-    audit_from, audit_to = values.year_range(from_date, to_date)
+    audit_from, audit_to = values.year_range_text(from_date, to_date)
     laid = sum(
         run.sand_kg
         for run in treatment.list_runs(store, status="completed")
-        if audit_from.isoformat() <= run.run_on <= audit_to.isoformat()
+        if audit_from <= run.run_on <= audit_to
     )
     issued = sum(
         -movement.quantity_kg
         for movement in sand.list_movements(store, kind="issue")
-        if audit_from.isoformat() <= movement.moved_on <= audit_to.isoformat()
+        if audit_from <= movement.moved_on <= audit_to
     )
     unissued_runs = [
         run.reference
         for run in treatment.list_runs(store, status="completed")
         if run.sand_kg > 0
-        and audit_from.isoformat() <= run.run_on <= audit_to.isoformat()
+        and audit_from <= run.run_on <= audit_to
         and not any(
             movement.run_reference == run.reference
             for movement in sand.list_movements(store, kind="issue")

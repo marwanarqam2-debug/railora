@@ -257,6 +257,12 @@ def year_range(from_date: str, to_date: str) -> tuple[date, date]:
     return parse_date_range(from_date, to_date, max_days=366)
 
 
+def year_range_text(from_date: str, to_date: str) -> tuple[str, str]:
+    """A year-capped report range as ISO text, ready for SQL and answers."""
+    first_day, last_day = year_range(from_date, to_date)
+    return first_day.isoformat(), last_day.isoformat()
+
+
 def mean_or_none(total: int, count: int) -> float | None:
     """A one-decimal mean, or None when there is nothing to average."""
     return round(total / count, 1) if count else None

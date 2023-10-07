@@ -28,14 +28,9 @@ from railora.store import Store
 _HEAT_ASSET_KINDS = ("rail", "sleeper", "ballast", "points")
 
 
-def _range(from_date: str, to_date: str) -> tuple[str, str]:
-    first_day, last_day = values.year_range(from_date, to_date)
-    return first_day.isoformat(), last_day.isoformat()
-
-
 def delay_attribution(store: Store, from_date: str, to_date: str) -> values.Report:
     """Weather delay against all delay, by severity and worst service."""
-    delay_from, delay_to = _range(from_date, to_date)
+    delay_from, delay_to = values.year_range_text(from_date, to_date)
     totals = store.fetchone(
         "SELECT COALESCE(SUM(i.delay_min), 0) AS total_delay, "
         "COALESCE(SUM(CASE WHEN i.category = 'weather' THEN i.delay_min END), 0) "
@@ -92,7 +87,7 @@ def delay_attribution(store: Store, from_date: str, to_date: str) -> values.Repo
 
 def weather_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """The range in one answer: readings, restrictions, treatment, delay."""
-    report_from, report_to = _range(from_date, to_date)
+    report_from, report_to = values.year_range_text(from_date, to_date)
     by_phenomenon = records.dict_rows(
         store,
         "SELECT phenomenon, kind, COUNT(*) AS readings, "
@@ -160,7 +155,7 @@ def forecast_accuracy(store: Store, from_date: str, to_date: str) -> values.Repo
     nobody forecast is a miss -- the two errors a railway feels
     differently, counted separately.
     """
-    accuracy_from, accuracy_to = _range(from_date, to_date)
+    accuracy_from, accuracy_to = values.year_range_text(from_date, to_date)
     readings = [
         row for row in weather.list_readings(store) if accuracy_from <= row.valid_on <= accuracy_to
     ]
