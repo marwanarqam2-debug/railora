@@ -20,7 +20,7 @@ def _percent(used: int, capacity: int) -> float:
 
 def flow_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Tonnage by corridor and hub, bottleneck sections, over a range."""
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
+    start, end = values.year_range(from_date, to_date)
     days = (end - start).days + 1
     flows = [
         flow

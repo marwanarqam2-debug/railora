@@ -136,7 +136,7 @@ def _scan_gaps(
     store: Store, from_date: str, to_date: str
 ) -> tuple[date, date, int, list[tuple[timetable.Service, list[str]]]]:
     """Coverable services in range and those with missing roles."""
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
+    start, end = values.year_range(from_date, to_date)
     services = 0
     uncovered: list[tuple[timetable.Service, list[str]]] = []
     for service in timetable.list_services(store):

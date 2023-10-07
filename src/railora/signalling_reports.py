@@ -119,7 +119,7 @@ def _protection_coverage(store: Store, as_of: str) -> values.Report:
 
 def signalling_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Failures by place, degraded minutes, SPADs and protection coverage."""
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
+    start, end = values.year_range(from_date, to_date)
     start_text, end_text = start.isoformat(), end.isoformat()
     failures = _failures_by_place(store, start_text, end_text)
     open_critical = store.scalar_int(

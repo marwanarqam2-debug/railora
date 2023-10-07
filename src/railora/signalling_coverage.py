@@ -368,7 +368,7 @@ def route_utilisation(store: Store, from_date: str, to_date: str) -> values.Repo
     so utilisation can be read as what ran against what was asked
     for. The busiest section and peak day headline the answer.
     """
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
+    start, end = values.year_range(from_date, to_date)
     rows = _route_rows(store, start, end)
     sections: dict[str, values.Report] = {}
     statuses: Counter[str] = Counter()

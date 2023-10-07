@@ -235,7 +235,7 @@ def fatigue_report(store: Store, from_date: str, to_date: str) -> values.Report:
     four, and one per weekly hour beyond forty. Payslip minutes priced
     in the range ride along so fatigue and pay can be read together.
     """
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
+    start, end = values.year_range(from_date, to_date)
     scored_members: list[values.Report] = []
     for member in crew.list_members(store):
         duties = [

@@ -17,7 +17,7 @@ from railora.store import Store
 def _issued_between(
     store: Store, from_date: str, to_date: str, customer_code: str | None = None
 ) -> tuple[values.Report, list[invoicing.FreightInvoice]]:
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
+    start, end = values.year_range(from_date, to_date)
     invoices = [
         invoice
         for invoice in invoicing.list_invoices(store, customer_code=customer_code)

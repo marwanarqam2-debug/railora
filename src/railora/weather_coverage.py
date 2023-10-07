@@ -61,7 +61,7 @@ def reading_coverage(store: Store, on_date: str) -> values.Report:
 
 def threshold_exceedances(store: Store, from_date: str, to_date: str) -> values.Report:
     """Readings that warranted a hard limit or closure, by phenomenon."""
-    exceedance_from, exceedance_to = values.parse_date_range(from_date, to_date, max_days=366)
+    exceedance_from, exceedance_to = values.year_range(from_date, to_date)
     hard: list[values.Report] = []
     by_phenomenon: Counter[str] = Counter()
     for reading in weather.list_readings(store):
@@ -157,7 +157,7 @@ def treatment_coverage(store: Store, on_date: str) -> values.Report:
 
 def forecast_coverage(store: Store, from_date: str, to_date: str) -> values.Report:
     """Forecasts against observations, phenomenon by phenomenon."""
-    forecast_from, forecast_to = values.parse_date_range(from_date, to_date, max_days=366)
+    forecast_from, forecast_to = values.year_range(from_date, to_date)
     forecasts: Counter[str] = Counter()
     observations: Counter[str] = Counter()
     for reading in weather.list_readings(store):

@@ -197,7 +197,7 @@ def recurring_conflicts(store: Store, code: str, from_date: str, to_date: str) -
     pattern that collides every time it runs.
     """
     wanted = values.require_code(code, field="service code")
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
+    start, end = values.year_range(from_date, to_date)
     instances = [
         service
         for service in timetable.list_services(store)

@@ -206,7 +206,7 @@ def generate_services(
     store: Store, actor: str | None, code: str, from_date: str, to_date: str
 ) -> values.Report:
     """Materialise draft services for matching dates, skipping existing."""
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
+    start, end = values.year_range(from_date, to_date)
     generating = get_pattern(store, code)
     if generating.status != "active":
         raise StateError(f"pattern {generating.code} is inactive", code="pattern_inactive")

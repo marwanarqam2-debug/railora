@@ -324,7 +324,7 @@ def list_payslips(
 
 def payroll_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Payslips starting in a range by role and status, with gross totals."""
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
+    start, end = values.year_range(from_date, to_date)
     slips = [
         slip
         for slip in list_payslips(store)
