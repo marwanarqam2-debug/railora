@@ -1307,6 +1307,18 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
 - `weather drills [--status S] [--scenario S]` — the drill register.
 - `weather drill-coverage --on DATE` — scenarios rehearsed in the
   last year, unrehearsed named.
+- `weather equipment-check UNIT --kind K --result R --on DATE
+  [--valid-days N] [--defect T]` — check one powered unit's weather
+  kit (sander, wiper, demister, heating, cooling, de-icer); a
+  conditional or failed check states its defect.
+- `weather equipment-list [--unit CODE] [--kind K] [--result R]` —
+  the equipment check register, newest first.
+- `weather fleet-readiness --on DATE` — powered units whose weather
+  kit is ready, failed and stale kinds named per unit.
+- `weather unit-readiness UNIT --on DATE` — one unit's kit judged
+  kind by kind: pass, conditional, fail, expired or unchecked.
+- `weather equipment-expiry --on DATE [--horizon-days N]` — standing
+  checks expiring inside the horizon, soonest first.
 
 ## report
 

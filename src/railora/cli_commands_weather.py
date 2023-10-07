@@ -19,6 +19,7 @@ from railora import (
     weather_coverage,
     weather_diary,
     weather_drills,
+    weather_equipment,
     weather_notices,
     weather_outlook,
     weather_planning,
@@ -430,4 +431,24 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         lambda a, s: weather_drills.list_drills(s, status=a.status, scenario=a.scenario)
     ),
     "drill-coverage": dated_report(weather_drills.drill_coverage),
+    "equipment-check": lambda a, s: weather_equipment.record_check(
+        s,
+        a.actor,
+        a.unit,
+        kind=a.kind,
+        result=a.result,
+        checked_on=a.on_date,
+        valid_days=a.valid_days or 90,
+        defect=a.defect or "",
+    ).to_dict(),
+    "equipment-list": listed(
+        lambda a, s: weather_equipment.list_checks(
+            s, unit_code=a.unit, kind=a.kind, result=a.result
+        )
+    ),
+    "fleet-readiness": dated_report(weather_equipment.fleet_readiness),
+    "unit-readiness": lambda a, s: weather_equipment.unit_readiness(s, a.unit, a.on_date),
+    "equipment-expiry": lambda a, s: weather_equipment.equipment_expiry(
+        s, a.on_date, horizon_days=a.horizon_days or 30
+    ),
 }

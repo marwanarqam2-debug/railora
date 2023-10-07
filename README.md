@@ -131,7 +131,10 @@ MIT. Copyright (c) 2022 Marwan Othman.
   cross-register audit names critical readings nobody answered,
   closures without inspection and sand laid that no store issued.
   Effectiveness review and the annual review close the loop the
-  next season plan is written from.
+  next season plan is written from. Weather equipment checks judge
+  each powered unit's sanders, wipers, demisters, heating, cooling
+  and de-icing kit, and fleet readiness names the units whose kit
+  is failed, conditional or stale before the season arrives.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.

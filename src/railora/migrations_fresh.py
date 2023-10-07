@@ -99,4 +99,31 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX weather_drills_status_idx ON weather_drills(status, scheduled_on)",
         ),
     ),
+    (
+        52,
+        (
+            # Weather equipment checks: each powered unit's sanders,
+            # wipers, demisters, heating, cooling and de-icing kit,
+            # with a result, a defect where it fell short, and an
+            # expiry after which the check stops speaking.
+            """
+            CREATE TABLE weather_equipment_checks (
+                id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
+                unit_code TEXT NOT NULL REFERENCES stock_units(code),
+                kind TEXT NOT NULL CHECK (kind IN (
+                    'sander', 'wiper', 'demister', 'heating', 'cooling', 'de_icer')),
+                result TEXT NOT NULL CHECK (result IN ('pass', 'conditional', 'fail')),
+                checked_on TEXT NOT NULL, expires_on TEXT NOT NULL,
+                defect TEXT NOT NULL DEFAULT '',
+                checked_by TEXT NOT NULL,
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                CHECK (expires_on > checked_on),
+                CHECK ((result = 'pass') = (defect = ''))
+            )
+            """,
+            "CREATE INDEX weather_equipment_unit_idx "
+            "ON weather_equipment_checks(unit_code, kind, checked_on)",
+        ),
+    ),
 )

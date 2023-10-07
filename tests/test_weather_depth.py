@@ -420,3 +420,127 @@ class ObservabilityDepthTests(WeatherTestCase):
         self.assertEqual(health["warnings"]["overdue_weather_drills"], 1)
         self.assertIn("railora_weather_notices_by_status", metrics)
         self.assertIn("railora_weather_drills_by_status", metrics)
+
+
+class EquipmentTests(WeatherTestCase):
+    def check_all_kinds(self, unit: str = "DMU1", checked_on: str = "2026-12-01") -> None:
+        from railora import weather_equipment as equipment
+
+        for equipment_kind in equipment.EQUIPMENT_KINDS:
+            equipment.record_check(
+                self.store,
+                "sam",
+                unit,
+                kind=equipment_kind,
+                result="pass",
+                checked_on=checked_on,
+                valid_days=120,
+            )
+
+    def test_fleet_readiness_names_failed_and_stale_kit(self) -> None:
+        from railora import weather_equipment as equipment
+
+        self.add_dmu()
+        self.add_dmu("DMU2")
+        self.check_all_kinds()
+        equipment.record_check(
+            self.store,
+            "sam",
+            "DMU2",
+            kind="sander",
+            result="fail",
+            checked_on="2026-12-20",
+            defect="sander pipe blocked with compacted sand",
+        )
+        equipment.record_check(
+            self.store,
+            "sam",
+            "DMU2",
+            kind="heating",
+            result="conditional",
+            checked_on="2026-12-20",
+            defect="one saloon heater trips on full load",
+        )
+        fleet = equipment.fleet_readiness(self.store, DAY)
+        self.assert_fields(fleet, powered_units=2, ready_units=1, unready_units=["DMU2"])
+        self.assertTrue(fleet["partial"])
+        unit = equipment.unit_readiness(self.store, "DMU2", DAY)
+        self.assertEqual(unit["failed_kinds"], ["sander"])
+        self.assertEqual(unit["conditional_kinds"], ["heating"])
+        self.assertEqual(unit["stale_kinds"], ["wiper", "demister", "cooling", "de_icer"])
+        health, metrics = self.health_and_metrics()
+        self.assertEqual(health["warnings"]["failed_weather_equipment"], 1)
+        self.assertIn("railora_weather_equipment_by_result", metrics)
+
+    def test_equipment_check_refusals_and_expiry(self) -> None:
+        from railora import stock
+        from railora import weather_equipment as equipment
+
+        self.add_dmu()
+        stock.add_unit(
+            self.store,
+            "sam",
+            "WAG9",
+            kind="wagon",
+            power="none",
+            home_station="ALP",
+            seats=0,
+            max_speed_kmh=80,
+        )
+        with self.assertRaises(RailoraError):
+            equipment.record_check(
+                self.store, "sam", "WAG9", kind="sander", result="pass", checked_on=DAY
+            )
+        refusals = (
+            {"result": "fail"},
+            {"result": "pass", "defect": "looks fine"},
+            {"result": "pass", "valid_days": 400},
+            {"result": "pass", "kind": "umbrella"},
+        )
+        for refusal in refusals:
+            options = {"kind": "sander", "checked_on": DAY, **refusal}
+            with self.assertRaises(RailoraError):
+                equipment.record_check(self.store, "sam", "DMU1", **options)  # type: ignore[arg-type]
+        equipment.record_check(
+            self.store,
+            "sam",
+            "DMU1",
+            kind="wiper",
+            result="pass",
+            checked_on="2026-12-20",
+            valid_days=10,
+        )
+        expiry = equipment.equipment_expiry(self.store, DAY, horizon_days=30)
+        self.assertEqual(expiry["expiring_total"], 1)
+        self.assertEqual(expiry["expiring"][0]["kind"], "wiper")
+        stale = equipment.unit_readiness(self.store, "DMU1", "2027-02-01")
+        self.assertIn("wiper", stale["stale_kinds"])
+
+    def test_equipment_cli_round_trip(self) -> None:
+        self.add_dmu()
+        checked = self.cli_ok(
+            "weather",
+            "equipment-check",
+            "DMU1",
+            "--kind",
+            "sander",
+            "--result",
+            "conditional",
+            "--on",
+            DAY,
+            "--valid-days",
+            "60",
+            "--defect",
+            "one sandbox lid stiff",
+        )
+        self.assertEqual(checked["result"], "conditional")
+        listed = self.cli_ok("weather", "equipment-list", "--unit", "DMU1")
+        self.assertEqual(len(listed), 1)
+        unit = self.cli_partial("weather", "unit-readiness", "DMU1", "--on", DAY)
+        self.assertEqual(unit["conditional_kinds"], ["sander"])
+        fleet = self.cli_partial("weather", "fleet-readiness", "--on", DAY)
+        self.assertEqual(fleet["unready_units"], ["DMU1"])
+        expiry = self.cli_partial(
+            "weather", "equipment-expiry", "--on", DAY, "--horizon-days", "90"
+        )
+        self.assertEqual(expiry["expiring_total"], 1)

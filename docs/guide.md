@@ -1718,3 +1718,23 @@ as the time it was written, and every later answer --
 diary, audit, accuracy, review -- inherits that honesty
 or its absence. Where the answer is partial, the flag
 names the work; clear the work, never the flag.
+
+### Weather equipment and fleet readiness
+
+Seasonal plans assume the fleet can answer the weather. Before a
+leaf-fall or winter season, check each powered unit's sanders,
+wipers, demisters, heating, cooling and de-icing kit and record the
+result with `weather equipment-check`. A conditional or failed check
+states its defect in words; a pass carries none. Checks expire --
+ninety days by default, a year at most -- because kit that was sound
+last winter is not evidence about this one.
+
+`weather fleet-readiness --on DATE` judges every powered unit kind
+by kind and names the unready units first, with failed, conditional
+and stale kinds separated so control can tell a broken sander from a
+check nobody has renewed. `weather unit-readiness UNIT --on DATE`
+gives the same judgement for one unit at the depot gate, and
+`weather equipment-expiry --on DATE` lists standing checks expiring
+inside the horizon so re-checks are booked before the kit goes stale
+rather than after. Health counts standing failed checks, and the
+Prometheus gauges break equipment checks down by result.
