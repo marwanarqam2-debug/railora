@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import unittest
 
-from railora import network, observability, weather
+from railora import network, weather
 from railora import weather_activations as activations
 from railora import weather_analytics as analytics
 from railora import weather_coverage as coverage
 from railora import weather_reports as reports
 from railora import weather_scenarios as scenarios
-from railora import weather_seasons as seasons
 from railora.values import parse_clock
 from railora_fixtures import DAY, table_names, upgraded_store
 from test_weather import WeatherTestCase
@@ -86,7 +85,7 @@ class ReportTests(WeatherTestCase):
         entry = readiness["plans"][0]  # type: ignore[index]
         self.assertEqual(entry["checklist_overdue"], 1)
         self.assertFalse(entry["ready"])
-        seasons.settle_checklist_item(self.store, "sam", item.reference, "done", on_date=DAY)
+        self.settle_done(item)
         settled = reports.seasonal_readiness(self.store, DAY)
         self.assertFalse(settled["partial"])
         self.assertEqual(settled["ready_plans"], 1)
@@ -200,10 +199,9 @@ class CliAndUpgradeTests(WeatherTestCase):
         self.restrict(self.reading())
         plan = self.plan_leaf_season("HEALTH26")
         self.sand_item(plan, title="Health checklist sand")
-        health = observability.health(self.store, on_date=DAY)
+        health, metrics = self.health_and_metrics()
         self.assertEqual(health["warnings"]["active_weather_restrictions"], 1)  # type: ignore[index]
         self.assertEqual(health["warnings"]["active_weather_closures"], 0)  # type: ignore[index]
-        metrics = observability.metrics_text(self.store)
         self.assertIn('railora_weather_restrictions_by_status{status="active"} 1', metrics)
         self.assertIn('railora_weather_readings_by_status{status="active"} 1', metrics)
         self.assertEqual(health["warnings"]["overdue_seasonal_checklist"], 1)  # type: ignore[index]
@@ -354,7 +352,7 @@ class CoverageTests(WeatherTestCase):
         self.assertEqual(headline["reading_coverage_percent"], 50.0)
         self.assertEqual(headline["live_activations"], [])
         self.assertTrue(headline["partial"])
-        seasons.settle_checklist_item(self.store, "sam", item.reference, "done", on_date=DAY)
+        self.settle_done(item)
         settled = coverage.seasonal_coverage(self.store, DAY)
         self.assertFalse(settled["partial"])
 
@@ -395,7 +393,7 @@ class ScenarioTests(WeatherTestCase):
     def test_briefing_recovery_and_treatment_gap(self) -> None:
         leaf = self.reading()
         restriction = self.restrict(leaf)
-        briefing = scenarios.morning_briefing(self.store, DAY)
+        briefing = self.briefing_today()
         self.assert_fields(
             briefing,
             active_readings=1,

@@ -141,7 +141,7 @@ class EmptyAnswerTests(WeatherTestCase):
         self.assertEqual(heat["inspect_first"], [])
         readiness = reports.seasonal_readiness(self.store, DAY)
         self.assertEqual(readiness["ready_plans"], 0)
-        briefing = scenarios.morning_briefing(self.store, DAY)
+        briefing = self.briefing_today()
         self.assertEqual(briefing["active_readings"], 0)
         self.assertEqual(briefing["critical_readings"], [])
         self.assertFalse(briefing["partial"])
@@ -249,8 +249,7 @@ class ChecklistTemplateTests(WeatherTestCase):
 
 class CsvAndStationDigestTests(WeatherTestCase):
     def test_weather_csv_registers(self) -> None:
-        leaf = self.reading(adhesion_risk=83)
-        self.restrict(leaf, limit_kmh=55)
+        self.restricted_leaf(83)
         readings_csv = interchange.export_weather_csv(self.store, "readings")
         self.assertIn("reference,kind,phenomenon,severity,place", readings_csv)
         self.assertIn("leaf_fall,major,ALP-BRK", readings_csv)

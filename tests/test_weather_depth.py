@@ -394,7 +394,7 @@ class NewLeafCliTests(WeatherTestCase):
 
 class ObservabilityDepthTests(WeatherTestCase):
     def test_notice_and_drill_health_and_metrics(self) -> None:
-        from railora import observability, weather_drills, weather_notices
+        from railora import weather_drills, weather_notices
 
         notice = weather_notices.draft_notice(
             self.store,
@@ -415,9 +415,8 @@ class ObservabilityDepthTests(WeatherTestCase):
             scheduled_on="2026-12-20",
             lead="pat",
         )
-        health = observability.health(self.store, on_date=DAY)
+        health, metrics = self.health_and_metrics()
         self.assertEqual(health["warnings"]["published_weather_notices"], 1)
         self.assertEqual(health["warnings"]["overdue_weather_drills"], 1)
-        metrics = observability.metrics_text(self.store)
         self.assertIn("railora_weather_notices_by_status", metrics)
         self.assertIn("railora_weather_drills_by_status", metrics)

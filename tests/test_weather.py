@@ -6,10 +6,11 @@ import unittest
 from datetime import date
 
 from railora import asset_restrictions as asset_limits
-from railora import assets, disruptions, possessions, weather
+from railora import assets, disruptions, observability, possessions, weather
 from railora import weather_activations as activations
 from railora import weather_impact as impact
 from railora import weather_restrictions as restrictions
+from railora import weather_scenarios as scenarios
 from railora import weather_seasons as seasons
 from railora import weather_treatment as treatment
 from railora.values import parse_clock
@@ -158,6 +159,42 @@ class WeatherTestCase(ServiceTestCase):
             section_to="BRK",
             condition_grade=condition,
             installed_on=installed,
+        )
+
+    def clone_next_year(
+        self, plan: seasons.SeasonalPlan, new_code: str, *, copy_checklist: bool = True
+    ) -> dict[str, object]:
+        return seasons.clone_plan(
+            self.store,
+            "sam",
+            plan.code,
+            new_code,
+            valid_from="2027-10-01",
+            valid_to="2027-12-31",
+            copy_checklist=copy_checklist,
+        )
+
+    def briefing_today(self) -> dict[str, object]:
+        return scenarios.morning_briefing(self.store, DAY)
+
+    def health_and_metrics(self) -> tuple[dict[str, object], str]:
+        return observability.health(self.store, on_date=DAY), observability.metrics_text(self.store)
+
+    def settle_done(self, item: seasons.ChecklistItem, on_date: str = DAY) -> seasons.ChecklistItem:
+        return seasons.settle_checklist_item(
+            self.store, "sam", item.reference, "done", on_date=on_date
+        )
+
+    def restricted_leaf(self, risk: int = 84) -> restrictions.WeatherRestriction:
+        return self.restrict(self.reading(adhesion_risk=risk), limit_kmh=55)
+
+    def flood_closure(self) -> restrictions.WeatherRestriction:
+        return self.restrict(
+            self.flood(),
+            limit_kmh=None,
+            closure=True,
+            declare_disruption=True,
+            propose_possession=True,
         )
 
 

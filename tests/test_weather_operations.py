@@ -17,14 +17,7 @@ class ClonePlanTests(WeatherTestCase):
         plan = self.plan_leaf_season("LEAF26")
         self.sand_item(plan, title="Stock sand at Alpine")
         self.sand_item(plan, title="Order railhead gel", due_on="2026-09-20")
-        cloned = seasons.clone_plan(
-            self.store,
-            "sam",
-            plan.code,
-            "LEAF27",
-            valid_from="2027-10-01",
-            valid_to="2027-12-31",
-        )
+        cloned = self.clone_next_year(plan, "LEAF27")
         self.assertEqual(cloned["source"], "LEAF26")
         self.assertEqual(cloned["checklist_copied_total"], 2)
         clone = seasons.get_plan(self.store, "LEAF27")
@@ -42,15 +35,7 @@ class ClonePlanTests(WeatherTestCase):
 
     def test_clone_without_checklist_and_cli(self) -> None:
         plan = self.plan_leaf_season("WINTER26")
-        cloned = seasons.clone_plan(
-            self.store,
-            "sam",
-            plan.code,
-            "WINTER27",
-            valid_from="2027-10-01",
-            valid_to="2027-12-31",
-            copy_checklist=False,
-        )
+        cloned = self.clone_next_year(plan, "WINTER27", copy_checklist=False)
         self.assertEqual(cloned["checklist_copied_total"], 0)
         self.assertEqual(seasons.list_checklist(self.store, plan_code="WINTER27"), [])
         cli_clone = self.cli_ok(
@@ -100,8 +85,7 @@ class ReadingChainTests(WeatherTestCase):
 
 class ExpiryDigestTests(WeatherTestCase):
     def test_expiry_digest_names_restrictions_and_seasons(self) -> None:
-        leaf = self.reading(adhesion_risk=81)
-        restriction = self.restrict(leaf, limit_kmh=55)
+        restriction = self.restricted_leaf(81)
         plan = self.plan_leaf_season("EXPIRY26")
         self.activate(plan, at="06:10", reason="expiry horizon check")
         digest = coverage.expiry_digest(self.store, DAY, horizon_days=7)
@@ -131,16 +115,14 @@ class SeasonLifecycleTests(WeatherTestCase):
         applied = seasons.apply_checklist_template(self.store, "sam", plan.code, owner="sam")
         self.assertEqual(applied["created_total"], 6)
         for item in seasons.list_checklist(self.store, plan_code=plan.code):
-            seasons.settle_checklist_item(
-                self.store, "sam", item.reference, "done", on_date="2026-09-30"
-            )
+            self.settle_done(item, on_date="2026-09-30")
         seasons.transition_plan(self.store, "pat", plan.code, "active")
         reading = self.reading(adhesion_risk=86)
         activation = self.activate(plan, at="06:40", reading_reference=reading.reference)
         self.assertEqual(activation.status, "active")
         variant = scenarios.seasonal_variant(self.store, DAY)
         self.assertEqual(variant["activations"], [activation.reference])
-        briefing = scenarios.morning_briefing(self.store, DAY)
+        briefing = self.briefing_today()
         self.assertEqual(briefing["seasonal_activations"], [activation.reference])
         ended = activations.end_activation(
             self.store,
@@ -150,14 +132,7 @@ class SeasonLifecycleTests(WeatherTestCase):
             ended_min=parse_clock("20:15"),
         )
         self.assertEqual(ended.status, "ended")
-        cloned = seasons.clone_plan(
-            self.store,
-            "sam",
-            plan.code,
-            "SEASON27",
-            valid_from="2027-10-01",
-            valid_to="2027-12-31",
-        )
+        cloned = self.clone_next_year(plan, "SEASON27")
         self.assertEqual(cloned["checklist_copied_total"], 6)
         seasons.transition_plan(self.store, "pat", plan.code, "retired")
         self.assertEqual(seasons.get_plan(self.store, plan.code).status, "retired")
@@ -217,7 +192,7 @@ class TreatmentLifecycleTests(WeatherTestCase):
         self.assertEqual(closure.kind, "closure")
         self.assertIsNotNone(closure.disruption_reference)
         self.assertIsNotNone(closure.possession_id)
-        briefing = scenarios.morning_briefing(self.store, DAY)
+        briefing = self.briefing_today()
         self.assertEqual(briefing["closures_in_force"], [closure.reference])
         alerts = scenarios.alert_digest(self.store, DAY)
         self.assertEqual(alerts["alerts"][0]["level"], "closure")  # type: ignore[index]
@@ -238,8 +213,7 @@ class TreatmentLifecycleTests(WeatherTestCase):
 class DiaryTests(WeatherTestCase):
     def seed_diary_day(self) -> None:
 
-        leaf = self.reading(adhesion_risk=84)
-        self.restrict(leaf, limit_kmh=55)
+        self.restricted_leaf(84)
         self.report("weather", "major", 25, "leaf-fall slipping")
         self.completed_sanding(start="04:35", end="05:30", completed_end="05:20", sand_kg=485)
 
@@ -279,9 +253,7 @@ class DiaryTests(WeatherTestCase):
         self.seed_diary_day()
         plan = self.plan_leaf_season("DIARY26")
         item = self.sand_item(plan, title="Diary sand stock")
-        seasons.settle_checklist_item(
-            self.store, "sam", item.reference, "done", on_date="2026-09-30"
-        )
+        self.settle_done(item, on_date="2026-09-30")
         self.activate(plan, at="06:20", reason="diary season review")
         review = diary.season_review(self.store, plan.code)
         self.assert_fields(
@@ -474,20 +446,18 @@ class OutlookTests(WeatherTestCase):
         self.assertEqual(cli_cover["forecast_demand_kg"], 500)
 
     def test_sand_health_and_metrics(self) -> None:
-        from railora import observability, weather_sand
+        from railora import weather_sand
 
         weather_sand.register_store(self.store, "sam", "ALP", capacity_kg=3000, reorder_kg=900)
         weather_sand.deliver(self.store, "sam", "ALP", quantity_kg=700, moved_on=DAY)
-        health = observability.health(self.store, on_date=DAY)
+        health, metrics = self.health_and_metrics()
         self.assertEqual(health["warnings"]["sand_stores_below_reorder"], 1)
-        metrics = observability.metrics_text(self.store)
         self.assertIn("railora_sand_movements_by_kind", metrics)
 
 
 class ReviewTests(WeatherTestCase):
     def seed_review(self) -> None:
-        leaf = self.reading(adhesion_risk=82)
-        self.restrict(leaf, limit_kmh=55)
+        self.restricted_leaf(82)
         self.report("weather", "major", 40, "slipping before treatment")
 
     def test_effectiveness_profiles_and_annual_review(self) -> None:
@@ -536,8 +506,7 @@ class PlanningTests(WeatherTestCase):
 
         self.add_dmu()
         self.add_driver()
-        leaf = self.reading(adhesion_risk=79)
-        self.restrict(leaf, limit_kmh=55)
+        self.restricted_leaf(79)
         plan = self.plan_leaf_season("PLAN26")
         rota = planning.treatment_rota(self.store, DAY, days=2)
         self.assertEqual(rota["days"], 2)
@@ -586,8 +555,7 @@ class AuditTests(WeatherTestCase):
         critical = self.reading(
             phenomenon="wind", severity="critical", adhesion_risk=None, gust_kmh=118
         )
-        leaf = self.reading(adhesion_risk=83)
-        self.restrict(leaf, limit_kmh=55)
+        self.restricted_leaf(83)
         flood = self.reading(
             phenomenon="flood",
             severity="critical",
@@ -630,8 +598,7 @@ class NoticeTests(WeatherTestCase):
         from railora import weather_notices as notices
         from railora.errors import RailoraError
 
-        leaf = self.reading(adhesion_risk=84)
-        restriction = self.restrict(leaf, limit_kmh=55)
+        restriction = self.restricted_leaf(84)
         notice = notices.draft_notice(
             self.store,
             "sam",
@@ -641,7 +608,7 @@ class NoticeTests(WeatherTestCase):
             valid_from=DAY,
             valid_to=DAY,
             station_code="BRK",
-            reading_reference=leaf.reference,
+            reading_reference=restriction.reading_reference,
             restriction_reference=restriction.reference,
         )
         self.assertEqual(notice.status, "draft")
