@@ -106,19 +106,19 @@ def draft_notice(
         reference = records.new_reference(store, "weather_notices", "WN")
         store.execute(
             "INSERT INTO weather_notices(reference, headline, body, channel, "
-            "station_code, reading_reference, restriction_reference, valid_from, "
-            "valid_to, status, created_by, created_at) "
+            "valid_from, valid_to, station_code, reading_reference, "
+            "restriction_reference, status, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)",
             (
                 reference,
                 headline.strip(),
                 body.strip(),
                 notice_channel,
+                start.isoformat(),
+                end.isoformat(),
                 station,
                 reading,
                 restriction,
-                start.isoformat(),
-                end.isoformat(),
                 who,
                 utc_now_iso(),
             ),

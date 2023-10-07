@@ -244,9 +244,9 @@ def transition_order(
 def list_orders(
     store: Store,
     *,
-    service_code: str | None = None,
-    service_date: str | None = None,
-    status: str | None = None,
+    service_code: values.MaybeStr = None,
+    service_date: values.MaybeStr = None,
+    status: values.MaybeStr = None,
 ) -> list[values.Report]:
     order_service = values.code_or_none(service_code, field="service code")
     order_day = values.date_or_none(service_date, field="service date")

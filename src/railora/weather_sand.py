@@ -190,8 +190,8 @@ def issue(
     actor: str,
     station_code: str,
     *,
-    quantity_kg: int,
     moved_on: str,
+    quantity_kg: int,
     run_reference: values.MaybeStr = None,
     note: str = "",
 ) -> SandMovement:

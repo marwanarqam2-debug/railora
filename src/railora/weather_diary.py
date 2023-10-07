@@ -20,7 +20,7 @@ from railora import records as diary_records
 from railora import weather_activations as activations
 from railora import weather_reports as reports
 from railora import weather_restrictions as restrictions
-from railora import weather_seasons as seasons
+from railora import weather_seasons as seasonal_plans
 from railora import weather_treatment as treatment
 from railora.store import Store
 
@@ -106,9 +106,9 @@ def weekly_summary(store: Store, on_date: str) -> values.Report:
 
 def season_review(store: Store, plan_code: str) -> values.Report:
     """One seasonal plan's whole story, for the end-of-season review."""
-    plan = seasons.get_plan(store, plan_code)
+    plan = seasonal_plans.get_plan(store, plan_code)
     plan_activations = activations.list_activations(store, plan_code=plan.code)
-    counts = seasons.checklist_counts(store, plan.code)
+    counts = seasonal_plans.checklist_counts(store, plan.code)
     completed = [
         run
         for run in treatment.list_runs(store, status="completed")

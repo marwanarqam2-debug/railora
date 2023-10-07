@@ -304,34 +304,24 @@ class SandStockTests(WeatherTestCase):
         with self.assertRaises(ConflictError):
             sand.issue(self.store, "sam", "BRK", quantity_kg=3500, moved_on=DAY)
         run = self.completed_sanding(start="03:40", end="04:40", completed_end="04:25", sand_kg=620)
-        with self.assertRaises(ValidationError):
-            sand.issue(
+
+        def issue_against_run(quantity: int) -> sand.SandMovement:
+            return sand.issue(
                 self.store,
                 "sam",
                 "BRK",
-                quantity_kg=600,
+                quantity_kg=quantity,
                 moved_on=DAY,
                 run_reference=run.reference,
             )
-        issued = sand.issue(
-            self.store,
-            "sam",
-            "BRK",
-            quantity_kg=620,
-            moved_on=DAY,
-            run_reference=run.reference,
-        )
+
+        with self.assertRaises(ValidationError):
+            issue_against_run(600)
+        issued = issue_against_run(620)
         self.assertEqual(issued.quantity_kg, -620)
         self.assertEqual(sand.balance_kg(self.store, "BRK"), 2380)
         with self.assertRaises(ConflictError):
-            sand.issue(
-                self.store,
-                "sam",
-                "BRK",
-                quantity_kg=620,
-                moved_on=DAY,
-                run_reference=run.reference,
-            )
+            issue_against_run(620)
         with self.assertRaises(ValidationError):
             sand.adjust(self.store, "sam", "BRK", quantity_kg=-80, moved_on=DAY, note="")
         sand.adjust(
