@@ -25,9 +25,7 @@ RANGE = ("2026-12-01", DAY)
 class EmptyAnswerTests(WeatherTestCase):
     def test_diary_and_weekly_on_a_quiet_day(self) -> None:
         entry = diary.daily_diary(self.store, DAY)
-        self.assertEqual(entry["readings"], [])
-        self.assertEqual(entry["restrictions_imposed"], [])
-        self.assertEqual(entry["sand_kg_laid"], 0)
+        self.assert_fields(entry, readings=[], restrictions_imposed=[], sand_kg_laid=0)
         self.assertFalse(entry["partial"])
         weekly = diary.weekly_summary(self.store, DAY)
         self.assertEqual(weekly["readings_total"], 0)

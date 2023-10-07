@@ -73,10 +73,9 @@ class ReadingChainTests(WeatherTestCase):
         second = self.reading(kind="forecast", adhesion_risk=75, supersedes=first.reference)
         third = self.reading(kind="forecast", adhesion_risk=88, supersedes=second.reference)
         chain = reports.reading_chain(self.store, second.reference)
-        self.assertEqual(chain["links"], 3)
-        self.assertEqual(chain["current"], third.reference)
-        self.assertEqual(chain["phenomenon"], "leaf_fall")
-        self.assertEqual(chain["place"], "ALP-BRK")
+        self.assert_fields(
+            chain, links=3, current=third.reference, phenomenon="leaf_fall", place="ALP-BRK"
+        )
         entries = chain["chain"]
         self.assertEqual(entries[0]["reference"], first.reference)  # type: ignore[index]
         self.assertEqual(entries[0]["status"], "superseded")  # type: ignore[index]
@@ -260,11 +259,14 @@ class DiaryTests(WeatherTestCase):
         weekly = diary.weekly_summary(self.store, DAY)
         self.assertEqual(weekly["from"], "2026-12-18")
         self.assertEqual(weekly["to"], DAY)
-        self.assertEqual(weekly["readings_total"], 1)
-        self.assertEqual(weekly["treatment_total"], 1)
-        self.assertEqual(weekly["sand_kg_total"], 485)
-        self.assertEqual(weekly["weather_delay_total"], 25)
-        self.assertEqual(weekly["worst_day"], DAY)
+        self.assert_fields(
+            weekly,
+            readings_total=1,
+            treatment_total=1,
+            sand_kg_total=485,
+            weather_delay_total=25,
+            worst_day=DAY,
+        )
         cli_diary = self.cli_partial("weather", "diary", "--on", DAY)
         self.assertTrue(cli_diary["partial"])
         self.assertEqual(cli_diary["sand_kg_laid"], 485)
@@ -282,20 +284,20 @@ class DiaryTests(WeatherTestCase):
         )
         self.activate(plan, at="06:20", reason="diary season review")
         review = diary.season_review(self.store, plan.code)
-        self.assertEqual(review["plan"], "DIARY26")
-        self.assertEqual(review["activations"], 1)
-        self.assertEqual(review["manual_activations"], 1)
-        self.assertEqual(review["checklist_done"], 1)
-        self.assertEqual(review["readiness_percent"], 100.0)
-        self.assertEqual(review["treatment_completed_in_season"], 1)
-        self.assertEqual(review["sand_kg_in_season"], 485)
+        self.assert_fields(
+            review,
+            plan="DIARY26",
+            activations=1,
+            manual_activations=1,
+            checklist_done=1,
+            readiness_percent=100.0,
+            treatment_completed_in_season=1,
+            sand_kg_in_season=485,
+        )
         section = diary.section_history(
             self.store, "ALP", "BRK", from_date="2026-12-01", to_date=DAY
         )
-        self.assertEqual(section["section"], "ALP-BRK")
-        self.assertEqual(section["readings"], 1)
-        self.assertEqual(section["restrictions"], 1)
-        self.assertEqual(section["closures"], 0)
+        self.assert_fields(section, section="ALP-BRK", readings=1, restrictions=1, closures=0)
         station = diary.station_history(self.store, "BRK", from_date="2026-12-01", to_date=DAY)
         self.assertEqual(station["station"], "BRK")
         self.assertEqual(station["restrictions_touching"], 1)
@@ -438,10 +440,13 @@ class OutlookTests(WeatherTestCase):
         week = outlook.weekly_outlook(self.store, DAY)
         self.assertEqual(week["from"], DAY)
         self.assertEqual(week["to"], "2026-12-30")
-        self.assertEqual(week["forecasts_total"], 2)
-        self.assertEqual(week["critical_forecasts"], 1)
-        self.assertEqual(week["seasonal_plans_covering"], [plan.code])
-        self.assertEqual(week["sand_total_balance_kg"], 2400)
+        self.assert_fields(
+            week,
+            forecasts_total=2,
+            critical_forecasts=1,
+            seasonal_plans_covering=[plan.code],
+            sand_total_balance_kg=2400,
+        )
         self.assertTrue(week["partial"])
         register = outlook.section_risk_register(self.store, DAY)
         self.assertEqual(register["sections"][0]["section"], "ALP-BRK")  # type: ignore[index]
@@ -457,10 +462,13 @@ class OutlookTests(WeatherTestCase):
 
         self.seed_outlook_week()
         cover = outlook.sand_cover_outlook(self.store, DAY)
-        self.assertEqual(cover["major_adhesion_forecasts"], 1)
-        self.assertEqual(cover["average_sand_load_kg"], 500)
-        self.assertEqual(cover["forecast_demand_kg"], 500)
-        self.assertEqual(cover["cover_after_demand_kg"], 1900)
+        self.assert_fields(
+            cover,
+            major_adhesion_forecasts=1,
+            average_sand_load_kg=500,
+            forecast_demand_kg=500,
+            cover_after_demand_kg=1900,
+        )
         self.assertFalse(cover["partial"])
         cli_cover = self.cli_ok("weather", "sand-cover", "--on", DAY)
         self.assertEqual(cli_cover["forecast_demand_kg"], 500)
@@ -494,13 +502,11 @@ class ReviewTests(WeatherTestCase):
         profile = review.phenomenon_profile(
             self.store, "leaf_fall", from_date="2026-12-01", to_date="2026-12-31"
         )
-        self.assertEqual(profile["readings"], 1)
-        self.assertEqual(profile["restrictions"], 1)
-        self.assertEqual(profile["places_affected"], ["ALP-BRK"])
+        self.assert_fields(profile, readings=1, restrictions=1, places_affected=["ALP-BRK"])
         annual = review.annual_review(self.store, 2022)
-        self.assertEqual(annual["year"], 2022)
-        self.assertEqual(annual["dominant_phenomenon"], "leaf_fall")
-        self.assertEqual(annual["weather_delay_minutes"], 40)
+        self.assert_fields(
+            annual, year=2026, dominant_phenomenon="leaf_fall", weather_delay_minutes=40
+        )
         cli_profile = self.cli_ok(
             "weather",
             "phenomenon-profile",
@@ -610,9 +616,9 @@ class AuditTests(WeatherTestCase):
 
         run = self.completed_sanding(start="02:50", end="03:50", completed_end="03:35", sand_kg=540)
         reconciliation = audit.sand_reconciliation(self.store, "2026-12-01", DAY)
-        self.assertEqual(reconciliation["sand_laid_kg"], 540)
-        self.assertEqual(reconciliation["sand_issued_kg"], 0)
-        self.assertEqual(reconciliation["runs_without_issue"], [run.reference])
+        self.assert_fields(
+            reconciliation, sand_laid_kg=540, sand_issued_kg=0, runs_without_issue=[run.reference]
+        )
         withdrawn = audit.withdrawn_triggers(self.store)
         self.assertEqual(withdrawn["withdrawn_total"], 0)
         cli_sand = self.cli_partial("weather", "audit-sand", "--from", "2026-12-01", "--to", DAY)

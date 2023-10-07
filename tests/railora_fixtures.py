@@ -162,6 +162,11 @@ class RailoraTestCase(unittest.TestCase):
         self.assertEqual(code, 1, payload)
         return payload
 
+    def assert_fields(self, payload: dict[str, object], **expected: object) -> None:
+        """Assert named payload fields at once, naming the field that differs."""
+        for field, value in expected.items():
+            self.assertEqual(payload[field], value, field)
+
     def run_cli_text(self, *argv: str, json_output: bool = False) -> tuple[int, str, str]:
         """One CLI invocation as raw text, for suites asserting on output."""
         out, err = StringIO(), StringIO()

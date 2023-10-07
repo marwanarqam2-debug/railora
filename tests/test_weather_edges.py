@@ -104,9 +104,12 @@ class EmptyAnswerTests(WeatherTestCase):
 
     def test_coverage_on_a_quiet_day(self) -> None:
         covered = coverage.reading_coverage(self.store, DAY)
-        self.assertEqual(covered["active_readings"], 0)
-        self.assertEqual(covered["sections_covered"], 0)
-        self.assertEqual(covered["uncovered_sections"], ["ALP-BRK", "BRK-CRD"])
+        self.assert_fields(
+            covered,
+            active_readings=0,
+            sections_covered=0,
+            uncovered_sections=["ALP-BRK", "BRK-CRD"],
+        )
         self.assertFalse(covered["partial"])
         hard = coverage.threshold_exceedances(self.store, *RANGE)
         self.assertEqual(hard["exceedances"], 0)
