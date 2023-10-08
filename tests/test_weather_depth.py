@@ -613,3 +613,84 @@ class VerificationTests(WeatherTestCase):
         self.assertEqual(payload["forecasts"], 2)
         calibrated = self.cli_partial("weather", "calibration", "--from", "2026-12-01", "--to", DAY)
         self.assertEqual(calibrated["critical_reliability_percent"], 0.0)
+
+
+class ClimateTests(WeatherTestCase):
+    def seed_climate(self) -> None:
+        self.reading(
+            phenomenon="ice",
+            severity="major",
+            adhesion_risk=None,
+            temp_tenths_c=-50,
+            valid_on="2026-12-20",
+        )
+        self.reading(
+            phenomenon="heat",
+            severity="major",
+            adhesion_risk=None,
+            temp_tenths_c=350,
+            valid_on="2026-12-21",
+            station_code="ALP",
+            section_from=None,
+            section_to=None,
+        )
+        self.reading(
+            phenomenon="rain",
+            severity="major",
+            adhesion_risk=None,
+            precip_tenths_mm=400,
+            valid_on="2026-12-22",
+        )
+        self.reading(
+            phenomenon="snow",
+            severity="critical",
+            adhesion_risk=None,
+            snow_cm=25,
+            temp_tenths_c=-20,
+            valid_on="2026-12-23",
+        )
+
+    def test_degree_days_and_precipitation(self) -> None:
+        from railora import weather_climate as climate
+
+        self.seed_climate()
+        degrees = climate.degree_days(self.store, *RANGE)
+        self.assert_fields(degrees, frost_days=2, heat_days=1, coldest_tenths_c=-50)
+        self.assertEqual(degrees["hottest_tenths_c"], 350)
+        self.assertGreater(degrees["heating_degree_days"], 0)
+        self.assertGreater(degrees["cooling_degree_days"], 0)
+        precipitation = climate.precipitation_totals(self.store, *RANGE)
+        self.assert_fields(precipitation, rainfall_tenths_mm=400, snowfall_cm=25, wet_days=1)
+        self.assertEqual(precipitation["snow_days"], 1)
+
+    def test_monthly_extremes_and_place_climate(self) -> None:
+        from railora import weather_climate as climate
+
+        self.seed_climate()
+        monthly = climate.monthly_climate(self.store, 2022)
+        self.assertEqual(len(monthly["months"]), 12)
+        self.assertEqual(monthly["coldest_month"], "2026-12")
+        extremes = climate.climate_extremes(self.store, *RANGE)
+        self.assertEqual(extremes["deepest_snow"]["snow_cm"], 25)
+        self.assertEqual(extremes["hottest"]["temp_tenths_c"], 350)
+        self.assertTrue(extremes["partial"])
+        places = climate.place_climate(self.store, *RANGE)
+        self.assertEqual(places["hardest_worked_place"], "ALP-BRK")
+        with self.assertRaises(RailoraError):
+            climate.monthly_climate(self.store, 1999)
+
+    def test_climate_cli_and_empty_range(self) -> None:
+        from railora import weather_climate as climate
+
+        empty = climate.degree_days(self.store, "2027-01-01", "2027-01-31")
+        self.assert_fields(empty, days_with_temperature=0, frost_days=0)
+        self.assertFalse(empty["partial"])
+        self.seed_climate()
+        degrees = self.cli_ok("weather", "degree-days", "--from", "2026-12-01", "--to", DAY)
+        self.assertEqual(degrees["frost_days"], 2)
+        monthly = self.cli_ok("weather", "monthly-climate", "--year", "2026")
+        self.assertEqual(monthly["coldest_month"], "2026-12")
+        extremes = self.cli_partial(
+            "weather", "climate-extremes", "--from", "2026-12-01", "--to", DAY
+        )
+        self.assertEqual(extremes["observations"], 4)

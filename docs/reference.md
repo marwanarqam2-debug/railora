@@ -1332,6 +1332,17 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   ranked by skill, worst first.
 - `weather verification --from DATE --to DATE` — calibration, bias
   and skill in one season-review answer.
+- `weather degree-days --from DATE --to DATE` — heating and cooling
+  degree-days, frost and heat days from observed temperatures.
+- `weather precipitation --from DATE --to DATE` — rainfall,
+  snowfall, wet and snow days, heaviest precipitation named.
+- `weather monthly-climate --year YYYY` — degree-days, frost, heat,
+  rainfall and snowfall by month.
+- `weather climate-extremes --from DATE --to DATE` — strongest gust,
+  coldest, hottest, deepest snow, lowest visibility, highest
+  adhesion risk observed.
+- `weather place-climate --from DATE --to DATE` — exposure by
+  section and station, hardest-worked place first.
 
 ## report
 

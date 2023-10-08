@@ -1,0 +1,224 @@
+"""Weather climate: the season as accumulated exposure, not incidents.
+
+Readings judge days; climate accumulates them. Heating and cooling
+degree-days price what a cold snap or heatwave cost the railway in
+energy and comfort, frost and heat day counts say how hard the
+infrastructure was worked, rainfall and snowfall totals set the
+season against the drainage and the snow plan, and extremes name the
+single worst gust, coldest night and hottest rail day the network
+recorded. The annual review counts phenomena; climate weighs them,
+which is the evidence next year's thresholds, sand order and
+equipment validity are argued from.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+
+from railora import values, weather
+from railora.errors import ValidationError
+from railora.store import Store
+
+HEATING_BASE_TENTHS = 155
+COOLING_BASE_TENTHS = 220
+FROST_TENTHS = 0
+HEAT_DAY_TENTHS = 300
+
+
+def _observed(
+    store: Store, from_date: str, to_date: str
+) -> tuple[str, str, list[weather.WeatherReading]]:
+    climate_from, climate_to = values.year_range_text(from_date, to_date)
+    readings = [
+        row
+        for row in weather.list_readings(store, kind="observed", status="active")
+        if climate_from <= row.valid_on <= climate_to
+    ]
+    return climate_from, climate_to, readings
+
+
+def _daily_temperatures(
+    readings: list[weather.WeatherReading],
+) -> dict[str, tuple[int, int]]:
+    """Coldest and hottest observed temperature per day, in tenths."""
+    daily: dict[str, tuple[int, int]] = {}
+    for reading in readings:
+        if reading.temp_tenths_c is None:
+            continue
+        standing = daily.get(reading.valid_on)
+        if standing is None:
+            daily[reading.valid_on] = (reading.temp_tenths_c, reading.temp_tenths_c)
+        else:
+            daily[reading.valid_on] = (
+                min(standing[0], reading.temp_tenths_c),
+                max(standing[1], reading.temp_tenths_c),
+            )
+    return daily
+
+
+def degree_days(store: Store, from_date: str, to_date: str) -> values.Report:
+    """Heating and cooling degree-days against railway base temperatures."""
+    climate_from, climate_to, readings = _observed(store, from_date, to_date)
+    daily = _daily_temperatures(readings)
+    heating_tenths = 0
+    cooling_tenths = 0
+    frost_days = 0
+    heat_days = 0
+    for coldest, hottest in daily.values():
+        mean_tenths = (coldest + hottest) // 2
+        heating_tenths += max(0, HEATING_BASE_TENTHS - mean_tenths)
+        cooling_tenths += max(0, mean_tenths - COOLING_BASE_TENTHS)
+        frost_days += 1 if coldest <= FROST_TENTHS else 0
+        heat_days += 1 if hottest >= HEAT_DAY_TENTHS else 0
+    return {
+        **values.range_fields(climate_from, climate_to),
+        "days_with_temperature": len(daily),
+        "heating_degree_days": round(heating_tenths / 10, 1),
+        "cooling_degree_days": round(cooling_tenths / 10, 1),
+        "frost_days": frost_days,
+        "heat_days": heat_days,
+        "coldest_tenths_c": min((cold for cold, _hot in daily.values()), default=None),
+        "hottest_tenths_c": max((hot for _cold, hot in daily.values()), default=None),
+        "partial": frost_days >= 7 or heat_days >= 7,
+    }
+
+
+def precipitation_totals(store: Store, from_date: str, to_date: str) -> values.Report:
+    """Rainfall, snowfall and wet-day counts the drainage actually met."""
+    climate_from, climate_to, readings = _observed(store, from_date, to_date)
+    rain_tenths = sum(row.precip_tenths_mm or 0 for row in readings if row.phenomenon == "rain")
+    flood_tenths = sum(row.precip_tenths_mm or 0 for row in readings if row.phenomenon == "flood")
+    snow_cm = sum(row.snow_cm or 0 for row in readings if row.phenomenon == "snow")
+    wet_days = {
+        row.valid_on
+        for row in readings
+        if row.phenomenon in ("rain", "flood") and (row.precip_tenths_mm or 0) >= 10
+    }
+    snow_days = {row.valid_on for row in readings if row.phenomenon == "snow"}
+    heaviest = max(
+        (row for row in readings if row.precip_tenths_mm is not None),
+        key=lambda row: row.precip_tenths_mm or 0,
+        default=None,
+    )
+    return {
+        **values.range_fields(climate_from, climate_to),
+        "rainfall_tenths_mm": rain_tenths,
+        "flood_rainfall_tenths_mm": flood_tenths,
+        "snowfall_cm": snow_cm,
+        "wet_days": len(wet_days),
+        "snow_days": len(snow_days),
+        "heaviest_precipitation": (
+            {
+                "reference": heaviest.reference,
+                "valid_on": heaviest.valid_on,
+                "place": heaviest.place,
+                "precip_tenths_mm": heaviest.precip_tenths_mm,
+            }
+            if heaviest is not None
+            else None
+        ),
+        "partial": flood_tenths >= 1000 or snow_cm >= 50,
+    }
+
+
+def monthly_climate(store: Store, year: int) -> values.Report:
+    """One climate row per month: degree-days, frost, heat, rainfall."""
+    if not 2000 <= year <= 2100:
+        raise ValidationError("the climate year runs 2000 to 2100", code="climate_year")
+    months: list[values.Report] = []
+    for month in range(1, 13):
+        month_from = f"{year:04d}-{month:02d}-01"
+        month_to = f"{year:04d}-{month:02d}-28"
+        degrees = degree_days(store, month_from, month_to)
+        precipitation = precipitation_totals(store, month_from, month_to)
+        months.append(
+            {
+                "month": f"{year:04d}-{month:02d}",
+                "heating_degree_days": degrees["heating_degree_days"],
+                "cooling_degree_days": degrees["cooling_degree_days"],
+                "frost_days": degrees["frost_days"],
+                "heat_days": degrees["heat_days"],
+                "rainfall_tenths_mm": precipitation["rainfall_tenths_mm"],
+                "snowfall_cm": precipitation["snowfall_cm"],
+            }
+        )
+    coldest_month = max(months, key=lambda entry: float(entry["heating_degree_days"]))  # type: ignore[arg-type]
+    wettest_month = max(months, key=lambda entry: int(entry["rainfall_tenths_mm"]))  # type: ignore[arg-type]
+    return {
+        "year": year,
+        "months": months,
+        "coldest_month": coldest_month["month"],
+        "wettest_month": wettest_month["month"],
+        "heating_degree_days": round(
+            sum(float(entry["heating_degree_days"]) for entry in months),
+            1,  # type: ignore[arg-type]
+        ),
+        "cooling_degree_days": round(
+            sum(float(entry["cooling_degree_days"]) for entry in months),
+            1,  # type: ignore[arg-type]
+        ),
+        "partial": any(
+            int(entry["frost_days"]) >= 7 or int(entry["heat_days"]) >= 7  # type: ignore[arg-type]
+            for entry in months
+        ),
+    }
+
+
+def climate_extremes(store: Store, from_date: str, to_date: str) -> values.Report:
+    """The single worst readings of the range, named with references."""
+    climate_from, climate_to, readings = _observed(store, from_date, to_date)
+
+    def extreme(measure: str, *, highest: bool) -> values.Report | None:
+        candidates = [row for row in readings if getattr(row, measure) is not None]
+        if not candidates:
+            return None
+        chosen = (max if highest else min)(candidates, key=lambda row: getattr(row, measure))
+        return {
+            "reference": chosen.reference,
+            "phenomenon": chosen.phenomenon,
+            "place": chosen.place,
+            "valid_on": chosen.valid_on,
+            measure: getattr(chosen, measure),
+        }
+
+    return {
+        **values.range_fields(climate_from, climate_to),
+        "observations": len(readings),
+        "strongest_gust": extreme("gust_kmh", highest=True),
+        "coldest": extreme("temp_tenths_c", highest=False),
+        "hottest": extreme("temp_tenths_c", highest=True),
+        "deepest_snow": extreme("snow_cm", highest=True),
+        "lowest_visibility": extreme("visibility_m", highest=False),
+        "highest_adhesion_risk": extreme("adhesion_risk", highest=True),
+        "partial": any(row.severity == "critical" for row in readings),
+    }
+
+
+def place_climate(store: Store, from_date: str, to_date: str) -> values.Report:
+    """Exposure by place: which section or station the weather worked hardest."""
+    climate_from, climate_to, readings = _observed(store, from_date, to_date)
+    grouped: dict[str, list[weather.WeatherReading]] = defaultdict(list)
+    for reading in readings:
+        grouped[reading.place].append(reading)
+    places: list[values.Report] = []
+    for place in sorted(grouped):
+        entries = grouped[place]
+        daily = _daily_temperatures(entries)
+        places.append(
+            {
+                "place": place,
+                "observations": len(entries),
+                "critical": sum(1 for row in entries if row.severity == "critical"),
+                "frost_days": sum(1 for cold, _hot in daily.values() if cold <= FROST_TENTHS),
+                "heat_days": sum(1 for _cold, hot in daily.values() if hot >= HEAT_DAY_TENTHS),
+                "rainfall_tenths_mm": sum(row.precip_tenths_mm or 0 for row in entries),
+                "snowfall_cm": sum(row.snow_cm or 0 for row in entries),
+            }
+        )
+    places.sort(key=lambda entry: (-int(entry["critical"]), str(entry["place"])))  # type: ignore[arg-type]
+    return {
+        **values.range_fields(climate_from, climate_to),
+        "places": places,
+        "hardest_worked_place": places[0]["place"] if places else None,
+        "partial": any(int(entry["critical"]) > 0 for entry in places),  # type: ignore[arg-type]
+    }

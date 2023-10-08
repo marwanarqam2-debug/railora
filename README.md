@@ -137,7 +137,9 @@ MIT. Copyright (c) 2022 Marwan Othman.
   is failed, conditional or stale before the season arrives.
   Forecast verification calibrates severity against what arrived,
   signs the measure bias, and ranks phenomenon, place and source
-  skill for the season review.
+  skill for the season review. Climate accumulates observed
+  exposure into degree-days, frost and heat days, precipitation
+  totals, monthly rows, extremes and place exposure.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.

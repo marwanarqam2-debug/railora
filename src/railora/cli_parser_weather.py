@@ -299,3 +299,13 @@ def add_weather_commands(commands: SubParsers) -> None:
     ):
         verify_leaf = helpers.leaf(weather, verify_name, verify_help)
         helpers.range_args(verify_leaf)
+    for climate_name, climate_help in (
+        ("degree-days", "heating and cooling degree-days, frost and heat days"),
+        ("precipitation", "rainfall, snowfall and wet days"),
+        ("climate-extremes", "the worst observed readings of the range"),
+        ("place-climate", "weather exposure by section and station"),
+    ):
+        climate_leaf = helpers.leaf(weather, climate_name, climate_help)
+        helpers.range_args(climate_leaf)
+    monthly = helpers.leaf(weather, "monthly-climate", "climate by month for a year")
+    helpers.int_options(monthly, required=("--year",))

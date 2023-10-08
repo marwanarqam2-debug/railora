@@ -1755,3 +1755,20 @@ than a tidy network average. `weather verification` gathers the
 three into the answer a season review writes its next thresholds
 from: which phenomena to distrust, which places to watch, and which
 source has earned the right to trigger an activation.
+
+### Weather climate
+
+Readings judge days; climate accumulates them. `weather degree-days`
+turns observed temperatures into heating and cooling degree-days
+against railway base temperatures, with frost and heat day counts --
+the exposure energy, comfort and infrastructure actually carried.
+`weather precipitation` totals rainfall and snowfall and counts wet
+and snow days against what drainage and the snow plan were sized
+for. `weather monthly-climate --year YYYY` lays the year out month
+by month so the coldest and wettest months argue from evidence, and
+`weather climate-extremes` names the single worst gust, coldest
+night, hottest day, deepest snow and lowest visibility with their
+references. `weather place-climate` ranks sections and stations by
+exposure, because the section the weather worked hardest is where
+next season's thresholds, sand order and equipment validity should
+be argued first.

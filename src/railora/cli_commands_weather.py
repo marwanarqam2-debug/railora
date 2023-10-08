@@ -16,6 +16,7 @@ from railora import (
     weather_activations,
     weather_analytics,
     weather_audit,
+    weather_climate,
     weather_coverage,
     weather_diary,
     weather_drills,
@@ -458,4 +459,9 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "place-skill": range_report(weather_verification.place_skill),
     "source-skill": range_report(weather_verification.source_skill),
     "verification": range_report(weather_verification.verification_digest),
+    "degree-days": range_report(weather_climate.degree_days),
+    "precipitation": range_report(weather_climate.precipitation_totals),
+    "climate-extremes": range_report(weather_climate.climate_extremes),
+    "place-climate": range_report(weather_climate.place_climate),
+    "monthly-climate": lambda a, s: weather_climate.monthly_climate(s, a.year),
 }
