@@ -694,3 +694,64 @@ class ClimateTests(WeatherTestCase):
             "weather", "climate-extremes", "--from", "2026-12-01", "--to", DAY
         )
         self.assertEqual(extremes["observations"], 4)
+
+
+class PassengerImpactTests(WeatherTestCase):
+    def seed_tickets(self) -> None:
+        from railora import stock, tickets
+
+        self.add_dmu()
+        stock.assign_unit(self.store, "sam", "IC1", DAY, "DMU1")
+        tickets.add_fare(
+            self.store,
+            "sam",
+            "STD",
+            "Standard",
+            base_cents=500,
+            per_zone_cents=300,
+            first_class_percent=150,
+        )
+        tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", "ALP", "CRD")
+        tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", "ALP", "BRK")
+
+    def test_passenger_impact_joins_tickets_to_restrictions(self) -> None:
+        from railora import weather_passengers as passengers
+
+        self.seed_tickets()
+        self.restricted_leaf(84)
+        impact = passengers.passenger_impact(self.store, DAY)
+        self.assertEqual(impact["services_caught"], 1)
+        self.assertEqual(impact["passengers_affected"], 2)
+        self.assertGreater(impact["revenue_at_risk_cents"], 0)
+        entry = impact["services"][0]
+        self.assertEqual(entry["service"], "IC1")
+        self.assertEqual(entry["tickets"], 2)
+        exposure = passengers.station_passenger_exposure(self.store, DAY)
+        self.assertEqual(exposure["passengers_booked"], 2)
+        self.assertEqual(exposure["stations"][0]["station"], "ALP")
+
+    def test_compensation_exposure_by_day(self) -> None:
+        from railora import weather_passengers as passengers
+
+        self.seed_tickets()
+        self.report("weather", "major", 65, "leaf-fall slipping")
+        exposure = passengers.compensation_exposure(self.store, *RANGE)
+        self.assertEqual(exposure["delay_minutes"], 65)
+        self.assertEqual(exposure["worst_day"], DAY)
+        self.assertGreater(exposure["compensation_exposure_cents"], 0)
+        self.assertTrue(exposure["partial"])
+        quiet = passengers.compensation_exposure(self.store, "2027-01-01", "2027-01-31")
+        self.assert_fields(quiet, delay_minutes=0, worst_day=None)
+        self.assertFalse(quiet["partial"])
+
+    def test_passenger_cli_round_trip(self) -> None:
+        self.seed_tickets()
+        self.restricted_leaf(84)
+        impact = self.cli_ok("weather", "passenger-impact", "--on", DAY)
+        self.assertEqual(impact["passengers_affected"], 2)
+        exposure = self.cli_ok("weather", "station-exposure", "--on", DAY)
+        self.assertEqual(exposure["passengers_booked"], 2)
+        compensation = self.cli_ok(
+            "weather", "compensation-exposure", "--from", "2026-12-01", "--to", DAY
+        )
+        self.assertEqual(compensation["delay_minutes"], 0)

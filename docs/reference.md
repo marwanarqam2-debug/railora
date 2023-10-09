@@ -1343,6 +1343,12 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   adhesion risk observed.
 - `weather place-climate --from DATE --to DATE` — exposure by
   section and station, hardest-worked place first.
+- `weather passenger-impact --on DATE` — services restrictions and
+  closures catch, tickets, revenue and compensation exposure.
+- `weather station-exposure --on DATE` — passengers booked by
+  station, busy stations without a published notice named.
+- `weather compensation-exposure --from DATE --to DATE` — weather
+  delay compensation exposure by day, worst day named.
 
 ## report
 

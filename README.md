@@ -139,7 +139,10 @@ MIT. Copyright (c) 2022 Marwan Othman.
   signs the measure bias, and ranks phenomenon, place and source
   skill for the season review. Climate accumulates observed
   exposure into degree-days, frost and heat days, precipitation
-  totals, monthly rows, extremes and place exposure.
+  totals, monthly rows, extremes and place exposure. Passenger
+  impact joins restrictions to tickets, revenue and compensation
+  exposure, with station exposure checked against published
+  notices.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.

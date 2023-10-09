@@ -309,3 +309,9 @@ def add_weather_commands(commands: SubParsers) -> None:
         helpers.range_args(climate_leaf)
     monthly = helpers.leaf(weather, "monthly-climate", "climate by month for a year")
     helpers.int_options(monthly, required=("--year",))
+    _dated_leaf(weather, "passenger-impact", "passengers on services weather catches")
+    _dated_leaf(weather, "station-exposure", "passengers booked by station, notices checked")
+    compensation = helpers.leaf(
+        weather, "compensation-exposure", "weather delay compensation exposure"
+    )
+    helpers.range_args(compensation)

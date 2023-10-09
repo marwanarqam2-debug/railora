@@ -1772,3 +1772,19 @@ references. `weather place-climate` ranks sections and stations by
 exposure, because the section the weather worked hardest is where
 next season's thresholds, sand order and equipment validity should
 be argued first.
+
+### Weather passenger impact
+
+Restrictions price services in minutes; passengers experience them
+in missed connections and compensation owed. `weather
+passenger-impact --on DATE` joins the restrictions in force to the
+ticket register: services caught, tickets sold on them, revenue
+standing behind the delay, and compensation exposure at the stated
+tiers -- a quarter of the fare past half an hour, half past an hour,
+the whole fare past two. `weather station-exposure --on DATE` shows
+passengers booked from each station and names busy stations carrying
+a crowd with no published notice, so the notice desk works where the
+passengers are. `weather compensation-exposure` accumulates weather
+delay compensation across a range by day, the figure the season
+review sets against the cost of the treatment and readiness that
+would have prevented it.

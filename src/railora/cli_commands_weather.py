@@ -23,6 +23,7 @@ from railora import (
     weather_equipment,
     weather_notices,
     weather_outlook,
+    weather_passengers,
     weather_planning,
     weather_reports,
     weather_review,
@@ -464,4 +465,7 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "climate-extremes": range_report(weather_climate.climate_extremes),
     "place-climate": range_report(weather_climate.place_climate),
     "monthly-climate": lambda a, s: weather_climate.monthly_climate(s, a.year),
+    "passenger-impact": dated_report(weather_passengers.passenger_impact),
+    "station-exposure": dated_report(weather_passengers.station_passenger_exposure),
+    "compensation-exposure": range_report(weather_passengers.compensation_exposure),
 }
