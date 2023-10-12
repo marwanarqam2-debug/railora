@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from railora import assets, network, values, weather
+from railora import assets, values, weather
 from railora.store import Store
 
 THREATENED_KINDS: dict[str, tuple[str, ...]] = {
@@ -32,25 +32,6 @@ _CONDITION_SCORE = {"critical": 4, "poor": 3, "fair": 1, "good": 0, "excellent":
 INSPECT_FIRST_SCORE = 7
 
 
-def _touched_places(
-    store: Store, readings: list[weather.WeatherReading]
-) -> tuple[set[int], set[str]]:
-    sections = network.list_sections(store)
-    touched_sections: set[int] = set()
-    touched_stations: set[str] = set()
-    for reading in readings:
-        if reading.section_id is not None:
-            touched_sections.add(reading.section_id)
-        if reading.station_code is not None:
-            touched_stations.add(reading.station_code)
-            touched_sections.update(
-                section.id
-                for section in sections
-                if reading.station_code in (section.from_code, section.to_code)
-            )
-    return touched_sections, touched_stations
-
-
 def _inspection_overdue(asset: assets.Asset, judged_day: date) -> bool:
     base = asset.last_inspected_on or asset.installed_on
     return (judged_day - date.fromisoformat(base)).days > asset.inspection_interval_days
@@ -63,7 +44,7 @@ def phenomenon_watch(store: Store, phenomenon: str, on_date: str) -> values.Repo
     readings = weather.list_readings(
         store, phenomenon=watched, status="active", on_date=judged_day.isoformat()
     )
-    touched_sections, touched_stations = _touched_places(store, readings)
+    touched_sections, touched_stations = weather.touched_places(store, readings)
     worst_severity = max((weather.severity_rank(row.severity) for row in readings), default=None)
     severity_score = (worst_severity + 1) * 2 if worst_severity is not None else 0
     entries: list[values.Report] = []

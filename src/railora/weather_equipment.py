@@ -95,6 +95,7 @@ def record_check(
                 f"a check speaks for 1 to {MAX_VALID_DAYS} days", code="equipment_validity"
             )
         checked_day = values.parse_date(checked_on, field="checked_on")
+        expires_day = checked_day + timedelta(days=valid_days)
         reference = records.new_reference(store, "weather_equipment_checks", "WE")
         store.execute(
             "INSERT INTO weather_equipment_checks(reference, unit_code, kind, "
@@ -107,7 +108,7 @@ def record_check(
                 equipment_result,
                 defect.strip(),
                 checked_day.isoformat(),
-                (checked_day + timedelta(days=valid_days)).isoformat(),
+                expires_day.isoformat(),
                 who,
                 who,
                 utc_now_iso(),

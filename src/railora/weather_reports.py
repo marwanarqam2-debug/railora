@@ -277,19 +277,7 @@ def heat_watch(store: Store, on_date: str) -> values.Report:
         store, phenomenon="heat", status="active", on_date=heat_day.isoformat()
     )
     hottest = max((row.temp_tenths_c or 0 for row in heat), default=None)
-    sections = network.list_sections(store)
-    touched_sections: set[int] = set()
-    touched_stations: set[str] = set()
-    for reading in heat:
-        if reading.section_id is not None:
-            touched_sections.add(reading.section_id)
-        if reading.station_code is not None:
-            touched_stations.add(reading.station_code)
-            touched_sections.update(
-                section.id
-                for section in sections
-                if reading.station_code in (section.from_code, section.to_code)
-            )
+    touched_sections, touched_stations = weather.touched_places(store, heat)
     entries: list[values.Report] = []
     for asset in assets.list_assets(store, status="active"):
         if asset.kind not in _HEAT_ASSET_KINDS:

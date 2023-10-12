@@ -10,13 +10,13 @@ from __future__ import annotations
 from railora import asset_inspections, asset_reports, asset_restrictions, asset_work_orders, assets
 from railora.cli_handlers import (
     Handler,
-    dated,
     horizon_plan,
     inspection_kwargs,
     listed,
     register_kwargs,
     section_pair,
 )
+from railora.cli_handlers import dated as dated_arg
 from railora.values import parse_money_cents
 
 ASSET_COMMANDS: dict[str, Handler] = {
@@ -32,7 +32,7 @@ ASSET_COMMANDS: dict[str, Handler] = {
         **section_pair(a),
     ).to_dict(),
     "list": lambda a, s: [
-        asset.dated_dict(dated(a))
+        asset.dated_dict(dated_arg(a))
         for asset in assets.list_assets(
             s,
             kind=a.kind,
@@ -42,7 +42,7 @@ ASSET_COMMANDS: dict[str, Handler] = {
             **section_pair(a),
         )
     ],
-    "show": lambda a, s: asset_reports.asset_detail(s, a.code, on_date=str(dated(a))),
+    "show": lambda a, s: asset_reports.asset_detail(s, a.code, on_date=str(dated_arg(a))),
     "renew": lambda a, s: assets.renew_asset(
         s,
         a.actor,

@@ -234,8 +234,8 @@ def adjust(
     actor: str,
     station_code: str,
     *,
-    quantity_kg: int,
     moved_on: str,
+    quantity_kg: int,
     note: str,
 ) -> SandMovement:
     """Correct a counted balance; the note says why, always."""

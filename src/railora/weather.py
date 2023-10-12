@@ -219,6 +219,24 @@ class WeatherReading(records.Record):
         }
 
 
+def touched_places(store: Store, readings: list[WeatherReading]) -> tuple[set[int], set[str]]:
+    """Section ids and station codes readings touch, station sections included."""
+    sections = network.list_sections(store)
+    section_ids: set[int] = set()
+    station_codes: set[str] = set()
+    for reading in readings:
+        if reading.section_id is not None:
+            section_ids.add(reading.section_id)
+        if reading.station_code is not None:
+            station_codes.add(reading.station_code)
+            section_ids.update(
+                section.id
+                for section in sections
+                if reading.station_code in (section.from_code, section.to_code)
+            )
+    return section_ids, station_codes
+
+
 _READING_SELECT = (
     "SELECT w.*, CASE WHEN s.id IS NULL THEN NULL "
     "ELSE s.from_code || '-' || s.to_code END AS section "

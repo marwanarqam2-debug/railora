@@ -707,8 +707,8 @@ class PassengerImpactTests(WeatherTestCase):
             "sam",
             "STD",
             "Standard",
-            base_cents=500,
-            per_zone_cents=300,
+            base_cents=650,
+            per_zone_cents=275,
             first_class_percent=150,
         )
         tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", "ALP", "CRD")
