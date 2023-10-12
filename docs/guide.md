@@ -1788,3 +1788,17 @@ passengers are. `weather compensation-exposure` accumulates weather
 delay compensation across a range by day, the figure the season
 review sets against the cost of the treatment and readiness that
 would have prevented it.
+
+### Weather asset watch
+
+Heat watch scores rail for buckling; the other phenomena have their
+own victims. `weather frost-watch` ranks points, overhead equipment
+and rail on an ice day, `weather flood-watch` ballast, bridges and
+tunnels, `weather wind-watch` overhead equipment and signalling --
+each scored by reading severity, asset condition, overdue inspection
+and open work orders, so hot, poor and unexamined sorts first in
+every weather. `weather phenomenon-watch PHENOMENON --on DATE` asks
+the same question for any phenomenon, and `weather asset-watch`
+combines every live phenomenon into one inspect-first list for the
+patrol order. Assets outside the touched sections and stations are
+not listed: the watch is about where the weather actually is.

@@ -1349,6 +1349,17 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   station, busy stations without a published notice named.
 - `weather compensation-exposure --from DATE --to DATE` — weather
   delay compensation exposure by day, worst day named.
+- `weather asset-watch --on DATE` — assets every live phenomenon
+  threatens, inspect-first combined.
+- `weather frost-watch --on DATE` — points, overhead equipment and
+  rail a frost day threatens.
+- `weather flood-watch --on DATE` — ballast, bridges and tunnels a
+  flood day threatens.
+- `weather wind-watch --on DATE` — overhead equipment and
+  signalling a wind day threatens.
+- `weather phenomenon-watch PHENOMENON --on DATE` — assets one
+  phenomenon threatens, scored by severity, condition and overdue
+  inspection.
 
 ## report
 

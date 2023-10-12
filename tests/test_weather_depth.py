@@ -755,3 +755,41 @@ class PassengerImpactTests(WeatherTestCase):
             "weather", "compensation-exposure", "--from", "2026-12-01", "--to", DAY
         )
         self.assertEqual(compensation["delay_minutes"], 0)
+
+
+class AssetWatchTests(WeatherTestCase):
+    def seed_asset_weather(self) -> None:
+        self.rail_asset("PTS1", "points", "poor", "2010-01-01")
+        self.rail_asset("BAL1", "ballast", "critical", "2010-01-01")
+        self.reading(
+            phenomenon="ice",
+            severity="critical",
+            adhesion_risk=None,
+            temp_tenths_c=-60,
+        )
+        self.flood()
+
+    def test_phenomenon_watches_rank_inspect_first(self) -> None:
+        from railora import weather_assets as asset_watch
+
+        self.seed_asset_weather()
+        frost = asset_watch.frost_watch(self.store, DAY)
+        self.assertEqual(frost["inspect_first"], ["PTS1"])
+        self.assertTrue(frost["partial"])
+        flood = asset_watch.flood_watch(self.store, DAY)
+        self.assertEqual(flood["inspect_first"], ["BAL1"])
+        combined = asset_watch.asset_weather_watch(self.store, DAY)
+        self.assertEqual(combined["inspect_first"], ["BAL1", "PTS1"])
+        self.assertEqual(combined["phenomena_live"], ["ice", "flood"])
+        wind = asset_watch.wind_watch(self.store, DAY)
+        self.assert_fields(wind, readings=0, assets=[])
+        self.assertFalse(wind["partial"])
+
+    def test_asset_watch_cli(self) -> None:
+        self.seed_asset_weather()
+        combined = self.cli_partial("weather", "asset-watch", "--on", DAY)
+        self.assertEqual(combined["assets_at_risk"], 2)
+        frost = self.cli_partial("weather", "frost-watch", "--on", DAY)
+        self.assertEqual(frost["phenomenon"], "ice")
+        named = self.cli_partial("weather", "phenomenon-watch", "flood", "--on", DAY)
+        self.assertEqual(named["inspect_first"], ["BAL1"])

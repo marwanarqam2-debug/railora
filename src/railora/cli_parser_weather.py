@@ -315,3 +315,8 @@ def add_weather_commands(commands: SubParsers) -> None:
         weather, "compensation-exposure", "weather delay compensation exposure"
     )
     helpers.range_args(compensation)
+    _dated_leaf(weather, "asset-watch", "assets every live phenomenon threatens")
+    _dated_leaf(weather, "frost-watch", "assets a frost day threatens")
+    _dated_leaf(weather, "flood-watch", "assets a flood day threatens")
+    _dated_leaf(weather, "wind-watch", "assets a wind day threatens")
+    _dated_leaf(weather, "phenomenon-watch", "assets one phenomenon threatens", "phenomenon")

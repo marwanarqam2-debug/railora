@@ -15,6 +15,7 @@ from railora import (
     weather,
     weather_activations,
     weather_analytics,
+    weather_assets,
     weather_audit,
     weather_climate,
     weather_coverage,
@@ -468,4 +469,9 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "passenger-impact": dated_report(weather_passengers.passenger_impact),
     "station-exposure": dated_report(weather_passengers.station_passenger_exposure),
     "compensation-exposure": range_report(weather_passengers.compensation_exposure),
+    "asset-watch": dated_report(weather_assets.asset_weather_watch),
+    "frost-watch": dated_report(weather_assets.frost_watch),
+    "flood-watch": dated_report(weather_assets.flood_watch),
+    "wind-watch": dated_report(weather_assets.wind_watch),
+    "phenomenon-watch": lambda a, s: weather_assets.phenomenon_watch(s, a.phenomenon, a.on_date),
 }
