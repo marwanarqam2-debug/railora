@@ -20,8 +20,7 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             """
-            CREATE TABLE sand_movements (
-                id INTEGER PRIMARY KEY,
+            CREATE TABLE sand_movements (id INTEGER PRIMARY KEY,
                 reference TEXT NOT NULL UNIQUE,
                 station_code TEXT NOT NULL REFERENCES sand_stores(station_code),
                 kind TEXT NOT NULL CHECK (kind IN ('delivery', 'issue', 'adjustment')),
@@ -46,8 +45,7 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # reading, restriction or seasonal activation, with a
             # validity window and a withdrawal that needs a reason.
             """
-            CREATE TABLE weather_notices (
-                id INTEGER PRIMARY KEY,
+            CREATE TABLE weather_notices (id INTEGER PRIMARY KEY,
                 reference TEXT NOT NULL UNIQUE,
                 headline TEXT NOT NULL,
                 body TEXT NOT NULL,
@@ -78,8 +76,7 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # Weather drills: tabletop and live exercises rehearsing
             # the seasonal playbooks, with findings tracked to close.
             """
-            CREATE TABLE weather_drills (
-                id INTEGER PRIMARY KEY,
+            CREATE TABLE weather_drills (id INTEGER PRIMARY KEY,
                 reference TEXT NOT NULL UNIQUE,
                 title TEXT NOT NULL,
                 scenario TEXT NOT NULL CHECK (scenario IN (
@@ -107,8 +104,7 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # with a result, a defect where it fell short, and an
             # expiry after which the check stops speaking.
             """
-            CREATE TABLE weather_equipment_checks (
-                id INTEGER PRIMARY KEY,
+            CREATE TABLE weather_equipment_checks (id INTEGER PRIMARY KEY,
                 reference TEXT NOT NULL UNIQUE,
                 unit_code TEXT NOT NULL REFERENCES stock_units(code),
                 kind TEXT NOT NULL CHECK (kind IN (

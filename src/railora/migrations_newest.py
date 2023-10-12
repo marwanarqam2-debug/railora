@@ -342,8 +342,7 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # response, a readiness checklist and dated activations
             # triggered by a qualifying reading or authorised by hand.
             """
-            CREATE TABLE weather_readings (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+            CREATE TABLE weather_readings (id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
                 kind TEXT NOT NULL CHECK (kind IN ('forecast', 'observed')),
                 phenomenon TEXT NOT NULL CHECK (phenomenon IN (
                     'wind', 'rain', 'snow', 'ice', 'heat', 'fog', 'leaf_fall', 'flood')),
@@ -377,8 +376,8 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             """
-            CREATE TABLE weather_restrictions (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+            CREATE TABLE weather_restrictions (id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
                 reading_id INTEGER NOT NULL REFERENCES weather_readings(id),
                 section_id INTEGER NOT NULL REFERENCES sections(id),
                 kind TEXT NOT NULL CHECK (kind IN ('restriction', 'closure')),
@@ -404,8 +403,7 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             """
-            CREATE TABLE treatment_runs (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+            CREATE TABLE treatment_runs (id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
                 kind TEXT NOT NULL CHECK (kind IN (
                     'sanding', 'railhead_treatment', 'de_icing',
                     'snow_clearing', 'leaf_clearing')),
@@ -474,8 +472,8 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             """
-            CREATE TABLE seasonal_checklist_items (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+            CREATE TABLE seasonal_checklist_items (id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
                 plan_code TEXT NOT NULL REFERENCES seasonal_plans(code),
                 title TEXT NOT NULL, owner TEXT NOT NULL,
                 due_on TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open' CHECK (
@@ -486,8 +484,8 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             """
-            CREATE TABLE seasonal_activations (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+            CREATE TABLE seasonal_activations (id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
                 plan_code TEXT NOT NULL REFERENCES seasonal_plans(code),
                 reading_id INTEGER REFERENCES weather_readings(id),
                 status TEXT NOT NULL DEFAULT 'active' CHECK (
