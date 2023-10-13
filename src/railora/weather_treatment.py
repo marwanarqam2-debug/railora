@@ -107,10 +107,12 @@ def _service_clashes(
         (*nearby, unit_code, driver_code),
     )
     clashes = []
-    for service in timetable.services_by_ids(store, [int(row["id"]) for row in treatment_rows]):
-        service_window = stock.service_window(service)
+    for treatment_service in timetable.services_by_ids(
+        store, [int(treatment_row["id"]) for treatment_row in treatment_rows]
+    ):
+        service_window = stock.service_window(treatment_service)
         if service_window and weather.windows_overlap(service_window, window):
-            clashes.append(f"service {service.code} on {service.service_date}")
+            clashes.append(f"service {treatment_service.code} on {treatment_service.service_date}")
     return clashes
 
 
@@ -145,18 +147,19 @@ def _require_clear(
         raise ConflictError(
             f"the unit or driver is committed to {clashes[0]} then", code="treatment_committed"
         )
-    for row in store.fetchall(
+    for treatment_row in store.fetchall(
         "SELECT id, possession_date, start_min, end_min FROM possessions "
         "WHERE section_id = ? AND status IN ('approved', 'active')",
         (section.id,),
     ):
         possession_window = (
-            weather.moment(str(row["possession_date"]), int(row["start_min"])),
-            weather.moment(str(row["possession_date"]), int(row["end_min"])),
+            weather.moment(str(treatment_row["possession_date"]), int(treatment_row["start_min"])),
+            weather.moment(str(treatment_row["possession_date"]), int(treatment_row["end_min"])),
         )
         if weather.windows_overlap(possession_window, window):
             raise ConflictError(
-                f"possession {row['id']} closes {section.from_code}-{section.to_code} then; "
+                f"possession {treatment_row['id']} closes "
+                f"{section.from_code}-{section.to_code} then; "
                 "a treatment train cannot run into it",
                 code="treatment_possession",
             )
@@ -201,11 +204,12 @@ def plan_run(
         )
     plan_remark = values.note_text(note)
     with store.mutation(actor) as who:
-        section = network.require_section(store, from_code, to_code)
-        unit = stock.get_unit(store, unit_code)
-        if unit.kind not in _POWERED or unit.status != "available":
+        treatment_section = network.require_section(store, from_code, to_code)
+        treatment_unit = stock.get_unit(store, unit_code)
+        if treatment_unit.kind not in _POWERED or treatment_unit.status != "available":
             raise StateError(
-                f"unit {unit.code} is a {unit.kind} in {unit.status} state; "
+                f"unit {treatment_unit.code} is a {treatment_unit.kind} "
+                f"in {treatment_unit.status} state; "
                 "treatment needs an available powered unit",
                 code="treatment_unit",
             )
@@ -216,7 +220,7 @@ def plan_run(
             )
         unqualified = [
             end_code
-            for end_code in (section.from_code, section.to_code)
+            for end_code in (treatment_section.from_code, treatment_section.to_code)
             if end_code not in driver.qualifications
         ]
         if unqualified:
@@ -224,23 +228,26 @@ def plan_run(
                 f"driver {driver.code} is not qualified for {', '.join(unqualified)}",
                 code="treatment_driver",
             )
-        reading: weather.WeatherReading | None = None
+        treatment_reading: weather.WeatherReading | None = None
         if reading_reference:
-            reading = weather.active_reading(store, reading_reference, "treated under")
+            treatment_reading = weather.active_reading(store, reading_reference, "treated under")
             answers = _KIND_ANSWERS[run_kind][0]
-            if reading.phenomenon not in answers:
+            if treatment_reading.phenomenon not in answers:
                 raise ValidationError(
-                    f"{run_kind} answers {'/'.join(answers)}, not {reading.phenomenon}",
+                    f"{run_kind} answers {'/'.join(answers)}, not {treatment_reading.phenomenon}",
                     code="treatment_phenomenon",
                 )
-            acted = weather.section_for_reading(store, reading, section.from_code, section.to_code)
-            if acted.id != section.id:
+            acted = weather.section_for_reading(
+                store, treatment_reading, treatment_section.from_code, treatment_section.to_code
+            )
+            if acted.id != treatment_section.id:
                 raise ConflictError(
-                    f"reading {reading.reference} acts on another section", code="treatment_section"
+                    f"reading {treatment_reading.reference} acts on another section",
+                    code="treatment_section",
                 )
             reading_window = (
-                weather.moment(reading.valid_on, reading.start_min),
-                weather.moment(reading.valid_on, reading.end_min),
+                weather.moment(treatment_reading.valid_on, treatment_reading.start_min),
+                weather.moment(treatment_reading.valid_on, treatment_reading.end_min),
             )
             if not weather.windows_overlap(
                 reading_window,
@@ -255,8 +262,8 @@ def plan_run(
                 )
         _require_clear(
             store,
-            section=section,
-            unit_code=unit.code,
+            section=treatment_section,
+            unit_code=treatment_unit.code,
             driver_code=driver.code,
             day=day,
             window=(
@@ -272,12 +279,12 @@ def plan_run(
             (
                 reference,
                 run_kind,
-                section.id,
-                reading.id if reading else None,
+                treatment_section.id,
+                treatment_reading.id if treatment_reading else None,
                 day.isoformat(),
                 run_start,
                 run_end,
-                unit.code,
+                treatment_unit.code,
                 driver.code,
                 who,
                 plan_remark,
@@ -310,32 +317,35 @@ def transition_run(
     )
     transition_remark = values.note_text(note)
     with store.mutation(actor) as who:
-        run = get_run(store, run_reference)
+        treatment_run = get_run(store, run_reference)
         allowed = {
             "authorised": ("planned",),
             "completed": ("authorised",),
             "cancelled": ("planned", "authorised"),
         }[wanted]
-        if run.status not in allowed:
+        if treatment_run.status not in allowed:
             raise StateError(
-                f"treatment run {run.reference} is {run.status} and cannot become {wanted}",
+                f"treatment run {treatment_run.reference} is {treatment_run.status} "
+                f"and cannot become {wanted}",
                 code="treatment_state",
             )
         if wanted == "authorised":
-            require_second_person(who, run.planned_by, "authorising needs a second person")
-            section = network.get_section(store, run.section_id)
+            require_second_person(
+                who, treatment_run.planned_by, "authorising needs a second person"
+            )
+            treatment_section = network.get_section(store, treatment_run.section_id)
             _require_clear(
                 store,
-                section=section,
-                unit_code=run.unit_code,
-                driver_code=run.driver_code,
-                day=date.fromisoformat(run.run_on),
-                window=(run.starts_at, run.ends_at),
-                exclude_id=run.id,
+                section=treatment_section,
+                unit_code=treatment_run.unit_code,
+                driver_code=treatment_run.driver_code,
+                day=date.fromisoformat(treatment_run.run_on),
+                window=(treatment_run.starts_at, treatment_run.ends_at),
+                exclude_id=treatment_run.id,
             )
             store.execute(
                 "UPDATE treatment_runs SET status = 'authorised', authorised_by = ? WHERE id = ?",
-                (who, run.id),
+                (who, treatment_run.id),
             )
         elif wanted == "completed":
             if completed_end_min is None:
@@ -343,33 +353,37 @@ def transition_run(
                     "completing a run states when it finished (--end)", code="treatment_window"
                 )
             finished = values.int_range(completed_end_min, "completed_end_min", 1, 2879)
-            if not run.start_min < finished <= run.start_min + 720:
+            if not treatment_run.start_min < finished <= treatment_run.start_min + 720:
                 raise ValidationError(
                     "a run finishes after it starts, within 12 hours", code="treatment_window"
                 )
             laid = values.int_range(sand_kg, "sand_kg", 0, 100000)
-            if run.kind in _SAND_KINDS and laid == 0:
+            if treatment_run.kind in _SAND_KINDS and laid == 0:
                 raise ValidationError(
-                    f"a {run.kind} run records the sand it laid (--sand-kg)",
+                    f"a {treatment_run.kind} run records the sand it laid (--sand-kg)",
                     code="treatment_material",
                 )
-            if run.kind not in _SAND_KINDS and laid:
+            if treatment_run.kind not in _SAND_KINDS and laid:
                 raise ValidationError(
-                    f"a {run.kind} run lays no sand; record material in the note",
+                    f"a {treatment_run.kind} run lays no sand; record material in the note",
                     code="treatment_material",
                 )
             store.execute(
                 "UPDATE treatment_runs SET status = 'completed', completed_by = ?, "
                 "completed_end_min = ?, sand_kg = ?, note = ? WHERE id = ?",
-                (who, finished, laid, transition_remark or run.note, run.id),
+                (who, finished, laid, transition_remark or treatment_run.note, treatment_run.id),
             )
         else:
             store.execute(
                 "UPDATE treatment_runs SET status = 'cancelled', note = ? WHERE id = ?",
-                (transition_remark or run.note, run.id),
+                (transition_remark or treatment_run.note, treatment_run.id),
             )
         store.audit(
-            who, f"weather.treatment_{wanted}", "treatment_run", run.reference, transition_remark
+            who,
+            f"weather.treatment_{wanted}",
+            "treatment_run",
+            treatment_run.reference,
+            transition_remark,
         )
     return get_run(store, run_reference)
 
@@ -414,32 +428,36 @@ def adhesion_state(
     state_section = network.require_section(store, section_from, section_to)
     judged_at = weather.moment(state_day, minute)
     treatment_candidates = [
-        reading
-        for reading in weather.list_readings(store, status="active")
-        if reading.phenomenon in ("leaf_fall", "ice")
-        and reading.adhesion_risk is not None
+        treatment_reading
+        for treatment_reading in weather.list_readings(store, status="active")
+        if treatment_reading.phenomenon in ("leaf_fall", "ice")
+        and treatment_reading.adhesion_risk is not None
         and (
-            reading.section_id == state_section.id
-            or reading.station_code in (state_section.from_code, state_section.to_code)
+            treatment_reading.section_id == state_section.id
+            or treatment_reading.station_code in (state_section.from_code, state_section.to_code)
         )
-        and weather.moment(reading.valid_on, reading.start_min) <= judged_at
-        and judged_at < weather.moment(reading.valid_on, reading.end_min) + 1440
+        and weather.moment(treatment_reading.valid_on, treatment_reading.start_min) <= judged_at
+        and judged_at < weather.moment(treatment_reading.valid_on, treatment_reading.end_min) + 1440
     ]
-    latest = max(
+    treatment_latest = max(
         treatment_candidates,
         key=lambda reading: weather.moment(reading.valid_on, reading.start_min),
         default=None,
     )
-    base = latest.adhesion_risk if latest and latest.adhesion_risk is not None else None
+    base = (
+        treatment_latest.adhesion_risk
+        if treatment_latest and treatment_latest.adhesion_risk is not None
+        else None
+    )
     recent = [
-        run
-        for run in list_runs(
+        treatment_run
+        for treatment_run in list_runs(
             store,
             status="completed",
             section_from=state_section.from_code,
             section_to=state_section.to_code,
         )
-        if run.ends_at <= judged_at < run.ends_at + _TREATMENT_EFFECT_MIN
+        if treatment_run.ends_at <= judged_at < treatment_run.ends_at + _TREATMENT_EFFECT_MIN
     ]
     treatment = max(recent, key=lambda run: run.ends_at, default=None)
     reduction = _KIND_ANSWERS[treatment.kind][1] if treatment else 0
@@ -448,8 +466,8 @@ def adhesion_state(
         "section": f"{state_section.from_code}-{state_section.to_code}",
         "on_date": state_day,
         "at": values.format_clock(minute),
-        "reading": latest.reference if latest else None,
-        "phenomenon": latest.phenomenon if latest else None,
+        "reading": treatment_latest.reference if treatment_latest else None,
+        "phenomenon": treatment_latest.phenomenon if treatment_latest else None,
         "base_risk": base,
         "treatment": treatment.reference if treatment else None,
         "treatment_kind": treatment.kind if treatment else None,

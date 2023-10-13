@@ -56,25 +56,25 @@ _movement_from_row = records.row_factory(SandMovement)
 
 def balance_kg(store: Store, station_code: str) -> int:
     """Current ledger balance for one station's sand store."""
-    row = store.fetchone(
+    sand_row = store.fetchone(
         "SELECT COALESCE(SUM(quantity_kg), 0) AS balance FROM sand_movements "
         "WHERE station_code = ?",
         (station_code,),
     )
-    return int(row["balance"]) if row is not None else 0
+    return int(sand_row["balance"]) if sand_row is not None else 0
 
 
 def get_store(store: Store, station_code: str) -> SandStore:
     """One station's sand store, or a named refusal."""
     checked = network.require_station_code(store, station_code)
-    row = store.fetchone(
+    sand_row = store.fetchone(
         "SELECT station_code, capacity_kg, reorder_kg, created_by "
         "FROM sand_stores WHERE station_code = ?",
         (checked,),
     )
-    if row is None:
+    if sand_row is None:
         raise NotFoundError(f"station {checked} has no sand store", code="sand_store_missing")
-    return _store_from_row(row)
+    return _store_from_row(sand_row)
 
 
 def register_store(
@@ -151,10 +151,10 @@ def _record_movement(
             utc_now_iso(),
         ),
     )
-    row = store.fetchone("SELECT * FROM sand_movements WHERE reference = ?", (reference,))
-    if row is None:  # pragma: no cover - just inserted
+    sand_row = store.fetchone("SELECT * FROM sand_movements WHERE reference = ?", (reference,))
+    if sand_row is None:  # pragma: no cover - just inserted
         raise NotFoundError("sand movement vanished", code="sand_movement_missing")
-    return _movement_from_row(row)
+    return _movement_from_row(sand_row)
 
 
 def _checked_store_day(store: Store, station_code: str, moved_on: str) -> tuple[SandStore, str]:
@@ -201,29 +201,29 @@ def issue(
         _positive_quantity(quantity_kg, "an issue must draw a positive quantity")
         checked_run = None
         if run_reference is not None:
-            run = treatment.get_run(store, run_reference)
-            if run.status != "completed":
+            sand_run = treatment.get_run(store, run_reference)
+            if sand_run.status != "completed":
                 raise ValidationError(
-                    f"treatment run {run.reference} is {run.status}; "
+                    f"treatment run {sand_run.reference} is {sand_run.status}; "
                     "sand issues reconcile against completed runs",
                     code="sand_run_state",
                 )
-            if run.sand_kg != quantity_kg:
+            if sand_run.sand_kg != quantity_kg:
                 raise ValidationError(
-                    f"treatment run {run.reference} laid {run.sand_kg} kg; "
+                    f"treatment run {sand_run.reference} laid {sand_run.sand_kg} kg; "
                     f"the issue states {quantity_kg} kg",
                     code="sand_run_quantity",
                 )
             already = store.fetchone(
                 "SELECT reference FROM sand_movements WHERE run_reference = ?",
-                (run.reference,),
+                (sand_run.reference,),
             )
             if already is not None:
                 raise ConflictError(
-                    f"treatment run {run.reference} already has a sand issue",
+                    f"treatment run {sand_run.reference} already has a sand issue",
                     code="sand_run_issued",
                 )
-            checked_run = run.reference
+            checked_run = sand_run.reference
         return _record_movement(
             store, who, sand_store, "issue", -quantity_kg, day, checked_run, note
         )
@@ -257,11 +257,11 @@ def list_stores(store: Store) -> list[values.Report]:
         "SELECT station_code, capacity_kg, reorder_kg, created_by "
         "FROM sand_stores ORDER BY station_code"
     )
-    answer: list[values.Report] = []
-    for row in sand_rows:
-        sand_store = _store_from_row(row)
+    sand_answer: list[values.Report] = []
+    for sand_row in sand_rows:
+        sand_store = _store_from_row(sand_row)
         balance = balance_kg(store, sand_store.station_code)
-        answer.append(
+        sand_answer.append(
             {
                 **sand_store.to_dict(),
                 "balance_kg": balance,
@@ -269,7 +269,7 @@ def list_stores(store: Store) -> list[values.Report]:
                 "below_reorder": balance <= sand_store.reorder_kg,
             }
         )
-    return answer
+    return sand_answer
 
 
 def list_movements(
@@ -287,7 +287,7 @@ def list_movements(
         "ORDER BY moved_on DESC, id DESC",
         (station_code, station_code, kind, kind),
     )
-    return [_movement_from_row(row) for row in sand_rows]
+    return [_movement_from_row(sand_row) for sand_row in sand_rows]
 
 
 def stock_report(store: Store, on_date: str) -> values.Report:
@@ -295,8 +295,8 @@ def stock_report(store: Store, on_date: str) -> values.Report:
     report_day = values.parse_date(on_date, field="on")
     window_start = (report_day - timedelta(days=13)).isoformat()
     stores: list[values.Report] = []
-    for entry in list_stores(store):
-        station = str(entry["station_code"])
+    for sand_entry in list_stores(store):
+        station = str(sand_entry["station_code"])
         issued_row = store.fetchone(
             "SELECT COALESCE(SUM(-quantity_kg), 0) AS issued FROM sand_movements "
             "WHERE station_code = ? AND kind = 'issue' "
@@ -304,21 +304,21 @@ def stock_report(store: Store, on_date: str) -> values.Report:
             (station, window_start, report_day.isoformat()),
         )
         issued = int(issued_row["issued"]) if issued_row is not None else 0
-        balance = records.as_int(entry["balance_kg"])
+        balance = records.as_int(sand_entry["balance_kg"])
         daily_use = issued / 14 if issued else 0.0
         stores.append(
             {
-                **entry,
+                **sand_entry,
                 "issued_last_14_days_kg": issued,
                 "days_cover": round(balance / daily_use, 1) if daily_use else None,
             }
         )
-    low = [entry for entry in stores if entry["below_reorder"]]
+    low = [sand_entry for sand_entry in stores if sand_entry["below_reorder"]]
     return {
         "on_date": report_day.isoformat(),
         "stores": stores,
-        "stores_below_reorder": [entry["station_code"] for entry in low],
-        "total_balance_kg": sum(records.as_int(entry["balance_kg"]) for entry in stores),
+        "stores_below_reorder": [sand_entry["station_code"] for sand_entry in low],
+        "total_balance_kg": sum(records.as_int(sand_entry["balance_kg"]) for sand_entry in stores),
         "partial": bool(low),
     }
 

@@ -28,9 +28,9 @@ def _forecast_window(store: Store, on_date: str) -> tuple[str, str, list[weather
     start = values.parse_date(on_date, field="on")
     end = start + timedelta(days=_OUTLOOK_DAYS - 1)
     outlook_forecasts = [
-        reading
-        for reading in weather.list_readings(store, kind="forecast", status="active")
-        if start.isoformat() <= reading.valid_on <= end.isoformat()
+        outlook_reading
+        for outlook_reading in weather.list_readings(store, kind="forecast", status="active")
+        if start.isoformat() <= outlook_reading.valid_on <= end.isoformat()
     ]
     outlook_forecasts.sort(key=lambda reading: (reading.valid_on, reading.start_min))
     return start.isoformat(), end.isoformat(), outlook_forecasts
@@ -42,48 +42,64 @@ def weekly_outlook(store: Store, on_date: str) -> values.Report:
     by_day: list[values.Report] = []
     for offset in range(_OUTLOOK_DAYS):
         day = (values.parse_date(start) + timedelta(days=offset)).isoformat()
-        day_forecasts = [reading for reading in outlook_forecasts if reading.valid_on == day]
+        day_forecasts = [
+            outlook_reading
+            for outlook_reading in outlook_forecasts
+            if outlook_reading.valid_on == day
+        ]
         by_day.append(
             {
                 "on_date": day,
                 "forecasts": len(day_forecasts),
-                "critical": sum(1 for reading in day_forecasts if reading.severity == "critical"),
-                "phenomena": sorted({reading.phenomenon for reading in day_forecasts}),
+                "critical": sum(
+                    1 for outlook_reading in day_forecasts if outlook_reading.severity == "critical"
+                ),
+                "phenomena": sorted(
+                    {outlook_reading.phenomenon for outlook_reading in day_forecasts}
+                ),
                 "closure_recommended": sum(
-                    1 for reading in day_forecasts if reading.assessment.closure
+                    1 for outlook_reading in day_forecasts if outlook_reading.assessment.closure
                 ),
                 "lowest_limit_kmh": min(
                     (
-                        reading.assessment.limit_kmh
-                        for reading in day_forecasts
-                        if reading.assessment.limit_kmh is not None
+                        outlook_reading.assessment.limit_kmh
+                        for outlook_reading in day_forecasts
+                        if outlook_reading.assessment.limit_kmh is not None
                     ),
                     default=None,
                 ),
             }
         )
     covering = [
-        plan
-        for plan in seasons.list_plans(store, status="active")
-        if plan.valid_from <= end and plan.valid_to >= start
+        outlook_plan
+        for outlook_plan in seasons.list_plans(store, status="active")
+        if outlook_plan.valid_from <= end and outlook_plan.valid_to >= start
     ]
     planned = [
-        run for run in treatment.list_runs(store, status="planned") if start <= run.run_on <= end
+        outlook_run
+        for outlook_run in treatment.list_runs(store, status="planned")
+        if start <= outlook_run.run_on <= end
     ]
     authorised = [
-        run for run in treatment.list_runs(store, status="authorised") if start <= run.run_on <= end
+        outlook_run
+        for outlook_run in treatment.list_runs(store, status="authorised")
+        if start <= outlook_run.run_on <= end
     ]
     stock = sand.stock_report(store, start)
     readiness = reports.seasonal_readiness(store, start)
-    critical_total = sum(1 for reading in outlook_forecasts if reading.severity == "critical")
+    critical_total = sum(
+        1 for outlook_reading in outlook_forecasts if outlook_reading.severity == "critical"
+    )
     return {
         "from": start,
         "to": end,
         "days": by_day,
         "forecasts_total": len(outlook_forecasts),
         "critical_forecasts": critical_total,
-        "closure_forecasts": sum(1 for reading in outlook_forecasts if reading.assessment.closure),
-        "seasonal_plans_covering": [plan.code for plan in covering],
+        "closure_forecasts": sum(
+            1 for outlook_reading in outlook_forecasts if outlook_reading.assessment.closure
+        ),
+        "seasonal_plans_covering": [outlook_plan.code for outlook_plan in covering],
         "treatment_planned": len(planned),
         "treatment_authorised": len(authorised),
         "sand_stores_below_reorder": stock["stores_below_reorder"],
@@ -100,57 +116,62 @@ def section_risk_register(store: Store, on_date: str) -> values.Report:
     adhesion_sections = adhesion["sections"]
     section_entries = adhesion_sections if isinstance(adhesion_sections, list) else []
     residual_by_section = {
-        str(entry["section"]): (
-            entry["residual_risk"] if isinstance(entry["residual_risk"], int) else 0
+        str(outlook_entry["section"]): (
+            outlook_entry["residual_risk"] if isinstance(outlook_entry["residual_risk"], int) else 0
         )
-        for entry in section_entries
-        if isinstance(entry, dict)
+        for outlook_entry in section_entries
+        if isinstance(outlook_entry, dict)
     }
     register: list[values.Report] = []
-    for section in network.list_sections(store):
-        label = section.label
+    for outlook_section in network.list_sections(store):
+        label = outlook_section.label
         touching = [
-            reading
-            for reading in outlook_forecasts
-            if reading.place == label or reading.place in (section.from_code, section.to_code)
+            outlook_reading
+            for outlook_reading in outlook_forecasts
+            if outlook_reading.place == label
+            or outlook_reading.place in (outlook_section.from_code, outlook_section.to_code)
         ]
         worst_limit = min(
             (
-                reading.assessment.limit_kmh
-                for reading in touching
-                if reading.assessment.limit_kmh is not None
+                outlook_reading.assessment.limit_kmh
+                for outlook_reading in touching
+                if outlook_reading.assessment.limit_kmh is not None
             ),
             default=None,
         )
-        closure = any(reading.assessment.closure for reading in touching)
+        closure = any(outlook_reading.assessment.closure for outlook_reading in touching)
         residual = residual_by_section.get(label, 0)
-        score = (
+        outlook_score = (
             (100 - worst_limit if worst_limit is not None else 0)
             + (50 if closure else 0)
             + residual // 2
-            + 10 * sum(1 for reading in touching if reading.severity == "critical")
+            + 10 * sum(1 for outlook_reading in touching if outlook_reading.severity == "critical")
         )
         register.append(
             {
                 "section": label,
-                "line_speed_kmh": section.max_speed_kmh,
+                "line_speed_kmh": outlook_section.max_speed_kmh,
                 "forecasts": len(touching),
                 "critical_forecasts": sum(
-                    1 for reading in touching if reading.severity == "critical"
+                    1 for outlook_reading in touching if outlook_reading.severity == "critical"
                 ),
                 "worst_limit_kmh": worst_limit,
                 "closure_forecast": closure,
                 "adhesion_residual_risk": residual,
-                "risk_score": score,
+                "risk_score": outlook_score,
             }
         )
     register.sort(key=lambda entry: (-records.as_int(entry["risk_score"]), str(entry["section"])))
-    watched = [entry for entry in register if records.as_int(entry["risk_score"]) >= 60]
+    watched = [
+        outlook_entry
+        for outlook_entry in register
+        if records.as_int(outlook_entry["risk_score"]) >= 60
+    ]
     return {
         "from": start,
         "to": end,
         "sections": register,
-        "watch_list": [entry["section"] for entry in watched],
+        "watch_list": [outlook_entry["section"] for outlook_entry in watched],
         "partial": bool(watched),
     }
 
@@ -160,16 +181,18 @@ def sand_cover_outlook(store: Store, on_date: str) -> values.Report:
     start, end, outlook_forecasts = _forecast_window(store, on_date)
     stock = sand.stock_report(store, start)
     adhesion_forecasts = [
-        reading
-        for reading in outlook_forecasts
-        if reading.phenomenon in ("leaf_fall", "ice", "snow")
-        and reading.severity in ("major", "critical")
+        outlook_reading
+        for outlook_reading in outlook_forecasts
+        if outlook_reading.phenomenon in ("leaf_fall", "ice", "snow")
+        and outlook_reading.severity in ("major", "critical")
     ]
     # One treatment run per major adhesion forecast, at the recent
     # average sand load, is the planning demand for the week.
     completed = treatment.list_runs(store, status="completed")
-    sanded = [run for run in completed if run.sand_kg > 0]
-    average_load = round(sum(run.sand_kg for run in sanded) / len(sanded)) if sanded else 500
+    sanded = [outlook_run for outlook_run in completed if outlook_run.sand_kg > 0]
+    average_load = (
+        round(sum(outlook_run.sand_kg for outlook_run in sanded) / len(sanded)) if sanded else 500
+    )
     demand = average_load * len(adhesion_forecasts)
     balance = records.as_int(stock["total_balance_kg"])
     return {

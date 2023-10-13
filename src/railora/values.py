@@ -115,6 +115,25 @@ def parse_date(text: str, *, field: str = "date") -> date:
     return parsed
 
 
+def as_float(value: object) -> float:
+    """A report value as a float, zero where it is not numeric."""
+    return float(value) if isinstance(value, (int, float)) else 0.0
+
+
+def report_rows(value: object) -> list[Report]:
+    """A report value as its list of row dicts, empty where absent."""
+    if isinstance(value, list):
+        return [row for row in value if isinstance(row, dict)]
+    return []
+
+
+def text_rows(value: object) -> list[str]:
+    """A report value as its list of text rows, empty where absent."""
+    if isinstance(value, list):
+        return [row for row in value if isinstance(row, str)]
+    return []
+
+
 def next_day(day: str) -> str:
     """The ISO day after ``day``, for walking a report range."""
     return (parse_date(day) + timedelta(days=1)).isoformat()

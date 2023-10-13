@@ -120,38 +120,46 @@ def activate_plan(
     start = values.int_range(activated_min, "activated_min", 0, 1439)
     why = values.note_text(reason, max_length=500)
     with store.mutation(actor) as who:
-        plan = get_plan(store, plan_code)
-        if plan.status != "active":
+        activations_plan = get_plan(store, plan_code)
+        if activations_plan.status != "active":
             raise StateError(
-                f"plan {plan.code} is {plan.status}; only an approved plan activates",
+                f"plan {activations_plan.code} is {activations_plan.status}; "
+                "only an approved plan activates",
                 code="season_state",
             )
-        if not plan.covers(day):
+        if not activations_plan.covers(day):
             raise ValidationError(
-                f"{day} is outside plan {plan.code} validity {plan.valid_from} to {plan.valid_to}",
+                f"{day} is outside plan {activations_plan.code} validity "
+                f"{activations_plan.valid_from} to {activations_plan.valid_to}",
                 code="season_validity",
             )
-        live = [
-            row
-            for row in list_activations(store, status="active")
-            if row.plan_code == plan.code or row.plan_kind == plan.kind
+        activations_live = [
+            activations_row
+            for activations_row in list_activations(store, status="active")
+            if activations_row.plan_code == activations_plan.code
+            or activations_row.plan_kind == activations_plan.kind
         ]
-        if live:
+        if activations_live:
             raise ConflictError(
-                f"activation {live[0].reference} already runs the {plan.kind} season",
+                f"activation {activations_live[0].reference} already runs "
+                f"the {activations_plan.kind} season",
                 code="season_already_active",
             )
-        reading: weather.WeatherReading | None = None
+        activations_reading: weather.WeatherReading | None = None
         if reading_reference:
-            reading = weather.active_reading(store, reading_reference, "activating a season")
-            failures = threshold_failures(plan, reading)
+            activations_reading = weather.active_reading(
+                store, reading_reference, "activating a season"
+            )
+            failures = threshold_failures(activations_plan, activations_reading)
             if failures:
                 raise ValidationError(
-                    f"reading {reading.reference} does not trigger {plan.code}: "
-                    + "; ".join(failures),
+                    f"reading {activations_reading.reference} does not trigger "
+                    f"{activations_plan.code}: " + "; ".join(failures),
                     code="season_threshold",
                 )
-            reading_start = weather.moment(reading.valid_on, reading.start_min)
+            reading_start = weather.moment(
+                activations_reading.valid_on, activations_reading.start_min
+            )
             activation_at = weather.moment(day.isoformat(), start)
             if not activation_at - 1440 <= reading_start <= activation_at + 48 * 60:
                 raise ValidationError(
@@ -169,17 +177,19 @@ def activate_plan(
             "created_at) VALUES (?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                plan.code,
-                reading.id if reading else None,
+                activations_plan.code,
+                activations_reading.id if activations_reading else None,
                 day.isoformat(),
                 start,
                 who,
-                authorised_by if reading is None else None,
+                authorised_by if activations_reading is None else None,
                 why,
                 utc_now_iso(),
             ),
         )
-        store.audit(who, "weather.season_activate", "seasonal_plan", plan.code, reference)
+        store.audit(
+            who, "weather.season_activate", "seasonal_plan", activations_plan.code, reference
+        )
     return get_activation(store, reference)
 
 
@@ -217,8 +227,11 @@ def list_activations(
     store: Store, *, plan_code: values.MaybeStr = None, status: values.MaybeStr = None
 ) -> list[SeasonalActivation]:
     """Activations in starting order, optionally for one plan or state."""
-    plan = get_plan(store, plan_code).code if plan_code else None
-    activation_filters = (plan, values.choice_or_none(status, ACTIVATION_STATUSES, field="status"))
+    activations_plan = get_plan(store, plan_code).code if plan_code else None
+    activation_filters = (
+        activations_plan,
+        values.choice_or_none(status, ACTIVATION_STATUSES, field="status"),
+    )
     return records.filtered_list(
         store,
         _ACTIVATION_SELECT,
@@ -232,7 +245,11 @@ def list_activations(
 def covering_activations(store: Store, on_date: str) -> list[SeasonalActivation]:
     """Activations covering a covering_day, live or since ended, for dated answers."""
     covering_day = values.judged_day(on_date)
-    return [row for row in list_activations(store) if row.covers_day(covering_day)]
+    return [
+        activations_row
+        for activations_row in list_activations(store)
+        if activations_row.covers_day(covering_day)
+    ]
 
 
 def seasonal_impact(store: Store, on_date: str) -> values.Report:
@@ -245,25 +262,35 @@ def seasonal_impact(store: Store, on_date: str) -> values.Report:
     """
     season_day = values.judged_day(on_date)
     covering = covering_activations(store, season_day)
-    caps = [row.speed_cap_kmh for row in covering if row.speed_cap_kmh is not None]
+    caps = [
+        activations_row.speed_cap_kmh
+        for activations_row in covering
+        if activations_row.speed_cap_kmh is not None
+    ]
     cap = min(caps) if caps else None
-    extra_per_leg = sum(row.extra_minutes_per_leg for row in covering)
+    extra_per_leg = sum(activations_row.extra_minutes_per_leg for activations_row in covering)
     sections = network.sections_by_pair(store)
     leg_entries: list[values.Report] = []
-    for service in timetable.list_services(store, service_date=season_day, status="published"):
-        legs = scheduling.traversals(store, service, sections)
+    for activations_service in timetable.list_services(
+        store, service_date=season_day, status="published"
+    ):
+        legs = scheduling.traversals(store, activations_service, sections)
         if not legs:
             continue
         worst_slack: float | None = None
         for leg in legs:
-            section = sections[(leg.from_code, leg.to_code)]
-            speed = min(section.max_speed_kmh, cap) if cap else section.max_speed_kmh
-            needed = section.length_m / 1000.0 / speed * 60.0
+            activations_section = sections[(leg.from_code, leg.to_code)]
+            speed = (
+                min(activations_section.max_speed_kmh, cap)
+                if cap
+                else activations_section.max_speed_kmh
+            )
+            needed = activations_section.length_m / 1000.0 / speed * 60.0
             slack = (leg.end_min - leg.start_min) + extra_per_leg - needed
             worst_slack = slack if worst_slack is None else min(worst_slack, slack)
         leg_entries.append(
             {
-                **service.identity_fields(),
+                **activations_service.identity_fields(),
                 "legs": len(legs),
                 "extra_minutes": len(legs) * extra_per_leg,
                 "worst_slack_minutes": round(worst_slack or 0.0, 1),
@@ -272,11 +299,17 @@ def seasonal_impact(store: Store, on_date: str) -> values.Report:
         )
     return {
         "on_date": season_day,
-        "activations": [row.to_dict() for row in covering],
+        "activations": [activations_row.to_dict() for activations_row in covering],
         "speed_cap_kmh": cap,
         "extra_minutes_per_leg": extra_per_leg,
         "services": leg_entries,
-        "extra_minutes_total": sum(records.as_int(entry["extra_minutes"]) for entry in leg_entries),
-        "conflicts": sum(1 for entry in leg_entries if entry["verdict"] == "conflict"),
-        "partial": any(entry["verdict"] == "conflict" for entry in leg_entries),
+        "extra_minutes_total": sum(
+            records.as_int(activations_entry["extra_minutes"]) for activations_entry in leg_entries
+        ),
+        "conflicts": sum(
+            1 for activations_entry in leg_entries if activations_entry["verdict"] == "conflict"
+        ),
+        "partial": any(
+            activations_entry["verdict"] == "conflict" for activations_entry in leg_entries
+        ),
     }

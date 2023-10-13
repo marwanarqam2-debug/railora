@@ -50,11 +50,11 @@ def stress_test(
     judged = weather.assess(phenomenon, severity, measures)
     section_entries: list[values.Report] = []
     affected_services: set[str] = set()
-    for section in network.list_sections(store):
+    for scenarios_section in network.list_sections(store):
         priced = impact.service_impact(
             store,
-            section.from_code,
-            section.to_code,
+            scenarios_section.from_code,
+            scenarios_section.to_code,
             on_date=stress_day,
             start_min=0,
             end_min=1440,
@@ -63,13 +63,13 @@ def stress_test(
         )
         priced_services = priced["services"]
         if isinstance(priced_services, list):
-            for entry in priced_services:
-                if isinstance(entry, dict):
-                    affected_services.add(str(entry["service"]))
+            for scenarios_entry in priced_services:
+                if isinstance(scenarios_entry, dict):
+                    affected_services.add(str(scenarios_entry["service"]))
         section_entries.append(
             {
-                "section": section.label,
-                "line_speed_kmh": section.max_speed_kmh,
+                "section": scenarios_section.label,
+                "line_speed_kmh": scenarios_section.max_speed_kmh,
                 "affected": priced["affected"],
                 "conflicts": priced["conflicts"],
                 "tight": priced["tight"],
@@ -83,7 +83,9 @@ def stress_test(
             str(entry["section"]),
         )
     )
-    total_conflicts = sum(records.as_int(entry["conflicts"]) for entry in section_entries)
+    total_conflicts = sum(
+        records.as_int(scenarios_entry["conflicts"]) for scenarios_entry in section_entries
+    )
     return {
         "on_date": stress_day,
         "phenomenon": phenomenon,
@@ -96,7 +98,8 @@ def stress_test(
         "affected_services": sorted(affected_services),
         "conflicting_legs": total_conflicts,
         "extra_minutes_total": sum(
-            records.as_int(entry["extra_minutes_total"]) for entry in section_entries
+            records.as_int(scenarios_entry["extra_minutes_total"])
+            for scenarios_entry in section_entries
         ),
         "worst_section": section_entries[0]["section"] if section_entries else None,
         "partial": total_conflicts > 0,
@@ -108,32 +111,38 @@ def morning_briefing(store: Store, on_date: str) -> values.Report:
     briefing_day = values.judged_day(on_date)
     active = weather.list_readings(store, status="active", on_date=briefing_day)
     by_phenomenon: collections.Counter[str] = collections.Counter(
-        reading.phenomenon for reading in active
+        scenarios_reading.phenomenon for scenarios_reading in active
     )
-    critical = [reading for reading in active if reading.severity == "critical"]
-    in_force = [
-        row
-        for row in restrictions.list_restrictions(store, status="active")
-        if row.in_force(briefing_day, 12 * 60)
+    critical = [
+        scenarios_reading
+        for scenarios_reading in active
+        if scenarios_reading.severity == "critical"
     ]
-    closures = [row for row in in_force if row.kind == "closure"]
+    scenarios_in_force = [
+        scenarios_row
+        for scenarios_row in restrictions.list_restrictions(store, status="active")
+        if scenarios_row.in_force(briefing_day, 12 * 60)
+    ]
+    closures = [
+        scenarios_row for scenarios_row in scenarios_in_force if scenarios_row.kind == "closure"
+    ]
     adhesion = reports.adhesion_report(store, briefing_day, at_min=12 * 60)
     heat = reports.heat_watch(store, briefing_day)
     readiness = reports.seasonal_readiness(store, briefing_day)
-    treated = coverage.treatment_coverage(store, briefing_day)
+    scenarios_treated = coverage.treatment_coverage(store, briefing_day)
     running = activations.covering_activations(store, briefing_day)
     passenger = notices.notice_digest(store, briefing_day)
     return {
         "on_date": briefing_day,
         "active_readings": len(active),
         "readings_by_phenomenon": records.ranked_counter(dict(by_phenomenon), key="phenomenon"),
-        "critical_readings": [reading.reference for reading in critical],
-        "restrictions_in_force": [row.reference for row in in_force],
-        "closures_in_force": [row.reference for row in closures],
+        "critical_readings": [scenarios_reading.reference for scenarios_reading in critical],
+        "restrictions_in_force": [scenarios_row.reference for scenarios_row in scenarios_in_force],
+        "closures_in_force": [scenarios_row.reference for scenarios_row in closures],
         "untreated_high_risk": adhesion["untreated_high_risk"],
         "inspect_first_assets": heat["inspect_first"],
-        "seasonal_activations": [row.reference for row in running],
-        "planned_treatment_next_7_days": treated["planned_next_7_days"],
+        "seasonal_activations": [scenarios_row.reference for scenarios_row in running],
+        "planned_treatment_next_7_days": scenarios_treated["planned_next_7_days"],
         "readiness_partial": readiness["partial"],
         "published_notices": passenger["published_total"],
         "draft_notices_waiting": passenger["drafts_waiting"],
@@ -153,13 +162,17 @@ def recovery_judging(store: Store, on_date: str, *, at_min: int = 0) -> values.R
     minute = values.int_range(at_min, "at_min", 0, 1439)
     judged_at = weather.moment(recovery_day, minute)
     recovery_entries: list[values.Report] = []
-    for row in restrictions.list_restrictions(store, status="active"):
-        if not row.in_force(recovery_day, minute):
+    for scenarios_row in restrictions.list_restrictions(store, status="active"):
+        if not scenarios_row.in_force(recovery_day, minute):
             continue
-        reading = weather.get_reading(store, row.reading_reference)
-        reading_ended = weather.moment(reading.valid_on, reading.end_min) <= judged_at
-        minutes_left = weather.moment(row.expires_on, row.expires_min) - judged_at
-        if reading.status != "active" or reading_ended:
+        scenarios_reading = weather.get_reading(store, scenarios_row.reading_reference)
+        reading_ended = (
+            weather.moment(scenarios_reading.valid_on, scenarios_reading.end_min) <= judged_at
+        )
+        minutes_left = (
+            weather.moment(scenarios_row.expires_on, scenarios_row.expires_min) - judged_at
+        )
+        if scenarios_reading.status != "active" or reading_ended:
             verdict = "ready_to_lift"
         elif minutes_left <= 6 * 60:
             verdict = "expires_soon"
@@ -167,20 +180,22 @@ def recovery_judging(store: Store, on_date: str, *, at_min: int = 0) -> values.R
             verdict = "holding"
         recovery_entries.append(
             {
-                "reference": row.reference,
-                "section": row.section,
-                "kind": row.kind,
-                "phenomenon": row.phenomenon,
-                "limit_kmh": row.limit_kmh,
-                "reading": row.reading_reference,
-                "reading_status": reading.status,
+                "reference": scenarios_row.reference,
+                "section": scenarios_row.section,
+                "kind": scenarios_row.kind,
+                "phenomenon": scenarios_row.phenomenon,
+                "limit_kmh": scenarios_row.limit_kmh,
+                "reading": scenarios_row.reading_reference,
+                "reading_status": scenarios_reading.status,
                 "minutes_until_expiry": minutes_left,
-                "disruption": row.disruption_reference,
-                "possession_id": row.possession_id,
+                "disruption": scenarios_row.disruption_reference,
+                "possession_id": scenarios_row.possession_id,
                 "verdict": verdict,
             }
         )
-    verdicts = collections.Counter(str(entry["verdict"]) for entry in recovery_entries)
+    verdicts = collections.Counter(
+        str(scenarios_entry["verdict"]) for scenarios_entry in recovery_entries
+    )
     return {
         "on_date": recovery_day,
         "at": values.format_clock(minute),
@@ -191,8 +206,8 @@ def recovery_judging(store: Store, on_date: str, *, at_min: int = 0) -> values.R
         "holding": verdicts["holding"],
         "closures_holding": sum(
             1
-            for entry in recovery_entries
-            if entry["kind"] == "closure" and entry["verdict"] == "holding"
+            for scenarios_entry in recovery_entries
+            if scenarios_entry["kind"] == "closure" and scenarios_entry["verdict"] == "holding"
         ),
         "partial": verdicts["ready_to_lift"] > 0 or verdicts["holding"] > 0,
     }
@@ -209,17 +224,17 @@ def treatment_gap(store: Store, on_date: str) -> values.Report:
     gap_day = values.parse_date(on_date, field="on")
     intervals = []
     for activation in activations.covering_activations(store, gap_day.isoformat()):
-        plan = seasons.get_plan(store, activation.plan_code)
-        if plan.treatment_interval_days is not None:
-            intervals.append(plan.treatment_interval_days)
+        scenarios_plan = seasons.get_plan(store, activation.plan_code)
+        if scenarios_plan.treatment_interval_days is not None:
+            intervals.append(scenarios_plan.treatment_interval_days)
     interval = min(intervals) if intervals else None
     completed = treatment.list_runs(store, status="completed")
     upcoming = [
-        run
-        for run in treatment.list_runs(store)
-        if run.status in ("planned", "authorised")
+        scenarios_run
+        for scenarios_run in treatment.list_runs(store)
+        if scenarios_run.status in ("planned", "authorised")
         and gap_day.isoformat()
-        <= run.run_on
+        <= scenarios_run.run_on
         <= (gap_day + timedelta(days=interval or 7)).isoformat()
     ]
     adhesion = reports.adhesion_report(store, gap_day.isoformat(), at_min=12 * 60)
@@ -228,15 +243,15 @@ def treatment_gap(store: Store, on_date: str) -> values.Report:
         {str(label) for label in untreated_raw} if isinstance(untreated_raw, list) else set()
     )
     gap_entries: list[values.Report] = []
-    for section in network.list_sections(store):
-        label = section.label
-        mine = [run for run in completed if run.section == label]
+    for scenarios_section in network.list_sections(store):
+        label = scenarios_section.label
+        mine = [scenarios_run for scenarios_run in completed if scenarios_run.section == label]
         last = max(mine, key=lambda run: run.ends_at, default=None)
         days_since = None
         if last is not None:
             days_since = (gap_day - values.parse_date(last.run_on, field="on")).days
-        planned = any(run.section == label for run in upcoming)
-        overdue = interval is not None and (days_since is None or days_since > interval)
+        planned = any(scenarios_run.section == label for scenarios_run in upcoming)
+        scenarios_overdue = interval is not None and (days_since is None or days_since > interval)
         gap_entries.append(
             {
                 "section": label,
@@ -246,10 +261,12 @@ def treatment_gap(store: Store, on_date: str) -> values.Report:
                 "interval_days": interval,
                 "planned_within_interval": planned,
                 "untreated_high_risk": label in untreated,
-                "gap": bool((overdue and not planned) or label in untreated),
+                "gap": bool((scenarios_overdue and not planned) or label in untreated),
             }
         )
-    scenarios_gaps = [str(entry["section"]) for entry in gap_entries if entry["gap"]]
+    scenarios_gaps = [
+        str(scenarios_entry["section"]) for scenarios_entry in gap_entries if scenarios_entry["gap"]
+    ]
     return {
         "on_date": gap_day.isoformat(),
         "interval_days": interval,
@@ -270,16 +287,22 @@ def seasonal_variant(store: Store, on_date: str) -> values.Report:
     """
     variant_day = values.judged_day(on_date)
     covering = activations.covering_activations(store, variant_day)
-    caps = [row.speed_cap_kmh for row in covering if row.speed_cap_kmh is not None]
+    caps = [
+        scenarios_row.speed_cap_kmh
+        for scenarios_row in covering
+        if scenarios_row.speed_cap_kmh is not None
+    ]
     cap = min(caps) if caps else None
-    extra_per_leg = sum(row.extra_minutes_per_leg for row in covering)
+    extra_per_leg = sum(scenarios_row.extra_minutes_per_leg for scenarios_row in covering)
     sections = network.sections_by_pair(store)
     variant_services: list[values.Report] = []
-    for service in timetable.list_services(store, service_date=variant_day, status="published"):
+    for scenarios_service in timetable.list_services(
+        store, service_date=variant_day, status="published"
+    ):
         adjusted_stops: list[values.Report] = []
         cumulative_delay = 0
         previous = None
-        for stop in service.stops:
+        for stop in scenarios_service.stops:
             if previous is not None:
                 leg_section = sections.get((previous.station_code, stop.station_code))
                 leg_delay = extra_per_leg
@@ -318,8 +341,8 @@ def seasonal_variant(store: Store, on_date: str) -> values.Report:
             previous = stop
         variant_services.append(
             {
-                **service.identity_fields(),
-                "kind": service.kind,
+                **scenarios_service.identity_fields(),
+                "kind": scenarios_service.kind,
                 "stops": adjusted_stops,
                 "final_delay_minutes": cumulative_delay,
                 "verdict": "severe" if cumulative_delay > 20 else "absorbed",
@@ -327,16 +350,21 @@ def seasonal_variant(store: Store, on_date: str) -> values.Report:
         )
     return {
         "on_date": variant_day,
-        "activations": [row.reference for row in covering],
+        "activations": [scenarios_row.reference for scenarios_row in covering],
         "speed_cap_kmh": cap,
         "extra_minutes_per_leg": extra_per_leg,
         "services": variant_services,
         "services_total": len(variant_services),
         "worst_final_delay_minutes": max(
-            (records.as_int(entry["final_delay_minutes"]) for entry in variant_services),
+            (
+                records.as_int(scenarios_entry["final_delay_minutes"])
+                for scenarios_entry in variant_services
+            ),
             default=0,
         ),
-        "partial": any(entry["verdict"] == "severe" for entry in variant_services),
+        "partial": any(
+            scenarios_entry["verdict"] == "severe" for scenarios_entry in variant_services
+        ),
     }
 
 
@@ -351,21 +379,26 @@ def treatment_proposal(store: Store, on_date: str) -> values.Report:
     """
     proposal_day = values.parse_date(on_date, field="on")
     run_day = (proposal_day + timedelta(days=1)).isoformat()
-    gap = treatment_gap(store, proposal_day.isoformat())
-    gap_sections = gap["gap_sections"]
+    scenarios_gap = treatment_gap(store, proposal_day.isoformat())
+    gap_sections = scenarios_gap["gap_sections"]
     labels = [str(label) for label in gap_sections] if isinstance(gap_sections, list) else []
     scenarios_units = [
-        unit
-        for unit in stock.list_units(store)
-        if unit.kind in ("locomotive", "dmu", "emu") and unit.status == "available"
+        scenarios_unit
+        for scenarios_unit in stock.list_units(store)
+        if scenarios_unit.kind in ("locomotive", "dmu", "emu")
+        and scenarios_unit.status == "available"
     ]
-    drivers = [member for member in crew.list_members(store) if member.role == "driver"]
+    drivers = [
+        scenarios_member
+        for scenarios_member in crew.list_members(store)
+        if scenarios_member.role == "driver"
+    ]
     proposals: list[values.Report] = []
     used_units: set[str] = set()
     used_drivers: set[str] = set()
     for label in labels:
         from_code, to_code = label.split("-", 1)
-        unit = next(
+        scenarios_unit = next(
             (candidate for candidate in scenarios_units if candidate.code not in used_units), None
         )
         driver = next(
@@ -378,8 +411,8 @@ def treatment_proposal(store: Store, on_date: str) -> values.Report:
             ),
             None,
         )
-        if unit is not None:
-            used_units.add(unit.code)
+        if scenarios_unit is not None:
+            used_units.add(scenarios_unit.code)
         if driver is not None:
             used_drivers.add(driver.code)
         proposals.append(
@@ -388,14 +421,14 @@ def treatment_proposal(store: Store, on_date: str) -> values.Report:
                 "kind": "railhead_treatment",
                 "run_on": run_day,
                 "window": values.clock_window(4 * 60, 6 * 60),
-                "unit": unit.code if unit else None,
+                "unit": scenarios_unit.code if scenarios_unit else None,
                 "driver": driver.code if driver else None,
-                "proposable": unit is not None and driver is not None,
+                "proposable": scenarios_unit is not None and driver is not None,
                 "blocked_by": (
                     None
-                    if unit is not None and driver is not None
+                    if scenarios_unit is not None and driver is not None
                     else "no available powered unit"
-                    if unit is None
+                    if scenarios_unit is None
                     else "no driver qualified for both ends"
                 ),
             }
@@ -405,9 +438,13 @@ def treatment_proposal(store: Store, on_date: str) -> values.Report:
         "run_on": run_day,
         "proposals": proposals,
         "proposals_total": len(proposals),
-        "proposable": sum(1 for entry in proposals if entry["proposable"]),
-        "unproposable": [entry["section"] for entry in proposals if not entry["proposable"]],
-        "partial": any(not entry["proposable"] for entry in proposals),
+        "proposable": sum(1 for scenarios_entry in proposals if scenarios_entry["proposable"]),
+        "unproposable": [
+            scenarios_entry["section"]
+            for scenarios_entry in proposals
+            if not scenarios_entry["proposable"]
+        ],
+        "partial": any(not scenarios_entry["proposable"] for scenarios_entry in proposals),
     }
 
 
@@ -421,18 +458,24 @@ def alert_digest(store: Store, on_date: str) -> values.Report:
     """
     digest_day = values.judged_day(on_date)
     scenarios_alerts: list[values.Report] = []
-    for reading in weather.list_readings(store, status="active", on_date=digest_day):
-        judged = reading.assessment
-        if reading.severity != "critical" and judged.limit_kmh is None and not judged.closure:
+    for scenarios_reading in weather.list_readings(store, status="active", on_date=digest_day):
+        judged = scenarios_reading.assessment
+        if (
+            scenarios_reading.severity != "critical"
+            and judged.limit_kmh is None
+            and not judged.closure
+        ):
             continue
         scenarios_alerts.append(
             {
-                "level": "closure" if judged.closure else reading.severity,
-                "phenomenon": reading.phenomenon,
-                "place": reading.place,
-                "window": values.clock_window(reading.start_min, reading.end_min),
+                "level": "closure" if judged.closure else scenarios_reading.severity,
+                "phenomenon": scenarios_reading.phenomenon,
+                "place": scenarios_reading.place,
+                "window": values.clock_window(
+                    scenarios_reading.start_min, scenarios_reading.end_min
+                ),
                 "message": (
-                    f"{reading.phenomenon} at {reading.place}: "
+                    f"{scenarios_reading.phenomenon} at {scenarios_reading.place}: "
                     + (
                         "line closed"
                         if judged.closure
@@ -441,24 +484,26 @@ def alert_digest(store: Store, on_date: str) -> values.Report:
                         else "delays possible"
                     )
                 ),
-                "reading": reading.reference,
+                "reading": scenarios_reading.reference,
             }
         )
-    for row in restrictions.list_restrictions(store, status="active"):
-        if not row.in_force(digest_day, 12 * 60):
+    for scenarios_row in restrictions.list_restrictions(store, status="active"):
+        if not scenarios_row.in_force(digest_day, 12 * 60):
             continue
         scenarios_alerts.append(
             {
-                "level": "closure" if row.kind == "closure" else "restriction",
-                "phenomenon": row.phenomenon,
-                "place": row.section,
-                "window": values.clock_window(row.imposed_min, row.expires_min),
+                "level": "closure" if scenarios_row.kind == "closure" else "restriction",
+                "phenomenon": scenarios_row.phenomenon,
+                "place": scenarios_row.section,
+                "window": values.clock_window(scenarios_row.imposed_min, scenarios_row.expires_min),
                 "message": (
-                    f"{row.section} closed for {row.phenomenon}: {row.reason}"
-                    if row.kind == "closure"
-                    else f"{row.section} limited to {row.limit_kmh} km/h: {row.reason}"
+                    f"{scenarios_row.section} closed for "
+                    f"{scenarios_row.phenomenon}: {scenarios_row.reason}"
+                    if scenarios_row.kind == "closure"
+                    else f"{scenarios_row.section} limited to "
+                    f"{scenarios_row.limit_kmh} km/h: {scenarios_row.reason}"
                 ),
-                "reading": row.reading_reference,
+                "reading": scenarios_row.reading_reference,
             }
         )
     level_rank = {"closure": 0, "critical": 1, "restriction": 2, "major": 3, "minor": 4}
@@ -469,8 +514,12 @@ def alert_digest(store: Store, on_date: str) -> values.Report:
         "on_date": digest_day,
         "alerts": scenarios_alerts,
         "alerts_total": len(scenarios_alerts),
-        "closures": sum(1 for entry in scenarios_alerts if entry["level"] == "closure"),
-        "partial": any(entry["level"] == "closure" for entry in scenarios_alerts),
+        "closures": sum(
+            1 for scenarios_entry in scenarios_alerts if scenarios_entry["level"] == "closure"
+        ),
+        "partial": any(
+            scenarios_entry["level"] == "closure" for scenarios_entry in scenarios_alerts
+        ),
     }
 
 
@@ -484,35 +533,53 @@ def station_digest(store: Store, on_date: str) -> values.Report:
     """
     digest_day = values.judged_day(on_date)
     active = weather.list_readings(store, status="active", on_date=digest_day)
-    in_force = [
-        row
-        for row in restrictions.list_restrictions(store, status="active")
-        if row.in_force(digest_day, 12 * 60)
+    scenarios_in_force = [
+        scenarios_row
+        for scenarios_row in restrictions.list_restrictions(store, status="active")
+        if scenarios_row.in_force(digest_day, 12 * 60)
     ]
-    digest = alert_digest(store, digest_day)
-    alert_rows = digest["alerts"]
+    scenarios_digest = alert_digest(store, digest_day)
+    alert_rows = scenarios_digest["alerts"]
     scenarios_alerts = alert_rows if isinstance(alert_rows, list) else []
     station_entries: list[values.Report] = []
     for station in network.list_stations(store):
-        station_readings = [row for row in active if row.station_code == station.code]
-        touching = [row for row in in_force if station.code in row.section.split("-")]
-        station_alerts = [
-            entry
-            for entry in scenarios_alerts
-            if isinstance(entry, dict) and entry.get("place") == station.code
+        station_readings = [
+            scenarios_row for scenarios_row in active if scenarios_row.station_code == station.code
         ]
-        critical = [row for row in station_readings if row.severity == "critical"]
+        touching = [
+            scenarios_row
+            for scenarios_row in scenarios_in_force
+            if station.code in scenarios_row.section.split("-")
+        ]
+        station_alerts = [
+            scenarios_entry
+            for scenarios_entry in scenarios_alerts
+            if isinstance(scenarios_entry, dict) and scenarios_entry.get("place") == station.code
+        ]
+        critical = [
+            scenarios_row
+            for scenarios_row in station_readings
+            if scenarios_row.severity == "critical"
+        ]
         station_entries.append(
             {
                 "station": station.code,
                 "name": station.name,
                 "active_readings": len(station_readings),
-                "critical_readings": [row.reference for row in critical],
-                "phenomena": sorted({row.phenomenon for row in station_readings}),
-                "restrictions_touching": [row.reference for row in touching],
-                "closures_touching": [row.reference for row in touching if row.kind == "closure"],
+                "critical_readings": [scenarios_row.reference for scenarios_row in critical],
+                "phenomena": sorted(
+                    {scenarios_row.phenomenon for scenarios_row in station_readings}
+                ),
+                "restrictions_touching": [scenarios_row.reference for scenarios_row in touching],
+                "closures_touching": [
+                    scenarios_row.reference
+                    for scenarios_row in touching
+                    if scenarios_row.kind == "closure"
+                ],
                 "alerts": len(station_alerts),
-                "partial": bool(critical or any(row.kind == "closure" for row in touching)),
+                "partial": bool(
+                    critical or any(scenarios_row.kind == "closure" for scenarios_row in touching)
+                ),
             }
         )
     station_entries.sort(
@@ -526,6 +593,8 @@ def station_digest(store: Store, on_date: str) -> values.Report:
         "on_date": digest_day,
         "stations": station_entries,
         "stations_total": len(station_entries),
-        "stations_partial": sum(1 for entry in station_entries if entry["partial"]),
-        "partial": any(entry["partial"] for entry in station_entries),
+        "stations_partial": sum(
+            1 for scenarios_entry in station_entries if scenarios_entry["partial"]
+        ),
+        "partial": any(scenarios_entry["partial"] for scenarios_entry in station_entries),
     }

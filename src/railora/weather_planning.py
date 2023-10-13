@@ -28,17 +28,17 @@ _POWERED = ("locomotive", "dmu", "emu")
 
 
 def _qualified_driver(store: Store, section: network.Section) -> str | None:
-    for member in crew.list_members(store, role="driver"):
-        qualified = set(member.qualifications)
+    for planning_member in crew.list_members(store, role="driver"):
+        qualified = set(planning_member.qualifications)
         if section.from_code in qualified and section.to_code in qualified:
-            return member.code
+            return planning_member.code
     return None
 
 
 def _available_unit(store: Store) -> str | None:
-    for unit in stock.list_units(store):
-        if unit.kind in _POWERED and unit.status == "available":
-            return unit.code
+    for planning_unit in stock.list_units(store):
+        if planning_unit.kind in _POWERED and planning_unit.status == "available":
+            return planning_unit.code
     return None
 
 
@@ -49,29 +49,30 @@ def treatment_rota(store: Store, on_date: str, *, days: int = 3) -> values.Repor
     covering = activations.covering_activations(store, rota_start.isoformat())
     interval = None
     for activation in covering:
-        plan = seasons.get_plan(store, activation.plan_code)
-        if plan.treatment_interval_days is not None:
+        planning_plan = seasons.get_plan(store, activation.plan_code)
+        if planning_plan.treatment_interval_days is not None:
             interval = (
-                plan.treatment_interval_days
+                planning_plan.treatment_interval_days
                 if interval is None
-                else min(interval, plan.treatment_interval_days)
+                else min(interval, planning_plan.treatment_interval_days)
             )
     planning_slots: list[values.Report] = []
     unstaffed: list[values.Report] = []
     unit_code = _available_unit(store)
-    for section in network.list_sections(store):
-        label = section.label
-        driver_code = _qualified_driver(store, section)
+    for planning_section in network.list_sections(store):
+        label = planning_section.label
+        driver_code = _qualified_driver(store, planning_section)
         for offset in range(horizon):
             slot_day = (rota_start + timedelta(days=offset)).isoformat()
             already = [
-                run
-                for run in treatment.list_runs(
+                planning_run
+                for planning_run in treatment.list_runs(
                     store,
-                    section_from=section.from_code,
-                    section_to=section.to_code,
+                    section_from=planning_section.from_code,
+                    section_to=planning_section.to_code,
                 )
-                if run.run_on == slot_day and run.status in ("planned", "authorised")
+                if planning_run.run_on == slot_day
+                and planning_run.status in ("planned", "authorised")
             ]
             if already:
                 planning_slots.append(
@@ -122,31 +123,35 @@ def restriction_calendar(store: Store, on_date: str, *, days: int = 14) -> value
     horizon = values.int_range(days, "days", 1, 31)
     calendar_end = calendar_start + timedelta(days=horizon - 1)
     planning_entries: list[values.Report] = []
-    for row in restrictions.list_restrictions(store, status="active"):
-        if row.expires_on < calendar_start.isoformat():
+    for planning_row in restrictions.list_restrictions(store, status="active"):
+        if planning_row.expires_on < calendar_start.isoformat():
             continue
-        if row.imposed_on > calendar_end.isoformat():
+        if planning_row.imposed_on > calendar_end.isoformat():
             continue
         planning_entries.append(
             {
-                "reference": row.reference,
-                "kind": row.kind,
-                "phenomenon": row.phenomenon,
-                "section": row.section,
-                "limit_kmh": row.limit_kmh,
-                "imposed_on": row.imposed_on,
-                "expires_on": row.expires_on,
-                "window": values.clock_window(row.imposed_min, row.expires_min),
+                "reference": planning_row.reference,
+                "kind": planning_row.kind,
+                "phenomenon": planning_row.phenomenon,
+                "section": planning_row.section,
+                "limit_kmh": planning_row.limit_kmh,
+                "imposed_on": planning_row.imposed_on,
+                "expires_on": planning_row.expires_on,
+                "window": values.clock_window(planning_row.imposed_min, planning_row.expires_min),
             }
         )
     planning_entries.sort(key=lambda entry: (str(entry["imposed_on"]), str(entry["reference"])))
-    closures = [entry for entry in planning_entries if entry["kind"] == "closure"]
+    closures = [
+        planning_entry for planning_entry in planning_entries if planning_entry["kind"] == "closure"
+    ]
     return {
         "from": calendar_start.isoformat(),
         "to": calendar_end.isoformat(),
         "entries": planning_entries,
         "closures": len(closures),
-        "sections_affected": sorted({str(entry["section"]) for entry in planning_entries}),
+        "sections_affected": sorted(
+            {str(planning_entry["section"]) for planning_entry in planning_entries}
+        ),
         "partial": bool(closures),
     }
 
@@ -154,37 +159,41 @@ def restriction_calendar(store: Store, on_date: str, *, days: int = 14) -> value
 def readiness_gate(store: Store, plan_code: str, on_date: str) -> values.Report:
     """Whether a seasonal plan may activate cleanly, blockers named."""
     gate_day = values.judged_day(on_date)
-    plan = seasons.get_plan(store, plan_code)
+    planning_plan = seasons.get_plan(store, plan_code)
     blockers: list[str] = []
-    if plan.status != "active":
-        blockers.append(f"plan is {plan.status}, not approved")
-    if not plan.valid_from <= gate_day <= plan.valid_to:
-        blockers.append(f"{gate_day} is outside validity {plan.valid_from}..{plan.valid_to}")
-    counts = seasons.checklist_counts(store, plan.code, on_date=gate_day)
-    if counts["checklist_overdue"]:
-        blockers.append(f"{counts['checklist_overdue']} checklist item(s) overdue")
-    live = [
-        row
-        for row in activations.list_activations(store, status="active")
-        if row.plan_kind == plan.kind
+    if planning_plan.status != "active":
+        blockers.append(f"plan is {planning_plan.status}, not approved")
+    if not planning_plan.valid_from <= gate_day <= planning_plan.valid_to:
+        blockers.append(
+            f"{gate_day} is outside validity {planning_plan.valid_from}..{planning_plan.valid_to}"
+        )
+    planning_counts = seasons.checklist_counts(store, planning_plan.code, on_date=gate_day)
+    if planning_counts["checklist_overdue"]:
+        blockers.append(f"{planning_counts['checklist_overdue']} checklist item(s) overdue")
+    planning_live = [
+        planning_row
+        for planning_row in activations.list_activations(store, status="active")
+        if planning_row.plan_kind == planning_plan.kind
     ]
-    if live:
-        blockers.append(f"{plan.kind} activation {live[0].reference} already live")
+    if planning_live:
+        blockers.append(
+            f"{planning_plan.kind} activation {planning_live[0].reference} already live"
+        )
     stock = sand.stock_report(store, gate_day)
     below = stock["stores_below_reorder"]
     below_names = [str(name) for name in below] if isinstance(below, list) else []
-    if plan.treatment_interval_days is not None and below_names:
+    if planning_plan.treatment_interval_days is not None and below_names:
         blockers.append(f"sand below reorder at {', '.join(below_names)}")
     return {
-        "plan": plan.code,
-        "kind": plan.kind,
+        "plan": planning_plan.code,
+        "kind": planning_plan.kind,
         "on_date": gate_day,
         "ready": not blockers,
         "blockers": blockers,
-        "checklist_total": counts["checklist_total"],
-        "checklist_settled": counts["checklist_settled"],
-        "checklist_overdue": counts["checklist_overdue"],
-        "readiness_percent": counts["readiness_percent"],
+        "checklist_total": planning_counts["checklist_total"],
+        "checklist_settled": planning_counts["checklist_settled"],
+        "checklist_overdue": planning_counts["checklist_overdue"],
+        "readiness_percent": planning_counts["readiness_percent"],
         "sand_stores_below_reorder": below,
         "partial": bool(blockers),
     }
@@ -193,22 +202,24 @@ def readiness_gate(store: Store, plan_code: str, on_date: str) -> values.Report:
 def planning_digest(store: Store, on_date: str) -> values.Report:
     """Rota, calendar and gates for every covering plan, one answer."""
     digest_day = values.judged_day(on_date)
-    rota = treatment_rota(store, digest_day)
-    calendar = restriction_calendar(store, digest_day)
+    planning_rota = treatment_rota(store, digest_day)
+    planning_calendar = restriction_calendar(store, digest_day)
     planning_gates = [
-        readiness_gate(store, plan.code, digest_day)
-        for plan in seasons.list_plans(store, status="active")
-        if plan.valid_from <= digest_day <= plan.valid_to
+        readiness_gate(store, planning_plan.code, digest_day)
+        for planning_plan in seasons.list_plans(store, status="active")
+        if planning_plan.valid_from <= digest_day <= planning_plan.valid_to
     ]
     return {
         "on_date": digest_day,
-        "treatment_proposed": rota["proposed"],
-        "treatment_unstaffed": len(rota["unstaffed"]),  # type: ignore[arg-type]
-        "restrictions_calendared": len(calendar["entries"]),  # type: ignore[arg-type]
-        "closures_calendared": calendar["closures"],
+        "treatment_proposed": planning_rota["proposed"],
+        "treatment_unstaffed": len(planning_rota["unstaffed"]),  # type: ignore[arg-type]
+        "restrictions_calendared": len(planning_calendar["entries"]),  # type: ignore[arg-type]
+        "closures_calendared": planning_calendar["closures"],
         "readiness_gates": planning_gates,
-        "plans_ready": sum(1 for gate in planning_gates if gate["ready"]),
+        "plans_ready": sum(1 for planning_gate in planning_gates if planning_gate["ready"]),
         "partial": bool(
-            rota["partial"] or calendar["partial"] or any(g["partial"] for g in planning_gates)
+            planning_rota["partial"]
+            or planning_calendar["partial"]
+            or any(g["partial"] for g in planning_gates)
         ),
     }

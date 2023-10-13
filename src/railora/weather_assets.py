@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from railora import assets, values, weather
+from railora import assets, records, values, weather
 from railora.store import Store
 
 THREATENED_KINDS: dict[str, tuple[str, ...]] = {
@@ -46,40 +46,44 @@ def phenomenon_watch(store: Store, phenomenon: str, on_date: str) -> values.Repo
     )
     touched_sections, touched_stations = weather.touched_places(store, assets_readings)
     worst_severity = max(
-        (weather.severity_rank(row.severity) for row in assets_readings), default=None
+        (weather.severity_rank(assets_row.severity) for assets_row in assets_readings), default=None
     )
     severity_score = (worst_severity + 1) * 2 if worst_severity is not None else 0
     assets_entries: list[values.Report] = []
-    for asset in assets.list_assets(store, status="active"):
-        if asset.kind not in THREATENED_KINDS[watched]:
+    for assets_asset in assets.list_assets(store, status="active"):
+        if assets_asset.kind not in THREATENED_KINDS[watched]:
             continue
-        if asset.section_id not in touched_sections and asset.station_code not in (
+        if assets_asset.section_id not in touched_sections and assets_asset.station_code not in (
             touched_stations
         ):
             continue
-        overdue = _inspection_overdue(asset, judged_day)
-        score = (
+        assets_overdue = _inspection_overdue(assets_asset, judged_day)
+        assets_score = (
             severity_score
-            + _CONDITION_SCORE.get(asset.condition_grade, 0)
-            + (2 if overdue else 0)
-            + min(asset.open_work_orders, 2)
+            + _CONDITION_SCORE.get(assets_asset.condition_grade, 0)
+            + (2 if assets_overdue else 0)
+            + min(assets_asset.open_work_orders, 2)
         )
         assets_entries.append(
             {
-                "asset": asset.code,
-                "kind": asset.kind,
-                "name": asset.name,
-                "section": asset.section,
-                "station": asset.station_code,
-                "condition": asset.condition_grade,
-                "inspection_overdue": overdue,
-                "open_work_orders": asset.open_work_orders,
-                "risk_score": score,
-                "inspect_first": score >= INSPECT_FIRST_SCORE,
+                "asset": assets_asset.code,
+                "kind": assets_asset.kind,
+                "name": assets_asset.name,
+                "section": assets_asset.section,
+                "station": assets_asset.station_code,
+                "condition": assets_asset.condition_grade,
+                "inspection_overdue": assets_overdue,
+                "open_work_orders": assets_asset.open_work_orders,
+                "risk_score": assets_score,
+                "inspect_first": assets_score >= INSPECT_FIRST_SCORE,
             }
         )
-    assets_entries.sort(key=lambda entry: (-int(entry["risk_score"]), str(entry["asset"])))  # type: ignore[arg-type]
-    inspect_first = [entry["asset"] for entry in assets_entries if entry["inspect_first"]]
+    assets_entries.sort(
+        key=lambda entry: (-records.as_int(entry["risk_score"]), str(entry["asset"]))
+    )
+    inspect_first = [
+        assets_entry["asset"] for assets_entry in assets_entries if assets_entry["inspect_first"]
+    ]
     return {
         "phenomenon": watched,
         "on": judged_day.isoformat(),
@@ -97,16 +101,16 @@ def asset_weather_watch(store: Store, on_date: str) -> values.Report:
     assets_watches = [
         phenomenon_watch(store, phenomenon, judged_day) for phenomenon in weather.PHENOMENA
     ]
-    live = [watch for watch in assets_watches if watch["readings"]]
+    assets_live = [watch for watch in assets_watches if watch["readings"]]
     inspect_first = sorted(
-        {str(code) for watch in live for code in watch["inspect_first"]}  # type: ignore[attr-defined]
+        {str(code) for watch in assets_live for code in values.text_rows(watch["inspect_first"])}
     )
     return {
         "on": judged_day,
-        "phenomena_live": [watch["phenomenon"] for watch in live],
-        "watches": live,
+        "phenomena_live": [watch["phenomenon"] for watch in assets_live],
+        "watches": assets_live,
         "inspect_first": inspect_first,
-        "assets_at_risk": sum(len(watch["assets"]) for watch in live),  # type: ignore[arg-type]
+        "assets_at_risk": sum(len(values.report_rows(watch["assets"])) for watch in assets_live),
         "partial": bool(inspect_first),
     }
 

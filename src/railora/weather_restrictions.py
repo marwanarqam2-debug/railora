@@ -162,13 +162,13 @@ def _linked_disruption(
     expires_at: int,
 ) -> int:
     """The live weather disruption for this section, declared if none is live."""
-    live = store.fetchone(
+    restrictions_live = store.fetchone(
         "SELECT id FROM disruptions WHERE cause = 'weather' "
         "AND status IN ('declared', 'active') AND section_id = ? ORDER BY id LIMIT 1",
         (section.id,),
     )
-    if live is not None:
-        return int(live["id"])
+    if restrictions_live is not None:
+        return int(restrictions_live["id"])
     expected = expires_at - weather.moment(imposed_on, 0)
     declared = disruptions.declare_disruption(
         store,
@@ -225,27 +225,37 @@ def impose_restriction(
             "only a closure proposes an inspection possession", code="weather_possession"
         )
     with store.mutation(actor) as who:
-        reading = weather.active_reading(store, reading_reference, "restricted under")
-        section = weather.section_for_reading(store, reading, section_from, section_to)
-        limit = _judged_limit(reading, section, limit_kmh, closure=closure)
-        reading_start = weather.moment(reading.valid_on, reading.start_min)
-        reading_end = weather.moment(reading.valid_on, reading.end_min)
+        restrictions_reading = weather.active_reading(store, reading_reference, "restricted under")
+        restrictions_section = weather.section_for_reading(
+            store, restrictions_reading, section_from, section_to
+        )
+        limit = _judged_limit(
+            restrictions_reading, restrictions_section, limit_kmh, closure=closure
+        )
+        reading_start = weather.moment(
+            restrictions_reading.valid_on, restrictions_reading.start_min
+        )
+        reading_end = weather.moment(restrictions_reading.valid_on, restrictions_reading.end_min)
         if not (starts_at < reading_end and reading_start < expires_at):
             raise ValidationError(
-                f"the window does not overlap reading {reading.reference} "
-                f"({reading.valid_on} {values.format_clock(reading.start_min)}-"
-                f"{values.format_clock(reading.end_min)})",
+                f"the window does not overlap reading {restrictions_reading.reference} "
+                f"({restrictions_reading.valid_on} "
+                f"{values.format_clock(restrictions_reading.start_min)}-"
+                f"{values.format_clock(restrictions_reading.end_min)})",
                 code="weather_window",
             )
         overlapping = [
-            row
-            for row in list_restrictions(
-                store, status="active", section_from=section.from_code, section_to=section.to_code
+            restrictions_row
+            for restrictions_row in list_restrictions(
+                store,
+                status="active",
+                section_from=restrictions_section.from_code,
+                section_to=restrictions_section.to_code,
             )
-            if row.starts_at < expires_at and starts_at < row.ends_at
+            if restrictions_row.starts_at < expires_at and starts_at < restrictions_row.ends_at
         ]
         for other in overlapping:
-            if other.reading_id == reading.id:
+            if other.reading_id == restrictions_reading.id:
                 raise ConflictError(
                     f"restriction {other.reference} from this reading already covers "
                     "that section then",
@@ -253,12 +263,21 @@ def impose_restriction(
                 )
             if closure or other.kind == "closure":
                 raise ConflictError(
-                    f"section {section.from_code}-{section.to_code} is already under "
+                    f"section {restrictions_section.from_code}-"
+                    f"{restrictions_section.to_code} is already under "
                     f"{other.kind} {other.reference} then",
                     code="weather_already_closed",
                 )
         disruption_id = (
-            _linked_disruption(store, who, reading, section, imposed_day, start, expires_at)
+            _linked_disruption(
+                store,
+                who,
+                restrictions_reading,
+                restrictions_section,
+                imposed_day,
+                start,
+                expires_at,
+            )
             if declare_disruption
             else None
         )
@@ -273,8 +292,8 @@ def impose_restriction(
             proposed = possessions.propose_possession(
                 store,
                 who,
-                section.from_code,
-                section.to_code,
+                restrictions_section.from_code,
+                restrictions_section.to_code,
                 imposed_day,
                 start_min=start,
                 end_min=possession_end,
@@ -289,8 +308,8 @@ def impose_restriction(
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)",
             (
                 reference,
-                reading.id,
-                section.id,
+                restrictions_reading.id,
+                restrictions_section.id,
                 "closure" if closure else "restriction",
                 limit,
                 why,
@@ -309,7 +328,7 @@ def impose_restriction(
             "weather.closure" if closure else "weather.restrict",
             "weather_restriction",
             reference,
-            f"{section.from_code}-{section.to_code} {limit or 'closed'}",
+            f"{restrictions_section.from_code}-{restrictions_section.to_code} {limit or 'closed'}",
         )
     return get_restriction(store, reference)
 
@@ -389,5 +408,9 @@ def list_restrictions(
     if on_date is not None:
         day = values.judged_day(on_date)
         minute = values.int_range(at_min or 0, "at_min", 0, 2879)
-        restrictions_rows = [row for row in restrictions_rows if row.in_force(day, minute)]
+        restrictions_rows = [
+            restrictions_row
+            for restrictions_row in restrictions_rows
+            if restrictions_row.in_force(day, minute)
+        ]
     return restrictions_rows

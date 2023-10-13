@@ -105,7 +105,7 @@ def closures_without_inspection(store: Store, from_date: str, to_date: str) -> v
         "closures",
         "closures_total",
         audit_rows,
-        without_possession=sum(1 for row in audit_rows if row["possession_id"] is None),
+        without_possession=sum(1 for audit_row in audit_rows if audit_row["possession_id"] is None),
     )
 
 
@@ -133,7 +133,7 @@ def unjustified_treatment(store: Store, from_date: str, to_date: str) -> values.
         "unjustified",
         "unjustified_total",
         audit_rows,
-        sand_kg_unjustified=sum(records.as_int(row["sand_kg"]) for row in audit_rows),
+        sand_kg_unjustified=sum(records.as_int(audit_row["sand_kg"]) for audit_row in audit_rows),
     )
 
 
@@ -143,15 +143,15 @@ def withdrawn_triggers(store: Store) -> values.Report:
     for activation in activations.list_activations(store):
         if activation.reading_reference is None:
             continue
-        reading = weather.get_reading(store, activation.reading_reference)
-        if reading.status == "withdrawn":
+        audit_reading = weather.get_reading(store, activation.reading_reference)
+        if audit_reading.status == "withdrawn":
             audit_rows.append(
                 {
                     "activation": activation.reference,
                     "plan": activation.plan_code,
-                    "reading": reading.reference,
-                    "phenomenon": reading.phenomenon,
-                    "withdrawn_by": reading.withdrawn_by,
+                    "reading": audit_reading.reference,
+                    "phenomenon": audit_reading.phenomenon,
+                    "withdrawn_by": audit_reading.withdrawn_by,
                 }
             )
     return {
@@ -165,9 +165,9 @@ def sand_reconciliation(store: Store, from_date: str, to_date: str) -> values.Re
     """Sand laid by completed runs against sand issued from stores."""
     audit_from, audit_to = values.year_range_text(from_date, to_date)
     laid = sum(
-        run.sand_kg
-        for run in treatment.list_runs(store, status="completed")
-        if audit_from <= run.run_on <= audit_to
+        audit_run.sand_kg
+        for audit_run in treatment.list_runs(store, status="completed")
+        if audit_from <= audit_run.run_on <= audit_to
     )
     issued = sum(
         -movement.quantity_kg
@@ -175,12 +175,12 @@ def sand_reconciliation(store: Store, from_date: str, to_date: str) -> values.Re
         if audit_from <= movement.moved_on <= audit_to
     )
     unissued_runs = [
-        run.reference
-        for run in treatment.list_runs(store, status="completed")
-        if run.sand_kg > 0
-        and audit_from <= run.run_on <= audit_to
+        audit_run.reference
+        for audit_run in treatment.list_runs(store, status="completed")
+        if audit_run.sand_kg > 0
+        and audit_from <= audit_run.run_on <= audit_to
         and not any(
-            movement.run_reference == run.reference
+            movement.run_reference == audit_run.reference
             for movement in sand.list_movements(store, kind="issue")
         )
     ]

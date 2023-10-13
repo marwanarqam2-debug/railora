@@ -34,24 +34,24 @@ def restriction_effectiveness(store: Store, from_date: str, to_date: str) -> val
     """Weather delay in the days before and after each restriction."""
     review_from, review_to = values.year_range(from_date, to_date)
     judged: list[values.Report] = []
-    for row in restrictions.list_restrictions(store):
-        if not review_from.isoformat() <= row.imposed_on <= review_to.isoformat():
+    for review_row in restrictions.list_restrictions(store):
+        if not review_from.isoformat() <= review_row.imposed_on <= review_to.isoformat():
             continue
-        imposed = values.parse_date(row.imposed_on)
+        imposed = values.parse_date(review_row.imposed_on)
         before_start = (imposed + timedelta(days=-3)).isoformat()
         before_end = (imposed + timedelta(days=-1)).isoformat()
-        after_start = row.imposed_on
+        after_start = review_row.imposed_on
         after_end = (imposed + timedelta(days=2)).isoformat()
         before = _weather_delay_between(store, before_start, before_end)
         after = _weather_delay_between(store, after_start, after_end)
         judged.append(
             {
-                "reference": row.reference,
-                "kind": row.kind,
-                "phenomenon": row.phenomenon,
-                "section": row.section,
-                "imposed_on": row.imposed_on,
-                "limit_kmh": row.limit_kmh,
+                "reference": review_row.reference,
+                "kind": review_row.kind,
+                "phenomenon": review_row.phenomenon,
+                "section": review_row.section,
+                "imposed_on": review_row.imposed_on,
+                "limit_kmh": review_row.limit_kmh,
                 "weather_delay_before_3_days": before,
                 "weather_delay_after_3_days": after,
                 "delay_change": after - before,
@@ -62,8 +62,8 @@ def restriction_effectiveness(store: Store, from_date: str, to_date: str) -> val
                 else "worsened",
             }
         )
-    improved = [entry for entry in judged if entry["verdict"] == "improved"]
-    worsened = [entry for entry in judged if entry["verdict"] == "worsened"]
+    improved = [review_entry for review_entry in judged if review_entry["verdict"] == "improved"]
+    worsened = [review_entry for review_entry in judged if review_entry["verdict"] == "worsened"]
     return {
         **values.range_fields(review_from, review_to),
         "restrictions_judged": len(judged),
@@ -78,44 +78,48 @@ def treatment_effectiveness(store: Store, from_date: str, to_date: str) -> value
     """Completed treatment judged by delay in the days that followed."""
     review_from, review_to = values.year_range(from_date, to_date)
     judged: list[values.Report] = []
-    for run in treatment.list_runs(store, status="completed"):
-        if not review_from.isoformat() <= run.run_on <= review_to.isoformat():
+    for review_run in treatment.list_runs(store, status="completed"):
+        if not review_from.isoformat() <= review_run.run_on <= review_to.isoformat():
             continue
-        run_day = values.parse_date(run.run_on)
+        run_day = values.parse_date(review_run.run_on)
         before = _weather_delay_between(
             store,
             (run_day + timedelta(days=-2)).isoformat(),
             (run_day + timedelta(days=-1)).isoformat(),
         )
-        after = _weather_delay_between(store, run.run_on, (run_day + timedelta(days=1)).isoformat())
+        after = _weather_delay_between(
+            store, review_run.run_on, (run_day + timedelta(days=1)).isoformat()
+        )
         judged.append(
             {
-                "reference": run.reference,
-                "kind": run.kind,
-                "section": run.section,
-                "run_on": run.run_on,
-                "sand_kg": run.sand_kg,
+                "reference": review_run.reference,
+                "kind": review_run.kind,
+                "section": review_run.section,
+                "run_on": review_run.run_on,
+                "sand_kg": review_run.sand_kg,
                 "weather_delay_before_2_days": before,
                 "weather_delay_after_2_days": after,
                 "delay_change": after - before,
             }
         )
     by_kind: dict[str, values.Report] = {}
-    for entry in judged:
+    for review_entry in judged:
         bucket = by_kind.setdefault(
-            str(entry["kind"]), {"runs": 0, "sand_kg": 0, "delay_change": 0}
+            str(review_entry["kind"]), {"runs": 0, "sand_kg": 0, "delay_change": 0}
         )
         bucket["runs"] = records.as_int(bucket["runs"]) + 1
-        bucket["sand_kg"] = records.as_int(bucket["sand_kg"]) + records.as_int(entry["sand_kg"])
+        bucket["sand_kg"] = records.as_int(bucket["sand_kg"]) + records.as_int(
+            review_entry["sand_kg"]
+        )
         bucket["delay_change"] = records.as_int(bucket["delay_change"]) + records.as_int(
-            entry["delay_change"]
+            review_entry["delay_change"]
         )
     return {
         **values.range_fields(review_from, review_to),
         "runs_judged": len(judged),
         "by_kind": by_kind,
         "entries": judged,
-        "partial": any(records.as_int(entry["delay_change"]) > 0 for entry in judged),
+        "partial": any(records.as_int(review_entry["delay_change"]) > 0 for review_entry in judged),
     }
 
 
@@ -130,35 +134,43 @@ def phenomenon_profile(
             code="weather_phenomenon",
         )
     review_readings = [
-        reading
-        for reading in weather.list_readings(store, phenomenon=phenomenon)
-        if profile_from.isoformat() <= reading.valid_on <= profile_to.isoformat()
-        and reading.status != "withdrawn"
+        review_reading
+        for review_reading in weather.list_readings(store, phenomenon=phenomenon)
+        if profile_from.isoformat() <= review_reading.valid_on <= profile_to.isoformat()
+        and review_reading.status != "withdrawn"
     ]
     imposed = [
-        row
-        for row in restrictions.list_restrictions(store, phenomenon=phenomenon)
-        if profile_from.isoformat() <= row.imposed_on <= profile_to.isoformat()
+        review_row
+        for review_row in restrictions.list_restrictions(store, phenomenon=phenomenon)
+        if profile_from.isoformat() <= review_row.imposed_on <= profile_to.isoformat()
     ]
-    review_places = sorted({reading.place for reading in review_readings})
+    review_places = sorted({review_reading.place for review_reading in review_readings})
     return {
         **values.range_fields(profile_from, profile_to),
         "phenomenon": phenomenon,
         "readings": len(review_readings),
-        "forecasts": sum(1 for reading in review_readings if reading.kind == "forecast"),
-        "observations": sum(1 for reading in review_readings if reading.kind == "observed"),
-        "critical": sum(1 for reading in review_readings if reading.severity == "critical"),
+        "forecasts": sum(
+            1 for review_reading in review_readings if review_reading.kind == "forecast"
+        ),
+        "observations": sum(
+            1 for review_reading in review_readings if review_reading.kind == "observed"
+        ),
+        "critical": sum(
+            1 for review_reading in review_readings if review_reading.severity == "critical"
+        ),
         "places_affected": review_places,
-        "restrictions": sum(1 for row in imposed if row.kind == "restriction"),
-        "closures": sum(1 for row in imposed if row.kind == "closure"),
+        "restrictions": sum(1 for review_row in imposed if review_row.kind == "restriction"),
+        "closures": sum(1 for review_row in imposed if review_row.kind == "closure"),
         "closure_minutes": sum(
-            row.ends_at - row.starts_at for row in imposed if row.kind == "closure"
+            review_row.ends_at - review_row.starts_at
+            for review_row in imposed
+            if review_row.kind == "closure"
         ),
         "lowest_limit_kmh": min(
-            (row.limit_kmh for row in imposed if row.limit_kmh is not None),
+            (review_row.limit_kmh for review_row in imposed if review_row.limit_kmh is not None),
             default=None,
         ),
-        "partial": any(row.kind == "closure" for row in imposed),
+        "partial": any(review_row.kind == "closure" for review_row in imposed),
     }
 
 
@@ -169,16 +181,18 @@ def annual_review(store: Store, year: int) -> values.Report:
     start = f"{year}-01-01"
     end = f"{year}-12-31"
     pareto = analytics.phenomenon_pareto(store, start, end)
-    trend = analytics.monthly_trend(store, start, end)
+    review_trend = analytics.monthly_trend(store, start, end)
     delay = reports.delay_attribution(store, start, end)
     stock = sand.stock_report(store, end)
     review_plans = [
-        plan
-        for plan in seasons.list_plans(store)
-        if plan.valid_from <= end and plan.valid_to >= start
+        review_plan
+        for review_plan in seasons.list_plans(store)
+        if review_plan.valid_from <= end and review_plan.valid_to >= start
     ]
     completed = [
-        run for run in treatment.list_runs(store, status="completed") if start <= run.run_on <= end
+        review_run
+        for review_run in treatment.list_runs(store, status="completed")
+        if start <= review_run.run_on <= end
     ]
     pareto_phenomena = pareto["phenomena"]
     phenomena_entries = pareto_phenomena if isinstance(pareto_phenomena, list) else []
@@ -187,16 +201,16 @@ def annual_review(store: Store, year: int) -> values.Report:
         "dominant_phenomenon": pareto["dominant_phenomenon"],
         "readings": pareto["readings"],
         "critical_readings": sum(
-            records.as_int(entry["critical"])
-            for entry in phenomena_entries
-            if isinstance(entry, dict)
+            records.as_int(review_entry["critical"])
+            for review_entry in phenomena_entries
+            if isinstance(review_entry, dict)
         ),
-        "worst_delay_month": trend["worst_delay_month"],
+        "worst_delay_month": review_trend["worst_delay_month"],
         "weather_delay_minutes": delay["weather_delay_minutes"],
         "weather_share_percent": delay["weather_share_percent"],
-        "seasonal_plans": [plan.code for plan in review_plans],
+        "seasonal_plans": [review_plan.code for review_plan in review_plans],
         "treatment_completed": len(completed),
-        "sand_laid_kg": sum(run.sand_kg for run in completed),
+        "sand_laid_kg": sum(review_run.sand_kg for review_run in completed),
         "sand_balance_kg": stock["total_balance_kg"],
         "sand_stores_below_reorder": stock["stores_below_reorder"],
         "partial": bool(delay["partial"] or stock["partial"]),

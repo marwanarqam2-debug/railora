@@ -30,30 +30,39 @@ def _paired(
     """Each forecast in range with its worst matching observation."""
     verify_from, verify_to = values.year_range_text(from_date, to_date)
     verification_readings = [
-        row
-        for row in weather.list_readings(store)
-        if verify_from <= row.valid_on <= verify_to and row.status != "withdrawn"
+        verification_row
+        for verification_row in weather.list_readings(store)
+        if verify_from <= verification_row.valid_on <= verify_to
+        and verification_row.status != "withdrawn"
     ]
-    verification_forecasts = [row for row in verification_readings if row.kind == "forecast"]
-    observed = [
-        row for row in verification_readings if row.kind == "observed" and row.status == "active"
+    verification_forecasts = [
+        verification_row
+        for verification_row in verification_readings
+        if verification_row.kind == "forecast"
+    ]
+    verification_observed = [
+        verification_row
+        for verification_row in verification_readings
+        if verification_row.kind == "observed" and verification_row.status == "active"
     ]
     verification_pairs: list[tuple[weather.WeatherReading, weather.WeatherReading | None]] = []
-    for forecast in verification_forecasts:
+    for verification_forecast in verification_forecasts:
         matching = [
-            row
-            for row in observed
-            if row.phenomenon == forecast.phenomenon
-            and row.valid_on == forecast.valid_on
-            and (row.section_id, row.station_code) == (forecast.section_id, forecast.station_code)
+            verification_row
+            for verification_row in verification_observed
+            if verification_row.phenomenon == verification_forecast.phenomenon
+            and verification_row.valid_on == verification_forecast.valid_on
+            and (verification_row.section_id, verification_row.station_code)
+            == (verification_forecast.section_id, verification_forecast.station_code)
             and weather.windows_overlap(
-                (row.start_min, row.end_min), (forecast.start_min, forecast.end_min)
+                (verification_row.start_min, verification_row.end_min),
+                (verification_forecast.start_min, verification_forecast.end_min),
             )
         ]
-        worst = (
+        verification_worst = (
             max(matching, key=lambda row: weather.severity_rank(row.severity)) if matching else None
         )
-        verification_pairs.append((forecast, worst))
+        verification_pairs.append((verification_forecast, verification_worst))
     return verify_from, verify_to, verification_pairs
 
 
@@ -61,22 +70,24 @@ def calibration(store: Store, from_date: str, to_date: str) -> values.Report:
     """Forecast severity against observed severity, cell by cell."""
     verify_from, verify_to, verification_pairs = _paired(store, from_date, to_date)
     matrix: dict[str, Counter[str]] = {severity: Counter() for severity in _SEVERITIES}
-    unmatched: Counter[str] = Counter()
-    for forecast, observed in verification_pairs:
-        if observed is None:
-            unmatched[forecast.severity] += 1
+    verification_unmatched: Counter[str] = Counter()
+    for verification_forecast, verification_observed in verification_pairs:
+        if verification_observed is None:
+            verification_unmatched[verification_forecast.severity] += 1
         else:
-            matrix[forecast.severity][observed.severity] += 1
+            matrix[verification_forecast.severity][verification_observed.severity] += 1
     verification_rows: list[values.Report] = []
     for severity in _SEVERITIES:
-        matched = sum(matrix[severity].values())
+        verification_matched = sum(matrix[severity].values())
         verification_rows.append(
             {
                 "forecast_severity": severity,
-                "matched": matched,
-                "unmatched": unmatched[severity],
+                "matched": verification_matched,
+                "unmatched": verification_unmatched[severity],
                 "observed": {name: matrix[severity][name] for name in _SEVERITIES},
-                "exact_percent": values.ratio_percent(matrix[severity][severity], matched),
+                "exact_percent": values.ratio_percent(
+                    matrix[severity][severity], verification_matched
+                ),
             }
         )
     critical_row = verification_rows[-1]
@@ -86,7 +97,7 @@ def calibration(store: Store, from_date: str, to_date: str) -> values.Report:
         "forecasts": len(verification_pairs),
         "calibration": verification_rows,
         "critical_reliability_percent": critical_exact,
-        "partial": bool(unmatched["critical"])
+        "partial": bool(verification_unmatched["critical"])
         or (isinstance(critical_exact, float) and critical_exact < 50.0),
     }
 
@@ -94,41 +105,49 @@ def calibration(store: Store, from_date: str, to_date: str) -> values.Report:
 def measure_bias(store: Store, from_date: str, to_date: str) -> values.Report:
     """Signed forecast error by measure: hot, gusty, wet, or honest."""
     verify_from, verify_to, verification_pairs = _paired(store, from_date, to_date)
-    signed: dict[str, list[int]] = defaultdict(list)
-    for forecast, observed in verification_pairs:
-        if observed is None:
+    verification_signed: dict[str, list[int]] = defaultdict(list)
+    for verification_forecast, verification_observed in verification_pairs:
+        if verification_observed is None:
             continue
         for measure in _MEASURES:
-            forecast_value = getattr(forecast, measure)
-            observed_value = getattr(observed, measure)
+            forecast_value = getattr(verification_forecast, measure)
+            observed_value = getattr(verification_observed, measure)
             if forecast_value is not None and observed_value is not None:
-                signed[measure].append(forecast_value - observed_value)
+                verification_signed[measure].append(forecast_value - observed_value)
     verification_measures: list[values.Report] = []
     for measure in _MEASURES:
-        errors = signed[measure]
+        verification_errors = verification_signed[measure]
         verification_measures.append(
             {
                 "measure": measure,
-                "pairs": len(errors),
-                "mean_bias": round(sum(errors) / len(errors), 1) if errors else None,
+                "pairs": len(verification_errors),
+                "mean_bias": round(sum(verification_errors) / len(verification_errors), 1)
+                if verification_errors
+                else None,
                 "mean_absolute_error": (
-                    round(sum(abs(error) for error in errors) / len(errors), 1) if errors else None
+                    round(
+                        sum(abs(error) for error in verification_errors) / len(verification_errors),
+                        1,
+                    )
+                    if verification_errors
+                    else None
                 ),
-                "forecast_high": sum(1 for error in errors if error > 0),
-                "forecast_low": sum(1 for error in errors if error < 0),
-                "exact": sum(1 for error in errors if error == 0),
+                "forecast_high": sum(1 for error in verification_errors if error > 0),
+                "forecast_low": sum(1 for error in verification_errors if error < 0),
+                "exact": sum(1 for error in verification_errors if error == 0),
             }
         )
     return {
         **values.range_fields(verify_from, verify_to),
         "measures": verification_measures,
         "partial": any(
-            isinstance(entry["mean_bias"], float)
-            and isinstance(entry["mean_absolute_error"], float)
-            and entry["mean_absolute_error"] > 0
-            and abs(entry["mean_bias"]) >= entry["mean_absolute_error"] * 0.8
-            and entry["pairs"] >= 3  # type: ignore[operator]
-            for entry in verification_measures
+            isinstance(verification_entry["mean_bias"], float)
+            and isinstance(verification_entry["mean_absolute_error"], float)
+            and verification_entry["mean_absolute_error"] > 0
+            and abs(verification_entry["mean_bias"])
+            >= verification_entry["mean_absolute_error"] * 0.8
+            and verification_entry["pairs"] >= 3  # type: ignore[operator]
+            for verification_entry in verification_measures
         ),
     }
 
@@ -138,34 +157,46 @@ def _skill_rows(
     key_name: str,
     key_of: Callable[[weather.WeatherReading], str],
 ) -> list[values.Report]:
-    grouped: dict[str, list[tuple[weather.WeatherReading, weather.WeatherReading | None]]] = (
-        defaultdict(list)
-    )
-    for forecast, observed in pairs:
-        grouped[key_of(forecast)].append((forecast, observed))
-    verification_rows: list[values.Report] = []
-    for name in sorted(grouped):
-        verification_entries = grouped[name]
-        matched = [(forecast, observed) for forecast, observed in verification_entries if observed]
-        exact = sum(
-            1
-            for forecast, observed in matched
-            if observed is not None and observed.severity == forecast.severity
+    verification_grouped: dict[
+        str, list[tuple[weather.WeatherReading, weather.WeatherReading | None]]
+    ] = defaultdict(list)
+    for verification_forecast, verification_observed in pairs:
+        verification_grouped[key_of(verification_forecast)].append(
+            (verification_forecast, verification_observed)
         )
-        under = sum(
+    verification_rows: list[values.Report] = []
+    for name in sorted(verification_grouped):
+        verification_entries = verification_grouped[name]
+        verification_matched = [
+            (verification_forecast, verification_observed)
+            for verification_forecast, verification_observed in verification_entries
+            if verification_observed
+        ]
+        verification_exact = sum(
             1
-            for forecast, observed in matched
-            if observed is not None
-            and weather.severity_rank(observed.severity) > weather.severity_rank(forecast.severity)
+            for verification_forecast, verification_observed in verification_matched
+            if verification_observed is not None
+            and verification_observed.severity == verification_forecast.severity
+        )
+        verification_under = sum(
+            1
+            for verification_forecast, verification_observed in verification_matched
+            if verification_observed is not None
+            and weather.severity_rank(verification_observed.severity)
+            > weather.severity_rank(verification_forecast.severity)
         )
         verification_rows.append(
             {
                 key_name: name,
                 "forecasts": len(verification_entries),
-                "matched": len(matched),
-                "hit_rate_percent": values.ratio_percent(len(matched), len(verification_entries)),
-                "exact_percent": values.ratio_percent(exact, len(matched)),
-                "under_forecast": under,
+                "matched": len(verification_matched),
+                "hit_rate_percent": values.ratio_percent(
+                    len(verification_matched), len(verification_entries)
+                ),
+                "exact_percent": values.ratio_percent(
+                    verification_exact, len(verification_matched)
+                ),
+                "under_forecast": verification_under,
             }
         )
     verification_rows.sort(
@@ -189,7 +220,9 @@ def _skill_answer(
         **values.range_fields(verify_from, verify_to),
         plural: verification_rows,
         f"worst_{singular}": verification_rows[0][singular] if verification_rows else None,
-        "partial": any(entry["under_forecast"] for entry in verification_rows),
+        "partial": any(
+            verification_entry["under_forecast"] for verification_entry in verification_rows
+        ),
     }
 
 

@@ -45,18 +45,22 @@ def effective_limit(
         at_min=minute,
     )
     asset_live = [
-        row
-        for row in asset_restrictions.list_restrictions(
+        impact_row
+        for impact_row in asset_restrictions.list_restrictions(
             store, section_from=judged_section.from_code, section_to=judged_section.to_code
         )
-        if row.in_force_on(values.parse_date(effective_day, field="on"))
+        if impact_row.in_force_on(values.parse_date(effective_day, field="on"))
     ]
     covering = weather_activations.covering_activations(store, effective_day)
-    seasonal_caps = [row.speed_cap_kmh for row in covering if row.speed_cap_kmh is not None]
-    closed = any(row.kind == "closure" for row in weather_live)
+    seasonal_caps = [
+        impact_row.speed_cap_kmh for impact_row in covering if impact_row.speed_cap_kmh is not None
+    ]
+    closed = any(impact_row.kind == "closure" for impact_row in weather_live)
     limits = [judged_section.max_speed_kmh, *seasonal_caps]
-    limits += [row.limit_kmh for row in weather_live if row.limit_kmh is not None]
-    limits += [row.limit_kmh for row in asset_live]
+    limits += [
+        impact_row.limit_kmh for impact_row in weather_live if impact_row.limit_kmh is not None
+    ]
+    limits += [impact_row.limit_kmh for impact_row in asset_live]
     return {
         "section": f"{judged_section.from_code}-{judged_section.to_code}",
         "on_date": effective_day,
@@ -64,10 +68,10 @@ def effective_limit(
         "line_speed_kmh": judged_section.max_speed_kmh,
         "closed": closed,
         "effective_kmh": None if closed else min(limits),
-        "weather_restrictions": [row.to_dict() for row in weather_live],
-        "asset_restrictions": [row.to_dict() for row in asset_live],
+        "weather_restrictions": [impact_row.to_dict() for impact_row in weather_live],
+        "asset_restrictions": [impact_row.to_dict() for impact_row in asset_live],
         "seasonal_cap_kmh": min(seasonal_caps) if seasonal_caps else None,
-        "seasonal_activations": [row.to_dict() for row in covering],
+        "seasonal_activations": [impact_row.to_dict() for impact_row in covering],
         "partial": closed,
     }
 
@@ -114,8 +118,10 @@ def service_impact(
         limit_kmh = values.int_range(limit_kmh, "limit_kmh", 5, 350)
     sections = network.sections_by_pair(store)
     service_entries: list[values.Report] = []
-    for service in timetable.list_services(store, service_date=impact_day, status="published"):
-        for leg in scheduling.traversals(store, service, sections):
+    for impact_service in timetable.list_services(
+        store, service_date=impact_day, status="published"
+    ):
+        for leg in scheduling.traversals(store, impact_service, sections):
             if leg.section_id != priced_section.id:
                 continue
             if not weather.windows_overlap(
@@ -123,20 +129,20 @@ def service_impact(
             ):
                 continue
             scheduled = leg.end_min - leg.start_min
-            entry: values.Report = {
-                **service.identity_fields(),
+            impact_entry: values.Report = {
+                **impact_service.identity_fields(),
                 "leg": f"{leg.from_code}-{leg.to_code}",
                 "departs": values.format_clock(leg.start_min),
                 "scheduled_minutes": scheduled,
             }
             if closure or limit_kmh is None:
-                entry.update(
+                impact_entry.update(
                     verdict="must_cancel_or_divert", extra_minutes=None, slack_minutes=None
                 )
             else:
                 needed = _leg_minutes(priced_section.length_m, limit_kmh)
                 slack = scheduled - needed
-                entry.update(
+                impact_entry.update(
                     verdict="conflict" if slack < 0 else "tight" if slack < 2 else "ok",
                     extra_minutes=max(
                         0,
@@ -147,8 +153,8 @@ def service_impact(
                     ),
                     slack_minutes=round(slack, 1),
                 )
-            service_entries.append(entry)
-    verdicts = [str(entry["verdict"]) for entry in service_entries]
+            service_entries.append(impact_entry)
+    verdicts = [str(impact_entry["verdict"]) for impact_entry in service_entries]
     return {
         "section": f"{priced_section.from_code}-{priced_section.to_code}",
         "on_date": impact_day,
@@ -160,9 +166,9 @@ def service_impact(
         "conflicts": verdicts.count("conflict") + verdicts.count("must_cancel_or_divert"),
         "tight": verdicts.count("tight"),
         "extra_minutes_total": sum(
-            records.as_int(entry["extra_minutes"])
-            for entry in service_entries
-            if entry["extra_minutes"] is not None
+            records.as_int(impact_entry["extra_minutes"])
+            for impact_entry in service_entries
+            if impact_entry["extra_minutes"] is not None
         ),
         "partial": any(verdict in ("conflict", "must_cancel_or_divert") for verdict in verdicts),
     }

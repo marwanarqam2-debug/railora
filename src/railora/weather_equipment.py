@@ -73,10 +73,11 @@ def record_check(
     not evidence about this one.
     """
     with store.mutation(actor) as who:
-        unit = stock.get_unit(store, unit_code)
-        if unit.kind not in POWERED_KINDS:
+        equipment_unit = stock.get_unit(store, unit_code)
+        if equipment_unit.kind not in POWERED_KINDS:
             raise ValidationError(
-                f"unit {unit.code} is a {unit.kind}; weather kit is checked on powered units",
+                f"unit {equipment_unit.code} is a {equipment_unit.kind}; "
+                "weather kit is checked on powered units",
                 code="equipment_unit_kind",
             )
         equipment_kind = values.require_choice(kind, EQUIPMENT_KINDS, field="kind")
@@ -97,14 +98,14 @@ def record_check(
         checked_day = values.parse_date(checked_on, field="checked_on")
         expires_day = checked_day + timedelta(days=valid_days)
         reference = records.new_reference(store, "weather_equipment_checks", "WE")
-        audit_detail = f"{unit.code} {equipment_kind} {equipment_result}"
+        audit_detail = f"{equipment_unit.code} {equipment_kind} {equipment_result}"
         store.execute(
             "INSERT INTO weather_equipment_checks(reference, unit_code, kind, "
             "result, defect, checked_on, expires_on, checked_by, created_by, "
             "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                unit.code,
+                equipment_unit.code,
                 equipment_kind,
                 equipment_result,
                 defect.strip(),
@@ -133,9 +134,9 @@ def list_checks(
     result: values.MaybeStr = None,
 ) -> list[EquipmentCheck]:
     """Equipment checks newest first, optionally filtered."""
-    unit = stock.get_unit(store, unit_code).code if unit_code else None
+    equipment_unit = stock.get_unit(store, unit_code).code if unit_code else None
     check_filters = (
-        unit,
+        equipment_unit,
         values.choice_or_none(kind, EQUIPMENT_KINDS, field="kind"),
         values.choice_or_none(result, EQUIPMENT_RESULTS, field="result"),
     )
@@ -150,80 +151,104 @@ def list_checks(
 
 
 def _latest_by_kind(checks: list[EquipmentCheck], day: str) -> dict[str, EquipmentCheck]:
-    latest: dict[str, EquipmentCheck] = {}
-    for check in checks:
-        if check.checked_on > day:
+    equipment_latest: dict[str, EquipmentCheck] = {}
+    for equipment_check in checks:
+        if equipment_check.checked_on > day:
             continue
-        standing = latest.get(check.kind)
-        if standing is None or check.checked_on > standing.checked_on:
-            latest[check.kind] = check
-    return latest
+        standing = equipment_latest.get(equipment_check.kind)
+        if standing is None or equipment_check.checked_on > standing.checked_on:
+            equipment_latest[equipment_check.kind] = equipment_check
+    return equipment_latest
 
 
 def unit_readiness(store: Store, unit_code: str, on_date: str) -> values.Report:
     """One unit's weather kit judged kind by kind on a day."""
-    unit = stock.get_unit(store, unit_code)
+    equipment_unit = stock.get_unit(store, unit_code)
     judged_day = values.judged_day(on_date)
-    latest = _latest_by_kind(list_checks(store, unit_code=unit.code), judged_day)
-    kit: list[values.Report] = []
+    equipment_latest = _latest_by_kind(
+        list_checks(store, unit_code=equipment_unit.code), judged_day
+    )
+    equipment_kit: list[values.Report] = []
     for equipment_kind in EQUIPMENT_KINDS:
-        check = latest.get(equipment_kind)
-        if check is None:
-            kit.append({"kind": equipment_kind, "state": "unchecked"})
-        elif not check.current_on(judged_day):
-            kit.append(
+        equipment_check = equipment_latest.get(equipment_kind)
+        if equipment_check is None:
+            equipment_kit.append({"kind": equipment_kind, "state": "unchecked"})
+        elif not equipment_check.current_on(judged_day):
+            equipment_kit.append(
                 {
                     "kind": equipment_kind,
                     "state": "expired",
-                    "reference": check.reference,
-                    "checked_on": check.checked_on,
-                    "expires_on": check.expires_on,
+                    "reference": equipment_check.reference,
+                    "checked_on": equipment_check.checked_on,
+                    "expires_on": equipment_check.expires_on,
                 }
             )
         else:
-            kit.append(
+            equipment_kit.append(
                 {
                     "kind": equipment_kind,
-                    "state": check.result,
-                    "reference": check.reference,
-                    "checked_on": check.checked_on,
-                    "expires_on": check.expires_on,
-                    "defect": check.defect,
+                    "state": equipment_check.result,
+                    "reference": equipment_check.reference,
+                    "checked_on": equipment_check.checked_on,
+                    "expires_on": equipment_check.expires_on,
+                    "defect": equipment_check.defect,
                 }
             )
-    failed = [entry["kind"] for entry in kit if entry["state"] == "fail"]
-    stale = [entry["kind"] for entry in kit if entry["state"] in ("expired", "unchecked")]
-    conditional = [entry["kind"] for entry in kit if entry["state"] == "conditional"]
+    equipment_failed = [
+        equipment_entry["kind"]
+        for equipment_entry in equipment_kit
+        if equipment_entry["state"] == "fail"
+    ]
+    equipment_stale = [
+        equipment_entry["kind"]
+        for equipment_entry in equipment_kit
+        if equipment_entry["state"] in ("expired", "unchecked")
+    ]
+    equipment_conditional = [
+        equipment_entry["kind"]
+        for equipment_entry in equipment_kit
+        if equipment_entry["state"] == "conditional"
+    ]
     return {
-        "unit": unit.code,
-        "unit_kind": unit.kind,
+        "unit": equipment_unit.code,
+        "unit_kind": equipment_unit.kind,
         "on": judged_day,
-        "kit": kit,
-        "failed_kinds": failed,
-        "stale_kinds": stale,
-        "conditional_kinds": conditional,
-        "ready": not failed and not stale,
-        "partial": bool(failed or stale or conditional),
+        "kit": equipment_kit,
+        "failed_kinds": equipment_failed,
+        "stale_kinds": equipment_stale,
+        "conditional_kinds": equipment_conditional,
+        "ready": not equipment_failed and not equipment_stale,
+        "partial": bool(equipment_failed or equipment_stale or equipment_conditional),
     }
 
 
 def fleet_readiness(store: Store, on_date: str) -> values.Report:
     """Every powered unit's weather kit, the unready named first."""
     judged_day = values.judged_day(on_date)
-    powered = [unit for unit in stock.list_units(store) if unit.kind in POWERED_KINDS]
-    equipment_units = [unit_readiness(store, unit.code, judged_day) for unit in powered]
-    unready = [entry for entry in equipment_units if not entry["ready"]]
+    powered = [
+        equipment_unit
+        for equipment_unit in stock.list_units(store)
+        if equipment_unit.kind in POWERED_KINDS
+    ]
+    equipment_units = [
+        unit_readiness(store, equipment_unit.code, judged_day) for equipment_unit in powered
+    ]
+    equipment_unready = [
+        equipment_entry for equipment_entry in equipment_units if not equipment_entry["ready"]
+    ]
     conditional_only = [
-        entry for entry in equipment_units if entry["ready"] and entry["conditional_kinds"]
+        equipment_entry
+        for equipment_entry in equipment_units
+        if equipment_entry["ready"] and equipment_entry["conditional_kinds"]
     ]
     return {
         "on": judged_day,
         "powered_units": len(powered),
-        "ready_units": len(powered) - len(unready),
-        "unready_units": [entry["unit"] for entry in unready],
-        "conditional_units": [entry["unit"] for entry in conditional_only],
+        "ready_units": len(powered) - len(equipment_unready),
+        "unready_units": [equipment_entry["unit"] for equipment_entry in equipment_unready],
+        "conditional_units": [equipment_entry["unit"] for equipment_entry in conditional_only],
         "units": equipment_units,
-        "partial": bool(unready or conditional_only),
+        "partial": bool(equipment_unready or conditional_only),
     }
 
 
@@ -235,30 +260,33 @@ def equipment_expiry(store: Store, on_date: str, *, horizon_days: int = 30) -> v
             f"the expiry horizon runs 1 to {MAX_VALID_DAYS} days", code="equipment_horizon"
         )
     horizon_end = (judged_day + timedelta(days=horizon_days)).isoformat()
-    expiring: list[values.Report] = []
-    for unit in stock.list_units(store):
-        if unit.kind not in POWERED_KINDS:
+    equipment_expiring: list[values.Report] = []
+    for equipment_unit in stock.list_units(store):
+        if equipment_unit.kind not in POWERED_KINDS:
             continue
-        latest = _latest_by_kind(list_checks(store, unit_code=unit.code), judged_day.isoformat())
-        for equipment_kind, check in sorted(latest.items()):
-            if judged_day.isoformat() <= check.expires_on <= horizon_end:
-                expiring.append(
+        equipment_latest = _latest_by_kind(
+            list_checks(store, unit_code=equipment_unit.code), judged_day.isoformat()
+        )
+        for equipment_kind, equipment_check in sorted(equipment_latest.items()):
+            if judged_day.isoformat() <= equipment_check.expires_on <= horizon_end:
+                equipment_expiring.append(
                     {
-                        "unit": unit.code,
+                        "unit": equipment_unit.code,
                         "kind": equipment_kind,
-                        "reference": check.reference,
-                        "result": check.result,
-                        "expires_on": check.expires_on,
+                        "reference": equipment_check.reference,
+                        "result": equipment_check.result,
+                        "expires_on": equipment_check.expires_on,
                         "days_left": (
-                            values.parse_date(check.expires_on, field="expires_on") - judged_day
+                            values.parse_date(equipment_check.expires_on, field="expires_on")
+                            - judged_day
                         ).days,
                     }
                 )
-    expiring.sort(key=lambda entry: (str(entry["expires_on"]), str(entry["unit"])))
+    equipment_expiring.sort(key=lambda entry: (str(entry["expires_on"]), str(entry["unit"])))
     return {
         "on": judged_day.isoformat(),
         "horizon_days": horizon_days,
-        "expiring": expiring,
-        "expiring_total": len(expiring),
-        "partial": bool(expiring),
+        "expiring": equipment_expiring,
+        "expiring_total": len(equipment_expiring),
+        "partial": bool(equipment_expiring),
     }

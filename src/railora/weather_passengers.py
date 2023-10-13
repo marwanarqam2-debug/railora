@@ -41,20 +41,20 @@ def _tickets_by_service(store: Store, service_date: str) -> dict[str, values.Rep
         "GROUP BY s.code",
         (service_date,),
     )
-    return {str(row["service"]): row for row in passengers_rows}
+    return {str(passengers_row["service"]): passengers_row for passengers_row in passengers_rows}
 
 
 def passenger_impact(store: Store, on_date: str) -> values.Report:
     """Services weather catches today, passengers and revenue behind them."""
     judged_day = values.judged_day(on_date)
-    in_force = [
-        row
-        for row in restrictions.list_restrictions(store, status="active")
-        if row.imposed_on <= judged_day <= row.expires_on
+    passengers_in_force = [
+        passengers_row
+        for passengers_row in restrictions.list_restrictions(store, status="active")
+        if passengers_row.imposed_on <= judged_day <= passengers_row.expires_on
     ]
     tickets = _tickets_by_service(store, judged_day)
-    caught: dict[str, values.Report] = {}
-    for restriction in in_force:
+    passengers_caught: dict[str, values.Report] = {}
+    for restriction in passengers_in_force:
         priced = impact.service_impact(
             store,
             restriction.section.split("-")[0],
@@ -65,19 +65,19 @@ def passenger_impact(store: Store, on_date: str) -> values.Report:
             limit_kmh=restriction.limit_kmh,
             closure=restriction.kind == "closure",
         )
-        for entry in priced["services"]:  # type: ignore[attr-defined]
-            service_code = str(entry["service"])
-            extra = int(entry["extra_minutes"])  # type: ignore[arg-type]
-            standing = caught.get(service_code)
-            if standing is None or extra > int(standing["extra_minutes"]):  # type: ignore[arg-type]
+        for passengers_entry in values.report_rows(priced["services"]):
+            service_code = str(passengers_entry["service"])
+            extra = records.as_int(passengers_entry["extra_minutes"])
+            standing = passengers_caught.get(service_code)
+            if standing is None or extra > records.as_int(standing["extra_minutes"]):
                 sold = tickets.get(service_code, {})
-                caught[service_code] = {
+                passengers_caught[service_code] = {
                     "service": service_code,
                     "section": restriction.section,
                     "restriction": restriction.reference,
                     "kind": restriction.kind,
                     "extra_minutes": extra,
-                    "verdict": entry["verdict"],
+                    "verdict": passengers_entry["verdict"],
                     "tickets": records.as_int(sold.get("tickets", 0)),
                     "first_class_tickets": records.as_int(sold.get("first_class", 0)),
                     "revenue_cents": records.as_int(sold.get("revenue_cents", 0)),
@@ -86,21 +86,28 @@ def passenger_impact(store: Store, on_date: str) -> values.Report:
                     ),
                 }
     passengers_services = sorted(
-        caught.values(),
-        key=lambda entry: (-int(entry["extra_minutes"]), str(entry["service"])),  # type: ignore[arg-type]
+        passengers_caught.values(),
+        key=lambda entry: (-records.as_int(entry["extra_minutes"]), str(entry["service"])),
     )
     return {
         "on": judged_day,
-        "restrictions_in_force": len(in_force),
+        "restrictions_in_force": len(passengers_in_force),
         "services_caught": len(passengers_services),
         "services": passengers_services,
-        "passengers_affected": sum(int(entry["tickets"]) for entry in passengers_services),  # type: ignore[arg-type]
-        "revenue_at_risk_cents": sum(int(entry["revenue_cents"]) for entry in passengers_services),  # type: ignore[arg-type]
-        "compensation_exposure_cents": sum(
-            int(entry["compensation_cents"])
-            for entry in passengers_services  # type: ignore[arg-type]
+        "passengers_affected": sum(
+            records.as_int(passengers_entry["tickets"]) for passengers_entry in passengers_services
         ),
-        "partial": any(entry["kind"] == "closure" for entry in passengers_services),
+        "revenue_at_risk_cents": sum(
+            records.as_int(passengers_entry["revenue_cents"])
+            for passengers_entry in passengers_services
+        ),
+        "compensation_exposure_cents": sum(
+            records.as_int(passengers_entry["compensation_cents"])
+            for passengers_entry in passengers_services
+        ),
+        "partial": any(
+            passengers_entry["kind"] == "closure" for passengers_entry in passengers_services
+        ),
     }
 
 
@@ -125,21 +132,28 @@ def station_passenger_exposure(store: Store, on_date: str) -> values.Report:
         (judged_day, judged_day),
     )
     notice_counts = {
-        str(row["station"]): records.as_int(row["notices"]) for row in passengers_notices
+        str(passengers_row["station"]): records.as_int(passengers_row["notices"])
+        for passengers_row in passengers_notices
     }
     passengers_stations = [
-        {**row, "published_notices": notice_counts.get(str(row["station"]), 0)}
-        for row in passengers_rows
+        {
+            **passengers_row,
+            "published_notices": notice_counts.get(str(passengers_row["station"]), 0),
+        }
+        for passengers_row in passengers_rows
     ]
     unadvised = [
-        entry["station"]
-        for entry in passengers_stations
-        if records.as_int(entry["tickets"]) >= 20 and entry["published_notices"] == 0
+        passengers_entry["station"]
+        for passengers_entry in passengers_stations
+        if records.as_int(passengers_entry["tickets"]) >= 20
+        and passengers_entry["published_notices"] == 0
     ]
     return {
         "on": judged_day,
         "stations": passengers_stations,
-        "passengers_booked": sum(records.as_int(entry["tickets"]) for entry in passengers_stations),
+        "passengers_booked": sum(
+            records.as_int(passengers_entry["tickets"]) for passengers_entry in passengers_stations
+        ),
         "busy_stations_without_notice": unadvised,
         "partial": bool(unadvised),
     }
@@ -158,14 +172,17 @@ def compensation_exposure(store: Store, from_date: str, to_date: str) -> values.
         (exposure_from, exposure_to),
     )
     passengers_days: list[values.Report] = []
-    for row in passengers_rows:
-        day_tickets = _tickets_by_service(store, str(row["date"]))
-        revenue = sum(records.as_int(entry["revenue_cents"]) for entry in day_tickets.values())
-        delay = records.as_int(row["delay_minutes"])
+    for passengers_row in passengers_rows:
+        day_tickets = _tickets_by_service(store, str(passengers_row["date"]))
+        revenue = sum(
+            records.as_int(passengers_entry["revenue_cents"])
+            for passengers_entry in day_tickets.values()
+        )
+        delay = records.as_int(passengers_row["delay_minutes"])
         passengers_days.append(
             {
-                "date": row["date"],
-                "weather_incidents": row["weather_incidents"],
+                "date": passengers_row["date"],
+                "weather_incidents": passengers_row["weather_incidents"],
                 "delay_minutes": delay,
                 "revenue_cents": revenue,
                 "compensation_cents": _compensation_cents(revenue, delay),
@@ -174,15 +191,21 @@ def compensation_exposure(store: Store, from_date: str, to_date: str) -> values.
     return {
         **values.range_fields(exposure_from, exposure_to),
         "days": passengers_days,
-        "delay_minutes": sum(int(entry["delay_minutes"]) for entry in passengers_days),  # type: ignore[arg-type]
+        "delay_minutes": sum(
+            records.as_int(passengers_entry["delay_minutes"])
+            for passengers_entry in passengers_days
+        ),
         "compensation_exposure_cents": sum(
-            int(entry["compensation_cents"])
-            for entry in passengers_days  # type: ignore[arg-type]
+            records.as_int(passengers_entry["compensation_cents"])
+            for passengers_entry in passengers_days
         ),
         "worst_day": (
-            max(passengers_days, key=lambda entry: int(entry["delay_minutes"]))["date"]  # type: ignore[arg-type]
+            max(passengers_days, key=lambda entry: records.as_int(entry["delay_minutes"]))["date"]
             if passengers_days
             else None
         ),
-        "partial": any(int(entry["delay_minutes"]) >= 60 for entry in passengers_days),  # type: ignore[arg-type]
+        "partial": any(
+            records.as_int(passengers_entry["delay_minutes"]) >= 60
+            for passengers_entry in passengers_days
+        ),
     }

@@ -31,9 +31,9 @@ class ReportTests(WeatherTestCase):
         )
         self.assertTrue(attribution["partial"])
         self.assertEqual(attribution["worst_services"][0]["service"], "IC1")  # type: ignore[index]
-        summary = reports.weather_report(self.store, *RANGE)
-        self.assertEqual(summary["readings"], 1)
-        self.assertEqual(summary["delay"]["weather_incidents"], 1)  # type: ignore[index]
+        reports_summary = reports.weather_report(self.store, *RANGE)
+        self.assertEqual(reports_summary["readings"], 1)
+        self.assertEqual(reports_summary["delay"]["weather_incidents"], 1)  # type: ignore[index]
 
     def test_forecast_accuracy_hits_alarms_and_misses(self) -> None:
         self.reading(kind="forecast")
@@ -62,10 +62,10 @@ class ReportTests(WeatherTestCase):
 
     def test_adhesion_report_names_untreated_sections(self) -> None:
         self.reading()
-        report = reports.adhesion_report(self.store, DAY, at_min=parse_clock("09:00"))
-        self.assertEqual(report["untreated_high_risk"], ["ALP-BRK"])
-        self.assertTrue(report["partial"])
-        self.assertEqual(report["sections"][0]["residual_risk"], 80)  # type: ignore[index]
+        reports_report = reports.adhesion_report(self.store, DAY, at_min=parse_clock("09:00"))
+        self.assertEqual(reports_report["untreated_high_risk"], ["ALP-BRK"])
+        self.assertTrue(reports_report["partial"])
+        self.assertEqual(reports_report["sections"][0]["residual_risk"], 80)  # type: ignore[index]
 
     def test_heat_watch_ranks_buckling_risk(self) -> None:
         self.reading(phenomenon="heat", severity="critical", adhesion_risk=None, temp_tenths_c=410)
@@ -78,14 +78,14 @@ class ReportTests(WeatherTestCase):
         self.assertEqual(watch["assets_at_risk"][0]["buckling_risk_score"], 10)  # type: ignore[index]
 
     def test_seasonal_readiness_against_the_clock(self) -> None:
-        plan = self.plan_leaf_season("HEAT26")
-        item = self.sand_item(plan, title="Stock sand at Alpine")
+        reports_plan = self.plan_leaf_season("HEAT26")
+        reports_item = self.sand_item(reports_plan, title="Stock sand at Alpine")
         readiness = reports.seasonal_readiness(self.store, DAY)
         self.assertTrue(readiness["partial"])
-        entry = readiness["plans"][0]  # type: ignore[index]
-        self.assertEqual(entry["checklist_overdue"], 1)
-        self.assertFalse(entry["ready"])
-        self.settle_done(item)
+        reports_entry = readiness["plans"][0]  # type: ignore[index]
+        self.assertEqual(reports_entry["checklist_overdue"], 1)
+        self.assertFalse(reports_entry["ready"])
+        self.settle_done(reports_item)
         settled = reports.seasonal_readiness(self.store, DAY)
         self.assertFalse(settled["partial"])
         self.assertEqual(settled["ready_plans"], 1)
@@ -93,7 +93,7 @@ class ReportTests(WeatherTestCase):
 
 class CliAndUpgradeTests(WeatherTestCase):
     def test_cli_round_trip_and_partial_exits(self) -> None:
-        reading = self.cli_ok(
+        reports_reading = self.cli_ok(
             "weather",
             "observe",
             "--phenomenon",
@@ -113,11 +113,11 @@ class CliAndUpgradeTests(WeatherTestCase):
             "--adhesion-risk",
             "80",
         )
-        self.assertEqual(reading["recommended_limit_kmh"], 55)
+        self.assertEqual(reports_reading["recommended_limit_kmh"], 55)
         imposed = self.cli_ok(
             "weather",
             "restrict",
-            str(reading["reference"]),
+            str(reports_reading["reference"]),
             "--on",
             DAY,
             "--at",
@@ -136,42 +136,46 @@ class CliAndUpgradeTests(WeatherTestCase):
         self.assertEqual(effective["effective_kmh"], 55)
         adhesion = self.cli_partial("weather", "adhesion", "--on", DAY, "--at", "09:00")
         self.assertEqual(adhesion["untreated_high_risk"], ["ALP-BRK"])
-        summary = self.cli_ok("weather", "report", "--from", "2026-12-01", "--to", DAY)
-        self.assertEqual(summary["restrictions_imposed"], 1)
+        reports_summary = self.cli_ok("weather", "report", "--from", "2026-12-01", "--to", DAY)
+        self.assertEqual(reports_summary["restrictions_imposed"], 1)
 
     def test_cli_analytics_and_scenario_leaves(self) -> None:
         leaf = self.reading()
         self.restrict(leaf)
         code, pareto = self.run_cli("weather", "pareto", "--from", "2026-12-01", "--to", DAY)
         self.assertEqual((code, pareto["dominant_phenomenon"]), (0, "leaf_fall"))
-        code, trend = self.run_cli("weather", "monthly-trend", "--from", "2026-12-01", "--to", DAY)
-        self.assertEqual(trend["months"][0]["restrictions"], 1)  # type: ignore[index]
-        code, places = self.run_cli("weather", "place-summary", "--from", "2026-12-01", "--to", DAY)
-        self.assertEqual(places["places"][0]["place"], "ALP-BRK")  # type: ignore[index]
-        code, summary = self.run_cli(
+        code, reports_trend = self.run_cli(
+            "weather", "monthly-trend", "--from", "2026-12-01", "--to", DAY
+        )
+        self.assertEqual(reports_trend["months"][0]["restrictions"], 1)  # type: ignore[index]
+        code, reports_places = self.run_cli(
+            "weather", "place-summary", "--from", "2026-12-01", "--to", DAY
+        )
+        self.assertEqual(reports_places["places"][0]["place"], "ALP-BRK")  # type: ignore[index]
+        code, reports_summary = self.run_cli(
             "weather", "restriction-summary", "--from", "2026-12-01", "--to", DAY
         )
-        self.assertEqual(summary["imposed"], 1)
-        code, treated = self.run_cli(
+        self.assertEqual(reports_summary["imposed"], 1)
+        code, reports_treated = self.run_cli(
             "weather", "treatment-summary", "--from", "2026-12-01", "--to", DAY
         )
-        self.assertEqual(treated["runs"], 0)
+        self.assertEqual(reports_treated["runs"], 0)
         code, seasons = self.run_cli(
             "weather", "activation-summary", "--from", "2026-12-01", "--to", DAY
         )
         self.assertEqual(seasons["activations"], 0)
         code, hard = self.run_cli("weather", "exceedances", "--from", "2026-12-01", "--to", DAY)
         self.assertEqual(hard["exceedances"], 1)
-        code, forecast = self.run_cli(
+        code, reports_forecast = self.run_cli(
             "weather", "forecast-coverage", "--from", "2026-12-01", "--to", DAY
         )
-        self.assertEqual(forecast["observations"], 1)
+        self.assertEqual(reports_forecast["observations"], 1)
         code, covered = self.run_cli("weather", "coverage", "--on", DAY)
         self.assertEqual((code, covered["uncovered_sections"]), (1, ["BRK-CRD"]))
-        code, seasonal = self.run_cli("weather", "seasonal-coverage", "--on", DAY)
-        self.assertEqual(seasonal["kinds_covered"], [])
-        code, headline = self.run_cli("weather", "coverage-report", "--on", DAY)
-        self.assertEqual(headline["reading_coverage_percent"], 50.0)
+        code, reports_seasonal = self.run_cli("weather", "seasonal-coverage", "--on", DAY)
+        self.assertEqual(reports_seasonal["kinds_covered"], [])
+        code, reports_headline = self.run_cli("weather", "coverage-report", "--on", DAY)
+        self.assertEqual(reports_headline["reading_coverage_percent"], 50.0)
         code, stress = self.run_cli(
             "weather",
             "stress-test",
@@ -185,20 +189,20 @@ class CliAndUpgradeTests(WeatherTestCase):
             "1600",
         )
         self.assertEqual((code, stress["conflicting_legs"]), (1, 2))
-        code, briefing = self.run_cli("weather", "briefing", "--on", DAY)
-        self.assertEqual(briefing["active_readings"], 1)
-        code, recovery = self.run_cli("weather", "recovery", "--on", DAY, "--at", "09:00")
-        self.assertEqual(recovery["holding"], 1)
-        code, gap = self.run_cli("weather", "treatment-gap", "--on", DAY)
-        self.assertEqual(gap["gap_sections"], ["ALP-BRK"])
+        code, reports_briefing = self.run_cli("weather", "briefing", "--on", DAY)
+        self.assertEqual(reports_briefing["active_readings"], 1)
+        code, reports_recovery = self.run_cli("weather", "recovery", "--on", DAY, "--at", "09:00")
+        self.assertEqual(reports_recovery["holding"], 1)
+        code, reports_gap = self.run_cli("weather", "treatment-gap", "--on", DAY)
+        self.assertEqual(reports_gap["gap_sections"], ["ALP-BRK"])
         code, assessed = self.run_cli("weather", "assess", leaf.reference)
         self.assertEqual(assessed["recommended_limit_kmh"], 55)
         self.assertEqual(assessed["phenomenon"], "leaf_fall")
 
     def test_health_and_metrics_carry_weather(self) -> None:
         self.restrict(self.reading())
-        plan = self.plan_leaf_season("HEALTH26")
-        self.sand_item(plan, title="Health checklist sand")
+        reports_plan = self.plan_leaf_season("HEALTH26")
+        self.sand_item(reports_plan, title="Health checklist sand")
         health, metrics = self.health_and_metrics()
         self.assertEqual(health["warnings"]["active_weather_restrictions"], 1)  # type: ignore[index]
         self.assertEqual(health["warnings"]["active_weather_closures"], 0)  # type: ignore[index]
@@ -222,7 +226,7 @@ class CliAndUpgradeTests(WeatherTestCase):
             }
             self.assertTrue(expected <= table_names(upgraded))
             network.add_station(upgraded, "sam", "ALP", "Alpine", platforms=2, zone=1)
-            reading = weather.record_reading(
+            reports_reading = weather.record_reading(
                 upgraded,
                 "sam",
                 kind="observed",
@@ -234,7 +238,7 @@ class CliAndUpgradeTests(WeatherTestCase):
                 station_code="ALP",
                 visibility_m=400,
             )
-            self.assertEqual(reading.assessment.limit_kmh, 65)
+            self.assertEqual(reports_reading.assessment.limit_kmh, 65)
         finally:
             upgraded.close()
 
@@ -266,42 +270,42 @@ class AnalyticsTests(WeatherTestCase):
         self.assertEqual(pareto["phenomena"][0]["weighted_score"], 9)  # type: ignore[index]
         self.assertEqual(pareto["phenomena"][0]["cumulative_share_percent"], 50.0)  # type: ignore[index]
         self.assertTrue(pareto["partial"])
-        trend = analytics.monthly_trend(self.store, *RANGE)
-        december = trend["months"][0]  # type: ignore[index]
+        reports_trend = analytics.monthly_trend(self.store, *RANGE)
+        december = reports_trend["months"][0]  # type: ignore[index]
         self.assert_fields(
             december, month="2026-12", readings=2, closures=1, weather_delay_minutes=25
         )
-        self.assertEqual(trend["worst_delay_month"], "2026-12")
-        places = analytics.place_summary(self.store, *RANGE)
-        self.assertEqual(places["places_affected"], 2)
-        washed_out = places["places"][0]  # type: ignore[index]
+        self.assertEqual(reports_trend["worst_delay_month"], "2026-12")
+        reports_places = analytics.place_summary(self.store, *RANGE)
+        self.assertEqual(reports_places["places_affected"], 2)
+        washed_out = reports_places["places"][0]  # type: ignore[index]
         self.assertEqual(washed_out["place"], "BRK-CRD")
         self.assertEqual(washed_out["closure_minutes"], 600)
-        self.assertEqual(places["places"][1]["restrictions"], 1)  # type: ignore[index]
+        self.assertEqual(reports_places["places"][1]["restrictions"], 1)  # type: ignore[index]
 
     def test_restriction_treatment_and_activation_summaries(self) -> None:
         self.seed_weather_day()
-        summary = analytics.restriction_summary(self.store, *RANGE)
+        reports_summary = analytics.restriction_summary(self.store, *RANGE)
         self.assert_fields(
-            summary,
+            reports_summary,
             imposed=2,
             closures=1,
             still_active=2,
             mean_duration_minutes=600.0,
             closure_minutes=600,
         )
-        self.assertTrue(summary["partial"])
+        self.assertTrue(reports_summary["partial"])
         self.completed_sanding(
             start="04:30", end="05:45", completed_end="05:40", sand_kg=300, actor="ops"
         )
-        treated = analytics.treatment_summary(self.store, *RANGE)
-        self.assertEqual(treated["completed"], 1)
-        self.assertEqual(treated["sand_kg"], 300)
-        sanding = treated["treatment_kinds"][0]  # type: ignore[index]
+        reports_treated = analytics.treatment_summary(self.store, *RANGE)
+        self.assertEqual(reports_treated["completed"], 1)
+        self.assertEqual(reports_treated["sand_kg"], 300)
+        sanding = reports_treated["treatment_kinds"][0]  # type: ignore[index]
         self.assertEqual(sanding["completion_rate_percent"], 100.0)
         self.assertEqual(sanding["mean_minutes"], 70.0)
-        plan = self.plan_leaf_season("FLOOD26")
-        activation = self.activate(plan, at="06:30", reason="leaf-fall peak")
+        reports_plan = self.plan_leaf_season("FLOOD26")
+        activation = self.activate(reports_plan, at="06:30", reason="leaf-fall peak")
         activations.end_activation(
             self.store,
             "pat",
@@ -332,27 +336,27 @@ class CoverageTests(WeatherTestCase):
         self.assertEqual(hard["exceedances"], 3)
         self.assertEqual(hard["closures_warranted"], 1)
         self.assertTrue(hard["partial"])
-        forecast = coverage.forecast_coverage(self.store, *RANGE)
-        self.assertEqual(forecast["forecasts"], 1)
-        self.assertEqual(forecast["observations"], 2)
-        self.assertTrue(forecast["partial"])
+        reports_forecast = coverage.forecast_coverage(self.store, *RANGE)
+        self.assertEqual(reports_forecast["forecasts"], 1)
+        self.assertEqual(reports_forecast["observations"], 2)
+        self.assertTrue(reports_forecast["partial"])
 
     def test_seasonal_treatment_and_headline_coverage(self) -> None:
         self.reading()
-        plan = self.plan_leaf_season("SNOW26")
-        item = self.sand_item(plan, title="Order de-icing salt")
-        seasonal = coverage.seasonal_coverage(self.store, DAY)
-        self.assertEqual(seasonal["kinds_covered"], ["leaf_fall"])
-        self.assertIn("winter", seasonal["kinds_missing"])  # type: ignore[arg-type]
-        self.assertTrue(seasonal["partial"])
-        treated = coverage.treatment_coverage(self.store, DAY)
-        self.assertEqual(treated["untreated_high_risk"], ["ALP-BRK"])
-        self.assertTrue(treated["partial"])
-        headline = coverage.coverage_report(self.store, DAY)
-        self.assertEqual(headline["reading_coverage_percent"], 50.0)
-        self.assertEqual(headline["live_activations"], [])
-        self.assertTrue(headline["partial"])
-        self.settle_done(item)
+        reports_plan = self.plan_leaf_season("SNOW26")
+        reports_item = self.sand_item(reports_plan, title="Order de-icing salt")
+        reports_seasonal = coverage.seasonal_coverage(self.store, DAY)
+        self.assertEqual(reports_seasonal["kinds_covered"], ["leaf_fall"])
+        self.assertIn("winter", reports_seasonal["kinds_missing"])  # type: ignore[arg-type]
+        self.assertTrue(reports_seasonal["partial"])
+        reports_treated = coverage.treatment_coverage(self.store, DAY)
+        self.assertEqual(reports_treated["untreated_high_risk"], ["ALP-BRK"])
+        self.assertTrue(reports_treated["partial"])
+        reports_headline = coverage.coverage_report(self.store, DAY)
+        self.assertEqual(reports_headline["reading_coverage_percent"], 50.0)
+        self.assertEqual(reports_headline["live_activations"], [])
+        self.assertTrue(reports_headline["partial"])
+        self.settle_done(reports_item)
         settled = coverage.seasonal_coverage(self.store, DAY)
         self.assertFalse(settled["partial"])
 
@@ -393,15 +397,15 @@ class ScenarioTests(WeatherTestCase):
     def test_briefing_recovery_and_treatment_gap(self) -> None:
         leaf = self.reading()
         restriction = self.restrict(leaf)
-        briefing = self.briefing_today()
+        reports_briefing = self.briefing_today()
         self.assert_fields(
-            briefing,
+            reports_briefing,
             active_readings=1,
             restrictions_in_force=[restriction.reference],
             closures_in_force=[],
             untreated_high_risk=["ALP-BRK"],
         )
-        self.assertTrue(briefing["partial"])
+        self.assertTrue(reports_briefing["partial"])
         holding = scenarios.recovery_judging(self.store, DAY, at_min=parse_clock("09:00"))
         self.assertEqual(holding["in_force"], 1)
         self.assertEqual(holding["holding"], 1)
@@ -410,18 +414,18 @@ class ScenarioTests(WeatherTestCase):
         self.assertEqual(late["expires_soon"], 1)
         after = scenarios.recovery_judging(self.store, DAY, at_min=parse_clock("18:30"))
         self.assertEqual(after["in_force"], 0)
-        plan = self.plan_leaf_season("GAP26")
-        self.activate(plan, at="07:15", reason="adhesion reports from drivers")
-        gap = scenarios.treatment_gap(self.store, DAY)
-        self.assertEqual(gap["interval_days"], 2)
-        self.assertIn("ALP-BRK", gap["gap_sections"])  # type: ignore[arg-type]
-        self.assertTrue(gap["partial"])
+        reports_plan = self.plan_leaf_season("GAP26")
+        self.activate(reports_plan, at="07:15", reason="adhesion reports from drivers")
+        reports_gap = scenarios.treatment_gap(self.store, DAY)
+        self.assertEqual(reports_gap["interval_days"], 2)
+        self.assertIn("ALP-BRK", reports_gap["gap_sections"])  # type: ignore[arg-type]
+        self.assertTrue(reports_gap["partial"])
 
 
 class VariantProposalAlertTests(WeatherTestCase):
     def activate_leaf_season(self, code: str) -> None:
-        plan = self.plan_leaf_season(code)
-        self.activate(plan, at="05:45", reason="variant test activation")
+        reports_plan = self.plan_leaf_season(code)
+        self.activate(reports_plan, at="05:45", reason="variant test activation")
 
     def test_seasonal_variant_retimes_published_services(self) -> None:
         quiet = scenarios.seasonal_variant(self.store, DAY)
@@ -432,14 +436,14 @@ class VariantProposalAlertTests(WeatherTestCase):
         variant = scenarios.seasonal_variant(self.store, DAY)
         self.assertEqual(variant["speed_cap_kmh"], 65)
         self.assertEqual(variant["extra_minutes_per_leg"], 3)
-        service = variant["services"][0]  # type: ignore[index]
-        self.assertEqual(service["service"], "IC1")
-        self.assertGreater(service["final_delay_minutes"], 6)
-        stops = service["stops"]
+        reports_service = variant["services"][0]  # type: ignore[index]
+        self.assertEqual(reports_service["service"], "IC1")
+        self.assertGreater(reports_service["final_delay_minutes"], 6)
+        stops = reports_service["stops"]
         self.assertEqual(stops[0]["station"], "ALP")
         self.assertEqual(stops[0]["delay_minutes"], 0)
         self.assertEqual(stops[-1]["station"], "CRD")
-        self.assertEqual(stops[-1]["delay_minutes"], service["final_delay_minutes"])
+        self.assertEqual(stops[-1]["delay_minutes"], reports_service["final_delay_minutes"])
         self.assertNotEqual(stops[-1]["adjusted_arrival"], stops[-1]["scheduled_arrival"])
 
     def test_treatment_proposal_crews_gap_sections(self) -> None:
@@ -451,9 +455,9 @@ class VariantProposalAlertTests(WeatherTestCase):
         self.add_driver()
         proposal = scenarios.treatment_proposal(self.store, DAY)
         self.assertEqual(proposal["proposable"], 1)
-        entry = proposal["proposals"][0]  # type: ignore[index]
+        reports_entry = proposal["proposals"][0]  # type: ignore[index]
         self.assert_fields(
-            entry,
+            reports_entry,
             section="ALP-BRK",
             unit="DMU1",
             driver="DRV1",
@@ -477,11 +481,11 @@ class VariantProposalAlertTests(WeatherTestCase):
             section_to="CRD",
         )
         self.restrict(flood, limit_kmh=None, closure=True, reason="culvert washout, ballast gone")
-        digest = scenarios.alert_digest(self.store, DAY)
-        self.assertGreaterEqual(digest["alerts_total"], 3)
-        self.assertEqual(digest["alerts"][0]["level"], "closure")  # type: ignore[index]
-        self.assertEqual(digest["closures"], 2)
-        self.assertTrue(digest["partial"])
-        messages = [entry["message"] for entry in digest["alerts"]]  # type: ignore[union-attr]
+        reports_digest = scenarios.alert_digest(self.store, DAY)
+        self.assertGreaterEqual(reports_digest["alerts_total"], 3)
+        self.assertEqual(reports_digest["alerts"][0]["level"], "closure")  # type: ignore[index]
+        self.assertEqual(reports_digest["closures"], 2)
+        self.assertTrue(reports_digest["partial"])
+        messages = [reports_entry["message"] for reports_entry in reports_digest["alerts"]]  # type: ignore[union-attr]
         self.assertTrue(any("BRK-CRD closed" in message for message in messages))
         self.assertTrue(any("limited to 55 km/h" in message for message in messages))

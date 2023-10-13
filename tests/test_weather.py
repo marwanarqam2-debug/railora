@@ -59,7 +59,7 @@ class WeatherTestCase(ServiceTestCase):
         )
 
     def plan_leaf_season(self, code: str = "LEAF26") -> seasons.SeasonalPlan:
-        plan = seasons.create_plan(
+        core_plan = seasons.create_plan(
             self.store,
             "sam",
             code,
@@ -73,7 +73,7 @@ class WeatherTestCase(ServiceTestCase):
             extra_minutes_per_leg=3,
             treatment_interval_days=2,
         )
-        return seasons.transition_plan(self.store, "pat", plan.code, "active")
+        return seasons.transition_plan(self.store, "pat", core_plan.code, "active")
 
     def priced_impact(self, **overrides: object) -> dict[str, object]:
         impact_options: dict[str, object] = {
@@ -126,7 +126,7 @@ class WeatherTestCase(ServiceTestCase):
         """A BRK-CRD sanding run planned, authorised and completed."""
         self.add_dmu()
         self.add_driver()
-        run = treatment.plan_run(
+        core_run = treatment.plan_run(
             self.store,
             actor,
             "BRK",
@@ -138,11 +138,11 @@ class WeatherTestCase(ServiceTestCase):
             unit_code="DMU1",
             driver_code="DRV1",
         )
-        treatment.transition_run(self.store, "pat", run.reference, "authorised")
+        treatment.transition_run(self.store, "pat", core_run.reference, "authorised")
         return treatment.transition_run(
             self.store,
             "pat",
-            run.reference,
+            core_run.reference,
             "completed",
             completed_end_min=parse_clock(completed_end),
             sand_kg=sand_kg,
@@ -233,11 +233,15 @@ class AssessmentTests(WeatherTestCase):
             self.reading(station_code="ALP")
 
     def test_duplicate_supersede_and_withdraw(self) -> None:
-        forecast = self.reading(kind="forecast")
+        core_forecast = self.reading(kind="forecast")
         with self.assert_error("weather_duplicate"):
             self.reading(kind="forecast", adhesion_risk=85)
-        revised = self.reading(kind="forecast", adhesion_risk=88, supersedes=forecast.reference)
-        self.assertEqual(weather.get_reading(self.store, forecast.reference).status, "superseded")
+        revised = self.reading(
+            kind="forecast", adhesion_risk=88, supersedes=core_forecast.reference
+        )
+        self.assertEqual(
+            weather.get_reading(self.store, core_forecast.reference).status, "superseded"
+        )
         self.assertEqual(revised.assessment.limit_kmh, 45)
         with self.assert_error("weather_supersede"):
             self.reading(supersedes=revised.reference)
@@ -253,8 +257,8 @@ class AssessmentTests(WeatherTestCase):
 
 class RestrictionTests(WeatherTestCase):
     def test_impose_effective_and_lift(self) -> None:
-        reading = self.reading(adhesion_risk=81)
-        imposed = self.restrict(reading)
+        core_reading = self.reading(adhesion_risk=81)
+        imposed = self.restrict(core_reading)
         self.assertEqual(imposed.limit_kmh, 55)
         effective = impact.effective_limit(
             self.store, "ALP", "BRK", on_date=DAY, at_min=parse_clock("09:00")
@@ -262,9 +266,9 @@ class RestrictionTests(WeatherTestCase):
         self.assertEqual(effective["effective_kmh"], 55)
         self.assertFalse(effective["closed"])
         with self.assert_error("weather_duplicate"):
-            self.restrict(reading)
+            self.restrict(core_reading)
         with self.assert_error("weather_live_restriction"):
-            weather.withdraw_reading(self.store, "pat", reading.reference, note="bad")
+            weather.withdraw_reading(self.store, "pat", core_reading.reference, note="bad")
         with self.assert_error("segregation_of_duties"):
             restrictions.lift_restriction(
                 self.store, "sam", imposed.reference, on_date=DAY, at_min=parse_clock("12:00")
@@ -281,15 +285,15 @@ class RestrictionTests(WeatherTestCase):
         self.assertEqual(lifted.to_dict()["duration_minutes"], 300)
 
     def test_restriction_refusals(self) -> None:
-        reading = self.reading(adhesion_risk=82)
+        core_reading = self.reading(adhesion_risk=82)
         with self.assert_error("weather_too_loose"):
-            self.restrict(reading, limit_kmh=80)
+            self.restrict(core_reading, limit_kmh=80)
         with self.assert_error("weather_not_slower"):
-            self.restrict(reading, limit_kmh=120)
+            self.restrict(core_reading, limit_kmh=120)
         with self.assert_error("weather_closure_unwarranted"):
-            self.restrict(reading, limit_kmh=None, closure=True)
+            self.restrict(core_reading, limit_kmh=None, closure=True)
         with self.assert_error("weather_window"):
-            self.restrict(reading, imposed_on="2026-12-25", expires_on="2026-12-25")
+            self.restrict(core_reading, imposed_on="2026-12-25", expires_on="2026-12-25")
         mild = self.reading(
             phenomenon="rain",
             severity="minor",
@@ -360,9 +364,9 @@ class RestrictionTests(WeatherTestCase):
         self.assertEqual(priced["affected"], 1)
         self.assertEqual(priced["conflicts"], 1)
         self.assertTrue(priced["partial"])
-        entry = priced["services"][0]  # type: ignore[index]
-        self.assertEqual(entry["verdict"], "conflict")
-        self.assertEqual(entry["extra_minutes"], 11)
+        core_entry = priced["services"][0]  # type: ignore[index]
+        self.assertEqual(core_entry["verdict"], "conflict")
+        self.assertEqual(core_entry["extra_minutes"], 11)
         closed = self.priced_impact(closure=True)
         self.assertEqual(closed["services"][0]["verdict"], "must_cancel_or_divert")  # type: ignore[index]
         gentle = self.priced_impact(limit_kmh=110)
@@ -406,43 +410,43 @@ class TreatmentTests(WeatherTestCase):
         return treatment.plan_run(self.store, "sam", "ALP", "BRK", **run_options)  # type: ignore[arg-type]
 
     def test_plan_authorise_complete_and_residual_risk(self) -> None:
-        reading = self.reading(start_min=parse_clock("04:00"))
-        run = self.plan(reading_reference=reading.reference)
+        core_reading = self.reading(start_min=parse_clock("04:00"))
+        core_run = self.plan(reading_reference=core_reading.reference)
         with self.assert_error("segregation_of_duties"):
-            treatment.transition_run(self.store, "sam", run.reference, "authorised")
-        treatment.transition_run(self.store, "pat", run.reference, "authorised")
+            treatment.transition_run(self.store, "sam", core_run.reference, "authorised")
+        treatment.transition_run(self.store, "pat", core_run.reference, "authorised")
         with self.assert_error("treatment_material"):
             treatment.transition_run(
                 self.store,
                 "pat",
-                run.reference,
+                core_run.reference,
                 "completed",
                 completed_end_min=parse_clock("06:20"),
             )
         completed = treatment.transition_run(
             self.store,
             "pat",
-            run.reference,
+            core_run.reference,
             "completed",
             completed_end_min=parse_clock("06:20"),
             sand_kg=420,
         )
         self.assertEqual(completed.sand_kg, 420)
-        state = treatment.adhesion_state(
+        core_state = treatment.adhesion_state(
             self.store, "ALP", "BRK", on_date=DAY, at_min=parse_clock("09:00")
         )
-        self.assertEqual(state["base_risk"], 80)
-        self.assertEqual(state["residual_risk"], 40)
-        self.assertTrue(state["treated"])
-        stale = treatment.adhesion_state(
+        self.assertEqual(core_state["base_risk"], 80)
+        self.assertEqual(core_state["residual_risk"], 40)
+        self.assertTrue(core_state["treated"])
+        core_stale = treatment.adhesion_state(
             self.store, "ALP", "BRK", on_date=DAY, at_min=parse_clock("23:00")
         )
-        self.assertEqual(stale["residual_risk"], 80)
+        self.assertEqual(core_stale["residual_risk"], 80)
 
     def test_treatment_conflicts(self) -> None:
-        reading = self.reading(adhesion_risk=83)
+        core_reading = self.reading(adhesion_risk=83)
         with self.assert_error("treatment_phenomenon"):
-            self.plan(kind="snow_clearing", reading_reference=reading.reference)
+            self.plan(kind="snow_clearing", reading_reference=core_reading.reference)
         self.plan()
         with self.assert_error("treatment_unit_busy"):
             self.plan(start_min=parse_clock("06:00"), end_min=parse_clock("07:00"))
@@ -495,44 +499,54 @@ class SeasonTests(WeatherTestCase):
         self.assertEqual(approved.approved_by, "pat")
 
     def test_checklist_done_waive_and_overdue(self) -> None:
-        plan = self.plan_leaf_season("LEAF26")
-        item = self.sand_item(plan, title="Stock sand at Alpine")
+        core_plan = self.plan_leaf_season("LEAF26")
+        core_item = self.sand_item(core_plan, title="Stock sand at Alpine")
         with self.assert_error("season_checklist_duplicate"):
-            self.sand_item(plan, owner="pat", due_on="2026-09-20")
+            self.sand_item(core_plan, owner="pat", due_on="2026-09-20")
         with self.assert_error("segregation_of_duties"):
             seasons.settle_checklist_item(
-                self.store, "sam", item.reference, "waived", on_date="2026-09-10", note="no sand"
+                self.store,
+                "sam",
+                core_item.reference,
+                "waived",
+                on_date="2026-09-10",
+                note="no sand",
             )
         waived = seasons.settle_checklist_item(
             self.store,
             "pat",
-            item.reference,
+            core_item.reference,
             "waived",
             on_date="2026-09-10",
             note="supplier failed",
         )
         self.assertEqual(waived.status, "waived")
         late = seasons.add_checklist_item(
-            self.store, "sam", plan.code, title="Brief drivers", owner="pat", due_on="2026-09-20"
+            self.store,
+            "sam",
+            core_plan.code,
+            title="Brief drivers",
+            owner="pat",
+            due_on="2026-09-20",
         )
         self.assertTrue(late.dated_dict(date(2026, 10, 1))["overdue"])
         done = seasons.settle_checklist_item(
             self.store, "pat", late.reference, "done", on_date="2026-10-02"
         )
         self.assertEqual(done.status, "done")
-        refreshed = seasons.get_plan(self.store, plan.code)
+        refreshed = seasons.get_plan(self.store, core_plan.code)
         self.assertEqual(refreshed.to_dict()["readiness_percent"], 100.0)
 
     def test_activation_by_reading_and_by_hand(self) -> None:
-        plan = self.plan_leaf_season("WINT26")
+        core_plan = self.plan_leaf_season("WINT26")
         weak = self.reading(adhesion_risk=50)
         with self.assert_error("season_threshold"):
-            self.activate(plan, at="06:00", reading_reference=weak.reference)
+            self.activate(core_plan, at="06:00", reading_reference=weak.reference)
         strong = self.reading(adhesion_risk=85, section_from="BRK", section_to="CRD")
-        live = self.activate(plan, at="06:00", reading_reference=strong.reference)
-        self.assertEqual(live.plan_kind, "leaf_fall")
+        core_live = self.activate(core_plan, at="06:00", reading_reference=strong.reference)
+        self.assertEqual(core_live.plan_kind, "leaf_fall")
         with self.assert_error("season_already_active"):
-            self.activate(plan, at="07:00", reason="still slippery")
+            self.activate(core_plan, at="07:00", reason="still slippery")
         effective = impact.effective_limit(
             self.store, "BRK", "CRD", on_date=DAY, at_min=parse_clock("09:00")
         )
@@ -542,13 +556,13 @@ class SeasonTests(WeatherTestCase):
         self.assertEqual(priced["extra_minutes_per_leg"], 3)
         self.assertEqual(priced["extra_minutes_total"], 6)
         ended = activations.end_activation(
-            self.store, "pat", live.reference, ended_on=DAY, ended_min=parse_clock("20:00")
+            self.store, "pat", core_live.reference, ended_on=DAY, ended_min=parse_clock("20:00")
         )
         self.assertEqual(ended.status, "ended")
-        manual = self.activate(plan, at="21:00", reason="drivers report slipping")
+        manual = self.activate(core_plan, at="21:00", reason="drivers report slipping")
         self.assertTrue(manual.to_dict()["manual"])
         with self.assert_error("season_live"):
-            seasons.transition_plan(self.store, "pat", plan.code, "retired")
+            seasons.transition_plan(self.store, "pat", core_plan.code, "retired")
 
 
 if __name__ == "__main__":
