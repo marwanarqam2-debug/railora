@@ -328,3 +328,11 @@ def add_weather_commands(commands: SubParsers) -> None:
         energy_leaf = helpers.leaf(weather, energy_name, energy_help)
         helpers.range_args(energy_leaf)
     _dated_leaf(weather, "preheat-plan", "depot preheating for a cold morning")
+    _dated_leaf(weather, "crew-exposure", "rostered crew exposed to today's weather")
+    _dated_leaf(weather, "relief-watch", "duties needing heat or cold relief")
+    for crew_name, crew_help in (
+        ("season-exposure", "who carried the season's weather"),
+        ("phenomenon-crew", "crew exposure by phenomenon"),
+    ):
+        crew_leaf = helpers.leaf(weather, crew_name, crew_help)
+        helpers.range_args(crew_leaf)

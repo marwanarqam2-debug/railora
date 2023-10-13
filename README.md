@@ -145,7 +145,9 @@ MIT. Copyright (c) 2022 Marwan Othman.
   notices. Asset watch ranks the infrastructure each phenomenon
   threatens -- frost, flood, wind and the rest -- inspect-first.
   Weather energy prices degree-days, slip excess and consumption
-  variance on weather days, and plans depot preheating.
+  variance on weather days, and plans depot preheating. Crew
+  exposure weights rostered duties against the day's weather, with
+  relief watch and season exposure by person and phenomenon.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.

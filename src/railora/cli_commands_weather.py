@@ -19,6 +19,7 @@ from railora import (
     weather_audit,
     weather_climate,
     weather_coverage,
+    weather_crew,
     weather_diary,
     weather_drills,
     weather_energy,
@@ -479,4 +480,8 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "degree-day-energy": range_report(weather_energy.degree_day_energy),
     "slip-energy": range_report(weather_energy.slip_energy),
     "preheat-plan": dated_report(weather_energy.preheat_plan),
+    "crew-exposure": dated_report(weather_crew.crew_exposure),
+    "relief-watch": dated_report(weather_crew.relief_watch),
+    "season-exposure": range_report(weather_crew.season_exposure),
+    "phenomenon-crew": range_report(weather_crew.phenomenon_crew),
 }

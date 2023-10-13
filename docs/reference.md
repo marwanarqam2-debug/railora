@@ -1368,6 +1368,14 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   on leaf-fall, ice and snow days, priced.
 - `weather preheat-plan --on DATE` — depot preheating minutes for
   the coldest forecast of the morning, per available powered unit.
+- `weather crew-exposure --on DATE` — rostered crew exposed to
+  today's weather, relief advised named.
+- `weather relief-watch --on DATE` — duties needing heat or cold
+  relief before they start.
+- `weather season-exposure --from DATE --to DATE` — who carried the
+  season's weather, most exposed named.
+- `weather phenomenon-crew --from DATE --to DATE` — crew exposure
+  by phenomenon.
 
 ## report
 

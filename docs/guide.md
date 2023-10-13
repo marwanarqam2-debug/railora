@@ -1817,3 +1817,15 @@ adhesion days caused. `weather preheat-plan --on DATE` turns the
 coldest forecast into depot preheating minutes per available powered
 unit, booked before the first departure rather than discovered at
 it.
+
+### Weather crew exposure
+
+Restrictions price trains; crews work them. `weather crew-exposure
+--on DATE` joins rostered duties to the day's readings and weights
+exposure by severity, naming relief advised before fatigue does.
+`weather relief-watch` flags duties starting into heat or cold past
+the stated thresholds, with the advice stated. Across a season,
+`weather season-exposure` shows who carried the weather duty by
+duty -- the same driver through every critical day is a roster risk,
+not a coincidence -- and `weather phenomenon-crew` ranks which
+weather the crews actually worked hardest.

@@ -10,7 +10,7 @@ smuggle ambiguity into a bare number.
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 from railora.errors import ValidationError
@@ -113,6 +113,11 @@ def parse_date(text: str, *, field: str = "date") -> date:
     if parsed.isoformat() != text.strip():
         raise ValidationError(f"{field} must be YYYY-MM-DD, got {text!r}")
     return parsed
+
+
+def next_day(day: str) -> str:
+    """The ISO day after ``day``, for walking a report range."""
+    return (parse_date(day) + timedelta(days=1)).isoformat()
 
 
 def judged_day(on_date: str) -> str:

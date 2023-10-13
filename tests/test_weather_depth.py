@@ -853,3 +853,56 @@ class WeatherEnergyTests(WeatherTestCase):
         self.assertEqual(priced["heating_milli_kwh"], 0)
         plan = self.cli_ok("weather", "preheat-plan", "--on", DAY)
         self.assertEqual(plan["preheat_minutes_per_unit"], 0)
+
+
+class WeatherCrewTests(WeatherTestCase):
+    def seed_crew_weather(self) -> None:
+        self.add_driver()
+        self.assign_crew()
+        self.reading(severity="critical", adhesion_risk=90)
+        self.reading(
+            phenomenon="heat",
+            severity="major",
+            adhesion_risk=None,
+            temp_tenths_c=360,
+            station_code="ALP",
+            section_from=None,
+            section_to=None,
+            start_min=parse_clock("12:00"),
+            end_min=parse_clock("18:00"),
+        )
+
+    def test_crew_exposure_and_relief_watch(self) -> None:
+        from railora import weather_crew
+
+        self.seed_crew_weather()
+        exposure = weather_crew.crew_exposure(self.store, DAY)
+        self.assert_fields(exposure, crew_exposed=1, exposure_weight=9)
+        self.assertEqual(exposure["relief_advised"], ["DRV1"])
+        self.assertTrue(exposure["partial"])
+        relief = weather_crew.relief_watch(self.store, DAY)
+        self.assertTrue(relief["heat_relief"])
+        self.assertEqual(relief["duties"][0]["crew"], "DRV1")
+        self.assertTrue(relief["partial"])
+
+    def test_season_and_phenomenon_exposure(self) -> None:
+        from railora import weather_crew
+
+        self.seed_crew_weather()
+        season = weather_crew.season_exposure(self.store, "2026-12-24", DAY)
+        self.assertEqual(season["most_exposed"], "DRV1")
+        self.assertEqual(season["crew"][0]["exposure_weight"], 9)
+        phenomena = weather_crew.phenomenon_crew(self.store, "2026-12-24", DAY)
+        self.assertEqual(phenomena["hardest_phenomenon"], "leaf_fall")
+        quiet = weather_crew.crew_exposure(self.store, "2026-12-25")
+        self.assert_fields(quiet, readings=0, crew_exposed=0)
+        self.assertFalse(quiet["partial"])
+
+    def test_weather_crew_cli(self) -> None:
+        self.seed_crew_weather()
+        exposure = self.cli_partial("weather", "crew-exposure", "--on", DAY)
+        self.assertEqual(exposure["crew_exposed"], 1)
+        relief = self.cli_partial("weather", "relief-watch", "--on", DAY)
+        self.assertTrue(relief["heat_relief"])
+        season = self.cli_ok("weather", "season-exposure", "--from", DAY, "--to", DAY)
+        self.assertEqual(season["most_exposed"], "DRV1")
