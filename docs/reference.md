@@ -1360,6 +1360,14 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
 - `weather phenomenon-watch PHENOMENON --on DATE` — assets one
   phenomenon threatens, scored by severity, condition and overdue
   inspection.
+- `weather consumption-variance --from DATE --to DATE` — traction
+  consumption variance on weather days against quiet days.
+- `weather degree-day-energy --from DATE --to DATE` — heating and
+  cooling degree-days priced at the electric rate, carbon stated.
+- `weather slip-energy --from DATE --to DATE` — excess consumption
+  on leaf-fall, ice and snow days, priced.
+- `weather preheat-plan --on DATE` — depot preheating minutes for
+  the coldest forecast of the morning, per available powered unit.
 
 ## report
 

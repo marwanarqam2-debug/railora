@@ -1802,3 +1802,18 @@ the same question for any phenomenon, and `weather asset-watch`
 combines every live phenomenon into one inspect-first list for the
 patrol order. Assets outside the touched sections and stations are
 not listed: the watch is about where the weather actually is.
+
+### Weather energy
+
+Cold mornings mean preheating saloons and points heaters running;
+heatwaves mean cooling at full load; leaf-fall and ice mean slipping
+wheels burning energy for no distance. `weather
+consumption-variance` sets traction consumption variance on weather
+days against quiet days, so the weather's share of the energy bill is
+measured rather than asserted. `weather degree-day-energy` prices
+heating and cooling degree-days at the electric rate with carbon
+stated, and `weather slip-energy` isolates the excess consumption
+adhesion days caused. `weather preheat-plan --on DATE` turns the
+coldest forecast into depot preheating minutes per available powered
+unit, booked before the first departure rather than discovered at
+it.

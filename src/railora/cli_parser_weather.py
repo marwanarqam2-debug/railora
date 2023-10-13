@@ -320,3 +320,11 @@ def add_weather_commands(commands: SubParsers) -> None:
     _dated_leaf(weather, "flood-watch", "assets a flood day threatens")
     _dated_leaf(weather, "wind-watch", "assets a wind day threatens")
     _dated_leaf(weather, "phenomenon-watch", "assets one phenomenon threatens", "phenomenon")
+    for energy_name, energy_help in (
+        ("consumption-variance", "traction variance on weather days against quiet"),
+        ("degree-day-energy", "degree-days priced at the electric rate"),
+        ("slip-energy", "excess consumption on adhesion days"),
+    ):
+        energy_leaf = helpers.leaf(weather, energy_name, energy_help)
+        helpers.range_args(energy_leaf)
+    _dated_leaf(weather, "preheat-plan", "depot preheating for a cold morning")

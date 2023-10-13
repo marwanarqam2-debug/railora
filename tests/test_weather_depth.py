@@ -793,3 +793,63 @@ class AssetWatchTests(WeatherTestCase):
         self.assertEqual(frost["phenomenon"], "ice")
         named = self.cli_partial("weather", "phenomenon-watch", "flood", "--on", DAY)
         self.assertEqual(named["inspect_first"], ["BAL1"])
+
+
+class WeatherEnergyTests(WeatherTestCase):
+    def seed_consumption(self) -> None:
+        from railora import energy, stock
+
+        self.add_dmu()
+        stock.assign_unit(self.store, "sam", "IC1", DAY, "DMU1")
+        energy.record_consumption(self.store, "sam", "IC1", DAY, "DMU1", quantity_milli=90000)
+
+    def test_consumption_variance_and_slip_energy(self) -> None:
+        from railora import weather_energy as weather_energy
+
+        self.seed_consumption()
+        self.reading(severity="major", adhesion_risk=84)
+        variance = weather_energy.consumption_variance(self.store, *RANGE)
+        self.assertEqual(variance["weather_days"], [DAY])
+        self.assertEqual(variance["weather"]["records"], 1)
+        self.assertEqual(variance["quiet"]["records"], 0)
+        slip = weather_energy.slip_energy(self.store, *RANGE)
+        self.assertEqual(slip["slip_days"], [DAY])
+        self.assertEqual(slip["services"], ["IC1"])
+
+    def test_degree_day_energy_and_preheat_plan(self) -> None:
+        from railora import weather_energy as weather_energy
+
+        self.add_dmu()
+        self.reading(
+            phenomenon="ice",
+            severity="major",
+            adhesion_risk=None,
+            temp_tenths_c=-80,
+        )
+        priced = weather_energy.degree_day_energy(self.store, *RANGE)
+        self.assertGreater(priced["heating_milli_kwh"], 0)
+        self.assertGreater(priced["estimated_cost_cents"], 0)
+        self.reading(
+            kind="forecast",
+            phenomenon="ice",
+            severity="major",
+            adhesion_risk=None,
+            temp_tenths_c=-60,
+            start_min=parse_clock("12:00"),
+            end_min=parse_clock("18:00"),
+        )
+        plan = weather_energy.preheat_plan(self.store, DAY)
+        self.assert_fields(plan, degrees_below_zero=6, preheat_minutes_per_unit=36)
+        self.assertTrue(plan["partial"])
+
+    def test_weather_energy_cli(self) -> None:
+        self.seed_consumption()
+        self.reading(severity="major", adhesion_risk=84)
+        variance = self.cli_partial(
+            "weather", "consumption-variance", "--from", "2026-12-01", "--to", DAY
+        )
+        self.assertEqual(variance["weather"]["records"], 1)
+        priced = self.cli_ok("weather", "degree-day-energy", "--from", "2026-12-01", "--to", DAY)
+        self.assertEqual(priced["heating_milli_kwh"], 0)
+        plan = self.cli_ok("weather", "preheat-plan", "--on", DAY)
+        self.assertEqual(plan["preheat_minutes_per_unit"], 0)

@@ -21,6 +21,7 @@ from railora import (
     weather_coverage,
     weather_diary,
     weather_drills,
+    weather_energy,
     weather_equipment,
     weather_notices,
     weather_outlook,
@@ -474,4 +475,8 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "flood-watch": dated_report(weather_assets.flood_watch),
     "wind-watch": dated_report(weather_assets.wind_watch),
     "phenomenon-watch": lambda a, s: weather_assets.phenomenon_watch(s, a.phenomenon, a.on_date),
+    "consumption-variance": range_report(weather_energy.consumption_variance),
+    "degree-day-energy": range_report(weather_energy.degree_day_energy),
+    "slip-energy": range_report(weather_energy.slip_energy),
+    "preheat-plan": dated_report(weather_energy.preheat_plan),
 }
