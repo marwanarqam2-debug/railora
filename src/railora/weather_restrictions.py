@@ -378,7 +378,7 @@ def list_restrictions(
         values.choice_or_none(phenomenon, weather.PHENOMENA, field="phenomenon"),
         restriction_section_id,
     )
-    rows = records.filtered_list(
+    restrictions_rows = records.filtered_list(
         store,
         _RESTRICTION_SELECT,
         ("r.status", "r.kind", "w.phenomenon", "r.section_id"),
@@ -389,5 +389,5 @@ def list_restrictions(
     if on_date is not None:
         day = values.judged_day(on_date)
         minute = values.int_range(at_min or 0, "at_min", 0, 2879)
-        rows = [row for row in rows if row.in_force(day, minute)]
-    return rows
+        restrictions_rows = [row for row in restrictions_rows if row.in_force(day, minute)]
+    return restrictions_rows

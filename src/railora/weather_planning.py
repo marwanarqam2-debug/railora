@@ -56,7 +56,7 @@ def treatment_rota(store: Store, on_date: str, *, days: int = 3) -> values.Repor
                 if interval is None
                 else min(interval, plan.treatment_interval_days)
             )
-    slots: list[values.Report] = []
+    planning_slots: list[values.Report] = []
     unstaffed: list[values.Report] = []
     unit_code = _available_unit(store)
     for section in network.list_sections(store):
@@ -74,7 +74,7 @@ def treatment_rota(store: Store, on_date: str, *, days: int = 3) -> values.Repor
                 if run.run_on == slot_day and run.status in ("planned", "authorised")
             ]
             if already:
-                slots.append(
+                planning_slots.append(
                     {
                         "on_date": slot_day,
                         "section": label,
@@ -94,7 +94,7 @@ def treatment_rota(store: Store, on_date: str, *, days: int = 3) -> values.Repor
                     }
                 )
                 continue
-            slots.append(
+            planning_slots.append(
                 {
                     "on_date": slot_day,
                     "section": label,
@@ -108,9 +108,9 @@ def treatment_rota(store: Store, on_date: str, *, days: int = 3) -> values.Repor
         "from": rota_start.isoformat(),
         "days": horizon,
         "season_interval_days": interval,
-        "slots": slots,
-        "proposed": sum(1 for slot in slots if slot["state"] == "proposed"),
-        "already_planned": sum(1 for slot in slots if slot["state"] == "already_planned"),
+        "slots": planning_slots,
+        "proposed": sum(1 for slot in planning_slots if slot["state"] == "proposed"),
+        "already_planned": sum(1 for slot in planning_slots if slot["state"] == "already_planned"),
         "unstaffed": unstaffed,
         "partial": bool(unstaffed),
     }
@@ -121,13 +121,13 @@ def restriction_calendar(store: Store, on_date: str, *, days: int = 14) -> value
     calendar_start = values.parse_date(on_date, field="on")
     horizon = values.int_range(days, "days", 1, 31)
     calendar_end = calendar_start + timedelta(days=horizon - 1)
-    entries: list[values.Report] = []
+    planning_entries: list[values.Report] = []
     for row in restrictions.list_restrictions(store, status="active"):
         if row.expires_on < calendar_start.isoformat():
             continue
         if row.imposed_on > calendar_end.isoformat():
             continue
-        entries.append(
+        planning_entries.append(
             {
                 "reference": row.reference,
                 "kind": row.kind,
@@ -139,14 +139,14 @@ def restriction_calendar(store: Store, on_date: str, *, days: int = 14) -> value
                 "window": values.clock_window(row.imposed_min, row.expires_min),
             }
         )
-    entries.sort(key=lambda entry: (str(entry["imposed_on"]), str(entry["reference"])))
-    closures = [entry for entry in entries if entry["kind"] == "closure"]
+    planning_entries.sort(key=lambda entry: (str(entry["imposed_on"]), str(entry["reference"])))
+    closures = [entry for entry in planning_entries if entry["kind"] == "closure"]
     return {
         "from": calendar_start.isoformat(),
         "to": calendar_end.isoformat(),
-        "entries": entries,
+        "entries": planning_entries,
         "closures": len(closures),
-        "sections_affected": sorted({str(entry["section"]) for entry in entries}),
+        "sections_affected": sorted({str(entry["section"]) for entry in planning_entries}),
         "partial": bool(closures),
     }
 
@@ -195,7 +195,7 @@ def planning_digest(store: Store, on_date: str) -> values.Report:
     digest_day = values.judged_day(on_date)
     rota = treatment_rota(store, digest_day)
     calendar = restriction_calendar(store, digest_day)
-    gates = [
+    planning_gates = [
         readiness_gate(store, plan.code, digest_day)
         for plan in seasons.list_plans(store, status="active")
         if plan.valid_from <= digest_day <= plan.valid_to
@@ -206,7 +206,9 @@ def planning_digest(store: Store, on_date: str) -> values.Report:
         "treatment_unstaffed": len(rota["unstaffed"]),  # type: ignore[arg-type]
         "restrictions_calendared": len(calendar["entries"]),  # type: ignore[arg-type]
         "closures_calendared": calendar["closures"],
-        "readiness_gates": gates,
-        "plans_ready": sum(1 for gate in gates if gate["ready"]),
-        "partial": bool(rota["partial"] or calendar["partial"] or any(g["partial"] for g in gates)),
+        "readiness_gates": planning_gates,
+        "plans_ready": sum(1 for gate in planning_gates if gate["ready"]),
+        "partial": bool(
+            rota["partial"] or calendar["partial"] or any(g["partial"] for g in planning_gates)
+        ),
     }

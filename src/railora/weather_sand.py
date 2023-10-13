@@ -253,12 +253,12 @@ def adjust(
 
 def list_stores(store: Store) -> list[values.Report]:
     """Every sand store with its balance and reorder state."""
-    rows = store.fetchall(
+    sand_rows = store.fetchall(
         "SELECT station_code, capacity_kg, reorder_kg, created_by "
         "FROM sand_stores ORDER BY station_code"
     )
     answer: list[values.Report] = []
-    for row in rows:
+    for row in sand_rows:
         sand_store = _store_from_row(row)
         balance = balance_kg(store, sand_store.station_code)
         answer.append(
@@ -281,13 +281,13 @@ def list_movements(
             f"sand movement kind must be one of {', '.join(MOVEMENT_KINDS)}",
             code="sand_kind",
         )
-    rows = store.fetchall(
+    sand_rows = store.fetchall(
         "SELECT * FROM sand_movements "
         "WHERE (? IS NULL OR station_code = ?) AND (? IS NULL OR kind = ?) "
         "ORDER BY moved_on DESC, id DESC",
         (station_code, station_code, kind, kind),
     )
-    return [_movement_from_row(row) for row in rows]
+    return [_movement_from_row(row) for row in sand_rows]
 
 
 def stock_report(store: Store, on_date: str) -> values.Report:

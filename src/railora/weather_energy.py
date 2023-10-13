@@ -22,11 +22,11 @@ SLIP_PHENOMENA = ("leaf_fall", "ice", "snow")
 
 
 def _weather_days(store: Store, from_date: str, to_date: str) -> dict[str, list[str]]:
-    days: dict[str, list[str]] = {}
+    energy_days: dict[str, list[str]] = {}
     for reading in weather.list_readings(store, kind="observed", status="active"):
         if from_date <= reading.valid_on <= to_date and reading.severity != "minor":
-            days.setdefault(reading.valid_on, []).append(reading.phenomenon)
-    return days
+            energy_days.setdefault(reading.valid_on, []).append(reading.phenomenon)
+    return energy_days
 
 
 def consumption_variance(store: Store, from_date: str, to_date: str) -> values.Report:
@@ -101,19 +101,21 @@ def slip_energy(store: Store, from_date: str, to_date: str) -> values.Report:
     energy_from, energy_to = values.year_range_text(from_date, to_date)
     slip_days = {
         day
-        for day, phenomena in _weather_days(store, energy_from, energy_to).items()
-        if any(phenomenon in SLIP_PHENOMENA for phenomenon in phenomena)
+        for day, energy_phenomena in _weather_days(store, energy_from, energy_to).items()
+        if any(phenomenon in SLIP_PHENOMENA for phenomenon in energy_phenomena)
     }
-    entries = [entry for entry in energy.list_consumption(store) if entry.service_date in slip_days]
-    excess_milli = sum(max(0, entry.net_milli - entry.expected_milli) for entry in entries)
+    energy_entries = [
+        entry for entry in energy.list_consumption(store) if entry.service_date in slip_days
+    ]
+    excess_milli = sum(max(0, entry.net_milli - entry.expected_milli) for entry in energy_entries)
     rate = energy.get_rate(store, "electric")
     return {
         **values.range_fields(energy_from, energy_to),
         "slip_days": sorted(slip_days),
-        "records": len(entries),
+        "records": len(energy_entries),
         "excess_milli": excess_milli,
         "excess_cost_cents": excess_milli * rate.price_cents_per_unit // 1000,
-        "services": sorted({entry.service_code for entry in entries}),
+        "services": sorted({entry.service_code for entry in energy_entries}),
         "partial": excess_milli > 0,
     }
 
@@ -121,8 +123,10 @@ def slip_energy(store: Store, from_date: str, to_date: str) -> values.Report:
 def preheat_plan(store: Store, on_date: str) -> values.Report:
     """Depot preheating for the coldest forecast of a morning."""
     judged_day = values.judged_day(on_date)
-    forecasts = weather.list_readings(store, kind="forecast", status="active", on_date=judged_day)
-    temperatures = [row.temp_tenths_c for row in forecasts if row.temp_tenths_c is not None]
+    energy_forecasts = weather.list_readings(
+        store, kind="forecast", status="active", on_date=judged_day
+    )
+    temperatures = [row.temp_tenths_c for row in energy_forecasts if row.temp_tenths_c is not None]
     coldest = min(temperatures) if temperatures else None
     powered = [
         unit

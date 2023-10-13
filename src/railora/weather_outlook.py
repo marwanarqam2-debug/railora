@@ -27,22 +27,22 @@ _OUTLOOK_DAYS = 7
 def _forecast_window(store: Store, on_date: str) -> tuple[str, str, list[weather.WeatherReading]]:
     start = values.parse_date(on_date, field="on")
     end = start + timedelta(days=_OUTLOOK_DAYS - 1)
-    forecasts = [
+    outlook_forecasts = [
         reading
         for reading in weather.list_readings(store, kind="forecast", status="active")
         if start.isoformat() <= reading.valid_on <= end.isoformat()
     ]
-    forecasts.sort(key=lambda reading: (reading.valid_on, reading.start_min))
-    return start.isoformat(), end.isoformat(), forecasts
+    outlook_forecasts.sort(key=lambda reading: (reading.valid_on, reading.start_min))
+    return start.isoformat(), end.isoformat(), outlook_forecasts
 
 
 def weekly_outlook(store: Store, on_date: str) -> values.Report:
     """Seven days of forecasts, seasons, sand and planned treatment."""
-    start, end, forecasts = _forecast_window(store, on_date)
+    start, end, outlook_forecasts = _forecast_window(store, on_date)
     by_day: list[values.Report] = []
     for offset in range(_OUTLOOK_DAYS):
         day = (values.parse_date(start) + timedelta(days=offset)).isoformat()
-        day_forecasts = [reading for reading in forecasts if reading.valid_on == day]
+        day_forecasts = [reading for reading in outlook_forecasts if reading.valid_on == day]
         by_day.append(
             {
                 "on_date": day,
@@ -75,14 +75,14 @@ def weekly_outlook(store: Store, on_date: str) -> values.Report:
     ]
     stock = sand.stock_report(store, start)
     readiness = reports.seasonal_readiness(store, start)
-    critical_total = sum(1 for reading in forecasts if reading.severity == "critical")
+    critical_total = sum(1 for reading in outlook_forecasts if reading.severity == "critical")
     return {
         "from": start,
         "to": end,
         "days": by_day,
-        "forecasts_total": len(forecasts),
+        "forecasts_total": len(outlook_forecasts),
         "critical_forecasts": critical_total,
-        "closure_forecasts": sum(1 for reading in forecasts if reading.assessment.closure),
+        "closure_forecasts": sum(1 for reading in outlook_forecasts if reading.assessment.closure),
         "seasonal_plans_covering": [plan.code for plan in covering],
         "treatment_planned": len(planned),
         "treatment_authorised": len(authorised),
@@ -95,7 +95,7 @@ def weekly_outlook(store: Store, on_date: str) -> values.Report:
 
 def section_risk_register(store: Store, on_date: str) -> values.Report:
     """Every section ranked by its worst forecast in the coming week."""
-    start, end, forecasts = _forecast_window(store, on_date)
+    start, end, outlook_forecasts = _forecast_window(store, on_date)
     adhesion = reports.adhesion_report(store, start, at_min=12 * 60)
     adhesion_sections = adhesion["sections"]
     section_entries = adhesion_sections if isinstance(adhesion_sections, list) else []
@@ -111,7 +111,7 @@ def section_risk_register(store: Store, on_date: str) -> values.Report:
         label = section.label
         touching = [
             reading
-            for reading in forecasts
+            for reading in outlook_forecasts
             if reading.place == label or reading.place in (section.from_code, section.to_code)
         ]
         worst_limit = min(
@@ -157,11 +157,11 @@ def section_risk_register(store: Store, on_date: str) -> values.Report:
 
 def sand_cover_outlook(store: Store, on_date: str) -> values.Report:
     """Sand cover judged against forecast treatment demand."""
-    start, end, forecasts = _forecast_window(store, on_date)
+    start, end, outlook_forecasts = _forecast_window(store, on_date)
     stock = sand.stock_report(store, start)
     adhesion_forecasts = [
         reading
-        for reading in forecasts
+        for reading in outlook_forecasts
         if reading.phenomenon in ("leaf_fall", "ice", "snow")
         and reading.severity in ("major", "critical")
     ]

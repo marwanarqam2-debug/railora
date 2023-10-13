@@ -211,16 +211,18 @@ def fleet_readiness(store: Store, on_date: str) -> values.Report:
     """Every powered unit's weather kit, the unready named first."""
     judged_day = values.judged_day(on_date)
     powered = [unit for unit in stock.list_units(store) if unit.kind in POWERED_KINDS]
-    units = [unit_readiness(store, unit.code, judged_day) for unit in powered]
-    unready = [entry for entry in units if not entry["ready"]]
-    conditional_only = [entry for entry in units if entry["ready"] and entry["conditional_kinds"]]
+    equipment_units = [unit_readiness(store, unit.code, judged_day) for unit in powered]
+    unready = [entry for entry in equipment_units if not entry["ready"]]
+    conditional_only = [
+        entry for entry in equipment_units if entry["ready"] and entry["conditional_kinds"]
+    ]
     return {
         "on": judged_day,
         "powered_units": len(powered),
         "ready_units": len(powered) - len(unready),
         "unready_units": [entry["unit"] for entry in unready],
         "conditional_units": [entry["unit"] for entry in conditional_only],
-        "units": units,
+        "units": equipment_units,
         "partial": bool(unready or conditional_only),
     }
 

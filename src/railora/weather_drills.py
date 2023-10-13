@@ -149,7 +149,7 @@ def list_drills(
     scenario: values.MaybeStr = None,
 ) -> list[WeatherDrill]:
     """Drills by state or scenario, soonest first."""
-    rows = store.fetchall(
+    drills_rows = store.fetchall(
         "SELECT * FROM weather_drills "
         "WHERE (? IS NULL OR status = ?) AND (? IS NULL OR scenario = ?) "
         "ORDER BY scheduled_on, reference",
@@ -160,7 +160,7 @@ def list_drills(
             values.choice_or_none(scenario, SCENARIOS, field="scenario"),
         ),
     )
-    return [_drill_from_row(row) for row in rows]
+    return [_drill_from_row(row) for row in drills_rows]
 
 
 def drill_coverage(store: Store, on_date: str) -> values.Report:

@@ -188,7 +188,7 @@ def list_notices(
     on_date: values.MaybeStr = None,
 ) -> list[WeatherNotice]:
     """Notices by state, channel, station or the day they speak for."""
-    rows = store.fetchall(
+    notices_rows = store.fetchall(
         "SELECT * FROM weather_notices "
         "WHERE (? IS NULL OR status = ?) AND (? IS NULL OR channel = ?) "
         "AND (? IS NULL OR station_code = ?) "
@@ -206,7 +206,7 @@ def list_notices(
             on_date,
         ),
     )
-    return [_notice_from_row(row) for row in rows]
+    return [_notice_from_row(row) for row in notices_rows]
 
 
 def expire_notices(store: Store, actor: str, *, on_date: str) -> values.Report:

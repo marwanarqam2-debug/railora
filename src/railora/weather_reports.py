@@ -101,7 +101,9 @@ def weather_report(store: Store, from_date: str, to_date: str) -> values.Report:
         for row in restrictions.list_restrictions(store)
         if report_from <= row.imposed_on <= report_to
     ]
-    runs = [row for row in treatment.list_runs(store) if report_from <= row.run_on <= report_to]
+    reports_runs = [
+        row for row in treatment.list_runs(store) if report_from <= row.run_on <= report_to
+    ]
     started = [
         row
         for row in activations.list_activations(store)
@@ -124,10 +126,10 @@ def weather_report(store: Store, from_date: str, to_date: str) -> values.Report:
         "closures_imposed": len(closures),
         "closure_minutes": sum(row.ends_at - row.starts_at for row in closures),
         "restrictions_lifted": sum(1 for row in imposed if row.status == "lifted"),
-        "treatment_runs": len(runs),
-        "treatment_completed": sum(1 for row in runs if row.status == "completed"),
-        "treatment_cancelled": sum(1 for row in runs if row.status == "cancelled"),
-        "sand_kg": sum(row.sand_kg for row in runs if row.status == "completed"),
+        "treatment_runs": len(reports_runs),
+        "treatment_completed": sum(1 for row in reports_runs if row.status == "completed"),
+        "treatment_cancelled": sum(1 for row in reports_runs if row.status == "cancelled"),
+        "sand_kg": sum(row.sand_kg for row in reports_runs if row.status == "completed"),
         "seasonal_activations": len(started),
         "manual_activations": sum(1 for row in started if row.reading_id is None),
         "delay": attribution,
@@ -156,11 +158,15 @@ def forecast_accuracy(store: Store, from_date: str, to_date: str) -> values.Repo
     differently, counted separately.
     """
     accuracy_from, accuracy_to = values.year_range_text(from_date, to_date)
-    readings = [
+    reports_readings = [
         row for row in weather.list_readings(store) if accuracy_from <= row.valid_on <= accuracy_to
     ]
-    forecasts = [row for row in readings if row.kind == "forecast" and row.status != "withdrawn"]
-    observed = [row for row in readings if row.kind == "observed" and row.status == "active"]
+    reports_forecasts = [
+        row for row in reports_readings if row.kind == "forecast" and row.status != "withdrawn"
+    ]
+    observed = [
+        row for row in reports_readings if row.kind == "observed" and row.status == "active"
+    ]
 
     def matches(forecast: weather.WeatherReading) -> list[weather.WeatherReading]:
         return [
@@ -179,7 +185,7 @@ def forecast_accuracy(store: Store, from_date: str, to_date: str) -> values.Repo
     gust_pairs: list[tuple[int, int]] = []
     precip_pairs: list[tuple[int, int]] = []
     matched_observed: set[int] = set()
-    for forecast in forecasts:
+    for forecast in reports_forecasts:
         found = matches(forecast)
         if not found:
             if weather.severity_rank(forecast.severity) >= 1:
@@ -195,13 +201,13 @@ def forecast_accuracy(store: Store, from_date: str, to_date: str) -> values.Repo
             under += 1
         else:
             over += 1
-        for pairs, forecast_value, observed_value in (
+        for reports_pairs, forecast_value, observed_value in (
             (temp_pairs, forecast.temp_tenths_c, worst.temp_tenths_c),
             (gust_pairs, forecast.gust_kmh, worst.gust_kmh),
             (precip_pairs, forecast.precip_tenths_mm, worst.precip_tenths_mm),
         ):
             if forecast_value is not None and observed_value is not None:
-                pairs.append((forecast_value, observed_value))
+                reports_pairs.append((forecast_value, observed_value))
     misses = [
         row
         for row in observed
@@ -210,10 +216,10 @@ def forecast_accuracy(store: Store, from_date: str, to_date: str) -> values.Repo
     hits = exact + under + over
     return {
         **values.range_fields(accuracy_from, accuracy_to),
-        "forecasts": len(forecasts),
+        "forecasts": len(reports_forecasts),
         "observations": len(observed),
         "hits": hits,
-        "hit_rate_percent": values.ratio_percent(hits, len(forecasts)),
+        "hit_rate_percent": values.ratio_percent(hits, len(reports_forecasts)),
         "severity_exact": exact,
         "under_forecast": under,
         "over_forecast": over,
@@ -231,13 +237,13 @@ def adhesion_report(store: Store, on_date: str, *, at_min: int = 0) -> values.Re
     """Every section's adhesion risk, treated or merely hoped for."""
     adhesion_day = values.judged_day(on_date)
     minute = values.int_range(at_min, "at_min", 0, 1439)
-    states = [
+    reports_states = [
         treatment.adhesion_state(
             store, section.from_code, section.to_code, on_date=adhesion_day, at_min=minute
         )
         for section in network.list_sections(store)
     ]
-    states.sort(
+    reports_states.sort(
         key=lambda entry: (
             entry["residual_risk"] is None,
             -(entry["residual_risk"] if isinstance(entry["residual_risk"], int) else 0),
@@ -246,7 +252,7 @@ def adhesion_report(store: Store, on_date: str, *, at_min: int = 0) -> values.Re
     )
     untreated_high = [
         entry
-        for entry in states
+        for entry in reports_states
         if isinstance(entry["residual_risk"], int)
         and entry["residual_risk"] >= 55
         and not entry["treated"]
@@ -254,13 +260,13 @@ def adhesion_report(store: Store, on_date: str, *, at_min: int = 0) -> values.Re
     return {
         "on_date": adhesion_day,
         "at": values.format_clock(minute),
-        "sections": states,
+        "sections": reports_states,
         "untreated_high_risk": [entry["section"] for entry in untreated_high],
-        "treated_sections": sum(1 for entry in states if entry["treated"]),
+        "treated_sections": sum(1 for entry in reports_states if entry["treated"]),
         "partial": bool(untreated_high)
         or any(
             isinstance(entry["residual_risk"], int) and entry["residual_risk"] >= 70
-            for entry in states
+            for entry in reports_states
         ),
     }
 
@@ -278,7 +284,7 @@ def heat_watch(store: Store, on_date: str) -> values.Report:
     )
     hottest = max((row.temp_tenths_c or 0 for row in heat), default=None)
     touched_sections, touched_stations = weather.touched_places(store, heat)
-    entries: list[values.Report] = []
+    reports_entries: list[values.Report] = []
     for asset in assets.list_assets(store, status="active"):
         if asset.kind not in _HEAT_ASSET_KINDS:
             continue
@@ -291,7 +297,7 @@ def heat_watch(store: Store, on_date: str) -> values.Report:
             )
         overdue = asset.next_inspection_due_on < heat_day
         score = temp_points + assets.CONDITION_RISK[asset.condition_grade] + (3 if overdue else 0)
-        entries.append(
+        reports_entries.append(
             {
                 "asset": asset.code,
                 "kind": asset.kind,
@@ -303,16 +309,16 @@ def heat_watch(store: Store, on_date: str) -> values.Report:
                 "inspect_first": score >= 7,
             }
         )
-    entries.sort(
+    reports_entries.sort(
         key=lambda entry: (-records.as_int(entry["buckling_risk_score"]), str(entry["asset"]))
     )
     return {
         "on_date": heat_day.isoformat(),
         "heat_readings": [row.to_dict() for row in heat],
         "hottest_tenths_c": hottest,
-        "assets_at_risk": entries,
-        "inspect_first": [entry["asset"] for entry in entries if entry["inspect_first"]],
-        "partial": any(entry["inspect_first"] for entry in entries),
+        "assets_at_risk": reports_entries,
+        "inspect_first": [entry["asset"] for entry in reports_entries if entry["inspect_first"]],
+        "partial": any(entry["inspect_first"] for entry in reports_entries),
     }
 
 

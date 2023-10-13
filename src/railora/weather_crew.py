@@ -45,37 +45,37 @@ def _rostered_duties(
 def crew_exposure(store: Store, on_date: str) -> values.Report:
     """Rostered crew exposed to today's weather, worst duty first."""
     judged_day = values.judged_day(on_date)
-    readings = _readings_on(store, judged_day)
-    weight = sum(EXPOSURE_WEIGHTS[row.severity] for row in readings)
-    phenomena = sorted({row.phenomenon for row in readings})
+    crew_readings = _readings_on(store, judged_day)
+    weight = sum(EXPOSURE_WEIGHTS[row.severity] for row in crew_readings)
+    crew_phenomena = sorted({row.phenomenon for row in crew_readings})
     in_force = [
         row
         for row in restrictions.list_restrictions(store, status="active")
         if row.imposed_on <= judged_day <= row.expires_on
     ]
-    duties: list[values.Report] = []
+    crew_duties: list[values.Report] = []
     for service, member in _rostered_duties(store, judged_day):
-        duties.append(
+        crew_duties.append(
             {
                 "crew": member.code,
                 "role": member.role,
                 "service": service.code,
                 "exposure_weight": weight,
-                "phenomena": phenomena,
+                "phenomena": crew_phenomena,
                 "restrictions_in_force": len(in_force),
                 "relief_advised": weight >= 9,
             }
         )
-    duties.sort(key=lambda entry: (-int(entry["exposure_weight"]), str(entry["crew"])))  # type: ignore[arg-type]
+    crew_duties.sort(key=lambda entry: (-int(entry["exposure_weight"]), str(entry["crew"])))  # type: ignore[arg-type]
     return {
         "on": judged_day,
-        "readings": len(readings),
-        "phenomena": phenomena,
+        "readings": len(crew_readings),
+        "phenomena": crew_phenomena,
         "exposure_weight": weight,
-        "duties": duties,
-        "crew_exposed": len({entry["crew"] for entry in duties}),
-        "relief_advised": [entry["crew"] for entry in duties if entry["relief_advised"]],
-        "partial": bool(readings and duties and weight >= 9),
+        "duties": crew_duties,
+        "crew_exposed": len({entry["crew"] for entry in crew_duties}),
+        "relief_advised": [entry["crew"] for entry in crew_duties if entry["relief_advised"]],
+        "partial": bool(crew_readings and crew_duties and weight >= 9),
     }
 
 
@@ -114,21 +114,21 @@ def season_exposure(store: Store, from_date: str, to_date: str) -> values.Report
 def relief_watch(store: Store, on_date: str) -> values.Report:
     """Duties needing heat or cold relief before they start."""
     judged_day = values.judged_day(on_date)
-    readings = _readings_on(store, judged_day)
+    crew_readings = _readings_on(store, judged_day)
     hottest = max(
-        (row.temp_tenths_c for row in readings if row.temp_tenths_c is not None),
+        (row.temp_tenths_c for row in crew_readings if row.temp_tenths_c is not None),
         default=None,
     )
     coldest = min(
-        (row.temp_tenths_c for row in readings if row.temp_tenths_c is not None),
+        (row.temp_tenths_c for row in crew_readings if row.temp_tenths_c is not None),
         default=None,
     )
     heat_relief = hottest is not None and hottest >= HEAT_RELIEF_TENTHS
     cold_relief = coldest is not None and coldest <= COLD_RELIEF_TENTHS
-    duties: list[values.Report] = []
+    crew_duties: list[values.Report] = []
     if heat_relief or cold_relief:
         for service, member in _rostered_duties(store, judged_day):
-            duties.append(
+            crew_duties.append(
                 {
                     "crew": member.code,
                     "role": member.role,
@@ -147,8 +147,8 @@ def relief_watch(store: Store, on_date: str) -> values.Report:
         "coldest_tenths_c": coldest,
         "heat_relief": heat_relief,
         "cold_relief": cold_relief,
-        "duties": duties,
-        "partial": bool(duties),
+        "duties": crew_duties,
+        "partial": bool(crew_duties),
     }
 
 
@@ -158,19 +158,19 @@ def phenomenon_crew(store: Store, from_date: str, to_date: str) -> values.Report
     by_phenomenon: dict[str, Counter[str]] = defaultdict(Counter)
     day = exposure_from
     while day <= exposure_to:
-        readings = _readings_on(store, day)
-        services = _services_on(store, day)
+        crew_readings = _readings_on(store, day)
+        crew_services = _services_on(store, day)
         rostered = {
-            member.code for service in services for member in crew.roster_for(store, service)
+            member.code for service in crew_services for member in crew.roster_for(store, service)
         }
-        for reading in readings:
+        for reading in crew_readings:
             by_phenomenon[reading.phenomenon]["readings"] += 1
             by_phenomenon[reading.phenomenon]["crew_duties"] += len(rostered)
             by_phenomenon[reading.phenomenon]["weight"] += EXPOSURE_WEIGHTS[reading.severity] * len(
                 rostered
             )
         day = values.next_day(day)
-    rows = [
+    crew_rows = [
         {
             "phenomenon": phenomenon,
             "readings": counts["readings"],
@@ -183,7 +183,7 @@ def phenomenon_crew(store: Store, from_date: str, to_date: str) -> values.Report
     ]
     return {
         **values.range_fields(exposure_from, exposure_to),
-        "phenomena": rows,
-        "hardest_phenomenon": rows[0]["phenomenon"] if rows else None,
-        "partial": any(int(entry["exposure_weight"]) >= 30 for entry in rows),  # type: ignore[arg-type]
+        "phenomena": crew_rows,
+        "hardest_phenomenon": crew_rows[0]["phenomenon"] if crew_rows else None,
+        "partial": any(int(entry["exposure_weight"]) >= 30 for entry in crew_rows),  # type: ignore[arg-type]
     }

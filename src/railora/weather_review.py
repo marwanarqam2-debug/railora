@@ -129,7 +129,7 @@ def phenomenon_profile(
             f"phenomenon must be one of {', '.join(weather.PHENOMENA)}",
             code="weather_phenomenon",
         )
-    readings = [
+    review_readings = [
         reading
         for reading in weather.list_readings(store, phenomenon=phenomenon)
         if profile_from.isoformat() <= reading.valid_on <= profile_to.isoformat()
@@ -140,15 +140,15 @@ def phenomenon_profile(
         for row in restrictions.list_restrictions(store, phenomenon=phenomenon)
         if profile_from.isoformat() <= row.imposed_on <= profile_to.isoformat()
     ]
-    places = sorted({reading.place for reading in readings})
+    review_places = sorted({reading.place for reading in review_readings})
     return {
         **values.range_fields(profile_from, profile_to),
         "phenomenon": phenomenon,
-        "readings": len(readings),
-        "forecasts": sum(1 for reading in readings if reading.kind == "forecast"),
-        "observations": sum(1 for reading in readings if reading.kind == "observed"),
-        "critical": sum(1 for reading in readings if reading.severity == "critical"),
-        "places_affected": places,
+        "readings": len(review_readings),
+        "forecasts": sum(1 for reading in review_readings if reading.kind == "forecast"),
+        "observations": sum(1 for reading in review_readings if reading.kind == "observed"),
+        "critical": sum(1 for reading in review_readings if reading.severity == "critical"),
+        "places_affected": review_places,
         "restrictions": sum(1 for row in imposed if row.kind == "restriction"),
         "closures": sum(1 for row in imposed if row.kind == "closure"),
         "closure_minutes": sum(
@@ -172,7 +172,7 @@ def annual_review(store: Store, year: int) -> values.Report:
     trend = analytics.monthly_trend(store, start, end)
     delay = reports.delay_attribution(store, start, end)
     stock = sand.stock_report(store, end)
-    plans = [
+    review_plans = [
         plan
         for plan in seasons.list_plans(store)
         if plan.valid_from <= end and plan.valid_to >= start
@@ -194,7 +194,7 @@ def annual_review(store: Store, year: int) -> values.Report:
         "worst_delay_month": trend["worst_delay_month"],
         "weather_delay_minutes": delay["weather_delay_minutes"],
         "weather_share_percent": delay["weather_share_percent"],
-        "seasonal_plans": [plan.code for plan in plans],
+        "seasonal_plans": [plan.code for plan in review_plans],
         "treatment_completed": len(completed),
         "sand_laid_kg": sum(run.sand_kg for run in completed),
         "sand_balance_kg": stock["total_balance_kg"],

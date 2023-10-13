@@ -81,7 +81,7 @@ def threshold_failures(plan: SeasonalPlan, reading: weather.WeatherReading) -> l
         )
     if weather.severity_rank(reading.severity) < weather.severity_rank(plan.trigger_severity):
         failures.append(f"severity {reading.severity} is under {plan.trigger_severity}")
-    checks = (
+    activations_checks = (
         ("adhesion_risk_at_least", reading.adhesion_risk, plan.adhesion_risk_at_least, ">="),
         ("temp_at_least_tenths", reading.temp_tenths_c, plan.temp_at_least_tenths, ">="),
         ("temp_at_most_tenths", reading.temp_tenths_c, plan.temp_at_most_tenths, "<="),
@@ -93,7 +93,7 @@ def threshold_failures(plan: SeasonalPlan, reading: weather.WeatherReading) -> l
             ">=",
         ),
     )
-    for field_name, measured, threshold, sense in checks:
+    for field_name, measured, threshold, sense in activations_checks:
         if threshold is None:
             continue
         met = measured is not None and (

@@ -32,9 +32,9 @@ def reading_coverage(store: Store, on_date: str) -> values.Report:
     active = weather.list_readings(store, status="active", on_date=coverage_day)
     covered_sections: set[int] = set()
     covered_stations: set[str] = set()
-    phenomena: Counter[str] = Counter()
+    coverage_phenomena: Counter[str] = Counter()
     for reading in active:
-        phenomena[reading.phenomenon] += 1
+        coverage_phenomena[reading.phenomenon] += 1
         if reading.section_id is not None:
             covered_sections.add(reading.section_id)
         if reading.station_code is not None:
@@ -44,15 +44,15 @@ def reading_coverage(store: Store, on_date: str) -> values.Report:
         if section.from_code in covered_stations or section.to_code in covered_stations:
             covered_sections.add(section.id)
     uncovered = [section.label for section in sections if section.id not in covered_sections]
-    stations = network.list_stations(store)
+    coverage_stations = network.list_stations(store)
     return {
         "on_date": coverage_day,
         "active_readings": len(active),
-        "phenomena": records.ranked_counter(dict(phenomena), key="phenomenon"),
+        "phenomena": records.ranked_counter(dict(coverage_phenomena), key="phenomenon"),
         "sections_total": len(sections),
         "sections_covered": len(sections) - len(uncovered),
         "uncovered_sections": uncovered,
-        "stations_total": len(stations),
+        "stations_total": len(coverage_stations),
         "stations_covered": len(covered_stations),
         "coverage_percent": values.ratio_percent(len(sections) - len(uncovered), len(sections)),
         "partial": bool(uncovered) and bool(active),
@@ -98,10 +98,10 @@ def seasonal_coverage(store: Store, on_date: str) -> values.Report:
     """Plans covering the seasonal_day by kind, readiness and live activation."""
     seasonal_day = values.parse_date(on_date, field="on")
     covering = [plan for plan in seasons.list_plans(store) if plan.covers(seasonal_day)]
-    entries = []
+    coverage_entries = []
     for plan in covering:
         counts = seasons.checklist_counts(store, plan.code)
-        entries.append(
+        coverage_entries.append(
             {
                 "plan": plan.code,
                 "kind": plan.kind,
@@ -114,14 +114,16 @@ def seasonal_coverage(store: Store, on_date: str) -> values.Report:
                 "extra_minutes_per_leg": plan.extra_minutes_per_leg,
             }
         )
-    kinds = {str(entry["kind"]) for entry in entries if entry["status"] == "active"}
+    kinds = {str(entry["kind"]) for entry in coverage_entries if entry["status"] == "active"}
     return {
         "on_date": seasonal_day.isoformat(),
-        "plans": entries,
+        "plans": coverage_entries,
         "kinds_covered": sorted(kinds),
         "kinds_missing": [kind for kind in seasons.PLAN_KINDS if kind not in kinds],
-        "live_activations": sum(1 for entry in entries if entry["live_activation"]),
-        "partial": any(entry["status"] == "active" and not entry["ready"] for entry in entries),
+        "live_activations": sum(1 for entry in coverage_entries if entry["live_activation"]),
+        "partial": any(
+            entry["status"] == "active" and not entry["ready"] for entry in coverage_entries
+        ),
     }
 
 
@@ -158,7 +160,7 @@ def treatment_coverage(store: Store, on_date: str) -> values.Report:
 def forecast_coverage(store: Store, from_date: str, to_date: str) -> values.Report:
     """Forecasts against observations, phenomenon by phenomenon."""
     forecast_from, forecast_to = values.year_range(from_date, to_date)
-    forecasts: Counter[str] = Counter()
+    coverage_forecasts: Counter[str] = Counter()
     observations: Counter[str] = Counter()
     for reading in weather.list_readings(store):
         if not forecast_from.isoformat() <= reading.valid_on <= forecast_to.isoformat():
@@ -166,28 +168,32 @@ def forecast_coverage(store: Store, from_date: str, to_date: str) -> values.Repo
         if reading.status == "withdrawn":
             continue
         if reading.kind == "forecast":
-            forecasts[reading.phenomenon] += 1
+            coverage_forecasts[reading.phenomenon] += 1
         else:
             observations[reading.phenomenon] += 1
-    entries = []
-    for phenomenon in sorted(set(forecasts) | set(observations)):
-        entries.append(
+    coverage_entries = []
+    for phenomenon in sorted(set(coverage_forecasts) | set(observations)):
+        coverage_entries.append(
             {
                 "phenomenon": phenomenon,
-                "forecasts": forecasts[phenomenon],
+                "forecasts": coverage_forecasts[phenomenon],
                 "observations": observations[phenomenon],
                 "forecast_ratio_percent": values.ratio_percent(
-                    forecasts[phenomenon], observations[phenomenon]
+                    coverage_forecasts[phenomenon], observations[phenomenon]
                 ),
-                "unforecast_observations": max(0, observations[phenomenon] - forecasts[phenomenon]),
+                "unforecast_observations": max(
+                    0, observations[phenomenon] - coverage_forecasts[phenomenon]
+                ),
             }
         )
     return {
         **values.range_fields(forecast_from, forecast_to),
-        "phenomena": entries,
-        "forecasts": sum(forecasts.values()),
+        "phenomena": coverage_entries,
+        "forecasts": sum(coverage_forecasts.values()),
         "observations": sum(observations.values()),
-        "partial": any(records.as_int(entry["unforecast_observations"]) > 0 for entry in entries),
+        "partial": any(
+            records.as_int(entry["unforecast_observations"]) > 0 for entry in coverage_entries
+        ),
     }
 
 

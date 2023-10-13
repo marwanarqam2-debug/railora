@@ -28,12 +28,12 @@ from railora.store import Store
 def daily_diary(store: Store, on_date: str) -> values.Report:
     """Everything the weather did on one date, in window order."""
     diary_day = values.judged_day(on_date)
-    readings = [
+    diary_readings = [
         reading
         for reading in weather.list_readings(store, on_date=diary_day)
         if reading.status != "withdrawn"
     ]
-    readings.sort(key=lambda reading: (reading.start_min, reading.reference))
+    diary_readings.sort(key=lambda reading: (reading.start_min, reading.reference))
     imposed = [row for row in restrictions.list_restrictions(store) if row.imposed_on == diary_day]
     lifted = [row for row in restrictions.list_restrictions(store) if row.lifted_on == diary_day]
     completed = [
@@ -44,7 +44,7 @@ def daily_diary(store: Store, on_date: str) -> values.Report:
     delay = reports.delay_attribution(store, diary_day, diary_day)
     return {
         "on_date": diary_day,
-        "readings": [reading.summary() for reading in readings],
+        "readings": [reading.summary() for reading in diary_readings],
         "restrictions_imposed": [imposed_row.reference for imposed_row in imposed],
         "closures_imposed": [row.reference for row in imposed if row.kind == "closure"],
         "restrictions_lifted": [lifted_row.reference for lifted_row in lifted],
@@ -146,7 +146,7 @@ def section_history(
     history_from, history_to = values.year_range(from_date, to_date)
     section = network.require_section(store, section_from, section_to)
     label = section.label
-    readings = [
+    diary_readings = [
         reading
         for reading in weather.list_readings(
             store, section_from=section.from_code, section_to=section.to_code
@@ -176,9 +176,9 @@ def section_history(
         **values.range_fields(history_from, history_to),
         "section": label,
         "line_speed_kmh": section.max_speed_kmh,
-        "readings": len(readings),
-        "critical_readings": sum(1 for reading in readings if reading.severity == "critical"),
-        "phenomena": sorted({reading.phenomenon for reading in readings}),
+        "readings": len(diary_readings),
+        "critical_readings": sum(1 for reading in diary_readings if reading.severity == "critical"),
+        "phenomena": sorted({reading.phenomenon for reading in diary_readings}),
         "restrictions": len(imposed) - len(closures),
         "closures": len(closures),
         "closure_minutes": sum(row.ends_at - row.starts_at for row in closures),
@@ -199,7 +199,7 @@ def station_history(
         for candidate in network.list_stations(store)
         if candidate.code == station_code_checked
     )
-    readings = [
+    diary_readings = [
         reading
         for reading in weather.list_readings(store, station_code=station.code)
         if history_from.isoformat() <= reading.valid_on <= history_to.isoformat()
@@ -215,9 +215,9 @@ def station_history(
         **values.range_fields(history_from, history_to),
         "station": station.code,
         "name": station.name,
-        "readings": len(readings),
-        "critical_readings": sum(1 for reading in readings if reading.severity == "critical"),
-        "phenomena": sorted({reading.phenomenon for reading in readings}),
+        "readings": len(diary_readings),
+        "critical_readings": sum(1 for reading in diary_readings if reading.severity == "critical"),
+        "phenomena": sorted({reading.phenomenon for reading in diary_readings}),
         "restrictions_touching": len(touching),
         "closures_touching": sum(1 for row in touching if row.kind == "closure"),
         "partial": any(row.kind == "closure" for row in touching),

@@ -96,7 +96,7 @@ def _service_clashes(
 ) -> list[str]:
     """Formed services and rostered duties the unit or driver already works."""
     nearby = [(day + timedelta(days=offset)).isoformat() for offset in (-1, 0, 1)]
-    rows = store.fetchall(
+    treatment_rows = store.fetchall(
         "SELECT DISTINCT s.id AS id FROM services s "
         "LEFT JOIN formations f ON f.service_id = s.id "
         "LEFT JOIN stock_units u ON u.id = f.unit_id "
@@ -107,7 +107,7 @@ def _service_clashes(
         (*nearby, unit_code, driver_code),
     )
     clashes = []
-    for service in timetable.services_by_ids(store, [int(row["id"]) for row in rows]):
+    for service in timetable.services_by_ids(store, [int(row["id"]) for row in treatment_rows]):
         service_window = stock.service_window(service)
         if service_window and weather.windows_overlap(service_window, window):
             clashes.append(f"service {service.code} on {service.service_date}")
@@ -413,7 +413,7 @@ def adhesion_state(
     minute = values.int_range(at_min, "at_min", 0, 1439)
     state_section = network.require_section(store, section_from, section_to)
     judged_at = weather.moment(state_day, minute)
-    candidates = [
+    treatment_candidates = [
         reading
         for reading in weather.list_readings(store, status="active")
         if reading.phenomenon in ("leaf_fall", "ice")
@@ -426,7 +426,7 @@ def adhesion_state(
         and judged_at < weather.moment(reading.valid_on, reading.end_min) + 1440
     ]
     latest = max(
-        candidates,
+        treatment_candidates,
         key=lambda reading: weather.moment(reading.valid_on, reading.start_min),
         default=None,
     )

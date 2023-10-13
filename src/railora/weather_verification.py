@@ -29,15 +29,17 @@ def _paired(
 ) -> tuple[str, str, list[tuple[weather.WeatherReading, weather.WeatherReading | None]]]:
     """Each forecast in range with its worst matching observation."""
     verify_from, verify_to = values.year_range_text(from_date, to_date)
-    readings = [
+    verification_readings = [
         row
         for row in weather.list_readings(store)
         if verify_from <= row.valid_on <= verify_to and row.status != "withdrawn"
     ]
-    forecasts = [row for row in readings if row.kind == "forecast"]
-    observed = [row for row in readings if row.kind == "observed" and row.status == "active"]
-    pairs: list[tuple[weather.WeatherReading, weather.WeatherReading | None]] = []
-    for forecast in forecasts:
+    verification_forecasts = [row for row in verification_readings if row.kind == "forecast"]
+    observed = [
+        row for row in verification_readings if row.kind == "observed" and row.status == "active"
+    ]
+    verification_pairs: list[tuple[weather.WeatherReading, weather.WeatherReading | None]] = []
+    for forecast in verification_forecasts:
         matching = [
             row
             for row in observed
@@ -51,24 +53,24 @@ def _paired(
         worst = (
             max(matching, key=lambda row: weather.severity_rank(row.severity)) if matching else None
         )
-        pairs.append((forecast, worst))
-    return verify_from, verify_to, pairs
+        verification_pairs.append((forecast, worst))
+    return verify_from, verify_to, verification_pairs
 
 
 def calibration(store: Store, from_date: str, to_date: str) -> values.Report:
     """Forecast severity against observed severity, cell by cell."""
-    verify_from, verify_to, pairs = _paired(store, from_date, to_date)
+    verify_from, verify_to, verification_pairs = _paired(store, from_date, to_date)
     matrix: dict[str, Counter[str]] = {severity: Counter() for severity in _SEVERITIES}
     unmatched: Counter[str] = Counter()
-    for forecast, observed in pairs:
+    for forecast, observed in verification_pairs:
         if observed is None:
             unmatched[forecast.severity] += 1
         else:
             matrix[forecast.severity][observed.severity] += 1
-    rows: list[values.Report] = []
+    verification_rows: list[values.Report] = []
     for severity in _SEVERITIES:
         matched = sum(matrix[severity].values())
-        rows.append(
+        verification_rows.append(
             {
                 "forecast_severity": severity,
                 "matched": matched,
@@ -77,12 +79,12 @@ def calibration(store: Store, from_date: str, to_date: str) -> values.Report:
                 "exact_percent": values.ratio_percent(matrix[severity][severity], matched),
             }
         )
-    critical_row = rows[-1]
+    critical_row = verification_rows[-1]
     critical_exact = critical_row["exact_percent"]
     return {
         **values.range_fields(verify_from, verify_to),
-        "forecasts": len(pairs),
-        "calibration": rows,
+        "forecasts": len(verification_pairs),
+        "calibration": verification_rows,
         "critical_reliability_percent": critical_exact,
         "partial": bool(unmatched["critical"])
         or (isinstance(critical_exact, float) and critical_exact < 50.0),
@@ -91,9 +93,9 @@ def calibration(store: Store, from_date: str, to_date: str) -> values.Report:
 
 def measure_bias(store: Store, from_date: str, to_date: str) -> values.Report:
     """Signed forecast error by measure: hot, gusty, wet, or honest."""
-    verify_from, verify_to, pairs = _paired(store, from_date, to_date)
+    verify_from, verify_to, verification_pairs = _paired(store, from_date, to_date)
     signed: dict[str, list[int]] = defaultdict(list)
-    for forecast, observed in pairs:
+    for forecast, observed in verification_pairs:
         if observed is None:
             continue
         for measure in _MEASURES:
@@ -101,10 +103,10 @@ def measure_bias(store: Store, from_date: str, to_date: str) -> values.Report:
             observed_value = getattr(observed, measure)
             if forecast_value is not None and observed_value is not None:
                 signed[measure].append(forecast_value - observed_value)
-    measures: list[values.Report] = []
+    verification_measures: list[values.Report] = []
     for measure in _MEASURES:
         errors = signed[measure]
-        measures.append(
+        verification_measures.append(
             {
                 "measure": measure,
                 "pairs": len(errors),
@@ -119,14 +121,14 @@ def measure_bias(store: Store, from_date: str, to_date: str) -> values.Report:
         )
     return {
         **values.range_fields(verify_from, verify_to),
-        "measures": measures,
+        "measures": verification_measures,
         "partial": any(
             isinstance(entry["mean_bias"], float)
             and isinstance(entry["mean_absolute_error"], float)
             and entry["mean_absolute_error"] > 0
             and abs(entry["mean_bias"]) >= entry["mean_absolute_error"] * 0.8
             and entry["pairs"] >= 3  # type: ignore[operator]
-            for entry in measures
+            for entry in verification_measures
         ),
     }
 
@@ -141,10 +143,10 @@ def _skill_rows(
     )
     for forecast, observed in pairs:
         grouped[key_of(forecast)].append((forecast, observed))
-    rows: list[values.Report] = []
+    verification_rows: list[values.Report] = []
     for name in sorted(grouped):
-        entries = grouped[name]
-        matched = [(forecast, observed) for forecast, observed in entries if observed]
+        verification_entries = grouped[name]
+        matched = [(forecast, observed) for forecast, observed in verification_entries if observed]
         exact = sum(
             1
             for forecast, observed in matched
@@ -156,18 +158,20 @@ def _skill_rows(
             if observed is not None
             and weather.severity_rank(observed.severity) > weather.severity_rank(forecast.severity)
         )
-        rows.append(
+        verification_rows.append(
             {
                 key_name: name,
-                "forecasts": len(entries),
+                "forecasts": len(verification_entries),
                 "matched": len(matched),
-                "hit_rate_percent": values.ratio_percent(len(matched), len(entries)),
+                "hit_rate_percent": values.ratio_percent(len(matched), len(verification_entries)),
                 "exact_percent": values.ratio_percent(exact, len(matched)),
                 "under_forecast": under,
             }
         )
-    rows.sort(key=lambda entry: (entry["exact_percent"] is None, entry["exact_percent"] or 0))
-    return rows
+    verification_rows.sort(
+        key=lambda entry: (entry["exact_percent"] is None, entry["exact_percent"] or 0)
+    )
+    return verification_rows
 
 
 def _skill_answer(
@@ -179,13 +183,13 @@ def _skill_answer(
     key_of: Callable[[weather.WeatherReading], str],
 ) -> values.Report:
     """One skill ranking answered: range, rows, worst named, partial."""
-    verify_from, verify_to, pairs = _paired(store, from_date, to_date)
-    rows = _skill_rows(pairs, singular, key_of)
+    verify_from, verify_to, verification_pairs = _paired(store, from_date, to_date)
+    verification_rows = _skill_rows(verification_pairs, singular, key_of)
     return {
         **values.range_fields(verify_from, verify_to),
-        plural: rows,
-        f"worst_{singular}": rows[0][singular] if rows else None,
-        "partial": any(entry["under_forecast"] for entry in rows),
+        plural: verification_rows,
+        f"worst_{singular}": verification_rows[0][singular] if verification_rows else None,
+        "partial": any(entry["under_forecast"] for entry in verification_rows),
     }
 
 

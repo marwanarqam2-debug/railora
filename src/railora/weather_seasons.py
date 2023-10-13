@@ -246,7 +246,7 @@ def list_plans(
         values.choice_or_none(kind, PLAN_KINDS, field="plan kind"),
         values.choice_or_none(status, PLAN_STATUSES, field="status"),
     )
-    rows = records.filtered_list(
+    seasons_rows = records.filtered_list(
         store,
         _PLAN_SELECT,
         ("p.kind", "p.status"),
@@ -256,8 +256,8 @@ def list_plans(
     )
     if on_date is not None:
         day = values.parse_date(on_date, field="on")
-        rows = [row for row in rows if row.covers(day)]
-    return rows
+        seasons_rows = [row for row in seasons_rows if row.covers(day)]
+    return seasons_rows
 
 
 @dataclass(frozen=True)
@@ -379,22 +379,22 @@ def checklist_counts(
     store: Store, plan_code: str, *, on_date: values.MaybeStr = None
 ) -> values.Report:
     """One plan's checklist judged in counts, readiness included."""
-    items = list_checklist(store, plan_code=plan_code)
-    open_items = [item for item in items if item.status == "open"]
-    done = [item for item in items if item.status == "done"]
-    waived = [item for item in items if item.status == "waived"]
+    seasons_items = list_checklist(store, plan_code=plan_code)
+    open_items = [item for item in seasons_items if item.status == "open"]
+    done = [item for item in seasons_items if item.status == "done"]
+    waived = [item for item in seasons_items if item.status == "waived"]
     overdue = [item for item in open_items if on_date is not None and item.due_on < on_date]
     settled = len(done) + len(waived)
     return {
-        "checklist_total": len(items),
+        "checklist_total": len(seasons_items),
         "checklist_done": len(done),
         "checklist_waived": len(waived),
         "checklist_open": len(open_items),
         "checklist_settled": settled,
         "checklist_overdue": len(overdue),
         "overdue_items": [item.reference for item in overdue],
-        "readiness_percent": values.ratio_percent(settled, len(items)),
-        "ready": bool(items) and not open_items,
+        "readiness_percent": values.ratio_percent(settled, len(seasons_items)),
+        "ready": bool(seasons_items) and not open_items,
     }
 
 

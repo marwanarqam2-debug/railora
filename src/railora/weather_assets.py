@@ -41,13 +41,15 @@ def phenomenon_watch(store: Store, phenomenon: str, on_date: str) -> values.Repo
     """Assets one phenomenon threatens today, inspect-first ranked."""
     watched = values.require_choice(phenomenon, weather.PHENOMENA, field="phenomenon")
     judged_day = values.parse_date(on_date, field="on")
-    readings = weather.list_readings(
+    assets_readings = weather.list_readings(
         store, phenomenon=watched, status="active", on_date=judged_day.isoformat()
     )
-    touched_sections, touched_stations = weather.touched_places(store, readings)
-    worst_severity = max((weather.severity_rank(row.severity) for row in readings), default=None)
+    touched_sections, touched_stations = weather.touched_places(store, assets_readings)
+    worst_severity = max(
+        (weather.severity_rank(row.severity) for row in assets_readings), default=None
+    )
     severity_score = (worst_severity + 1) * 2 if worst_severity is not None else 0
-    entries: list[values.Report] = []
+    assets_entries: list[values.Report] = []
     for asset in assets.list_assets(store, status="active"):
         if asset.kind not in THREATENED_KINDS[watched]:
             continue
@@ -62,7 +64,7 @@ def phenomenon_watch(store: Store, phenomenon: str, on_date: str) -> values.Repo
             + (2 if overdue else 0)
             + min(asset.open_work_orders, 2)
         )
-        entries.append(
+        assets_entries.append(
             {
                 "asset": asset.code,
                 "kind": asset.kind,
@@ -76,14 +78,14 @@ def phenomenon_watch(store: Store, phenomenon: str, on_date: str) -> values.Repo
                 "inspect_first": score >= INSPECT_FIRST_SCORE,
             }
         )
-    entries.sort(key=lambda entry: (-int(entry["risk_score"]), str(entry["asset"])))  # type: ignore[arg-type]
-    inspect_first = [entry["asset"] for entry in entries if entry["inspect_first"]]
+    assets_entries.sort(key=lambda entry: (-int(entry["risk_score"]), str(entry["asset"])))  # type: ignore[arg-type]
+    inspect_first = [entry["asset"] for entry in assets_entries if entry["inspect_first"]]
     return {
         "phenomenon": watched,
         "on": judged_day.isoformat(),
-        "readings": len(readings),
+        "readings": len(assets_readings),
         "threatened_kinds": list(THREATENED_KINDS[watched]),
-        "assets": entries,
+        "assets": assets_entries,
         "inspect_first": inspect_first,
         "partial": bool(inspect_first),
     }
@@ -92,8 +94,10 @@ def phenomenon_watch(store: Store, phenomenon: str, on_date: str) -> values.Repo
 def asset_weather_watch(store: Store, on_date: str) -> values.Report:
     """Every phenomenon's asset watch for the day, combined."""
     judged_day = values.judged_day(on_date)
-    watches = [phenomenon_watch(store, phenomenon, judged_day) for phenomenon in weather.PHENOMENA]
-    live = [watch for watch in watches if watch["readings"]]
+    assets_watches = [
+        phenomenon_watch(store, phenomenon, judged_day) for phenomenon in weather.PHENOMENA
+    ]
+    live = [watch for watch in assets_watches if watch["readings"]]
     inspect_first = sorted(
         {str(code) for watch in live for code in watch["inspect_first"]}  # type: ignore[attr-defined]
     )

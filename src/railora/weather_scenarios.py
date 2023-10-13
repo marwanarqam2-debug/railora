@@ -249,13 +249,13 @@ def treatment_gap(store: Store, on_date: str) -> values.Report:
                 "gap": bool((overdue and not planned) or label in untreated),
             }
         )
-    gaps = [str(entry["section"]) for entry in gap_entries if entry["gap"]]
+    scenarios_gaps = [str(entry["section"]) for entry in gap_entries if entry["gap"]]
     return {
         "on_date": gap_day.isoformat(),
         "interval_days": interval,
         "sections": gap_entries,
-        "gap_sections": gaps,
-        "partial": bool(gaps),
+        "gap_sections": scenarios_gaps,
+        "partial": bool(scenarios_gaps),
     }
 
 
@@ -354,7 +354,7 @@ def treatment_proposal(store: Store, on_date: str) -> values.Report:
     gap = treatment_gap(store, proposal_day.isoformat())
     gap_sections = gap["gap_sections"]
     labels = [str(label) for label in gap_sections] if isinstance(gap_sections, list) else []
-    units = [
+    scenarios_units = [
         unit
         for unit in stock.list_units(store)
         if unit.kind in ("locomotive", "dmu", "emu") and unit.status == "available"
@@ -365,7 +365,9 @@ def treatment_proposal(store: Store, on_date: str) -> values.Report:
     used_drivers: set[str] = set()
     for label in labels:
         from_code, to_code = label.split("-", 1)
-        unit = next((candidate for candidate in units if candidate.code not in used_units), None)
+        unit = next(
+            (candidate for candidate in scenarios_units if candidate.code not in used_units), None
+        )
         driver = next(
             (
                 candidate
@@ -418,12 +420,12 @@ def alert_digest(store: Store, on_date: str) -> values.Report:
     weather with no restriction stays out of the digest.
     """
     digest_day = values.judged_day(on_date)
-    alerts: list[values.Report] = []
+    scenarios_alerts: list[values.Report] = []
     for reading in weather.list_readings(store, status="active", on_date=digest_day):
         judged = reading.assessment
         if reading.severity != "critical" and judged.limit_kmh is None and not judged.closure:
             continue
-        alerts.append(
+        scenarios_alerts.append(
             {
                 "level": "closure" if judged.closure else reading.severity,
                 "phenomenon": reading.phenomenon,
@@ -445,7 +447,7 @@ def alert_digest(store: Store, on_date: str) -> values.Report:
     for row in restrictions.list_restrictions(store, status="active"):
         if not row.in_force(digest_day, 12 * 60):
             continue
-        alerts.append(
+        scenarios_alerts.append(
             {
                 "level": "closure" if row.kind == "closure" else "restriction",
                 "phenomenon": row.phenomenon,
@@ -460,13 +462,15 @@ def alert_digest(store: Store, on_date: str) -> values.Report:
             }
         )
     level_rank = {"closure": 0, "critical": 1, "restriction": 2, "major": 3, "minor": 4}
-    alerts.sort(key=lambda entry: (level_rank.get(str(entry["level"]), 9), str(entry["place"])))
+    scenarios_alerts.sort(
+        key=lambda entry: (level_rank.get(str(entry["level"]), 9), str(entry["place"]))
+    )
     return {
         "on_date": digest_day,
-        "alerts": alerts,
-        "alerts_total": len(alerts),
-        "closures": sum(1 for entry in alerts if entry["level"] == "closure"),
-        "partial": any(entry["level"] == "closure" for entry in alerts),
+        "alerts": scenarios_alerts,
+        "alerts_total": len(scenarios_alerts),
+        "closures": sum(1 for entry in scenarios_alerts if entry["level"] == "closure"),
+        "partial": any(entry["level"] == "closure" for entry in scenarios_alerts),
     }
 
 
@@ -487,14 +491,14 @@ def station_digest(store: Store, on_date: str) -> values.Report:
     ]
     digest = alert_digest(store, digest_day)
     alert_rows = digest["alerts"]
-    alerts = alert_rows if isinstance(alert_rows, list) else []
+    scenarios_alerts = alert_rows if isinstance(alert_rows, list) else []
     station_entries: list[values.Report] = []
     for station in network.list_stations(store):
         station_readings = [row for row in active if row.station_code == station.code]
         touching = [row for row in in_force if station.code in row.section.split("-")]
         station_alerts = [
             entry
-            for entry in alerts
+            for entry in scenarios_alerts
             if isinstance(entry, dict) and entry.get("place") == station.code
         ]
         critical = [row for row in station_readings if row.severity == "critical"]

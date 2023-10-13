@@ -40,7 +40,7 @@ def _audit_answer(
 def unanswered_critical(store: Store, from_date: str, to_date: str) -> values.Report:
     """Critical readings no restriction or closure ever answered."""
     audit_from, audit_to = values.year_range_text(from_date, to_date)
-    rows = records.dict_rows(
+    audit_rows = records.dict_rows(
         store,
         "SELECT r.reference AS reference, r.phenomenon AS phenomenon, "
         "r.valid_on AS valid_on, r.station_code AS station_code, "
@@ -54,13 +54,13 @@ def unanswered_critical(store: Store, from_date: str, to_date: str) -> values.Re
         "ORDER BY r.valid_on, r.reference",
         (audit_from, audit_to),
     )
-    return _audit_answer(audit_from, audit_to, "unanswered", "unanswered_total", rows)
+    return _audit_answer(audit_from, audit_to, "unanswered", "unanswered_total", audit_rows)
 
 
 def restrictions_without_treatment(store: Store, from_date: str, to_date: str) -> values.Report:
     """Adhesion restrictions with no completed treatment that day."""
     audit_from, audit_to = values.year_range_text(from_date, to_date)
-    rows = records.dict_rows(
+    audit_rows = records.dict_rows(
         store,
         "SELECT w.reference AS reference, r.phenomenon AS phenomenon, "
         "w.imposed_on AS imposed_on, w.limit_kmh AS limit_kmh, "
@@ -76,13 +76,15 @@ def restrictions_without_treatment(store: Store, from_date: str, to_date: str) -
         "ORDER BY w.imposed_on, w.reference",
         (audit_from, audit_to),
     )
-    return _audit_answer(audit_from, audit_to, "untreated_restrictions", "untreated_total", rows)
+    return _audit_answer(
+        audit_from, audit_to, "untreated_restrictions", "untreated_total", audit_rows
+    )
 
 
 def closures_without_inspection(store: Store, from_date: str, to_date: str) -> values.Report:
     """Weather closures whose inspection possession is missing or open."""
     audit_from, audit_to = values.year_range_text(from_date, to_date)
-    rows = records.dict_rows(
+    audit_rows = records.dict_rows(
         store,
         "SELECT w.reference AS reference, r.phenomenon AS phenomenon, "
         "w.imposed_on AS imposed_on, w.status AS status, "
@@ -102,15 +104,15 @@ def closures_without_inspection(store: Store, from_date: str, to_date: str) -> v
         audit_to,
         "closures",
         "closures_total",
-        rows,
-        without_possession=sum(1 for row in rows if row["possession_id"] is None),
+        audit_rows,
+        without_possession=sum(1 for row in audit_rows if row["possession_id"] is None),
     )
 
 
 def unjustified_treatment(store: Store, from_date: str, to_date: str) -> values.Report:
     """Completed treatment with no reading linked or standing nearby."""
     audit_from, audit_to = values.year_range_text(from_date, to_date)
-    rows = records.dict_rows(
+    audit_rows = records.dict_rows(
         store,
         "SELECT t.reference AS reference, t.kind AS kind, t.run_on AS run_on, "
         "t.sand_kg AS sand_kg, s.from_code || '-' || s.to_code AS section "
@@ -130,20 +132,20 @@ def unjustified_treatment(store: Store, from_date: str, to_date: str) -> values.
         audit_to,
         "unjustified",
         "unjustified_total",
-        rows,
-        sand_kg_unjustified=sum(records.as_int(row["sand_kg"]) for row in rows),
+        audit_rows,
+        sand_kg_unjustified=sum(records.as_int(row["sand_kg"]) for row in audit_rows),
     )
 
 
 def withdrawn_triggers(store: Store) -> values.Report:
     """Activations whose trigger reading was later withdrawn."""
-    rows: list[values.Report] = []
+    audit_rows: list[values.Report] = []
     for activation in activations.list_activations(store):
         if activation.reading_reference is None:
             continue
         reading = weather.get_reading(store, activation.reading_reference)
         if reading.status == "withdrawn":
-            rows.append(
+            audit_rows.append(
                 {
                     "activation": activation.reference,
                     "plan": activation.plan_code,
@@ -153,9 +155,9 @@ def withdrawn_triggers(store: Store) -> values.Report:
                 }
             )
     return {
-        "withdrawn_triggers": rows,
-        "withdrawn_total": len(rows),
-        "partial": bool(rows),
+        "withdrawn_triggers": audit_rows,
+        "withdrawn_total": len(audit_rows),
+        "partial": bool(audit_rows),
     }
 
 
