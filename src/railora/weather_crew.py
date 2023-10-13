@@ -31,6 +31,17 @@ def _readings_on(store: Store, judged_day: str) -> list[weather.WeatherReading]:
     return weather.list_readings(store, status="active", on_date=judged_day)
 
 
+def _rostered_duties(
+    store: Store, judged_day: str
+) -> list[tuple[timetable.Service, crew.CrewMember]]:
+    """Every rostered duty of the day as service/member pairs."""
+    return [
+        (service, member)
+        for service in _services_on(store, judged_day)
+        for member in crew.roster_for(store, service)
+    ]
+
+
 def crew_exposure(store: Store, on_date: str) -> values.Report:
     """Rostered crew exposed to today's weather, worst duty first."""
     judged_day = values.judged_day(on_date)
@@ -43,19 +54,18 @@ def crew_exposure(store: Store, on_date: str) -> values.Report:
         if row.imposed_on <= judged_day <= row.expires_on
     ]
     duties: list[values.Report] = []
-    for service in _services_on(store, judged_day):
-        for member in crew.roster_for(store, service):
-            duties.append(
-                {
-                    "crew": member.code,
-                    "role": member.role,
-                    "service": service.code,
-                    "exposure_weight": weight,
-                    "phenomena": phenomena,
-                    "restrictions_in_force": len(in_force),
-                    "relief_advised": weight >= 9,
-                }
-            )
+    for service, member in _rostered_duties(store, judged_day):
+        duties.append(
+            {
+                "crew": member.code,
+                "role": member.role,
+                "service": service.code,
+                "exposure_weight": weight,
+                "phenomena": phenomena,
+                "restrictions_in_force": len(in_force),
+                "relief_advised": weight >= 9,
+            }
+        )
     duties.sort(key=lambda entry: (-int(entry["exposure_weight"]), str(entry["crew"])))  # type: ignore[arg-type]
     return {
         "on": judged_day,
@@ -117,21 +127,20 @@ def relief_watch(store: Store, on_date: str) -> values.Report:
     cold_relief = coldest is not None and coldest <= COLD_RELIEF_TENTHS
     duties: list[values.Report] = []
     if heat_relief or cold_relief:
-        for service in _services_on(store, judged_day):
-            for member in crew.roster_for(store, service):
-                duties.append(
-                    {
-                        "crew": member.code,
-                        "role": member.role,
-                        "service": service.code,
-                        "relief": "heat" if heat_relief else "cold",
-                        "advice": (
-                            "water, shade breaks and cab cooling checked"
-                            if heat_relief
-                            else "warm clothing, hot drinks and points heaters checked"
-                        ),
-                    }
-                )
+        for service, member in _rostered_duties(store, judged_day):
+            duties.append(
+                {
+                    "crew": member.code,
+                    "role": member.role,
+                    "service": service.code,
+                    "relief": "heat" if heat_relief else "cold",
+                    "advice": (
+                        "water, shade breaks and cab cooling checked"
+                        if heat_relief
+                        else "warm clothing, hot drinks and points heaters checked"
+                    ),
+                }
+            )
     return {
         "on": judged_day,
         "hottest_tenths_c": hottest,

@@ -97,6 +97,7 @@ def record_check(
         checked_day = values.parse_date(checked_on, field="checked_on")
         expires_day = checked_day + timedelta(days=valid_days)
         reference = records.new_reference(store, "weather_equipment_checks", "WE")
+        audit_detail = f"{unit.code} {equipment_kind} {equipment_result}"
         store.execute(
             "INSERT INTO weather_equipment_checks(reference, unit_code, kind, "
             "result, defect, checked_on, expires_on, checked_by, created_by, "
@@ -119,7 +120,7 @@ def record_check(
             "weather.equipment_check",
             "weather_equipment_check",
             reference,
-            f"{unit.code} {equipment_kind} {equipment_result}",
+            audit_detail,
         )
         return get_check(store, reference)
 

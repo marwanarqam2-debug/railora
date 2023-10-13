@@ -234,9 +234,9 @@ def adjust(
     actor: str,
     station_code: str,
     *,
+    note: str,
     moved_on: str,
     quantity_kg: int,
-    note: str,
 ) -> SandMovement:
     """Correct a counted balance; the note says why, always."""
     with store.mutation(actor) as who:
