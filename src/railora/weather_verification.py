@@ -170,40 +170,44 @@ def _skill_rows(
     return rows
 
 
-def phenomenon_skill(store: Store, from_date: str, to_date: str) -> values.Report:
-    """Which phenomena verify worst, under-forecasts named."""
+def _skill_answer(
+    store: Store,
+    from_date: str,
+    to_date: str,
+    plural: str,
+    singular: str,
+    key_of: Callable[[weather.WeatherReading], str],
+) -> values.Report:
+    """One skill ranking answered: range, rows, worst named, partial."""
     verify_from, verify_to, pairs = _paired(store, from_date, to_date)
-    rows = _skill_rows(pairs, "phenomenon", lambda forecast: forecast.phenomenon)
+    rows = _skill_rows(pairs, singular, key_of)
     return {
         **values.range_fields(verify_from, verify_to),
-        "phenomena": rows,
-        "worst_phenomenon": rows[0]["phenomenon"] if rows else None,
+        plural: rows,
+        f"worst_{singular}": rows[0][singular] if rows else None,
         "partial": any(entry["under_forecast"] for entry in rows),
     }
+
+
+def phenomenon_skill(store: Store, from_date: str, to_date: str) -> values.Report:
+    """Which phenomena verify worst, under-forecasts named."""
+    return _skill_answer(
+        store, from_date, to_date, "phenomena", "phenomenon", lambda forecast: forecast.phenomenon
+    )
 
 
 def place_skill(store: Store, from_date: str, to_date: str) -> values.Report:
     """Which places verify worst: the exposed section, the sheltered one."""
-    verify_from, verify_to, pairs = _paired(store, from_date, to_date)
-    rows = _skill_rows(pairs, "place", lambda forecast: forecast.place)
-    return {
-        **values.range_fields(verify_from, verify_to),
-        "places": rows,
-        "worst_place": rows[0]["place"] if rows else None,
-        "partial": any(entry["under_forecast"] for entry in rows),
-    }
+    return _skill_answer(
+        store, from_date, to_date, "places", "place", lambda forecast: forecast.place
+    )
 
 
 def source_skill(store: Store, from_date: str, to_date: str) -> values.Report:
     """Which forecast source has earned its authority, and which has not."""
-    verify_from, verify_to, pairs = _paired(store, from_date, to_date)
-    rows = _skill_rows(pairs, "source", lambda forecast: forecast.source)
-    return {
-        **values.range_fields(verify_from, verify_to),
-        "sources": rows,
-        "worst_source": rows[0]["source"] if rows else None,
-        "partial": any(entry["under_forecast"] for entry in rows),
-    }
+    return _skill_answer(
+        store, from_date, to_date, "sources", "source", lambda forecast: forecast.source
+    )
 
 
 def verification_digest(store: Store, from_date: str, to_date: str) -> values.Report:
