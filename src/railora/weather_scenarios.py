@@ -46,7 +46,7 @@ def stress_test(
     suffers most -- the case for a seasonal timetable, made before
     the season arrives.
     """
-    stress_day = values.parse_date(on_date, field="on").isoformat()
+    stress_day = values.judged_day(on_date)
     judged = weather.assess(phenomenon, severity, measures)
     section_entries: list[values.Report] = []
     affected_services: set[str] = set()
@@ -105,7 +105,7 @@ def stress_test(
 
 def morning_briefing(store: Store, on_date: str) -> values.Report:
     """The day's weather in one answer: sky, limits, risk, readiness."""
-    briefing_day = values.parse_date(on_date, field="on").isoformat()
+    briefing_day = values.judged_day(on_date)
     active = weather.list_readings(store, status="active", on_date=briefing_day)
     by_phenomenon: collections.Counter[str] = collections.Counter(
         reading.phenomenon for reading in active
@@ -149,7 +149,7 @@ def recovery_judging(store: Store, on_date: str, *, at_min: int = 0) -> values.R
     holds. Closures carry their disruption and possession state so
     reopening paperwork is visible before the lift.
     """
-    recovery_day = values.parse_date(on_date, field="on").isoformat()
+    recovery_day = values.judged_day(on_date)
     minute = values.int_range(at_min, "at_min", 0, 1439)
     judged_at = weather.moment(recovery_day, minute)
     recovery_entries: list[values.Report] = []
@@ -268,7 +268,7 @@ def seasonal_variant(store: Store, on_date: str) -> values.Report:
     is the variant timetable control would publish, with the final
     delay each service carries into its destination.
     """
-    variant_day = values.parse_date(on_date, field="on").isoformat()
+    variant_day = values.judged_day(on_date)
     covering = activations.covering_activations(store, variant_day)
     caps = [row.speed_cap_kmh for row in covering if row.speed_cap_kmh is not None]
     cap = min(caps) if caps else None
@@ -417,7 +417,7 @@ def alert_digest(store: Store, on_date: str) -> values.Report:
     phenomenon, place, window and what it means for trains. Minor
     weather with no restriction stays out of the digest.
     """
-    digest_day = values.parse_date(on_date, field="on").isoformat()
+    digest_day = values.judged_day(on_date)
     alerts: list[values.Report] = []
     for reading in weather.list_readings(store, status="active", on_date=digest_day):
         judged = reading.assessment
@@ -478,7 +478,7 @@ def station_digest(store: Store, on_date: str) -> values.Report:
     readings pinned to it, the restrictions on sections touching it,
     and the alert lines naming it, worst station first.
     """
-    digest_day = values.parse_date(on_date, field="on").isoformat()
+    digest_day = values.judged_day(on_date)
     active = weather.list_readings(store, status="active", on_date=digest_day)
     in_force = [
         row

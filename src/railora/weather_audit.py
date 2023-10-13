@@ -19,6 +19,24 @@ from railora import weather_treatment as treatment
 from railora.store import Store
 
 
+def _audit_answer(
+    audit_from: str,
+    audit_to: str,
+    key: str,
+    total_key: str,
+    rows: list[values.Report],
+    **extra: object,
+) -> values.Report:
+    """One audit join answered: range, findings, total, partial."""
+    return {
+        **values.range_fields(audit_from, audit_to),
+        key: rows,
+        total_key: len(rows),
+        **extra,
+        "partial": bool(rows),
+    }
+
+
 def unanswered_critical(store: Store, from_date: str, to_date: str) -> values.Report:
     """Critical readings no restriction or closure ever answered."""
     audit_from, audit_to = values.year_range_text(from_date, to_date)
@@ -36,12 +54,7 @@ def unanswered_critical(store: Store, from_date: str, to_date: str) -> values.Re
         "ORDER BY r.valid_on, r.reference",
         (audit_from, audit_to),
     )
-    return {
-        **values.range_fields(audit_from, audit_to),
-        "unanswered": rows,
-        "unanswered_total": len(rows),
-        "partial": bool(rows),
-    }
+    return _audit_answer(audit_from, audit_to, "unanswered", "unanswered_total", rows)
 
 
 def restrictions_without_treatment(store: Store, from_date: str, to_date: str) -> values.Report:
@@ -63,12 +76,7 @@ def restrictions_without_treatment(store: Store, from_date: str, to_date: str) -
         "ORDER BY w.imposed_on, w.reference",
         (audit_from, audit_to),
     )
-    return {
-        **values.range_fields(audit_from, audit_to),
-        "untreated_restrictions": rows,
-        "untreated_total": len(rows),
-        "partial": bool(rows),
-    }
+    return _audit_answer(audit_from, audit_to, "untreated_restrictions", "untreated_total", rows)
 
 
 def closures_without_inspection(store: Store, from_date: str, to_date: str) -> values.Report:
@@ -89,13 +97,14 @@ def closures_without_inspection(store: Store, from_date: str, to_date: str) -> v
         "ORDER BY w.imposed_on, w.reference",
         (audit_from, audit_to),
     )
-    return {
-        **values.range_fields(audit_from, audit_to),
-        "closures": rows,
-        "closures_total": len(rows),
-        "without_possession": sum(1 for row in rows if row["possession_id"] is None),
-        "partial": bool(rows),
-    }
+    return _audit_answer(
+        audit_from,
+        audit_to,
+        "closures",
+        "closures_total",
+        rows,
+        without_possession=sum(1 for row in rows if row["possession_id"] is None),
+    )
 
 
 def unjustified_treatment(store: Store, from_date: str, to_date: str) -> values.Report:
@@ -116,13 +125,14 @@ def unjustified_treatment(store: Store, from_date: str, to_date: str) -> values.
         "ORDER BY t.run_on, t.reference",
         (audit_from, audit_to),
     )
-    return {
-        **values.range_fields(audit_from, audit_to),
-        "unjustified": rows,
-        "unjustified_total": len(rows),
-        "sand_kg_unjustified": sum(records.as_int(row["sand_kg"]) for row in rows),
-        "partial": bool(rows),
-    }
+    return _audit_answer(
+        audit_from,
+        audit_to,
+        "unjustified",
+        "unjustified_total",
+        rows,
+        sand_kg_unjustified=sum(records.as_int(row["sand_kg"]) for row in rows),
+    )
 
 
 def withdrawn_triggers(store: Store) -> values.Report:

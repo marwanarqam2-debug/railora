@@ -91,7 +91,7 @@ def phenomenon_watch(store: Store, phenomenon: str, on_date: str) -> values.Repo
 
 def asset_weather_watch(store: Store, on_date: str) -> values.Report:
     """Every phenomenon's asset watch for the day, combined."""
-    judged_day = values.parse_date(on_date, field="on").isoformat()
+    judged_day = values.judged_day(on_date)
     watches = [phenomenon_watch(store, phenomenon, judged_day) for phenomenon in weather.PHENOMENA]
     live = [watch for watch in watches if watch["readings"]]
     inspect_first = sorted(

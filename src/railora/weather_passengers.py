@@ -46,7 +46,7 @@ def _tickets_by_service(store: Store, service_date: str) -> dict[str, values.Rep
 
 def passenger_impact(store: Store, on_date: str) -> values.Report:
     """Services weather catches today, passengers and revenue behind them."""
-    judged_day = values.parse_date(on_date, field="on").isoformat()
+    judged_day = values.judged_day(on_date)
     in_force = [
         row
         for row in restrictions.list_restrictions(store, status="active")
@@ -106,7 +106,7 @@ def passenger_impact(store: Store, on_date: str) -> values.Report:
 
 def station_passenger_exposure(store: Store, on_date: str) -> values.Report:
     """Passengers booked from each station on a weather day."""
-    judged_day = values.parse_date(on_date, field="on").isoformat()
+    judged_day = values.judged_day(on_date)
     rows = records.dict_rows(
         store,
         "SELECT t.origin_code AS station, COUNT(*) AS tickets, "

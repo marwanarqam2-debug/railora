@@ -153,7 +153,7 @@ def restriction_calendar(store: Store, on_date: str, *, days: int = 14) -> value
 
 def readiness_gate(store: Store, plan_code: str, on_date: str) -> values.Report:
     """Whether a seasonal plan may activate cleanly, blockers named."""
-    gate_day = values.parse_date(on_date, field="on").isoformat()
+    gate_day = values.judged_day(on_date)
     plan = seasons.get_plan(store, plan_code)
     blockers: list[str] = []
     if plan.status != "active":
@@ -192,7 +192,7 @@ def readiness_gate(store: Store, plan_code: str, on_date: str) -> values.Report:
 
 def planning_digest(store: Store, on_date: str) -> values.Report:
     """Rota, calendar and gates for every covering plan, one answer."""
-    digest_day = values.parse_date(on_date, field="on").isoformat()
+    digest_day = values.judged_day(on_date)
     rota = treatment_rota(store, digest_day)
     calendar = restriction_calendar(store, digest_day)
     gates = [

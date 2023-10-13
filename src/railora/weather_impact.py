@@ -33,7 +33,7 @@ def effective_limit(
     store: Store, section_from: str, section_to: str, *, on_date: str, at_min: int = 0
 ) -> values.Report:
     """Line speed as slowed by asset and weather restrictions together."""
-    effective_day = values.parse_date(on_date, field="on").isoformat()
+    effective_day = values.judged_day(on_date)
     minute = values.int_range(at_min, "at_min", 0, 2879)
     judged_section = network.require_section(store, section_from, section_to)
     weather_live = weather_restrictions.list_restrictions(
@@ -93,7 +93,7 @@ def service_impact(
     window_start is judged, so the same command previews a proposed
     restriction and audits one already imposed.
     """
-    impact_day = values.parse_date(on_date, field="on").isoformat()
+    impact_day = values.judged_day(on_date)
     window_start = values.int_range(start_min, "start_min", 0, 2879)
     window_end = values.int_range(end_min, "end_min", 1, 2879)
     if window_end <= window_start:

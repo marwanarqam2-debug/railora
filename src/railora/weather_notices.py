@@ -143,7 +143,7 @@ def publish_notice(store: Store, actor: str, reference: str, *, on_date: str) ->
                 f"notice {notice.reference} is {notice.status} and cannot be published",
                 code="notice_state",
             )
-        publish_day = values.parse_date(on_date, field="on").isoformat()
+        publish_day = values.judged_day(on_date)
         if publish_day > notice.valid_to:
             raise ValidationError("the notice validity has already passed", code="notice_validity")
         if _announces_closure(store, notice):
@@ -212,7 +212,7 @@ def list_notices(
 def expire_notices(store: Store, actor: str, *, on_date: str) -> values.Report:
     """Expire published notices whose validity has passed."""
     with store.mutation(actor) as who:
-        expire_day = values.parse_date(on_date, field="on").isoformat()
+        expire_day = values.judged_day(on_date)
         stale = [
             notice
             for notice in list_notices(store, status="published")
@@ -234,7 +234,7 @@ def expire_notices(store: Store, actor: str, *, on_date: str) -> values.Report:
 
 def notice_digest(store: Store, on_date: str) -> values.Report:
     """What passengers are being told today, by channel and station."""
-    digest_day = values.parse_date(on_date, field="on").isoformat()
+    digest_day = values.judged_day(on_date)
     live = list_notices(store, status="published", on_date=digest_day)
     drafts = list_notices(store, status="draft", on_date=digest_day)
     by_channel: dict[str, int] = {}

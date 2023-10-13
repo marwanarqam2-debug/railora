@@ -162,7 +162,7 @@ def _latest_by_kind(checks: list[EquipmentCheck], day: str) -> dict[str, Equipme
 def unit_readiness(store: Store, unit_code: str, on_date: str) -> values.Report:
     """One unit's weather kit judged kind by kind on a day."""
     unit = stock.get_unit(store, unit_code)
-    judged_day = values.parse_date(on_date, field="on").isoformat()
+    judged_day = values.judged_day(on_date)
     latest = _latest_by_kind(list_checks(store, unit_code=unit.code), judged_day)
     kit: list[values.Report] = []
     for equipment_kind in EQUIPMENT_KINDS:
@@ -208,7 +208,7 @@ def unit_readiness(store: Store, unit_code: str, on_date: str) -> values.Report:
 
 def fleet_readiness(store: Store, on_date: str) -> values.Report:
     """Every powered unit's weather kit, the unready named first."""
-    judged_day = values.parse_date(on_date, field="on").isoformat()
+    judged_day = values.judged_day(on_date)
     powered = [unit for unit in stock.list_units(store) if unit.kind in POWERED_KINDS]
     units = [unit_readiness(store, unit.code, judged_day) for unit in powered]
     unready = [entry for entry in units if not entry["ready"]]

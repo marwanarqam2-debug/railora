@@ -28,7 +28,7 @@ from railora.store import Store
 
 def reading_coverage(store: Store, on_date: str) -> values.Report:
     """Sections and stations an active reading covers on the coverage_day."""
-    coverage_day = values.parse_date(on_date, field="on").isoformat()
+    coverage_day = values.judged_day(on_date)
     active = weather.list_readings(store, status="active", on_date=coverage_day)
     covered_sections: set[int] = set()
     covered_stations: set[str] = set()
@@ -193,7 +193,7 @@ def forecast_coverage(store: Store, from_date: str, to_date: str) -> values.Repo
 
 def coverage_report(store: Store, on_date: str) -> values.Report:
     """Reading, seasonal and treatment coverage in one dated headline."""
-    headline_day = values.parse_date(on_date, field="on").isoformat()
+    headline_day = values.judged_day(on_date)
     reading = reading_coverage(store, headline_day)
     seasonal = seasonal_coverage(store, headline_day)
     treated = treatment_coverage(store, headline_day)

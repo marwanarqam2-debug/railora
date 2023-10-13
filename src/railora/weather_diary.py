@@ -27,7 +27,7 @@ from railora.store import Store
 
 def daily_diary(store: Store, on_date: str) -> values.Report:
     """Everything the weather did on one date, in window order."""
-    diary_day = values.parse_date(on_date, field="on").isoformat()
+    diary_day = values.judged_day(on_date)
     readings = [
         reading
         for reading in weather.list_readings(store, on_date=diary_day)

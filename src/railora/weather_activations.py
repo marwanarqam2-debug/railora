@@ -231,7 +231,7 @@ def list_activations(
 
 def covering_activations(store: Store, on_date: str) -> list[SeasonalActivation]:
     """Activations covering a covering_day, live or since ended, for dated answers."""
-    covering_day = values.parse_date(on_date, field="on").isoformat()
+    covering_day = values.judged_day(on_date)
     return [row for row in list_activations(store) if row.covers_day(covering_day)]
 
 
@@ -243,7 +243,7 @@ def seasonal_impact(store: Store, on_date: str) -> values.Report:
     worst leg still does not fit is named a conflict, not averaged
     away across the season_day.
     """
-    season_day = values.parse_date(on_date, field="on").isoformat()
+    season_day = values.judged_day(on_date)
     covering = covering_activations(store, season_day)
     caps = [row.speed_cap_kmh for row in covering if row.speed_cap_kmh is not None]
     cap = min(caps) if caps else None

@@ -229,7 +229,7 @@ def forecast_accuracy(store: Store, from_date: str, to_date: str) -> values.Repo
 
 def adhesion_report(store: Store, on_date: str, *, at_min: int = 0) -> values.Report:
     """Every section's adhesion risk, treated or merely hoped for."""
-    adhesion_day = values.parse_date(on_date, field="on").isoformat()
+    adhesion_day = values.judged_day(on_date)
     minute = values.int_range(at_min, "at_min", 0, 1439)
     states = [
         treatment.adhesion_state(

@@ -387,7 +387,7 @@ def list_restrictions(
         _restriction_from_row,
     )
     if on_date is not None:
-        day = values.parse_date(on_date, field="on").isoformat()
+        day = values.judged_day(on_date)
         minute = values.int_range(at_min or 0, "at_min", 0, 2879)
         rows = [row for row in rows if row.in_force(day, minute)]
     return rows

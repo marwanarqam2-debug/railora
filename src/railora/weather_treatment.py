@@ -409,7 +409,7 @@ def adhesion_state(
     store: Store, section_from: str, section_to: str, *, on_date: str, at_min: int = 0
 ) -> values.Report:
     """A state_section's adhesion risk now: latest reading less recent treatment."""
-    state_day = values.parse_date(on_date, field="on").isoformat()
+    state_day = values.judged_day(on_date)
     minute = values.int_range(at_min, "at_min", 0, 1439)
     state_section = network.require_section(store, section_from, section_to)
     judged_at = weather.moment(state_day, minute)

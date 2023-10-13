@@ -115,6 +115,11 @@ def parse_date(text: str, *, field: str = "date") -> date:
     return parsed
 
 
+def judged_day(on_date: str) -> str:
+    """A dated answer's day, validated and normalised to ISO text."""
+    return parse_date(on_date, field="on").isoformat()
+
+
 def parse_date_range(
     from_date: str, to_date: str, *, max_days: int | None = None
 ) -> tuple[date, date]:
