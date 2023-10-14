@@ -126,7 +126,7 @@ WEATHER_COMMANDS: dict[str, Handler] = {
             **section_pair(a),
         )
     ),
-    "reading-show": lambda a, s: weather.reading_detail(s, a.reference),
+    "reading-show": lambda a, s: weather_reports.reading_detail(s, a.reference),
     "assess": lambda a, s: _assess(s, a.reference),
     "reading-withdraw": lambda a, s: weather.withdraw_reading(
         s, a.actor, a.reference, note=a.note
@@ -313,11 +313,11 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "treatment-gap": dated_report(weather_scenarios.treatment_gap),
     "seasonal-variant": dated_report(weather_scenarios.seasonal_variant),
     "treatment-proposal": dated_report(weather_scenarios.treatment_proposal),
-    "alerts": dated_report(weather_scenarios.alert_digest),
-    "checklist-template": lambda a, s: weather_seasons.apply_checklist_template(
+    "alerts": dated_report(weather_outlook.alert_digest),
+    "checklist-template": lambda a, s: weather_planning.apply_checklist_template(
         s, a.actor, a.code, owner=a.owner
     ),
-    "station-digest": dated_report(weather_scenarios.station_digest),
+    "station-digest": dated_report(weather_outlook.station_digest),
     "export-csv": lambda a, s: {
         "kind": a.kind,
         "csv": weather_sand.export_csv(s)

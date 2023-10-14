@@ -14,7 +14,7 @@ every blocker instead of a bare no.
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 from railora import crew, network, stock, values
 from railora import weather_activations as activations
@@ -222,4 +222,91 @@ def planning_digest(store: Store, on_date: str) -> values.Report:
             or planning_calendar["partial"]
             or any(g["partial"] for g in planning_gates)
         ),
+    }
+
+
+_CHECKLIST_TEMPLATES: dict[str, tuple[tuple[str, int], ...]] = {
+    "leaf_fall": (
+        ("Stock sand at every depot", 45),
+        ("Order railhead treatment gel", 40),
+        ("Brief drivers on low-adhesion technique", 30),
+        ("Walk the worst leaf-fall sections", 21),
+        ("Prove sanding units and treatment trains", 14),
+        ("Publish the leaf-fall variant timetable", 7),
+    ),
+    "winter": (
+        ("Prove snow-clearing equipment", 45),
+        ("Stock de-icing salt at points ends", 40),
+        ("Test point heaters on every route", 30),
+        ("Brief control on snow restriction bands", 21),
+        ("Check driver route knowledge for diversions", 14),
+        ("Publish the winter variant timetable", 7),
+    ),
+    "heat": (
+        ("Inspect rail assets scored inspect-first", 45),
+        ("Check expansion gaps on long welded rail", 40),
+        ("Prove lineside temperature sensors", 30),
+        ("Brief control on heat restriction bands", 21),
+        ("Stock water and shade at exposed stations", 14),
+        ("Publish the heat variant timetable", 7),
+    ),
+    "flood": (
+        ("Clear culverts under flood-prone sections", 45),
+        ("Prove flood gauges and alarms", 40),
+        ("Walk washout-prone embankments", 30),
+        ("Brief control on closure authority", 21),
+        ("Stage inspection possessions for closures", 14),
+        ("Publish flood diversion routes", 7),
+    ),
+}
+
+
+def checklist_template(plan_kind: str) -> list[values.Report]:
+    """The standard readiness tasks for a season kind, due offsets stated."""
+    kind = values.require_choice(plan_kind, seasons.PLAN_KINDS, field="plan kind")
+    return [
+        {"title": title, "due_days_before_season": offset}
+        for title, offset in _CHECKLIST_TEMPLATES[kind]
+    ]
+
+
+def apply_checklist_template(
+    store: Store, actor: str | None, plan_code: str, *, owner: str
+) -> values.Report:
+    """Seed a plan's checklist from its kind's standard template.
+
+    Tasks already open on the plan are skipped by title, so applying
+    the template twice -- or after hand-written items -- never
+    duplicates work. Due dates count back from the season start.
+    """
+    seasons_plan = seasons.get_plan(store, plan_code)
+    season_start = date.fromisoformat(seasons_plan.valid_from)
+    existing = {
+        seasons_item.title
+        for seasons_item in seasons.list_checklist(
+            store, plan_code=seasons_plan.code, status="open"
+        )
+    }
+    created: list[values.Report] = []
+    skipped: list[str] = []
+    for title, offset in _CHECKLIST_TEMPLATES[seasons_plan.kind]:
+        if title in existing:
+            skipped.append(title)
+            continue
+        seasons_item = seasons.add_checklist_item(
+            store,
+            actor,
+            seasons_plan.code,
+            title=title,
+            owner=owner,
+            due_on=(season_start - timedelta(days=offset)).isoformat(),
+        )
+        created.append(seasons_item.to_dict())
+    return {
+        "plan": seasons_plan.code,
+        "kind": seasons_plan.kind,
+        "created": created,
+        "created_total": len(created),
+        "skipped": skipped,
+        "partial": bool(skipped),
     }

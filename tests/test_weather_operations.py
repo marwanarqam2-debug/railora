@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from railora import weather_activations as activations
 from railora import weather_coverage as coverage
+from railora import weather_outlook as outlook
+from railora import weather_planning as planning
 from railora import weather_reports as reports
 from railora import weather_scenarios as scenarios
 from railora import weather_seasons as seasons
@@ -112,7 +114,7 @@ class ExpiryDigestTests(WeatherTestCase):
 class SeasonLifecycleTests(WeatherTestCase):
     def test_full_leaf_fall_season_lifecycle(self) -> None:
         ops_plan = self.draft_plan("SEASON26")
-        applied = seasons.apply_checklist_template(self.store, "sam", ops_plan.code, owner="sam")
+        applied = planning.apply_checklist_template(self.store, "sam", ops_plan.code, owner="sam")
         self.assertEqual(applied["created_total"], 6)
         for ops_item in seasons.list_checklist(self.store, plan_code=ops_plan.code):
             self.settle_done(ops_item, on_date="2026-09-30")
@@ -194,7 +196,7 @@ class TreatmentLifecycleTests(WeatherTestCase):
         self.assertIsNotNone(closure.possession_id)
         ops_briefing = self.briefing_today()
         self.assertEqual(ops_briefing["closures_in_force"], [closure.reference])
-        ops_alerts = scenarios.alert_digest(self.store, DAY)
+        ops_alerts = outlook.alert_digest(self.store, DAY)
         self.assertEqual(ops_alerts["alerts"][0]["level"], "closure")  # type: ignore[index]
         lifted = restrictions.lift_restriction(
             self.store,

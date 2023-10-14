@@ -8,6 +8,7 @@ from railora import network, weather
 from railora import weather_activations as activations
 from railora import weather_analytics as analytics
 from railora import weather_coverage as coverage
+from railora import weather_outlook as outlook
 from railora import weather_reports as reports
 from railora import weather_scenarios as scenarios
 from railora.values import parse_clock
@@ -467,7 +468,7 @@ class VariantProposalAlertTests(WeatherTestCase):
         self.assertFalse(proposal["partial"])
 
     def test_alert_digest_worst_first(self) -> None:
-        quiet = scenarios.alert_digest(self.store, DAY)
+        quiet = outlook.alert_digest(self.store, DAY)
         self.assertEqual(quiet["alerts_total"], 0)
         self.assertFalse(quiet["partial"])
         leaf = self.reading(adhesion_risk=84)
@@ -481,7 +482,7 @@ class VariantProposalAlertTests(WeatherTestCase):
             section_to="CRD",
         )
         self.restrict(flood, limit_kmh=None, closure=True, reason="culvert washout, ballast gone")
-        reports_digest = scenarios.alert_digest(self.store, DAY)
+        reports_digest = outlook.alert_digest(self.store, DAY)
         self.assertGreaterEqual(reports_digest["alerts_total"], 3)
         self.assertEqual(reports_digest["alerts"][0]["level"], "closure")  # type: ignore[index]
         self.assertEqual(reports_digest["closures"], 2)

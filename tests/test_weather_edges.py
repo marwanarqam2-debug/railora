@@ -7,6 +7,8 @@ import unittest
 from railora import interchange, weather
 from railora import weather_analytics as analytics
 from railora import weather_coverage as coverage
+from railora import weather_outlook as outlook
+from railora import weather_planning as planning
 from railora import weather_reports as reports
 from railora import weather_scenarios as scenarios
 from railora import weather_seasons as seasons
@@ -219,7 +221,7 @@ class ScenarioCliEdgeTests(WeatherTestCase):
 class ChecklistTemplateTests(WeatherTestCase):
     def test_template_seeds_and_skips_duplicates(self) -> None:
         edges_plan = self.draft_plan("TEMPLATE26")
-        applied = seasons.apply_checklist_template(self.store, "sam", edges_plan.code, owner="sam")
+        applied = planning.apply_checklist_template(self.store, "sam", edges_plan.code, owner="sam")
         self.assertEqual(applied["created_total"], 6)
         self.assertEqual(applied["skipped"], [])
         self.assertFalse(applied["partial"])
@@ -227,7 +229,7 @@ class ChecklistTemplateTests(WeatherTestCase):
         self.assertEqual(len(edges_items), 6)
         self.assertEqual(edges_items[0].title, "Stock sand at every depot")
         self.assertEqual(edges_items[0].due_on, "2026-08-17")
-        again = seasons.apply_checklist_template(self.store, "sam", edges_plan.code, owner="sam")
+        again = planning.apply_checklist_template(self.store, "sam", edges_plan.code, owner="sam")
         self.assertEqual(again["created_total"], 0)
         self.assertEqual(len(again["skipped"]), 6)  # type: ignore[arg-type]
         self.assertTrue(again["partial"])
@@ -270,7 +272,7 @@ class CsvAndStationDigestTests(WeatherTestCase):
         self.assertIn("leaf_fall", exported["csv"])  # type: ignore[arg-type]
 
     def test_station_digest_worst_first(self) -> None:
-        quiet = scenarios.station_digest(self.store, DAY)
+        quiet = outlook.station_digest(self.store, DAY)
         self.assertEqual(quiet["stations_total"], 3)
         self.assertEqual(quiet["stations_partial"], 0)
         self.assertFalse(quiet["partial"])
@@ -285,7 +287,7 @@ class CsvAndStationDigestTests(WeatherTestCase):
         )
         leaf = self.reading(adhesion_risk=87)
         self.restrict(leaf, limit_kmh=45)
-        edges_digest = scenarios.station_digest(self.store, DAY)
+        edges_digest = outlook.station_digest(self.store, DAY)
         self.assertTrue(edges_digest["partial"])
         edges_stations = {
             edges_entry["station"]: edges_entry for edges_entry in edges_digest["stations"]

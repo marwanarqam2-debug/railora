@@ -448,3 +448,27 @@ def reading_chain(store: Store, reference: str) -> values.Report:
         "current": chain[-1].reference,
         "partial": chain[-1].status != "active",
     }
+
+
+def reading_detail(store: Store, reference: str) -> values.Report:
+    """One reading with the restrictions and treatment runs it triggered."""
+    detailed_reading = weather.get_reading(store, reference)
+    restrictions = records.dict_rows(
+        store,
+        "SELECT r.reference AS reference, r.kind AS kind, r.limit_kmh AS limit_kmh, "
+        "r.status AS status, s.from_code || '-' || s.to_code AS section "
+        "FROM weather_restrictions r JOIN sections s ON s.id = r.section_id "
+        "WHERE r.reading_id = ? ORDER BY r.imposed_on, r.imposed_min, r.reference",
+        (detailed_reading.id,),
+    )
+    treatments = records.dict_rows(
+        store,
+        "SELECT reference, kind, status, run_on FROM treatment_runs "
+        "WHERE reading_id = ? ORDER BY run_on, start_min, reference",
+        (detailed_reading.id,),
+    )
+    return {
+        "detailed_reading": detailed_reading.to_dict(),
+        "restrictions": restrictions,
+        "treatments": treatments,
+    }

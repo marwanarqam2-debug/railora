@@ -16,6 +16,7 @@ from datetime import timedelta
 
 from railora import network, records, values, weather
 from railora import weather_reports as reports
+from railora import weather_restrictions as restrictions
 from railora import weather_sand as sand
 from railora import weather_seasons as seasons
 from railora import weather_treatment as treatment
@@ -205,4 +206,156 @@ def sand_cover_outlook(store: Store, on_date: str) -> values.Report:
         "cover_after_demand_kg": balance - demand,
         "stores_below_reorder": stock["stores_below_reorder"],
         "partial": balance < demand or bool(stock["partial"]),
+    }
+
+
+def alert_digest(store: Store, on_date: str) -> values.Report:
+    """Passenger-facing weather alerts for the day, worst first.
+
+    Critical readings, closures and restrictions in force become
+    alert lines a passenger information system can publish verbatim:
+    phenomenon, place, window and what it means for trains. Minor
+    weather with no restriction stays out of the digest.
+    """
+    digest_day = values.judged_day(on_date)
+    scenarios_alerts: list[values.Report] = []
+    for scenarios_reading in weather.list_readings(store, status="active", on_date=digest_day):
+        judged = scenarios_reading.assessment
+        if (
+            scenarios_reading.severity != "critical"
+            and judged.limit_kmh is None
+            and not judged.closure
+        ):
+            continue
+        scenarios_alerts.append(
+            {
+                "level": "closure" if judged.closure else scenarios_reading.severity,
+                "phenomenon": scenarios_reading.phenomenon,
+                "place": scenarios_reading.place,
+                "window": values.clock_window(
+                    scenarios_reading.start_min, scenarios_reading.end_min
+                ),
+                "message": (
+                    f"{scenarios_reading.phenomenon} at {scenarios_reading.place}: "
+                    + (
+                        "line closed"
+                        if judged.closure
+                        else f"trains limited to {judged.limit_kmh} km/h"
+                        if judged.limit_kmh is not None
+                        else "delays possible"
+                    )
+                ),
+                "reading": scenarios_reading.reference,
+            }
+        )
+    for scenarios_row in restrictions.list_restrictions(store, status="active"):
+        if not scenarios_row.in_force(digest_day, 12 * 60):
+            continue
+        scenarios_alerts.append(
+            {
+                "level": "closure" if scenarios_row.kind == "closure" else "restriction",
+                "phenomenon": scenarios_row.phenomenon,
+                "place": scenarios_row.section,
+                "window": values.clock_window(scenarios_row.imposed_min, scenarios_row.expires_min),
+                "message": (
+                    f"{scenarios_row.section} closed for "
+                    f"{scenarios_row.phenomenon}: {scenarios_row.reason}"
+                    if scenarios_row.kind == "closure"
+                    else f"{scenarios_row.section} limited to "
+                    f"{scenarios_row.limit_kmh} km/h: {scenarios_row.reason}"
+                ),
+                "reading": scenarios_row.reading_reference,
+            }
+        )
+    level_rank = {"closure": 0, "critical": 1, "restriction": 2, "major": 3, "minor": 4}
+    scenarios_alerts.sort(
+        key=lambda entry: (level_rank.get(str(entry["level"]), 9), str(entry["place"]))
+    )
+    return {
+        "on_date": digest_day,
+        "alerts": scenarios_alerts,
+        "alerts_total": len(scenarios_alerts),
+        "closures": sum(
+            1 for scenarios_entry in scenarios_alerts if scenarios_entry["level"] == "closure"
+        ),
+        "partial": any(
+            scenarios_entry["level"] == "closure" for scenarios_entry in scenarios_alerts
+        ),
+    }
+
+
+def station_digest(store: Store, on_date: str) -> values.Report:
+    """Weather by station: readings, touching restrictions, alerts.
+
+    Station staff ask a narrower question than control: what is
+    happening at my station today? Each station collects the active
+    readings pinned to it, the restrictions on sections touching it,
+    and the alert lines naming it, worst station first.
+    """
+    digest_day = values.judged_day(on_date)
+    active = weather.list_readings(store, status="active", on_date=digest_day)
+    scenarios_in_force = [
+        scenarios_row
+        for scenarios_row in restrictions.list_restrictions(store, status="active")
+        if scenarios_row.in_force(digest_day, 12 * 60)
+    ]
+    scenarios_digest = alert_digest(store, digest_day)
+    alert_rows = scenarios_digest["alerts"]
+    scenarios_alerts = alert_rows if isinstance(alert_rows, list) else []
+    station_entries: list[values.Report] = []
+    for station in network.list_stations(store):
+        station_readings = [
+            scenarios_row for scenarios_row in active if scenarios_row.station_code == station.code
+        ]
+        touching = [
+            scenarios_row
+            for scenarios_row in scenarios_in_force
+            if station.code in scenarios_row.section.split("-")
+        ]
+        station_alerts = [
+            scenarios_entry
+            for scenarios_entry in scenarios_alerts
+            if isinstance(scenarios_entry, dict) and scenarios_entry.get("place") == station.code
+        ]
+        critical = [
+            scenarios_row
+            for scenarios_row in station_readings
+            if scenarios_row.severity == "critical"
+        ]
+        station_entries.append(
+            {
+                "station": station.code,
+                "name": station.name,
+                "active_readings": len(station_readings),
+                "critical_readings": [scenarios_row.reference for scenarios_row in critical],
+                "phenomena": sorted(
+                    {scenarios_row.phenomenon for scenarios_row in station_readings}
+                ),
+                "restrictions_touching": [scenarios_row.reference for scenarios_row in touching],
+                "closures_touching": [
+                    scenarios_row.reference
+                    for scenarios_row in touching
+                    if scenarios_row.kind == "closure"
+                ],
+                "alerts": len(station_alerts),
+                "partial": bool(
+                    critical or any(scenarios_row.kind == "closure" for scenarios_row in touching)
+                ),
+            }
+        )
+    station_entries.sort(
+        key=lambda entry: (
+            -len(entry["closures_touching"]),  # type: ignore[arg-type]
+            -len(entry["critical_readings"]),  # type: ignore[arg-type]
+            str(entry["station"]),
+        )
+    )
+    return {
+        "on_date": digest_day,
+        "stations": station_entries,
+        "stations_total": len(station_entries),
+        "stations_partial": sum(
+            1 for scenarios_entry in station_entries if scenarios_entry["partial"]
+        ),
+        "partial": any(scenarios_entry["partial"] for scenarios_entry in station_entries),
     }

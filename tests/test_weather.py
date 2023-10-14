@@ -9,6 +9,7 @@ from railora import asset_restrictions as asset_limits
 from railora import assets, disruptions, observability, possessions, weather
 from railora import weather_activations as activations
 from railora import weather_impact as impact
+from railora import weather_reports as reports
 from railora import weather_restrictions as restrictions
 from railora import weather_scenarios as scenarios
 from railora import weather_seasons as seasons
@@ -251,7 +252,7 @@ class AssessmentTests(WeatherTestCase):
             self.store, "pat", revised.reference, note="wrong sensor"
         )
         self.assertEqual(withdrawn.status, "withdrawn")
-        detail = weather.reading_detail(self.store, withdrawn.reference)
+        detail = reports.reading_detail(self.store, withdrawn.reference)
         self.assertEqual(detail["restrictions"], [])
 
 
