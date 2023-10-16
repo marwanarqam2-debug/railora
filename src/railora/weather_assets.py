@@ -128,3 +128,53 @@ def flood_watch(store: Store, on_date: str) -> values.Report:
 def wind_watch(store: Store, on_date: str) -> values.Report:
     """Overhead equipment and structures a wind day threatens."""
     return phenomenon_watch(store, "wind", on_date)
+
+
+def patrol_plan(store: Store, on_date: str) -> values.Report:
+    """Inspect-first assets grouped into a walkable patrol order.
+
+    The asset watch ranks individual assets; a patrol walks sections.
+    Grouping the inspect-first list by section, worst section first,
+    with a stated time allowance (forty minutes to reach and walk a
+    section, twenty-five to examine each asset on it), turns the
+    watch into a shift plan a supervisor can staff and sequence
+    before the first train meets the weather.
+    """
+    judged_day = values.judged_day(on_date)
+    combined_watch = asset_weather_watch(store, judged_day)
+    places: dict[str, dict[str, object]] = {}
+    for watch_row in values.report_rows(combined_watch["watches"]):
+        for asset_row in values.report_rows(watch_row["assets"]):
+            if asset_row["inspect_first"]:
+                place_name = str(asset_row["section"] or asset_row["station"] or "unplaced")
+                bucket = places.setdefault(place_name, {"codes": [], "kinds": set(), "worst": 0})
+                codes = bucket["codes"]
+                assert isinstance(codes, list)
+                codes.append(str(asset_row["asset"]))
+                kinds = bucket["kinds"]
+                assert isinstance(kinds, set)
+                kinds.add(str(watch_row["phenomenon"]))
+                bucket["worst"] = max(
+                    records.as_int(bucket["worst"]), records.as_int(asset_row["risk_score"])
+                )
+    patrol_rows = [
+        {
+            "place": place_name,
+            "assets": sorted(values.text_rows(bucket["codes"])),
+            "phenomena": sorted(bucket["kinds"]),  # type: ignore[arg-type]
+            "worst_risk_score": bucket["worst"],
+            "estimated_minutes": 40 + 25 * len(values.text_rows(bucket["codes"])),
+        }
+        for place_name, bucket in places.items()
+    ]
+    patrol_rows.sort(key=lambda row: (-records.as_int(row["worst_risk_score"]), str(row["place"])))
+    return {
+        "on": judged_day,
+        "patrols": patrol_rows,
+        "places_to_patrol": len(patrol_rows),
+        "assets_to_inspect": sum(len(values.text_rows(row["assets"])) for row in patrol_rows),
+        "estimated_minutes_total": sum(
+            records.as_int(row["estimated_minutes"]) for row in patrol_rows
+        ),
+        "partial": bool(patrol_rows),
+    }

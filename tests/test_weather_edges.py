@@ -240,17 +240,17 @@ class ChecklistTemplateTests(WeatherTestCase):
 
     def test_template_for_every_kind(self) -> None:
         for kind in ("leaf_fall", "winter", "heat", "flood"):
-            template = seasons.checklist_template(kind)
+            template = planning.checklist_template(kind)
             self.assertEqual(len(template), 6)
             self.assertTrue(all(edges_entry["due_days_before_season"] for edges_entry in template))
         winter_titles = [
-            edges_entry["title"] for edges_entry in seasons.checklist_template("winter")
+            edges_entry["title"] for edges_entry in planning.checklist_template("winter")
         ]
         self.assertIn("Test point heaters on every route", winter_titles)
-        flood_titles = [edges_entry["title"] for edges_entry in seasons.checklist_template("flood")]
+        flood_titles = [edges_entry["title"] for edges_entry in planning.checklist_template("flood")]
         self.assertIn("Clear culverts under flood-prone sections", flood_titles)
         with self.assertRaises(RailoraError):
-            seasons.checklist_template("monsoon")
+            planning.checklist_template("monsoon")
 
 
 class CsvAndStationDigestTests(WeatherTestCase):

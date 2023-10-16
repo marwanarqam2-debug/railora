@@ -912,3 +912,21 @@ class WeatherCrewTests(WeatherTestCase):
         self.assertTrue(relief["heat_relief"])
         season = self.cli_ok("weather", "season-exposure", "--from", DAY, "--to", DAY)
         self.assertEqual(season["most_exposed"], "DRV1")
+
+
+class PatrolPlanTests(WeatherTestCase):
+    def test_patrol_groups_inspect_first_assets_by_place(self) -> None:
+        from railora import weather_assets as asset_watch
+
+        self.rail_asset("PTS1", "points", "poor", "2010-01-01")
+        self.rail_asset("BAL1", "ballast", "critical", "2010-01-01")
+        self.reading(phenomenon="ice", severity="critical", adhesion_risk=None, temp_tenths_c=-60)
+        self.flood()
+        plan = asset_watch.patrol_plan(self.store, DAY)
+        assert plan["places_to_patrol"] == 1 and plan["assets_to_inspect"] == 2
+        assert plan["patrols"][0]["place"] == "ALP-BRK"  # type: ignore[index]
+        assert plan["estimated_minutes_total"] == 90 and plan["partial"] is True
+        quiet_day = asset_watch.patrol_plan(self.store, "2026-12-25")
+        assert quiet_day["places_to_patrol"] == 0 and quiet_day["partial"] is False
+        via_cli = self.cli_partial("weather", "patrol-plan", "--on", DAY)
+        assert via_cli["assets_to_inspect"] == 2

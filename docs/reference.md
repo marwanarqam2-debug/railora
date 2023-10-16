@@ -1376,6 +1376,8 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   season's weather, most exposed named.
 - `weather phenomenon-crew --from DATE --to DATE` — crew exposure
   by phenomenon.
+- `weather patrol-plan --on DATE` — inspect-first assets grouped by
+  section into a patrol order with time allowances.
 
 ## report
 

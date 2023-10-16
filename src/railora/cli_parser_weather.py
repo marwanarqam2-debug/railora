@@ -336,3 +336,4 @@ def add_weather_commands(commands: SubParsers) -> None:
     ):
         crew_leaf = helpers.leaf(weather, crew_name, crew_help)
         helpers.range_args(crew_leaf)
+    _dated_leaf(weather, "patrol-plan", "inspect-first assets as a patrol order")

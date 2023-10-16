@@ -1829,3 +1829,13 @@ the stated thresholds, with the advice stated. Across a season,
 duty -- the same driver through every critical day is a roster risk,
 not a coincidence -- and `weather phenomenon-crew` ranks which
 weather the crews actually worked hardest.
+
+### Weather patrol plan
+
+The asset watch ranks individual assets; a patrol walks sections.
+`weather patrol-plan --on DATE` groups the inspect-first list by
+section, worst section first, with a stated time allowance per
+section and per asset, so a supervisor can staff and sequence the
+walk before the first train meets the weather. A quiet day plans no
+patrols and answers whole; a day with inspect-first assets answers
+partial until the patrol has walked.

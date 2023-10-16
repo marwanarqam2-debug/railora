@@ -484,4 +484,5 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "relief-watch": dated_report(weather_crew.relief_watch),
     "season-exposure": range_report(weather_crew.season_exposure),
     "phenomenon-crew": range_report(weather_crew.phenomenon_crew),
+    "patrol-plan": dated_report(weather_assets.patrol_plan),
 }
