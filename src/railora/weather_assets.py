@@ -151,9 +151,10 @@ def patrol_plan(store: Store, on_date: str) -> values.Report:
                 codes = bucket["codes"]
                 assert isinstance(codes, list)
                 codes.append(str(asset_row["asset"]))
-                kinds = bucket["kinds"]
-                assert isinstance(kinds, set)
-                kinds.add(str(watch_row["phenomenon"]))
+                kinds = values.text_rows(bucket["kinds"])
+                if str(watch_row["phenomenon"]) not in kinds:
+                    kinds.append(str(watch_row["phenomenon"]))
+                bucket["kinds"] = kinds
                 bucket["worst"] = max(
                     records.as_int(bucket["worst"]), records.as_int(asset_row["risk_score"])
                 )
@@ -161,7 +162,7 @@ def patrol_plan(store: Store, on_date: str) -> values.Report:
         {
             "place": place_name,
             "assets": sorted(values.text_rows(bucket["codes"])),
-            "phenomena": sorted(bucket["kinds"]),  # type: ignore[arg-type]
+            "phenomena": sorted(values.text_rows(bucket["kinds"])),
             "worst_risk_score": bucket["worst"],
             "estimated_minutes": 40 + 25 * len(values.text_rows(bucket["codes"])),
         }

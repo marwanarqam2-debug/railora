@@ -1839,3 +1839,42 @@ section and per asset, so a supervisor can staff and sequence the
 walk before the first train meets the weather. A quiet day plans no
 patrols and answers whole; a day with inspect-first assets answers
 partial until the patrol has walked.
+
+A worked patrol morning: frost is forecast critical on the
+ALP–BRK section and the points there are poor with an inspection
+long overdue, while ballast on the same section is critical. The
+asset watch marks both inspect-first. The patrol plan answers one
+place to patrol, ALP–BRK, two assets to inspect, phenomena ice and
+flood if flood water is also standing, and ninety estimated
+minutes: forty to reach and walk the section, twenty-five to
+examine each asset. The supervisor staffs one patrol of two,
+sequences it before the first passenger service, and re-runs the
+plan after the walk: assets examined and cleared drop out of the
+inspect-first list only when their condition or inspection record
+genuinely changes, never because the plan was printed. Where two
+sections compete, the patrol order puts the worse risk score
+first, so a critical flood section is walked before a merely
+frosty one even when the frosty one is nearer the depot. The plan
+is advice, not a possession: it books no line block, authorises no
+work, and lifts no restriction. Those remain the possession,
+work-order and restriction workflows, which the patrol findings
+feed with evidence gathered on the ground.
+
+Staffing the patrol follows the estimate, not optimism. Ninety
+minutes of walking and examining is one patrol of two for a
+morning, allowing for access, radio checks and the walk back;
+two places at sixty-five minutes each is either two patrols in
+parallel or one patrol accepting that the second section is
+examined after the first trains have passed, which the partial
+answer keeps visible rather than hiding. Findings feed three
+workflows. A defect found on the walk becomes a work order
+against the asset, with the patrol date as its evidence. A
+condition grade that no longer matches the ground is corrected
+through the asset register, which changes future watches
+honestly. And where the patrol finds the weather itself worse
+than the reading claimed, a fresh observation supersedes the
+forecast, so restrictions are judged on measured ground truth.
+The patrol never edits the watch directly: the watch is derived
+from readings, condition and inspection dates, and every input
+has its own audited workflow. That separation is what makes the
+morning plan trustworthy enough to staff from.

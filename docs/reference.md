@@ -1377,7 +1377,11 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
 - `weather phenomenon-crew --from DATE --to DATE` — crew exposure
   by phenomenon.
 - `weather patrol-plan --on DATE` — inspect-first assets grouped by
-  section into a patrol order with time allowances.
+  section into a patrol order with time allowances: forty minutes
+  to reach and walk a section, twenty-five to examine each asset
+  on it, worst risk score first. The plan books no line block and
+  lifts no restriction; it sequences the walk the asset watch
+  calls for. Answers partial while any place needs patrolling.
 
 ## report
 

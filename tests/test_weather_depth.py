@@ -930,3 +930,48 @@ class PatrolPlanTests(WeatherTestCase):
         assert quiet_day["places_to_patrol"] == 0 and quiet_day["partial"] is False
         via_cli = self.cli_partial("weather", "patrol-plan", "--on", DAY)
         assert via_cli["assets_to_inspect"] == 2
+
+
+class PatrolOrderingTests(WeatherTestCase):
+    def test_worse_section_is_patrolled_first(self) -> None:
+        from railora import weather_assets as asset_watch
+
+        self.rail_asset("PTS1", "points", "poor", "2010-01-01")
+        from railora import assets
+
+        assets.register_asset(
+            self.store,
+            "sam",
+            "OHL2",
+            kind="overhead_line",
+            name="overhead line OHL2",
+            section_from="BRK",
+            section_to="CRD",
+            condition_grade="critical",
+            installed_on="2010-01-01",
+        )
+        self.reading(phenomenon="ice", severity="critical", adhesion_risk=None, temp_tenths_c=-60)
+        self.reading(
+            phenomenon="wind",
+            severity="critical",
+            adhesion_risk=None,
+            temp_tenths_c=None,
+            gust_kmh=130,
+            wind_kmh=90,
+            section_from="BRK",
+            section_to="CRD",
+        )
+        plan = asset_watch.patrol_plan(self.store, DAY)
+        places = [row["place"] for row in plan["patrols"]]  # type: ignore[union-attr]
+        assert set(places) == {"ALP-BRK", "BRK-CRD"}
+        scores = [row["worst_risk_score"] for row in plan["patrols"]]  # type: ignore[union-attr]
+        assert scores == sorted(scores, reverse=True)
+        assert plan["estimated_minutes_total"] == 130
+        assert plan["assets_to_inspect"] == 2
+
+    def test_patrol_plan_rejects_a_malformed_day(self) -> None:
+        from railora import weather_assets as asset_watch
+        from railora.errors import ValidationError
+
+        with self.assertRaises(ValidationError):
+            asset_watch.patrol_plan(self.store, "24-12-2026")
