@@ -317,6 +317,11 @@ _REFERENCE_QUERIES = {
     "weather_notices": "SELECT id FROM weather_notices WHERE reference = ?",
     "weather_drills": "SELECT id FROM weather_drills WHERE reference = ?",
     "weather_equipment_checks": "SELECT id FROM weather_equipment_checks WHERE reference = ?",
+    "crossing_events": "SELECT id FROM crossing_events WHERE reference = ?",
+    "crossing_assessments": "SELECT id FROM crossing_assessments WHERE reference = ?",
+    "crossing_proposals": "SELECT id FROM crossing_proposals WHERE reference = ?",
+    "lineside_inspections": "SELECT id FROM lineside_inspections WHERE reference = ?",
+    "trespass_reports": "SELECT id FROM trespass_reports WHERE reference = ?",
 }
 
 
