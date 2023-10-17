@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TypeVar
 
+from railora import values
 from railora.errors import StorageError, ValidationError, require_actor
 from railora.migrations import MIGRATIONS
 
@@ -201,7 +202,7 @@ class Store:
             (actor, action, entity, entity_id, detail, utc_now_iso()),
         )
 
-    def audit_entries(self, entity: str | None = None, limit: int = 100) -> list[dict[str, object]]:
+    def audit_entries(self, entity: str | None = None, limit: int = 100) -> list[values.Report]:
         if limit < 1 or limit > 10000:
             raise ValidationError("limit must be between 1 and 10000")
         # The ordering is a literal, never assembled: identifiers cannot be

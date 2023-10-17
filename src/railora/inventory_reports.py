@@ -20,7 +20,7 @@ def list_inventory(
     service_code: str | None = None,
     service_date: str | None = None,
     status: str | None = None,
-) -> list[dict[str, object]]:
+) -> list[values.Report]:
     wanted_service = values.code_or_none(service_code, field="service filter")
     wanted_day = values.date_or_none(service_date, field="service date")
     wanted_status = values.choice_or_none(status, inventory.OPEN_CLOSED, field="status")
@@ -41,7 +41,7 @@ def list_inventory(
     ]
 
 
-def yield_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def yield_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Load factor, revenue per available seat and bucket mix per inventory."""
     start, end = values.parse_date_range(from_date, to_date, max_days=None)
     entries = [
@@ -54,7 +54,7 @@ def yield_report(store: Store, from_date: str, to_date: str) -> dict[str, object
     revenue = sum(records.as_int(e["revenue_cents"]) for e in entries)
     mix: dict[str, int] = {}
     for entry in entries:
-        entry_buckets = cast("list[dict[str, object]]", entry["buckets"])
+        entry_buckets = cast("list[values.Report]", entry["buckets"])
         for bucket in entry_buckets:
             name = str(bucket["bucket"])
             mix[name] = mix.get(name, 0) + records.as_int(bucket["sold"])

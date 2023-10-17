@@ -58,7 +58,7 @@ class FreightLoad(records.Record):
 
     presentation_drop = ("id",)
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {"wagons": self.wagons, "free_kg": self.capacity_kg - self.weight_kg}
 
 
@@ -210,7 +210,7 @@ def transition_load(store: Store, actor: str | None, reference: str, target: str
     return get_load(store, load.reference)
 
 
-def load_detail(store: Store, reference: str) -> dict[str, object]:
+def load_detail(store: Store, reference: str) -> values.Report:
     load = get_load(store, reference)
     members = records.dict_rows(
         store,

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import io
-import json
 import unittest
 from typing import cast
 
@@ -14,7 +12,6 @@ from railora import signalling_failures as failures
 from railora import signalling_protection as protection
 from railora import signalling_reliability as reliability
 from railora import signalling_routes as routes
-from railora.cli import main
 from railora.values import parse_clock
 from railora_fixtures import DAY, ServiceTestCase
 
@@ -625,12 +622,6 @@ class EdgeAnalyticsTests(AnalyticsTestCase):
 
 
 class AnalyticsCliTests(AnalyticsTestCase):
-    def run_cli(self, *argv: str) -> tuple[int, dict[str, object]]:
-        out, err = io.StringIO(), io.StringIO()
-        code = main(["--db", str(self.store.path), "--json", *argv], out=out, err=err)
-        payload = json.loads(out.getvalue()) if out.getvalue().strip() else {}
-        return code, cast(dict[str, object], payload)
-
     def test_range_analytics_commands(self) -> None:
         self.seed_failures("cli-dated")
         for command in (

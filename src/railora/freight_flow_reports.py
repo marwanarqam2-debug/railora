@@ -18,16 +18,16 @@ def _percent(used: int, capacity: int) -> float:
     return round(100.0 * used / capacity, 1) if capacity else 0.0
 
 
-def flow_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def flow_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Tonnage by corridor and hub, bottleneck sections, over a range."""
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
+    start, end = values.year_range(from_date, to_date)
     days = (end - start).days + 1
     flows = [
         flow
         for flow in freight_flows.list_flows(store)
         if flow.status != "cancelled" and start.isoformat() <= flow.planned_on <= end.isoformat()
     ]
-    corridors: dict[tuple[str, str], dict[str, object]] = {}
+    corridors: dict[tuple[str, str], values.Report] = {}
     hub_kg: dict[str, int] = {}
     section_kg: dict[int, int] = {}
     terminals = {t.station_code: t for t in freight_terminals.list_terminals(store)}

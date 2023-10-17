@@ -701,3 +701,1180 @@ Inspection and expiry forecasts carry the same forward-looking
 contract: buckets are counted from the stated day, overdue and
 expired entries sort worst first, and a bucket with many entries is
 a workload to staff, not a surprise to discover on the due date.
+
+## Weather, adhesion and seasonal operations
+
+Weather enters Railora as readings: a forecast or an observation of one
+phenomenon -- wind, rain, snow, ice, heat, fog, leaf-fall or flood -- at
+one station or on one section for a dated window, carrying the
+measurement that defines it. Leaf-fall carries an adhesion risk score,
+fog a visibility, heat and ice a temperature in tenths of a degree,
+wind a gust speed, rain and flood a precipitation depth. A reading
+whose numbers contradict its phenomenon is refused, so the register
+can be trusted downstream. A revised forecast supersedes the one it
+replaces by reference; the replaced forecast stays as history, and a
+reading recorded wrong is withdrawn by a second person, never while a
+restriction still stands on it.
+
+Every reading is assessed against stated thresholds: the speed the
+weather warrants, a closure where running at any speed is unsafe, or
+nothing where the weather is merely noted. Severity floors the
+answer -- a critical reading never warrants more than 60 km/h, a major
+one never more than 90 -- however mild its single measured number
+looks. Imposing a restriction looser than the assessment is refused,
+as is a mere restriction where the assessment warrants closure, and
+a restriction where the assessment warrants nothing. Restrictions run
+at most 72 hours; longer weather is a seasonal plan. A flood closure
+can carry its paperwork with it: the weather disruption declared for
+passengers and the possession proposed for the engineers who inspect
+the line before it reopens. Lifting is a second person's act, and
+lifting a closure can resolve its disruption in the same breath.
+
+```bash
+railora --db network.db --actor sam weather observe --phenomenon leaf_fall \
+  --severity major --on 2022-12-24 --start 06:00 --end 18:00 \
+  --section-from ALP --section-to BRK --adhesion-risk 80
+railora --db network.db weather readings --on 2022-12-24
+railora --db network.db weather pareto --from 2022-12-01 --to 2022-12-24
+railora --db network.db weather effective ALP BRK --on 2022-12-24 --at 09:00
+railora --db network.db weather impact ALP BRK --on 2022-12-24 \
+  --start 08:00 --end 10:00 --limit-kmh 100
+```
+
+`weather effective` is the one speed question control asks: line
+speed as slowed by asset restrictions in force that day, weather
+restrictions in force that minute and any seasonal cap covering the
+day, with closure stated plainly. `weather impact` prices a limit
+against the published timetable before it is imposed -- the extra
+minutes each leg needs at the restricted speed and whether the
+scheduled leg still contains them -- so a restriction that cannot be
+timetabled is a named conflict, not a surprise at the platform.
+
+Adhesion treatment is a train, and is planned like one: a powered
+unit and a driver qualified for both ends of the section, clear of
+formed services, rostered duties, approved possessions and weather
+closures, authorised by a second person who re-checks every
+commitment, and completed with the sand actually laid. Treatment
+decays over twelve hours, so `weather adhesion` judges every section
+from its latest leaf-fall or ice reading less recent treatment, and
+names the high-risk sections that are untreated rather than merely
+hoped for.
+
+Seasonal plans are the standing answer prepared before the season:
+leaf-fall, winter, heat and flood plans state the measured thresholds
+that trigger them, the timetable response while they run -- a speed
+cap, extra minutes per leg, a treatment interval -- and the readiness
+checklist that must be worked in the run-up. A plan is drafted,
+approved by a second person, then activated by a qualifying reading
+that meets every threshold or by hand with a second person's
+authority and a stated reason. One live activation per kind keeps two
+leaf-fall timetables from running at once. While an activation covers
+a day its cap joins the effective speed everywhere and
+`weather season-impact` prices its extra minutes into the day's
+services leg by leg, naming the services whose worst leg the
+allowance cannot absorb. Checklist work is done, or waived over its
+owner's head with a reason -- waived counts toward readiness as
+waived, never as done -- and `weather readiness` exits 1 while work
+is overdue or a season starts within 30 days unready.
+
+```bash
+railora --db network.db --actor sam weather season-add LEAF26 \
+  --kind leaf_fall --name "Leaf-fall 2022" --valid-from 2022-10-01 \
+  --valid-to 2022-12-31 --trigger leaf_fall --adhesion-risk-at-least 70 \
+  --speed-cap-kmh 65 --extra-minutes-per-leg 3 --treatment-interval-days 2
+railora --db network.db --actor pat weather season-approve LEAF26
+railora --db network.db weather seasons --on 2022-12-24
+railora --db network.db weather season-impact --on 2022-12-24
+```
+
+Two reports keep the system honest after the fact. `weather accuracy`
+scores every forecast against the observation that followed it at the
+same place: hits, severity exact, under- and over-forecast, false
+alarms and misses counted separately because a railway feels them
+differently, plus measured error in temperature, gust and
+precipitation. `weather delay-attribution` sets weather incident
+delay against all incident delay over a range, by severity and worst
+service, so a bad month cannot hide behind a good average; the range
+report carries it alongside readings, restrictions, closure minutes,
+treatment and activations. On a hot day `weather heat-watch` scores
+the rail assets a heat reading touches -- temperature band plus
+condition plus overdue inspection -- because hot, poor and unexamined
+rail is the combination that buckles, and it sorts to the top for
+inspection first. Health warnings count active weather restrictions
+and closures, critical readings, the day's treatment runs, overdue
+seasonal checklist work and live activations, and Prometheus gauges
+carry each weather register by status.
+Analytics over a range say where to spend attention: `weather pareto`
+ranks phenomena by severity-weighted readings, `weather place-summary`
+collects closure minutes by section, `weather monthly-trend` shows
+whether the burden is growing, and the restriction, treatment and
+activation summaries judge how long closures lasted, whether treatment
+trains ran when planned and how often a season was switched on by a
+reading rather than by hand. Coverage on a day says whether anyone is
+looking: `weather coverage` names sections no active reading covers,
+`weather exceedances` counts readings past the hard thresholds,
+`weather seasonal-coverage` and `weather treatment-coverage` set plans
+and treatment against the risk, and `weather coverage-report`
+headlines them together.
+Scenarios look forward: `weather stress-test` prices a hypothetical
+flood, gust front or leaf-fall peak against a whole day's published
+services before the reading is real, `weather briefing` gathers the
+morning's sky, limits, adhesion risk, heat watch and readiness into
+one answer, `weather recovery` judges which restrictions in force
+are ready to lift and which still guard a live reading, and
+`weather treatment-gap` sets each section's last treatment against
+the interval its running season promises.
+The seasonal variant re-times a day's published services under the
+running seasons, stop by stop, so the timetable passengers see already
+carries the leaf-fall allowance. Where the treatment gap names a
+section, `weather treatment-proposal` crews a small-hours run on paper
+-- first available powered unit, a driver qualified for both ends --
+or says plainly why none can be proposed. `weather alerts` turns
+critical readings, closures and restrictions into passenger-facing
+lines, worst first.
+
+### Thresholds in full
+
+The assessment bands are stated once, in the weather module, and every
+surface -- restriction imposition, exceedance counting, stress tests,
+alerts -- reads the same answer. Wind is judged by gust: 60 km/h of
+gust warrants 100 km/h on the line, 75 warrants 80, 90 warrants 60 and
+110 warrants 40; a critical gust of 140 or more warrants closure. Fog
+is judged by visibility: 1000 metres warrants 80, 500 warrants 65,
+200 warrants 50 and 50 warrants 30. Snow depth bands run 1, 5, 15 and
+30 centimetres against 80, 65, 50 and 40, with 40 centimetres at
+critical severity closing the line. Ice is judged by temperature:
+2.0 degrees warrants 80, freezing warrants 65 and minus five warrants
+50. Heat runs the other way: 32 degrees warrants 85, 35 warrants 70,
+40 warrants 55 and 45 warrants 40, because rail that is hot, poor and
+unexamined is the rail that buckles. Leaf-fall adhesion risk bands at
+25, 40, 55, 70 and 85 against 95, 80, 65, 55 and 45. Rain bands by
+precipitation depth at 10, 25, 50 and 100 millimetres against 85, 70,
+55 and 40. Flood is the blunt instrument: 50 at minor severity, 30 at
+major, and closure at critical severity or 150 millimetres of rain,
+whichever arrives first. Severity then floors every answer, major at
+90 and critical at 60, so the word a forecaster chose can never be
+argued away by one mild number.
+
+### A leaf-fall season, end to end
+
+In September the leaf-fall plan is drafted: validity October to
+December, trigger leaf-fall at major severity, adhesion risk at least
+70, a 65 km/h cap, three extra minutes per leg and treatment every
+two days. The checklist is written while the weather is still kind --
+sand stocked at the depots, railhead gel ordered, drivers briefed on
+the low-adhesion driving technique, the worst sections walked. A
+second person approves the plan; approval with an empty checklist is
+allowed, but readiness reporting will say so every morning until the
+work is done or waived by someone other than its owner.
+
+When the first qualifying reading lands -- leaf-fall, major, risk 80
+on the Alpine section -- the plan activates against that reading, and
+the seasonal variant re-times the published day: three minutes a leg,
+the cap priced into every leg that was scheduled faster, final delay
+stated per service. Treatment proposals crew the small-hours runs for
+the sections the gap names. Control watches the briefing each
+morning: readings by phenomenon, restrictions in force, untreated
+high-risk sections, inspect-first assets, readiness. When the leaves
+are done, the activation ends, the checklist is reviewed against what
+actually ran, and the activation summary -- triggered against manual,
+mean days run -- becomes the evidence for next year's plan.
+
+### A winter night
+
+Snow is forecast from midnight, depth building to 20 centimetres by
+dawn. The forecast reading is recorded in the evening; the winter
+plan, trigger snow at major severity with a temperature ceiling,
+activates against the forecast inside its 48-hour reach. Snow
+clearing runs are planned before the first passenger service, de-icing
+for the points ends, sanding for the gradients. As observations
+replace forecasts, forecast accuracy scores the night honestly: a
+hit where severity matched, under-forecast where the sky was worse
+than promised, a false alarm where the snow never came. Restrictions
+imposed at 50 km/h are judged by recovery in the morning -- ready to
+lift where the reading has ended, expiring soon inside six hours,
+holding where snow still falls -- and lifting remains a second
+person's act, because the person who imposed a restriction at 3 a.m.
+is not the person who should quietly remove it at dawn.
+
+### Heat, flood and the hard cases
+
+Heat is slow and cumulative. The heat watch scores every rail,
+sleeper, ballast and points asset a heat reading touches: temperature
+band, condition grade and overdue inspection add up, and the assets
+scoring seven or more are inspect-first. The point is not the score;
+it is that hot, poor and unexamined is a combination no single
+register shows. Flood is the opposite: fast and binary. A critical
+flood reading warrants closure, a mere restriction is refused, and
+the closure carries its disruption for passengers and its inspection
+possession for engineers in the same act. Reopening is judged, not
+assumed: the possession completes, the reading ends or is withdrawn,
+a second person lifts, and the disruption resolves in the same
+breath if control says so.
+
+### Reading the analytics
+
+The Pareto answers where money goes: phenomena ranked by
+severity-weighted readings, cumulative share stated, so a railway
+whose top two phenomena carry eighty percent of the weighted burden
+knows what to fix first. Place summary answers where: closure
+minutes by section, because a section that closes for ten hours a
+year is a culvert, a cutting or a leaf trap with a name. Monthly
+trend answers whether it is getting worse, with weather delay beside
+readings so a quiet month with one catastrophic day is not averaged
+into comfort. Restriction summary judges control itself: mean
+duration, longest restriction, closures still active. Treatment
+summary judges the treatment trains: completion rate, mean minutes,
+sand laid. Activation summary judges the seasons: how often a
+reading switched the plan on, how often a person had to, and how
+long each activation ran. Coverage answers the prior question --
+whether anyone was looking at all: sections no reading covers,
+forecasts against observations, plans covering the day against their
+checklists, treatment against the sections at risk.
+
+### Alerts and the passenger
+
+Alerts are deliberately blunt. A closure alert names the section and
+the reason; a restriction alert names the limit; a critical reading
+alert names the phenomenon and place. Minor weather with no
+restriction never reaches the digest, because an alert channel that
+cries wolf on drizzle will be ignored on the flood day. The digest
+is sorted worst first so a passenger information system can publish
+the head of the list verbatim and truncate the tail.
+
+### Weather in interchange, health and metrics
+
+Active readings and non-retired seasonal plans travel in the network
+export, so a railway can be handed over with its weather picture
+intact. Imported readings are judged coherent at the boundary like
+any other; imported plans land as drafts, because approval is a
+second person's act in the receiving railway, not something a file
+grants. Health warnings count active restrictions and closures,
+critical readings on the day, treatment runs, overdue checklist work
+and live activations. Prometheus gauges carry every weather register
+by status -- readings, restrictions, treatment runs, seasonal plans,
+checklist items and activations -- so a dashboard can watch the
+season arrive without querying the database.
+Each season kind carries a standard readiness template -- sand and
+gel for leaf-fall, point heaters for winter, expansion gaps for heat,
+culverts for flood -- seeded onto a plan with
+`weather checklist-template`, due dates counting back from the season
+start and tasks already open skipped, so the checklist starts from
+the railway's memory instead of a blank page.
+Station staff get their own cut: `weather station-digest` collects
+each station's readings, the restrictions touching it and the alerts
+naming it, worst station first. And every weather register exports as
+CSV -- readings, restrictions, treatment -- for the spreadsheet work
+that still runs half the railway.
+Seasons clone forward: last year's plan, thresholds, response and
+checklist titles carry into the new validity, due dates shifted by
+the season offset, landing as a draft for approval. Forecasts keep
+their history: `weather reading-chain` walks a supersede chain from
+the first forecast to the one that finally stood. And control plans
+ahead with `weather expiry`, restrictions expiring and seasons
+ending inside the horizon, soonest first.
+
+### The daily cadence
+
+Control's weather day starts with the briefing and ends with
+recovery. In the morning: `weather briefing` for the sky, the limits
+and the untreated sections; `weather coverage` for the sections
+nobody is watching; `weather treatment-proposal` for the runs that
+should have gone out in the small hours and the ones that must go
+tomorrow. At midday, when observations have replaced the morning
+forecast, `weather accuracy` scores what was promised against what
+arrived, and `weather alerts` is refreshed for the evening peak. In
+the evening: `weather recovery` for the restrictions ready to lift,
+`weather expiry` for the week ahead, and `weather station-digest`
+sent to the stations whose names appear in it. None of these answers
+is long; together they are the whole weather picture, and each one
+marks itself partial when it needs a person.
+
+### The weekly cadence
+
+Once a week the analytics replace the anecdotes. The Pareto says
+which phenomenon carried the week; place summary says which section;
+monthly trend says whether the month is drifting; restriction
+summary judges how long control's own restrictions lasted; treatment
+summary judges whether the treatment trains ran; activation summary
+judges the seasons. A week where leaf-fall dominates the Pareto,
+one section dominates closure minutes and treatment completion sits
+under half is a week with a named problem and a named owner, which
+is the point of counting.
+
+### The seasonal cadence
+
+Ninety days before a season, the plan is drafted or cloned and the
+checklist template seeded. Sixty days out, readiness reporting
+starts naming overdue work. Thirty days out, an unready plan marks
+the readiness answer partial every morning until it is ready or
+waived over its owner's head. During the season, activations,
+variant timetables, treatment gaps and alerts carry the day. After
+the season, the activation summary and forecast accuracy become the
+review, the plan is retired, and the clone for next year is drafted
+while the memory is fresh.
+
+### Worked example: a flood closure
+
+A critical flood reading on the Brookfield to Carden section, 160
+millimetres of precipitation, warrants closure outright. Control
+imposes the closure with the disruption declared and the inspection
+possession proposed in the same act, so passengers hear one story
+and engineers get their access without a second negotiation. The
+alert digest leads with the closure line. Services that would have
+traversed the section price as must-cancel-or-divert in the impact
+answer, named one by one. When the water falls, the possession
+completes, recovery judges the closure ready to lift once the
+reading ends, a second person lifts it, and the disruption resolves
+in the same breath. The place summary carries the closure minutes
+against that section forever, which is how a culvert gets funded.
+
+### Worked example: a heatwave week
+
+Heat readings build day by day: 35 degrees Monday, 38 Wednesday, 41
+Friday. The heat watch re-scores the rail assets each day as
+temperature, condition and inspection age combine; by Friday the
+poor-condition rail on the Alpine section is inspect-first and a
+55 km/h restriction stands over it. The heat plan activates against
+the Friday reading, the variant timetable carries the allowance, and
+the briefing names the inspect-first assets every morning until the
+temperature breaks. Forecast accuracy afterwards shows whether the
+heatwave was called early enough to plan around or only endured.
+
+### Worked example: leaf-fall treatment
+
+Adhesion risk climbs through October: 55, then 70, then 85 on the
+Alpine section. The leaf-fall plan activates at 70. Treatment
+proposals crew railhead runs in the small hours; completed runs
+decay over twelve hours, so the adhesion report at noon still shows
+the morning's treatment working and the evening report shows it
+gone. Sand laid is counted per run and summed in the treatment
+summary, because sand is a consumable with a budget and a stockpile,
+and a season that lays twice the sand for the same risk is a season
+whose timetable allowance is too thin.
+
+### What partial means
+
+Every weather answer that needs a person marks itself partial and
+exits 1: a closure in force, a critical reading standing, an
+untreated high-risk section, an unready season starting soon, a
+restriction ready to lift, a gap with no treatment proposed. Partial
+is not an error; it is the product refusing to present an unfinished
+picture as a finished one. Scripts can branch on it, dashboards can
+count it, and control can clear it by doing the work it names.
+The diary is the written record behind the counts: `weather diary`
+files one day whole, `weather weekly` rolls seven diaries into
+totals with the worst day named, `weather season-review` closes a
+plan's story, and section and station histories give one place its
+whole weather past -- the evidence base for the culvert, the leaf
+trap and the heat restriction that keeps coming back.
+Sand is stock, not hope: register a store per station with
+`weather sand-store`, record deliveries as they arrive, and issue
+against the completed treatment run so material reconciles with
+work laid. `weather sand-report` names stores below reorder level
+and their days of cover at the recent issue rate -- the order to
+place before the hopper runs dry mid-season.
+Plan the week from `weather outlook`: forecasts by day, the plans
+covering them, treatment already planned and sand below reorder.
+`weather risk-register` ranks sections so the morning meeting
+starts with the one most likely to fail, and `weather sand-cover`
+prices forecast adhesion demand against the balance in store.
+Review closes the loop: restriction and treatment effectiveness
+judge delay before and after the response, phenomenon profiles
+show where each kind of weather actually bites, and the annual
+review is the evidence the next season plan is written from --
+not memory of the worst night.
+
+## Weather operations handbook
+
+The sections below are the worked practice behind the weather
+commands: what control actually does with each phenomenon, in the
+order a shift meets it. They are guidance, not new rules -- every
+limit, refusal and partial flag they mention is enforced by the
+domain, and the handbook exists so a new controller can see why.
+
+### Wind
+
+Wind is judged on gusts, not sustained speed, because the gust is
+what moves a pantograph, a lineside cabinet door or a tree. A
+forecast gusting to 75 km/h already earns a restriction; at
+110 km/h the limit falls to 40 km/h and single-track sections with
+exposed embankments should be inspected before the first train,
+not after the first report. Record the forecast when it arrives,
+supersede it when the met office revises it, and let the chain
+show which forecast each restriction was imposed from. When the
+observed gust comes in under the forecast, accuracy reporting
+credits the forecast only if an observation actually matched it;
+an unmatched major forecast is a false alarm in the review, which
+is the honest price of acting early.
+
+### Rain and flood
+
+Rain restricts by accumulation; flood closes by consequence. A
+critical flood reading, or precipitation at the closure threshold,
+warrants closure and the domain refuses a mere restriction in its
+place: running slowly through washout water is not caution, it is
+exposure. Close with the disruption declared and an inspection
+possession proposed in the same act, so passenger information and
+the inspection gang are never waiting on a second decision. After
+the water falls, the restriction is lifted by a second person and
+the linked disruption resolved in the same motion; the diary then
+shows closure, inspection and reopening as one story.
+
+### Snow and ice
+
+Snow depth bands set the limit, but ice is judged on temperature
+because a clear, freezing railhead fails adhesion before it fails
+visibility. De-icing and snow-clearing runs are planned against
+the reading that called for them and authorised by a second
+person; a run planned into a closure or an approved possession
+is refused, because a treatment train is still a train. Winter
+plans trigger on snow or ice readings at or below the stated
+temperature threshold, and the checklist -- points heaters tested,
+sand stocked, cab heaters checked -- is due before the season,
+with waivers named and reasoned rather than silently skipped.
+
+### Heat
+
+Heat is an asset problem wearing a weather costume. The limit
+bands protect the track, and the heat watch ranks rail, sleeper,
+ballast and points assets by temperature, condition and overdue
+inspection, so the buckling inspection starts where failure is
+likeliest. A heat plan triggers at or above its temperature
+threshold and caps speed for the afternoon peak; the seasonal
+variant re-times services under the cap so connections are judged
+before passengers are. When the evening cools, lift restrictions
+promptly: a heat restriction held into a cold night is delay
+bought for nothing, and effectiveness review will say so.
+
+### Fog
+
+Fog limits follow visibility bands, and the honest sequence is
+forecast, restriction, observation, lift. Because fog burns off
+unevenly, station readings matter: a section reading covers the
+section, a station reading must name the touching section it
+restricts, and the station digest shows which platforms are
+actually in the murk. Forecast accuracy is where fog practice
+improves -- repeated under-forecasts on one section argue for a
+lower local threshold next season, argued from the profile, not
+from anecdote.
+
+### Leaf-fall
+
+Leaf-fall is the adhesion season: risk scores drive limits from
+95 km/h down to 45 km/h, railhead treatment earns the largest
+residual reduction, and completed treatment decays after twelve
+hours. The daily rhythm is adhesion state at dawn, treatment
+proposed for gap sections before the morning peak, sand issued
+against completed runs so stock reconciles, and the risk register
+re-ranked as forecasts land. A leaf-fall plan with a speed cap
+and a treatment interval turns individual decisions into a season
+posture; activation by trigger reading keeps the posture honest,
+and manual activation needs a reason and a second person.
+
+### Seasonal posture
+
+Four plan kinds -- leaf-fall, winter, heat and flood -- each with
+coherent triggers: adhesion threshold, maximum temperature,
+minimum temperature at or above 30 degrees, precipitation
+threshold. Templates seed the standard checklist six tasks deep,
+due from forty-five days before the season; cloning last year's
+plan shifts the work into the new validity as a draft, because
+approval is a fresh act each year. Readiness reporting names
+overdue work and unready plans starting within thirty days as
+partial: the season does not wait for the checklist.
+
+### The control day
+
+Morning: briefing, risk register, adhesion state, sand cover.
+Midday: restrictions in force against services priced for impact,
+treatment gaps proposed, heat watch if the afternoon threatens.
+Evening: recovery judging for restrictions ready to lift, expiry
+digest for the week ahead, diary filed. Weekly: outlook, forecast
+accuracy, delay attribution, stock report. Seasonally: readiness,
+activation summary, season review. Annually: the annual review
+closes the year and the next plan is written from it.
+
+### Partial answers
+
+Every partial flag in this handbook names work: a closure to
+inspect, a critical reading to answer, an untreated section to
+treat, a store to reorder, a checklist to finish. Clearing the
+flag means doing the work, never editing the answer. That is the
+whole design in one sentence, and it is why the weather register
+can be trusted at 03:00 by someone who was not on shift at 15:00.
+Planning turns outlook into staffing: the treatment rota proposes
+early slots with unit and driver named, the restriction calendar
+shows weather already committed against the coming fortnight, and
+the readiness gate names every blocker between a plan and clean
+activation -- checklist, validity, live activation, sand.
+Audit joins the registers against each other: critical readings
+nobody answered, adhesion restrictions with no treatment behind
+them, closures whose inspection never completed, treatment with
+no reading to justify it, activations standing on withdrawn
+triggers, and sand laid that no store issued. Each finding names
+its reference, because an audit that cannot be chased is a mood.
+Passenger notices are the published face of the weather register:
+drafted against the reading or restriction that caused them,
+published by a second person when they announce a closure,
+withdrawn with a reason, and expired rather than deleted so what
+passengers were told can always be reconstructed.
+
+## A week in weather operations
+
+Monday opens with the outlook. The forecast register holds a
+leaf-fall reading for Wednesday and fog for Thursday; the risk
+register ranks the leaf-fall section first, sand cover says the
+store at the junction holds nine days at the recent issue rate,
+and the treatment rota proposes early slots with unit and driver
+named. Control authorises Wednesday's run before the peak and
+drafts the passenger notice while the words are still calm.
+
+Tuesday is quiet, which is also information. The diary files a
+day with no critical readings, the weekly summary rolls it into
+the totals, and forecast accuracy credits Monday's fog forecast
+because an observation matched it. Quiet days are when checklist
+work gets done: the readiness gate for the winter plan names two
+overdue items, and both are settled before the season argues.
+
+Wednesday arrives as forecast. The adhesion state at dawn shows
+residual risk in the high band on the leaf-fall section; the
+restriction is imposed at the assessed limit, services are priced
+for impact, and the two conflicting legs are retimed under the
+seasonal variant rather than discovered at the platform. The
+treatment run completes before the peak, sand is issued against
+it from the junction store, and the notice drafted on Monday is
+published by the duty manager -- a second person, because it
+announces reduced speeds on a named section.
+
+Thursday's fog is thinner than forecast. The observation comes
+in at twice the forecast visibility, the restriction is lifted by
+the controller who did not impose it, and the diary records both.
+Accuracy reporting will call the forecast an overstatement; that
+is the honest price of acting on the forecast you had, and the
+phenomenon profile for fog gains one more data point arguing
+about local thresholds with evidence instead of memory.
+
+Friday brings rain the forecast understated. Precipitation
+crosses the flood plan threshold by midday, the plan activates
+on its trigger reading, and a closure is imposed on the low
+section with the disruption declared and the inspection
+possession proposed in the same act. The closure notice is
+published by a second person. Audit will later ask whether the
+inspection possession completed; tonight the answer is already
+in the register, because the closure and its inspection were
+never separate decisions.
+
+Saturday is recovery. The recovery judging names the closure
+ready to lift once inspection completes, expiry digest shows the
+flood activation ending with the plan validity on Sunday, and
+the sand report flags the junction store below reorder after a
+week of treatment. The order is placed from the report, not from
+an empty hopper on Monday.
+
+Sunday closes the week. The weekly summary names Wednesday the
+worst delay day, restriction effectiveness shows delay falling
+after Wednesday's limit and rising before Friday's closure --
+the restriction worked, the flood was weather -- and the season
+review for leaf-fall records activations, checklist outcome,
+sand laid and delay share in one place. Next Monday's outlook
+starts from that record. That is the whole system: forecast,
+act, publish, treat, lift, audit, review, and let each step
+leave the evidence the next step needs.
+
+### What good looks like
+
+A good weather week is not a week without weather. It is a week
+where every critical reading was answered, every restriction had
+treatment or a reason it did not, every closure had an
+inspection, every notice matched the register, sand laid
+reconciled with sand issued, and the diary can prove all of it
+to someone who was not there. The partial flags are the
+difference between that week and a hopeful one: they name the
+work while it can still be done.
+
+### Escalation
+
+Escalate when the register says so: a closure forecast, a
+critical reading unanswered, an untreated high-risk section with
+no proposable treatment, sand below reorder with demand ahead,
+a season starting unready. Each is a partial answer with a name
+attached. Escalation is not a louder voice; it is the same
+register, read by the person who can clear the flag.
+
+### Handover
+
+Hand over the diary, the outlook and the audit digest. The diary
+says what happened, the outlook says what is coming, the audit
+says where practice drifted. A handover that needs the outgoing
+controller's memory to complete is a register with holes in it,
+and the holes are where the next incident is already forming.
+
+## Seasonal playbooks
+
+### Leaf-fall playbook
+
+Six weeks before the season, clone last year's plan and settle
+the checklist template: sand stocked, gel ordered, drivers
+briefed, worst sections walked, treatment trains proved, variant
+timetable published. Approve the plan, register sand stores at
+every treatment origin, and set the reorder level from last
+year's issue rate in the annual review -- not from the capacity
+of the hopper. During the season, activate on the trigger
+reading, run the rota before the morning peak, issue sand
+against completed runs, and read the risk register at the
+morning meeting. After the season, the season review records
+activations, sand laid and delay share; clone from evidence,
+not from the plan you wish you had run.
+
+### Winter playbook
+
+Winter readiness is equipment proved before it is needed: snow
+clearing, points heaters, de-icing stock, cab heating, and a
+driver roster that survives the first absence. The winter plan
+triggers on snow or ice at or below its temperature threshold;
+treatment runs answer the reading that called for them and are
+refused into closures and possessions, because a de-icing train
+in a closed section is an incident looking for a report. Heat
+the points, clear the snow, restrict for ice, and let the diary
+show which came first.
+
+### Heat playbook
+
+Heat planning starts with the asset register. The heat watch
+ranks rail, sleeper, ballast and points by temperature,
+condition and overdue inspection; inspect in that order, cap
+speed under the heat plan for the afternoon, and re-time
+services under the seasonal variant so connections are judged
+before passengers are. Lift restrictions as the evening cools.
+A heat restriction held into a cold night buys delay for
+nothing, and effectiveness review will name it.
+
+### Flood playbook
+
+Flood is the closure playbook. Critical flood readings warrant
+closure and refuse a mere restriction; close with the disruption
+declared, the inspection possession proposed, and the passenger
+notice published by a second person, all in the same act. After
+the water falls, inspection completes, the closure lifts, the
+disruption resolves, and audit confirms the inspection happened.
+The culvert that floods twice gets a phenomenon profile, a
+section history and a capital argument, in that order.
+
+### Fog playbook
+
+Fog is the accuracy playbook. Forecast, restrict by visibility
+band, observe, lift promptly as it burns off. Station readings
+name the touching section they restrict; the station digest
+shows which platforms are in the murk. Repeated under-forecasts
+on one section argue for a lower local threshold next season,
+argued from the profile with numbers attached.
+
+### Wind playbook
+
+Wind is judged on gusts. Record the forecast, supersede it when
+revised, restrict at the assessed band, and inspect exposed
+sections before the first train after a critical gust -- not
+after the first report of a tree. The reading chain shows which
+forecast each restriction was imposed from when the inquiry
+asks, and it will ask.
+Drills rehearse the playbooks before the weather does: tabletop
+for the decisions, live for the hands. Coverage names scenarios
+not rehearsed in the last year, because a plan nobody has
+practised is a hypothesis with a checklist attached.
+
+## Weather command cookbook
+
+Every weather leaf, what it is for, and the habit that makes it
+useful. The reference states the flags; this cookbook states
+the practice.
+
+### forecast and observe
+
+Record what the sky is expected to do and what it did, each with its defining measurement, place and window; supersede forecasts rather than editing them, withdraw with a note and a second person.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### readings and reading-show
+
+List the register by kind, phenomenon, severity, status, day, station or section, and open one reading with the restrictions and treatment it triggered.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### assess
+
+Ask what limit a reading warrants before imposing anything; closure recommended means a restriction alone will be refused.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### restrict and lift
+
+Impose at or below the assessed limit, declare the disruption and propose the inspection possession for closures, and lift with a second person, resolving the disruption in the same act.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### restrictions
+
+See what is in force by status, kind, phenomenon, section or moment, the register control actually runs from.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### effective and impact
+
+Combine line speed, asset restrictions, weather restrictions and seasonal caps into one effective limit, and price published services leg by leg against it.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### treatment-plan, authorise, complete and cancel
+
+Plan sanding and railhead runs with unit and driver conflict-checked, authorise with a second person, complete with material actually laid.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### adhesion-state
+
+Judge a section from its latest leaf-fall or ice reading less treatment completed in the last twelve hours.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### season-add, approve and retire
+
+Draft plans with coherent triggers, approve with a second person, retire only when no activation is live.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### checklist-add, done, waive and template
+
+Seed standard readiness work from templates, settle items done, waive only with a reason and someone other than the owner.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### season-activate and season-end
+
+Activate on a trigger reading that meets every threshold, or manually with reason and authoriser; end after the start, never before.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### season-impact and seasonal-variant
+
+Price the season allowance across published services and re-time stops leg by leg under cap and extra minutes.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### report, accuracy and delay-attribution
+
+Count the period, score forecasts against observations, and attribute delay to weather against all delay.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### adhesion, heat-watch and readiness
+
+Rank untreated adhesion risk, heat-threatened assets and unready seasons starting soon.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### pareto, monthly-trend and place-summary
+
+Rank phenomena by weighted severity, months by delay, and places by closures.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### restriction, treatment and activation summaries
+
+Close each register over a range with durations, sand, completion rates and manual share.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### coverage family
+
+Name uncovered sections, unready plans, untreated sections and unforecast observations before they name themselves.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### stress-test, briefing and recovery
+
+Price a hypothetical phenomenon across the day, brief the morning in one answer, judge restrictions ready to lift.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### treatment-gap and treatment-proposal
+
+Find sections past their treatment interval and propose staffed early runs for them.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### alerts and station-digest
+
+Publish passenger-facing alert lines worst first, and see weather station by station.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### diary, weekly and season-review
+
+File the day whole, roll seven diaries into totals, close a plan's story at season end.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### section-history and station-history
+
+Give one place its whole weather past, the evidence for the culvert and the leaf trap.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### sand-store, deliver, issue, adjust and report
+
+Hold treatment material in station stores, issue against completed runs, adjust counted balances with reasons, report days of cover.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### outlook, risk-register and sand-cover
+
+Plan the coming week from forecasts, rank sections by risk, price sand demand against balance.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### effectiveness, profile and annual-review
+
+Judge delay before and after the response, profile one phenomenon, close the weather year.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### rota, calendar, gate and planning
+
+Propose treatment slots, calendar committed restrictions, name readiness blockers, answer planning in one digest.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### audit family
+
+Join registers against each other and name every gap with its reference.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### notice family
+
+Draft, publish, withdraw and expire passenger advice tied to its cause.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### drill family
+
+Schedule, complete and cover playbook rehearsals so plans are practised, not hypothesised.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### export-csv, season-clone, reading-chain and expiry
+
+Export registers, clone plans forward as drafts, walk forecast chains, and see what expires inside the horizon.
+
+Use it at the moment the decision is made, not at the end
+of the shift from memory: the register is only as honest
+as the time it was written, and every later answer --
+diary, audit, accuracy, review -- inherits that honesty
+or its absence. Where the answer is partial, the flag
+names the work; clear the work, never the flag.
+
+### Weather equipment and fleet readiness
+
+Seasonal plans assume the fleet can answer the weather. Before a
+leaf-fall or winter season, check each powered unit's sanders,
+wipers, demisters, heating, cooling and de-icing kit and record the
+result with `weather equipment-check`. A conditional or failed check
+states its defect in words; a pass carries none. Checks expire --
+ninety days by default, a year at most -- because kit that was sound
+last winter is not evidence about this one.
+
+`weather fleet-readiness --on DATE` judges every powered unit kind
+by kind and names the unready units first, with failed, conditional
+and stale kinds separated so control can tell a broken sander from a
+check nobody has renewed. `weather unit-readiness UNIT --on DATE`
+gives the same judgement for one unit at the depot gate, and
+`weather equipment-expiry --on DATE` lists standing checks expiring
+inside the horizon so re-checks are booked before the kit goes stale
+rather than after. Health counts standing failed checks, and the
+Prometheus gauges break equipment checks down by result.
+
+### Forecast verification
+
+Accuracy counts hits; verification asks whether a forecast deserves
+its authority. `weather calibration --from DATE --to DATE` sets
+forecast severity against observed severity cell by cell, so a source
+that cries critical and delivers major is visible in the matrix, and
+critical reliability states how often a critical forecast was a
+critical day. `weather measure-bias` shows the signed error by
+measure -- forecasts running hot, gusty or wet against what arrived
+-- where unsigned accuracy hid the direction. Phenomenon, place and
+source skill rank where verification fails worst, under-forecasts
+named, because a missed critical on one exposed section matters more
+than a tidy network average. `weather verification` gathers the
+three into the answer a season review writes its next thresholds
+from: which phenomena to distrust, which places to watch, and which
+source has earned the right to trigger an activation.
+
+### Weather climate
+
+Readings judge days; climate accumulates them. `weather degree-days`
+turns observed temperatures into heating and cooling degree-days
+against railway base temperatures, with frost and heat day counts --
+the exposure energy, comfort and infrastructure actually carried.
+`weather precipitation` totals rainfall and snowfall and counts wet
+and snow days against what drainage and the snow plan were sized
+for. `weather monthly-climate --year YYYY` lays the year out month
+by month so the coldest and wettest months argue from evidence, and
+`weather climate-extremes` names the single worst gust, coldest
+night, hottest day, deepest snow and lowest visibility with their
+references. `weather place-climate` ranks sections and stations by
+exposure, because the section the weather worked hardest is where
+next season's thresholds, sand order and equipment validity should
+be argued first.
+
+### Weather passenger impact
+
+Restrictions price services in minutes; passengers experience them
+in missed connections and compensation owed. `weather
+passenger-impact --on DATE` joins the restrictions in force to the
+ticket register: services caught, tickets sold on them, revenue
+standing behind the delay, and compensation exposure at the stated
+tiers -- a quarter of the fare past half an hour, half past an hour,
+the whole fare past two. `weather station-exposure --on DATE` shows
+passengers booked from each station and names busy stations carrying
+a crowd with no published notice, so the notice desk works where the
+passengers are. `weather compensation-exposure` accumulates weather
+delay compensation across a range by day, the figure the season
+review sets against the cost of the treatment and readiness that
+would have prevented it.
+
+### Weather asset watch
+
+Heat watch scores rail for buckling; the other phenomena have their
+own victims. `weather frost-watch` ranks points, overhead equipment
+and rail on an ice day, `weather flood-watch` ballast, bridges and
+tunnels, `weather wind-watch` overhead equipment and signalling --
+each scored by reading severity, asset condition, overdue inspection
+and open work orders, so hot, poor and unexamined sorts first in
+every weather. `weather phenomenon-watch PHENOMENON --on DATE` asks
+the same question for any phenomenon, and `weather asset-watch`
+combines every live phenomenon into one inspect-first list for the
+patrol order. Assets outside the touched sections and stations are
+not listed: the watch is about where the weather actually is.
+
+### Weather energy
+
+Cold mornings mean preheating saloons and points heaters running;
+heatwaves mean cooling at full load; leaf-fall and ice mean slipping
+wheels burning energy for no distance. `weather
+consumption-variance` sets traction consumption variance on weather
+days against quiet days, so the weather's share of the energy bill is
+measured rather than asserted. `weather degree-day-energy` prices
+heating and cooling degree-days at the electric rate with carbon
+stated, and `weather slip-energy` isolates the excess consumption
+adhesion days caused. `weather preheat-plan --on DATE` turns the
+coldest forecast into depot preheating minutes per available powered
+unit, booked before the first departure rather than discovered at
+it.
+
+### Weather crew exposure
+
+Restrictions price trains; crews work them. `weather crew-exposure
+--on DATE` joins rostered duties to the day's readings and weights
+exposure by severity, naming relief advised before fatigue does.
+`weather relief-watch` flags duties starting into heat or cold past
+the stated thresholds, with the advice stated. Across a season,
+`weather season-exposure` shows who carried the weather duty by
+duty -- the same driver through every critical day is a roster risk,
+not a coincidence -- and `weather phenomenon-crew` ranks which
+weather the crews actually worked hardest.
+
+### Weather patrol plan
+
+The asset watch ranks individual assets; a patrol walks sections.
+`weather patrol-plan --on DATE` groups the inspect-first list by
+section, worst section first, with a stated time allowance per
+section and per asset, so a supervisor can staff and sequence the
+walk before the first train meets the weather. A quiet day plans no
+patrols and answers whole; a day with inspect-first assets answers
+partial until the patrol has walked.
+
+A worked patrol morning: frost is forecast critical on the
+ALP–BRK section and the points there are poor with an inspection
+long overdue, while ballast on the same section is critical. The
+asset watch marks both inspect-first. The patrol plan answers one
+place to patrol, ALP–BRK, two assets to inspect, phenomena ice and
+flood if flood water is also standing, and ninety estimated
+minutes: forty to reach and walk the section, twenty-five to
+examine each asset. The supervisor staffs one patrol of two,
+sequences it before the first passenger service, and re-runs the
+plan after the walk: assets examined and cleared drop out of the
+inspect-first list only when their condition or inspection record
+genuinely changes, never because the plan was printed. Where two
+sections compete, the patrol order puts the worse risk score
+first, so a critical flood section is walked before a merely
+frosty one even when the frosty one is nearer the depot. The plan
+is advice, not a possession: it books no line block, authorises no
+work, and lifts no restriction. Those remain the possession,
+work-order and restriction workflows, which the patrol findings
+feed with evidence gathered on the ground.
+
+Staffing the patrol follows the estimate, not optimism. Ninety
+minutes of walking and examining is one patrol of two for a
+morning, allowing for access, radio checks and the walk back;
+two places at sixty-five minutes each is either two patrols in
+parallel or one patrol accepting that the second section is
+examined after the first trains have passed, which the partial
+answer keeps visible rather than hiding. Findings feed three
+workflows. A defect found on the walk becomes a work order
+against the asset, with the patrol date as its evidence. A
+condition grade that no longer matches the ground is corrected
+through the asset register, which changes future watches
+honestly. And where the patrol finds the weather itself worse
+than the reading claimed, a fresh observation supersedes the
+forecast, so restrictions are judged on measured ground truth.
+The patrol never edits the watch directly: the watch is derived
+from readings, condition and inspection dates, and every input
+has its own audited workflow. That separation is what makes the
+morning plan trustworthy enough to staff from.

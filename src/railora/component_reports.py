@@ -19,7 +19,7 @@ def _report_day(on_date: str) -> date:
     return values.parse_date(on_date, field="date")
 
 
-def components_due(store: Store, on_date: str) -> dict[str, object]:
+def components_due(store: Store, on_date: str) -> values.Report:
     """Installed components overdue or due soon on a date, worst first."""
     day = _report_day(on_date)
     views = [
@@ -42,11 +42,11 @@ def components_due(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def component_report(store: Store, on_date: str) -> dict[str, object]:
+def component_report(store: Store, on_date: str) -> values.Report:
     """Installed components by kind and health on a date."""
     day = _report_day(on_date)
     views = components.list_components(store, status="installed", on_date=day.isoformat())
-    groups: dict[tuple[str, str], dict[str, object]] = {}
+    groups: dict[tuple[str, str], values.Report] = {}
     for view in views:
         key = (str(view["kind"]), str(view["health"]))
         group = groups.setdefault(
@@ -62,7 +62,7 @@ def component_report(store: Store, on_date: str) -> dict[str, object]:
     }
 
 
-def expiry_horizon(store: Store, on_date: str, *, within_days: int = 90) -> dict[str, object]:
+def expiry_horizon(store: Store, on_date: str, *, within_days: int = 90) -> values.Report:
     """Calendar-life components expiring inside a horizon window."""
     day = _report_day(on_date)
     horizon = values.require_int_range(within_days, field="within_days", minimum=1, maximum=3650)
@@ -84,7 +84,7 @@ def expiry_horizon(store: Store, on_date: str, *, within_days: int = 90) -> dict
 
 def unit_component_summary(
     store: Store, unit_code: str, *, on_date: str | None = None
-) -> dict[str, object]:
+) -> values.Report:
     """One unit's installed components with worst health and next expiry."""
     summary_unit = stock.get_unit(store, unit_code)
     views = components.list_components(

@@ -59,11 +59,9 @@ get_order = records.reference_getter(
 )
 
 
-def _lines_by_order(
-    store: Store, orders: list[CateringOrder]
-) -> dict[int, list[dict[str, object]]]:
+def _lines_by_order(store: Store, orders: list[CateringOrder]) -> dict[int, list[values.Report]]:
     """Lines for many orders in one query, grouped by order id."""
-    grouped: dict[int, list[dict[str, object]]] = {order.id: [] for order in orders}
+    grouped: dict[int, list[values.Report]] = {order.id: [] for order in orders}
     if not orders:
         return grouped
     line_rows = store.fetchall(
@@ -85,7 +83,7 @@ def _lines_by_order(
     return grouped
 
 
-def _detail_for(order: CateringOrder, lines: list[dict[str, object]]) -> dict[str, object]:
+def _detail_for(order: CateringOrder, lines: list[values.Report]) -> values.Report:
     total = sum(records.as_int(line["line_total_cents"]) for line in lines)
     return {
         **order.to_dict(),
@@ -96,7 +94,7 @@ def _detail_for(order: CateringOrder, lines: list[dict[str, object]]) -> dict[st
     }
 
 
-def order_detail(store: Store, reference: str) -> dict[str, object]:
+def order_detail(store: Store, reference: str) -> values.Report:
     order = get_order(store, reference)
     return _detail_for(order, _lines_by_order(store, [order])[order.id])
 
@@ -152,7 +150,7 @@ def add_line(
     item_code: str,
     *,
     qty: int = 1,
-) -> dict[str, object]:
+) -> values.Report:
     wanted_qty = values.require_int_range(qty, field="qty", minimum=1, maximum=MAX_LINE_QTY)
     with store.mutation(actor) as who:
         open_order = get_order(store, reference)
@@ -190,9 +188,7 @@ def add_line(
     return order_detail(store, reference)
 
 
-def remove_line(
-    store: Store, actor: str | None, reference: str, item_code: str
-) -> dict[str, object]:
+def remove_line(store: Store, actor: str | None, reference: str, item_code: str) -> values.Report:
     with store.mutation(actor) as who:
         trimmed_order = get_order(store, reference)
         _require_placed(trimmed_order, "lose lines")
@@ -248,10 +244,10 @@ def transition_order(
 def list_orders(
     store: Store,
     *,
-    service_code: str | None = None,
-    service_date: str | None = None,
-    status: str | None = None,
-) -> list[dict[str, object]]:
+    service_code: values.MaybeStr = None,
+    service_date: values.MaybeStr = None,
+    status: values.MaybeStr = None,
+) -> list[values.Report]:
     order_service = values.code_or_none(service_code, field="service code")
     order_day = values.date_or_none(service_date, field="service date")
     order_status = values.choice_or_none(status, tuple(ORDER_TRANSITIONS), field="status")
@@ -265,7 +261,7 @@ def list_orders(
     return [_detail_for(order, lines_by_order[order.id]) for order in orders]
 
 
-def service_manifest(store: Store, service_code: str, service_date: str) -> dict[str, object]:
+def service_manifest(store: Store, service_code: str, service_date: str) -> values.Report:
     """What the trolley must load for one service, by item."""
     orders = list_orders(store, service_code=service_code, service_date=service_date)
     live = [order for order in orders if order["status"] != "cancelled"]
@@ -283,7 +279,7 @@ def service_manifest(store: Store, service_code: str, service_date: str) -> dict
     }
 
 
-def catering_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def catering_report(store: Store, from_date: str, to_date: str) -> values.Report:
     start, end, groups = records.range_groups(
         store,
         "SELECT o.status AS status, i.category AS category, "
@@ -313,9 +309,7 @@ def catering_report(store: Store, from_date: str, to_date: str) -> dict[str, obj
     }
 
 
-def popular_items(
-    store: Store, *, limit: int = 10, on_date: str | None = None
-) -> dict[str, object]:
+def popular_items(store: Store, *, limit: int = 10, on_date: str | None = None) -> values.Report:
     capped = values.require_int_range(limit, field="limit", minimum=1, maximum=100)
     as_of = values.date_or_today(on_date, field="on date")
     ranked = store.fetchall(

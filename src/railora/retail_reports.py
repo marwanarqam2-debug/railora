@@ -35,13 +35,13 @@ def _live_leases(store: Store, day: date) -> list[leases.RetailLease]:
 
 def occupancy_report(
     store: Store, on_date: str, *, station_code: str | None = None
-) -> dict[str, object]:
+) -> values.Report:
     """Letting state of every unit on the day, by station and overall."""
     day = _day(on_date)
     units = retail.list_units(store, station_code=station_code)
     occupied_ids = {lease.unit_id for lease in _live_leases(store, day)}
     by_station: dict[str, dict[str, int]] = {}
-    vacant: list[dict[str, object]] = []
+    vacant: list[values.Report] = []
     for unit in units:
         group = by_station.setdefault(
             unit.station_code,
@@ -91,19 +91,19 @@ def occupancy_report(
     }
 
 
-def rent_roll(store: Store, on_date: str, *, expiring_within_days: int = 90) -> dict[str, object]:
+def rent_roll(store: Store, on_date: str, *, expiring_within_days: int = 90) -> values.Report:
     """Live leases priced at the day's escalated rent, with expiries."""
     day = _day(on_date)
     horizon = values.int_range(expiring_within_days, "expiring_within_days", 0, 3650)
-    rows: list[dict[str, object]] = []
+    rows: list[values.Report] = []
     monthly_total = 0
     held_total = 0
-    expiring: list[dict[str, object]] = []
+    expiring: list[values.Report] = []
     for lease in _live_leases(store, day):
         monthly = leases.escalated_rent_cents(lease, day)
         monthly_total += monthly
         held_total += lease.deposit_held_cents
-        row: dict[str, object] = {
+        row: values.Report = {
             "lease": lease.reference,
             "station": lease.station_code,
             "unit": lease.unit_code,
@@ -133,7 +133,7 @@ def rent_roll(store: Store, on_date: str, *, expiring_within_days: int = 90) -> 
     }
 
 
-def arrears_report(store: Store, on_date: str) -> dict[str, object]:
+def arrears_report(store: Store, on_date: str) -> values.Report:
     """Rent invoices past due on the day, oldest debt first."""
     day = _day(on_date)
     rent_rows = store.fetchall(
@@ -158,7 +158,7 @@ def arrears_report(store: Store, on_date: str) -> dict[str, object]:
         "ORDER BY i.due_on, i.id",
         (day.isoformat(),),
     )
-    entries: list[dict[str, object]] = []
+    entries: list[values.Report] = []
     by_tenant: dict[str, int] = {}
     for row in rent_rows:
         balance = int(row["balance_cents"])

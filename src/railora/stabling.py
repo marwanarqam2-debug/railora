@@ -43,7 +43,7 @@ class Stabling(records.Record):
 
     presentation_drop = ("starts_min", "planned_out_min", "departed_min")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "starts": values.format_clock(self.starts_min),
             "planned_out": (

@@ -15,7 +15,7 @@ from railora import network, possessions, records, safety, scheduling, timetable
 from railora.store import Store
 
 
-def possession_impact(store: Store, possession_id: int) -> dict[str, object]:
+def possession_impact(store: Store, possession_id: int) -> values.Report:
     """What a closure would disturb: services, sales, freight and crew.
 
     Draft and published services traversing the section inside the
@@ -26,7 +26,7 @@ def possession_impact(store: Store, possession_id: int) -> dict[str, object]:
     """
     possession = possessions.get_possession(store, possession_id)
     impact_sections = network.sections_by_pair(store)
-    affected: list[dict[str, object]] = []
+    affected: list[values.Report] = []
     service_ids: list[int] = []
     for service in timetable.list_services(store, service_date=possession.possession_date):
         if service.status not in ("draft", "published"):

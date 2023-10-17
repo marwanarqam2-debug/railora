@@ -34,7 +34,7 @@ class EnergyRate(records.Record):
     updated_by: str
     updated_at: str
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         unit = "kWh" if self.kind == "electric" else "litre"
         return {
             "unit": unit,
@@ -67,7 +67,7 @@ class Consumption(records.Record):
         """Net consumption against expectation, percent, signed."""
         return round((self.net_milli - self.expected_milli) * 100 / self.expected_milli, 1)
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "quantity": values.format_milli(self.quantity_milli),
             "regenerated": values.format_milli(self.regenerated_milli),

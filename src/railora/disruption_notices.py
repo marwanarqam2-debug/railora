@@ -35,7 +35,7 @@ class Notice(records.Record):
 
     presentation_drop = ("issued_min",)
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {"issued_at": values.format_clock(self.issued_min)}
 
 

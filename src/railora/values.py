@@ -10,10 +10,15 @@ smuggle ambiguity into a bare number.
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 from railora.errors import ValidationError
+
+#: A report envelope: named values a CLI leaf or report returns.
+Report = dict[str, object]
+#: An optional text filter or field.
+MaybeStr = str | None
 
 _CODE_RE = re.compile(r"^[A-Z][A-Z0-9-]{1,11}$")
 _TIME_RE = re.compile(r"^(\d{1,2}):([0-5]\d)$")
@@ -108,6 +113,35 @@ def parse_date(text: str, *, field: str = "date") -> date:
     if parsed.isoformat() != text.strip():
         raise ValidationError(f"{field} must be YYYY-MM-DD, got {text!r}")
     return parsed
+
+
+def as_float(value: object) -> float:
+    """A report value as a float, zero where it is not numeric."""
+    return float(value) if isinstance(value, (int, float)) else 0.0
+
+
+def report_rows(value: object) -> list[Report]:
+    """A report value as its list of row dicts, empty where absent."""
+    if isinstance(value, list):
+        return [row for row in value if isinstance(row, dict)]
+    return []
+
+
+def text_rows(value: object) -> list[str]:
+    """A report value as its list of text rows, empty where absent."""
+    if isinstance(value, list):
+        return [row for row in value if isinstance(row, str)]
+    return []
+
+
+def next_day(day: str) -> str:
+    """The ISO day after ``day``, for walking a report range."""
+    return (parse_date(day) + timedelta(days=1)).isoformat()
+
+
+def judged_day(on_date: str) -> str:
+    """A dated answer's day, validated and normalised to ISO text."""
+    return parse_date(on_date, field="on").isoformat()
 
 
 def parse_date_range(
@@ -247,6 +281,30 @@ def code_or_none(value: str | None, *, field: str) -> str | None:
     return require_code(value, field=field) if value else None
 
 
+def year_range(from_date: str, to_date: str) -> tuple[date, date]:
+    """A report range capped at a year, the span every analytics answer allows."""
+    return parse_date_range(from_date, to_date, max_days=366)
+
+
+def year_range_text(from_date: str, to_date: str) -> tuple[str, str]:
+    """A year-capped report range as ISO text, ready for SQL and answers."""
+    first_day, last_day = year_range(from_date, to_date)
+    return first_day.isoformat(), last_day.isoformat()
+
+
+def mean_or_none(total: int, count: int) -> float | None:
+    """A one-decimal mean, or None when there is nothing to average."""
+    return round(total / count, 1) if count else None
+
+
+_SEVERITY_WEIGHTS = {"minor": 1, "major": 3, "critical": 9}
+
+
+def severity_weight(severity: str) -> int:
+    """Minor/major/critical weighted 1/3/9 for Pareto-style ranking."""
+    return _SEVERITY_WEIGHTS[severity]
+
+
 def ratio_percent(part: int, whole: int) -> float | None:
     """Part as a one-decimal percent of whole; None when unjudged."""
     return round(part * 100 / whole, 1) if whole else None
@@ -271,6 +329,15 @@ def percent_of(cents: int, percent: int) -> int:
 def moment_or_now(now: datetime | None) -> datetime:
     """The injected instant for tests, or the real clock in production."""
     return now if now is not None else datetime.now(timezone.utc)
+
+
+def moment(day: str, minute: int) -> int:
+    """Absolute minute of a date/clock pair, past-midnight minutes included.
+
+    Disruptions and weather windows both order dated clocks this way;
+    one home keeps the arithmetic identical.
+    """
+    return date.fromisoformat(day).toordinal() * 1440 + minute
 
 
 def minutes_between(later: datetime, earlier: datetime) -> int:

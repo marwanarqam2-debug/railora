@@ -20,7 +20,7 @@ from railora.store import Store
 FORECAST_DAYS = 7
 
 
-def _due_maintenance(store: Store, depot_code: str, day: date) -> list[dict[str, object]]:
+def _due_maintenance(store: Store, depot_code: str, day: date) -> list[values.Report]:
     horizon = (day + timedelta(days=FORECAST_DAYS)).isoformat()
     due_rows = records.dict_rows(
         store,
@@ -41,7 +41,7 @@ def _due_maintenance(store: Store, depot_code: str, day: date) -> list[dict[str,
 
 def _forecast(
     store: Store, depot_code: str, day: date, used_m: int, capacity_m: int
-) -> list[dict[str, object]]:
+) -> list[values.Report]:
     leaving_rows = records.dict_rows(
         store,
         "SELECT a.planned_out_on AS planned_out_on, SUM(unit.length_m) AS metres "
@@ -52,7 +52,7 @@ def _forecast(
         (depot_code,),
     )
     by_day = {str(row["planned_out_on"]): records.as_int(row["metres"]) for row in leaving_rows}
-    forecast: list[dict[str, object]] = []
+    forecast: list[values.Report] = []
     departed_m = 0
     for offset in range(FORECAST_DAYS):
         current = day + timedelta(days=offset)
@@ -77,11 +77,11 @@ def _forecast(
 
 def stabling_report(
     store: Store, *, depot: str | None = None, on: str | None = None
-) -> dict[str, object]:
+) -> values.Report:
     """Occupancy per road/depot, due maintenance and a 7-day forecast."""
     report_day = values.date_or_today(on, field="date")
     wanted = [depots.get_depot(store, depot)] if depot else depots.list_depots(store)
-    depot_rows: list[dict[str, object]] = []
+    depot_rows: list[values.Report] = []
     partial = False
     for report_depot in wanted:
         live = [
@@ -92,7 +92,7 @@ def stabling_report(
         units_by_road: dict[str, list[str]] = {}
         for row in live:
             units_by_road.setdefault(row.road_code, []).append(row.unit_code)
-        road_rows: list[dict[str, object]] = []
+        road_rows: list[values.Report] = []
         capacity_m = used_m = 0
         for road in depots.list_roads(store, report_depot.code):
             used = depots.road_used_m(store, road.id)

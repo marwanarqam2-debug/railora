@@ -122,7 +122,7 @@ def _require_booked(
 
 def split_consignment(
     store: Store, actor: str | None, reference: str, split_weight_kg: int, *, note: str = ""
-) -> dict[str, object]:
+) -> values.Report:
     """Split a booked consignment into two, conserving weight and price.
 
     Both parts keep the original service, leg, commodity and rate, so

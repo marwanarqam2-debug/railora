@@ -92,7 +92,7 @@ def cancel_group(store: Store, actor: str | None, reference: str) -> groups.Grou
 
 def check_in_group(
     store: Store, actor: str | None, reference: str, *, at: datetime | None = None
-) -> dict[str, object]:
+) -> values.Report:
     """Check in every member ticket of a paid checking."""
     moment = at
     checking = groups.get_group(store, reference)

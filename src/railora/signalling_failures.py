@@ -44,8 +44,8 @@ class SignalFailure(records.Record):
 
     presentation_drop = ("id", "reported_min", "restored_min")
 
-    def presentation_extra(self) -> dict[str, object]:
-        extra: dict[str, object] = {
+    def presentation_extra(self) -> values.Report:
+        extra: values.Report = {
             "reported_at": values.format_clock(self.reported_min),
             "restored_at": (
                 values.format_clock(self.restored_min) if self.restored_min is not None else None
@@ -198,7 +198,7 @@ def list_failures(
     )
 
 
-def signal_detail(store: Store, code: str, *, on_date: str | None = None) -> dict[str, object]:
+def signal_detail(store: Store, code: str, *, on_date: str | None = None) -> values.Report:
     """One signal with its failures and the routes set over it."""
     signal = signalling.get_signal(store, code)
     day = values.date_or_today(on_date, field="on")
@@ -219,7 +219,7 @@ def signal_detail(store: Store, code: str, *, on_date: str | None = None) -> dic
     }
 
 
-def failure_history(store: Store, code: str) -> dict[str, object]:
+def failure_history(store: Store, code: str) -> values.Report:
     """One signal's failure record: counts, modes and outage durations."""
     subject = signalling.get_signal(store, code)
     history = list_failures(store, signal_code=subject.code)

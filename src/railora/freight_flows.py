@@ -65,7 +65,7 @@ class FreightFlow(records.Record):
 
     presentation_drop = ("id", "rate_cents_per_tonne_km", "price_cents", "handling_cents")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             **records.money_presentation(
                 price=self.price_cents, handling=self.handling_cents, total=self.total_cents
@@ -247,7 +247,7 @@ def reroute_flow(
     return get_flow(store, flow.reference)
 
 
-def flow_legs(store: Store, flow_id: int) -> list[dict[str, object]]:
+def flow_legs(store: Store, flow_id: int) -> list[values.Report]:
     return records.dict_rows(
         store,
         "SELECT seq, section_id, from_code, to_code, distance_m FROM freight_flow_legs "
@@ -256,7 +256,7 @@ def flow_legs(store: Store, flow_id: int) -> list[dict[str, object]]:
     )
 
 
-def flow_events(store: Store, flow_id: int) -> list[dict[str, object]]:
+def flow_events(store: Store, flow_id: int) -> list[values.Report]:
     return records.dict_rows(
         store,
         "SELECT event, terminal_code, event_on, actor, note, created_at "
@@ -265,12 +265,12 @@ def flow_events(store: Store, flow_id: int) -> list[dict[str, object]]:
     )
 
 
-def route_stations(legs: list[dict[str, object]]) -> set[str]:
+def route_stations(legs: list[values.Report]) -> set[str]:
     """Every station a leg list touches, ends and hubs alike."""
     return {str(leg["from_code"]) for leg in legs} | {str(leg["to_code"]) for leg in legs}
 
 
-def load_membership(store: Store, flow_id: int) -> dict[str, object] | None:
+def load_membership(store: Store, flow_id: int) -> values.Report | None:
     """The load a flow is consolidated into, if any, with its status."""
     row = store.fetchone(
         "SELECT l.reference AS reference, l.status AS status FROM freight_loads l "
@@ -309,7 +309,7 @@ def record_hub_event(
     *,
     event_on: str,
     note: str = "",
-) -> dict[str, object]:
+) -> values.Report:
     """Record a hub arrival/departure for a flow passing that terminal."""
     wanted = values.require_choice(kind, ("hub_arrived", "hub_departed"), field="kind")
     day = values.parse_date(event_on, field="event_on")
@@ -359,7 +359,7 @@ def record_hub_event(
     return flow_detail(store, reference)
 
 
-def flow_detail(store: Store, reference: str) -> dict[str, object]:
+def flow_detail(store: Store, reference: str) -> values.Report:
     """One flow with legs, events, dwell and the billable total."""
     flow = get_flow(store, reference)
     dwell = dwell_cents(store, flow)

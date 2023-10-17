@@ -15,6 +15,7 @@ from collections.abc import Callable
 from datetime import date
 from typing import TYPE_CHECKING
 
+from railora import values
 from railora.errors import StorageError
 from railora.values import parse_date_range, range_fields
 
@@ -25,7 +26,7 @@ if TYPE_CHECKING:
 def as_int(value: object) -> int:
     """Extract an integer from a presentation dict, or fail as damage.
 
-    Report envelopes are ``dict[str, object]``; totals computed from their
+    Report envelopes are ``values.Report``; totals computed from their
     groups go through here instead of ``int(...)`` on an object, so a
     non-integer where an aggregate belongs is a typed storage error
     rather than a silent coercion.
@@ -44,8 +45,8 @@ def range_groups(
     int_fields: tuple[str, ...] = (),
     range_repeats: int = 1,
     max_days: int | None = 366,
-    factory: Callable[[sqlite3.Row], dict[str, object]] | None = None,
-) -> tuple[date, date, list[dict[str, object]]]:
+    factory: Callable[[sqlite3.Row], values.Report] | None = None,
+) -> tuple[date, date, list[values.Report]]:
     """Grouped rows for a date-range report, range parsed once here.
 
     Every range report was the same parse/query/dict-factory trio with
@@ -63,16 +64,16 @@ def range_groups(
 def grouped_range_report(
     start: date | str,
     end: date | str,
-    groups: list[dict[str, object]],
+    groups: list[values.Report],
     total_fields: tuple[str, ...],
-) -> dict[str, object]:
+) -> values.Report:
     """Range envelope plus groups plus summed totals, one shared shape.
 
     Freight, incident and maintenance range reports all present the
     same envelope; totals go through :func:`as_int` so a non-integer
     aggregate fails as storage damage instead of coercing silently.
     """
-    report: dict[str, object] = {**range_fields(start, end), "groups": groups}
+    report: values.Report = {**range_fields(start, end), "groups": groups}
     for field in total_fields:
         report[field] = sum(as_int(group[field]) for group in groups)
     return report
@@ -88,8 +89,8 @@ def range_report(
     int_fields: tuple[str, ...] = (),
     range_repeats: int = 1,
     max_days: int | None = 366,
-    factory: Callable[[sqlite3.Row], dict[str, object]] | None = None,
-) -> tuple[dict[str, object], list[dict[str, object]]]:
+    factory: Callable[[sqlite3.Row], values.Report] | None = None,
+) -> tuple[values.Report, list[values.Report]]:
     """A grouped range report and its groups, for callers adding derivations."""
     start, end, groups = range_groups(
         store,
@@ -107,7 +108,7 @@ def range_report(
 
 def dict_factory(
     *fields: str, int_fields: tuple[str, ...] = ()
-) -> Callable[[sqlite3.Row], dict[str, object]]:
+) -> Callable[[sqlite3.Row], values.Report]:
     """A ``store.query`` factory presenting aliased columns as a dict.
 
     Report queries alias every column to its presentation name, so the
@@ -118,7 +119,7 @@ def dict_factory(
     """
     ints = frozenset(int_fields)
 
-    def build(row: sqlite3.Row) -> dict[str, object]:
+    def build(row: sqlite3.Row) -> values.Report:
         return {field: int(row[field]) if field in ints else row[field] for field in fields}
 
     return build

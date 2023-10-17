@@ -249,9 +249,7 @@ def _breaches(complaint: complaints.Complaint, on: date) -> tuple[bool, bool]:
     return response_breach, resolution_breach
 
 
-def _breach_entry(
-    complaint: complaints.Complaint, breaches: tuple[bool, bool]
-) -> dict[str, object]:
+def _breach_entry(complaint: complaints.Complaint, breaches: tuple[bool, bool]) -> values.Report:
     """The identity-and-breach shape escalation and the SLA board share."""
     return {
         "reference": complaint.reference,
@@ -262,10 +260,10 @@ def _breach_entry(
     }
 
 
-def escalate_overdue(store: Store, actor: str | None, *, on_date: str) -> dict[str, object]:
+def escalate_overdue(store: Store, actor: str | None, *, on_date: str) -> values.Report:
     """Escalate open complaints past a clock, one level per day to the cap."""
     on = values.parse_date(on_date, field="escalation date")
-    escalated: list[dict[str, object]] = []
+    escalated: list[values.Report] = []
     with store.mutation(actor) as who:
         for complaint in complaints.list_complaints(store):
             if complaint.status not in complaints.OPEN_STATUSES:
@@ -289,10 +287,10 @@ def escalate_overdue(store: Store, actor: str | None, *, on_date: str) -> dict[s
     return {"on_date": on.isoformat(), "escalated": escalated, "partial": bool(escalated)}
 
 
-def sla_board(store: Store, *, on_date: str) -> dict[str, object]:
+def sla_board(store: Store, *, on_date: str) -> values.Report:
     """Open complaints against their clocks, worst breach first."""
     on = values.parse_date(on_date, field="board date")
-    entries: list[dict[str, object]] = []
+    entries: list[values.Report] = []
     for complaint in complaints.list_complaints(store):
         if complaint.status not in complaints.OPEN_STATUSES:
             continue

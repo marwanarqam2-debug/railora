@@ -1065,6 +1065,324 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
 - `signal level-matrix --on DATE` — signals demanding and units
   carrying each protection level, certified supply against demand.
 
+## weather
+
+- `weather forecast|observe --phenomenon wind|rain|snow|ice|heat|fog|leaf_fall|flood
+  --severity minor|major|critical --on DATE --start HH:MM --end HH:MM
+  (--station CODE | --section-from CODE --section-to CODE) [--source TEXT]
+  [--temp-tenths-c N] [--wind-kmh N] [--gust-kmh N] [--precip-tenths-mm N]
+  [--snow-cm N] [--visibility-m N] [--adhesion-risk N]` — each phenomenon
+  carries its defining measurement (gust, visibility, adhesion risk,
+  temperature, precipitation) and incoherent readings are refused. A
+  forecast may add `--supersedes REFERENCE` to replace an active forecast
+  of the same phenomenon at the same place. Every reading is assessed:
+  the answer names the speed limit the weather warrants, or a closure.
+- `weather readings [--kind forecast|observed] [--phenomenon KIND]
+  [--severity LEVEL] [--status active|superseded|withdrawn] [--on DATE]
+  [--station CODE] [--section-from CODE --section-to CODE]`
+- `weather reading-show REFERENCE` — the reading with its restrictions
+  and treatment runs. `weather assess REFERENCE` — the reading and its
+  threshold assessment alone.
+- `weather reading-withdraw REFERENCE --note TEXT` — a second person;
+  refused while a restriction from the reading is still active.
+- `weather restrict REFERENCE --on DATE --at HH:MM --expires-on DATE
+  --expires-at HH:MM --reason TEXT (--limit-kmh N | --closure)
+  [--section-from CODE --section-to CODE] [--declare-disruption]
+  [--propose-possession]` — never looser than the reading warrants,
+  never a mere restriction where closure is warranted, at most 72
+  hours. A closure may declare (or link) its weather disruption and
+  propose the inspection possession.
+- `weather lift REFERENCE --on DATE --at HH:MM [--note TEXT]
+  [--resolve-disruption]` — a second person, never the imposer.
+- `weather restrictions [--status active|lifted] [--kind restriction|closure]
+  [--phenomenon KIND] [--section-from CODE --section-to CODE]
+  [--on DATE --at HH:MM]` — closures first; `--on` keeps only those in force.
+- `weather effective FROM TO --on DATE [--at HH:MM]` — line speed as
+  slowed by asset restrictions, weather restrictions and any seasonal
+  cap together; exit 1 while the section is closed.
+- `weather impact FROM TO --on DATE --start HH:MM --end HH:MM
+  [--limit-kmh N | --closure]` — published services the limit would
+  catch, extra minutes and slack per leg; without a limit the
+  effective limit is judged. Exit 1 on a timetable conflict.
+- `weather treatment-plan FROM TO --kind sanding|railhead_treatment|de_icing|snow_clearing|leaf_clearing
+  --on DATE --start HH:MM --end HH:MM --unit CODE --driver CODE
+  [--reading REFERENCE] [--note TEXT]` — an available powered unit and
+  a driver qualified for both ends, clear of formed services, rostered
+  duties, approved possessions and weather closures.
+- `weather treatment-authorise|treatment-cancel REFERENCE` —
+  authorisation is a second person and re-checks every commitment.
+- `weather treatment-complete REFERENCE --end HH:MM [--sand-kg N]
+  [--note TEXT]` — sanding kinds record the sand laid.
+- `weather treatments [--status planned|authorised|completed|cancelled]
+  [--kind KIND] [--on DATE] [--unit CODE] [--driver CODE]
+  [--section-from CODE --section-to CODE]`
+- `weather adhesion-state FROM TO --on DATE [--at HH:MM]` — latest
+  leaf-fall/ice risk less treatment completed in the previous twelve
+  hours; exit 1 while residual risk is severe.
+- `weather season-add CODE --kind leaf_fall|winter|heat|flood --name TEXT
+  --valid-from DATE --valid-to DATE --trigger PHENOMENON
+  [--trigger-severity LEVEL] [--adhesion-risk-at-least N]
+  [--temp-at-least-tenths N] [--temp-at-most-tenths N]
+  [--gust-at-least-kmh N] [--precip-at-least-tenths-mm N]
+  [--speed-cap-kmh N] [--extra-minutes-per-leg N]
+  [--treatment-interval-days N]` — thresholds the kind must state, and
+  a response: cap, extra minutes, or a treatment interval.
+- `weather season-approve|season-retire CODE` — approval is a second
+  person; retiring is refused with a live activation.
+- `weather seasons [--kind KIND] [--status draft|active|retired] [--on DATE]`
+- `weather checklist-add CODE --title TEXT --owner NAME --due DATE` —
+  due within 90 days before the season or during it.
+- `weather checklist-done|checklist-waive REFERENCE --on DATE [--note TEXT]`
+  — waiving is someone other than the owner, with a reason.
+- `weather checklist [--plan CODE] [--status open|done|waived] [--on DATE]`
+  — overdue judged as of `--on`.
+- `weather season-activate CODE --on DATE --at HH:MM
+  [--reading REFERENCE | --authorised-by NAME --reason TEXT]` — a
+  qualifying reading meeting every threshold, or manual activation
+  authorised by a second person. One live activation per kind.
+- `weather season-end REFERENCE --on DATE --at HH:MM [--note TEXT]`
+- `weather activations [--plan CODE] [--status active|ended]`
+- `weather season-impact --on DATE` — the day's published services
+  priced against running seasons: extra minutes per leg and worst
+  slack; exit 1 on a conflict the allowance cannot absorb.
+- `weather report --from DATE --to DATE` — readings, restrictions,
+  closures, treatment and activations over the range, delay attributed;
+  exit 1 with a critical active reading or open weather incident.
+- `weather accuracy --from DATE --to DATE` — forecasts scored against
+  observations: hits, severity exact/under/over, false alarms, misses
+  and measured error; exit 1 on a miss or under-forecast.
+- `weather delay-attribution --from DATE --to DATE` — weather delay
+  against all incident delay, by severity and worst service.
+- `weather adhesion --on DATE [--at HH:MM]` — adhesion risk by
+  section, untreated high-risk sections named; exit 1 while any stand.
+- `weather heat-watch --on DATE` — rail assets a hot day threatens,
+  buckling risk scored from temperature, condition and overdue
+  inspection; exit 1 while any asset should be inspected first.
+- `weather readiness --on DATE` — plans approaching or in season
+  against their checklists; exit 1 on overdue work or an unready
+  season starting within 30 days.
+- `weather pareto --from DATE --to DATE` — phenomena ranked by
+  severity-weighted readings with cumulative share; exit 1 while a
+  critical reading stands in the range.
+- `weather monthly-trend --from DATE --to DATE` — readings,
+  restrictions, closures, completed treatment and weather delay by
+  month, worst delay month named.
+- `weather place-summary --from DATE --to DATE` — readings,
+  restrictions and closure minutes collected by section or station.
+- `weather restriction-summary --from DATE --to DATE` — imposed,
+  lifted and still-active restrictions, mean and longest duration,
+  closure minutes; exit 1 on a closure still active.
+- `weather treatment-summary --from DATE --to DATE` — treatment by
+  kind, completion rate, mean minutes and sand laid; exit 1 while a
+  run stands merely planned.
+- `weather activation-summary --from DATE --to DATE` — seasonal
+  activations by kind, triggered against manual, mean days run.
+- `weather exceedances --from DATE --to DATE` — readings that
+  warranted a limit of 60 km/h or closure; exit 1 when closure was
+  warranted.
+- `weather forecast-coverage --from DATE --to DATE` — forecasts
+  against observations by phenomenon; exit 1 on unforecast
+  observations.
+- `weather coverage --on DATE` — sections and stations the day's
+  active readings cover; exit 1 while a section stands uncovered.
+- `weather seasonal-coverage --on DATE` — plans covering the day,
+  kinds covered and missing, checklist readiness; exit 1 on an
+  active plan not ready.
+- `weather treatment-coverage --on DATE` — treatment completed in
+  the last week and planned in the next, against untreated
+  high-risk sections.
+- `weather coverage-report --on DATE` — reading, seasonal and
+  treatment coverage in one dated headline.
+- `weather stress-test --on DATE --phenomenon KIND --severity LEVEL`
+  with the phenomenon's measure flags — a hypothetical phenomenon
+  priced against every section and published service that day;
+  exit 1 on conflicting legs.
+- `weather briefing --on DATE` — the morning briefing: active
+  readings, restrictions and closures in force, untreated high-risk
+  sections, inspect-first assets, activations and readiness.
+- `weather recovery --on DATE [--at HH:MM]` — restrictions in force
+  judged ready to lift, expiring within six hours, or holding.
+- `weather treatment-gap --on DATE` — each section's last treatment
+  against the running season's interval; exit 1 on a gap section.
+- `weather seasonal-variant --on DATE` — published services re-timed
+  leg by leg under the running seasons' caps and extra minutes,
+  final delay per service.
+- `weather treatment-proposal --on DATE` — proposed small-hours
+  treatment runs for gap sections, with unit and qualified driver,
+  or the reason none can be proposed.
+- `weather alerts --on DATE` — passenger-facing alert lines for
+  critical readings, closures and restrictions in force, worst
+  first; exit 1 while a closure alert stands.
+- `weather checklist-template CODE --owner NAME` — seed a plan's
+  checklist from its kind's standard readiness template, skipping
+  tasks already open.
+- `weather station-digest --on DATE` — weather by station: active
+  readings, restrictions touching the station, alerts naming it.
+- `weather export-csv KIND` — the readings, restrictions,
+  treatment or sand register as CSV text.
+- `weather season-clone CODE NEW_CODE --valid-from DATE
+  --valid-to DATE` — clone a seasonal plan into a new season,
+  checklist copied with shifted due dates, landing as a draft.
+- `weather reading-chain REFERENCE` — a forecast's supersede chain,
+  oldest first, current last.
+- `weather expiry --on DATE [--horizon-days N]` — restrictions
+  expiring and activations ending inside the horizon.
+- `weather diary --on DATE` — the day's weather as a written record:
+  readings, restrictions imposed and lifted, treatment, activations
+  and weather delay.
+- `weather weekly --on DATE` — seven diaries rolled into totals,
+  worst delay day named.
+- `weather season-review CODE` — one plan's whole story:
+  activations, checklist outcome, treatment and delay in season.
+- `weather section-history FROM TO --from DATE --to DATE` — one
+  section's readings, restrictions, closures and treatment.
+- `weather station-history STATION --from DATE --to DATE` — one
+  station's readings and touching restrictions.
+- `weather sand-store STATION --capacity-kg N --reorder-kg N` —
+  register a sand store at a station.
+- `weather sand-deliver STATION --quantity-kg N --on DATE [--note T]`
+  — record a delivery into the store.
+- `weather sand-issue STATION --quantity-kg N --on DATE [--run REF]
+  [--note T]` — draw sand, optionally reconciled against a completed
+  treatment run that laid exactly that quantity.
+- `weather sand-adjust STATION --quantity-kg N --on DATE --note T` —
+  correct a counted balance; the note is required.
+- `weather sand-stores` — every store with balance and reorder state.
+- `weather sand-movements [--station CODE] [--kind KIND]` — the
+  append-only sand ledger.
+- `weather sand-report --on DATE` — balances, stores below reorder
+  and days of cover from the last fourteen days of issues.
+- `weather outlook --on DATE` — the coming seven days: forecasts by
+  day, covering seasonal plans, planned treatment and sand state.
+- `weather risk-register --on DATE` — every section ranked by worst
+  forecast limit, closure forecasts and adhesion residual.
+- `weather sand-cover --on DATE` — sand balance against forecast
+  treatment demand at the recent average load.
+- `weather restriction-effectiveness --from DATE --to DATE` —
+  weather delay three days before and after each restriction.
+- `weather treatment-effectiveness --from DATE --to DATE` — delay
+  around completed treatment, by kind.
+- `weather phenomenon-profile PHENOMENON --from DATE --to DATE` —
+  one phenomenon: readings, places, restrictions and closures.
+- `weather annual-review --year YYYY` — the weather year closed:
+  dominant phenomenon, worst month, delay, seasons and sand.
+- `weather treatment-rota --on DATE [--days N]` — proposed early
+  treatment slots per section, unstaffed slots named.
+- `weather restriction-calendar --on DATE [--days N]` — active
+  restrictions laid over the coming days.
+- `weather readiness-gate CODE --on DATE` — whether a plan may
+  activate cleanly, every blocker named.
+- `weather planning --on DATE` — rota, calendar and gates together.
+- `weather audit-unanswered --from DATE --to DATE` — critical
+  readings no restriction answered.
+- `weather audit-untreated --from DATE --to DATE` — adhesion
+  restrictions with no completed treatment that day.
+- `weather audit-closures --from DATE --to DATE` — closures whose
+  inspection possession is missing or unfinished.
+- `weather audit-unjustified --from DATE --to DATE` — completed
+  treatment with no reading behind it.
+- `weather audit-sand --from DATE --to DATE` — sand laid against
+  sand issued, runs without an issue named.
+- `weather audit-withdrawn` — activations whose trigger reading
+  was withdrawn afterwards.
+- `weather audit --from DATE --to DATE` — every audit join counted.
+- `weather notice-draft --headline T --body T --channel C
+  --valid-from DATE --valid-to DATE [--station CODE] [--reading REF]
+  [--restriction REF]` — draft passenger advice tied to its cause.
+- `weather notice-publish REFERENCE --on DATE` — publish; closure
+  notices need a second person.
+- `weather notice-withdraw REFERENCE --reason T` — withdraw with
+  the reason stated.
+- `weather notices [--status S] [--channel C] [--station CODE]
+  [--on DATE]` — the notice register.
+- `weather notice-expire --on DATE` — expire published notices
+  whose validity has passed.
+- `weather notice-digest --on DATE` — what passengers are told
+  today, by channel, drafts waiting named.
+- `weather drill-schedule --title T --scenario S --kind K --lead NAME
+  --on DATE` — schedule a tabletop or live playbook drill.
+- `weather drill-complete REFERENCE --on DATE --participants N
+  --findings T` — complete a drill, findings stated.
+- `weather drill-cancel REFERENCE` — cancel a scheduled drill.
+- `weather drills [--status S] [--scenario S]` — the drill register.
+- `weather drill-coverage --on DATE` — scenarios rehearsed in the
+  last year, unrehearsed named.
+- `weather equipment-check UNIT --kind K --result R --on DATE
+  [--valid-days N] [--defect T]` — check one powered unit's weather
+  kit (sander, wiper, demister, heating, cooling, de-icer); a
+  conditional or failed check states its defect.
+- `weather equipment-list [--unit CODE] [--kind K] [--result R]` —
+  the equipment check register, newest first.
+- `weather fleet-readiness --on DATE` — powered units whose weather
+  kit is ready, failed and stale kinds named per unit.
+- `weather unit-readiness UNIT --on DATE` — one unit's kit judged
+  kind by kind: pass, conditional, fail, expired or unchecked.
+- `weather equipment-expiry --on DATE [--horizon-days N]` — standing
+  checks expiring inside the horizon, soonest first.
+- `weather calibration --from DATE --to DATE` — forecast severity
+  against observed severity, critical reliability stated.
+- `weather measure-bias --from DATE --to DATE` — signed forecast
+  error by measure: temperature, gust, precipitation, snow,
+  visibility.
+- `weather phenomenon-skill --from DATE --to DATE` — phenomena
+  ranked by forecast skill, worst first.
+- `weather place-skill --from DATE --to DATE` — places ranked by
+  forecast skill, worst first.
+- `weather source-skill --from DATE --to DATE` — forecast sources
+  ranked by skill, worst first.
+- `weather verification --from DATE --to DATE` — calibration, bias
+  and skill in one season-review answer.
+- `weather degree-days --from DATE --to DATE` — heating and cooling
+  degree-days, frost and heat days from observed temperatures.
+- `weather precipitation --from DATE --to DATE` — rainfall,
+  snowfall, wet and snow days, heaviest precipitation named.
+- `weather monthly-climate --year YYYY` — degree-days, frost, heat,
+  rainfall and snowfall by month.
+- `weather climate-extremes --from DATE --to DATE` — strongest gust,
+  coldest, hottest, deepest snow, lowest visibility, highest
+  adhesion risk observed.
+- `weather place-climate --from DATE --to DATE` — exposure by
+  section and station, hardest-worked place first.
+- `weather passenger-impact --on DATE` — services restrictions and
+  closures catch, tickets, revenue and compensation exposure.
+- `weather station-exposure --on DATE` — passengers booked by
+  station, busy stations without a published notice named.
+- `weather compensation-exposure --from DATE --to DATE` — weather
+  delay compensation exposure by day, worst day named.
+- `weather asset-watch --on DATE` — assets every live phenomenon
+  threatens, inspect-first combined.
+- `weather frost-watch --on DATE` — points, overhead equipment and
+  rail a frost day threatens.
+- `weather flood-watch --on DATE` — ballast, bridges and tunnels a
+  flood day threatens.
+- `weather wind-watch --on DATE` — overhead equipment and
+  signalling a wind day threatens.
+- `weather phenomenon-watch PHENOMENON --on DATE` — assets one
+  phenomenon threatens, scored by severity, condition and overdue
+  inspection.
+- `weather consumption-variance --from DATE --to DATE` — traction
+  consumption variance on weather days against quiet days.
+- `weather degree-day-energy --from DATE --to DATE` — heating and
+  cooling degree-days priced at the electric rate, carbon stated.
+- `weather slip-energy --from DATE --to DATE` — excess consumption
+  on leaf-fall, ice and snow days, priced.
+- `weather preheat-plan --on DATE` — depot preheating minutes for
+  the coldest forecast of the morning, per available powered unit.
+- `weather crew-exposure --on DATE` — rostered crew exposed to
+  today's weather, relief advised named.
+- `weather relief-watch --on DATE` — duties needing heat or cold
+  relief before they start.
+- `weather season-exposure --from DATE --to DATE` — who carried the
+  season's weather, most exposed named.
+- `weather phenomenon-crew --from DATE --to DATE` — crew exposure
+  by phenomenon.
+- `weather patrol-plan --on DATE` — inspect-first assets grouped by
+  section into a patrol order with time allowances: forty minutes
+  to reach and walk a section, twenty-five to examine each asset
+  on it, worst risk score first. The plan books no line block and
+  lifts no restriction; it sequences the walk the asset watch
+  calls for. Answers partial while any place needs patrolling.
+
 ## report
 
 - `report daily DATE`

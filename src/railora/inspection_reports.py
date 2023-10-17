@@ -50,13 +50,13 @@ _PENALTY_JOIN = (
 )
 
 
-def _report_range(from_date: str, to_date: str) -> tuple[str, str, dict[str, object]]:
+def _report_range(from_date: str, to_date: str) -> tuple[str, str, values.Report]:
     """ISO bounds plus the range envelope both range reports carry."""
     start, end = values.parse_date_range(from_date, to_date, max_days=3660)
     return start.isoformat(), end.isoformat(), values.range_fields(start, end)
 
 
-def _stamp_invalid_rate(row: dict[str, object]) -> None:
+def _stamp_invalid_rate(row: values.Report) -> None:
     row["invalid_rate_percent"] = values.ratio_percent(
         int(str(row["invalid"])), int(str(row["checks"]))
     )
@@ -64,7 +64,7 @@ def _stamp_invalid_rate(row: dict[str, object]) -> None:
 
 def repeat_offenders(
     store: Store, from_date: str, to_date: str, *, min_offences: int = 2
-) -> dict[str, object]:
+) -> values.Report:
     """Passengers with repeated offences in a range, appeals fed back."""
     first, last, envelope = _report_range(from_date, to_date)
     floor = values.require_int_range(min_offences, field="min_offences", minimum=1, maximum=100)
@@ -92,7 +92,7 @@ def repeat_offenders(
     }
 
 
-def coverage_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def coverage_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Services inspected, invalid rate, penalty recovery, open faults."""
     first, last, envelope = _report_range(from_date, to_date)
     services = records.dict_rows(
@@ -197,7 +197,7 @@ def coverage_report(store: Store, from_date: str, to_date: str) -> dict[str, obj
     }
 
 
-def daily_board(store: Store, on_date: str) -> dict[str, object]:
+def daily_board(store: Store, on_date: str) -> values.Report:
     """One day's inspection work: every shift, its checks, open faults.
 
     The board a revenue-protection manager opens in the morning: who

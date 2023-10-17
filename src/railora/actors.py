@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import records
+from railora import records, values
 from railora.errors import ConflictError, ValidationError, require_actor
 from railora.store import Store, utc_now_iso
 from railora.values import require_choice, require_text
@@ -73,7 +73,7 @@ def list_actors(store: Store) -> list[Actor]:
     return store.query("SELECT name, role FROM actors ORDER BY name", (), _from_row)
 
 
-def set_strict_actors(store: Store, actor: str | None, *, enabled: bool) -> dict[str, object]:
+def set_strict_actors(store: Store, actor: str | None, *, enabled: bool) -> values.Report:
     who = require_actor(actor)
     with store.transaction():
         if store.fetchone("SELECT name FROM actors LIMIT 1") is not None:

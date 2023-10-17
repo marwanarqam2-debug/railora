@@ -52,7 +52,7 @@ class FreightInvoice(records.Record):
 
     presentation_drop = ("id", "total_cents", "paid_cents", "credited_cents")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             **records.money_presentation(
                 total=self.total_cents, paid=self.paid_cents, balance=self.balance_cents
@@ -246,12 +246,12 @@ def day_or_today(value: str | None, field: str) -> date:
 
 def _invoice_rows(
     store: Store, select: str, invoice_id: int, *, order_by: str = "id"
-) -> list[dict[str, object]]:
+) -> list[values.Report]:
     rows = store.fetchall(select + f" WHERE invoice_id = ? ORDER BY {order_by}", (invoice_id,))
     return [dict(row) for row in rows]
 
 
-def invoice_detail(store: Store, reference: str) -> dict[str, object]:
+def invoice_detail(store: Store, reference: str) -> values.Report:
     """One invoice with its lines, payments and credit notes."""
     invoice = get_invoice(store, reference)
     lines = _invoice_rows(

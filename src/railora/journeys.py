@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import network, timetable
+from railora import network, timetable, values
 from railora.store import Store
 from railora.values import format_clock, parse_date, require_distinct_stations, require_int_range
 
@@ -40,7 +40,7 @@ class Leg:
     def duration_min(self) -> int:
         return self.arrival_min - self.departure_min
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self) -> values.Report:
         return {
             "service": self.service,
             "date": self.date,
@@ -76,7 +76,7 @@ class Itinerary:
             return None
         return self.legs[1].departure_min - self.legs[0].arrival_min
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self) -> values.Report:
         legs = [leg.to_dict() for leg in self.legs]
         return {
             "origin": legs[0]["origin"],
@@ -133,7 +133,7 @@ def plan_journey(
     max_changes: int = 1,
     min_connection_min: int = DEFAULT_MIN_CONNECTION_MIN,
     limit: int = MAX_ITINERARIES,
-) -> dict[str, object]:
+) -> values.Report:
     """Direct and one-change itineraries between two stations on a date."""
     start_station = network.get_station(store, origin)
     end_station = network.get_station(store, destination)
@@ -181,7 +181,7 @@ def plan_journey(
     }
 
 
-def departure_entry(service: timetable.Service, stop: timetable.Stop) -> dict[str, object]:
+def departure_entry(service: timetable.Service, stop: timetable.Stop) -> values.Report:
     """One departure-board row for a stop, shared with the board report."""
     return {
         "service": service.code,

@@ -109,6 +109,45 @@ MIT. Copyright (c) 2022 Marwan Othman.
   and SPAD summaries, signal inventory, inspection and expiry
   forecasts, fleet and service protection coverage, and route
   utilisation.
+- **Weather and seasons** — forecast and observed readings (wind,
+  rain, snow, ice, heat, fog, leaf-fall adhesion, flood) assessed
+  against stated thresholds, speed restrictions and closures that
+  cannot run looser than the weather warrants and carry their
+  disruption and inspection possession, timetable impact priced per
+  leg, adhesion treatment runs crewed and conflict-checked with
+  twelve-hour decay, seasonal leaf-fall/winter/heat/flood plans with
+  measured activation thresholds, readiness checklists and a priced
+  timetable allowance, forecast accuracy scored against observations,
+  weather delay attribution, and a heat buckling watch over rail
+  assets. Analytics rank phenomena, places and months; coverage
+  names unwatched sections; scenarios stress-test a hypothetical
+  phenomenon, brief the morning, judge recovery, propose treatment
+  runs, re-time the seasonal variant and publish passenger alerts.
+  Plans clone forward with their checklists, forecasts keep their
+  supersede chains, and every register exports as CSV. A weather
+  diary files each day whole, the outlook and risk register plan
+  the coming week, sand stock reconciles material with treatment
+  runs, passenger notices publish advice tied to its cause, and
+  cross-register audit names critical readings nobody answered,
+  closures without inspection and sand laid that no store issued.
+  Effectiveness review and the annual review close the loop the
+  next season plan is written from. Weather equipment checks judge
+  each powered unit's sanders, wipers, demisters, heating, cooling
+  and de-icing kit, and fleet readiness names the units whose kit
+  is failed, conditional or stale before the season arrives.
+  Forecast verification calibrates severity against what arrived,
+  signs the measure bias, and ranks phenomenon, place and source
+  skill for the season review. Climate accumulates observed
+  exposure into degree-days, frost and heat days, precipitation
+  totals, monthly rows, extremes and place exposure. Passenger
+  impact joins restrictions to tickets, revenue and compensation
+  exposure, with station exposure checked against published
+  notices. Asset watch ranks the infrastructure each phenomenon
+  threatens -- frost, flood, wind and the rest -- inspect-first.
+  Weather energy prices degree-days, slip excess and consumption
+  variance on weather days, and plans depot preheating. Crew
+  exposure weights rostered duties against the day's weather, with
+  relief watch and season exposure by person and phenomenon.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.

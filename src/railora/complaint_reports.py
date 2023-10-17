@@ -37,11 +37,11 @@ _GROUP_QUERIES = {
 }
 
 
-def _grouped(store: Store, grouping: str, start: str, end: str) -> list[dict[str, object]]:
+def _grouped(store: Store, grouping: str, start: str, end: str) -> list[values.Report]:
     return records.dict_rows(store, _GROUP_QUERIES[grouping], (start, end))
 
 
-def complaints_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def complaints_report(store: Store, from_date: str, to_date: str) -> values.Report:
     start, end = values.parse_date_range(from_date, to_date, max_days=3660)
     first, last = start.isoformat(), end.isoformat()
     filed = store.scalar_int(

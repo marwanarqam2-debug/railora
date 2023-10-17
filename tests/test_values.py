@@ -12,14 +12,20 @@ from railora.values import (
     date_or_none,
     format_clock,
     format_money,
+    mean_or_none,
+    moment,
     parse_clock,
     parse_date,
     parse_money_cents,
     percent_of,
+    range_entry,
+    range_fields,
     require_choice,
     require_code,
     require_int_range,
     require_text,
+    severity_weight,
+    year_range,
 )
 
 
@@ -141,6 +147,40 @@ class OptionalFilterTests(unittest.TestCase):
         self.assertEqual(code_or_none(" ic1 ", field="service code"), "IC1")
         with self.assertRaises(ValidationError):
             code_or_none("1C1", field="service code")
+
+
+class ReportHelperTests(unittest.TestCase):
+    """Shared report arithmetic: year ranges, means, severity weights."""
+
+    def test_year_range_caps_at_a_year_and_refuses_reversed(self) -> None:
+        start, end = year_range("2026-01-01", "2026-12-31")
+        self.assertEqual((start.isoformat(), end.isoformat()), ("2026-01-01", "2026-12-31"))
+        with self.assertRaises(ValidationError):
+            year_range("2026-01-01", "2027-06-01")
+        with self.assertRaises(ValidationError):
+            year_range("2026-12-31", "2026-01-01")
+
+    def test_mean_and_severity_weight(self) -> None:
+        self.assertEqual(mean_or_none(90, 4), 22.5)
+        self.assertEqual(mean_or_none(1, 3), 0.3)
+        self.assertIsNone(mean_or_none(0, 0))
+        self.assertEqual(severity_weight("minor"), 1)
+        self.assertEqual(severity_weight("major"), 3)
+        self.assertEqual(severity_weight("critical"), 9)
+        with self.assertRaises(KeyError):
+            severity_weight("severe")
+
+    def test_moment_and_range_envelope(self) -> None:
+        self.assertEqual(moment("2026-12-24", 0) + 1440, moment("2026-12-25", 0))
+        self.assertEqual(moment("2026-12-24", 1500), moment("2026-12-25", 60))
+        self.assertEqual(
+            range_fields(date(2026, 12, 1), date(2026, 12, 24)),
+            {"from": "2026-12-01", "to": "2026-12-24"},
+        )
+        entry = range_entry("2026-12-01", "2026-12-24", readings=7, partial=True)
+        self.assertEqual(entry["from"], "2026-12-01")
+        self.assertEqual(entry["readings"], 7)
+        self.assertTrue(entry["partial"])
 
 
 if __name__ == "__main__":

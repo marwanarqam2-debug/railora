@@ -52,7 +52,7 @@ def apply_voucher(
     ticket_reference: str,
     *,
     applied_on: str,
-) -> dict[str, object]:
+) -> values.Report:
     """Spend a voucher against a later ticket; value never exceeds its price."""
     applied = values.parse_date(applied_on, field="applied date")
     with store.mutation(actor) as who:

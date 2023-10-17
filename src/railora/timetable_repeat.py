@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from railora import timetable
+from railora import timetable, values
 from railora.errors import ConflictError, ValidationError
 from railora.store import Store
 from railora.timetable import Service
@@ -42,7 +42,7 @@ def repeat_service(
     start_date: str,
     end_date: str,
     weekdays: tuple[int, ...] = (0, 1, 2, 3, 4, 5, 6),
-) -> dict[str, object]:
+) -> values.Report:
     """Copy a service onto every matching weekday in a date range.
 
     Dates where the service already exists are reported as skipped and the

@@ -4,9 +4,6 @@ from __future__ import annotations
 
 import tempfile
 import unittest
-from io import StringIO
-from json import loads as json_loads
-from pathlib import Path
 
 from railora import (
     incident_reviews,
@@ -17,7 +14,6 @@ from railora import (
     safety_actions,
     safety_assessments,
 )
-from railora.cli import main
 from railora.errors import RailoraError
 from railora.migrations import MIGRATIONS
 from railora.possession_reports import possession_impact
@@ -399,12 +395,6 @@ class PerformanceReportTests(SafetyTestCase):
 
 
 class SafetyCliTests(SafetyTestCase):
-    def run_cli(self, *argv: str) -> tuple[int, object]:
-        out = StringIO()
-        code = main(["--db", str(Path(self.tmp.name) / "network.db"), "--json", *argv], out=out)
-        text = out.getvalue().strip()
-        return code, json_loads(text) if text else None
-
     def cli_ok(self, *argv: str) -> object:
         code, payload = self.run_cli(*argv)
         self.assertEqual(code, 0, argv)

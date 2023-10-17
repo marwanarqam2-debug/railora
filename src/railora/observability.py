@@ -16,7 +16,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from railora import reports
+from railora import reports, values
 from railora.store import Store
 from railora.values import date_or_today
 
@@ -27,7 +27,7 @@ class JsonFormatter(logging.Formatter):
     """One JSON object per log record, with stable field names."""
 
     def format(self, record: logging.LogRecord) -> str:
-        payload: dict[str, object] = {
+        payload: values.Report = {
             "level": record.levelname.lower(),
             "logger": record.name,
             "message": record.getMessage(),
@@ -74,7 +74,7 @@ def log_command(logger: logging.Logger, command: str) -> Iterator[dict[str, int 
         )
 
 
-def health(store: Store, *, on_date: str | None = None) -> dict[str, object]:
+def health(store: Store, *, on_date: str | None = None) -> values.Report:
     """Database integrity, schema, headline counts and operational warnings.
 
     Warnings are counts an operator should act on -- open incident
@@ -145,8 +145,37 @@ def health(store: Store, *, on_date: str | None = None) -> dict[str, object]:
         "(SELECT COUNT(*) FROM degraded_authorisations "
         "WHERE status = 'active' AND auth_date = ?) "
         "AS active_degraded_authorisations, "
-        "(SELECT COUNT(*) FROM spad_events WHERE occurred_on = ?) AS spads_on_day",
-        (day.isoformat(),) * 14,
+        "(SELECT COUNT(*) FROM spad_events WHERE occurred_on = ?) AS spads_on_day, "
+        "(SELECT COUNT(*) FROM weather_restrictions WHERE status = 'active' "
+        "AND imposed_on <= ? AND expires_on >= ?) AS active_weather_restrictions, "
+        "(SELECT COUNT(*) FROM weather_restrictions WHERE status = 'active' "
+        "AND kind = 'closure' AND imposed_on <= ? AND expires_on >= ?) "
+        "AS active_weather_closures, "
+        "(SELECT COUNT(*) FROM weather_readings WHERE status = 'active' "
+        "AND severity = 'critical' AND valid_on = ?) AS critical_weather_readings_on_day, "
+        "(SELECT COUNT(*) FROM treatment_runs "
+        "WHERE status IN ('planned', 'authorised') AND run_on = ?) "
+        "AS treatment_runs_on_day, "
+        "(SELECT COUNT(*) FROM seasonal_checklist_items "
+        "WHERE status = 'open' AND due_on < ?) AS overdue_seasonal_checklist, "
+        "(SELECT COUNT(*) FROM seasonal_activations WHERE status = 'active') "
+        "AS active_seasonal_activations, "
+        "(SELECT COUNT(*) FROM sand_stores s WHERE COALESCE("
+        "(SELECT SUM(quantity_kg) FROM sand_movements m "
+        "WHERE m.station_code = s.station_code), 0) <= s.reorder_kg) "
+        "AS sand_stores_below_reorder, "
+        "(SELECT COUNT(*) FROM weather_notices WHERE status = 'published' "
+        "AND valid_from <= ? AND valid_to >= ?) AS published_weather_notices, "
+        "(SELECT COUNT(*) FROM weather_notices WHERE status = 'draft' "
+        "AND valid_from <= ? AND valid_to >= ?) AS draft_weather_notices, "
+        "(SELECT COUNT(*) FROM weather_drills WHERE status = 'scheduled' "
+        "AND scheduled_on < ?) AS overdue_weather_drills, "
+        "(SELECT COUNT(*) FROM weather_equipment_checks c WHERE c.result = 'fail' "
+        "AND c.checked_on <= ? AND c.expires_on >= ? AND NOT EXISTS "
+        "(SELECT 1 FROM weather_equipment_checks later WHERE later.unit_code = c.unit_code "
+        "AND later.kind = c.kind AND later.checked_on > c.checked_on)) "
+        "AS failed_weather_equipment",
+        (day.isoformat(),) * 28,
     )
     warnings = dict(row) if row is not None else {}
     return {
@@ -273,6 +302,48 @@ def metrics_text(store: Store) -> str:
             "railora_degraded_authorisations_by_status",
             "SELECT ? AS metric, status, COUNT(*) AS n FROM degraded_authorisations "
             "GROUP BY status",
+        ),
+        (
+            "railora_weather_readings_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM weather_readings GROUP BY status",
+        ),
+        (
+            "railora_weather_restrictions_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM weather_restrictions GROUP BY status",
+        ),
+        (
+            "railora_treatment_runs_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM treatment_runs GROUP BY status",
+        ),
+        (
+            "railora_seasonal_plans_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM seasonal_plans GROUP BY status",
+        ),
+        (
+            "railora_seasonal_activations_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM seasonal_activations GROUP BY status",
+        ),
+        (
+            "railora_seasonal_checklist_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM seasonal_checklist_items "
+            "GROUP BY status",
+        ),
+        (
+            "railora_sand_movements_by_kind",
+            "SELECT ? AS metric, kind AS status, COUNT(*) AS n FROM sand_movements GROUP BY kind",
+        ),
+        (
+            "railora_weather_notices_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM weather_notices GROUP BY status",
+        ),
+        (
+            "railora_weather_drills_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM weather_drills GROUP BY status",
+        ),
+        (
+            "railora_weather_equipment_by_result",
+            "SELECT ? AS metric, result AS status, COUNT(*) AS n "
+            "FROM weather_equipment_checks GROUP BY result",
         ),
         (
             "railora_safety_assessments_by_status",

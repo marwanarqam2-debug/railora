@@ -10,19 +10,29 @@ from __future__ import annotations
 import argparse
 from collections.abc import Callable
 from datetime import date
-from typing import TypedDict
+from typing import Protocol, TypedDict, TypeVar
 
+from railora import values
 from railora.store import Store
 from railora.values import date_or_today, parse_clock, parse_money_cents
 
 Handler = Callable[[argparse.Namespace, Store], object]
 
 
-def dicts(items: list) -> list[dict[str, object]]:  # type: ignore[type-arg]
+class Presentable(Protocol):
+    """Any domain record that presents itself as a dict."""
+
+    def to_dict(self) -> values.Report: ...
+
+
+T = TypeVar("T", bound=Presentable)
+
+
+def dicts(items: list[T]) -> list[values.Report]:
     return [item.to_dict() for item in items]
 
 
-def listed(fn: Callable[[argparse.Namespace, Store], list]) -> Handler:  # type: ignore[type-arg]
+def listed(fn: Callable[[argparse.Namespace, Store], list[T]]) -> Handler:
     """A list handler: run the domain listing, present every row."""
     return lambda a, s: dicts(fn(a, s))
 
@@ -32,9 +42,14 @@ def parse_weekdays(text: str) -> tuple[int, ...]:
     return tuple(int(day) for day in text.split(",") if day.strip())
 
 
-def amount_cents(args: object) -> dict[str, int]:
+class AmountCents(TypedDict):
     """The ``--amount`` option as integer cents, as a keyword bundle."""
-    return {"amount_cents": parse_money_cents(args.amount, field="amount")}  # type: ignore[attr-defined]
+
+    amount_cents: int
+
+
+def amount_cents(args: argparse.Namespace) -> AmountCents:
+    return {"amount_cents": parse_money_cents(args.amount, field="amount")}
 
 
 def clock_or_none(text: str | None, *, field: str) -> int | None:
@@ -143,10 +158,10 @@ def residual_kwargs(args: argparse.Namespace) -> ResidualKwargs:
     }
 
 
-def horizon_plan(fn: Callable[..., dict[str, object]], *, default_days: int) -> Handler:
+def horizon_plan(fn: Callable[..., values.Report], *, default_days: int) -> Handler:
     """A dated-plan handler: ``--on`` plus ``--horizon-days`` defaulted."""
 
-    def handler(args: argparse.Namespace, store: Store) -> dict[str, object]:
+    def handler(args: argparse.Namespace, store: Store) -> values.Report:
         return fn(store, on_date=args.on_date, horizon_days=args.horizon_days or default_days)
 
     return handler
@@ -158,3 +173,13 @@ def clock_window(args: argparse.Namespace) -> dict[str, int]:
         "start_min": parse_clock(args.start, field="start"),
         "end_min": parse_clock(args.end, field="end"),
     }
+
+
+def range_report(fn: Callable[[Store, str, str], values.Report]) -> Handler:
+    """A range-report handler: --from/--to straight into the domain call."""
+    return lambda a, s: fn(s, a.from_date, a.to_date)
+
+
+def dated_report(fn: Callable[[Store, str], values.Report]) -> Handler:
+    """A dated-report handler: --on straight into the domain call."""
+    return lambda a, s: fn(s, a.on_date)

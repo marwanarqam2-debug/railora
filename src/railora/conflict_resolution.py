@@ -20,7 +20,7 @@ from railora.store import Store
 
 _SEVERITY_RANK = {"low": 1, "medium": 2, "high": 3}
 # Every diagnosis/gate answer is one JSON-ready report dict.
-Report = dict[str, object]
+Report = values.Report
 
 
 def _knock_on(store: Store, service: timetable.Service, conflicts: list[Report]) -> list[Report]:
@@ -197,7 +197,7 @@ def recurring_conflicts(store: Store, code: str, from_date: str, to_date: str) -
     pattern that collides every time it runs.
     """
     wanted = values.require_code(code, field="service code")
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
+    start, end = values.year_range(from_date, to_date)
     instances = [
         service
         for service in timetable.list_services(store)

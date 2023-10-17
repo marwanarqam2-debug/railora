@@ -92,7 +92,7 @@ class PenaltyNotice(records.Record):
 
     presentation_drop = ("id", "fare_cents", "amount_cents", "late_fee_cents")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return records.money_presentation(
             fare=self.fare_cents,
             amount=self.amount_cents,
@@ -322,7 +322,7 @@ def list_notices(
     )
 
 
-def overdue_notices(store: Store, on_date: str) -> list[dict[str, object]]:
+def overdue_notices(store: Store, on_date: str) -> list[values.Report]:
     """Unpaid notices past their due date, with the late fee they now carry."""
     overdue_day = values.parse_date(on_date, field="date")
     notices = store.query(
@@ -337,7 +337,7 @@ def overdue_notices(store: Store, on_date: str) -> list[dict[str, object]]:
     return entries
 
 
-def penalty_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def penalty_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Notices by reason and status over a range, service-date attributed.
 
     Issued exposure, cancelled write-offs and paid cash (penalty plus

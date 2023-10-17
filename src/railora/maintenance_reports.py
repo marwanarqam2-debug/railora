@@ -12,20 +12,20 @@ import sqlite3
 from collections.abc import Callable
 from datetime import date
 
-from railora import records
+from railora import records, values
 from railora.store import Store
 from railora.values import parse_date, parse_date_range, require_int_range
 
 _ENTRY_FIELDS = ("id", "unit", "kind", "description", "due_date", "status")
 
 
-def _entry_factory(*extra: str) -> Callable[[sqlite3.Row], dict[str, object]]:
+def _entry_factory(*extra: str) -> Callable[[sqlite3.Row], values.Report]:
     """Presentation factory for open-maintenance entries, shared by the
     overdue list and the due forecast so their shapes cannot drift."""
     return records.dict_factory(*_ENTRY_FIELDS, *extra, int_fields=("id", *extra))
 
 
-def overdue_maintenance(store: Store, on_date: str) -> list[dict[str, object]]:
+def overdue_maintenance(store: Store, on_date: str) -> list[values.Report]:
     """Open maintenance due before ``on_date``, most overdue first."""
     day = parse_date(on_date, field="date").isoformat()
     return store.query(
@@ -52,7 +52,7 @@ _COST_FIELDS = (
 )
 
 
-def _report_group(row: sqlite3.Row) -> dict[str, object]:
+def _report_group(row: sqlite3.Row) -> values.Report:
     """One kind/status group: counts, duration and estimate-vs-actual."""
     money = tuple(field for field in _COST_FIELDS if field != "labour_cents")
     group = records.dict_factory(
@@ -66,7 +66,7 @@ def _report_group(row: sqlite3.Row) -> dict[str, object]:
     return group
 
 
-def maintenance_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def maintenance_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Maintenance due in a range by kind/status, with cost variance.
 
     Attribution is the due date. Mean duration covers completed records
@@ -104,7 +104,7 @@ def maintenance_report(store: Store, from_date: str, to_date: str) -> dict[str, 
     )
 
 
-def maintenance_costs(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def maintenance_costs(store: Store, from_date: str, to_date: str) -> values.Report:
     """Completed maintenance cost by unit over a range, worst variance first.
 
     Attribution is the completion date. Only records with an actual cost
@@ -135,7 +135,7 @@ def maintenance_costs(store: Store, from_date: str, to_date: str) -> dict[str, o
     return cost_summary
 
 
-def maintenance_due(store: Store, from_date: str, *, within_days: int = 30) -> dict[str, object]:
+def maintenance_due(store: Store, from_date: str, *, within_days: int = 30) -> values.Report:
     """Open maintenance due in the next ``within_days``, grouped by depot.
 
     The window is inclusive at both ends and overdue records (due before

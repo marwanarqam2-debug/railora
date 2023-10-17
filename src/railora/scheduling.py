@@ -12,7 +12,7 @@ failing on the first.
 
 from __future__ import annotations
 
-from railora import signalling_protection, timetable
+from railora import signalling_protection, timetable, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.scheduling_conflicts import (
     HEADWAY_MIN,
@@ -70,7 +70,7 @@ def structural_problems(service: timetable.Service) -> list[str]:
     return problems
 
 
-def validate_service(store: Store, service: timetable.Service) -> dict[str, object]:
+def validate_service(store: Store, service: timetable.Service) -> values.Report:
     """Every structural and conflict problem with a service, at once."""
     conflicts = find_conflicts(store, service)
     problems = structural_problems(service)

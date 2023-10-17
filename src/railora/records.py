@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast
 
+from railora import values
 from railora.errors import NotFoundError, StorageError, ValidationError
 from railora.range_reports import as_int as as_int
 from railora.range_reports import dict_factory as dict_factory
@@ -123,10 +124,10 @@ class Record:
     presentation_drop: ClassVar[tuple[str, ...]] = ()
     presentation_rename: ClassVar[dict[str, str]] = {}
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {}
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self) -> values.Report:
         return to_dict(
             self,
             drop=self.presentation_drop,
@@ -192,11 +193,11 @@ class AmountRecord(Record):
     amount_cents: int
     presentation_drop = ("amount_cents",)
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return money_presentation(amount=self.amount_cents)
 
 
-def variance_fields(estimate_cents: int, actual_cents: int) -> dict[str, object]:
+def variance_fields(estimate_cents: int, actual_cents: int) -> values.Report:
     """Derived variance of actual against estimate, cents and percent."""
     variance = actual_cents - estimate_cents
     return {
@@ -205,30 +206,28 @@ def variance_fields(estimate_cents: int, actual_cents: int) -> dict[str, object]
     }
 
 
-def money_presentation(**fields: int) -> dict[str, object]:
+def money_presentation(**fields: int) -> values.Report:
     """Formatted + cents pairs for money fields, one shared shape.
 
     ``money_presentation(amount=2200)`` presents ``amount: "22.00"`` and
     ``amount_cents: 2200``; models with several money fields declare them
     once here instead of repeating the pair per field.
     """
-    presented: dict[str, object] = {}
+    presented: values.Report = {}
     for name, cents in fields.items():
         presented[name] = format_money(cents)
         presented[f"{name}_cents"] = cents
     return presented
 
 
-def overdue_entries(
-    items: list[T], day: date, due_on: Callable[[T], str]
-) -> list[dict[str, object]]:
+def overdue_entries(items: list[T], day: date, due_on: Callable[[T], str]) -> list[values.Report]:
     """Presentation dicts for overdue items, with days overdue derived.
 
     Facilities and penalty notices both list what is past its due date;
     the day count is computed here so the two lists cannot disagree
     about what "overdue" means.
     """
-    entries: list[dict[str, object]] = []
+    entries: list[values.Report] = []
     for item in items:
         entry = item.to_dict()  # type: ignore[attr-defined]
         entry["days_overdue"] = (day - date.fromisoformat(due_on(item))).days
@@ -236,7 +235,7 @@ def overdue_entries(
     return entries
 
 
-def money_pair(price_cents: int, refund_cents: int | None) -> dict[str, object]:
+def money_pair(price_cents: int, refund_cents: int | None) -> values.Report:
     """Formatted price/refund extras shared by tickets and season passes."""
     return {
         "price": format_money(price_cents),
@@ -250,14 +249,14 @@ def to_dict(
     rename: dict[str, str] | None = None,
     drop: tuple[str, ...] = (),
     extra: dict[str, Any] | None = None,
-) -> dict[str, object]:
+) -> values.Report:
     """Shallow dataclass-to-dict with renames, drops and computed extras.
 
     Tuples become lists so the result is JSON-shaped; nested dataclasses are
     left to the caller, which knows their presentation.
     """
     rename = {**_PRESENTATION_RENAMES, **(rename or {})}
-    result: dict[str, object] = {}
+    result: values.Report = {}
     for field in dataclasses.fields(obj):  # type: ignore[arg-type]
         if field.name in drop:
             continue
@@ -309,6 +308,15 @@ _REFERENCE_QUERIES = {
     "interlocking_routes": "SELECT id FROM interlocking_routes WHERE reference = ?",
     "degraded_authorisations": "SELECT id FROM degraded_authorisations WHERE reference = ?",
     "spad_events": "SELECT id FROM spad_events WHERE reference = ?",
+    "weather_readings": "SELECT id FROM weather_readings WHERE reference = ?",
+    "weather_restrictions": "SELECT id FROM weather_restrictions WHERE reference = ?",
+    "treatment_runs": "SELECT id FROM treatment_runs WHERE reference = ?",
+    "seasonal_checklist_items": "SELECT id FROM seasonal_checklist_items WHERE reference = ?",
+    "seasonal_activations": "SELECT id FROM seasonal_activations WHERE reference = ?",
+    "sand_movements": "SELECT id FROM sand_movements WHERE reference = ?",
+    "weather_notices": "SELECT id FROM weather_notices WHERE reference = ?",
+    "weather_drills": "SELECT id FROM weather_drills WHERE reference = ?",
+    "weather_equipment_checks": "SELECT id FROM weather_equipment_checks WHERE reference = ?",
 }
 
 
@@ -328,14 +336,14 @@ def new_reference(store: Store, table: str, prefix: str) -> str:
             return reference
 
 
-def dict_rows(store: Store, sql: str, params: tuple[object, ...]) -> list[dict[str, object]]:
+def dict_rows(store: Store, sql: str, params: tuple[object, ...]) -> list[values.Report]:
     """Query rows as plain dicts, for detail views assembled from joins."""
     return [dict(row) for row in store.fetchall(sql, params)]
 
 
 def inspection_dated(
-    entry: dict[str, object], *, status: str, due_on: date, on_day: date
-) -> dict[str, object]:
+    entry: values.Report, *, status: str, due_on: date, on_day: date
+) -> values.Report:
     """Add inspection-overdue flags to a presentation dict, as of a day.
 
     Assets and signals both carry an inspection clock; judging it
@@ -367,19 +375,17 @@ def filtered_list(
     )
 
 
-def clock_presentation(
-    start_min: int, end_min: int, day: str, **extra: object
-) -> dict[str, object]:
+def clock_presentation(start_min: int, end_min: int, day: str, **extra: object) -> values.Report:
     """A dated clock window plus its date, for route-like records."""
     return {**clock_window(start_min, end_min), "date": day, **extra}
 
 
-def ranked_counter(counter: dict[str, int], key: str = "name") -> list[dict[str, object]]:
+def ranked_counter(counter: dict[str, int], key: str = "name") -> list[values.Report]:
     """Counter entries under a named key, busiest first, name tie-break."""
     ordered = sorted(counter.items(), key=lambda item: (-item[1], item[0]))
     return [{key: name, "count": count} for name, count in ordered]
 
 
-def sort_entries_by_int(entries: list[dict[str, object]], key: str) -> None:
+def sort_entries_by_int(entries: list[values.Report], key: str) -> None:
     """Sort presentation entries by one integer field, in place."""
     entries.sort(key=lambda entry: cast(int, entry[key]))

@@ -40,7 +40,7 @@ class BikeReservation(records.Record):
     status: str
     booked_on: str
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {"fee": values.format_money(self.fee_cents)}
 
 
@@ -59,7 +59,7 @@ def set_capacity(
     service_date: str,
     *,
     spaces: int,
-) -> dict[str, object]:
+) -> values.Report:
     requested_spaces = values.require_int_range(spaces, field="spaces", minimum=0, maximum=100)
     with store.mutation(actor) as who:
         target_service = timetable.get_service(store, service_code, service_date)
@@ -122,7 +122,7 @@ def _overlaps(
     ) and _stop_index(service, origin_code) < _stop_index(service, first.destination_code)
 
 
-def capacity_view(store: Store, service_code: str, service_date: str) -> dict[str, object]:
+def capacity_view(store: Store, service_code: str, service_date: str) -> values.Report:
     viewed_service = timetable.get_service(store, service_code, service_date)
     viewed_spaces = capacity_of(store, viewed_service.code, viewed_service.service_date)
     viewed_live = _live_reservations(store, viewed_service.code, viewed_service.service_date)
@@ -255,7 +255,7 @@ def list_reservations(
     )
 
 
-def bike_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def bike_report(store: Store, from_date: str, to_date: str) -> values.Report:
     bike_start, bike_end, status_groups = records.range_groups(
         store,
         "SELECT status, COUNT(*) AS reservations, "
@@ -282,7 +282,7 @@ def bike_report(store: Store, from_date: str, to_date: str) -> dict[str, object]
     }
 
 
-def full_services(store: Store, *, on_date: str, within_days: int = 7) -> dict[str, object]:
+def full_services(store: Store, *, on_date: str, within_days: int = 7) -> values.Report:
     """Services in the horizon whose bike spaces are all taken somewhere."""
     horizon_from = values.parse_date(on_date, field="on date")
     horizon_span = values.require_int_range(within_days, field="within_days", minimum=0, maximum=90)
@@ -304,7 +304,7 @@ def full_services(store: Store, *, on_date: str, within_days: int = 7) -> dict[s
         live_counts[(str(live_row["service_code"]), str(live_row["service_date"]))] = int(
             live_row["n"]
         )
-    full: list[dict[str, object]] = []
+    full: list[values.Report] = []
     for row in capacity_rows:
         live_here = live_counts.get((str(row["service_code"]), str(row["service_date"])), 0)
         if live_here and live_here >= int(row["spaces"]):
@@ -331,7 +331,7 @@ def leg_availability(
     service_date: str,
     origin_code: str,
     destination_code: str,
-) -> dict[str, object]:
+) -> values.Report:
     """Free bike spaces for one leg, counting only overlapping bookings."""
     leg_service = timetable.get_service(store, service_code, service_date)
     leg_spaces = capacity_of(store, leg_service.code, leg_service.service_date)
@@ -350,7 +350,7 @@ def leg_availability(
     }
 
 
-def service_bike_summary(store: Store, service_code: str, service_date: str) -> dict[str, object]:
+def service_bike_summary(store: Store, service_code: str, service_date: str) -> values.Report:
     """One service's bike picture: capacity, states and live fees."""
     summary_service = timetable.get_service(store, service_code, service_date)
     summary_spaces = capacity_of(store, summary_service.code, summary_service.service_date)

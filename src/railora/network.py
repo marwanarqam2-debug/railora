@@ -14,7 +14,7 @@ import heapq
 from dataclasses import dataclass
 from typing import ClassVar
 
-from railora import records
+from railora import records, values
 from railora.errors import ConflictError, NotFoundError, ValidationError
 from railora.store import Store, utc_now_iso
 from railora.values import (
@@ -48,6 +48,11 @@ class Section(records.Record):
     freight_capacity_kg: int = 2000000
 
     @property
+    def label(self) -> str:
+        """The section as FROM-TO, the form every register prints."""
+        return f"{self.from_code}-{self.to_code}"
+
+    @property
     def min_running_minutes(self) -> float:
         """Fastest possible traversal, ignoring acceleration and dwell."""
         return self.length_m / 1000.0 / self.max_speed_kmh * 60.0
@@ -61,7 +66,7 @@ class Section(records.Record):
 
     presentation_rename: ClassVar[dict[str, str]] = {"from_code": "from", "to_code": "to"}
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {"min_running_minutes": round(self.min_running_minutes, 2)}
 
 
@@ -244,6 +249,19 @@ def resolve_location(
     )
 
 
+def section_filter_id(store: Store, section_from: str | None, section_to: str | None) -> int | None:
+    """An optional section filter as its id; one end alone is refused.
+
+    Signal, weather and treatment listings all filter by an optional
+    named section; resolving it here keeps the refusal identical.
+    """
+    if not section_from and not section_to:
+        return None
+    if not section_from or not section_to:
+        raise ValidationError("a section filter needs both ends", code="section_filter")
+    return require_section(store, section_from, section_to).id
+
+
 def sections_by_pair(store: Store) -> dict[tuple[str, str], Section]:
     """Every section keyed by both station orders, loaded in one query.
 
@@ -265,7 +283,7 @@ class Route:
     distance_m: int
     min_running_minutes: float
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self) -> values.Report:
         return {
             "stations": list(self.stations),
             "section_ids": [section.id for section in self.sections],

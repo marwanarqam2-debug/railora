@@ -76,7 +76,7 @@ class Facility(records.Record):
         """Station-qualified identity used in audit rows and messages."""
         return f"{self.station_code}/{self.code}"
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "opens": format_clock(self.opens_min) if self.opens_min is not None else None,
             "closes": format_clock(self.closes_min) if self.closes_min is not None else None,
@@ -318,7 +318,7 @@ def inspect_facility(
     return get_facility(store, station_code, code)
 
 
-def overdue_inspections(store: Store, on_date: str) -> list[dict[str, object]]:
+def overdue_inspections(store: Store, on_date: str) -> list[values.Report]:
     """Facilities whose inspection due date has passed, oldest first."""
     day = parse_date(on_date, field="date")
     rows = store.fetchall(
@@ -333,7 +333,7 @@ def overdue_inspections(store: Store, on_date: str) -> list[dict[str, object]]:
     )
 
 
-def station_accessibility(store: Store, station_code: str) -> dict[str, object]:
+def station_accessibility(store: Store, station_code: str) -> values.Report:
     """Step-free truth for one station, derived from its facilities."""
     accessibility_station = network.get_station(store, station_code)
     facilities = list_facilities(store, station_code=accessibility_station.code)
@@ -357,7 +357,7 @@ def station_accessibility(store: Store, station_code: str) -> dict[str, object]:
     }
 
 
-def facility_report(store: Store) -> dict[str, object]:
+def facility_report(store: Store) -> values.Report:
     """Facilities by kind and status, with step-free access gaps named."""
     groups = store.query(
         "SELECT kind AS kind, status AS status, COUNT(*) AS facilities, "

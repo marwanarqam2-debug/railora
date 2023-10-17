@@ -27,13 +27,7 @@ from railora.store import Store
 _SECTION_LABEL = (
     "CASE WHEN sec.id IS NULL THEN NULL ELSE sec.from_code || '-' || sec.to_code END AS section "
 )
-_SEVERITY_WEIGHT = {"minor": 1, "major": 3, "critical": 9}
 _OVERSHOOT_BANDS = ((0, 0, "at_the_signal"), (1, 10, "short"), (11, 50, "medium"))
-
-
-def _range(from_date: str, to_date: str) -> tuple[date, date]:
-    """A reliability range, capped at a year like the range report."""
-    return values.parse_date_range(from_date, to_date, max_days=366)
 
 
 def _place(row: sqlite3.Row) -> str:
@@ -73,17 +67,12 @@ def _failure_rows(store: Store, start: date, end: date) -> list[sqlite3.Row]:
     )
 
 
-def _bump(entry: dict[str, object], key: str, amount: int = 1) -> None:
+def _bump(entry: values.Report, key: str, amount: int = 1) -> None:
     """Add to one integer counter field of a report entry."""
     entry[key] = cast(int, entry[key]) + amount
 
 
-def _mean(total: int, count: int) -> float | None:
-    """A one-decimal mean, or None when there is nothing to average."""
-    return round(total / count, 1) if count else None
-
-
-def reliability_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def reliability_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Per-signal reliability over a range, worst signals first.
 
     Availability is judged against the whole range: a signal dark
@@ -92,20 +81,20 @@ def reliability_report(store: Store, from_date: str, to_date: str) -> dict[str, 
     wrong-side failure outranks a handful of intermittent ones in
     the weighted score, while the raw counts stay visible beside it.
     """
-    range_start, range_end = _range(from_date, to_date)
+    range_start, range_end = values.year_range(from_date, to_date)
     range_days = (range_end - range_start).days + 1
     range_minutes = range_days * 1440
     grouped: dict[str, list[sqlite3.Row]] = {}
     for row in _failure_rows(store, range_start, range_end):
         grouped.setdefault(str(row["signal_code"]), []).append(row)
-    entries: list[dict[str, object]] = []
+    entries: list[values.Report] = []
     for code, rows in grouped.items():
         outage = sum(_outage_minutes(row, range_end) for row in rows)
         modes = Counter(str(row["mode"]) for row in rows)
         severities = Counter(str(row["severity"]) for row in rows)
         open_count = sum(1 for row in rows if row["status"] == "open")
         critical_count = severities.get("critical", 0)
-        weighted = sum(_SEVERITY_WEIGHT[name] * count for name, count in severities.items())
+        weighted = sum(values.severity_weight(name) * count for name, count in severities.items())
         entries.append(
             {
                 "signal": code,
@@ -115,7 +104,7 @@ def reliability_report(store: Store, from_date: str, to_date: str) -> dict[str, 
                 "open": open_count,
                 "critical": critical_count,
                 "outage_minutes": outage,
-                "mean_outage_minutes": _mean(outage, len(rows)),
+                "mean_outage_minutes": values.mean_or_none(outage, len(rows)),
                 "availability_percent": round(
                     max(0, range_minutes - outage) * 100 / range_minutes, 2
                 ),
@@ -146,7 +135,7 @@ def reliability_report(store: Store, from_date: str, to_date: str) -> dict[str, 
         signals_affected=len(entries),
         failures=total_failures,
         outage_minutes=total_outage,
-        mean_outage_minutes=_mean(total_outage, total_failures),
+        mean_outage_minutes=values.mean_or_none(total_outage, total_failures),
         worst_signal=entries[0]["signal"] if entries else None,
         repeat_offenders=[entry["signal"] for entry in entries if cast(int, entry["failures"]) > 1],
         signals=entries,
@@ -154,20 +143,20 @@ def reliability_report(store: Store, from_date: str, to_date: str) -> dict[str, 
     )
 
 
-def mode_pareto(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def mode_pareto(store: Store, from_date: str, to_date: str) -> values.Report:
     """Failure modes as a Pareto: share and cumulative share of the range.
 
     The cumulative column is the point of the exercise -- it states
     plainly how few modes account for most of the failure count, so
     a renewal case can be aimed at those modes first.
     """
-    pareto_start, pareto_end = _range(from_date, to_date)
+    pareto_start, pareto_end = values.year_range(from_date, to_date)
     rows = _failure_rows(store, pareto_start, pareto_end)
     by_mode: dict[str, list[sqlite3.Row]] = {}
     for row in rows:
         by_mode.setdefault(str(row["mode"]), []).append(row)
     total = len(rows)
-    pareto: list[dict[str, object]] = []
+    pareto: list[values.Report] = []
     cumulative = 0
     for mode, mode_rows in sorted(by_mode.items(), key=lambda item: (-len(item[1]), item[0])):
         cumulative += len(mode_rows)
@@ -181,7 +170,7 @@ def mode_pareto(store: Store, from_date: str, to_date: str) -> dict[str, object]
                 "open": sum(1 for row in mode_rows if row["status"] == "open"),
                 "critical": sum(1 for row in mode_rows if row["severity"] == "critical"),
                 "outage_minutes": outage,
-                "mean_outage_minutes": _mean(outage, len(mode_rows)),
+                "mean_outage_minutes": values.mean_or_none(outage, len(mode_rows)),
                 "signals_affected": len({str(row["signal_code"]) for row in mode_rows}),
             }
         )
@@ -224,14 +213,14 @@ def _degraded_minutes(row: sqlite3.Row, *, actual: bool) -> int:
     return max(0, int(finish) - int(row["start_min"]))
 
 
-def degraded_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def degraded_summary(store: Store, from_date: str, to_date: str) -> values.Report:
     """Degraded working over a range: planned against actual, and who.
 
     Planned minutes are what was authorised, actual minutes what
     completion stated; the difference is the overrun the timetable
     actually absorbed. Cancelled authorisations count in neither.
     """
-    degraded_start, degraded_end = _range(from_date, to_date)
+    degraded_start, degraded_end = values.year_range(from_date, to_date)
     rows = _degraded_rows(store, degraded_start, degraded_end)
     planned = sum(_degraded_minutes(row, actual=False) for row in rows)
     actual = sum(_degraded_minutes(row, actual=True) for row in rows)
@@ -240,7 +229,7 @@ def degraded_summary(store: Store, from_date: str, to_date: str) -> dict[str, ob
     section_minutes: Counter[str] = Counter()
     pilotman_minutes: Counter[str] = Counter()
     statuses: Counter[str] = Counter(str(row["status"]) for row in rows)
-    longest: dict[str, object] | None = None
+    longest: values.Report | None = None
     for row in rows:
         minutes = _degraded_minutes(row, actual=True)
         by_kind[str(row["kind"])] += 1
@@ -264,7 +253,7 @@ def degraded_summary(store: Store, from_date: str, to_date: str) -> dict[str, ob
         planned_minutes=planned,
         actual_minutes=actual,
         overrun_minutes=actual - planned,
-        mean_actual_minutes=_mean(actual, len(rows) - statuses.get("cancelled", 0)),
+        mean_actual_minutes=values.mean_or_none(actual, len(rows) - statuses.get("cancelled", 0)),
         completion_percent=values.ratio_percent(completed, len(rows)),
         by_kind=[
             {"kind": kind, "authorisations": count, "minutes": kind_minutes[kind]}
@@ -302,14 +291,14 @@ def _overshoot_band(metres: int) -> str:
     return "long"
 
 
-def spad_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def spad_summary(store: Store, from_date: str, to_date: str) -> values.Report:
     """SPADs over a range by signal, driver and overshoot band.
 
     Repeat signals point at sighting or layout, repeat drivers at
     route knowledge; the summary keeps both rankings side by side
     and states how many events carry a linked incident.
     """
-    spad_start, spad_end = _range(from_date, to_date)
+    spad_start, spad_end = values.year_range(from_date, to_date)
     rows = _spad_rows(store, spad_start, spad_end)
     by_signal: Counter[str] = Counter(str(row["signal_code"]) for row in rows)
     by_driver: Counter[str] = Counter(
@@ -329,7 +318,7 @@ def spad_summary(store: Store, from_date: str, to_date: str) -> dict[str, object
         overshoot_bands={
             name: bands.get(name, 0) for name in ("at_the_signal", "short", "medium", "long")
         },
-        mean_overshoot_m=_mean(sum(overshoots), len(overshoots)),
+        mean_overshoot_m=values.mean_or_none(sum(overshoots), len(overshoots)),
         worst_overshoot_m=max(overshoots) if overshoots else None,
         worst_event=(
             {
@@ -349,7 +338,7 @@ def spad_summary(store: Store, from_date: str, to_date: str) -> dict[str, object
     )
 
 
-def place_reliability(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def place_reliability(store: Store, from_date: str, to_date: str) -> values.Report:
     """Reliability by place: failures, degraded minutes and SPADs together.
 
     A section that fails, needs degraded working and collects SPADs
@@ -357,10 +346,10 @@ def place_reliability(store: Store, from_date: str, to_date: str) -> dict[str, o
     same row so the story can be read at a glance. Station signals
     report under their station, section signals under their section.
     """
-    place_start, place_end = _range(from_date, to_date)
-    places: dict[str, dict[str, object]] = {}
+    place_start, place_end = values.year_range(from_date, to_date)
+    places: dict[str, values.Report] = {}
 
-    def bucket(place: str) -> dict[str, object]:
+    def bucket(place: str) -> values.Report:
         return places.setdefault(
             place,
             {
@@ -384,7 +373,7 @@ def place_reliability(store: Store, from_date: str, to_date: str) -> dict[str, o
         _bump(entry, "open", 1 if row["status"] == "open" else 0)
         _bump(entry, "critical", 1 if row["severity"] == "critical" else 0)
         _bump(entry, "outage_minutes", _outage_minutes(row, place_end))
-        _bump(entry, "weighted_score", _SEVERITY_WEIGHT[str(row["severity"])])
+        _bump(entry, "weighted_score", values.severity_weight(str(row["severity"])))
     for row in _degraded_rows(store, place_start, place_end):
         entry = bucket(str(row["section"]))
         _bump(entry, "degraded_minutes", _degraded_minutes(row, actual=True))
@@ -424,14 +413,14 @@ def _month_keys(start: date, end: date) -> list[str]:
     return keys
 
 
-def monthly_trend(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def monthly_trend(store: Store, from_date: str, to_date: str) -> values.Report:
     """Month-by-month failures, outage, degraded minutes and SPADs.
 
     Quiet months are rows too: a trend with the gaps removed would
     flatter nobody and mislead everybody. Direction compares the
     second half of the range's failures with the first half.
     """
-    trend_start, trend_end = _range(from_date, to_date)
+    trend_start, trend_end = values.year_range(from_date, to_date)
     months = {
         key: {
             "month": key,

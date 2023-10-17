@@ -67,7 +67,7 @@ class Consignment(records.Record):
 
     presentation_drop = ("id", "rate_cents_per_kg", "demurrage_cents")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "rate_per_kg": values.format_money(self.rate_cents_per_kg),
             "price": values.format_money(self.price_cents),

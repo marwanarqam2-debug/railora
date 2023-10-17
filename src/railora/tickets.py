@@ -17,7 +17,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
-from railora import inventory, network, records, stock, timetable
+from railora import inventory, network, records, stock, timetable, values
 from railora.errors import ConflictError, StateError
 from railora.store import Store, utc_now_iso
 from railora.values import (
@@ -85,7 +85,7 @@ class FareProduct(records.Record):
 
     presentation_drop = ("base_cents", "per_zone_cents")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "base": format_money(self.base_cents),
             "per_zone": format_money(self.per_zone_cents),
@@ -109,7 +109,7 @@ class Ticket(records.LegRecord):
 
     presentation_drop = ("id", "refund_cents", "class_change_cents", "exchange_fee_cents")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             **records.money_pair(self.price_cents, self.refund_cents),
             "class_change": format_money(self.class_change_cents),
@@ -177,7 +177,7 @@ def list_fares(store: Store) -> list[FareProduct]:
 
 def quote(
     store: Store, fare_code: str, origin: str, destination: str, travel_class: str = "standard"
-) -> dict[str, object]:
+) -> values.Report:
     fare = get_fare(store, fare_code)
     start = network.get_station(store, origin)
     end = network.get_station(store, destination)
@@ -252,7 +252,7 @@ def priced_leg(
     return fare, start, end, price
 
 
-def seat_availability(store: Store, service: timetable.Service) -> dict[str, object]:
+def seat_availability(store: Store, service: timetable.Service) -> values.Report:
     """Formation seats, sold/used tickets and the seats still sellable."""
     seats = stock.formation_seats(store, service)
     sold = store.scalar_int(

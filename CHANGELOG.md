@@ -6,6 +6,38 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.60.0] - 2023-12-24
+
+### Added
+
+- Weather readings (forecast and observed) per station or section
+  for wind, rain, snow, ice, heat, fog, leaf-fall and flood, with
+  coherent defining measures, supersede chains and withdrawal.
+- Weather speed restrictions and closures judged against assessed
+  limits, with effective-speed and service-impact pricing, links
+  to disruptions and inspection possessions.
+- Adhesion treatment runs (sanding, railhead treatment, de-icing,
+  snow and leaf clearing) using powered stock and qualified
+  drivers, with adhesion state per section.
+- Seasonal plans (leaf-fall, winter, heat, flood) with checklists,
+  templates, cloning, triggered or manual activations and
+  seasonal impact pricing.
+- Sand stock ledger, passenger weather notices, weather drills
+  and weather equipment checks (schema v49-v52).
+- Weather reporting depth: delay attribution, forecast accuracy
+  and verification, coverage, scenarios, diary, outlook, review,
+  planning, audit, climate, passenger impact, asset watch and
+  patrol plan, energy and crew exposure.
+- Health warnings and Prometheus gauges for the weather registers;
+  weather readings and seasonal plans in network interchange and
+  weather CSV export.
+
+### Changed
+
+- Typed CLI handler helpers remove eleven `# type: ignore`
+  comments from CLI dispatch.
+
+
 ## [0.59.0] - 2023-12-24
 
 ### Added

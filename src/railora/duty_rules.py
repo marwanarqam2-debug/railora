@@ -23,6 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from railora import values
 from railora.store import Store
 
 REQUIRED_CERTS: dict[str, tuple[str, ...]] = {
@@ -48,7 +49,7 @@ class DutyRules:
     period_code: str | None = None
     period_status: str | None = None
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self) -> values.Report:
         return {
             "max_duty_min": self.max_duty_min,
             "min_rest_min": self.min_rest_min,
@@ -72,7 +73,7 @@ class Violation:
     code: str
     message: str
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self) -> values.Report:
         return {"rule": self.rule, "code": self.code, "message": self.message}
 
 

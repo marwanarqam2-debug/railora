@@ -17,7 +17,7 @@ from railora import records, signalling, signalling_protection, values
 from railora.store import Store
 
 
-def _failures_by_place(store: Store, start: str, end: str) -> list[dict[str, object]]:
+def _failures_by_place(store: Store, start: str, end: str) -> list[values.Report]:
     rows = store.fetchall(
         "SELECT COALESCE(sec.from_code || '-' || sec.to_code, s.station_code) "
         "AS place, COUNT(*) AS failures, "
@@ -40,7 +40,7 @@ def _failures_by_place(store: Store, start: str, end: str) -> list[dict[str, obj
     ]
 
 
-def _degraded_minutes(store: Store, start: str, end: str) -> dict[str, object]:
+def _degraded_minutes(store: Store, start: str, end: str) -> values.Report:
     rows = store.fetchall(
         "SELECT d.kind AS kind, sec.from_code || '-' || sec.to_code AS section, "
         "d.status AS status, d.start_min AS start_min, d.end_min AS end_min, "
@@ -63,7 +63,7 @@ def _degraded_minutes(store: Store, start: str, end: str) -> dict[str, object]:
     }
 
 
-def _spad_summary(store: Store, start: str, end: str) -> dict[str, object]:
+def _spad_summary(store: Store, start: str, end: str) -> values.Report:
     rows = store.fetchall(
         "SELECT signal_code, COUNT(*) AS events, "
         "COALESCE(MAX(overshoot_m), 0) AS worst_overshoot_m "
@@ -85,7 +85,7 @@ def _spad_summary(store: Store, start: str, end: str) -> dict[str, object]:
     }
 
 
-def _protection_coverage(store: Store, as_of: str) -> dict[str, object]:
+def _protection_coverage(store: Store, as_of: str) -> values.Report:
     fitments = signalling_protection.list_fitments(store)
     by_system: dict[str, int] = {}
     expired: list[str] = []
@@ -117,9 +117,9 @@ def _protection_coverage(store: Store, as_of: str) -> dict[str, object]:
     }
 
 
-def signalling_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def signalling_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Failures by place, degraded minutes, SPADs and protection coverage."""
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
+    start, end = values.year_range(from_date, to_date)
     start_text, end_text = start.isoformat(), end.isoformat()
     failures = _failures_by_place(store, start_text, end_text)
     open_critical = store.scalar_int(
@@ -153,14 +153,14 @@ def signalling_report(store: Store, from_date: str, to_date: str) -> dict[str, o
     }
 
 
-def inspection_plan(store: Store, *, on_date: str, horizon_days: int = 30) -> dict[str, object]:
+def inspection_plan(store: Store, *, on_date: str, horizon_days: int = 30) -> values.Report:
     """Signals overdue or due inspection inside the horizon, worst first."""
     day, horizon = values.plan_window(on_date, horizon_days)
-    overdue: list[dict[str, object]] = []
-    upcoming: list[dict[str, object]] = []
+    overdue: list[values.Report] = []
+    upcoming: list[values.Report] = []
     for signal in signalling.list_signals(store, status="active"):
         due_in = (signal.next_inspection_due_on - day).days
-        entry: dict[str, object] = {
+        entry: values.Report = {
             "code": signal.code,
             "kind": signal.kind,
             "place": signal.section or signal.station_code,

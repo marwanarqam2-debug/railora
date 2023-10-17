@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from railora import records
+from railora import records, values
 from railora.store import Store
 from railora.values import format_milli, format_money, parse_date_range, range_entry
 
@@ -54,7 +54,7 @@ _CORRIDOR_QUERY = (
 )
 
 
-def _group(row: sqlite3.Row, *keys: str) -> dict[str, object]:
+def _group(row: sqlite3.Row, *keys: str) -> values.Report:
     entry = records.dict_factory(*keys, *_TOTALS, int_fields=_TOTALS)(row)
     expected = records.as_int(entry["expected_milli"])
     net = records.as_int(entry["net_milli"])
@@ -70,13 +70,13 @@ def _group(row: sqlite3.Row, *keys: str) -> dict[str, object]:
     return entry
 
 
-def _corridor_group(row: sqlite3.Row) -> dict[str, object]:
+def _corridor_group(row: sqlite3.Row) -> values.Report:
     entry = _group(row, "origin", "destination")
     entry["corridor"] = f"{entry.pop('origin')}-{entry.pop('destination')}"
     return entry
 
 
-def energy_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def energy_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Consumption, cost and carbon over a range, allocated three ways."""
     start, end = parse_date_range(from_date, to_date, max_days=366)
     bounds = (start.isoformat(), end.isoformat())

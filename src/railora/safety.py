@@ -98,7 +98,7 @@ class Hazard(records.Record):
     def residual_score(self) -> int:
         return self.residual_likelihood * self.residual_severity
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "risk_score": self.risk_score,
             "risk_band": risk_band(self.risk_score),
@@ -106,7 +106,7 @@ class Hazard(records.Record):
             "residual_band": risk_band(self.residual_score),
         }
 
-    def dated_dict(self, on_day: date) -> dict[str, object]:
+    def dated_dict(self, on_day: date) -> values.Report:
         """Presentation as of a day, with the expired-review flag."""
         entry = self.to_dict()
         entry["review_overdue"] = self.status != "closed" and self.review_due_on < str(on_day)
@@ -243,7 +243,7 @@ def list_hazards(
     scope: str | None = None,
     category: str | None = None,
     station_code: str | None = None,
-) -> list[dict[str, object]]:
+) -> list[values.Report]:
     """The register as of a day, worst residual risk first."""
     register_day = values.on_day(on_date)
     filters = (
@@ -369,7 +369,7 @@ def reopen_hazard(store: Store, actor: str | None, reference: str, *, review_due
 
 def blocking_hazards(
     store: Store, *, possession_id: int, section_id: int, from_code: str, to_code: str
-) -> list[dict[str, object]]:
+) -> list[values.Report]:
     """High-residual hazards gating this possession's approval.
 
     A hazard blocks when it is scoped to the possession's section or

@@ -79,7 +79,7 @@ def list_notes(store: Store, reference: str) -> list[ComplaintNote]:
     )
 
 
-def complaint_detail(store: Store, reference: str) -> dict[str, object]:
+def complaint_detail(store: Store, reference: str) -> values.Report:
     shown = complaints.get_complaint(store, reference)
     return {
         **shown.to_dict(),

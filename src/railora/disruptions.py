@@ -20,7 +20,6 @@ two control rooms from rewriting the same train twice.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
 
 from railora import network, records, timetable, values
 from railora.errors import (
@@ -46,17 +45,13 @@ DISRUPTION_CAUSES = (
 DISRUPTION_SEVERITIES = ("minor", "major", "severe")
 DISRUPTION_STATUSES = ("declared", "active", "resolved", "cancelled")
 LIVE_DISRUPTION_STATUSES = ("declared", "active")
+moment = values.moment
 _DISRUPTION_TRANSITIONS: Transitions = {
     "declared": ("active", "resolved", "cancelled"),
     "active": ("resolved",),
     "resolved": (),
     "cancelled": (),
 }
-
-
-def moment(day: str, minute: int) -> int:
-    """Absolute minute of a date/clock pair, for ordering declarations."""
-    return date.fromisoformat(day).toordinal() * 1440 + minute
 
 
 @dataclass(frozen=True)
@@ -96,11 +91,11 @@ class Disruption(records.Record):
     def duration_min(self) -> int | None:
         if self.resolved_on is None or self.resolved_min is None:
             return None
-        return moment(self.resolved_on, self.resolved_min) - moment(
+        return values.moment(self.resolved_on, self.resolved_min) - values.moment(
             self.declared_on, self.declared_min
         )
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "section": (f"{self.section_from}-{self.section_to}" if self.section_from else None),
             "declared_at": values.format_clock(self.declared_min),
@@ -270,7 +265,7 @@ def transition_disruption(
             resolved_clock = values.require_int_range(
                 at_min, field="resolved_min", minimum=0, maximum=1439
             )
-            if moment(resolved_day, resolved_clock) < moment(
+            if values.moment(resolved_day, resolved_clock) < values.moment(
                 moving.declared_on, moving.declared_min
             ):
                 raise ValidationError("a disruption cannot end before it was declared")

@@ -40,7 +40,7 @@ def audit_state(audit: accessibility.AccessibilityAudit | None, on_date: date) -
     return audit.outcome
 
 
-def station_verdict(store: Store, station_code: str, on_date: date) -> dict[str, object]:
+def station_verdict(store: Store, station_code: str, on_date: date) -> values.Report:
     """Blockers and warnings for step-free travel through one station now."""
     verdict_station = network.get_station(store, station_code)
     profile = accessibility.profile_for(store, verdict_station.code)
@@ -55,7 +55,7 @@ def station_verdict(store: Store, station_code: str, on_date: date) -> dict[str,
     # level-access station with no such facility recorded does not.
     recorded = [
         item
-        for item in cast("list[dict[str, object]]", access["facilities"])
+        for item in cast("list[values.Report]", access["facilities"])
         if item["kind"] in facilities.STEP_FREE_KINDS
     ]
     gap = bool(access["access_gap"]) or (
@@ -114,7 +114,7 @@ def station_verdict(store: Store, station_code: str, on_date: date) -> dict[str,
 
 def station_profile(
     store: Store, station_code: str, *, on_date: str | None = None
-) -> dict[str, object]:
+) -> values.Report:
     """The full accessibility picture for one station as of a day."""
     day = values.date_or_today(on_date, field="date")
     profile_station = network.get_station(store, station_code)
@@ -141,7 +141,7 @@ def station_profile(
     }
 
 
-def _staffing_warning(verdict: dict[str, object], minute: int, role: str) -> str | None:
+def _staffing_warning(verdict: values.Report, minute: int, role: str) -> str | None:
     staffed_from = verdict["staffed_from_min"]
     staffed_to = verdict["staffed_to_min"]
     if not isinstance(staffed_from, int) or not isinstance(staffed_to, int):
@@ -164,7 +164,7 @@ def step_free_journey(
     *,
     earliest_min: int = 0,
     min_connection_min: int = journeys.DEFAULT_MIN_CONNECTION_MIN,
-) -> dict[str, object]:
+) -> values.Report:
     """Planned itineraries judged for step-free feasibility station by station.
 
     An itinerary is not feasible when any station it touches -- origin,
@@ -181,15 +181,15 @@ def step_free_journey(
         earliest_min=earliest_min,
         min_connection_min=min_connection_min,
     )
-    verdicts: dict[str, dict[str, object]] = {}
+    verdicts: dict[str, values.Report] = {}
 
-    def verdict_for(code: str) -> dict[str, object]:
+    def verdict_for(code: str) -> values.Report:
         if code not in verdicts:
             verdicts[code] = station_verdict(store, code, step_day)
         return verdicts[code]
 
-    annotated: list[dict[str, object]] = []
-    planned = cast("list[dict[str, object]]", plan["itineraries"])
+    annotated: list[values.Report] = []
+    planned = cast("list[values.Report]", plan["itineraries"])
     for itinerary in planned:
         legs = cast("list[dict[str, str]]", itinerary["legs"])
         # Staffing is judged on the leg clocks the planner formatted.
@@ -236,7 +236,7 @@ def step_free_journey(
 assistance_sla = assistance_reports.assistance_report
 
 
-def _compliance_entry(store: Store, station_code: str, day: date) -> dict[str, object]:
+def _compliance_entry(store: Store, station_code: str, day: date) -> values.Report:
     verdict = station_verdict(store, station_code, day)
     profile = accessibility.profile_for(store, station_code)
     reasons = cast("list[str]", verdict["blockers"]) + cast("list[str]", verdict["warnings"])
@@ -267,7 +267,7 @@ def compliance_report(
     station_code: str | None = None,
     service_code: str | None = None,
     service_date: str | None = None,
-) -> dict[str, object]:
+) -> values.Report:
     """Accessibility compliance by station, or along one service's route."""
     as_of = values.parse_date(on_date, field="date")
     if bool(service_code) != bool(service_date):
@@ -275,7 +275,7 @@ def compliance_report(
     if service_code and service_date:
         compliance_service = timetable.get_service(store, service_code, service_date)
         codes = [stop.station_code for stop in compliance_service.stops]
-        route: dict[str, object] | None = {
+        route: values.Report | None = {
             "service": compliance_service.code,
             "date": compliance_service.service_date,
             "stations": codes,
@@ -289,7 +289,7 @@ def compliance_report(
         route = None
     entries = [_compliance_entry(store, code, as_of) for code in codes]
     levels = Counter(str(entry["level"]) for entry in entries)
-    report: dict[str, object] = {
+    report: values.Report = {
         "on_date": as_of.isoformat(),
         "stations": entries,
         "compliant": levels["compliant"],

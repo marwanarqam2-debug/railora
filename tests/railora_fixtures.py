@@ -8,6 +8,8 @@ import unittest
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from io import StringIO
+from json import loads as json_loads
 from pathlib import Path
 
 from railora import (
@@ -24,6 +26,7 @@ from railora import (
     tickets,
     timetable,
 )
+from railora.cli import main as cli_main
 from railora.errors import RailoraError
 from railora.migrations import MIGRATIONS
 from railora.reports import daily_summary, revenue_by_fare
@@ -131,6 +134,47 @@ class RailoraTestCase(unittest.TestCase):
             end_min=parse_clock(end),
             reason=reason,
         )
+
+    def run_cli(self, *argv: str, actor: str | None = "sam") -> tuple[int, dict[str, object]]:
+        """One CLI invocation against this case's database, JSON parsed.
+
+        Every suite that drives the CLI was restating the StringIO
+        pair, the --db/--json framing and the payload parse; the
+        framing lives here so a CLI change lands once.
+        """
+        out, err = StringIO(), StringIO()
+        framing = ["--db", str(self.store.path), "--json"]
+        if actor is not None:
+            framing += ["--actor", actor]
+        code = cli_main([*framing, *argv], out=out, err=err)
+        payload = json_loads(out.getvalue()) if out.getvalue().strip() else {}
+        return code, payload
+
+    def cli_ok(self, *argv: str) -> dict[str, object]:
+        """One CLI invocation that must succeed cleanly, payload only."""
+        code, payload = self.run_cli(*argv)
+        self.assertEqual(code, 0, payload)
+        return payload
+
+    def cli_partial(self, *argv: str) -> dict[str, object]:
+        """One CLI invocation that must answer partial, payload only."""
+        code, payload = self.run_cli(*argv)
+        self.assertEqual(code, 1, payload)
+        return payload
+
+    def assert_fields(self, payload: dict[str, object], **expected: object) -> None:
+        """Assert named payload fields at once, naming the field that differs."""
+        for field, value in expected.items():
+            self.assertEqual(payload[field], value, field)
+
+    def run_cli_text(self, *argv: str, json_output: bool = False) -> tuple[int, str, str]:
+        """One CLI invocation as raw text, for suites asserting on output."""
+        out, err = StringIO(), StringIO()
+        framing = ["--db", str(self.store.path)]
+        if json_output:
+            framing.append("--json")
+        code = cli_main([*framing, *argv], out=out, err=err)
+        return code, out.getvalue(), err.getvalue()
 
     @contextmanager
     def assert_error(self, code: str) -> Iterator[None]:

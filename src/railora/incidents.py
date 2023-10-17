@@ -251,7 +251,7 @@ def list_actions(
     )
 
 
-def overdue_actions(store: Store, on_date: str) -> list[dict[str, object]]:
+def overdue_actions(store: Store, on_date: str) -> list[values.Report]:
     """Open actions due before ``on_date``, oldest first, with their incident."""
     day = parse_date(on_date, field="date").isoformat()
     return store.query(
@@ -291,7 +291,7 @@ _SUMMARY_FIELDS = (
 )
 
 
-def _summary_group(row: sqlite3.Row) -> dict[str, object]:
+def _summary_group(row: sqlite3.Row) -> values.Report:
     group = records.dict_factory(
         "category", "severity", "status", *_SUMMARY_FIELDS, int_fields=_SUMMARY_FIELDS
     )(row)
@@ -299,7 +299,7 @@ def _summary_group(row: sqlite3.Row) -> dict[str, object]:
     return group
 
 
-def incident_summary(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def incident_summary(store: Store, from_date: str, to_date: str) -> values.Report:
     """Incidents by category/severity/status with delay, action and claim counts."""
     incident_report, _groups = records.range_report(
         store,
@@ -349,7 +349,7 @@ def list_incidents(
     )
 
 
-def delay_propagation(store: Store, incident: Incident) -> list[dict[str, object]]:
+def delay_propagation(store: Store, incident: Incident) -> list[values.Report]:
     """Estimated arrival delay at each stop from the incident station onward.
 
     Recovery slack on a leg is scheduled time minus the speed-limit minimum;
@@ -363,7 +363,7 @@ def delay_propagation(store: Store, incident: Incident) -> list[dict[str, object
     )
     delay = float(incident.delay_min)
     propagation_sections = network.sections_by_pair(store)
-    estimates: list[dict[str, object]] = []
+    estimates: list[values.Report] = []
     for index in range(start_index, len(stops)):
         stop = stops[index]
         scheduled = stop.arrival_min if stop.arrival_min is not None else stop.start_min

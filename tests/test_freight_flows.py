@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import io
 import json
 
 from railora import (
@@ -15,7 +14,6 @@ from railora import (
     network,
     possessions,
 )
-from railora.cli import main
 from railora.values import parse_clock
 from railora_fixtures import DAY, RailoraTestCase, build_network
 
@@ -361,10 +359,9 @@ class FlowReportTests(FlowTestCase):
 
 class FlowCliTests(FlowTestCase):
     def run_cli(self, *argv: str) -> str:
-        out, err = io.StringIO(), io.StringIO()
-        code = main(["--db", str(self.store.path), *argv], out=out, err=err)
-        self.assertEqual(code, 0, err.getvalue())
-        return out.getvalue()
+        code, out, err = self.run_cli_text(*argv)
+        self.assertEqual(code, 0, err)
+        return out
 
     def test_flow_commands_end_to_end(self) -> None:
         out = self.run_cli(

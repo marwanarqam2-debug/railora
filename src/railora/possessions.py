@@ -51,7 +51,7 @@ class Possession(records.Record):
 
     presentation_drop = ("from_code", "to_code", "start_min", "end_min")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "section": f"{self.from_code}-{self.to_code}",
             "start": values.format_clock(self.start_min),
@@ -130,7 +130,7 @@ def propose_possession(
     return get_possession(store, possession_id)
 
 
-def possession_conflicts(store: Store, possession: Possession) -> list[dict[str, object]]:
+def possession_conflicts(store: Store, possession: Possession) -> list[values.Report]:
     """Published services and approved possessions clashing with this window."""
     conflicts = scheduling.services_traversing(
         store,
@@ -238,7 +238,7 @@ def propose_series(
     start_min: int,
     end_min: int,
     reason: str,
-) -> dict[str, object]:
+) -> values.Report:
     """Propose the same closure on chosen weekdays across a range.
 
     The series is atomic: if any occurrence would overlap an approved

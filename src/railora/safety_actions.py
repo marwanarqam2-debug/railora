@@ -160,7 +160,7 @@ def escalation(days_overdue: int) -> tuple[int, str]:
     return (2, "manager") if days_overdue > 7 else (1, "supervisor")
 
 
-def _overdue_entry(action: SafetyAction, as_of: date) -> dict[str, object] | None:
+def _overdue_entry(action: SafetyAction, as_of: date) -> values.Report | None:
     days = (as_of - date.fromisoformat(action.due_on)).days
     if days <= 0:
         return None
@@ -173,7 +173,7 @@ def _overdue_entry(action: SafetyAction, as_of: date) -> dict[str, object] | Non
     }
 
 
-def overdue_actions(store: Store, on_date: str) -> list[dict[str, object]]:
+def overdue_actions(store: Store, on_date: str) -> list[values.Report]:
     """Open safety actions past due, oldest first, escalation derived."""
     overdue_day = values.on_day(on_date)
     entries = [_overdue_entry(action, overdue_day) for action in list_actions(store, status="open")]

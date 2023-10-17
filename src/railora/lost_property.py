@@ -57,7 +57,7 @@ class FoundItem(records.Record):
         found = date.fromisoformat(self.found_on)
         return (found + timedelta(days=RETENTION_DAYS)).isoformat()
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "retention_until": self.retention_until,
             "estimated_value": values.format_money(self.estimated_value_cents),
@@ -272,7 +272,7 @@ def dispose_item(
     return get_item(store, reference)
 
 
-def retention_due(store: Store, *, on_date: str) -> dict[str, object]:
+def retention_due(store: Store, *, on_date: str) -> values.Report:
     """Stored items whose retention has expired and may be disposed of."""
     as_of = values.parse_date(on_date, field="on date")
     stored = list_items(store, status="stored")
@@ -286,7 +286,7 @@ def retention_due(store: Store, *, on_date: str) -> dict[str, object]:
     }
 
 
-def search_items(store: Store, *, category: str, station: str | None = None) -> dict[str, object]:
+def search_items(store: Store, *, category: str, station: str | None = None) -> values.Report:
     """Public search: category and station only, never the description."""
     found = list_items(store, status="stored", category=category, station=station)
     return {
@@ -304,7 +304,7 @@ def search_items(store: Store, *, category: str, station: str | None = None) -> 
     }
 
 
-def lost_property_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def lost_property_report(store: Store, from_date: str, to_date: str) -> values.Report:
     report_start, report_end = values.parse_date_range(from_date, to_date)
     grouped = store.fetchall(
         "SELECT category, status, COUNT(*) AS n, "
@@ -313,7 +313,7 @@ def lost_property_report(store: Store, from_date: str, to_date: str) -> dict[str
         "GROUP BY category, status ORDER BY category, status",
         (report_start.isoformat(), report_end.isoformat()),
     )
-    category_groups: list[dict[str, object]] = [
+    category_groups: list[values.Report] = [
         {
             "category": str(row["category"]),
             "status": str(row["status"]),

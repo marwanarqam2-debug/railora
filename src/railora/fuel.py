@@ -31,7 +31,7 @@ class FuelDepot(records.Record):
     reorder_milli_litres: int
     status: str
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "capacity_litres": values.format_milli(self.capacity_milli_litres),
             "reorder_litres": values.format_milli(self.reorder_milli_litres),
@@ -50,7 +50,7 @@ class FuelMovement(records.Record):
     moved_on: str
     created_by: str
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return {
             "quantity_litres": values.format_milli(self.quantity_milli_litres),
             "cost": values.format_money(self.cost_cents),
@@ -290,7 +290,7 @@ def list_movements(
     )
 
 
-def stock_report(store: Store) -> dict[str, object]:
+def stock_report(store: Store) -> values.Report:
     """Every depot's derived level, value and reorder alert in one answer."""
     depots = []
     for depot in list_depots(store):

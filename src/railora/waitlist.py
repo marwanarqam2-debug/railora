@@ -37,7 +37,7 @@ class WaitlistEntry(records.LegRecord):
 
     presentation_drop = ("id", "price_cents")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return records.money_presentation(price=self.price_cents)
 
 
@@ -179,7 +179,7 @@ def cancel_entry(store: Store, actor: str | None, reference: str) -> WaitlistEnt
     return get_entry(store, reference)
 
 
-def expire_entries(store: Store, actor: str | None, *, on_date: str) -> dict[str, object]:
+def expire_entries(store: Store, actor: str | None, *, on_date: str) -> values.Report:
     """Expire waiting entries whose expiry date has passed."""
     expire_day = values.parse_date(on_date, field="date")
     with store.mutation(actor) as who:
@@ -209,7 +209,7 @@ def _waiting(store: Store, service: timetable.Service) -> list[WaitlistEntry]:
 
 def promote_available(
     store: Store, actor: str | None, service_code: str, service_date: str, *, on_date: str
-) -> dict[str, object]:
+) -> values.Report:
     """Promote waiting entries into free seats, oldest first.
 
     Expired entries are swept first. Each promotion sells an ordinary
@@ -222,7 +222,7 @@ def promote_available(
     expire_entries(store, actor, on_date=promote_day.isoformat())
     promote_service = timetable.get_service(store, service_code, service_date)
     tickets.require_published_passenger(promote_service, "waitlist promotion")
-    promoted: list[dict[str, object]] = []
+    promoted: list[values.Report] = []
     while records.as_int(tickets.seat_availability(store, promote_service)["available"]) > 0:
         waiting = _waiting(store, promote_service)
         if not waiting:
@@ -269,7 +269,7 @@ def promote_available(
     )
 
 
-def waitlist_report(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def waitlist_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Entries by status and class over a service-date range, with conversion."""
     waitlist_summary, groups = records.range_report(
         store,

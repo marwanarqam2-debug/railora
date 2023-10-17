@@ -53,7 +53,7 @@ def _rest_margin(store: Store, member: crew.CrewMember, service: timetable.Servi
     return min(gaps) if gaps else None
 
 
-def _assess(store: Store, service: timetable.Service, member: crew.CrewMember) -> dict[str, object]:
+def _assess(store: Store, service: timetable.Service, member: crew.CrewMember) -> values.Report:
     rostered = {item.code for item in crew.roster_for(store, service)}
     reason: str | None = None
     message: str | None = None
@@ -89,7 +89,7 @@ def _assess(store: Store, service: timetable.Service, member: crew.CrewMember) -
     }
 
 
-def _ranked(store: Store, service: timetable.Service, role: str) -> list[dict[str, object]]:
+def _ranked(store: Store, service: timetable.Service, role: str) -> list[values.Report]:
     assessed = [_assess(store, service, member) for member in crew.list_members(store, role=role)]
     assessed.sort(key=lambda item: item["_rank"])  # type: ignore[arg-type,return-value]
     for item in assessed:
@@ -120,7 +120,7 @@ def _require_gap(
     return gap_service, wanted
 
 
-def candidates(store: Store, service_code: str, service_date: str, role: str) -> dict[str, object]:
+def candidates(store: Store, service_code: str, service_date: str, role: str) -> values.Report:
     """Ranked members for one missing role, eligible first."""
     service, wanted = _require_gap(store, service_code, service_date, role)
     ranked = _ranked(store, service, wanted)
@@ -136,7 +136,7 @@ def _scan_gaps(
     store: Store, from_date: str, to_date: str
 ) -> tuple[date, date, int, list[tuple[timetable.Service, list[str]]]]:
     """Coverable services in range and those with missing roles."""
-    start, end = values.parse_date_range(from_date, to_date, max_days=366)
+    start, end = values.year_range(from_date, to_date)
     services = 0
     uncovered: list[tuple[timetable.Service, list[str]]] = []
     for service in timetable.list_services(store):
@@ -151,10 +151,10 @@ def _scan_gaps(
     return start, end, services, uncovered
 
 
-def coverage_gaps(store: Store, from_date: str, to_date: str) -> dict[str, object]:
+def coverage_gaps(store: Store, from_date: str, to_date: str) -> values.Report:
     """Uncovered required roles on draft/published services in a range."""
     start, end, services, uncovered = _scan_gaps(store, from_date, to_date)
-    gaps: list[dict[str, object]] = []
+    gaps: list[values.Report] = []
     by_role: dict[str, int] = {}
     for service, missing in uncovered:
         roles = []
@@ -191,7 +191,7 @@ def fill_gap(
     role: str,
     *,
     crew_code: str | None = None,
-) -> dict[str, object]:
+) -> values.Report:
     """Roster one member into a missing role, best candidate by default.
 
     A named member must hold the missing role; an unnamed fill takes
@@ -225,7 +225,7 @@ def fill_gap(
     )
 
 
-def auto_fill(store: Store, actor: str | None, from_date: str, to_date: str) -> dict[str, object]:
+def auto_fill(store: Store, actor: str | None, from_date: str, to_date: str) -> values.Report:
     """Fill every gap in a range with the best candidate at that moment.
 
     Gaps are taken in service order and candidates re-ranked after each
@@ -234,11 +234,11 @@ def auto_fill(store: Store, actor: str | None, from_date: str, to_date: str) -> 
     with their reason rather than silently skipped.
     """
     start, end, _services, uncovered = _scan_gaps(store, from_date, to_date)
-    filled: list[dict[str, object]] = []
-    unfilled: list[dict[str, object]] = []
+    filled: list[values.Report] = []
+    unfilled: list[values.Report] = []
     for service, missing in uncovered:
         for role in missing:
-            outcome: dict[str, object] = service.entry(role=role)
+            outcome: values.Report = service.entry(role=role)
             try:
                 result = fill_gap(store, actor, service.code, service.service_date, role)
             except RailoraError as exc:

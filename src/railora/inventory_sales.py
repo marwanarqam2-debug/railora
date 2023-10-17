@@ -67,7 +67,7 @@ def nested_sold(sales: Sales, buckets: list[sqlite3.Row], rank: int) -> int:
     )
 
 
-def yield_fields(capacity: int | None, sold: int, revenue: int) -> dict[str, object]:
+def yield_fields(capacity: int | None, sold: int, revenue: int) -> values.Report:
     """Capacity/sell-through/revenue fields a view and the report share."""
     return {
         "capacity": capacity,

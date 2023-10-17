@@ -9,6 +9,7 @@ each -- translation only.
 from __future__ import annotations
 
 import argparse
+from typing import TypedDict
 
 from railora import (
     compensation,
@@ -26,6 +27,7 @@ from railora.cli_commands_complaints import COMPLAINT_COMMANDS
 from railora.cli_commands_depot import DEPOT_COMMANDS
 from railora.cli_commands_energy import ENERGY_COMMANDS
 from railora.cli_commands_signalling import SIGNAL_COMMANDS
+from railora.cli_commands_weather import WEATHER_COMMANDS
 from railora.cli_handlers import (
     Handler,
     category_kwargs,
@@ -44,7 +46,14 @@ def _milli(args: argparse.Namespace, attr: str, field: str) -> int:
     return parse_milli(getattr(args, attr), field=field)
 
 
-def _category_amount(args: argparse.Namespace) -> dict[str, object]:
+class CategoryAmount(TypedDict):
+    """The category/amount pair possession cost commands share."""
+
+    category: str
+    amount_cents: int
+
+
+def _category_amount(args: argparse.Namespace) -> CategoryAmount:
     return {
         "category": args.category,
         "amount_cents": parse_money_cents(args.amount, field="amount"),
@@ -82,14 +91,14 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             s,
             a.actor,
             a.id,
-            **_category_amount(a),  # type: ignore[arg-type]
+            **_category_amount(a),
         ).to_dict(),
         "cost-approve": lambda a, s: possession_costs.approve_estimate(s, a.actor, a.id).to_dict(),
         "cost-record": lambda a, s: possession_costs.record_cost(
             s,
             a.actor,
             a.id,
-            **_category_amount(a),  # type: ignore[arg-type]
+            **_category_amount(a),
             description=a.description,
             on_date=a.on_date,
         ).to_dict(),
@@ -266,4 +275,5 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
     "depot": DEPOT_COMMANDS,
     "asset": ASSET_COMMANDS,
     "signal": SIGNAL_COMMANDS,
+    "weather": WEATHER_COMMANDS,
 }

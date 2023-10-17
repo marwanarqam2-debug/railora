@@ -53,7 +53,7 @@ class ShuntMove(records.Record):
 
     presentation_drop = ("starts_min", "ends_min")
 
-    def presentation_extra(self) -> dict[str, object]:
+    def presentation_extra(self) -> values.Report:
         return values.clock_window(self.starts_min, self.ends_min)
 
 

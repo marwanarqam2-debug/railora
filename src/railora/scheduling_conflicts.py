@@ -18,7 +18,7 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 
-from railora import network, timetable
+from railora import network, timetable, values
 from railora.store import Store
 from railora.values import format_clock
 
@@ -95,7 +95,7 @@ def _severity(kind: str, overlap_minutes: int) -> str:
     return "low"
 
 
-def _clash_window(first: tuple[int, int], second: tuple[int, int]) -> dict[str, object]:
+def _clash_window(first: tuple[int, int], second: tuple[int, int]) -> values.Report:
     """The shared clock window of a clash, for diagnosis reports."""
     start = max(first[0], second[0])
     return {
@@ -106,7 +106,7 @@ def _clash_window(first: tuple[int, int], second: tuple[int, int]) -> dict[str, 
 
 def _measured(
     kind: str, shared: int, buffer: int, first: tuple[int, int], second: tuple[int, int]
-) -> dict[str, object]:
+) -> values.Report:
     """Overlap, buffer, severity and shared window of one clash."""
     return {
         "overlap_minutes": shared,
@@ -116,15 +116,13 @@ def _measured(
     }
 
 
-def _other_fields(other: timetable.Service) -> dict[str, object]:
+def _other_fields(other: timetable.Service) -> values.Report:
     """Identity of the service on the other side of a clash."""
     return {"with_service": other.code, "with_kind": other.kind, "with_status": other.status}
 
 
-def _platform_clashes(
-    service: timetable.Service, other: timetable.Service
-) -> list[dict[str, object]]:
-    clashes: list[dict[str, object]] = []
+def _platform_clashes(service: timetable.Service, other: timetable.Service) -> list[values.Report]:
+    clashes: list[values.Report] = []
     for stop in service.stops:
         for other_stop in other.stops:
             same_platform = (
@@ -185,7 +183,7 @@ def _section_clash(mine: Traversal, theirs: Traversal) -> tuple[str, int, int] |
 
 def find_conflicts(
     store: Store, service: timetable.Service, *, include_drafts: bool = False
-) -> list[dict[str, object]]:
+) -> list[values.Report]:
     """Conflicts between ``service`` and other services that day.
 
     Published services always count; drafts count only when the caller
@@ -200,7 +198,7 @@ def find_conflicts(
         for other in timetable.list_services(store, service_date=service.service_date)
         if other.id != service.id and other.status in wanted
     ]
-    conflicts: list[dict[str, object]] = []
+    conflicts: list[values.Report] = []
     for other in others:
         conflicts.extend(_platform_clashes(service, other))
         for mine in my_legs:
@@ -248,13 +246,13 @@ def approved_possessions(store: Store, possession_date: str) -> list[sqlite3.Row
 
 def possession_conflicts_for(
     store: Store, service: timetable.Service, sections: SectionMap | None = None
-) -> list[dict[str, object]]:
+) -> list[values.Report]:
     """Approved/active possessions closing a section this service traverses."""
     mine = traversals(store, service, sections)
     if not mine:
         return []
     possession_rows = approved_possessions(store, service.service_date)
-    conflicts: list[dict[str, object]] = []
+    conflicts: list[values.Report] = []
     for row in possession_rows:
         for traversal in mine:
             if traversal.section_id != row["section_id"]:
@@ -298,7 +296,7 @@ def possession_conflicts_for(
 
 def services_traversing(
     store: Store, section_id: int, service_date: str, start_min: int, end_min: int
-) -> list[dict[str, object]]:
+) -> list[values.Report]:
     """Published services traversing a section inside a window.
 
     The possession side of the same question ``find_conflicts`` asks
@@ -306,7 +304,7 @@ def services_traversing(
     the one preloaded section map.
     """
     window_sections = network.sections_by_pair(store)
-    conflicts: list[dict[str, object]] = []
+    conflicts: list[values.Report] = []
     services = timetable.list_services(store, service_date=service_date, status="published")
     for service in services:
         for traversal in traversals(store, service, window_sections):
