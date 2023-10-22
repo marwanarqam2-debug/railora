@@ -1,0 +1,285 @@
+"""Lineside safety: fencing, boundary and vegetation inspections.
+
+The boundary is what keeps the road, livestock and trespassers off
+the line, and vegetation is what quietly takes a crossing's sighting
+away. Inspections walk a measured stretch of one section on one side
+and grade what they find; anything worse than good names its defects
+and carries a remedial due date -- a week for critical, a month for
+poor, a quarter for fair unless the inspector states tighter -- so
+an open remedial past its date is a visible debt, not a note in a
+book. A vegetation inspection that finds sighting obstructed must
+name the crossing it blinds, on the same section, which is how a
+hedge becomes a crossing-safety fact instead of scenery. Trespass
+reports and their hotspots follow in this module.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+from railora import assets, crossings, network, records, values
+from railora.errors import ConflictError, StateError, ValidationError
+from railora.store import Store, utc_now_iso
+
+INSPECTION_KINDS = ("fencing", "boundary", "vegetation")
+SIDES = ("up", "down", "both")
+REMEDIAL_STATUSES = ("none", "open", "done")
+_REMEDIAL_DAYS = {"fair": 90, "poor": 30, "critical": 7}
+
+
+@dataclass(frozen=True)
+class LinesideInspection(records.Record):
+    id: int
+    reference: str
+    section_id: int
+    kind: str
+    side: str
+    from_m: int
+    to_m: int
+    condition_grade: str
+    defects: str
+    vegetation_height_cm: int | None
+    crossing_code: str | None
+    sighting_obstructed: bool
+    inspected_on: str
+    inspector: str
+    remedial_due_on: str | None
+    remedial_status: str
+    remedial_done_on: str | None
+    created_by: str
+    section: str = ""
+
+    presentation_drop = ("section_id",)
+
+    @property
+    def length_m(self) -> int:
+        return self.to_m - self.from_m
+
+    def dated_dict(self, on_day: date) -> values.Report:
+        """Presentation as of a day, with remedial debt judged."""
+        entry = self.to_dict()
+        entry["length_m"] = self.length_m
+        overdue = (
+            self.remedial_status == "open"
+            and self.remedial_due_on is not None
+            and self.remedial_due_on < on_day.isoformat()
+        )
+        entry["remedial_overdue"] = overdue
+        entry["remedial_overdue_days"] = (
+            (on_day - date.fromisoformat(self.remedial_due_on)).days
+            if overdue and self.remedial_due_on
+            else 0
+        )
+        return entry
+
+
+_INSPECTION_SELECT = (
+    "SELECT li.*, sec.from_code || '-' || sec.to_code AS section "
+    "FROM lineside_inspections li JOIN sections sec ON sec.id = li.section_id "
+)
+_inspection_from_row = records.row_factory(LinesideInspection)
+
+get_inspection = records.reference_getter(
+    _INSPECTION_SELECT + "WHERE li.reference = ?",
+    _inspection_from_row,
+    "lineside inspection",
+)
+
+
+def record_inspection(
+    store: Store,
+    actor: str | None,
+    section_from: str,
+    section_to: str,
+    *,
+    kind: str,
+    from_m: int,
+    to_m: int,
+    condition_grade: str,
+    inspected_on: str,
+    inspector: str,
+    side: str = "both",
+    defects: str = "",
+    vegetation_height_cm: int | None = None,
+    crossing_code: str | None = None,
+    sighting_obstructed: bool = False,
+    remedial_due_on: str | None = None,
+) -> LinesideInspection:
+    """Record one lineside inspection over a measured stretch."""
+    inspection_kind = values.require_choice(kind, INSPECTION_KINDS, field="inspection kind")
+    chosen_side = values.require_choice(side, SIDES, field="side")
+    grade = assets.require_condition(condition_grade)
+    start_m = values.int_range(from_m, "from_m", 0, 500000)
+    end_m = values.int_range(to_m, "to_m", 0, 500000)
+    if end_m <= start_m:
+        raise ValidationError(
+            "an inspection stretch must end past where it starts",
+            code="lineside_stretch",
+        )
+    inspected_day = values.parse_date(inspected_on, field="inspected_on")
+    examiner = values.require_text(inspector, field="inspector", max_length=80)
+    defect_text = values.optional_text(defects, field="defects", max_length=500)
+    if grade == "good" and defect_text:
+        raise ValidationError(
+            "a good inspection names no defects; grade it fair or worse",
+            code="lineside_defects",
+        )
+    if grade != "good" and not defect_text:
+        raise ValidationError(
+            f"a {grade} inspection must name its defects",
+            code="lineside_defects",
+        )
+    height = None
+    if vegetation_height_cm is not None:
+        if inspection_kind != "vegetation":
+            raise ValidationError(
+                "vegetation height belongs to a vegetation inspection",
+                code="lineside_vegetation_height",
+            )
+        height = values.int_range(vegetation_height_cm, "vegetation_height_cm", 0, 3000)
+    if sighting_obstructed and inspection_kind != "vegetation":
+        raise ValidationError(
+            "only vegetation obstructs sighting; fencing and boundary "
+            "defects are recorded as defects",
+            code="lineside_sighting_kind",
+        )
+    if sighting_obstructed and not crossing_code:
+        raise ValidationError(
+            "obstructed sighting must name the crossing it blinds",
+            code="lineside_sighting_crossing",
+        )
+    stated_due = (
+        values.parse_date(remedial_due_on, field="remedial_due_on") if remedial_due_on else None
+    )
+    if grade == "good" and stated_due is not None:
+        raise ValidationError(
+            "a good inspection carries no remedial work",
+            code="lineside_remedial",
+        )
+    due_day = stated_due
+    if grade != "good" and due_day is None:
+        due_day = inspected_day + timedelta(days=_REMEDIAL_DAYS[grade])
+    if due_day is not None and due_day < inspected_day:
+        raise ValidationError(
+            "remedial work cannot fall due before the inspection",
+            code="lineside_remedial_date",
+        )
+    with store.mutation(actor) as who:
+        section = network.require_section(store, section_from, section_to)
+        if end_m > section.length_m:
+            raise ValidationError(
+                f"stretch ends at {end_m}m, past the {section.length_m}m section",
+                code="lineside_stretch",
+            )
+        linked_crossing = None
+        if crossing_code:
+            crossing = crossings.get_crossing(store, crossing_code)
+            if crossing.section_id != section.id:
+                raise ConflictError(
+                    f"crossing {crossing.code} is on {crossing.section}, not {section.label}",
+                    code="lineside_crossing_section",
+                )
+            if not (start_m <= crossing.position_m <= end_m):
+                raise ConflictError(
+                    f"crossing {crossing.code} stands at {crossing.position_m}m, "
+                    f"outside the {start_m}-{end_m}m stretch",
+                    code="lineside_crossing_stretch",
+                )
+            linked_crossing = crossing.code
+        reference = records.new_reference(store, "lineside_inspections", "LI")
+        store.execute(
+            "INSERT INTO lineside_inspections(reference, section_id, kind, side, "
+            "from_m, to_m, condition_grade, defects, vegetation_height_cm, "
+            "crossing_code, sighting_obstructed, inspected_on, inspector, "
+            "remedial_due_on, remedial_status, created_by, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                reference,
+                section.id,
+                inspection_kind,
+                chosen_side,
+                start_m,
+                end_m,
+                grade,
+                defect_text,
+                height,
+                linked_crossing,
+                int(sighting_obstructed),
+                inspected_day.isoformat(),
+                examiner,
+                due_day.isoformat() if due_day else None,
+                "open" if due_day else "none",
+                who,
+                utc_now_iso(),
+            ),
+        )
+        store.audit(
+            who,
+            "lineside.inspect",
+            "section",
+            section.label,
+            f"{inspection_kind} {grade} {reference}",
+        )
+    return get_inspection(store, reference)
+
+
+def complete_remedial(
+    store: Store, actor: str | None, reference: str, *, done_on: str, note: str = ""
+) -> LinesideInspection:
+    """Mark an inspection's remedial work done, dated and noted."""
+    done_day = values.parse_date(done_on, field="done_on")
+    completion_note = values.optional_text(note, field="note", max_length=500)
+    with store.mutation(actor) as who:
+        inspection = get_inspection(store, reference)
+        if inspection.remedial_status != "open":
+            raise StateError(
+                f"inspection {inspection.reference} has remedial status "
+                f"{inspection.remedial_status}, not open",
+                code="lineside_remedial_status",
+            )
+        if done_day.isoformat() < inspection.inspected_on:
+            raise ValidationError(
+                "remedial work cannot finish before the inspection",
+                code="lineside_remedial_date",
+            )
+        store.execute(
+            "UPDATE lineside_inspections SET remedial_status = 'done', "
+            "remedial_done_on = ? WHERE reference = ?",
+            (done_day.isoformat(), inspection.reference),
+        )
+        store.audit(
+            who,
+            "lineside.remedial_done",
+            "section",
+            inspection.section,
+            f"{inspection.reference} {completion_note}".strip(),
+        )
+    return get_inspection(store, reference)
+
+
+def list_inspections(
+    store: Store,
+    *,
+    kind: str | None = None,
+    remedial_status: str | None = None,
+    section_from: str | None = None,
+    section_to: str | None = None,
+    crossing_code: str | None = None,
+) -> list[LinesideInspection]:
+    """Lineside inspections, open remedial debt first, optionally filtered."""
+    filters = (
+        values.choice_or_none(kind, INSPECTION_KINDS, field="inspection kind"),
+        values.choice_or_none(remedial_status, REMEDIAL_STATUSES, field="remedial status"),
+        network.section_filter_id(store, section_from, section_to),
+        crossings.crossing_code_or_none(store, crossing_code),
+    )
+    return records.filtered_list(
+        store,
+        _INSPECTION_SELECT,
+        ("li.kind", "li.remedial_status", "li.section_id", "li.crossing_code"),
+        filters,
+        "CASE li.remedial_status WHEN 'open' THEN 0 ELSE 1 END, "
+        "li.remedial_due_on, li.inspected_on DESC, li.id DESC",
+        _inspection_from_row,
+    )
