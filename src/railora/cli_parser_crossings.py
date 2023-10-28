@@ -1,0 +1,159 @@
+"""Crossing command declaration: register, events, risk, lineside.
+
+Declared apart from the operations parser, like the signal group, so
+each declaration file stays readable whole. Leaves are declared
+through the shared helpers as a table; dispatch lives in
+:mod:`railora.cli_commands_crossings`.
+"""
+
+from __future__ import annotations
+
+from railora.cli_parser_helpers import (
+    SubParsers,
+    group,
+    int_options,
+    leaf,
+    named_leaves,
+    note,
+    on,
+    optional_options,
+    range_args,
+    required_options,
+    section_pair,
+    status,
+)
+
+
+def _kit_flags(parser: object) -> None:
+    """The barriers/lights/bells switches add and upgrade share."""
+    for flag in ("--barriers", "--lights", "--bells"):
+        parser.add_argument(flag, action="store_true")  # type: ignore[attr-defined]
+
+
+def _section_ends(parser: object) -> None:
+    """Required section ends for lineside and trespass leaves."""
+    required_options(parser, "--section-from", "--section-to")  # type: ignore[arg-type]
+
+
+def add_crossing_commands(commands: SubParsers) -> None:
+    """Declare the crossing group: register to lineside in one table."""
+    crossing = group(commands, "crossing", "level crossings and lineside safety")
+    add = leaf(crossing, "add", "register a level crossing", "code")
+    required_options(add, "--name", "--installed", "--section-from", "--section-to")
+    optional_options(add, "--kind", "--road-name", "--asset")
+    _kit_flags(add)
+    int_options(
+        add,
+        required=("--position-m",),
+        optional=(
+            "--road-speed-kmh",
+            "--sight-distance-m",
+            "--trains-per-day",
+            "--road-vehicles-per-day",
+            "--interval-days",
+        ),
+    )
+    listing = leaf(crossing, "list", "crossing register, busiest exposure first")
+    status(listing)
+    optional_options(listing, "--kind")
+    section_pair(listing)
+    on(listing)
+    show = leaf(crossing, "show", "one crossing with events and proposals", "code")
+    on(show)
+    inspect = leaf(crossing, "inspect", "inspect a crossing", "code")
+    on(inspect, required=True)
+    required_options(inspect, "--inspector")
+    optional_options(inspect, "--condition", "--severity", "--findings")
+    degrade = leaf(crossing, "degrade", "put a crossing into degraded working", "code")
+    required_options(degrade, "--reason")
+    named_leaves(crossing, ("restore",), "a degraded crossing", "code")
+    close = leaf(crossing, "close", "close a crossing to the road", "code")
+    required_options(close, "--reason")
+    event = leaf(crossing, "event-record", "record a crossing event", "code")
+    required_options(event, "--kind", "--severity", "--description", "--at")
+    on(event, required=True)
+    optional_options(event, "--degraded-working")
+    int_options(event, optional=("--incident",))
+    clear = leaf(crossing, "event-clear", "clear a crossing event", "reference")
+    required_options(clear, "--at")
+    on(clear, required=True)
+    note(clear)
+    events = leaf(crossing, "events", "crossing events, open and severe first")
+    status(events)
+    optional_options(events, "--crossing", "--kind", "--severity")
+    assess = leaf(crossing, "assess", "assess crossing risk", "code")
+    on(assess, required=True)
+    required_options(assess, "--assessor")
+    optional_options(assess, "--recommendation", "--next-review")
+    int_options(
+        assess,
+        optional=(
+            "--sight-distance-m",
+            "--trains-per-day",
+            "--train-speed-kmh",
+            "--road-speed-kmh",
+            "--road-vehicles-per-day",
+        ),
+    )
+    assessments = leaf(crossing, "assessments", "risk assessments, highest first")
+    optional_options(assessments, "--crossing", "--band")
+    preview = leaf(crossing, "assess-preview", "preview a risk score what-if", "code")
+    optional_options(preview, "--protection")
+    int_options(
+        preview,
+        optional=("--sight-distance-m", "--trains-per-day", "--road-vehicles-per-day"),
+    )
+    propose = leaf(crossing, "propose", "propose closure or upgrade", "code")
+    required_options(propose, "--kind", "--title", "--cost", "--annual-benefit")
+    on(propose, required=True)
+    decide = leaf(crossing, "proposal-decide", "decide a crossing proposal", "reference")
+    required_options(decide, "--decision")
+    on(decide, required=True)
+    note(decide)
+    complete = leaf(crossing, "proposal-complete", "complete an approved proposal", "reference")
+    _kit_flags(complete)
+    proposals = leaf(crossing, "proposals", "proposals, shortest payback first")
+    status(proposals)
+    optional_options(proposals, "--crossing", "--kind")
+    lineside = leaf(crossing, "lineside-inspect", "inspect fencing, boundary or vegetation")
+    _section_ends(lineside)
+    required_options(lineside, "--kind", "--condition", "--inspector")
+    on(lineside, required=True)
+    optional_options(lineside, "--side", "--defects", "--crossing", "--remedial-due")
+    lineside.add_argument("--sighting-obstructed", action="store_true")
+    int_options(
+        lineside,
+        required=("--from-m", "--to-m"),
+        optional=("--vegetation-height-cm",),
+    )
+    remedial = leaf(crossing, "lineside-remedial-done", "complete remedial work", "reference")
+    on(remedial, required=True)
+    note(remedial)
+    lineside_list = leaf(crossing, "lineside-list", "lineside inspections")
+    optional_options(lineside_list, "--kind", "--remedial-status", "--crossing")
+    section_pair(lineside_list)
+    on(lineside_list)
+    trespass = leaf(crossing, "trespass-report", "report trespass or its cousins")
+    _section_ends(trespass)
+    required_options(trespass, "--kind", "--description", "--at")
+    on(trespass, required=True)
+    optional_options(trespass, "--crossing")
+    int_options(trespass, required=("--position-m",), optional=("--incident",))
+    trespass_close = leaf(crossing, "trespass-close", "close a trespass report", "reference")
+    on(trespass_close, required=True)
+    note(trespass_close)
+    trespass_list = leaf(crossing, "trespass-list", "trespass reports")
+    status(trespass_list)
+    optional_options(trespass_list, "--kind", "--crossing")
+    section_pair(trespass_list)
+    hotspots = leaf(crossing, "trespass-hotspots", "where trespass clusters")
+    range_args(hotspots)
+    int_options(hotspots, optional=("--bucket-m",))
+    range_args(leaf(crossing, "report", "crossing and lineside report over a range"))
+    plan = leaf(crossing, "inspection-plan", "inspections and remedial work due")
+    on(plan, required=True)
+    int_options(plan, optional=("--horizon-days",))
+    register = leaf(crossing, "risk-register", "latest risk band per crossing")
+    on(register, required=True)
+    summary = leaf(crossing, "lineside-summary", "boundary condition by section")
+    on(summary, required=True)
