@@ -1,8 +1,9 @@
 """Crossing command declaration: register, events, risk, lineside.
 
-Declared apart from the operations parser, like the signal group, so
-each declaration file stays readable whole. Leaves are declared
-through the shared helpers as a table; dispatch lives in
+Declared apart from the operations parser, like the signal group,
+so each declaration file stays readable whole. Leaves are declared
+through the shared helpers as a table -- register, events, risk,
+proposals, lineside -- and dispatch lives in
 :mod:`railora.cli_commands_crossings`.
 """
 
@@ -13,15 +14,15 @@ from railora.cli_parser_helpers import (
     group,
     int_options,
     leaf,
-    named_leaves,
     note,
     on,
     optional_options,
-    range_args,
     required_options,
     section_pair,
-    status,
 )
+from railora.cli_parser_helpers import named_leaves as _named
+from railora.cli_parser_helpers import range_args as _range
+from railora.cli_parser_helpers import status as _status
 
 
 def _kit_flags(parser: object) -> None:
@@ -54,7 +55,7 @@ def add_crossing_commands(commands: SubParsers) -> None:
         ),
     )
     listing = leaf(crossing, "list", "crossing register, busiest exposure first")
-    status(listing)
+    _status(listing)
     optional_options(listing, "--kind")
     section_pair(listing)
     on(listing)
@@ -66,7 +67,7 @@ def add_crossing_commands(commands: SubParsers) -> None:
     optional_options(inspect, "--condition", "--severity", "--findings")
     degrade = leaf(crossing, "degrade", "put a crossing into degraded working", "code")
     required_options(degrade, "--reason")
-    named_leaves(crossing, ("restore",), "a degraded crossing", "code")
+    _named(crossing, ("restore",), "a degraded crossing", "code")
     close = leaf(crossing, "close", "close a crossing to the road", "code")
     required_options(close, "--reason")
     event = leaf(crossing, "event-record", "record a crossing event", "code")
@@ -79,7 +80,7 @@ def add_crossing_commands(commands: SubParsers) -> None:
     on(clear, required=True)
     note(clear)
     events = leaf(crossing, "events", "crossing events, open and severe first")
-    status(events)
+    _status(events)
     optional_options(events, "--crossing", "--kind", "--severity")
     assess = leaf(crossing, "assess", "assess crossing risk", "code")
     on(assess, required=True)
@@ -113,7 +114,7 @@ def add_crossing_commands(commands: SubParsers) -> None:
     complete = leaf(crossing, "proposal-complete", "complete an approved proposal", "reference")
     _kit_flags(complete)
     proposals = leaf(crossing, "proposals", "proposals, shortest payback first")
-    status(proposals)
+    _status(proposals)
     optional_options(proposals, "--crossing", "--kind")
     lineside = leaf(crossing, "lineside-inspect", "inspect fencing, boundary or vegetation")
     _section_ends(lineside)
@@ -143,13 +144,13 @@ def add_crossing_commands(commands: SubParsers) -> None:
     on(trespass_close, required=True)
     note(trespass_close)
     trespass_list = leaf(crossing, "trespass-list", "trespass reports")
-    status(trespass_list)
+    _status(trespass_list)
     optional_options(trespass_list, "--kind", "--crossing")
     section_pair(trespass_list)
     hotspots = leaf(crossing, "trespass-hotspots", "where trespass clusters")
-    range_args(hotspots)
+    _range(hotspots)
     int_options(hotspots, optional=("--bucket-m",))
-    range_args(leaf(crossing, "report", "crossing and lineside report over a range"))
+    _range(leaf(crossing, "report", "crossing and lineside report over a range"))
     plan = leaf(crossing, "inspection-plan", "inspections and remedial work due")
     on(plan, required=True)
     int_options(plan, optional=("--horizon-days",))
