@@ -7,6 +7,8 @@ expression each -- translation only.
 
 from __future__ import annotations
 
+from railora import crossing_analytics as analytics
+from railora import crossing_audit as audit_module
 from railora import crossing_events as events
 from railora import crossing_proposals as proposals
 from railora import crossing_reports as reports
@@ -200,4 +202,14 @@ CROSSING_COMMANDS: dict[str, Handler] = {
     "inspection-plan": horizon_plan(reports.inspection_plan, default_days=30),
     "risk-register": lambda a, s: reports.risk_register(s, a.on_date),
     "lineside-summary": lambda a, s: reports.lineside_summary(s, a.on_date),
+}
+
+CROSSING_ANALYTICS_COMMANDS: dict[str, Handler] = {
+    "monthly-trend": lambda a, s: analytics.monthly_trend(s, a.from_date, a.to_date),
+    "misuse-profile": lambda a, s: analytics.misuse_profile(s, a.from_date, a.to_date),
+    "kit-reliability": lambda a, s: analytics.kit_reliability(s, a.from_date, a.to_date),
+    "proposal-pipeline": lambda a, s: analytics.proposal_pipeline(s, a.on_date),
+    "band-movement": lambda _a, s: analytics.band_movement(s),
+    "remedial-ageing": lambda a, s: analytics.remedial_ageing(s, a.on_date),
+    "audit": lambda a, s: audit_module.crossing_audit(s, a.on_date),
 }

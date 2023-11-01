@@ -3,7 +3,7 @@
 Declared apart from the operations parser, like the signal group,
 so each declaration file stays readable whole. Leaves are declared
 through the shared helpers as a table -- register, events, risk,
-proposals, lineside -- and dispatch lives in
+proposals, lineside -- dispatch in
 :mod:`railora.cli_commands_crossings`.
 """
 
@@ -158,3 +158,21 @@ def add_crossing_commands(commands: SubParsers) -> None:
     on(register, required=True)
     summary = leaf(crossing, "lineside-summary", "boundary condition by section")
     on(summary, required=True)
+
+
+def add_crossing_analytics_commands(commands: SubParsers) -> None:
+    """Analytics and audit leaves, declared beside the register group."""
+    crossing = group(commands, "crossing-analytics", "crossing trends and audit")
+    for name, help_text in (
+        ("monthly-trend", "events and trespass month by month"),
+        ("misuse-profile", "misuse by crossing and hour"),
+        ("kit-reliability", "kit failures and restoration per crossing"),
+    ):
+        _range(leaf(crossing, name, help_text))
+    pipeline = leaf(crossing, "proposal-pipeline", "proposal queue valued")
+    on(pipeline, required=True)
+    leaf(crossing, "band-movement", "first against latest risk band")
+    ageing = leaf(crossing, "remedial-ageing", "open remedial work by age")
+    on(ageing, required=True)
+    audit = leaf(crossing, "audit", "cross-register disagreements")
+    on(audit, required=True)

@@ -12,7 +12,8 @@ register itself rather than only in an assessment. A crossing may
 link to its level-crossing asset, in which case asset inspections
 drive its inspection clock, exactly as signals do. Events, risk
 assessments and closure proposals live in
-:mod:`railora.crossing_events` and :mod:`railora.crossing_risk`.
+:mod:`railora.crossing_events` and :mod:`railora.crossing_risk`;
+trends and the cross-register audit read the whole domain back.
 """
 
 from __future__ import annotations
@@ -97,14 +98,11 @@ class LevelCrossing(records.Record):
     @property
     def inspected_anchor(self) -> date:
         """Latest inspection from either clock: own, or the asset's."""
-        candidates = [
-            day for day in (self.last_inspected_on, self.asset_last_inspected_on) if day is not None
-        ]
-        return (
-            date.fromisoformat(max(candidates))
-            if candidates
-            else date.fromisoformat(self.installed_on)
-        )
+        anchor = self.installed_on
+        for inspected in (self.last_inspected_on, self.asset_last_inspected_on):
+            if inspected is not None and inspected > anchor:
+                anchor = inspected
+        return date.fromisoformat(anchor)
 
     @property
     def next_inspection_due_on(self) -> date:
@@ -368,11 +366,7 @@ def inspect_crossing(
                 findings=findings,
             )
             store.audit(
-                who,
-                "crossing.inspect",
-                "level_crossing",
-                crossing.code,
-                str(result["reference"]),
+                who, "crossing.inspect", "level_crossing", crossing.code, str(result["reference"])
             )
             return {"crossing": get_crossing(store, crossing.code).to_dict(), "inspection": result}
         if crossing.last_inspected_on and inspected_day < crossing.inspected_anchor:
