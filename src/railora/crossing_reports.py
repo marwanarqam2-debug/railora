@@ -157,16 +157,19 @@ def risk_register(store: Store, on_date: str) -> values.Report:
             "WHERE crossing_code = ? ORDER BY assessed_on DESC, id DESC LIMIT 1",
             (crossing.code,),
         )
+        base: values.Report = {
+            "crossing": crossing.code,
+            "name": crossing.name,
+            "section": crossing.section,
+            "protection": crossing.protection,
+            "traffic_moment": crossing.traffic_moment,
+            "sighting_shortfall_m": crossing.sighting_shortfall_m,
+        }
         if latest is None:
             unassessed.append(crossing.code)
             entries.append(
                 {
-                    "crossing": crossing.code,
-                    "name": crossing.name,
-                    "section": crossing.section,
-                    "protection": crossing.protection,
-                    "traffic_moment": crossing.traffic_moment,
-                    "sighting_shortfall_m": crossing.sighting_shortfall_m,
+                    **base,
                     "risk_band": None,
                     "risk_score": None,
                     "assessed_on": None,
@@ -180,12 +183,7 @@ def risk_register(store: Store, on_date: str) -> values.Report:
             review_overdue.append(crossing.code)
         entries.append(
             {
-                "crossing": crossing.code,
-                "name": crossing.name,
-                "section": crossing.section,
-                "protection": crossing.protection,
-                "traffic_moment": crossing.traffic_moment,
-                "sighting_shortfall_m": crossing.sighting_shortfall_m,
+                **base,
                 "risk_band": latest["risk_band"],
                 "risk_score": latest["risk_score"],
                 "assessed_on": latest["assessed_on"],

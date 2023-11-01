@@ -234,8 +234,7 @@ def complete_proposal(
                     code="crossing_open_events",
                 )
             store.execute(
-                "UPDATE level_crossings SET status = 'closed' WHERE code = ?",
-                (crossing.code,),
+                "UPDATE level_crossings SET status = 'closed' WHERE code = ?", (crossing.code,)
             )
         store.execute(
             "UPDATE crossing_proposals SET status = 'completed' WHERE reference = ?",

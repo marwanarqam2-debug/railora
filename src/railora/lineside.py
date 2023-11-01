@@ -360,7 +360,7 @@ def report_trespass(
                 f"position {position}m is past the {section.length_m}m section",
                 code="trespass_position",
             )
-        linked_crossing = None
+        named_crossing = None
         if crossing_code:
             crossing = crossings.get_crossing(store, crossing_code)
             if crossing.section_id != section.id:
@@ -368,7 +368,7 @@ def report_trespass(
                     f"crossing {crossing.code} is on {crossing.section}, not {section.label}",
                     code="trespass_crossing_section",
                 )
-            linked_crossing = crossing.code
+            named_crossing = crossing.code
         linked_incident = None
         if incident_id is not None:
             linked_incident = incidents.get_incident(store, incident_id).id
@@ -386,7 +386,7 @@ def report_trespass(
                 reported_day.isoformat(),
                 minute,
                 text,
-                linked_crossing,
+                named_crossing,
                 linked_incident,
                 who,
                 utc_now_iso(),
