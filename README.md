@@ -148,6 +148,19 @@ MIT. Copyright (c) 2022 Marwan Othman.
   variance on weather days, and plans depot preheating. Crew
   exposure weights rostered duties against the day's weather, with
   relief watch and season exposure by person and phenomenon.
+- **Level crossings and lineside** — passive and active crossings on
+  sections with barriers, lights and bells judged against the kit
+  fitted, road traffic counts and sight distance set against nine
+  seconds of train approach, misuse, near-miss, collision and
+  kit-failure events with severity floors, incident linkage and
+  degraded working that holds until restored, risk assessments
+  scoring exposure, sighting, speed, protection and history into
+  bands with review clocks, closure and upgrade proposals priced in
+  cents with derived payback and second-person decisions that apply
+  to the register on completion, fencing, boundary and vegetation
+  inspections whose remedial work falls due by condition grade and
+  whose obstructed sighting names the crossing it blinds, and
+  trespass reports clustered into weighted hotspots.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.

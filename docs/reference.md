@@ -1383,6 +1383,115 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   lifts no restriction; it sequences the walk the asset watch
   calls for. Answers partial while any place needs patrolling.
 
+## crossing
+
+- `crossing add CODE --name TEXT --section-from CODE --section-to CODE
+  --position-m N --installed DATE [--kind passive|active] [--barriers]
+  [--lights] [--bells] [--road-name TEXT] [--road-speed-kmh N]
+  [--sight-distance-m N] [--trains-per-day N] [--road-vehicles-per-day N]
+  [--asset CODE] [--interval-days N]` — a passive crossing has signs
+  and sighting only; an active one must warn with lights or bells.
+  The answer derives protection, traffic moment (trains x road
+  vehicles), required sight distance (nine seconds at line speed)
+  and any shortfall. A linked level-crossing asset drives the
+  inspection clock.
+- `crossing list [--kind passive|active] [--status active|degraded|closed]
+  [--section-from CODE --section-to CODE] [--on DATE]` — busiest
+  exposure first, inspection overdue judged as of `--on`.
+- `crossing show CODE` — the crossing with its events, assessments
+  and proposals. `crossing inspect CODE --on DATE --inspector NAME
+  [--condition GRADE] [--severity LEVEL] [--findings TEXT]` — through
+  the linked asset where there is one.
+- `crossing degrade CODE --reason TEXT` / `crossing restore CODE` /
+  `crossing close CODE --reason TEXT` — degraded working for active
+  crossings; restore refuses while kit failures are open, close
+  refuses while any event is open.
+- `crossing event-record CODE --kind misuse|near_miss|collision|
+  barrier_failure|light_failure|bell_failure|obstruction
+  --severity minor|major|critical --on DATE --at HH:MM
+  --description TEXT [--incident ID] [--degraded-working TEXT]` —
+  severity floors apply (a collision is critical, a near miss or
+  barrier failure at least major); a kit failure must name kit the
+  crossing has, state the degraded working covering the road, and
+  degrades the crossing at once.
+- `crossing event-clear REFERENCE --on DATE --at HH:MM [--note TEXT]`
+  and `crossing events [--crossing CODE] [--kind KIND]
+  [--status open|cleared] [--severity LEVEL]` — open and severe first.
+- `crossing assess CODE --on DATE --assessor NAME
+  [--sight-distance-m N] [--trains-per-day N] [--train-speed-kmh N]
+  [--road-speed-kmh N] [--road-vehicles-per-day N]
+  [--recommendation TEXT] [--next-review DATE]` — score 0-100 from
+  exposure, sighting shortfall, speeds, protection credit and the
+  prior year's misuse/near-miss/collision history; bands low,
+  medium, high, intolerable set the review clock (365/180/90/30
+  days), and high or worse must carry a recommendation. Measured
+  inputs default from the register.
+- `crossing assessments [--crossing CODE] [--band BAND]` and
+  `crossing assess-preview CODE [--protection passive|lights|bells|
+  lights_and_bells|barriers] [--sight-distance-m N]
+  [--trains-per-day N] [--road-vehicles-per-day N]` — the what-if an
+  upgrade case is built from, without writing an assessment.
+- `crossing propose CODE --kind closure|upgrade|bridge|underpass|
+  diversion --title TEXT --cost MONEY --annual-benefit MONEY --on DATE`
+  — payback years and the ten-year benefit-cost ratio are derived
+  from the two stated sums. `crossing proposal-decide REFERENCE
+  --decision approved|rejected --on DATE [--note TEXT]` — a second
+  person, never the proposer. `crossing proposal-complete REFERENCE
+  [--barriers] [--lights] [--bells]` — completing a closure closes
+  the crossing; completing an upgrade fits the stated kit.
+  `crossing proposals [--crossing CODE] [--kind KIND] [--status STATUS]`
+  — shortest payback first.
+- `crossing lineside-inspect --section-from CODE --section-to CODE
+  --kind fencing|boundary|vegetation --from-m N --to-m N
+  --condition good|fair|poor|critical --on DATE --inspector NAME
+  [--side up|down|both] [--defects TEXT] [--vegetation-height-cm N]
+  [--crossing CODE] [--sighting-obstructed] [--remedial-due DATE]` —
+  worse than good names its defects and carries remedial work due
+  in 90/30/7 days by grade unless stated; obstructed sighting must
+  name the crossing it blinds, inside the stretch walked.
+- `crossing lineside-remedial-done REFERENCE --on DATE [--note TEXT]`
+  and `crossing lineside-list [--kind KIND]
+  [--remedial-status none|open|done] [--crossing CODE]
+  [--section-from CODE --section-to CODE] [--on DATE]` — open
+  remedial debt first, overdue judged as of `--on`.
+- `crossing trespass-report --section-from CODE --section-to CODE
+  --position-m N --kind trespass|vandalism|near_miss|gate_left_open|
+  livestock|debris --on DATE --at HH:MM --description TEXT
+  [--crossing CODE] [--incident ID]`,
+  `crossing trespass-close REFERENCE --on DATE [--note TEXT]`,
+  `crossing trespass-list [--kind KIND] [--status open|closed]
+  [--crossing CODE] [--section-from CODE --section-to CODE]`, and
+  `crossing trespass-hotspots --from DATE --to DATE [--bucket-m N]` —
+  reports bucketed along each section, near misses weighted treble;
+  a weighted score of five or more names a hotspot.
+- `crossing report --from DATE --to DATE` — events by kind and
+  crossing, cleared kit-failure minutes, trespass and remedial
+  movement. `crossing inspection-plan --on DATE [--horizon-days N]`
+  — inspections and remedial work due. `crossing risk-register
+  --on DATE` — latest band per live crossing, unassessed and
+  review-overdue named. `crossing lineside-summary --on DATE` —
+  boundary condition by section and kind.
+- `crossing export-csv KIND --path PATH` — one register (crossings,
+  events, assessments, proposals, lineside, trespass) as
+  formula-safe CSV. `crossing snapshot` — the whole domain as JSON.
+- `crossing-analytics monthly-trend|misuse-profile|kit-reliability
+  --from DATE --to DATE`, `crossing-analytics proposal-pipeline
+  --on DATE`, `crossing-analytics band-movement`,
+  `crossing-analytics remedial-ageing --on DATE` — trends, misuse
+  shape, kit restoration, queue value, band movement, remedial age.
+- `crossing-analytics audit --on DATE` — cross-register
+  disagreements: degraded without an open kit failure, active with
+  one, high risk without a live proposal, unassessed busy
+  crossings, obstructed sighting past its remedial date, stale
+  critical events and overdue reviews.
+- `crossing-context weather-watch --on DATE` — crossings blinded by
+  fog, snow or rain, effective sighting against required.
+  `crossing-context weather-history CODE --from DATE --to DATE` —
+  touched and blind days for one crossing.
+  `crossing-context possession-impact --on DATE` — crossings on
+  possessed sections, vehicles affected and diversion signing.
+  `crossing-context possession-history CODE --from DATE --to DATE`.
+
 ## report
 
 - `report daily DATE`

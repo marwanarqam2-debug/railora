@@ -1878,3 +1878,63 @@ The patrol never edits the watch directly: the watch is derived
 from readings, condition and inspection dates, and every input
 has its own audited workflow. That separation is what makes the
 morning plan trustworthy enough to staff from.
+
+## Level crossings and lineside safety
+
+A crossing is where the road meets the railway at grade, and the
+register keeps the exposure beside the kit: trains a day against
+road vehicles a day, and the sight distance a road user gets against
+the nine seconds of train approach they need. Mill Lane is active,
+with lights and bells, but its 150 metres of sighting is half what
+120 km/h traffic requires, so the register says so plainly.
+
+```bash
+railora --db network.db --actor sam crossing add LC1 --name "Mill Lane" --section-from ALP --section-to BRK --position-m 3000 --installed 2020-01-01 --kind active --lights --bells --road-name "Mill Lane" --road-speed-kmh 50 --sight-distance-m 150 --trains-per-day 40 --road-vehicles-per-day 2000
+railora --db network.db crossing list --on 2022-12-24
+```
+
+What happens at the crossing is recorded against it. Misuse and near
+misses build the history the risk assessment reads; a kit failure
+must state the degraded working covering the road meanwhile and
+degrades the crossing until it is cleared and restored.
+
+```bash
+railora --db network.db --actor sam crossing event-record LC1 --kind misuse --severity minor --on 2022-12-24 --at 08:00 --description "car zigzagged around the lights"
+railora --db network.db crossing events --crossing LC1 --status open
+```
+
+The assessment scores exposure, sighting shortfall, speeds,
+protection and that history into a band with a review clock. A high
+band must carry a recommendation, and the preview shows what
+barriers and cleared sighting would do to the score before anyone
+commits to building them.
+
+```bash
+railora --db network.db --actor sam crossing assess LC1 --on 2022-12-24 --assessor jo --recommendation "fit barriers and clear the hedge"
+railora --db network.db crossing assess-preview LC1 --protection barriers --sight-distance-m 400
+railora --db network.db crossing risk-register --on 2022-12-24
+```
+
+The remedy is a proposal priced in money: cost against annual
+benefit, payback derived, decided by a second person. Completing an
+approved upgrade fits the kit in the same transaction that closes
+the proposal, so the register never disagrees with the paperwork.
+
+```bash
+railora --db network.db --actor sam crossing propose LC1 --kind upgrade --title "Fit barriers at Mill Lane" --cost 500000.00 --annual-benefit 80000.00 --on 2022-12-24
+railora --db network.db crossing proposals --crossing LC1
+```
+
+Lineside inspections walk the boundary itself. Vegetation that
+blinds a crossing names the crossing, and anything worse than good
+carries remedial work with a due date, so the hedge is a dated debt
+rather than a note. Trespass reports cluster into hotspots, which
+is where fencing money earns its keep.
+
+```bash
+railora --db network.db --actor sam crossing lineside-inspect --section-from ALP --section-to BRK --kind vegetation --from-m 2800 --to-m 3400 --condition poor --on 2022-12-24 --inspector jo --defects "hedge over the sighting triangle" --vegetation-height-cm 240 --crossing LC1 --sighting-obstructed
+railora --db network.db --actor sam crossing trespass-report --section-from ALP --section-to BRK --position-m 3100 --kind near_miss --on 2022-12-24 --at 07:45 --description "shortcut across the cess" --crossing LC1
+railora --db network.db crossing trespass-hotspots --from 2022-12-01 --to 2022-12-31
+railora --db network.db crossing inspection-plan --on 2022-12-24 --horizon-days 30
+railora --db network.db crossing report --from 2022-12-01 --to 2022-12-31
+```
