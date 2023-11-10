@@ -20,7 +20,8 @@ from railora.store import Store
 
 def crossing_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Events, failures, trespass and remedial movement over a range."""
-    start, end = values.year_range_text(from_date, to_date)
+    report_start, report_end = values.year_range_text(from_date, to_date)
+    report_range = (report_start, report_end)
     by_kind = records.dict_rows(
         store,
         "SELECT kind, COUNT(*) AS events, "
@@ -28,7 +29,7 @@ def crossing_report(store: Store, from_date: str, to_date: str) -> values.Report
         "SUM(status = 'open') AS still_open "
         "FROM crossing_events WHERE occurred_on BETWEEN ? AND ? "
         "GROUP BY kind ORDER BY events DESC, kind",
-        (start, end),
+        report_range,
     )
     by_crossing = records.dict_rows(
         store,
@@ -41,14 +42,14 @@ def crossing_report(store: Store, from_date: str, to_date: str) -> values.Report
         "JOIN level_crossings c ON c.code = e.crossing_code "
         "WHERE e.occurred_on BETWEEN ? AND ? "
         "GROUP BY e.crossing_code ORDER BY events DESC, e.crossing_code",
-        (start, end),
+        report_range,
     )
     failure_minutes = store.scalar_int(
         "SELECT COALESCE(SUM((julianday(cleared_on) - julianday(occurred_on)) * 1440 "
         "+ cleared_min - occurred_min), 0) AS minutes FROM crossing_events "
         "WHERE status = 'cleared' AND occurred_on BETWEEN ? AND ? "
         "AND kind IN ('barrier_failure', 'light_failure', 'bell_failure')",
-        (start, end),
+        report_range,
         "minutes",
     )
     trespass = records.dict_rows(
@@ -56,7 +57,7 @@ def crossing_report(store: Store, from_date: str, to_date: str) -> values.Report
         "SELECT kind, COUNT(*) AS reports, SUM(status = 'open') AS still_open "
         "FROM trespass_reports WHERE reported_on BETWEEN ? AND ? "
         "GROUP BY kind ORDER BY reports DESC, kind",
-        (start, end),
+        report_range,
     )
     remedial = records.require_row(
         store.fetchone(
@@ -68,7 +69,7 @@ def crossing_report(store: Store, from_date: str, to_date: str) -> values.Report
             "SUM(sighting_obstructed = 1 AND remedial_status = 'open') "
             "AS sighting_still_obstructed "
             "FROM lineside_inspections",
-            (start, end, start, end),
+            (report_start, report_end, report_start, report_end),
         ),
         "lineside remedial summary",
     )
@@ -84,7 +85,7 @@ def crossing_report(store: Store, from_date: str, to_date: str) -> values.Report
         "crossing totals",
     )
     return {
-        **values.range_fields(start, end),
+        **values.range_fields(*report_range),
         "crossings": totals["crossings"],
         "degraded": totals["degraded"] or 0,
         "closed": totals["closed"] or 0,
@@ -107,23 +108,23 @@ def inspection_plan(store: Store, on_date: str, horizon_days: int = 30) -> value
     day, horizon = values.plan_window(on_date, horizon_days)
     horizon_end = day + timedelta(days=horizon)
     due: list[values.Report] = []
-    for crossing in crossings.list_crossings(store):
-        if crossing.status == "closed":
+    for due_crossing in crossings.list_crossings(store):
+        if due_crossing.status == "closed":
             continue
-        due_on = crossing.next_inspection_due_on
+        due_on = due_crossing.next_inspection_due_on
         if due_on <= horizon_end:
             due.append(
                 {
-                    "crossing": crossing.code,
-                    "name": crossing.name,
-                    "section": crossing.section,
-                    "kind": crossing.kind,
-                    "protection": crossing.protection,
-                    "status": crossing.status,
+                    "due_crossing": due_crossing.code,
+                    "name": due_crossing.name,
+                    "section": due_crossing.section,
+                    "kind": due_crossing.kind,
+                    "protection": due_crossing.protection,
+                    "status": due_crossing.status,
                     "next_inspection_due_on": due_on.isoformat(),
                     "overdue": due_on < day,
                     "overdue_days": max(0, (day - due_on).days),
-                    "open_events": crossing.open_events,
+                    "open_events": due_crossing.open_events,
                 }
             )
     due.sort(key=lambda entry: str(entry["next_inspection_due_on"]))
@@ -143,30 +144,30 @@ def inspection_plan(store: Store, on_date: str, horizon_days: int = 30) -> value
 
 
 def risk_register(store: Store, on_date: str) -> values.Report:
-    """Latest risk band of every live crossing, unassessed named."""
+    """Latest risk band of every live register_crossing, unassessed named."""
     day = values.on_day(on_date)
     entries: list[values.Report] = []
     unassessed: list[str] = []
     review_overdue: list[str] = []
-    for crossing in crossings.list_crossings(store):
-        if crossing.status == "closed":
+    for register_crossing in crossings.list_crossings(store):
+        if register_crossing.status == "closed":
             continue
         latest = store.fetchone(
             "SELECT reference, assessed_on, risk_score, risk_band, "
             "recommendation, next_review_on FROM crossing_assessments "
             "WHERE crossing_code = ? ORDER BY assessed_on DESC, id DESC LIMIT 1",
-            (crossing.code,),
+            (register_crossing.code,),
         )
         base: values.Report = {
-            "crossing": crossing.code,
-            "name": crossing.name,
-            "section": crossing.section,
-            "protection": crossing.protection,
-            "traffic_moment": crossing.traffic_moment,
-            "sighting_shortfall_m": crossing.sighting_shortfall_m,
+            "register_crossing": register_crossing.code,
+            "name": register_crossing.name,
+            "section": register_crossing.section,
+            "protection": register_crossing.protection,
+            "traffic_moment": register_crossing.traffic_moment,
+            "sighting_shortfall_m": register_crossing.sighting_shortfall_m,
         }
         if latest is None:
-            unassessed.append(crossing.code)
+            unassessed.append(register_crossing.code)
             entries.append(
                 {
                     **base,
@@ -180,7 +181,7 @@ def risk_register(store: Store, on_date: str) -> values.Report:
             continue
         overdue = str(latest["next_review_on"]) < day.isoformat()
         if overdue:
-            review_overdue.append(crossing.code)
+            review_overdue.append(register_crossing.code)
         entries.append(
             {
                 **base,
@@ -196,7 +197,7 @@ def risk_register(store: Store, on_date: str) -> values.Report:
         key=lambda entry: (
             entry["risk_score"] is None,
             -(int(str(entry["risk_score"])) if entry["risk_score"] is not None else 0),
-            str(entry["crossing"]),
+            str(entry["register_crossing"]),
         )
     )
     bands: dict[str, int] = {}
@@ -210,7 +211,7 @@ def risk_register(store: Store, on_date: str) -> values.Report:
         "unassessed": unassessed,
         "review_overdue": review_overdue,
         "high_or_worse": [
-            str(entry["crossing"])
+            str(entry["register_crossing"])
             for entry in entries
             if entry["risk_band"] in ("high", "intolerable")
         ],

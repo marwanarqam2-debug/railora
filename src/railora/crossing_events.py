@@ -211,19 +211,20 @@ def clear_event(
 def list_events(
     store: Store,
     *,
-    crossing: str | None = None,
+    event_crossing: str | None = None,
     event_kind: str | None = None,
     event_status: str | None = None,
     event_severity: str | None = None,
 ) -> list[CrossingEvent]:
     """Crossing events, open and severe first, optionally filtered."""
     filters = (
-        crossings.crossing_code_or_none(store, crossing),
+        crossings.crossing_code_or_none(store, event_crossing),
         values.choice_or_none(event_kind, EVENT_KINDS, field="event kind"),
         values.choice_or_none(event_status, EVENT_STATUSES, field="status"),
         values.choice_or_none(event_severity, EVENT_SEVERITIES, field="severity"),
     )
-    return records.filtered_list(
+    event_listing = records.filtered_list
+    return event_listing(
         store,
         _EVENT_SELECT,
         ("crossing_code", "kind", "status", "severity"),
@@ -237,28 +238,28 @@ def list_events(
 
 def crossing_history(store: Store, crossing_code: str) -> values.Report:
     """One crossing with its events, assessments and proposals together."""
-    crossing = crossings.get_crossing(store, crossing_code)
-    events = list_events(store, crossing=crossing.code)
+    subject = crossings.get_crossing(store, crossing_code)
+    events = list_events(store, event_crossing=subject.code)
     assessments = records.dict_rows(
         store,
         "SELECT reference, assessed_on, assessor, risk_score, risk_band, "
         "recommendation, next_review_on FROM crossing_assessments "
         "WHERE crossing_code = ? ORDER BY assessed_on DESC, id DESC",
-        (crossing.code,),
+        (subject.code,),
     )
     proposals = records.dict_rows(
         store,
         "SELECT reference, kind, title, cost_cents, annual_benefit_cents, "
         "status, proposed_on FROM crossing_proposals "
         "WHERE crossing_code = ? ORDER BY proposed_on DESC, id DESC",
-        (crossing.code,),
+        (subject.code,),
     )
     return {
-        "crossing": crossing.to_dict(),
+        "crossing": subject.to_dict(),
         "events": [event.to_dict() for event in events],
         "assessments": assessments,
         "proposals": proposals,
-        "open_events": crossing.open_events,
+        "open_events": subject.open_events,
         "misuse_events": sum(1 for event in events if event.kind == "misuse"),
         "near_misses": sum(1 for event in events if event.kind == "near_miss"),
     }

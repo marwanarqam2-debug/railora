@@ -28,7 +28,9 @@ from railora.cli_commands_crossings import (
     CROSSING_ANALYTICS_COMMANDS,
     CROSSING_COMMANDS,
     CROSSING_CONTEXT_COMMANDS,
+    CROSSING_FINANCE_COMMANDS,
     CROSSING_REFERENCE_COMMANDS,
+    CROSSING_SIGNAL_COMMANDS,
 )
 from railora.cli_commands_depot import DEPOT_COMMANDS
 from railora.cli_commands_energy import ENERGY_COMMANDS
@@ -286,4 +288,6 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
     "crossing-analytics": CROSSING_ANALYTICS_COMMANDS,
     "crossing-context": CROSSING_CONTEXT_COMMANDS,
     "crossing-reference": CROSSING_REFERENCE_COMMANDS,
+    "crossing-signals": CROSSING_SIGNAL_COMMANDS,
+    "crossing-finance": CROSSING_FINANCE_COMMANDS,
 }

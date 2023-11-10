@@ -15,6 +15,7 @@ by automation building a briefing.
 from __future__ import annotations
 
 from railora import values
+from railora.crossing_handbook_topics import EXTRA_TOPICS
 from railora.errors import ValidationError
 
 HANDBOOK: dict[str, values.Report] = {
@@ -145,7 +146,267 @@ HANDBOOK: dict[str, values.Report] = {
             "crossing proposal-complete REFERENCE",
         ],
     },
+    "inspection_due": {
+        "title": "A crossing inspection falls due",
+        "guidance": (
+            "Active kit is examined monthly, passive crossings "
+            "quarterly, unless the register states tighter. The "
+            "inspection plan names overdue crossings first; an "
+            "inspection through the linked asset raises work "
+            "orders and hazards by the asset rules, while an "
+            "unlinked crossing restarts its own clock. Never "
+            "backdate an inspection to clear the overdue list: "
+            "the register refuses it, and the refusal is the "
+            "audit trail working as designed."
+        ),
+        "commands": [
+            "crossing inspection-plan --on DATE",
+            "crossing inspect CODE --on DATE --inspector NAME",
+        ],
+    },
+    "sighting_shortfall": {
+        "title": "Sighting shorter than line speed requires",
+        "guidance": (
+            "Nine seconds of train approach is the yardstick. A "
+            "shortfall can be closed three ways: clear the "
+            "vegetation, slow the trains, or stop asking road "
+            "users to judge the gap and fit active protection. "
+            "The preview prices each option in risk score before "
+            "anyone commits, and the standards ladder says what "
+            "the exposure expects."
+        ),
+        "commands": [
+            "crossing assess-preview CODE --sight-distance-m N",
+            "crossing-reference vegetation-clearance --line-speed-kmh N",
+            "crossing-reference protection-standard --traffic-moment N",
+        ],
+    },
+    "livestock": {
+        "title": "Livestock on or near the line",
+        "guidance": (
+            "Report it at the measured position, then inspect "
+            "the fencing on both sides of the gap the animals "
+            "used. Stock netting and sound posts are the "
+            "standard where fields neighbour the line; remedial "
+            "work on a livestock boundary is due in days, not "
+            "months, because the herd will find the same gap "
+            "tomorrow morning."
+        ),
+        "commands": [
+            "crossing trespass-report --kind livestock",
+            "crossing-reference fencing-standard --land-use livestock",
+            "crossing lineside-inspect --kind fencing # variant 2",
+        ],
+    },
+    "gate_left_open": {
+        "title": "An access gate left open",
+        "guidance": (
+            "Close it, report it, and ask who used it last. "
+            "Gates at station approaches and authorised access "
+            "points fail by being left, not by being broken; "
+            "repeat reports at one gate are a supervision "
+            "problem with a fencing symptom, and the hotspot "
+            "ranking will show the pattern."
+        ),
+        "commands": [
+            "crossing trespass-report --kind gate_left_open",
+            "crossing trespass-hotspots --from 2022-12-24 --to 2022-12-24",
+        ],
+    },
+    "obstruction": {
+        "title": "Something obstructing the crossing",
+        "guidance": (
+            "A vehicle, fallen tree or debris on the crossing "
+            "is an event with a severity floor set by what "
+            "nearly happened. Record it, link the incident if "
+            "trains were delayed, and clear it only when the "
+            "road is genuinely passable -- the clearance time "
+            "is part of the reliability record."
+        ),
+        "commands": [
+            "crossing event-record CODE --kind obstruction",
+            "crossing event-clear REFERENCE --on DATE --at HH:MM",
+        ],
+    },
+    "near_miss": {
+        "title": "A near miss is reported",
+        "guidance": (
+            "Near misses are major by floor and treble-weighted "
+            "in the hotspot ranking, because they are collisions "
+            "that luck prevented. Record what the road user did, "
+            "link the incident, and read the misuse profile "
+            "before deciding whether the answer is enforcement, "
+            "education or barriers."
+        ),
+        "commands": [
+            "crossing event-record CODE --kind near_miss --severity major",
+            "crossing-analytics misuse-profile --from 2022-12-24 --to 2022-12-24",
+        ],
+    },
+    "collision": {
+        "title": "A collision at a crossing",
+        "guidance": (
+            "Critical by floor, always. Record the event, link "
+            "the incident, and keep the crossing degraded or "
+            "closed until the investigation releases it. A "
+            "critical event still open after thirty days is an "
+            "audit finding; the assessment history after a "
+            "collision should show a recommendation, a proposal "
+            "and a decision, in that order."
+        ),
+        "commands": [
+            "crossing event-record CODE --kind collision --severity critical",
+            "crossing-analytics audit --on DATE",
+            "crossing assess CODE --on DATE --assessor NAME",
+        ],
+    },
+    "upgrade_case": {
+        "title": "Building the case to upgrade protection",
+        "guidance": (
+            "Start from the standard: what does this traffic "
+            "moment at this line speed expect to be fitted? "
+            "Then the assessment, the event history, the blind "
+            "days and the preview with the new kit fitted. "
+            "Price cost against annual benefit, discount it, "
+            "and rank it in the portfolio by value per cent "
+            "before asking for the money."
+        ),
+        "commands": [
+            "crossing-reference protection-standard --fitted passive",
+            "crossing-finance portfolio",
+            "crossing propose LC2 --kind upgrade",
+        ],
+    },
+    "road_traffic_growth": {
+        "title": "Road traffic has grown past the register",
+        "guidance": (
+            "A new housing estate or a diverted bus route can "
+            "double the traffic moment without touching the "
+            "railway. Re-assess with the measured vehicle count "
+            "stated, compare against the protection standard, "
+            "and let the band movement show whether the "
+            "crossing is getting safer or merely busier."
+        ),
+        "commands": [
+            "crossing assess CODE --road-vehicles-per-day N",
+            "crossing-analytics band-movement",
+        ],
+    },
+    "attendant_duty": {
+        "title": "Posting an attendant at a degraded crossing",
+        "guidance": (
+            "The attendant is the protection while the kit is "
+            "not. Post one for degraded crossings in fog, for "
+            "passive crossings treated as blind, and wherever "
+            "a possession isolates the barriers. Record the "
+            "degraded working in the failure event so the "
+            "roster and the register agree about who covered "
+            "the road and when."
+        ),
+        "commands": [
+            "crossing-context weather-watch --on 2022-12-24",
+            "crossing degrade CODE --reason TEXT",
+            "crossing restore LC2",
+        ],
+    },
+    "boundary_dispute": {
+        "title": "The boundary fence is disputed or moved",
+        "guidance": (
+            "Inspect the boundary as its own kind, measured "
+            "from and to, with the condition graded honestly. "
+            "A moved fence is a trespass pattern waiting to "
+            "happen; the inspection record with dates and "
+            "positions is what settles the conversation with "
+            "the neighbour."
+        ),
+        "commands": [
+            "crossing lineside-inspect --kind boundary",
+            "crossing lineside-list --kind boundary",
+            "crossing lineside-summary --on DATE",
+        ],
+    },
+    "seasonal_growth": {
+        "title": "Spring growth closing the sighting triangle",
+        "guidance": (
+            "Vegetation does its damage between inspections. "
+            "Walk passive crossings before the growing season, "
+            "grade what will obstruct by midsummer as fair "
+            "with remedial work due, and use the clearance "
+            "standard for the approach speed rather than "
+            "judging the hedge by eye."
+        ),
+        "commands": [
+            "crossing lineside-inspect --kind vegetation",
+            "crossing-analytics remedial-ageing --on 2022-12-24",
+        ],
+    },
+    "export_case": {
+        "title": "Handing the crossing case to another system",
+        "guidance": (
+            "Export each register as CSV for the spreadsheet "
+            "conversation, or take the snapshot for the whole "
+            "domain as JSON. Formula-safe cells mean a road "
+            "name beginning with an equals sign cannot execute "
+            "in someone else's spreadsheet; column order is "
+            "register order and does not change between exports."
+        ),
+        "commands": [
+            "crossing export-csv crossings --path crossings.csv",
+            "crossing snapshot",
+        ],
+    },
+    "audit_findings": {
+        "title": "Working through audit findings",
+        "guidance": (
+            "Findings are disagreements between registers, "
+            "derived at read time. Fix the underlying record "
+            "and the finding clears itself: restore the "
+            "crossing, clear the failure, propose the upgrade, "
+            "assess the busy crossing, cut the hedge. Never "
+            "edit a finding away; there is nothing to edit, "
+            "which is the point."
+        ),
+        "commands": [
+            "crossing-analytics audit --on 2022-12-24",
+            "crossing risk-register --on 2022-12-24",
+        ],
+    },
+    "finance_review": {
+        "title": "Reviewing the proposal portfolio",
+        "guidance": (
+            "Rank by net present value per cent spent at a "
+            "stated discount rate, and read the discounted "
+            "payback beside the simple one. A proposal that "
+            "only pays back undiscounted is a request for "
+            "patience, not an investment; the closure-cost "
+            "estimate prices the road side so both sides of "
+            "the ledger are stated."
+        ),
+        "commands": [
+            "crossing-finance portfolio --discount-percent 4",
+            "crossing-finance closure-cost CODE --diversion-minutes N",
+        ],
+    },
+    "signal_protection": {
+        "title": "Signals protecting a crossing",
+        "guidance": (
+            "A signal before the crossing protects the road "
+            "only where its overlap reaches; beyond every "
+            "overlap the crossing relies on its own kit. Routes "
+            "set over a crossing with failed kit are flagged "
+            "unprotected in the route watch, and degraded "
+            "working over the section inherits the road as "
+            "well as the trains."
+        ),
+        "commands": [
+            "crossing-signals protecting-signals CODE",
+            "crossing-signals route-watch --on DATE",
+            "crossing-signals degraded-cover --on DATE",
+        ],
+    },
 }
+
+HANDBOOK.update(EXTRA_TOPICS)
 
 
 def handbook_topics() -> list[str]:

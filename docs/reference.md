@@ -1491,6 +1491,1352 @@ milli-units (milli-kWh, milli-litres); money is USD cents.
   `crossing-context possession-impact --on DATE` — crossings on
   possessed sections, vehicles affected and diversion signing.
   `crossing-context possession-history CODE --from DATE --to DATE`.
+- `crossing-reference protection-standard --traffic-moment N
+  --line-speed-kmh N [--fitted PROTECTION]` — the protection the
+  exposure expects, and the gap against what is fitted.
+  `crossing-reference fencing-standard --land-use USE` — fence
+  type, height, inspection interval, failure mode and remedial
+  days for livestock, housing, school, industrial, open country
+  or station approach. `crossing-reference vegetation-clearance
+  --line-speed-kmh N` — the sighting triangle legs to keep clear
+  and the tallest vegetation allowed inside it.
+  `crossing-reference surface-standard --surface KIND` — panel
+  kind, inspection interval, failure mode and renewal life.
+  `crossing-reference signage-standard --protection PROTECTION`
+  — signs, road markings and lighting for fitted protection.
+  `crossing-reference pedestrian-standard --route-kind KIND` —
+  decision point, gates and surface for footpath, cycleway,
+  bridleway and station access. `crossing-reference standards`
+  — every standard in one answer.
+  `crossing-reference handbook [--topic TOPIC] [--search TEXT]` —
+  the operator handbook: what to do, in what order, with the
+  commands that do it, for failures, fog, misuse, high risk,
+  trespass, vegetation, possessions, closure and the rest.
+  `crossing-reference glossary [--term TERM] [--search TEXT]` —
+  the register's terms defined once, searchable.
+  `crossing-reference checklist [--kind KIND]` — inspection
+  items by crossing or lineside kind, with the failure each
+  item hunts and the grade a bad finding earns.
+  `crossing-reference training [--role ROLE] [--exercise NAME]`
+  — competence refresher intervals, supervised shifts, duties,
+  lapse consequences and degraded-working exercises by role.
+- `crossing-signals route-watch --on DATE` — interlocking routes
+  set over live crossings that day, with the crossings whose kit
+  failure or degraded state leaves the road unprotected named.
+  `crossing-signals protecting-signals CODE` — active signals on
+  the crossing's section, the nearest before it in each
+  direction, and whether that signal's overlap reaches it.
+  `crossing-signals degraded-cover --on DATE` — pilotman and
+  single-line authorisations covering crossing sections, with
+  crossings already degraded under them named.
+- `crossing-finance portfolio [--discount-percent N]
+  [--horizon-years N]` — live proposals ranked by net present
+  value per cent spent, raw figures beside the rank.
+  `crossing-finance proposal REFERENCE [--discount-percent N]
+  [--horizon-years N]` — one proposal discounted, simple payback
+  beside discounted payback, worth-funding stated.
+  `crossing-finance closure-cost CODE --diversion-minutes N
+  [--value-of-time-cents N] [--years N]` — the road side of a
+  closure: vehicle-minutes a day priced at a stated value of
+  time, annual and horizon cost derived.
+
+### Crossing field reference
+
+Register fields, as stated at `crossing add` and derived in
+every answer:
+
+| Field | Meaning |
+|---|---|
+| `code` | Stable crossing code, unique across live and closed crossings |
+| `name` | Road or place name people actually use |
+| `section` | Section label from its two station codes |
+| `position_m` | Metres along the section from the from-station |
+| `kind` | `passive` signs and sighting only, or `active` warned |
+| `barriers` | Barrier machines fitted, active crossings only |
+| `lights` | Twin red road signals fitted |
+| `bells` | Audible warning fitted for foot and cycle users |
+| `protection` | Derived: passive, lights, bells, lights_and_bells, barriers |
+| `road_name` | Road carrying traffic across the line |
+| `road_speed_kmh` | Stated road approach speed |
+| `sight_distance_m` | Measured sighting from the decision point |
+| `required_sight_distance_m` | Nine seconds at line speed, derived |
+| `sight_shortfall_m` | Required minus measured, derived |
+| `trains_per_day` | Stated train frequency over the crossing |
+| `road_vehicles_per_day` | Stated road traffic count |
+| `traffic_moment` | Trains multiplied by road vehicles, derived |
+| `asset_code` | Linked level-crossing asset driving inspection clock |
+| `installed_on` | Date the crossing or its kit was installed |
+| `inspection_interval_days` | Stated interval, defaulting by kind |
+| `last_inspected_on` | Own clock where no asset is linked |
+| `next_inspection_due_on` | Anchor plus interval, derived |
+| `inspection_overdue` | Judged against the stated `--on` date |
+| `status` | `active`, `degraded` or `closed` |
+| `open_events` | Open event count beside the crossing |
+| `latest_risk_band` | Band of the newest assessment, if any |
+| `latest_risk_score` | Score of the newest assessment, if any |
+
+Event kinds and their floors:
+
+| Kind | Floor | Notes |
+|---|---|---|
+| `misuse` | minor | Behaviour defeating the crossing |
+| `near_miss` | major | Collision prevented by luck or braking |
+| `collision` | critical | Always critical, incident linked |
+| `barrier_failure` | major | Kit must be fitted, degraded working stated |
+| `light_failure` | minor | Kit must be fitted, degraded working stated |
+| `bell_failure` | minor | Kit must be fitted, degraded working stated |
+| `obstruction` | minor | Vehicle, tree, ice or debris on the crossing |
+
+Assessment components, each named in the answer:
+
+| Component | Maximum | Basis |
+|---|---:|---|
+| exposure | 35 | Traffic moment on a log scale |
+| sighting | 25 | Shortfall ratio against required sighting |
+| train speed | 20 | Line or measured train speed |
+| road speed | 10 | Stated road approach speed |
+| history | 15 | Misuse, near miss and collision, prior year |
+| protection credit | -15 | Barriers most, passive none |
+
+Bands and review clocks:
+
+| Band | Score | Review | Recommendation |
+|---|---:|---:|---|
+| low | under 25 | 365 days | optional |
+| medium | under 50 | 180 days | expected |
+| high | under 75 | 90 days | required |
+| intolerable | 75 or more | 30 days | required |
+
+Proposal kinds and completion effects:
+
+| Kind | Completion effect |
+|---|---|
+| `closure` | Crossing closes, open events refuse completion |
+| `upgrade` | Stated kit fitted, crossing becomes active |
+| `bridge` | Crossing closes, road carried over the line |
+| `underpass` | Crossing closes, road carried under the line |
+| `diversion` | Crossing closes, road traffic diverted elsewhere |
+
+Lineside inspection kinds:
+
+| Kind | Hunts | Remedial basis |
+|---|---|---|
+| `fencing` | Posts, wire, mesh, gates, desire lines | Grade: fair 90, poor 30, critical 7 days |
+| `boundary` | Markers, moved fences, informal access | Grade, with dated measured positions |
+| `vegetation` | Sighting triangles, signal sighting, cess | Grade, obstructed crossing named |
+
+Trespass report kinds:
+
+| Kind | Weighting | Typical remedy |
+|---|---|---|
+| `trespass` | single | Fencing, signage, education |
+| `vandalism` | single | Repair, lighting, enforcement |
+| `near_miss` | treble | Fencing first, then assessment |
+| `gate_left_open` | single | Gate repair, supervision, agreement |
+| `livestock` | single | Stock netting, posts, remedial in days |
+| `debris` | single | Clearance, obstruction event where relevant |
+
+Analytics answers and their questions:
+
+| Leaf | Question answered |
+|---|---|
+| `monthly-trend` | Are events and trespass rising, and which month was busiest? |
+| `misuse-profile` | Where and at what hour does misuse happen? |
+| `kit-reliability` | Which kit fails, how long until restored? |
+| `proposal-pipeline` | What is waiting, worth what, for how long? |
+| `band-movement` | Are assessed crossings improving or worsening? |
+| `remedial-ageing` | How old is open remedial debt, by kind? |
+| `audit` | Where do registers disagree with each other? |
+
+Context answers and their questions:
+
+| Leaf | Question answered |
+|---|---|
+| `weather-watch` | Which crossings are blinded today? |
+| `weather-history` | How many touched and blind days has one crossing had? |
+| `possession-impact` | Which crossings sit inside today's possessions? |
+| `possession-history` | How many possession minutes has one crossing borne? |
+| `route-watch` | Which set routes run over unprotected crossings? |
+| `protecting-signals` | Does any signal overlap reach this crossing? |
+| `degraded-cover` | Which degraded authorisations cover crossings? |
+
+Finance answers and their questions:
+
+| Leaf | Question answered |
+|---|---|
+| `portfolio` | Which live proposals return most per cent spent? |
+| `proposal` | What is one proposal worth discounted? |
+| `closure-cost` | What does closing cost the road, priced in time? |
+
+Reference answers and their questions:
+
+| Leaf | Question answered |
+|---|---|
+| `protection-standard` | What protection does this exposure expect? |
+| `fencing-standard` | What fence does this land use need? |
+| `vegetation-clearance` | What triangle stays clear at this speed? |
+| `surface-standard` | How does this panel kind fail and renew? |
+| `signage-standard` | What signs and markings fit this protection? |
+| `pedestrian-standard` | What do people on foot need here? |
+| `standards` | Every standard in one answer |
+| `handbook` | What do I do, in what order, with which commands? |
+| `glossary` | What does this term mean in this register? |
+| `checklist` | What do I look at, hunting which failure? |
+| `training` | Who may do this, refreshed how often? |
+
+Health warnings contributed by the domain:
+
+| Warning | Meaning |
+|---|---|
+| `open_crossing_events` | Events recorded and not yet cleared |
+| `open_critical_crossing_events` | Critical events still open |
+| `degraded_crossings` | Crossings working degraded |
+| `overdue_crossing_inspections` | Inspection clocks past due |
+| `overdue_lineside_remedial` | Remedial work past its date |
+| `obstructed_crossing_sighting` | Vegetation blinding a crossing |
+| `open_trespass_reports` | Trespass reports not yet closed |
+| `unassessed_crossings` | Live crossings never assessed |
+| `crossing_reviews_overdue` | Risk reviews past their clock |
+
+Prometheus gauges contributed by the domain:
+
+| Gauge | Labels |
+|---|---|
+| `railora_crossings_by_status` | active, degraded, closed |
+| `railora_crossing_events_by_status` | open, cleared |
+| `railora_crossing_proposals_by_status` | proposed, approved, rejected, completed |
+| `railora_lineside_remedial_by_status` | none, open, done |
+| `railora_trespass_reports_by_status` | open, closed |
+
+CSV export kinds and their registers:
+
+| Kind | Register exported |
+|---|---|
+| `crossings` | Level crossing register with derived fields |
+| `events` | Crossing events with clearance state |
+| `assessments` | Risk assessments with judged inputs |
+| `proposals` | Proposals with derived payback |
+| `lineside` | Lineside inspections with remedial state |
+| `trespass` | Trespass reports with closure state |
+
+
+### Crossing standards appendix
+
+Protection ladder:
+
+| Traffic moment ceiling | Line speed ceiling | Recommended |
+|---:|---:|---|
+| 500 | 60 | passive |
+| 5000 | 80 | lights |
+| 25000 | 100 | lights_and_bells |
+| 100000 | 125 | barriers |
+| 1000000000 | 400 | barriers |
+
+Fencing standards:
+
+#### Fencing: housing
+
+- `land_use`: housing
+- `fence`: close-boarded or welded mesh, anti-climb
+- `height_m`: 1.8
+- `inspection_interval_days`: 90
+- `failure_mode`: panels kicked out for a shortcut to the shops
+- `remedial_days`: 7
+
+#### Fencing: industrial
+
+- `land_use`: industrial
+- `fence`: palisade steel
+- `height_m`: 2.4
+- `inspection_interval_days`: 180
+- `failure_mode`: vehicle strike and cut panels for cable theft
+- `remedial_days`: 14
+
+#### Fencing: livestock
+
+- `land_use`: livestock
+- `fence`: post-and-wire with stock netting
+- `height_m`: 1.3
+- `inspection_interval_days`: 90
+- `failure_mode`: stock pushes through slack wire or a rotted post
+- `remedial_days`: 7
+
+#### Fencing: open_country
+
+- `land_use`: open_country
+- `fence`: post-and-wire, three strands
+- `height_m`: 1.2
+- `inspection_interval_days`: 180
+- `failure_mode`: deer and fallen trees taking spans down
+- `remedial_days`: 30
+
+#### Fencing: school
+
+- `land_use`: school
+- `fence`: welded mesh, anti-climb, no footholds
+- `height_m`: 2.0
+- `inspection_interval_days`: 30
+- `failure_mode`: climbing and ball retrieval on the cess
+- `remedial_days`: 3
+
+#### Fencing: station_approach
+
+- `land_use`: station_approach
+- `fence`: welded mesh with gates at authorised access points
+- `height_m`: 1.8
+- `inspection_interval_days`: 30
+- `failure_mode`: gate left open after staff access
+- `remedial_days`: 3
+
+Surface standards:
+
+#### Surface: asphalt
+
+- `surface_kind`: asphalt
+- `surface`: asphalt carried across the rails, flangeway cut
+- `check_interval_days`: 60
+- `failure_mode`: flangeway closing as asphalt creeps in hot weather
+- `renewal_years`: 8
+- `note`: cheap to lay, dear to keep: the flangeway is the inspection
+
+#### Surface: concrete
+
+- `surface_kind`: concrete
+- `surface`: precast concrete panels on a prepared formation
+- `check_interval_days`: 180
+- `failure_mode`: cracking at panel joints and rocking under heavy axles
+- `renewal_years`: 25
+- `note`: the default where road traffic is heavy or fast
+
+#### Surface: rubber
+
+- `surface_kind`: rubber
+- `surface`: rubber panels bolted to sleepers, flangeway formed
+- `check_interval_days`: 120
+- `failure_mode`: fixings loosening and edges curling in summer heat
+- `renewal_years`: 15
+- `note`: quiet under road traffic and quick to lift for track work
+
+#### Surface: timber
+
+- `surface_kind`: timber
+- `surface`: timber panels between and beside the rails
+- `check_interval_days`: 90
+- `failure_mode`: rot, splitting and panels lifting under road tyres
+- `renewal_years`: 12
+- `note`: honest on quiet farm crossings, noisy and short-lived under buses
+
+Signage standards:
+
+#### Signage: barriers
+
+- `protection`: barriers
+- `signs`: half or full barriers with skirts, signals and crossbuck
+- `road_markings`: stop lines both approaches, exit kept clear
+- `lighting`: boom lights, skirt reflectors and machine cabinet dry
+- `check_interval_days`: 30
+
+#### Signage: bells
+
+- `protection`: bells
+- `signs`: crossbuck with audible warning for foot and cycle users
+- `road_markings`: stop line and pedestrian decision point marked
+- `lighting`: bell audibility checked against road noise at peak
+- `check_interval_days`: 30
+
+#### Signage: lights
+
+- `protection`: lights
+- `signs`: twin red road signals with crossbuck above
+- `road_markings`: stop line before the signals, box hatching beyond
+- `lighting`: signal lenses checked for alignment and brightness
+- `check_interval_days`: 30
+
+#### Signage: lights_and_bells
+
+- `protection`: lights_and_bells
+- `signs`: twin red signals, crossbuck and bell together
+- `road_markings`: stop line, hatching and pedestrian refuge marked
+- `lighting`: lenses, bell and battery state in one inspection
+- `check_interval_days`: 30
+
+#### Signage: passive
+
+- `protection`: passive
+- `signs`: crossbuck, give-way marking and whistle board on approach
+- `road_markings`: stop line and hatching clear of the fouling point
+- `lighting`: reflectorised signs; no powered equipment to fail
+- `check_interval_days`: 90
+
+Pedestrian standards:
+
+#### Pedestrian route: bridleway
+
+- `route_kind`: bridleway
+- `decision_point`: holding area for a horse clear of both fences
+- `gates`: operable from horseback, latches a rider can reach
+- `surface`: non-slip panels; horses shy at shiny wet timber
+- `note`: a frightened horse needs room, not instructions
+
+#### Pedestrian route: cycleway
+
+- `route_kind`: cycleway
+- `decision_point`: room to stop a bicycle clear of the fouling point
+- `gates`: offset so a cyclist cannot ride straight onto the line
+- `surface`: flangeway filler where wheels cross at a shallow angle
+- `note`: thin tyres and wet rails are the combination to design out
+
+#### Pedestrian route: footpath
+
+- `route_kind`: footpath
+- `decision_point`: clear of the line with sighting both ways
+- `gates`: self-closing, opening away from the railway
+- `surface`: level, drained and free of trip edges at the rails
+- `note`: walkers judge train speed badly; sighting does the work
+
+#### Pedestrian route: station_access
+
+- `route_kind`: station_access
+- `decision_point`: signed route with sighting protected from crowds
+- `gates`: no gate that can trap passengers between fences
+- `surface`: tactile paving at the decision point, lighting at night
+- `note`: peak crowds follow the person in front; design for that
+
+Vegetation clearance by line speed:
+
+| Line speed | Rail leg | Road leg | Max height |
+|---:|---:|---:|---:|
+| 40 | 100 | 15 | 60 |
+| 60 | 150 | 20 | 60 |
+| 80 | 200 | 25 | 60 |
+| 100 | 250 | 30 | 60 |
+| 125 | 315 | 35 | 60 |
+| 160 | 400 | 40 | 60 |
+| 200 | 600 | 50 | 60 |
+
+Handbook topics:
+
+- `barrier_failure`: Barriers, lights or bells have failed
+- `fog`: Fog, snow or driving rain on a passive crossing
+- `misuse`: Road users zigzagging or ignoring the lights
+- `high_risk`: An assessment lands high or intolerable
+- `trespass`: Trespass clustering at one place
+- `vegetation`: Vegetation taking the sighting triangle
+- `possession`: Engineering possession over a crossing
+- `closure`: Closing a crossing for good
+- `inspection_due`: A crossing inspection falls due
+- `sighting_shortfall`: Sighting shorter than line speed requires
+- `livestock`: Livestock on or near the line
+- `gate_left_open`: An access gate left open
+- `obstruction`: Something obstructing the crossing
+- `near_miss`: A near miss is reported
+- `collision`: A collision at a crossing
+- `upgrade_case`: Building the case to upgrade protection
+- `road_traffic_growth`: Road traffic has grown past the register
+- `attendant_duty`: Posting an attendant at a degraded crossing
+- `boundary_dispute`: The boundary fence is disputed or moved
+- `seasonal_growth`: Spring growth closing the sighting triangle
+- `export_case`: Handing the crossing case to another system
+- `audit_findings`: Working through audit findings
+- `finance_review`: Reviewing the proposal portfolio
+- `signal_protection`: Signals protecting a crossing
+- `pedestrian_crossing`: Pedestrians and cyclists at a crossing
+- `school_route`: A crossing on a school route
+- `power_failure`: Power failure at an active crossing
+- `barrier_skirt`: Barrier skirts, booms and road markings
+- `emergency_access`: Emergency access across the line
+- `snow_clearance`: Snow and ice on the crossing surface
+- `road_works`: Road works diverting traffic over a crossing
+- `new_housing`: New housing beside the line
+- `farm_access`: Farm and accommodation crossings
+- `signal_overlap`: When no signal overlap reaches the crossing
+- `attendant_roster`: Rostering attendants for degraded crossings
+- `kit_renewal`: Renewing life-expired crossing kit
+
+Glossary terms:
+
+- `accommodation_crossing`: accommodation crossing — see also gate left open, closure cost
+- `active_crossing`: active crossing — see also passive crossing, protection
+- `attendant`: crossing attendant — see also degraded working, blind crossing
+- `audit_finding`: audit finding — see also cross-register audit, risk register
+- `band_movement`: band movement — see also risk band, assessment history
+- `barrier_skirt`: barrier skirt — see also barriers, misuse
+- `blind_crossing`: blind crossing — see also weather watch, effective sighting
+- `closure_cost`: closure cost — see also proposal, diversion minutes
+- `condition_grade`: condition grade — see also remedial work, inspection
+- `crossbuck`: crossbuck — see also signage standard, passive crossing
+- `decision_point`: decision point — see also pedestrian standard, sighting triangle
+- `degraded_working`: degraded working — see also kit failure, attendant
+- `effective_sighting`: effective sighting — see also blind crossing, weather history
+- `fencing_standard`: fencing standard — see also boundary, livestock
+- `flangeway`: flangeway — see also surface, obstruction
+- `hotspot`: trespass hotspot — see also trespass report, bucket
+- `kit_failure`: kit failure — see also degraded working, kit reliability
+- `kit_reliability`: kit reliability — see also kit failure, renewal
+- `lineside`: lineside — see also remedial work, boundary
+- `misuse`: misuse — see also misuse profile, near miss
+- `near_miss`: near miss — see also collision, hotspot
+- `net_present_value`: net present value — see also portfolio ranking, discounted payback
+- `overlap`: signal overlap — see also protecting signals, route watch
+- `passive_crossing`: passive crossing — see also sight distance, traffic moment
+- `payback`: payback years — see also net present value, benefit-cost ratio
+- `possession_impact`: possession impact — see also possession, diversion
+- `proposal`: proposal — see also payback, portfolio
+- `protection`: protection — see also protection standard, gap
+- `remedial_work`: remedial work — see also remedial ageing, condition grade
+- `required_sight_distance`: required sight distance — see also sight distance, shortfall
+- `review_clock`: review clock — see also risk register, overdue review
+- `risk_band`: risk band — see also risk assessment, review clock
+- `route_watch`: route watch — see also overlap, degraded cover
+- `shortfall`: sighting shortfall — see also vegetation, blind crossing
+- `sight_distance`: sight distance — see also required sight distance, sighting triangle
+- `sighting_triangle`: sighting triangle — see also vegetation clearance, lineside inspection
+- `surface`: crossing surface — see also flangeway, renewal
+- `traffic_moment`: traffic moment — see also risk assessment, protection standard
+- `trespass`: trespass report — see also hotspot, fencing standard
+- `whistle_board`: whistle board — see also passive crossing, signage standard
+
+Checklist kinds:
+
+- `active`: 10 items, critical: barrier machines dry, oil and fixings sound, battery state and charger healthy, track circuits and treadles proved
+- `boundary`: 5 items, critical: 
+- `fencing`: 6 items, critical: mesh anti-climb where housing or school adjoins
+- `passive`: 8 items, critical: 
+- `trespass_hotspot`: 5 items, critical: 
+- `vegetation`: 6 items, critical: sighting triangles clear at every crossing, signal sighting unobstructed on approach
+
+Training roles:
+
+- `assessor`: refresher 24 months, supervised shifts 3
+- `attendant`: refresher 12 months, supervised shifts 2
+- `auditor`: refresher 24 months, supervised shifts 2
+- `emergency_liaison`: refresher 12 months, supervised shifts 1
+- `inspector`: refresher 24 months, supervised shifts 4
+- `lineside_operative`: refresher 12 months, supervised shifts 2
+- `proposal_author`: refresher 36 months, supervised shifts 1
+- `signaller`: refresher 12 months, supervised shifts 2
+
+Training exercises:
+
+- `barrier_failure_night`: every 12 months — barrier machine fails at night in rain with road traffic queueing and a train approaching the section
+- `fog_passive_crossing`: every 12 months — fog closes sighting at a passive crossing below half of required while school traffic crosses
+- `livestock_on_line`: every 12 months — sheep enter through slack fencing beside a crossing during lambing
+- `misuse_peak_hour`: every 24 months — drivers zigzag barriers at the evening peak and a cyclist ducks the skirt
+- `near_miss_investigation`: every 24 months — a near miss is reported by a driver and the crossing history shows repeated misuse at the same hour
+- `possession_road_closure`: every 24 months — possession isolates barriers on a busy road while emergency access must be maintained
+- `power_failure`: every 12 months — mains power fails at an active crossing and batteries carry lights and bells for a limited time
+- `vegetation_blinding`: every 12 months — spring growth closes the sighting triangle at a passive crossing between inspections
+
+
+### Crossing command index
+
+Every crossing command group and leaf, with its help text,
+generated from the parser so the index cannot drift.
+
+- `railora crossing` — 
+- `railora crossing add` — 
+- `railora crossing list` — 
+- `railora crossing show` — 
+- `railora crossing inspect` — 
+- `railora crossing degrade` — 
+- `railora crossing restore` — 
+- `railora crossing close` — 
+- `railora crossing event-record` — 
+- `railora crossing event-clear` — 
+- `railora crossing events` — 
+- `railora crossing assess` — 
+- `railora crossing assessments` — 
+- `railora crossing assess-preview` — 
+- `railora crossing propose` — 
+- `railora crossing proposal-decide` — 
+- `railora crossing proposal-complete` — 
+- `railora crossing proposals` — 
+- `railora crossing lineside-inspect` — 
+- `railora crossing lineside-remedial-done` — 
+- `railora crossing lineside-list` — 
+- `railora crossing trespass-report` — 
+- `railora crossing trespass-close` — 
+- `railora crossing trespass-list` — 
+- `railora crossing trespass-hotspots` — 
+- `railora crossing report` — 
+- `railora crossing inspection-plan` — 
+- `railora crossing risk-register` — 
+- `railora crossing lineside-summary` — 
+- `railora crossing export-csv` — 
+- `railora crossing snapshot` — 
+- `railora crossing-analytics` — 
+- `railora crossing-analytics monthly-trend` — 
+- `railora crossing-analytics misuse-profile` — 
+- `railora crossing-analytics kit-reliability` — 
+- `railora crossing-analytics proposal-pipeline` — 
+- `railora crossing-analytics band-movement` — 
+- `railora crossing-analytics remedial-ageing` — 
+- `railora crossing-analytics audit` — 
+- `railora crossing-context` — 
+- `railora crossing-context weather-watch` — 
+- `railora crossing-context weather-history` — 
+- `railora crossing-context possession-impact` — 
+- `railora crossing-context possession-history` — 
+- `railora crossing-reference` — 
+- `railora crossing-reference protection-standard` — 
+- `railora crossing-reference fencing-standard` — 
+- `railora crossing-reference vegetation-clearance` — 
+- `railora crossing-reference surface-standard` — 
+- `railora crossing-reference signage-standard` — 
+- `railora crossing-reference pedestrian-standard` — 
+- `railora crossing-reference standards` — 
+- `railora crossing-reference handbook` — 
+- `railora crossing-reference glossary` — 
+- `railora crossing-reference checklist` — 
+- `railora crossing-reference training` — 
+- `railora crossing-signals` — 
+- `railora crossing-signals route-watch` — 
+- `railora crossing-signals protecting-signals` — 
+- `railora crossing-signals degraded-cover` — 
+- `railora crossing-finance` — 
+- `railora crossing-finance portfolio` — 
+- `railora crossing-finance proposal` — 
+- `railora crossing-finance closure-cost` — 
+
+
+### Crossing handbook guidance index
+
+#### barrier_failure: Barriers, lights or bells have failed
+
+Treat the crossing as unprotected until an attendant is posted or temporary lights are working. Record the failure with the degraded working that covers the road; the crossing degrades itself in the register. Trains are cautioned over the crossing until the failure is cleared, and normal working is restored explicitly -- clearing the event alone does not restore it.
+
+Commands:
+- `crossing event-record CODE --kind barrier_failure`
+- `crossing event-clear REFERENCE`
+- `crossing restore CODE`
+
+#### fog: Fog, snow or driving rain on a passive crossing
+
+Effective sighting is the lesser of the register figure and the visibility of the day. Below half the required sighting the crossing is blind for practical purposes: post an attendant at busy crossings, consider a temporary speed restriction, and record the weather reading so the blind day is counted in the history that justifies barriers.
+
+Commands:
+- `crossing-context weather-watch --on DATE`
+- `crossing-context weather-history CODE --from DATE --to DATE`
+
+#### misuse: Road users zigzagging or ignoring the lights
+
+Record every misuse, however minor it looked; the assessment history and the enforcement case are built from those records. Near misses are major by floor, collisions critical. Link the incident where delay followed, so attribution and safety read one record.
+
+Commands:
+- `crossing event-record CODE --kind misuse`
+- `crossing-analytics misuse-profile --from DATE --to DATE`
+
+#### high_risk: An assessment lands high or intolerable
+
+A high band without a live proposal is an audit finding. Propose closure, upgrade or grade separation with cost and annual benefit stated in money; payback is derived, a second person decides, and completing the proposal applies it to the register. Preview the score with barriers or cleared sighting before committing to either.
+
+Commands:
+- `crossing assess-preview CODE --protection barriers`
+- `crossing propose CODE --kind upgrade`
+- `crossing proposal-decide REFERENCE --decision approved`
+
+#### trespass: Trespass clustering at one place
+
+Report each incursion at its measured position. Hotspots bucket reports along the section with near misses weighted treble; a weighted five is where fencing money goes first. Inspect the fencing there, record the defects, and let the remedial clock run until the gap is closed.
+
+Commands:
+- `crossing trespass-report --kind trespass`
+- `crossing trespass-hotspots --from DATE --to DATE`
+- `crossing lineside-inspect --kind fencing`
+
+#### vegetation: Vegetation taking the sighting triangle
+
+Growth above knee height inside the triangle is an obstruction. A vegetation inspection that finds sighting obstructed names the crossing it blinds and carries remedial work due by condition grade; past that date it is a critical audit finding, not a gardening note.
+
+Commands:
+- `crossing lineside-inspect --kind vegetation --sighting-obstructed`
+- `crossing lineside-remedial-done REFERENCE`
+- `crossing-analytics remedial-ageing --on DATE`
+
+#### possession: Engineering possession over a crossing
+
+The road keeps arriving while the section is possessed. Check the impact before approval: busy crossings need signed diversions, passive and degraded crossings need an attendant, and a degraded crossing under possession needs one named person in charge of the road.
+
+Commands:
+- `crossing-context possession-impact --on DATE`
+- `crossing-context possession-history CODE --from DATE --to DATE`
+
+#### closure: Closing a crossing for good
+
+Closure is the safest upgrade and the hardest conversation. Build it from the assessment, the event history, the blind days and the trespass hotspots, price the diversion honestly, and let a second person decide. Completing an approved closure closes the register entry in the same transaction.
+
+Commands:
+- `crossing risk-register --on DATE`
+- `crossing propose CODE --kind closure`
+- `crossing proposal-complete REFERENCE`
+
+#### inspection_due: A crossing inspection falls due
+
+Active kit is examined monthly, passive crossings quarterly, unless the register states tighter. The inspection plan names overdue crossings first; an inspection through the linked asset raises work orders and hazards by the asset rules, while an unlinked crossing restarts its own clock. Never backdate an inspection to clear the overdue list: the register refuses it, and the refusal is the audit trail working as designed.
+
+Commands:
+- `crossing inspection-plan --on DATE`
+- `crossing inspect CODE --on DATE --inspector NAME`
+
+#### sighting_shortfall: Sighting shorter than line speed requires
+
+Nine seconds of train approach is the yardstick. A shortfall can be closed three ways: clear the vegetation, slow the trains, or stop asking road users to judge the gap and fit active protection. The preview prices each option in risk score before anyone commits, and the standards ladder says what the exposure expects.
+
+Commands:
+- `crossing assess-preview CODE --sight-distance-m N`
+- `crossing-reference vegetation-clearance --line-speed-kmh N`
+- `crossing-reference protection-standard --traffic-moment N`
+
+#### livestock: Livestock on or near the line
+
+Report it at the measured position, then inspect the fencing on both sides of the gap the animals used. Stock netting and sound posts are the standard where fields neighbour the line; remedial work on a livestock boundary is due in days, not months, because the herd will find the same gap tomorrow morning.
+
+Commands:
+- `crossing trespass-report --kind livestock`
+- `crossing-reference fencing-standard --land-use livestock`
+- `crossing lineside-inspect --kind fencing # variant 2`
+
+#### gate_left_open: An access gate left open
+
+Close it, report it, and ask who used it last. Gates at station approaches and authorised access points fail by being left, not by being broken; repeat reports at one gate are a supervision problem with a fencing symptom, and the hotspot ranking will show the pattern.
+
+Commands:
+- `crossing trespass-report --kind gate_left_open`
+- `crossing trespass-hotspots --from 2022-12-24 --to 2022-12-24`
+
+#### obstruction: Something obstructing the crossing
+
+A vehicle, fallen tree or debris on the crossing is an event with a severity floor set by what nearly happened. Record it, link the incident if trains were delayed, and clear it only when the road is genuinely passable -- the clearance time is part of the reliability record.
+
+Commands:
+- `crossing event-record CODE --kind obstruction`
+- `crossing event-clear REFERENCE --on DATE --at HH:MM`
+
+#### near_miss: A near miss is reported
+
+Near misses are major by floor and treble-weighted in the hotspot ranking, because they are collisions that luck prevented. Record what the road user did, link the incident, and read the misuse profile before deciding whether the answer is enforcement, education or barriers.
+
+Commands:
+- `crossing event-record CODE --kind near_miss --severity major`
+- `crossing-analytics misuse-profile --from 2022-12-24 --to 2022-12-24`
+
+#### collision: A collision at a crossing
+
+Critical by floor, always. Record the event, link the incident, and keep the crossing degraded or closed until the investigation releases it. A critical event still open after thirty days is an audit finding; the assessment history after a collision should show a recommendation, a proposal and a decision, in that order.
+
+Commands:
+- `crossing event-record CODE --kind collision --severity critical`
+- `crossing-analytics audit --on DATE`
+- `crossing assess CODE --on DATE --assessor NAME`
+
+#### upgrade_case: Building the case to upgrade protection
+
+Start from the standard: what does this traffic moment at this line speed expect to be fitted? Then the assessment, the event history, the blind days and the preview with the new kit fitted. Price cost against annual benefit, discount it, and rank it in the portfolio by value per cent before asking for the money.
+
+Commands:
+- `crossing-reference protection-standard --fitted passive`
+- `crossing-finance portfolio`
+- `crossing propose LC2 --kind upgrade`
+
+#### road_traffic_growth: Road traffic has grown past the register
+
+A new housing estate or a diverted bus route can double the traffic moment without touching the railway. Re-assess with the measured vehicle count stated, compare against the protection standard, and let the band movement show whether the crossing is getting safer or merely busier.
+
+Commands:
+- `crossing assess CODE --road-vehicles-per-day N`
+- `crossing-analytics band-movement`
+
+#### attendant_duty: Posting an attendant at a degraded crossing
+
+The attendant is the protection while the kit is not. Post one for degraded crossings in fog, for passive crossings treated as blind, and wherever a possession isolates the barriers. Record the degraded working in the failure event so the roster and the register agree about who covered the road and when.
+
+Commands:
+- `crossing-context weather-watch --on 2022-12-24`
+- `crossing degrade CODE --reason TEXT`
+- `crossing restore LC2`
+
+#### boundary_dispute: The boundary fence is disputed or moved
+
+Inspect the boundary as its own kind, measured from and to, with the condition graded honestly. A moved fence is a trespass pattern waiting to happen; the inspection record with dates and positions is what settles the conversation with the neighbour.
+
+Commands:
+- `crossing lineside-inspect --kind boundary`
+- `crossing lineside-list --kind boundary`
+- `crossing lineside-summary --on DATE`
+
+#### seasonal_growth: Spring growth closing the sighting triangle
+
+Vegetation does its damage between inspections. Walk passive crossings before the growing season, grade what will obstruct by midsummer as fair with remedial work due, and use the clearance standard for the approach speed rather than judging the hedge by eye.
+
+Commands:
+- `crossing lineside-inspect --kind vegetation`
+- `crossing-analytics remedial-ageing --on 2022-12-24`
+
+#### export_case: Handing the crossing case to another system
+
+Export each register as CSV for the spreadsheet conversation, or take the snapshot for the whole domain as JSON. Formula-safe cells mean a road name beginning with an equals sign cannot execute in someone else's spreadsheet; column order is register order and does not change between exports.
+
+Commands:
+- `crossing export-csv crossings --path crossings.csv`
+- `crossing snapshot`
+
+#### audit_findings: Working through audit findings
+
+Findings are disagreements between registers, derived at read time. Fix the underlying record and the finding clears itself: restore the crossing, clear the failure, propose the upgrade, assess the busy crossing, cut the hedge. Never edit a finding away; there is nothing to edit, which is the point.
+
+Commands:
+- `crossing-analytics audit --on 2022-12-24`
+- `crossing risk-register --on 2022-12-24`
+
+#### finance_review: Reviewing the proposal portfolio
+
+Rank by net present value per cent spent at a stated discount rate, and read the discounted payback beside the simple one. A proposal that only pays back undiscounted is a request for patience, not an investment; the closure-cost estimate prices the road side so both sides of the ledger are stated.
+
+Commands:
+- `crossing-finance portfolio --discount-percent 4`
+- `crossing-finance closure-cost CODE --diversion-minutes N`
+
+#### signal_protection: Signals protecting a crossing
+
+A signal before the crossing protects the road only where its overlap reaches; beyond every overlap the crossing relies on its own kit. Routes set over a crossing with failed kit are flagged unprotected in the route watch, and degraded working over the section inherits the road as well as the trains.
+
+Commands:
+- `crossing-signals protecting-signals CODE`
+- `crossing-signals route-watch --on DATE`
+- `crossing-signals degraded-cover --on DATE`
+
+#### pedestrian_crossing: Pedestrians and cyclists at a crossing
+
+Foot crossings fail differently from road crossings: people misjudge train speed, wear headphones, walk dogs on long leads and follow the person in front. Sighting must work at walking pace with a decision point clear of the line, gates must not trap a cyclist between fences, and misuse reports should name the hour, because school and station peaks are when an attendant or education visit works.
+
+Commands:
+- `crossing event-record CODE --kind misuse`
+- `crossing-analytics misuse-profile --from DATE --to DATE`
+- `crossing-reference handbook --topic misuse`
+
+#### school_route: A crossing on a school route
+
+Children cross in groups, at fixed times, with divided attention. Fencing beside a school is anti-climb mesh inspected monthly, the sighting triangle is kept clear through term time, and trespass or gate reports near the school are closed only after the fence and gate are walked, not from the office. A hotspot beside a school outranks a busier hotspot beside open country.
+
+Commands:
+- `crossing-reference fencing-standard --land-use school`
+- `crossing trespass-hotspots --from DATE --to DATE`
+- `crossing lineside-list --kind fencing`
+
+#### power_failure: Power failure at an active crossing
+
+Lights, bells and barriers that lose power leave a road crossing with railway habits and no warnings. Record the kit failure that best describes what stopped working, state the degraded working covering the road, and treat the crossing as degraded until power and kit are both proven again. Battery state belongs in the inspection findings, not in memory.
+
+Commands:
+- `crossing event-record CODE --kind light_failure`
+- `crossing degrade CODE --reason TEXT`
+- `crossing inspect CODE --on DATE --inspector NAME`
+
+#### barrier_skirt: Barrier skirts, booms and road markings
+
+A barrier boom that is bent, skirtless or faded invites drivers to treat it as advice. Inspect the boom, skirt, counterweight and road markings together: stop lines, hatching and signs are part of the protection, and a proposal to renew markings is cheap risk reduction beside a barrier machine renewal. Record defects with the grade they deserve, not the grade the budget prefers.
+
+Commands:
+- `crossing inspect LC2 --on 2022-12-24 --inspector jo`
+- `crossing propose CODE --kind upgrade`
+- `crossing-analytics kit-reliability --from DATE --to DATE`
+
+#### emergency_access: Emergency access across the line
+
+Ambulances and fire appliances use crossings they cannot wait at. Closure and diversion proposals must price emergency delay beside ordinary vehicle-minutes, possessions must state how emergency access is maintained, and a degraded crossing on an emergency route gets an attendant before a quieter crossing does. The closure-cost estimate is the floor of the argument, not the whole of it.
+
+Commands:
+- `crossing-finance closure-cost CODE --diversion-minutes N`
+- `crossing-context possession-impact --on DATE`
+- `crossing propose CODE --kind diversion`
+
+#### snow_clearance: Snow and ice on the crossing surface
+
+Snow hides markings, ice defeats road braking, and frozen flangeways derail the argument that the crossing was passable. Record obstruction events for ice-bound surfaces, clear the sighting triangle of snow banks as vegetation work, and check bell and light lenses after freezing fog. Weather history shows which crossings go blind first each winter.
+
+Commands:
+- `crossing-context weather-watch --on DATE`
+- `crossing-context weather-history CODE --from DATE --to DATE`
+- `crossing event-record CODE --kind obstruction`
+
+#### road_works: Road works diverting traffic over a crossing
+
+A road diversion can double the traffic moment for a month without any railway change. Re-assess with the diverted vehicle count stated, compare against the protection standard, and consider an attendant at peak hours while the diversion lasts. When the road reopens, assess again so the register does not keep defending a traffic level that has gone.
+
+Commands:
+- `crossing assess CODE --road-vehicles-per-day N`
+- `crossing-reference protection-standard --traffic-moment N`
+- `crossing risk-register --on DATE`
+
+#### new_housing: New housing beside the line
+
+Housing brings road traffic, pedestrians, children, dogs and a boundary that used to be a field. Upgrade the fencing standard to the housing pattern before occupation, re-assess crossings the estate will use, and walk the boundary for desire lines while they are still mud rather than habit. Trespass reports in the first year are design feedback, not just enforcement data.
+
+Commands:
+- `crossing-reference fencing-standard --land-use housing`
+- `crossing lineside-inspect --kind boundary`
+- `crossing assess CODE --on DATE --assessor NAME`
+
+#### farm_access: Farm and accommodation crossings
+
+Accommodation crossings serve one landowner and fail by familiarity: gates left open, slow machinery, trailers longer than the crossing. Keep the agreement, gate condition and sighting in the register, record gate-left-open reports against the crossing, and price closure with the diversion the farm actually faces, in minutes a tractor travels, not a car.
+
+Commands:
+- `crossing trespass-report --kind gate_left_open`
+- `crossing-finance closure-cost LC2 --diversion-minutes 20`
+- `crossing show CODE`
+
+#### signal_overlap: When no signal overlap reaches the crossing
+
+A signal before a crossing protects the road only where its overlap reaches; beyond every overlap, the crossing relies on its own kit and the road user's judgement. The protecting-signals answer names the nearest signal each way and the distance involved, so an upgrade case can state honestly whether signalling helps or the money belongs in barriers.
+
+Commands:
+- `crossing-signals protecting-signals CODE`
+- `crossing-signals route-watch --on DATE`
+- `crossing assess-preview CODE --protection barriers`
+
+#### attendant_roster: Rostering attendants for degraded crossings
+
+Degraded working stated without a named attendant is a hope. Roster relief before the first attendant tires, record who covered the road in the failure event, and check the route watch and weather watch together: a degraded crossing in fog under set routes is the combination that gets an attendant first.
+
+Commands:
+- `crossing-signals route-watch --on 2022-12-24`
+- `crossing-context weather-watch --on 2022-12-24`
+- `crossing events --status open`
+
+#### kit_renewal: Renewing life-expired crossing kit
+
+Kit reliability by crossing and kind shows which barrier machine, light unit or bell is consuming the maintenance budget. Renewal proposals cite cleared failure minutes and mean restore time beside cost and benefit, and the linked asset inspection carries condition and severity so work orders follow asset rules. Completing the upgrade fits the new kit in the same transaction as the paperwork.
+
+Commands:
+- `crossing-analytics kit-reliability --from 2022-12-24 --to 2022-12-24`
+- `crossing proposal-complete REFERENCE --barriers`
+- `crossing inspect LC3 --on 2022-12-24 --inspector jo`
+
+### Crossing glossary definitions index
+
+#### accommodation crossing (`accommodation_crossing`)
+
+A private crossing serving one landowner, usually a farm; gates, familiarity and slow machinery are its characteristic risks.
+
+See also: gate left open, closure cost.
+
+#### active crossing (`active_crossing`)
+
+A crossing that warns road users with lights, bells or barriers when a train approaches, rather than relying on sighting alone.
+
+See also: passive crossing, protection.
+
+#### crossing attendant (`attendant`)
+
+A person posted to protect the road while kit is degraded, sighting is blind, or a possession isolates the barriers.
+
+See also: degraded working, blind crossing.
+
+#### audit finding (`audit_finding`)
+
+A derived disagreement between registers, such as degraded without an open kit failure; it clears when the record is put right.
+
+See also: cross-register audit, risk register.
+
+#### band movement (`band_movement`)
+
+First assessment band against latest, per crossing: improved, worsened or unchanged, showing whether work is landing.
+
+See also: risk band, assessment history.
+
+#### barrier skirt (`barrier_skirt`)
+
+The hanging curtain under a barrier boom that stops pedestrians ducking under and makes the closed road read as closed.
+
+See also: barriers, misuse.
+
+#### blind crossing (`blind_crossing`)
+
+A passive crossing in fog, snow or rain whose effective sighting falls below half of required; treated as no sighting at all.
+
+See also: weather watch, effective sighting.
+
+#### closure cost (`closure_cost`)
+
+Road time priced from diverted vehicle-minutes at a stated value of time, annual and over a stated horizon.
+
+See also: proposal, diversion minutes.
+
+#### condition grade (`condition_grade`)
+
+Good, fair, poor or critical, judged at inspection; good means no defects, anything worse names them and carries a due date.
+
+See also: remedial work, inspection.
+
+#### crossbuck (`crossbuck`)
+
+The crossed blades sign marking a level crossing to road traffic, reflectorised where there is no powered equipment.
+
+See also: signage standard, passive crossing.
+
+#### decision point (`decision_point`)
+
+Where a road user or walker stops, clear of the line, with sighting both ways, before committing to cross.
+
+See also: pedestrian standard, sighting triangle.
+
+#### degraded working (`degraded_working`)
+
+The stated arrangement covering the road while crossing kit has failed, such as an attendant posted or trains cautioned.
+
+See also: kit failure, attendant.
+
+#### effective sighting (`effective_sighting`)
+
+The lesser of register sight distance and weather visibility on the day; what the road user actually gets.
+
+See also: blind crossing, weather history.
+
+#### fencing standard (`fencing_standard`)
+
+Fence type, height, inspection interval, failure mode and remedial days expected beside each neighbouring land use.
+
+See also: boundary, livestock.
+
+#### flangeway (`flangeway`)
+
+The gap beside each rail that wheel flanges pass through; asphalt creep or ice closing it is an obstruction in waiting.
+
+See also: surface, obstruction.
+
+#### trespass hotspot (`hotspot`)
+
+A bucket along a section whose weighted report score reaches five, near misses counting treble; where fencing money works hardest.
+
+See also: trespass report, bucket.
+
+#### kit failure (`kit_failure`)
+
+A barrier, light or bell failure event; it must name kit actually fitted and degrades the crossing until cleared and restored.
+
+See also: degraded working, kit reliability.
+
+#### kit reliability (`kit_reliability`)
+
+Failures by crossing and kit kind with cleared minutes and mean restore time; the evidence base for renewal proposals.
+
+See also: kit failure, renewal.
+
+#### lineside (`lineside`)
+
+The boundary strip beside the line: fencing, boundary markers and vegetation, inspected by measured stretch and side.
+
+See also: remedial work, boundary.
+
+#### misuse (`misuse`)
+
+Road behaviour that defeats the crossing: zigzagging barriers, stopping on the crossing, ignoring lights or gates.
+
+See also: misuse profile, near miss.
+
+#### near miss (`near_miss`)
+
+An event that would have been a collision without luck or braking; major by severity floor and treble-weighted in hotspots.
+
+See also: collision, hotspot.
+
+#### net present value (`net_present_value`)
+
+Annual benefit discounted over a stated horizon at a stated rate, minus cost; positive means worth funding on its numbers.
+
+See also: portfolio ranking, discounted payback.
+
+#### signal overlap (`overlap`)
+
+The safety distance beyond a signal kept clear for a train that overruns; a crossing inside it is protected by that signal.
+
+See also: protecting signals, route watch.
+
+#### passive crossing (`passive_crossing`)
+
+A crossing with signs and sighting only; the road user judges the gap, so sight distance carries the whole safety case.
+
+See also: sight distance, traffic moment.
+
+#### payback years (`payback`)
+
+Proposal cost divided by annual benefit; the simple years until stated benefit repays stated cost, before discounting.
+
+See also: net present value, benefit-cost ratio.
+
+#### possession impact (`possession_impact`)
+
+Crossings on a possessed section, vehicles affected by closure minutes, and whether diversion signing or an attendant is expected.
+
+See also: possession, diversion.
+
+#### proposal (`proposal`)
+
+A priced closure, upgrade, bridge, underpass or diversion, decided by a second person and completed in one transaction.
+
+See also: payback, portfolio.
+
+#### protection (`protection`)
+
+What is fitted to warn or stop road traffic: passive, lights, bells, lights with bells, or barriers, in rising order.
+
+See also: protection standard, gap.
+
+#### remedial work (`remedial_work`)
+
+Dated repair debt from a lineside inspection worse than good, due in ninety, thirty or seven days by condition grade.
+
+See also: remedial ageing, condition grade.
+
+#### required sight distance (`required_sight_distance`)
+
+Nine seconds of train approach at line speed, in metres; the yardstick a measured sight distance is judged against.
+
+See also: sight distance, shortfall.
+
+#### review clock (`review_clock`)
+
+Days until the next assessment is due: 365 low, 180 medium, 90 high, 30 intolerable, counted from assessment date.
+
+See also: risk register, overdue review.
+
+#### risk band (`risk_band`)
+
+Low, medium, high or intolerable, from the assessment score; the band sets the review clock and recommendation duty.
+
+See also: risk assessment, review clock.
+
+#### route watch (`route_watch`)
+
+Interlocking routes set over live crossings on a day, naming crossings whose failed kit leaves the road unprotected.
+
+See also: overlap, degraded cover.
+
+#### sighting shortfall (`shortfall`)
+
+Required sight distance minus measured sight distance; positive means the road user gets less warning than line speed demands.
+
+See also: vegetation, blind crossing.
+
+#### sight distance (`sight_distance`)
+
+How far along the line a road user at the decision point can see an approaching train, measured in metres.
+
+See also: required sight distance, sighting triangle.
+
+#### sighting triangle (`sighting_triangle`)
+
+The triangle between road approach, decision point and line along which vegetation must stay below knee height.
+
+See also: vegetation clearance, lineside inspection.
+
+#### crossing surface (`surface`)
+
+The panels road traffic drives over between and beside the rails: timber, concrete, rubber or asphalt, each failing differently.
+
+See also: flangeway, renewal.
+
+#### traffic moment (`traffic_moment`)
+
+Trains a day multiplied by road vehicles a day: the exposure measure that ranks crossings and drives the protection standard.
+
+See also: risk assessment, protection standard.
+
+#### trespass report (`trespass`)
+
+Unauthorised presence or interference at a measured position: trespass, vandalism, near miss, gate left open, livestock or debris.
+
+See also: hotspot, fencing standard.
+
+#### whistle board (`whistle_board`)
+
+Lineside sign telling the driver to sound the horn on approach to a crossing where sighting or use demands warning.
+
+See also: passive crossing, signage standard.
+
+### Crossing checklist items index
+
+#### active checklist items
+
+- road signals aligned, lenses clean and bright: hunts warnings drivers cannot read in sun; bad grade poor.
+- bell audible against peak road noise: hunts foot users crossing without warning; bad grade poor.
+- barrier booms straight, skirts complete: hunts duck-under misuse and faded booms; bad grade poor.
+- barrier machines dry, oil and fixings sound: hunts slow or failed descent under traffic; bad grade critical.
+- battery state and charger healthy: hunts power failure leaving no warnings; bad grade critical.
+- track circuits and treadles proved: hunts late or missing train detection; bad grade critical.
+- cabinet locks, vents and cable entries sealed: hunts water, vermin and vandal damage; bad grade fair.
+- road markings, stop lines and hatching legible: hunts vehicles queueing across the line; bad grade fair.
+- pedestrian gates and refuges unobstructed: hunts people trapped between fences; bad grade poor.
+- telephone or help point working where fitted: hunts stranded drivers unable to call signaller; bad grade poor.
+
+#### boundary checklist items
+
+- boundary markers present at measured positions: hunts encroachment disputes without evidence; bad grade fair.
+- fence on the recorded line, not moved: hunts gardens and yards creeping railway-ward; bad grade poor.
+- access points authorised and signed: hunts informal gates multiplying quietly; bad grade poor.
+- ditches and culverts clear along boundary: hunts flooding undermining fence and cess; bad grade fair.
+- overhanging trees assessed for fall risk: hunts storm-felled timber across the line; bad grade poor.
+
+#### fencing checklist items
+
+- posts sound, not rotted or leaning: hunts stock pushing through slack spans; bad grade poor.
+- wire tensioned, netting complete to ground: hunts lambs and dogs slipping under; bad grade poor.
+- mesh anti-climb where housing or school adjoins: hunts children climbing into the cess; bad grade critical.
+- gates hung, latched and self-closing: hunts access points left open overnight; bad grade poor.
+- desire lines and cut panels repaired: hunts shortcut patterns becoming habit; bad grade poor.
+- vegetation not loading or hiding the fence: hunts damage invisible until it fails; bad grade fair.
+
+#### passive checklist items
+
+- sight distance both ways from decision point: hunts growth or parked vehicles shortening warning; bad grade poor.
+- crossbuck and give-way signs reflectorised: hunts faded signs road users stop seeing; bad grade fair.
+- stop line and hatching legible: hunts drivers stopping on the fouling point; bad grade fair.
+- surface panels level, flangeways clear: hunts trips, stalls and flangeway obstruction; bad grade poor.
+- gates self-closing where fitted: hunts gates left open onto the line; bad grade poor.
+- whistle board visible on approach: hunts trains arriving without audible warning; bad grade fair.
+- vegetation inside triangle below knee height: hunts sighting closing between inspections; bad grade poor.
+- drainage clear, no standing water on surface: hunts ice sheets and panel rot starting; bad grade fair.
+
+#### trespass_hotspot checklist items
+
+- entry point found and photographed in words: hunts repairing the wrong span of fence; bad grade poor.
+- fence, gate and signage walked both sides: hunts the second gap beside the first; bad grade poor.
+- desire line destination understood: hunts enforcement without removing the reason; bad grade fair.
+- lighting and sightlines for staff safety: hunts confrontations in blind corners; bad grade fair.
+- repeat reports linked to remedial reference: hunts hotspots reported but never owned; bad grade poor.
+
+#### vegetation checklist items
+
+- sighting triangles clear at every crossing: hunts road users judging gaps they cannot see; bad grade critical.
+- growth height measured, not guessed: hunts hedges passing by eye in winter only; bad grade fair.
+- signal sighting unobstructed on approach: hunts drivers reading aspects late; bad grade critical.
+- cess and walkway passable for staff: hunts staff forced toward the running line; bad grade poor.
+- invasive species recorded by stretch: hunts knotweed and buddleia damaging structures; bad grade fair.
+- leaf-fall trees overhanging rails noted: hunts autumn adhesion loss at braking points; bad grade fair.
+
+### Crossing training duties index
+
+#### assessor duties
+
+Duties: measure sight distance and traffic, score exposure and history, set bands and review clocks, write recommendations that can be funded.
+
+Refresher every 24 months; supervised shifts 3.
+Lapse: assessments are peer-reviewed before issue until two consecutive assessments pass without correction.
+
+#### attendant duties
+
+Duties: protect the road at a degraded or blind crossing, stop road traffic, communicate with the signaller, record times and misuse.
+
+Refresher every 12 months; supervised shifts 2.
+Lapse: may not be rostered alone at a degraded crossing until refreshed and supervised again.
+
+#### auditor duties
+
+Duties: work cross-register findings to the underlying record, escalate stale critical events, confirm reviews and proposals exist where bands demand them.
+
+Refresher every 24 months; supervised shifts 2.
+Lapse: audit reports are countersigned until a full audit cycle is completed without missed findings.
+
+#### emergency_liaison duties
+
+Duties: keep emergency access routes current, brief ambulance and fire contacts on closures and possessions, price emergency delay in proposals.
+
+Refresher every 12 months; supervised shifts 1.
+Lapse: may not sign off closure or possession road arrangements until contacts are re-verified.
+
+#### inspector duties
+
+Duties: walk crossings and lineside stretches to checklist, grade condition honestly, measure sighting and vegetation, set remedial dates.
+
+Refresher every 24 months; supervised shifts 4.
+Lapse: inspections require countersignature by a current inspector until re- assessed in the field.
+
+#### lineside_operative duties
+
+Duties: cut vegetation inside sighting triangles, repair fencing and gates, clear flangeways and surfaces, complete remedial work to date.
+
+Refresher every 12 months; supervised shifts 2.
+Lapse: works only in a supervised gang until fencing and vegetation standards are re-briefed and observed.
+
+#### proposal_author duties
+
+Duties: price closure and upgrade proposals, state cost and annual benefit honestly, discount the portfolio, price road diversion time.
+
+Refresher every 36 months; supervised shifts 1.
+Lapse: proposals require a current author as co-signer until finance review is re-passed.
+
+#### signaller duties
+
+Duties: set routes over crossings knowing their state, apply degraded working, caution trains where the road is unprotected, log decisions.
+
+Refresher every 12 months; supervised shifts 2.
+Lapse: works under supervision on sections with degraded crossings until route-watch exercises are re-passed.
+
+#### barrier_failure_night exercise
+
+Scenario: barrier machine fails at night in rain with road traffic queueing and a train approaching the section.
+
+Pass standard: attendant posted, signaller informed, degraded working stated in words a relief could act on, event recorded with times.
+
+Interval: every 12 months.
+
+#### fog_passive_crossing exercise
+
+Scenario: fog closes sighting at a passive crossing below half of required while school traffic crosses.
+
+Pass standard: crossing treated as blind, attendant advised and rostered with relief, weather watch read beside route watch.
+
+Interval: every 12 months.
+
+#### livestock_on_line exercise
+
+Scenario: sheep enter through slack fencing beside a crossing during lambing.
+
+Pass standard: report at measured position, fencing inspected both sides of the gap, remedial date in days not months.
+
+Interval: every 12 months.
+
+#### misuse_peak_hour exercise
+
+Scenario: drivers zigzag barriers at the evening peak and a cyclist ducks the skirt.
+
+Pass standard: misuse recorded by time and kind, peak hour identified from the profile, enforcement or education aimed at that hour.
+
+Interval: every 24 months.
+
+#### near_miss_investigation exercise
+
+Scenario: a near miss is reported by a driver and the crossing history shows repeated misuse at the same hour.
+
+Pass standard: event major by floor, incident linked, assessment refreshed, recommendation and proposal follow in that order.
+
+Interval: every 24 months.
+
+#### possession_road_closure exercise
+
+Scenario: possession isolates barriers on a busy road while emergency access must be maintained.
+
+Pass standard: vehicles affected estimated, diversion signing expected, attendant at passive or degraded crossings, emergency route stated.
+
+Interval: every 24 months.
+
+#### power_failure exercise
+
+Scenario: mains power fails at an active crossing and batteries carry lights and bells for a limited time.
+
+Pass standard: kit failure recorded, degraded working stated, crossing degraded until power and kit are both proven again.
+
+Interval: every 12 months.
+
+#### vegetation_blinding exercise
+
+Scenario: spring growth closes the sighting triangle at a passive crossing between inspections.
+
+Pass standard: inspection names the crossing inside the stretch, remedial date set by grade, clearance standard cited for approach speed.
+
+Interval: every 12 months.
+
 
 ## report
 

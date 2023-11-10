@@ -21,7 +21,7 @@ from railora.store import Store
 
 def monthly_trend(store: Store, from_date: str, to_date: str) -> values.Report:
     """Events and trespass month by month over a range."""
-    start, end = values.year_range_text(from_date, to_date)
+    trend_start, trend_end = values.year_range_text(from_date, to_date)
     event_rows = records.dict_rows(
         store,
         "SELECT substr(occurred_on, 1, 7) AS month, COUNT(*) AS events, "
@@ -30,14 +30,14 @@ def monthly_trend(store: Store, from_date: str, to_date: str) -> values.Report:
         "SUM(kind IN ('barrier_failure', 'light_failure', 'bell_failure')) "
         "AS kit_failures FROM crossing_events "
         "WHERE occurred_on BETWEEN ? AND ? GROUP BY month ORDER BY month",
-        (start, end),
+        (trend_start, trend_end),
     )
     trespass_rows = records.dict_rows(
         store,
         "SELECT substr(reported_on, 1, 7) AS month, COUNT(*) AS reports, "
         "SUM(kind = 'near_miss') AS near_misses FROM trespass_reports "
         "WHERE reported_on BETWEEN ? AND ? GROUP BY month ORDER BY month",
-        (start, end),
+        (trend_start, trend_end),
     )
     months: dict[str, values.Report] = {}
     for row in event_rows:
@@ -58,7 +58,7 @@ def monthly_trend(store: Store, from_date: str, to_date: str) -> values.Report:
         entry["trespass_near_misses"] = row["near_misses"]
     ordered = [months[month] for month in sorted(months)]
     return {
-        **values.range_fields(start, end),
+        **values.range_fields(trend_start, trend_end),
         "months": ordered,
         "busiest_month": max(ordered, key=lambda e: int(str(e["events"])), default=None),
     }
@@ -66,7 +66,7 @@ def monthly_trend(store: Store, from_date: str, to_date: str) -> values.Report:
 
 def misuse_profile(store: Store, from_date: str, to_date: str) -> values.Report:
     """Misuse and near misses by crossing and by hour of day."""
-    start, end = values.year_range_text(from_date, to_date)
+    misuse_start, misuse_end = values.year_range_text(from_date, to_date)
     by_crossing = records.dict_rows(
         store,
         "SELECT e.crossing_code AS crossing, "
@@ -77,7 +77,7 @@ def misuse_profile(store: Store, from_date: str, to_date: str) -> values.Report:
         "WHERE e.occurred_on BETWEEN ? AND ? "
         "AND e.kind IN ('misuse', 'near_miss', 'collision') "
         "GROUP BY e.crossing_code ORDER BY events DESC, e.crossing_code",
-        (start, end),
+        (misuse_start, misuse_end),
     )
     # Protection is derived in the register, not stored; recompute
     # it here from the kit flags.
@@ -106,10 +106,10 @@ def misuse_profile(store: Store, from_date: str, to_date: str) -> values.Report:
         "FROM crossing_events WHERE occurred_on BETWEEN ? AND ? "
         "AND kind IN ('misuse', 'near_miss') "
         "GROUP BY hour ORDER BY events DESC, hour",
-        (start, end),
+        (misuse_start, misuse_end),
     )
     return {
-        **values.range_fields(start, end),
+        **values.range_fields(misuse_start, misuse_end),
         "by_crossing": by_crossing,
         "by_hour": by_hour,
         "peak_hour": by_hour[0]["hour"] if by_hour else None,
@@ -119,7 +119,7 @@ def misuse_profile(store: Store, from_date: str, to_date: str) -> values.Report:
 
 def kit_reliability(store: Store, from_date: str, to_date: str) -> values.Report:
     """Barrier, light and bell failures per crossing, restored how fast."""
-    start, end = values.year_range_text(from_date, to_date)
+    kit_start, kit_end = values.year_range_text(from_date, to_date)
     rows = records.dict_rows(
         store,
         "SELECT crossing_code AS crossing, COUNT(*) AS failures, "
@@ -134,7 +134,7 @@ def kit_reliability(store: Store, from_date: str, to_date: str) -> values.Report
         "FROM crossing_events WHERE occurred_on BETWEEN ? AND ? "
         "AND kind IN ('barrier_failure', 'light_failure', 'bell_failure') "
         "GROUP BY crossing_code ORDER BY failures DESC, crossing_code",
-        (start, end),
+        (kit_start, kit_end),
     )
     for row in rows:
         cleared = int(str(row["cleared"]))
@@ -142,7 +142,7 @@ def kit_reliability(store: Store, from_date: str, to_date: str) -> values.Report
             round(int(str(row["cleared_minutes"])) / cleared, 1) if cleared else None
         )
     return {
-        **values.range_fields(start, end),
+        **values.range_fields(kit_start, kit_end),
         "by_crossing": rows,
         "total_failures": sum(int(str(r["failures"])) for r in rows),
         "still_open": sum(int(str(r["still_open"])) for r in rows),
@@ -151,7 +151,7 @@ def kit_reliability(store: Store, from_date: str, to_date: str) -> values.Report
 
 def proposal_pipeline(store: Store, on_date: str) -> values.Report:
     """The closure and upgrade queue valued by status and kind."""
-    day = values.judged_day(on_date)
+    pipeline_day = values.judged_day(on_date)
     by_status = records.dict_rows(
         store,
         "SELECT status, COUNT(*) AS proposals, SUM(cost_cents) AS cost_cents, "
@@ -175,7 +175,7 @@ def proposal_pipeline(store: Store, on_date: str) -> values.Report:
         "CAST(julianday(?) - julianday(proposed_on) AS INTEGER) AS waiting_days "
         "FROM crossing_proposals WHERE status IN ('proposed', 'approved') "
         "ORDER BY waiting_days DESC, reference",
-        (day,),
+        (pipeline_day,),
     )
     for entry in live:
         benefit = int(str(entry["annual_benefit_cents"]))
@@ -183,7 +183,7 @@ def proposal_pipeline(store: Store, on_date: str) -> values.Report:
             round(int(str(entry["cost_cents"])) / benefit, 2) if benefit else None
         )
     return {
-        "on": day,
+        "on": pipeline_day,
         "by_status": by_status,
         "by_kind": by_kind,
         "live": live,
@@ -239,7 +239,7 @@ def band_movement(store: Store) -> values.Report:
 
 def remedial_ageing(store: Store, on_date: str) -> values.Report:
     """Open lineside remedial work bucketed by how long it has waited."""
-    day = values.judged_day(on_date)
+    ageing_day = values.judged_day(on_date)
     rows = records.dict_rows(
         store,
         "SELECT kind, COUNT(*) AS open_items, "
@@ -252,10 +252,10 @@ def remedial_ageing(store: Store, on_date: str) -> values.Report:
         "SUM(sighting_obstructed = 1) AS sighting_obstructed "
         "FROM lineside_inspections WHERE remedial_status = 'open' "
         "GROUP BY kind ORDER BY kind",
-        (day,) * 6,
+        (ageing_day,) * 6,
     )
     return {
-        "on": day,
+        "on": ageing_day,
         "by_kind": rows,
         "open_items": sum(int(str(r["open_items"])) for r in rows),
         "overdue_beyond_90": sum(int(str(r["overdue_beyond_90"])) for r in rows),

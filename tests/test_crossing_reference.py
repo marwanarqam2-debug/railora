@@ -118,3 +118,124 @@ class HandbookTests(RailoraTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SurfaceSignagePedestrianTests(RailoraTestCase):
+    def test_surface_standards_state_failure_modes(self) -> None:
+        concrete = standards.surface_standard("concrete")
+        self.assertEqual(concrete["renewal_years"], 25)
+        asphalt = standards.surface_standard("asphalt")
+        self.assertIn("flangeway", str(asphalt["failure_mode"]))
+        with self.assert_error("validation_error"):
+            standards.surface_standard("gravel")
+
+    def test_signage_follows_protection(self) -> None:
+        barriers = standards.signage_standard("barriers")
+        self.assertIn("skirts", str(barriers["signs"]))
+        passive = standards.signage_standard("passive")
+        self.assertEqual(passive["signage_check_days"], 90)
+
+    def test_pedestrian_routes_differ(self) -> None:
+        cycleway = standards.pedestrian_standard("cycleway")
+        self.assertIn("bicycle", str(cycleway["decision_point"]))
+        bridleway = standards.pedestrian_standard("bridleway")
+        self.assertIn("horseback", str(bridleway["gates"]))
+
+    def test_renewal_due_by_age(self) -> None:
+        due = standards.renewal_due(2010, "timber", 2022)
+        self.assertTrue(due["renewal_due"])
+        self.assertEqual(due["age_years"], 16)
+        fresh = standards.renewal_due(2020, "concrete", 2022)
+        self.assertFalse(fresh["renewal_due"])
+        self.assertEqual(fresh["years_remaining"], 19)
+
+    def test_cli_new_standard_leaves(self) -> None:
+        code, surface = self.run_cli(
+            "crossing-reference", "surface-standard", "--surface", "rubber"
+        )
+        self.assertEqual((code, surface["surface_kind"]), (0, "rubber"))  # type: ignore[index]
+        code, signage = self.run_cli(
+            "crossing-reference", "signage-standard", "--protection", "lights"
+        )
+        self.assertEqual((code, signage["protection"]), (0, "lights"))  # type: ignore[index]
+        code, pedestrian = self.run_cli(
+            "crossing-reference", "pedestrian-standard", "--route-kind", "footpath"
+        )
+        self.assertEqual((code, pedestrian["route_kind"]), (0, "footpath"))  # type: ignore[index]
+
+
+class GlossaryAndChecklistTests(RailoraTestCase):
+    def test_glossary_defines_register_terms(self) -> None:
+        from railora import crossing_glossary as glossary_module
+
+        entry = glossary_module.glossary_entry("traffic moment")
+        self.assertEqual(entry["term"], "traffic moment")
+        self.assertIn("exposure", str(entry["definition"]))
+        whole = glossary_module.glossary()
+        self.assertEqual(whole["count"], len(glossary_module.glossary_terms()))  # type: ignore[arg-type]
+        with self.assert_error("glossary_term"):
+            glossary_module.glossary_entry("earthquake")
+
+    def test_glossary_search_finds_sighting_terms(self) -> None:
+        from railora import crossing_glossary as glossary_module
+
+        found = glossary_module.glossary_search("sighting")
+        self.assertGreater(int(str(found["count"])), 2)
+        with self.assert_error("glossary_search"):
+            glossary_module.glossary_search("  ")
+
+    def test_checklists_name_critical_items(self) -> None:
+        from railora import crossing_checklists as checklists_module
+
+        active = checklists_module.checklist("active")
+        self.assertEqual(active["item_count"], 10)
+        critical = active["critical_items"]
+        self.assertIsInstance(critical, list)
+        self.assertTrue(any("battery" in str(item) for item in critical))
+        summary = checklists_module.checklist_summary()
+        self.assertEqual(summary["total_items"], 46)
+        with self.assert_error("validation_error"):
+            checklists_module.checklist("airport")
+
+    def test_cli_glossary_and_checklist_leaves(self) -> None:
+        code, entry = self.run_cli("crossing-reference", "glossary", "--term", "hotspot")
+        self.assertEqual((code, entry["key"]), (0, "hotspot"))  # type: ignore[index]
+        code, checklist = self.run_cli("crossing-reference", "checklist", "--kind", "vegetation")
+        self.assertEqual((code, checklist["kind"]), (0, "vegetation"))  # type: ignore[index]
+
+
+class TrainingStandardTests(RailoraTestCase):
+    def test_roles_state_refresher_and_duties(self) -> None:
+        from railora import crossing_training as training_module
+
+        attendant = training_module.role_standard("attendant")
+        self.assertEqual(attendant["refresher_months"], 12)
+        self.assertIn("degraded", str(attendant["duties"]))
+        summary = training_module.training_summary()
+        self.assertEqual(summary["role_count"], 8)
+        self.assertEqual(summary["exercise_count"], 8)
+
+    def test_refresher_due_by_interval(self) -> None:
+        from railora import crossing_training as training_module
+
+        due = training_module.refresher_due("attendant", "2025-01-15", "2026-12-24")
+        self.assertTrue(due["due"])
+        self.assertEqual(due["due_on"], "2026-01-15")
+        fresh = training_module.refresher_due("inspector", "2026-06-01", "2026-12-24")
+        self.assertFalse(fresh["due"])
+
+    def test_exercises_state_pass_standard(self) -> None:
+        from railora import crossing_training as training_module
+
+        fog = training_module.exercise_standard("fog_passive_crossing")
+        self.assertIn("blind", str(fog["pass_standard"]))
+        with self.assert_error("validation_error"):
+            training_module.exercise_standard("earthquake")
+
+    def test_cli_training_leaves(self) -> None:
+        code, role = self.run_cli("crossing-reference", "training", "--role", "assessor")
+        self.assertEqual((code, role["role"]), (0, "assessor"))  # type: ignore[index]
+        code, exercise = self.run_cli(
+            "crossing-reference", "training", "--exercise", "power_failure"
+        )
+        self.assertEqual((code, exercise["exercise"]), (0, "power_failure"))  # type: ignore[index]

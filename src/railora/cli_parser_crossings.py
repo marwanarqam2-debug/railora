@@ -1,26 +1,23 @@
-"""Crossing command declaration.
-
-Register, events, risk, proposals and lineside leaves, declared
-apart from the operations parser through the shared helpers;
-dispatch lives in :mod:`railora.cli_commands_crossings`.
-"""
+"""Crossing command declaration: register to lineside, as a table."""
 
 from __future__ import annotations
 
 from railora.cli_parser_helpers import (
     SubParsers,
-    group,
     int_options,
     leaf,
-    note,
     on,
     optional_options,
     required_options,
     section_pair,
 )
+from railora.cli_parser_helpers import group as _group
 from railora.cli_parser_helpers import named_leaves as _named
+from railora.cli_parser_helpers import note as _note
 from railora.cli_parser_helpers import range_args as _range
 from railora.cli_parser_helpers import status as _status
+
+_CROSSING_GROUP = "crossing"
 
 
 def _kit_flags(parser: object) -> None:
@@ -36,7 +33,7 @@ def _section_ends(parser: object) -> None:
 
 def add_crossing_commands(commands: SubParsers) -> None:
     """Declare the crossing group: register to lineside in one table."""
-    crossing = group(commands, "crossing", "level crossings and lineside safety")
+    crossing = _group(commands, _CROSSING_GROUP, "level crossings and lineside safety")
     add = leaf(crossing, "add", "register a level crossing", "code")
     required_options(add, "--name", "--installed", "--section-from", "--section-to")
     optional_options(add, "--kind", "--road-name", "--asset")
@@ -76,7 +73,7 @@ def add_crossing_commands(commands: SubParsers) -> None:
     clear = leaf(crossing, "event-clear", "clear a crossing event", "reference")
     required_options(clear, "--at")
     on(clear, required=True)
-    note(clear)
+    _note(clear)
     events = leaf(crossing, "events", "crossing events, open and severe first")
     _status(events)
     optional_options(events, "--crossing", "--kind", "--severity")
@@ -108,7 +105,7 @@ def add_crossing_commands(commands: SubParsers) -> None:
     decide = leaf(crossing, "proposal-decide", "decide a crossing proposal", "reference")
     required_options(decide, "--decision")
     on(decide, required=True)
-    note(decide)
+    _note(decide)
     complete = leaf(crossing, "proposal-complete", "complete an approved proposal", "reference")
     _kit_flags(complete)
     proposals = leaf(crossing, "proposals", "proposals, shortest payback first")
@@ -127,7 +124,7 @@ def add_crossing_commands(commands: SubParsers) -> None:
     )
     remedial = leaf(crossing, "lineside-remedial-done", "complete remedial work", "reference")
     on(remedial, required=True)
-    note(remedial)
+    _note(remedial)
     lineside_list = leaf(crossing, "lineside-list", "lineside inspections")
     optional_options(lineside_list, "--kind", "--remedial-status", "--crossing")
     section_pair(lineside_list)
@@ -140,7 +137,7 @@ def add_crossing_commands(commands: SubParsers) -> None:
     int_options(trespass, required=("--position-m",), optional=("--incident",))
     trespass_close = leaf(crossing, "trespass-close", "close a trespass report", "reference")
     on(trespass_close, required=True)
-    note(trespass_close)
+    _note(trespass_close)
     trespass_list = leaf(crossing, "trespass-list", "trespass reports")
     _status(trespass_list)
     optional_options(trespass_list, "--kind", "--crossing")
@@ -163,7 +160,7 @@ def add_crossing_commands(commands: SubParsers) -> None:
 
 def add_crossing_analytics_commands(commands: SubParsers) -> None:
     """Analytics and audit leaves, declared beside the register group."""
-    crossing = group(commands, "crossing-analytics", "crossing trends and audit")
+    crossing = _group(commands, "crossing-analytics", "crossing trends and audit")
     for name, help_text in (
         ("monthly-trend", "events and trespass month by month"),
         ("misuse-profile", "misuse by crossing and hour"),
@@ -181,7 +178,7 @@ def add_crossing_analytics_commands(commands: SubParsers) -> None:
 
 def add_crossing_context_commands(commands: SubParsers) -> None:
     """Weather and possession context leaves for the crossing domain."""
-    context = group(commands, "crossing-context", "crossings in weather and work")
+    context = _group(commands, "crossing-context", "crossings in weather and work")
     watch = leaf(context, "weather-watch", "crossings blinded by weather")
     on(watch, required=True)
     history = leaf(context, "weather-history", "sighting weather per crossing", "code")
@@ -194,7 +191,7 @@ def add_crossing_context_commands(commands: SubParsers) -> None:
 
 def add_crossing_reference_commands(commands: SubParsers) -> None:
     """Standards and handbook leaves for the crossing domain."""
-    reference = group(commands, "crossing-reference", "crossing standards")
+    reference = _group(commands, "crossing-reference", "crossing standards")
     protection = leaf(reference, "protection-standard", "recommended protection for an exposure")
     int_options(protection, required=("--traffic-moment", "--line-speed-kmh"))
     optional_options(protection, "--fitted")
@@ -202,6 +199,37 @@ def add_crossing_reference_commands(commands: SubParsers) -> None:
     required_options(fencing, "--land-use")
     clearance = leaf(reference, "vegetation-clearance", "sighting triangle to keep clear")
     int_options(clearance, required=("--line-speed-kmh",))
+    surface = leaf(reference, "surface-standard", "crossing surface by panel kind")
+    required_options(surface, "--surface")
+    signage = leaf(reference, "signage-standard", "signs and markings by protection")
+    required_options(signage, "--protection")
+    pedestrian = leaf(reference, "pedestrian-standard", "people crossing on foot")
+    required_options(pedestrian, "--route-kind")
     leaf(reference, "standards", "every crossing standard in one answer")
     handbook = leaf(reference, "handbook", "operator handbook by topic")
     optional_options(handbook, "--topic", "--search")
+    glossary_leaf = leaf(reference, "glossary", "crossing terms defined")
+    optional_options(glossary_leaf, "--term", "--search")
+    checklist_leaf = leaf(reference, "checklist", "inspection checklist by kind")
+    optional_options(checklist_leaf, "--kind")
+    training_leaf = leaf(reference, "training", "crossing competence by role")
+    optional_options(training_leaf, "--role", "--exercise")
+
+
+def add_crossing_signal_finance_commands(commands: SubParsers) -> None:
+    """Signalling-context and finance leaves for the crossing domain."""
+    group_parser = _group(commands, "crossing-signals", "crossings and signals")
+    watch = leaf(group_parser, "route-watch", "routes set over crossings")
+    on(watch, required=True)
+    leaf(group_parser, "protecting-signals", "signals before a crossing", "code")
+    cover = leaf(group_parser, "degraded-cover", "degraded working over crossing sections")
+    on(cover, required=True)
+    finance = _group(commands, "crossing-finance", "proposal finance")
+    ranking = leaf(finance, "portfolio", "live proposals by value per cent")
+    int_options(ranking, optional=("--discount-percent", "--horizon-years"))
+    detail = leaf(finance, "proposal", "one proposal discounted", "reference")
+    int_options(detail, optional=("--discount-percent", "--horizon-years"))
+    closure = leaf(finance, "closure-cost", "road cost of closing", "code")
+    int_options(
+        closure, required=("--diversion-minutes",), optional=("--value-of-time-cents", "--years")
+    )

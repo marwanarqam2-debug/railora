@@ -267,6 +267,7 @@ def register_crossing(
         asset = _check_asset_link(store, asset_code, section.id)
         if store.fetchone("SELECT code FROM level_crossings WHERE code = ?", (crossing_code,)):
             raise ConflictError(f"crossing {crossing_code} already exists", code="crossing_exists")
+        registered_at = utc_now_iso()
         store.execute(
             "INSERT INTO level_crossings(code, name, section_id, position_m, kind, "
             "barriers, lights, bells, road_name, road_speed_kmh, sight_distance_m, "
@@ -291,7 +292,7 @@ def register_crossing(
                 installed_day.isoformat(),
                 interval,
                 who,
-                utc_now_iso(),
+                registered_at,
             ),
         )
         store.audit(
@@ -318,7 +319,8 @@ def list_crossings(
         values.choice_or_none(crossing_status, CROSSING_STATUSES, field="status"),
     )
     section_id = network.section_filter_id(store, section_from, section_to)
-    return records.filtered_list(
+    crossing_listing = records.filtered_list
+    return crossing_listing(
         store,
         _CROSSING_SELECT,
         ("c.kind", "c.status", "c.section_id"),
@@ -333,11 +335,11 @@ def inspect_crossing(
     actor: str | None,
     code: str,
     *,
-    inspected_on: str,
-    inspector: str,
-    condition_grade: str = "good",
-    severity: str = "none",
-    findings: str = "",
+    examined_on: str,
+    examiner_name: str,
+    grade: str = "good",
+    finding_severity: str = "none",
+    notes: str = "",
 ) -> values.Report:
     """Inspect a crossing; a linked asset records it as an asset inspection.
 
@@ -346,8 +348,8 @@ def inspect_crossing(
     crossing's due date derives from the same record. An unlinked
     crossing simply restarts its own inspection clock.
     """
-    inspected_day = values.parse_date(inspected_on, field="inspected_on")
-    examiner = values.require_text(inspector, field="inspector", max_length=80)
+    inspected_day = values.parse_date(examined_on, field="inspected_on")
+    examiner = values.require_text(examiner_name, field="inspector", max_length=80)
     with store.mutation(actor) as who:
         crossing = live_crossing(store, code, "inspected")
         if inspected_day.isoformat() < crossing.installed_on:
@@ -362,9 +364,9 @@ def inspect_crossing(
                 crossing.asset_code,
                 inspected_on=inspected_day.isoformat(),
                 inspector=examiner,
-                condition_grade=condition_grade,
-                severity=severity,
-                findings=findings,
+                condition_grade=grade,
+                severity=finding_severity,
+                findings=notes,
             )
             store.audit(
                 who, "crossing.inspect", "level_crossing", crossing.code, str(result["reference"])

@@ -165,5 +165,133 @@ def standards_summary() -> values.Report:
             for moment, speed, protection in _PROTECTION_LADDER
         ],
         "fencing_land_uses": sorted(FENCING_STANDARDS),
+        "surface_kinds": sorted(SURFACE_STANDARDS),
+        "signage_protections": sorted(SIGNAGE_STANDARDS),
+        "pedestrian_route_kinds": sorted(PEDESTRIAN_STANDARDS),
         "clearance_speeds_kmh": [row[0] for row in _CLEARANCE_LADDER],
+    }
+
+
+SURFACE_STANDARDS: dict[str, values.Report] = {
+    "timber": {
+        "surface": "timber panels between and beside the rails",
+        "check_interval_days": 90,
+        "failure_mode": "rot, splitting and panels lifting under road tyres",
+        "renewal_years": 12,
+        "note": "honest on quiet farm crossings, noisy and short-lived under buses",
+    },
+    "concrete": {
+        "surface": "precast concrete panels on a prepared formation",
+        "check_interval_days": 180,
+        "failure_mode": "cracking at panel joints and rocking under heavy axles",
+        "renewal_years": 25,
+        "note": "the default where road traffic is heavy or fast",
+    },
+    "rubber": {
+        "surface": "rubber panels bolted to sleepers, flangeway formed",
+        "check_interval_days": 120,
+        "failure_mode": "fixings loosening and edges curling in summer heat",
+        "renewal_years": 15,
+        "note": "quiet under road traffic and quick to lift for track work",
+    },
+    "asphalt": {
+        "surface": "asphalt carried across the rails, flangeway cut",
+        "check_interval_days": 60,
+        "failure_mode": "flangeway closing as asphalt creeps in hot weather",
+        "renewal_years": 8,
+        "note": "cheap to lay, dear to keep: the flangeway is the inspection",
+    },
+}
+
+SIGNAGE_STANDARDS: dict[str, values.Report] = {
+    "passive": {
+        "signs": "crossbuck, give-way marking and whistle board on approach",
+        "road_markings": "stop line and hatching clear of the fouling point",
+        "lighting": "reflectorised signs; no powered equipment to fail",
+        "check_interval_days": 90,
+    },
+    "lights": {
+        "signs": "twin red road signals with crossbuck above",
+        "road_markings": "stop line before the signals, box hatching beyond",
+        "lighting": "signal lenses checked for alignment and brightness",
+        "check_interval_days": 30,
+    },
+    "bells": {
+        "signs": "crossbuck with audible warning for foot and cycle users",
+        "road_markings": "stop line and pedestrian decision point marked",
+        "lighting": "bell audibility checked against road noise at peak",
+        "check_interval_days": 30,
+    },
+    "lights_and_bells": {
+        "signs": "twin red signals, crossbuck and bell together",
+        "road_markings": "stop line, hatching and pedestrian refuge marked",
+        "lighting": "lenses, bell and battery state in one inspection",
+        "check_interval_days": 30,
+    },
+    "barriers": {
+        "signs": "half or full barriers with skirts, signals and crossbuck",
+        "road_markings": "stop lines both approaches, exit kept clear",
+        "lighting": "boom lights, skirt reflectors and machine cabinet dry",
+        "check_interval_days": 30,
+    },
+}
+
+PEDESTRIAN_STANDARDS: dict[str, values.Report] = {
+    "footpath": {
+        "decision_point": "clear of the line with sighting both ways",
+        "gates": "self-closing, opening away from the railway",
+        "surface": "level, drained and free of trip edges at the rails",
+        "note": "walkers judge train speed badly; sighting does the work",
+    },
+    "cycleway": {
+        "decision_point": "room to stop a bicycle clear of the fouling point",
+        "gates": "offset so a cyclist cannot ride straight onto the line",
+        "surface": "flangeway filler where wheels cross at a shallow angle",
+        "note": "thin tyres and wet rails are the combination to design out",
+    },
+    "bridleway": {
+        "decision_point": "holding area for a horse clear of both fences",
+        "gates": "operable from horseback, latches a rider can reach",
+        "surface": "non-slip panels; horses shy at shiny wet timber",
+        "note": "a frightened horse needs room, not instructions",
+    },
+    "station_access": {
+        "decision_point": "signed route with sighting protected from crowds",
+        "gates": "no gate that can trap passengers between fences",
+        "surface": "tactile paving at the decision point, lighting at night",
+        "note": "peak crowds follow the person in front; design for that",
+    },
+}
+
+
+def surface_standard(surface_kind: str) -> values.Report:
+    """The crossing surface standard for a panel kind, or a refusal."""
+    chosen = values.require_choice(surface_kind, tuple(SURFACE_STANDARDS), field="surface")
+    return {"surface_kind": chosen, **SURFACE_STANDARDS[chosen]}
+
+
+def signage_standard(protection: str) -> values.Report:
+    """Signs, markings and lighting expected for fitted protection."""
+    chosen = values.require_choice(protection, tuple(SIGNAGE_STANDARDS), field="protection")
+    return {"protection": chosen, **SIGNAGE_STANDARDS[chosen]}
+
+
+def pedestrian_standard(route_kind: str) -> values.Report:
+    """Decision point, gates and surface for people crossing on foot."""
+    chosen = values.require_choice(route_kind, tuple(PEDESTRIAN_STANDARDS), field="route kind")
+    return {"route_kind": chosen, **PEDESTRIAN_STANDARDS[chosen]}
+
+
+def renewal_due(installed_year: int, surface_kind: str, on_year: int) -> values.Report:
+    """Whether a crossing surface has reached its renewal age."""
+    standard = surface_standard(surface_kind)
+    age = on_year - installed_year
+    life = int(str(standard["renewal_years"]))
+    return {
+        "surface_kind": surface_kind,
+        "installed_year": installed_year,
+        "age_years": age,
+        "renewal_years": life,
+        "renewal_due": age >= life,
+        "years_remaining": max(0, life - age),
     }

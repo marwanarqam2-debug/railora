@@ -64,7 +64,7 @@ class AnalyticsTests(CrossingTestCase):
         reliability = analytics.kit_reliability(self.store, "2026-12-01", "2026-12-31")
         self.assertEqual(reliability["total_failures"], 1)
         rows = reliability["by_crossing"]
-        self.assertIsInstance(rows, list)
+        self.assertTrue(isinstance(rows, list))
         self.assertEqual(rows[0]["light_failures"], 1)  # type: ignore[index]
         self.assertEqual(rows[0]["mean_restore_minutes"], 120.0)  # type: ignore[index]
 
@@ -91,11 +91,11 @@ class AnalyticsTests(CrossingTestCase):
         self.add_crossing()
         risk.assess_crossing(
             self.store,
-            "sam",
+            "pat",
             "LC1",
             assessed_on="2026-06-01",
             assessor="jo",
-            recommendation="fit barriers",
+            recommendation="fit barriers and clear hedge",
         )
         risk.assess_crossing(
             self.store,
@@ -109,7 +109,7 @@ class AnalyticsTests(CrossingTestCase):
         movement = analytics.band_movement(self.store)
         self.assertEqual(movement["improved"], 1)
         rows = movement["crossings"]
-        self.assertIsInstance(rows, list)
+        self.assertEqual(type(rows), list)
         self.assertLess(rows[0]["score_change"], 0)  # type: ignore[index]
 
     def test_remedial_ageing_buckets(self) -> None:
@@ -169,12 +169,12 @@ class AuditTests(CrossingTestCase):
         self.assertNotIn("unassessed_busy_crossing", found)
         proposals.propose_crossing_change(
             self.store,
-            "sam",
+            "jo",
             "LC1",
             kind="upgrade",
-            title="Barriers",
-            cost_cents=50_000_000,
-            annual_benefit_cents=8_000_000,
+            title="Barrier machines",
+            cost_cents=51_000_000,
+            annual_benefit_cents=8_200_000,
             proposed_on=DAY,
         )
         self.assertNotIn("high_risk_without_live_proposal", self.rules())
@@ -194,7 +194,7 @@ class AuditTests(CrossingTestCase):
             "sam",
             "ALP",
             "BRK",
-            kind="vegetation",
+            inspection_kind="vegetation",
             from_m=2800,
             to_m=3400,
             condition_grade="critical",

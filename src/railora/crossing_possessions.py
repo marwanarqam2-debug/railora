@@ -28,31 +28,34 @@ _DIVERSION_VEHICLES_PER_DAY = 500
 
 def _possession_entry(
     possession: possessions.Possession,
-    crossing: crossings.LevelCrossing,
+    possessed_crossing: crossings.LevelCrossing,
 ) -> values.Report:
-    """One crossing under one possession, road impact made explicit."""
+    """One possessed_crossing under one possession, road impact made explicit."""
     minutes = possession.end_min - possession.start_min
     return {
         "possession_id": possession.id,
         "possession_status": possession.status,
-        "section": crossing.section,
+        "section": possessed_crossing.section,
         "date": possession.possession_date,
         "start": values.format_clock(possession.start_min),
         "end": values.format_clock(possession.end_min),
         "minutes": minutes,
         "reason": possession.reason,
-        "crossing": crossing.code,
-        "name": crossing.name,
-        "kind": crossing.kind,
-        "protection": crossing.protection,
-        "crossing_status": crossing.status,
-        "road_name": crossing.road_name,
-        "road_vehicles_per_day": crossing.road_vehicles_per_day,
-        "vehicles_affected_estimate": round(crossing.road_vehicles_per_day * minutes / 1440),
-        "diversion_signing_expected": (
-            crossing.road_vehicles_per_day >= _DIVERSION_VEHICLES_PER_DAY
+        "possessed_crossing": possessed_crossing.code,
+        "name": possessed_crossing.name,
+        "kind": possessed_crossing.kind,
+        "protection": possessed_crossing.protection,
+        "crossing_status": possessed_crossing.status,
+        "road_name": possessed_crossing.road_name,
+        "road_vehicles_per_day": possessed_crossing.road_vehicles_per_day,
+        "vehicles_affected_estimate": round(
+            possessed_crossing.road_vehicles_per_day * minutes / 1440
         ),
-        "attendant_expected": crossing.status == "degraded" or crossing.kind == "passive",
+        "diversion_signing_expected": (
+            possessed_crossing.road_vehicles_per_day >= _DIVERSION_VEHICLES_PER_DAY
+        ),
+        "attendant_expected": possessed_crossing.status == "degraded"
+        or possessed_crossing.kind == "passive",
     }
 
 
@@ -66,10 +69,10 @@ def possession_crossing_impact(store: Store, on_date: str) -> values.Report:
     possession is flagged separately: the kit is already failing
     and the engineers are about to isolate it anyway.
     """
-    day = values.judged_day(on_date)
+    possession_day = values.judged_day(on_date)
     todays = [
         possession
-        for possession in possessions.list_possessions(store, possession_date=day)
+        for possession in possessions.list_possessions(store, possession_date=possession_day)
         if possession.status in ("proposed", "approved", "active")
     ]
     by_section: dict[int, list[crossings.LevelCrossing]] = {}
@@ -87,7 +90,7 @@ def possession_crossing_impact(store: Store, on_date: str) -> values.Report:
         )
     )
     return {
-        "on": day,
+        "on": possession_day,
         "possessions": len(todays),
         "entries": entries,
         "crossings_affected": len({str(e["crossing"]) for e in entries}),
@@ -116,23 +119,23 @@ def crossing_possession_history(
     twice -- the road experienced both closures' signage even
     where the windows coincided.
     """
-    crossing = crossings.get_crossing(store, crossing_code)
-    start, end = values.year_range_text(from_date, to_date)
-    entries: list[values.Report] = []
+    possessed_subject = crossings.get_crossing(store, crossing_code)
+    possession_start, possession_end = values.year_range_text(from_date, to_date)
+    possession_entries: list[values.Report] = []
     for possession in possessions.list_possessions(store):
-        if possession.section_id != crossing.section_id:
+        if possession.section_id != possessed_subject.section_id:
             continue
-        if not (start <= possession.possession_date <= end):
+        if not (possession_start <= possession.possession_date <= possession_end):
             continue
         if possession.status in ("cancelled",):
             continue
-        entries.append(_possession_entry(possession, crossing))
-    entries.sort(key=lambda entry: (str(entry["date"]), str(entry["start"])))
+        possession_entries.append(_possession_entry(possession, possessed_subject))
+    possession_entries.sort(key=lambda entry: (str(entry["date"]), str(entry["start"])))
     return {
-        **values.range_fields(start, end),
-        "crossing": crossing.code,
-        "section": crossing.section,
-        "possessions": len(entries),
-        "total_minutes": sum(int(str(e["minutes"])) for e in entries),
-        "entries": entries,
+        **values.range_fields(possession_start, possession_end),
+        "crossing": possessed_subject.code,
+        "section": possessed_subject.section,
+        "possessions": len(possession_entries),
+        "total_minutes": sum(int(str(e["minutes"])) for e in possession_entries),
+        "entries": possession_entries,
     }

@@ -36,14 +36,13 @@ def crossing_audit(store: Store, on_date: str) -> values.Report:
         )
     }
     for crossing in crossings.list_crossings(store):
-        open_kit = store.scalar_int(
+        kit_failures_open = store.scalar_int(
             "SELECT COUNT(*) AS n FROM crossing_events WHERE crossing_code = ? "
-            "AND status = 'open' AND kind IN "
-            "('barrier_failure', 'light_failure', 'bell_failure')",
+            "AND status = 'open' AND kind LIKE '%_failure'",
             (crossing.code,),
             "n",
         )
-        if crossing.status == "degraded" and not open_kit:
+        if crossing.status == "degraded" and not kit_failures_open:
             findings.append(
                 _finding(
                     "degraded_without_open_kit_failure",
@@ -53,13 +52,13 @@ def crossing_audit(store: Store, on_date: str) -> values.Report:
                     "restore it or record the failure",
                 )
             )
-        if crossing.status == "active" and open_kit:
+        if crossing.status == "active" and kit_failures_open:
             findings.append(
                 _finding(
                     "active_with_open_kit_failure",
                     "critical",
                     crossing.code,
-                    f"{open_kit} kit failure(s) open while claiming normal working",
+                    f"{kit_failures_open} kit failure(s) open while claiming normal working",
                 )
             )
         if crossing.status == "closed":

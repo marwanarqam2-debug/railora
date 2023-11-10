@@ -262,6 +262,7 @@ def assess_crossing(
                 code="assessment_review_date",
             )
         reference = records.new_reference(store, "crossing_assessments", "CA")
+        assessed_at = utc_now_iso()
         store.execute(
             "INSERT INTO crossing_assessments(reference, crossing_code, assessed_on, "
             "assessor, sight_distance_m, trains_per_day, train_speed_kmh, "
@@ -283,7 +284,7 @@ def assess_crossing(
                 advice,
                 review_day.isoformat(),
                 who,
-                utc_now_iso(),
+                assessed_at,
             ),
         )
         store.audit(
@@ -299,15 +300,16 @@ def assess_crossing(
 def list_assessments(
     store: Store,
     *,
-    crossing: str | None = None,
+    assessed_crossing: str | None = None,
     band: str | None = None,
 ) -> list[CrossingAssessment]:
     """Assessments, highest score first, optionally filtered."""
     filters = (
-        crossings.crossing_code_or_none(store, crossing),
+        crossings.crossing_code_or_none(store, assessed_crossing),
         values.choice_or_none(band, RISK_BANDS, field="risk band"),
     )
-    return records.filtered_list(
+    assessment_listing = records.filtered_list
+    return assessment_listing(
         store,
         _ASSESSMENT_SELECT,
         ("crossing_code", "risk_band"),
@@ -332,7 +334,7 @@ def preview_assessment(
     fit barriers, divert the road -- each previewed against the
     register facts without writing an assessment nobody performed.
     """
-    crossing = crossings.get_crossing(store, crossing_code)
+    preview_subject = crossings.get_crossing(store, crossing_code)
     chosen_protection = (
         values.require_choice(
             protection,
@@ -340,20 +342,20 @@ def preview_assessment(
             field="protection",
         )
         if protection
-        else crossing.protection
+        else preview_subject.protection
     )
     scored = score_crossing(
-        trains_per_day=crossing.trains_per_day if trains_per_day is None else trains_per_day,
+        trains_per_day=preview_subject.trains_per_day if trains_per_day is None else trains_per_day,
         road_vehicles_per_day=(
-            crossing.road_vehicles_per_day
+            preview_subject.road_vehicles_per_day
             if road_vehicles_per_day is None
             else road_vehicles_per_day
         ),
         sight_distance_m=(
-            crossing.sight_distance_m if sight_distance_m is None else sight_distance_m
+            preview_subject.sight_distance_m if sight_distance_m is None else sight_distance_m
         ),
-        train_speed_kmh=crossing.section_max_speed_kmh,
-        road_speed_kmh=crossing.road_speed_kmh,
+        train_speed_kmh=preview_subject.section_max_speed_kmh,
+        road_speed_kmh=preview_subject.road_speed_kmh,
         protection=chosen_protection,
     )
-    return {"crossing": crossing.code, "protection": chosen_protection, **scored}
+    return {"crossing": preview_subject.code, "protection": chosen_protection, **scored}

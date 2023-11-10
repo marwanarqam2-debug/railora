@@ -21,6 +21,7 @@ from railora.cli_parser_crossings import (
     add_crossing_commands,
     add_crossing_context_commands,
     add_crossing_reference_commands,
+    add_crossing_signal_finance_commands,
 )
 from railora.cli_parser_depot import add_depot_commands
 from railora.cli_parser_helpers import group as _group
@@ -212,6 +213,7 @@ def add_operations_commands(commands: SubParsers) -> None:
     add_crossing_analytics_commands(commands)
     add_crossing_context_commands(commands)
     add_crossing_reference_commands(commands)
+    add_crossing_signal_finance_commands(commands)
 
     reports = _group(commands, "report", "operational reports")
     _leaf(reports, "daily", "daily operations summary", "date")

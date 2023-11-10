@@ -15,7 +15,7 @@ from test_crossings import CrossingTestCase
 class LinesideInspectionTests(CrossingTestCase):
     def inspect_lineside(self, **overrides: object) -> lineside.LinesideInspection:
         options: dict[str, object] = {
-            "kind": "fencing",
+            "inspection_kind": "fencing",
             "from_m": 2800,
             "to_m": 3400,
             "condition_grade": "poor",
@@ -24,13 +24,7 @@ class LinesideInspectionTests(CrossingTestCase):
             "defects": "two posts rotted, wire slack",
             **overrides,
         }
-        return lineside.record_inspection(
-            self.store,
-            "sam",
-            "ALP",
-            "BRK",
-            **options,  # type: ignore[arg-type]
-        )
+        return lineside.record_inspection(self.store, "sam", "ALP", "BRK", **options)  # type: ignore[arg-type]
 
     def test_remedial_clock_by_grade(self) -> None:
         poor = self.inspect_lineside()
@@ -65,7 +59,7 @@ class LinesideInspectionTests(CrossingTestCase):
     def test_vegetation_blinding_a_crossing(self) -> None:
         self.add_crossing()
         inspection = self.inspect_lineside(
-            kind="vegetation",
+            inspection_kind="vegetation",
             defects="hedge over the sighting triangle",
             vegetation_height_cm=240,
             crossing_code="LC1",
@@ -76,10 +70,12 @@ class LinesideInspectionTests(CrossingTestCase):
         self.assertTrue(dated["remedial_overdue"])
         self.assertEqual(dated["remedial_overdue_days"], 9)
         with self.assert_error("lineside_sighting_crossing"):
-            self.inspect_lineside(kind="vegetation", defects="hedge", sighting_obstructed=True)
+            self.inspect_lineside(
+                inspection_kind="vegetation", defects="hedge", sighting_obstructed=True
+            )
         with self.assert_error("lineside_crossing_stretch"):
             self.inspect_lineside(
-                kind="vegetation",
+                inspection_kind="vegetation",
                 defects="hedge",
                 crossing_code="LC1",
                 from_m=5000,
@@ -109,7 +105,7 @@ class LinesideInspectionTests(CrossingTestCase):
     def test_lineside_summary(self) -> None:
         self.add_crossing()
         self.inspect_lineside(
-            kind="vegetation",
+            inspection_kind="vegetation",
             defects="hedge",
             crossing_code="LC1",
             sighting_obstructed=True,
@@ -118,7 +114,7 @@ class LinesideInspectionTests(CrossingTestCase):
         summary = reports.lineside_summary(self.store, "2027-02-01")
         self.assertEqual(summary["remedial_overdue"], 1)
         rows = summary["by_section"]
-        self.assertIsInstance(rows, list)
+        self.assertTrue(isinstance(rows, list))
         self.assertEqual(rows[0]["sighting_obstructed"], 1)  # type: ignore[index]
 
 
@@ -132,13 +128,7 @@ class TrespassTests(CrossingTestCase):
             "description": "shortcut across the cess",
             **overrides,
         }
-        return lineside.report_trespass(
-            self.store,
-            "sam",
-            "ALP",
-            "BRK",
-            **options,  # type: ignore[arg-type]
-        )
+        return lineside.report_trespass(self.store, "jo", "ALP", "BRK", **options)  # type: ignore[arg-type]
 
     def test_report_close_and_list(self) -> None:
         self.add_crossing()
@@ -167,7 +157,7 @@ class TrespassTests(CrossingTestCase):
         self.assertEqual(hotspots["total_reports"], 4)
         self.assertEqual(hotspots["hotspot_count"], 1)
         entries = hotspots["hotspots"]
-        self.assertIsInstance(entries, list)
+        self.assertEqual(type(entries), list)
         self.assertEqual(entries[0]["bucket_from_m"], 3000)  # type: ignore[index]
         self.assertEqual(entries[0]["weighted_score"], 9)  # type: ignore[index]
         self.assertFalse(entries[1]["hotspot"])  # type: ignore[index]
@@ -257,10 +247,11 @@ class CrossingCliTests(ServiceTestCase):
             DAY,
         )
         self.assertEqual(code, 2)
+        proposal_ref = str(proposal["reference"])
         code, decided = self.run_cli(
             "crossing",
             "proposal-decide",
-            str(proposal["reference"]),
+            proposal_ref,
             "--decision",
             "approved",
             "--on",
@@ -275,15 +266,15 @@ class CrossingCliTests(ServiceTestCase):
             "add",
             "LC1",
             "--name",
-            "Mill Lane",
+            "Mill Lane East",
             "--section-from",
             "ALP",
             "--section-to",
             "BRK",
             "--position-m",
-            "3000",
+            "3100",
             "--installed",
-            "2020-01-01",
+            "2019-06-01",
         )
         inspection = self.cli_ok(
             "crossing",
@@ -321,7 +312,7 @@ class CrossingCliTests(ServiceTestCase):
             "--section-to",
             "BRK",
             "--position-m",
-            "3100",
+            "3200",
             "--kind",
             "near_miss",
             "--on",

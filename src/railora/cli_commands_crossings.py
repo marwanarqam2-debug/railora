@@ -9,21 +9,25 @@ from __future__ import annotations
 
 from railora import crossing_analytics as analytics
 from railora import crossing_audit as audit_module
+from railora import crossing_checklists as checklists_module
 from railora import crossing_events as events
 from railora import crossing_export as exporter
+from railora import crossing_finance as finance_module
+from railora import crossing_glossary as glossary_module
 from railora import crossing_handbook as handbook_module
 from railora import crossing_possessions as possession_context
 from railora import crossing_proposals as proposals
 from railora import crossing_reports as reports
 from railora import crossing_risk as risk
+from railora import crossing_signalling as signal_context
 from railora import crossing_standards as standards
+from railora import crossing_training as training_module
 from railora import crossing_weather as weather_context
 from railora import crossings, lineside
 from railora.cli_handlers import (
     Handler,
     dated,
     horizon_plan,
-    inspection_kwargs,
     listed,
     section_pair,
 )
@@ -59,7 +63,14 @@ CROSSING_COMMANDS: dict[str, Handler] = {
     ],
     "show": lambda a, s: events.crossing_history(s, a.code),
     "inspect": lambda a, s: crossings.inspect_crossing(
-        s, a.actor, a.code, **inspection_kwargs(a, condition_default="good")
+        s,
+        a.actor,
+        a.code,
+        examined_on=a.on_date,
+        examiner_name=a.inspector,
+        grade=a.condition or "good",
+        finding_severity=a.severity or "none",
+        notes=a.findings or "",
     ),
     "degrade": lambda a, s: crossings.degrade_crossing(
         s, a.actor, a.code, reason=a.reason
@@ -89,7 +100,7 @@ CROSSING_COMMANDS: dict[str, Handler] = {
     "events": listed(
         lambda a, s: events.list_events(
             s,
-            crossing=a.crossing,
+            event_crossing=a.crossing,
             event_kind=a.kind,
             event_status=a.status,
             event_severity=a.severity,
@@ -109,7 +120,9 @@ CROSSING_COMMANDS: dict[str, Handler] = {
         recommendation=a.recommendation or "",
         next_review_on=a.next_review,
     ).to_dict(),
-    "assessments": listed(lambda a, s: risk.list_assessments(s, crossing=a.crossing, band=a.band)),
+    "assessments": listed(
+        lambda a, s: risk.list_assessments(s, assessed_crossing=a.crossing, band=a.band)
+    ),
     "assess-preview": lambda a, s: risk.preview_assessment(
         s,
         a.code,
@@ -141,7 +154,7 @@ CROSSING_COMMANDS: dict[str, Handler] = {
     ).to_dict(),
     "proposals": listed(
         lambda a, s: proposals.list_proposals(
-            s, crossing=a.crossing, proposal_kind=a.kind, proposal_status=a.status
+            s, proposal_crossing=a.crossing, proposal_kind=a.kind, proposal_status=a.status
         )
     ),
     "lineside-inspect": lambda a, s: lineside.record_inspection(
@@ -149,7 +162,7 @@ CROSSING_COMMANDS: dict[str, Handler] = {
         a.actor,
         a.section_from,
         a.section_to,
-        kind=a.kind,
+        inspection_kind=a.kind,
         from_m=a.from_m,
         to_m=a.to_m,
         condition_grade=a.condition,
@@ -171,7 +184,7 @@ CROSSING_COMMANDS: dict[str, Handler] = {
             s,
             inspection_kind=a.kind,
             remedial=a.remedial_status,
-            crossing=a.crossing,
+            inspection_crossing=a.crossing,
             **section_pair(a),
         )
     ],
@@ -193,7 +206,11 @@ CROSSING_COMMANDS: dict[str, Handler] = {
     ).to_dict(),
     "trespass-list": listed(
         lambda a, s: lineside.list_trespass(
-            s, report_kind=a.kind, report_status=a.status, crossing=a.crossing, **section_pair(a)
+            s,
+            report_kind=a.kind,
+            report_status=a.status,
+            report_crossing=a.crossing,
+            **section_pair(a),
         )
     ),
     "trespass-hotspots": lambda a, s: lineside.trespass_hotspots(
@@ -238,6 +255,9 @@ CROSSING_REFERENCE_COMMANDS: dict[str, Handler] = {
     ),
     "fencing-standard": lambda a, _s: standards.fencing_standard(a.land_use),
     "vegetation-clearance": lambda a, _s: standards.vegetation_clearance(a.line_speed_kmh),
+    "surface-standard": lambda a, _s: standards.surface_standard(a.surface),
+    "signage-standard": lambda a, _s: standards.signage_standard(a.protection),
+    "pedestrian-standard": lambda a, _s: standards.pedestrian_standard(a.route_kind),
     "standards": lambda _a, _s: standards.standards_summary(),
     "handbook": lambda a, _s: (
         handbook_module.handbook_search(a.search)
@@ -245,5 +265,47 @@ CROSSING_REFERENCE_COMMANDS: dict[str, Handler] = {
         else handbook_module.handbook_entry(a.topic)
         if a.topic
         else handbook_module.handbook()
+    ),
+    "glossary": lambda a, _s: (
+        glossary_module.glossary_search(a.search)
+        if a.search
+        else glossary_module.glossary_entry(a.term)
+        if a.term
+        else glossary_module.glossary()
+    ),
+    "training": lambda a, _s: (
+        training_module.role_standard(a.role)
+        if a.role
+        else training_module.exercise_standard(a.exercise)
+        if a.exercise
+        else training_module.training_summary()
+    ),
+    "checklist": lambda a, _s: (
+        checklists_module.checklist(a.kind) if a.kind else checklists_module.checklist_summary()
+    ),
+}
+
+CROSSING_SIGNAL_COMMANDS: dict[str, Handler] = {
+    "route-watch": lambda a, s: signal_context.route_crossing_watch(s, a.on_date),
+    "protecting-signals": lambda a, s: signal_context.protecting_signals(s, a.code),
+    "degraded-cover": lambda a, s: signal_context.degraded_crossing_cover(s, a.on_date),
+}
+
+CROSSING_FINANCE_COMMANDS: dict[str, Handler] = {
+    "portfolio": lambda a, s: finance_module.portfolio_ranking(
+        s, discount_percent=a.discount_percent or 4, horizon_years=a.horizon_years or 30
+    ),
+    "proposal": lambda a, s: finance_module.proposal_finance_detail(
+        s,
+        a.reference,
+        discount_percent=a.discount_percent or 4,
+        horizon_years=a.horizon_years or 30,
+    ),
+    "closure-cost": lambda a, s: finance_module.closure_compensation_estimate(
+        s,
+        a.code,
+        diversion_minutes=a.diversion_minutes,
+        value_of_time_cents_per_hour=a.value_of_time_cents or 1500,
+        years=a.years or 10,
     ),
 }

@@ -152,16 +152,16 @@ class RegisterTests(CrossingTestCase):
     def test_unlinked_inspection_and_backdating(self) -> None:
         self.add_crossing()
         result = crossings.inspect_crossing(
-            self.store, "sam", "LC1", inspected_on=DAY, inspector="jo"
+            self.store, "sam", "LC1", examined_on=DAY, examiner_name="jo"
         )
         self.assertIsNone(result["inspection"])
         with self.assert_error("inspection_backdated"):
             crossings.inspect_crossing(
-                self.store, "sam", "LC1", inspected_on="2026-12-01", inspector="jo"
+                self.store, "sam", "LC1", examined_on="2026-12-01", examiner_name="jo"
             )
         with self.assert_error("inspection_before_install"):
             crossings.inspect_crossing(
-                self.store, "sam", "LC1", inspected_on="2019-01-01", inspector="jo"
+                self.store, "sam", "LC1", examined_on="2019-01-01", examiner_name="jo"
             )
 
     def test_degrade_restore_close_state_machine(self) -> None:
@@ -193,7 +193,9 @@ class RegisterTests(CrossingTestCase):
         closed = crossings.close_crossing(self.store, "sam", "LC1", reason="road diverted")
         self.assertEqual(closed.status, "closed")
         with self.assert_error("crossing_closed"):
-            crossings.inspect_crossing(self.store, "sam", "LC1", inspected_on=DAY, inspector="jo")
+            crossings.inspect_crossing(
+                self.store, "sam", "LC1", examined_on=DAY, examiner_name="jo"
+            )
 
 
 class EventTests(CrossingTestCase):
@@ -311,12 +313,7 @@ class RiskTests(CrossingTestCase):
         self.add_crossing()
         self.record()
         assessment = risk.assess_crossing(
-            self.store,
-            "sam",
-            "LC1",
-            assessed_on=DAY,
-            assessor="jo",
-            recommendation="fit barriers",
+            self.store, "sam", "LC1", assessed_on=DAY, assessor="jo", recommendation="fit barriers"
         )
         self.assertEqual(assessment.risk_band, "high")
         self.assertEqual(assessment.train_speed_kmh, 120)
@@ -447,11 +444,11 @@ class ReportTests(CrossingTestCase):
         self.record(kind="near_miss", severity="major")
         risk.assess_crossing(
             self.store,
-            "sam",
+            "pat",
             "LC1",
             assessed_on=DAY,
-            assessor="jo",
-            recommendation="fit barriers",
+            assessor="sam",
+            recommendation="barriers and hedge clearance",
         )
         report = reports.crossing_report(self.store, "2026-12-01", "2026-12-31")
         self.assertEqual(report["crossings"], 2)

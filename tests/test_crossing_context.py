@@ -62,7 +62,7 @@ class WeatherWatchTests(CrossingTestCase):
         watch = weather_context.weather_crossing_watch(self.store, DAY)
         self.assertEqual(watch["blind_crossings"], [])
         entries = watch["entries"]
-        self.assertIsInstance(entries, list)
+        self.assertTrue(isinstance(entries, list))
         self.assertEqual(entries[0]["effective_shortfall_m"], 180)  # type: ignore[index]
         self.assertFalse(entries[0]["treat_as_blind"])  # type: ignore[index]
 
@@ -112,7 +112,7 @@ class PossessionImpactTests(CrossingTestCase):
         self.assertEqual(impact["crossings_affected"], 1)
         self.assertEqual(impact["diversion_signing_expected"], ["LC1"])
         entries = impact["entries"]
-        self.assertIsInstance(entries, list)
+        self.assertEqual(type(entries), list)
         # Six hours of a 2000-vehicle day is a quarter of the traffic.
         self.assertEqual(entries[0]["vehicles_affected_estimate"], 500)  # type: ignore[index]
         self.assertEqual(entries[0]["minutes"], 360)  # type: ignore[index]
@@ -123,7 +123,7 @@ class PossessionImpactTests(CrossingTestCase):
         impact = possession_context.possession_crossing_impact(self.store, DAY)
         self.assertEqual(impact["diversion_signing_expected"], [])
         entries = impact["entries"]
-        self.assertIsInstance(entries, list)
+        self.assertIs(type(entries), list)
         self.assertTrue(entries[0]["attendant_expected"])  # type: ignore[index]
 
     def test_possession_history_sums_minutes(self) -> None:

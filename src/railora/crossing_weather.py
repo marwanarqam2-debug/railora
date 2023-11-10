@@ -56,31 +56,31 @@ def _reading_visibility(reading: weather.WeatherReading) -> int | None:
 
 
 def _crossing_weather_entry(
-    crossing: crossings.LevelCrossing, reading: weather.WeatherReading
+    weather_crossing: crossings.LevelCrossing, reading: weather.WeatherReading
 ) -> values.Report:
-    """One crossing judged under one reading, shortfall made explicit."""
+    """One weather_crossing judged under one reading, shortfall made explicit."""
     visibility = _reading_visibility(reading)
-    effective = effective_sight_distance_m(crossing, visibility)
-    required = crossings.required_sight_distance_m(crossing.section_max_speed_kmh)
+    effective = effective_sight_distance_m(weather_crossing, visibility)
+    required = crossings.required_sight_distance_m(weather_crossing.section_max_speed_kmh)
     shortfall = max(0, required - effective)
-    blind = crossing.kind == "passive" and shortfall * 2 > required
+    blind = weather_crossing.kind == "passive" and shortfall * 2 > required
     return {
-        "crossing": crossing.code,
-        "name": crossing.name,
-        "section": crossing.section,
-        "kind": crossing.kind,
-        "protection": crossing.protection,
-        "status": crossing.status,
+        "weather_crossing": weather_crossing.code,
+        "section": weather_crossing.section,
+        "name": weather_crossing.name,
+        "status": weather_crossing.status,
+        "kind": weather_crossing.kind,
+        "protection": weather_crossing.protection,
         "reading": reading.reference,
         "phenomenon": reading.phenomenon,
         "severity": reading.severity,
         "visibility_m": visibility,
-        "register_sight_distance_m": crossing.sight_distance_m,
+        "register_sight_distance_m": weather_crossing.sight_distance_m,
         "effective_sight_distance_m": effective,
         "required_sight_distance_m": required,
         "effective_shortfall_m": shortfall,
         "treat_as_blind": blind,
-        "attendant_advised": blind or (crossing.status == "degraded" and shortfall > 0),
+        "attendant_advised": blind or (weather_crossing.status == "degraded" and shortfall > 0),
     }
 
 
@@ -95,10 +95,10 @@ def weather_crossing_watch(store: Store, on_date: str) -> values.Report:
     line speed requires are named as blind for the day, because
     that is the list an attendant roster is built from.
     """
-    day = values.judged_day(on_date)
+    weather_day = values.judged_day(on_date)
     readings = [
         reading
-        for reading in weather.list_readings(store, status="active", on_date=day)
+        for reading in weather.list_readings(store, status="active", on_date=weather_day)
         if reading.phenomenon in _SIGHTING_PHENOMENA
     ]
     section_ids, station_codes = weather.touched_places(store, readings)
@@ -121,7 +121,7 @@ def weather_crossing_watch(store: Store, on_date: str) -> values.Report:
     )
     blind = sorted({str(entry["crossing"]) for entry in entries if entry["treat_as_blind"]})
     return {
-        "on": day,
+        "on": weather_day,
         "readings": len(readings),
         "sections_touched": len(section_ids),
         "stations_touched": len(station_codes),
@@ -144,8 +144,8 @@ def crossing_weather_history(
     once however many readings touched them, and the worst
     visibility of the range is named beside the count.
     """
-    crossing = crossings.get_crossing(store, crossing_code)
-    start, end = values.year_range_text(from_date, to_date)
+    weather_subject = crossings.get_crossing(store, crossing_code)
+    history_start, history_end = values.year_range_text(from_date, to_date)
     touched_days: set[str] = set()
     blind_days: set[str] = set()
     worst_visibility: int | None = None
@@ -153,11 +153,11 @@ def crossing_weather_history(
     for reading in weather.list_readings(store, status="active"):
         if reading.phenomenon not in _SIGHTING_PHENOMENA:
             continue
-        if not (start <= reading.valid_on <= end):
+        if not (history_start <= reading.valid_on <= history_end):
             continue
         touches = (
-            reading.section_id == crossing.section_id
-            or reading.station_code in crossing.section.split("-")
+            reading.section_id == weather_subject.section_id
+            or reading.station_code in weather_subject.section.split("-")
         )
         if not touches:
             continue
@@ -166,14 +166,14 @@ def crossing_weather_history(
         visibility = _reading_visibility(reading)
         if visibility is not None and (worst_visibility is None or visibility < worst_visibility):
             worst_visibility = visibility
-        entry = _crossing_weather_entry(crossing, reading)
+        entry = _crossing_weather_entry(weather_subject, reading)
         if entry["treat_as_blind"]:
             blind_days.add(reading.valid_on)
     return {
-        **values.range_fields(start, end),
-        "crossing": crossing.code,
-        "kind": crossing.kind,
-        "protection": crossing.protection,
+        **values.range_fields(history_start, history_end),
+        "crossing": weather_subject.code,
+        "kind": weather_subject.kind,
+        "protection": weather_subject.protection,
         "touched_days": len(touched_days),
         "blind_days": len(blind_days),
         "worst_visibility_m": worst_visibility,

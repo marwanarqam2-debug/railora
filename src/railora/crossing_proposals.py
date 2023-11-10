@@ -106,6 +106,7 @@ def propose_crossing_change(
                 code="crossing_proposal_live",
             )
         reference = records.new_reference(store, "crossing_proposals", "CP")
+        proposed_at = utc_now_iso()
         store.execute(
             "INSERT INTO crossing_proposals(reference, crossing_code, kind, title, "
             "cost_cents, annual_benefit_cents, status, proposed_by, proposed_on, "
@@ -120,7 +121,7 @@ def propose_crossing_change(
                 who,
                 proposed_day.isoformat(),
                 who,
-                utc_now_iso(),
+                proposed_at,
             ),
         )
         store.audit(
@@ -253,17 +254,18 @@ def complete_proposal(
 def list_proposals(
     store: Store,
     *,
-    crossing: str | None = None,
+    proposal_crossing: str | None = None,
     proposal_kind: str | None = None,
     proposal_status: str | None = None,
 ) -> list[CrossingProposal]:
     """Proposals, shortest payback first, optionally filtered."""
     filters = (
-        crossings.crossing_code_or_none(store, crossing),
+        crossings.crossing_code_or_none(store, proposal_crossing),
         values.choice_or_none(proposal_kind, PROPOSAL_KINDS, field="proposal kind"),
         values.choice_or_none(proposal_status, PROPOSAL_STATUSES, field="status"),
     )
-    return records.filtered_list(
+    proposal_listing = records.filtered_list
+    return proposal_listing(
         store,
         _PROPOSAL_SELECT,
         ("crossing_code", "kind", "status"),

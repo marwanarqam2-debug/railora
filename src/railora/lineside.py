@@ -90,10 +90,10 @@ get_inspection = records.reference_getter(
 def record_inspection(
     store: Store,
     actor: str | None,
-    section_from: str,
-    section_to: str,
+    from_station: str,
+    to_station: str,
     *,
-    kind: str,
+    inspection_kind: str,
     from_m: int,
     to_m: int,
     condition_grade: str,
@@ -107,7 +107,7 @@ def record_inspection(
     remedial_due_on: str | None = None,
 ) -> LinesideInspection:
     """Record one lineside inspection over a measured stretch."""
-    inspection_kind = values.require_choice(kind, INSPECTION_KINDS, field="inspection kind")
+    chosen_kind = values.require_choice(inspection_kind, INSPECTION_KINDS, field="inspection kind")
     chosen_side = values.require_choice(side, SIDES, field="side")
     grade = assets.require_condition(condition_grade)
     start_m = values.int_range(from_m, "from_m", 0, 500000)
@@ -132,13 +132,13 @@ def record_inspection(
         )
     height = None
     if vegetation_height_cm is not None:
-        if inspection_kind != "vegetation":
+        if chosen_kind != "vegetation":
             raise ValidationError(
                 "vegetation height belongs to a vegetation inspection",
                 code="lineside_vegetation_height",
             )
         height = values.int_range(vegetation_height_cm, "vegetation_height_cm", 0, 3000)
-    if sighting_obstructed and inspection_kind != "vegetation":
+    if sighting_obstructed and chosen_kind != "vegetation":
         raise ValidationError(
             "only vegetation obstructs sighting; fencing and boundary "
             "defects are recorded as defects",
@@ -166,7 +166,7 @@ def record_inspection(
             code="lineside_remedial_date",
         )
     with store.mutation(actor) as who:
-        section = network.require_section(store, section_from, section_to)
+        section = network.require_section(store, from_station, to_station)
         if end_m > section.length_m:
             raise ValidationError(
                 f"stretch ends at {end_m}m, past the {section.length_m}m section",
@@ -188,6 +188,7 @@ def record_inspection(
                 )
             linked_crossing = crossing.code
         reference = records.new_reference(store, "lineside_inspections", "LI")
+        inspected_at = utc_now_iso()
         store.execute(
             "INSERT INTO lineside_inspections(reference, section_id, kind, side, "
             "from_m, to_m, condition_grade, defects, vegetation_height_cm, "
@@ -197,7 +198,7 @@ def record_inspection(
             (
                 reference,
                 section.id,
-                inspection_kind,
+                chosen_kind,
                 chosen_side,
                 start_m,
                 end_m,
@@ -211,7 +212,7 @@ def record_inspection(
                 due_day.isoformat() if due_day else None,
                 "open" if due_day else "none",
                 who,
-                utc_now_iso(),
+                inspected_at,
             ),
         )
         store.audit(
@@ -265,16 +266,17 @@ def list_inspections(
     remedial: str | None = None,
     section_from: str | None = None,
     section_to: str | None = None,
-    crossing: str | None = None,
+    inspection_crossing: str | None = None,
 ) -> list[LinesideInspection]:
     """Lineside inspections, open remedial debt first, optionally filtered."""
     filters = (
         values.choice_or_none(inspection_kind, INSPECTION_KINDS, field="inspection kind"),
         values.choice_or_none(remedial, REMEDIAL_STATUSES, field="remedial status"),
         network.section_filter_id(store, section_from, section_to),
-        crossings.crossing_code_or_none(store, crossing),
+        crossings.crossing_code_or_none(store, inspection_crossing),
     )
-    return records.filtered_list(
+    inspection_listing = records.filtered_list
+    return inspection_listing(
         store,
         _INSPECTION_SELECT,
         ("li.kind", "li.remedial_status", "li.section_id", "li.crossing_code"),
@@ -373,6 +375,7 @@ def report_trespass(
         if incident_id is not None:
             linked_incident = incidents.get_incident(store, incident_id).id
         reference = records.new_reference(store, "trespass_reports", "TR")
+        reported_at = utc_now_iso()
         store.execute(
             "INSERT INTO trespass_reports(reference, section_id, position_m, kind, "
             "reported_on, reported_min, description, crossing_code, incident_id, "
@@ -389,7 +392,7 @@ def report_trespass(
                 named_crossing,
                 linked_incident,
                 who,
-                utc_now_iso(),
+                reported_at,
             ),
         )
         store.audit(
@@ -442,16 +445,17 @@ def list_trespass(
     report_status: str | None = None,
     section_from: str | None = None,
     section_to: str | None = None,
-    crossing: str | None = None,
+    report_crossing: str | None = None,
 ) -> list[TrespassReport]:
     """Trespass reports, open and newest first, optionally filtered."""
     filters = (
         values.choice_or_none(report_kind, TRESPASS_KINDS, field="trespass kind"),
         values.choice_or_none(report_status, TRESPASS_STATUSES, field="status"),
         network.section_filter_id(store, section_from, section_to),
-        crossings.crossing_code_or_none(store, crossing),
+        crossings.crossing_code_or_none(store, report_crossing),
     )
-    return records.filtered_list(
+    report_listing = records.filtered_list
+    return report_listing(
         store,
         _TRESPASS_SELECT,
         ("tr.kind", "tr.status", "tr.section_id", "tr.crossing_code"),
@@ -473,9 +477,9 @@ def trespass_hotspots(
     gap people actually use. Open reports are named beside the
     totals because a watched hotspot and an ignored one differ.
     """
-    start, end = values.year_range_text(from_date, to_date)
+    hotspot_start, hotspot_end = values.year_range_text(from_date, to_date)
     bucket = values.int_range(bucket_m, "bucket_m", 100, 100000)
-    rows = records.dict_rows(
+    hotspot_rows = records.dict_rows(
         store,
         "SELECT sec.from_code || '-' || sec.to_code AS section, "
         "(tr.position_m / ?) * ? AS bucket_from_m, "
@@ -488,10 +492,10 @@ def trespass_hotspots(
         "WHERE tr.reported_on BETWEEN ? AND ? "
         "GROUP BY tr.section_id, bucket_from_m "
         "ORDER BY reports + 2 * near_misses DESC, section, bucket_from_m",
-        (bucket, bucket, start, end),
+        (bucket, bucket, hotspot_start, hotspot_end),
     )
     hotspots: list[values.Report] = []
-    for row in rows:
+    for row in hotspot_rows:
         weighted = int(str(row["reports"])) + 2 * int(str(row["near_misses"]))
         hotspots.append(
             {
@@ -502,7 +506,7 @@ def trespass_hotspots(
             }
         )
     return {
-        **values.range_fields(start, end),
+        **values.range_fields(hotspot_start, hotspot_end),
         "bucket_m": bucket,
         "hotspots": hotspots,
         "hotspot_count": sum(1 for entry in hotspots if entry["hotspot"]),
