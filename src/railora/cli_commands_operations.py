@@ -27,6 +27,8 @@ from railora.cli_commands_complaints import COMPLAINT_COMMANDS
 from railora.cli_commands_crossings import (
     CROSSING_ANALYTICS_COMMANDS,
     CROSSING_COMMANDS,
+    CROSSING_CONTEXT_COMMANDS,
+    CROSSING_REFERENCE_COMMANDS,
 )
 from railora.cli_commands_depot import DEPOT_COMMANDS
 from railora.cli_commands_energy import ENERGY_COMMANDS
@@ -282,4 +284,6 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
     "weather": WEATHER_COMMANDS,
     "crossing": CROSSING_COMMANDS,
     "crossing-analytics": CROSSING_ANALYTICS_COMMANDS,
+    "crossing-context": CROSSING_CONTEXT_COMMANDS,
+    "crossing-reference": CROSSING_REFERENCE_COMMANDS,
 }

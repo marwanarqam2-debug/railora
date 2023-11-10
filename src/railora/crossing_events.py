@@ -211,17 +211,17 @@ def clear_event(
 def list_events(
     store: Store,
     *,
-    crossing_code: str | None = None,
-    kind: str | None = None,
-    status: str | None = None,
-    severity: str | None = None,
+    crossing: str | None = None,
+    event_kind: str | None = None,
+    event_status: str | None = None,
+    event_severity: str | None = None,
 ) -> list[CrossingEvent]:
     """Crossing events, open and severe first, optionally filtered."""
     filters = (
-        crossings.crossing_code_or_none(store, crossing_code),
-        values.choice_or_none(kind, EVENT_KINDS, field="event kind"),
-        values.choice_or_none(status, EVENT_STATUSES, field="status"),
-        values.choice_or_none(severity, EVENT_SEVERITIES, field="severity"),
+        crossings.crossing_code_or_none(store, crossing),
+        values.choice_or_none(event_kind, EVENT_KINDS, field="event kind"),
+        values.choice_or_none(event_status, EVENT_STATUSES, field="status"),
+        values.choice_or_none(event_severity, EVENT_SEVERITIES, field="severity"),
     )
     return records.filtered_list(
         store,
@@ -238,7 +238,7 @@ def list_events(
 def crossing_history(store: Store, crossing_code: str) -> values.Report:
     """One crossing with its events, assessments and proposals together."""
     crossing = crossings.get_crossing(store, crossing_code)
-    events = list_events(store, crossing_code=crossing.code)
+    events = list_events(store, crossing=crossing.code)
     assessments = records.dict_rows(
         store,
         "SELECT reference, assessed_on, assessor, risk_score, risk_band, "

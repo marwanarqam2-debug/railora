@@ -22,7 +22,8 @@ import math
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from railora import asset_inspections, assets, network, records, values
+from railora import asset_inspections, network, records, values
+from railora import assets as asset_register
 from railora.errors import ConflictError, StateError, ValidationError
 from railora.store import Store, utc_now_iso
 
@@ -186,7 +187,7 @@ def _check_asset_link(store: Store, asset_code: str | None, section_id: int) -> 
     """The linked asset must be live crossing kit on the same section."""
     if not asset_code:
         return None
-    asset = assets.live_asset(store, asset_code, "linked to a crossing")
+    asset = asset_register.live_asset(store, asset_code, "linked to a crossing")
     if asset.kind != "level_crossing":
         raise ConflictError(
             f"asset {asset.code} is {asset.kind}, not level-crossing kit",
@@ -306,15 +307,15 @@ def register_crossing(
 def list_crossings(
     store: Store,
     *,
-    kind: str | None = None,
-    status: str | None = None,
+    crossing_kind: str | None = None,
+    crossing_status: str | None = None,
     section_from: str | None = None,
     section_to: str | None = None,
 ) -> list[LevelCrossing]:
     """The crossing register, busiest exposure first, optionally filtered."""
     filters = (
-        values.choice_or_none(kind, CROSSING_KINDS, field="crossing kind"),
-        values.choice_or_none(status, CROSSING_STATUSES, field="status"),
+        values.choice_or_none(crossing_kind, CROSSING_KINDS, field="crossing kind"),
+        values.choice_or_none(crossing_status, CROSSING_STATUSES, field="status"),
     )
     section_id = network.section_filter_id(store, section_from, section_to)
     return records.filtered_list(

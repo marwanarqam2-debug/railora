@@ -103,7 +103,7 @@ class LinesideInspectionTests(CrossingTestCase):
             lineside.complete_remedial(
                 self.store, "sam", inspection.reference, done_on="2027-01-11"
             )
-        listed = lineside.list_inspections(self.store, remedial_status="done")
+        listed = lineside.list_inspections(self.store, remedial="done")
         self.assertEqual(len(listed), 1)
 
     def test_lineside_summary(self) -> None:
@@ -157,7 +157,7 @@ class TrespassTests(CrossingTestCase):
         self.assertEqual(closed.status, "closed")
         with self.assert_error("trespass_closed"):
             lineside.close_trespass(self.store, "sam", report.reference, closed_on=DAY)
-        self.assertEqual(lineside.list_trespass(self.store, status="open"), [])
+        self.assertEqual(lineside.list_trespass(self.store, report_status="open"), [])
 
     def test_hotspots_weight_near_misses(self) -> None:
         for offset in (0, 40, 90):

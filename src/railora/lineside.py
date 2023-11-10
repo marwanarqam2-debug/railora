@@ -261,18 +261,18 @@ def complete_remedial(
 def list_inspections(
     store: Store,
     *,
-    kind: str | None = None,
-    remedial_status: str | None = None,
+    inspection_kind: str | None = None,
+    remedial: str | None = None,
     section_from: str | None = None,
     section_to: str | None = None,
-    crossing_code: str | None = None,
+    crossing: str | None = None,
 ) -> list[LinesideInspection]:
     """Lineside inspections, open remedial debt first, optionally filtered."""
     filters = (
-        values.choice_or_none(kind, INSPECTION_KINDS, field="inspection kind"),
-        values.choice_or_none(remedial_status, REMEDIAL_STATUSES, field="remedial status"),
+        values.choice_or_none(inspection_kind, INSPECTION_KINDS, field="inspection kind"),
+        values.choice_or_none(remedial, REMEDIAL_STATUSES, field="remedial status"),
         network.section_filter_id(store, section_from, section_to),
-        crossings.crossing_code_or_none(store, crossing_code),
+        crossings.crossing_code_or_none(store, crossing),
     )
     return records.filtered_list(
         store,
@@ -438,18 +438,18 @@ def close_trespass(
 def list_trespass(
     store: Store,
     *,
-    kind: str | None = None,
-    status: str | None = None,
+    report_kind: str | None = None,
+    report_status: str | None = None,
     section_from: str | None = None,
     section_to: str | None = None,
-    crossing_code: str | None = None,
+    crossing: str | None = None,
 ) -> list[TrespassReport]:
     """Trespass reports, open and newest first, optionally filtered."""
     filters = (
-        values.choice_or_none(kind, TRESPASS_KINDS, field="trespass kind"),
-        values.choice_or_none(status, TRESPASS_STATUSES, field="status"),
+        values.choice_or_none(report_kind, TRESPASS_KINDS, field="trespass kind"),
+        values.choice_or_none(report_status, TRESPASS_STATUSES, field="status"),
         network.section_filter_id(store, section_from, section_to),
-        crossings.crossing_code_or_none(store, crossing_code),
+        crossings.crossing_code_or_none(store, crossing),
     )
     return records.filtered_list(
         store,

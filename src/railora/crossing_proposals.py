@@ -253,15 +253,15 @@ def complete_proposal(
 def list_proposals(
     store: Store,
     *,
-    crossing_code: str | None = None,
-    kind: str | None = None,
-    status: str | None = None,
+    crossing: str | None = None,
+    proposal_kind: str | None = None,
+    proposal_status: str | None = None,
 ) -> list[CrossingProposal]:
     """Proposals, shortest payback first, optionally filtered."""
     filters = (
-        crossings.crossing_code_or_none(store, crossing_code),
-        values.choice_or_none(kind, PROPOSAL_KINDS, field="proposal kind"),
-        values.choice_or_none(status, PROPOSAL_STATUSES, field="status"),
+        crossings.crossing_code_or_none(store, crossing),
+        values.choice_or_none(proposal_kind, PROPOSAL_KINDS, field="proposal kind"),
+        values.choice_or_none(proposal_status, PROPOSAL_STATUSES, field="status"),
     )
     return records.filtered_list(
         store,

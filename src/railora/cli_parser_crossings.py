@@ -1,10 +1,8 @@
-"""Crossing command declaration: register, events, risk, lineside.
+"""Crossing command declaration.
 
-Declared apart from the operations parser, like the signal group,
-so each declaration file stays readable whole. Leaves are declared
-through the shared helpers as a table -- register, events, risk,
-proposals, lineside -- dispatch in
-:mod:`railora.cli_commands_crossings`.
+Register, events, risk, proposals and lineside leaves, declared
+apart from the operations parser through the shared helpers;
+dispatch lives in :mod:`railora.cli_commands_crossings`.
 """
 
 from __future__ import annotations
@@ -158,6 +156,9 @@ def add_crossing_commands(commands: SubParsers) -> None:
     on(register, required=True)
     summary = leaf(crossing, "lineside-summary", "boundary condition by section")
     on(summary, required=True)
+    export = leaf(crossing, "export-csv", "export one register as CSV", "kind")
+    required_options(export, "--path")
+    leaf(crossing, "snapshot", "whole crossing domain as JSON")
 
 
 def add_crossing_analytics_commands(commands: SubParsers) -> None:
@@ -176,3 +177,31 @@ def add_crossing_analytics_commands(commands: SubParsers) -> None:
     on(ageing, required=True)
     audit = leaf(crossing, "audit", "cross-register disagreements")
     on(audit, required=True)
+
+
+def add_crossing_context_commands(commands: SubParsers) -> None:
+    """Weather and possession context leaves for the crossing domain."""
+    context = group(commands, "crossing-context", "crossings in weather and work")
+    watch = leaf(context, "weather-watch", "crossings blinded by weather")
+    on(watch, required=True)
+    history = leaf(context, "weather-history", "sighting weather per crossing", "code")
+    _range(history)
+    impact = leaf(context, "possession-impact", "crossings under possession")
+    on(impact, required=True)
+    possession_history = leaf(context, "possession-history", "possessions per crossing", "code")
+    _range(possession_history)
+
+
+def add_crossing_reference_commands(commands: SubParsers) -> None:
+    """Standards and handbook leaves for the crossing domain."""
+    reference = group(commands, "crossing-reference", "crossing standards")
+    protection = leaf(reference, "protection-standard", "recommended protection for an exposure")
+    int_options(protection, required=("--traffic-moment", "--line-speed-kmh"))
+    optional_options(protection, "--fitted")
+    fencing = leaf(reference, "fencing-standard", "fencing by land use")
+    required_options(fencing, "--land-use")
+    clearance = leaf(reference, "vegetation-clearance", "sighting triangle to keep clear")
+    int_options(clearance, required=("--line-speed-kmh",))
+    leaf(reference, "standards", "every crossing standard in one answer")
+    handbook = leaf(reference, "handbook", "operator handbook by topic")
+    optional_options(handbook, "--topic", "--search")

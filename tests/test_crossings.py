@@ -102,7 +102,7 @@ class RegisterTests(CrossingTestCase):
         self.add_crossing()
         listed = crossings.list_crossings(self.store)
         self.assertEqual([entry.code for entry in listed], ["LC1", "LC2"])
-        passive = crossings.list_crossings(self.store, kind="passive")
+        passive = crossings.list_crossings(self.store, crossing_kind="passive")
         self.assertEqual([entry.code for entry in passive], ["LC2"])
         on_section = crossings.list_crossings(self.store, section_from="BRK", section_to="CRD")
         self.assertEqual(on_section, [])
@@ -274,7 +274,7 @@ class EventTests(CrossingTestCase):
         self.assertEqual(history["open_events"], 2)
         self.assertEqual(history["near_misses"], 1)
         self.assertEqual(history["misuse_events"], 1)
-        listed = events.list_events(self.store, status="open", kind="near_miss")
+        listed = events.list_events(self.store, event_status="open", event_kind="near_miss")
         self.assertEqual(len(listed), 1)
         self.assertEqual(listed[0].incident_id, incident.id)
 
@@ -424,7 +424,7 @@ class ProposalTests(CrossingTestCase):
             note="too dear",
         )
         self.assertEqual(rejected.status, "rejected")
-        listed = proposals.list_proposals(self.store, status="rejected")
+        listed = proposals.list_proposals(self.store, proposal_status="rejected")
         self.assertEqual(len(listed), 1)
 
 

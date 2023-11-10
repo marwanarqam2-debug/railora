@@ -299,13 +299,13 @@ def assess_crossing(
 def list_assessments(
     store: Store,
     *,
-    crossing_code: str | None = None,
-    risk_band_filter: str | None = None,
+    crossing: str | None = None,
+    band: str | None = None,
 ) -> list[CrossingAssessment]:
     """Assessments, highest score first, optionally filtered."""
     filters = (
-        crossings.crossing_code_or_none(store, crossing_code),
-        values.choice_or_none(risk_band_filter, RISK_BANDS, field="risk band"),
+        crossings.crossing_code_or_none(store, crossing),
+        values.choice_or_none(band, RISK_BANDS, field="risk band"),
     )
     return records.filtered_list(
         store,

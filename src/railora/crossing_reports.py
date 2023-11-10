@@ -129,7 +129,7 @@ def inspection_plan(store: Store, on_date: str, horizon_days: int = 30) -> value
     due.sort(key=lambda entry: str(entry["next_inspection_due_on"]))
     remedial_due = [
         inspection.dated_dict(day)
-        for inspection in lineside.list_inspections(store, remedial_status="open")
+        for inspection in lineside.list_inspections(store, remedial="open")
         if inspection.remedial_due_on is not None
         and inspection.remedial_due_on <= horizon_end.isoformat()
     ]
