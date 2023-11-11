@@ -139,7 +139,7 @@ def kit_reliability(store: Store, from_date: str, to_date: str) -> values.Report
     for row in rows:
         cleared = int(str(row["cleared"]))
         row["mean_restore_minutes"] = (
-            round(int(str(row["cleared_minutes"])) / cleared, 1) if cleared else None
+            round(float(str(row["cleared_minutes"])) / cleared, 1) if cleared else None
         )
     return {
         **values.range_fields(kit_start, kit_end),

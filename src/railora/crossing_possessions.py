@@ -41,7 +41,7 @@ def _possession_entry(
         "end": values.format_clock(possession.end_min),
         "minutes": minutes,
         "reason": possession.reason,
-        "possessed_crossing": possessed_crossing.code,
+        "crossing": possessed_crossing.code,
         "name": possessed_crossing.name,
         "kind": possessed_crossing.kind,
         "protection": possessed_crossing.protection,

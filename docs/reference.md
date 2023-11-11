@@ -2838,6 +2838,46 @@ Pass standard: inspection names the crossing inside the stretch, remedial date s
 Interval: every 12 months.
 
 
+
+### Winter readiness reference
+
+| Winter item | Hunts | Bad grade |
+|---|---|---|
+| flangeways clear of ice and packed snow | wheel flanges riding over ice-bound gaps | critical |
+| snow banks clear of sighting triangles | white walls closing road sighting from ground up | poor |
+| bell and light lenses free of freezing fog | warnings dimmed exactly when sighting is worst | poor |
+| road approach braking surface gritted or signed | cars sliding onto the fouling point | poor |
+| attendant shelter, lighting and relief roster ready | degraded working abandoned in severe weather | fair |
+| cabinet heaters and battery state proved | power failure carried by exhausted batteries | critical |
+
+New glossary terms in this release:
+
+- **desire line**: The worn path showing where people actually walk, often to a fence gap or informal crossing point. See also: trespass hotspot, fencing standard.
+- **cess**: The strip beside the running line where staff walk; vegetation or debris forcing staff toward trains is a lineside defect, not an inconvenience. See also: lineside inspection, vegetation.
+- **fouling point**: The point beyond which a road vehicle or person would be struck by a passing train; stop lines and decision points sit clear of it. See also: decision point, road markings.
+- **treadle**: A trackside device detecting a passing wheel, used to start crossing warnings or prove a train has cleared the crossing. See also: kit failure, active crossing.
+- **track circuit**: Electrical detection using the rails themselves to prove a section occupied; crossing warnings depend on it detecting the approaching train in time. See also: treadle, route watch.
+- **sighting board**: A lineside board marking where a driver or road user should be able to see a signal or crossing, used to judge vegetation clearance. See also: sighting triangle, vegetation clearance.
+- **pedestrian refuge**: A protected waiting area between road and railway where people on foot can stop clear of both traffic streams before crossing. See also: pedestrian standard, decision point.
+- **barrier skirt**: The curtain under a barrier boom discouraging pedestrians from ducking under and making the closed road read as closed. See also: barriers, misuse.
+- **barrier boom**: The horizontal arm that lowers across the road; bent, faded or skirtless booms invite drivers to treat barriers as advice. See also: barrier skirt, kit reliability.
+- **crossing cabinet**: The lineside enclosure housing crossing controls, batteries and relays; water, vermin and vandal damage inside it are inspection findings. See also: power failure, kit failure.
+- **relief attendant**: The named person who takes over road protection before the first attendant tires; degraded working without relief named is incomplete. See also: attendant, degraded working.
+- **possession**: Engineering occupation of a section closing it to trains; crossings inside it need road arrangements stated beside the rail closure. See also: possession impact, diversion.
+- **diversion signing**: Road signs directing traffic around a closed or possessed crossing, expected where daily vehicles make an unsigned closure unsafe. See also: possession impact, closure cost.
+- **mean restore minutes**: Average minutes from kit failure to clearance, by crossing and kit kind; the reliability figure renewal proposals cite. See also: kit reliability, kit failure.
+- **value of time**: Stated cents per vehicle-hour used to price road diversion delay in closure arithmetic, named in the answer rather than hidden. See also: closure cost, diversion minutes.
+- **school-run peak**: The fixed morning and afternoon hours when children cross in groups; misuse and trespass evidence is read by hour to find it. See also: misuse profile, school route.
+- **harvest trailer**: Long agricultural trailer whose length and slow pace change sighting and clearance judgement at accommodation crossings. See also: accommodation crossing, closure cost.
+- **freezing fog**: Fog depositing ice on lenses, signs and surfaces while closing sighting; winter checklist weather. See also: blind crossing, weather watch.
+
+New training exercises in this release:
+
+- **school_run_hotspot** every 12 months: children shortcut the cess beside a school at morning peak and a gate is found latched open. Pass: fence and gate walked before report closure, hotspot ranked above quieter country hotspots, education aimed at the peak hour.
+- **harvest_machinery** every 12 months: a combine and long trailer use an accommodation crossing at walking pace during harvest. Pass: gate condition recorded, sighting judged for slow machinery, closure time priced at tractor pace rather than car pace.
+- **ice_flangeway** every 12 months: ice closes flangeways and road braking distances double on a hill passive crossing. Pass: obstruction events recorded, lenses checked after freezing fog, attendant prioritised to degraded crossings first.
+- **road_diversion** every 24 months: road works divert buses over a farm crossing for six weeks, doubling the traffic moment. Pass: re-assessment with diverted count stated, protection standard compared, attendant at school peaks while diversion lasts.
+
 ## report
 
 - `report daily DATE`

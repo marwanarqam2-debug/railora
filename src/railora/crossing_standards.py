@@ -208,31 +208,31 @@ SIGNAGE_STANDARDS: dict[str, values.Report] = {
         "signs": "crossbuck, give-way marking and whistle board on approach",
         "road_markings": "stop line and hatching clear of the fouling point",
         "lighting": "reflectorised signs; no powered equipment to fail",
-        "check_interval_days": 90,
+        "signage_check_days": 90,
     },
     "lights": {
         "signs": "twin red road signals with crossbuck above",
         "road_markings": "stop line before the signals, box hatching beyond",
         "lighting": "signal lenses checked for alignment and brightness",
-        "check_interval_days": 30,
+        "signage_check_days": 30,
     },
     "bells": {
         "signs": "crossbuck with audible warning for foot and cycle users",
         "road_markings": "stop line and pedestrian decision point marked",
         "lighting": "bell audibility checked against road noise at peak",
-        "check_interval_days": 30,
+        "signage_check_days": 30,
     },
     "lights_and_bells": {
         "signs": "twin red signals, crossbuck and bell together",
         "road_markings": "stop line, hatching and pedestrian refuge marked",
         "lighting": "lenses, bell and battery state in one inspection",
-        "check_interval_days": 30,
+        "signage_check_days": 30,
     },
     "barriers": {
         "signs": "half or full barriers with skirts, signals and crossbuck",
         "road_markings": "stop lines both approaches, exit kept clear",
         "lighting": "boom lights, skirt reflectors and machine cabinet dry",
-        "check_interval_days": 30,
+        "signage_check_days": 30,
     },
 }
 

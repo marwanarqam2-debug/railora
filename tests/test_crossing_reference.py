@@ -213,7 +213,7 @@ class TrainingStandardTests(RailoraTestCase):
         self.assertIn("degraded", str(attendant["duties"]))
         summary = training_module.training_summary()
         self.assertEqual(summary["role_count"], 8)
-        self.assertEqual(summary["exercise_count"], 8)
+        self.assertEqual(summary["exercise_count"], 12)
 
     def test_refresher_due_by_interval(self) -> None:
         from railora import crossing_training as training_module
@@ -239,3 +239,47 @@ class TrainingStandardTests(RailoraTestCase):
             "crossing-reference", "training", "--exercise", "power_failure"
         )
         self.assertEqual((code, exercise["exercise"]), (0, "power_failure"))  # type: ignore[index]
+
+
+class WinterAndNewReferenceTests(RailoraTestCase):
+    def test_winter_checklist_names_ice_items(self) -> None:
+        from railora import crossing_checklists as checklists_module
+
+        winter = checklists_module.checklist("winter")
+        self.assertEqual(winter["item_count"], 6)
+        critical = winter["critical_items"]
+        self.assertIsInstance(critical, list)
+        self.assertTrue(any("flangeways" in str(item) for item in critical))
+        self.assertTrue(any("battery" in str(item) for item in critical))
+
+    def test_new_glossary_terms_defined(self) -> None:
+        from railora import crossing_glossary as glossary_module
+
+        for term in (
+            "desire_line",
+            "cess",
+            "fouling_point",
+            "treadle",
+            "track_circuit",
+            "refuge",
+            "cabinet",
+            "possession",
+            "value_of_time",
+            "freezing_fog",
+        ):
+            entry = glossary_module.glossary_entry(term)
+            self.assertEqual(entry["key"], term)
+            self.assertTrue(str(entry["definition"]))
+
+    def test_new_training_exercises(self) -> None:
+        from railora import crossing_training as training_module
+
+        for name in ("school_run_hotspot", "harvest_machinery", "ice_flangeway", "road_diversion"):
+            exercise = training_module.exercise_standard(name)
+            self.assertEqual(exercise["exercise"], name)
+            self.assertTrue(str(exercise["pass_standard"]))
+
+    def test_cli_winter_checklist_leaf(self) -> None:
+        code, checklist = self.run_cli("crossing-reference", "checklist", "--kind", "winter")
+        self.assertEqual((code, checklist["kind"]), (0, "winter"))  # type: ignore[index]
+        self.assertEqual(checklist["item_count"], 6)  # type: ignore[index]

@@ -246,7 +246,7 @@ class CrossingCliTests(ServiceTestCase):
             "--on",
             DAY,
         )
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 1)
         proposal_ref = str(proposal["reference"])
         code, decided = self.run_cli(
             "crossing",

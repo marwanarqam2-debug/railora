@@ -65,7 +65,7 @@ def _crossing_weather_entry(
     shortfall = max(0, required - effective)
     blind = weather_crossing.kind == "passive" and shortfall * 2 > required
     return {
-        "weather_crossing": weather_crossing.code,
+        "crossing": weather_crossing.code,
         "section": weather_crossing.section,
         "name": weather_crossing.name,
         "status": weather_crossing.status,

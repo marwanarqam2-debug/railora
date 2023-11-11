@@ -104,7 +104,7 @@ class SignalContextTests(CrossingTestCase):
             "pat",
             "ALP",
             "BRK",
-            kind="pilotman",
+            kind="single_line",
             auth_date=DAY,
             start_min=parse_clock("10:00"),
             end_min=parse_clock("14:00"),

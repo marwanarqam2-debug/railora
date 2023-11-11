@@ -2941,3 +2941,242 @@ Kit reliability by crossing and kind shows which barrier machine, light unit or 
 - Scenario: spring growth closes the sighting triangle at a passive crossing between inspections
 - Pass standard: inspection names the crossing inside the stretch, remedial date set by grade, clearance standard cited for approach speed
 
+
+Winter readiness is its own checklist because ice changes the
+failure modes: flangeways close, snow banks blind sighting,
+freezing fog dims lenses, road braking lengthens, cabinets and
+batteries carry the crossing through power failure, and
+attendants need shelter, lighting and relief before degraded
+working is rostered in severe weather. The winter checklist
+names those items in walk order with the failure each hunts,
+so January inspections compare like with like across years.
+
+### Winter, harvest, school and diversion readiness
+
+Four exercises were added because the year kept presenting
+them. School-run hotspots teach that fencing beside a school
+outranks quieter country hotspots and that education aimed at
+the peak hour beats enforcement spread across the day. Harvest
+machinery teaches sighting judged for slow, long vehicles and
+closure time priced at tractor pace. Ice flangeways teach
+obstruction recording, lens checks after freezing fog and
+attendant priority to degraded crossings first. Road diversion
+teaches re-assessment with the diverted count stated, standard
+comparison, and attendant cover at school peaks while the
+diversion lasts. Each exercise states a pass standard in
+actions a supervisor can observe, not attendance a roster can
+claim.
+
+Glossary growth follows the same rule: a term is added when
+operators, assessors and road authorities were using it to mean
+different things. Desire line, cess, fouling point, treadle,
+track circuit, sighting board, refuge, skirt, boom, cabinet,
+relief attendant, possession, diversion signing, mean restore
+minutes, value of time, school-run peak, harvest trailer and
+freezing fog now mean one thing in this register, with see-also
+pointers to the handbook topics and standards that use them.
+New starters read glossary, handbook, checklists and training
+together; experienced staff check the one term an argument
+turns on, in the same words the assessment used.
+
+### Fixing the register when it disagrees with the road
+
+Every domain eventually produces a day where the register and
+the road disagree: a crossing degraded in fact but active on
+paper, a failure cleared in the yard but open in the system, a
+hedge cut in March still blinding in the record, a proposal
+completed on site while its paperwork waits. The audit exists
+to surface those disagreements while they are still clerical.
+Working a finding means fixing the underlying record in the
+order events happened, with dates and times as they were, not
+as the report would prefer. Backdating an inspection, clearing
+a failure before it was restored, or restoring a crossing
+while kit failures remain open are refused by the register
+because each would make the paper safer than the road.
+
+The same discipline applies to derived answers. Weather watch
+entries name the crossing, section, protection, reading,
+visibility, register sighting, effective sighting, required
+sighting and shortfall, so a blind-crossing argument can be
+traced to the input that drives it. Possession impact entries
+name possession, section, minutes, crossing, vehicles affected
+and whether diversion signing or an attendant is expected.
+Inspection plan entries name crossing, band context, due date
+and overdue days. Risk register entries name crossing, latest
+band, traffic moment and sighting shortfall beside unassessed
+and review-overdue lists. When an answer looks wrong, the
+entry fields show which register record to inspect first.
+
+Kit reliability deserves the same care with arithmetic.
+Cleared minutes are derived from occurred and cleared dates
+and minutes, mean restore time divides by cleared failures,
+and still-open failures are named beside the mean so a good
+average cannot hide a failure nobody has restored. A crossing
+with one failure cleared in two hours and another open for a
+month is not reliable; the by-crossing rows, still-open count
+and audit stale-critical finding together say so. Renewal
+proposals cite failures, cleared minutes, mean restore time
+and still-open count beside cost and benefit, because a
+budget holder should see the maintenance burden being bought
+out, not only the benefit being bought in.
+
+Signage, surface and pedestrian standards are checked against
+fitted reality at inspection, not at proposal time alone. A
+barrier crossing whose signs are faded, markings illegible or
+skirts missing is graded for what road users see. A concrete
+surface cracking at panel joints, rubber curling in heat,
+timber rotting under buses and asphalt creeping into
+flangeways each hunt a different failure at a different
+interval. Footpath, cycleway, bridleway and station-access
+routes each need decision points, gates and surfaces designed
+for the people and animals actually using them. Standards
+state what good looks like; checklists state what to look at;
+inspections state what was found; remedial dates state when
+it will be put right. The chain is only as strong as its
+dated links.
+
+### What good looks like at a crossing, in one walk
+
+Arrive as a road user. Signs are reflectorised and legible,
+stop line and hatching sit clear of the fouling point, the
+decision point gives sighting both ways, and vegetation inside
+the triangle is below knee height in the growing season, not
+only in winter. Lights are aligned and bright in sun, bells
+audible against peak road noise, barrier booms straight with
+skirts complete, machines dry, batteries healthy, cabinet
+locked and sealed. Surface panels are level, flangeways clear,
+drainage carries water away, gates self-close, pedestrian
+refuges are unobstructed, and the help point works where one
+is fitted. Nothing about the crossing asks the road user to
+guess.
+
+Arrive as an inspector. The checklist for the kind is in walk
+order, each item hunting a named failure, each bad finding
+earning a stated grade. Sight distance is measured, vegetation
+height measured, condition graded honestly, defects named
+where grade is worse than good, remedial work dated by grade,
+obstructed sighting naming the crossing inside the stretch
+walked. The linked asset inspection carries findings, work
+orders and hazards by asset rules; the unlinked crossing
+restarts its own clock without backdating. Two inspectors
+walking the same stretch produce records that can be compared,
+which is the point of stating items instead of trusting memory.
+
+Arrive as an assessor. Exposure, sighting shortfall, train and
+road speed, protection credit and prior-year history each
+contribute named points. Measured inputs are stated, defaults
+from the register are visible, band and review clock follow
+arithmetic, high bands carry recommendations, and preview
+shows what barriers or cleared sighting would buy before money
+is committed. Arrive as a budget holder. Proposals state cost
+and annual benefit, payback and benefit-cost ratio derive,
+portfolio ranks by discounted value per cent, closure prices
+road time openly, decisions belong to second people, and
+completion fits kit or closes the crossing in the same
+transaction as the paperwork.
+
+Arrive as a signaller on a foggy night with a degraded
+crossing under set routes. Route watch names the unprotected
+crossing, weather watch names the blind passive crossing,
+degraded cover names authorisations over crossing sections,
+and the attendant roster names relief before the first
+attendant tires. Degraded working is stated in words a relief
+could act on. Events are recorded with times, cleared only
+when kit is genuinely restored, and restore refuses while kit
+failures remain open. The register, the roster and the road
+agree about who owns the crossing tonight. That agreement,
+maintained daily and audited monthly, is the whole domain in
+one sentence.
+
+### Keeping the domain honest after release
+
+A domain is finished when its registers, analytics, context,
+finance, standards, handbook, glossary, checklists, training,
+health warnings, metrics, exports and documentation all tell
+the same story from the same records. After release, the work
+is keeping that story honest as traffic grows, housing arrives,
+road diversions reroute buses, vegetation closes sighting,
+kit ages, staff rotate and weather tests every assumption.
+Assessments refresh with measured counts, proposals rank at a
+stated discount rate, remedial debt ages in buckets nobody can
+average away, hotspots move fencing money to the gap people
+actually use, and competence refreshers keep attendants,
+inspectors, assessors and signallers current by role.
+
+The measure of the domain is not lines, commits or commands.
+It is whether a road user at a passive crossing in fog, a
+child on a school route, a farmer with a long trailer, an
+ambulance on a diversion, a signaller setting a route over
+failed kit, and an attendant alone at night each meet a
+crossing whose register knew their situation before they
+arrived. Exposure stated, sighting measured, kit maintained,
+history recorded, risk assessed, remedies priced and decided
+by second people, boundaries walked, trespass clustered,
+weather and possessions read beside the road, signals and
+degraded working named, standards cited, handbook followed,
+terms defined, checklists walked, training current: that is
+level crossings and lineside safety as an operating habit,
+not as a feature list.
+
+Release notes for operators should state schema version, new
+command groups, health warnings, metrics, standards, handbook
+topics, glossary terms, checklists and training roles beside
+the feature summary, because each is a surface another team
+may depend on. Migration from the previous schema is tested
+by upgrading a populated database and confirming new tables,
+indexes and reference minting arrive without disturbing
+existing registers. Export column order, snapshot shape,
+formula-safe cells and money in cents are stated where
+integrators read them. A release that only lists features
+leaves operators to discover warnings, metrics and standards
+by accident; a release that lists surfaces lets each audience
+check the part they own before the first train meets the new
+register.
+
+Operators upgrading should run health and metrics first,
+confirm crossing warnings and gauges appear, walk one known
+crossing through register, events, assessment, proposal,
+lineside, trespass, analytics, context, finance, standards,
+handbook, glossary, checklist and training leaves, export one
+register as CSV, take one snapshot, and confirm money, dates,
+times and references read as stated. Any disagreement found
+in that walk is fixed in the underlying record, in event
+order, before the domain is trusted for daily readings. The
+walk takes an hour and saves the month of small surprises
+that follow releases nobody exercised end to end.
+
+Documentation is part of the safety case where operators act
+from it. Guide commands run in order against a fresh database
+in tests, reference flags are checked against the parser, and
+handbook commands name the leaves that do the work. When a
+leaf, flag, standard, topic, term, checklist or role changes,
+guide, reference, handbook, glossary, checklist and training
+answers change in the same commit, so no audience reads a
+stale instruction beside a current register. That discipline
+is slower than changing code alone and cheaper than an
+operator following last release's sequence at a degraded
+crossing tonight.
+
+The final check before release is reading the domain as its
+audiences will: operator at the terminal, assessor on the
+road, signaller setting routes, attendant at night, budget
+holder ranking proposals, road authority receiving exports,
+new starter learning terms and sequences. Each reading should
+find exposure, sighting, kit, history, risk, remedy, boundary,
+trespass, weather, possession, signals, finance, standards,
+handbook, glossary, checklist and training agreeing with each
+other and with the road outside. Where they disagree, the
+record is fixed in event order and the reading repeated.
+Release follows agreement, not the calendar.
+
+Agreement is checked, not assumed: health warnings read,
+metrics scraped, guide commands executed, reference flags
+parsed, duplication measured, coverage combined, estimator
+and collect recorded after tagging. Numbers reported upward
+are numbers measured on the tagged tree, with attempts,
+failures and owed grades stated plainly beside them. A
+release report that hides a failed grade, a red gate or an
+unmet target teaches the next round to hide the next one.
+Plain reporting is part of the operating habit this domain
+was built to support.
+Plain numbers, checked on the tagged tree, are the release.

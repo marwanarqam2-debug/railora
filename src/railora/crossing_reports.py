@@ -115,7 +115,7 @@ def inspection_plan(store: Store, on_date: str, horizon_days: int = 30) -> value
         if due_on <= horizon_end:
             due.append(
                 {
-                    "due_crossing": due_crossing.code,
+                    "crossing": due_crossing.code,
                     "name": due_crossing.name,
                     "section": due_crossing.section,
                     "kind": due_crossing.kind,
@@ -159,7 +159,7 @@ def risk_register(store: Store, on_date: str) -> values.Report:
             (register_crossing.code,),
         )
         base: values.Report = {
-            "register_crossing": register_crossing.code,
+            "crossing": register_crossing.code,
             "name": register_crossing.name,
             "section": register_crossing.section,
             "protection": register_crossing.protection,
@@ -197,7 +197,7 @@ def risk_register(store: Store, on_date: str) -> values.Report:
         key=lambda entry: (
             entry["risk_score"] is None,
             -(int(str(entry["risk_score"])) if entry["risk_score"] is not None else 0),
-            str(entry["register_crossing"]),
+            str(entry["crossing"]),
         )
     )
     bands: dict[str, int] = {}
@@ -211,7 +211,7 @@ def risk_register(store: Store, on_date: str) -> values.Report:
         "unassessed": unassessed,
         "review_overdue": review_overdue,
         "high_or_worse": [
-            str(entry["register_crossing"])
+            str(entry["crossing"])
             for entry in entries
             if entry["risk_band"] in ("high", "intolerable")
         ],
