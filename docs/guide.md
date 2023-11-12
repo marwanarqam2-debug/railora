@@ -1973,11 +1973,11 @@ railora --db network.db crossing-reference handbook --topic barrier_failure
 railora --db network.db crossing-reference handbook --search fog
 railora --db network.db crossing-reference glossary --term traffic_moment
 railora --db network.db crossing-reference glossary --search sighting
+railora --db network.db crossing-reference checklist --kind active
 railora --db network.db crossing-reference checklist
 railora --db network.db crossing-reference training --role attendant
 railora --db network.db crossing-reference training --exercise fog_passive_crossing
-railora --db network.db crossing-reference training --kind active
-railora --db network.db crossing-reference checklist
+railora --db network.db crossing-reference training
 ```
 
 ### Crossing operator playbook
@@ -3180,3 +3180,41 @@ unmet target teaches the next round to hide the next one.
 Plain reporting is part of the operating habit this domain
 was built to support.
 Plain numbers, checked on the tagged tree, are the release.
+
+Command examples in this guide are executed in order against a
+fresh database by the documentation tests, so a leaf renamed,
+a flag moved between groups, or an example copied from the
+wrong group fails the gate rather than reaching an operator.
+Checklist examples use `--kind`, training examples use
+`--role` or `--exercise`, glossary examples use `--term` or
+`--search`, handbook examples use `--topic` or `--search`, and
+standards examples state the exposure, land use, speed,
+surface, protection or route kind they judge. Keeping those
+flags straight in documentation is the same discipline as
+keeping register fields straight in code: the name states
+what is being judged, and the parser refuses anything else.
+
+Reference documentation is checked the other way: every flag
+named there must exist in the parser, so a renamed option
+cannot linger in prose after code moves on. Together the two
+checks keep guide and reference honest in both directions --
+commands that run, flags that exist, groups that match the
+dispatch table, and examples whose order builds the database
+they then query. Operators copy examples under pressure;
+documentation that fails in tests is documentation that would
+have failed at a degraded crossing, in fog, with a queue
+forming and a train approaching. The gate treats that as a
+defect of the same order as a wrong score or a missing audit
+finding, because the consequence arrives through a person
+following instructions exactly as written.
+
+That is why documentation fixes travel with the code fixes
+they describe, in the same commit, under the same deletion
+and duplication checks, rather than as afterthoughts once a
+release is tagged. The guide, reference, handbook, glossary,
+checklists and training answers are operator surfaces; their
+accuracy is measured by tests, not by intention.
+Accuracy measured, not intended, is the documentation rule.
+Measured accuracy keeps operators, code and road in agreement.
+Agreement checked daily is safety maintained daily.
+Daily agreement, daily safety.
