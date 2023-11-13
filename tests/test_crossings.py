@@ -138,11 +138,11 @@ class RegisterTests(CrossingTestCase):
             self.store,
             "sam",
             "LC1",
-            inspected_on=DAY,
-            inspector="jo",
-            condition_grade="fair",
-            severity="minor",
-            findings="bell quiet",
+            examined_on=DAY,
+            examiner_name="jo",
+            grade="fair",
+            finding_severity="minor",
+            notes="bell quiet",
         )
         self.assertIsNotNone(result["inspection"])
         refreshed = crossings.get_crossing(self.store, "LC1")

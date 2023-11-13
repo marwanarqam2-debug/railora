@@ -3218,3 +3218,85 @@ Accuracy measured, not intended, is the documentation rule.
 Measured accuracy keeps operators, code and road in agreement.
 Agreement checked daily is safety maintained daily.
 Daily agreement, daily safety.
+
+Degraded working over a crossing section needs its justification
+stated in the register: an open signal failure on the section,
+named by reference, or a possession closing it in the window.
+Pilotman working belongs to single track, single-line working
+to a second track, authorisation belongs to a second person
+who is neither requester nor pilotman, and overlapping
+authorisations refuse. Those rules are not bureaucracy around
+the crossing; they are how the signaller, pilotman, attendant
+and road user each know who owns the line and the road while
+normal protection is unavailable. A degraded-cover answer that
+names crossings under an authorisation is only trustworthy
+because the authorisation itself was justified, second-person
+checked and non-overlapping when it was granted.
+
+Crossing inspection through a linked asset follows the same
+discipline in the other direction: examined date, examiner,
+grade, finding severity and notes are stated once, recorded as
+an asset inspection where an asset is linked, and reflected in
+the crossing due date from that same record. Unlinked
+crossings restart their own clock, backdating refuses, and
+inspection before installation refuses. The vocabulary differs
+between asset and crossing registers because the questions
+differ; the record underneath is one inspection, dated once,
+owned by one examiner, visible from both registers without
+either copy drifting from the other.
+
+Justification, second-person authorisation and non-overlap are
+the three checks that make degraded working a controlled state
+rather than an improvisation. The failure reference ties the
+authorisation to the signal that actually failed, on the
+section actually possessed, still open when work begins. The
+second person ties the decision to someone who did not request
+it and will not pilot it. Non-overlap ties the section to one
+authority at a time. Crossings under that authority inherit
+all three protections for the road: attendant expected where
+passive or degraded, diversion signing where road traffic is
+busy, route watch naming unprotected crossings, and degraded
+cover naming both-degraded pairings. Remove any one check and
+the crossing answer becomes a list of places where nobody can
+prove who was in charge.
+
+Asset-linked inspection carries the same three-part honesty:
+one record, one examiner, one date. Findings raise work orders
+and hazards by asset rules, condition and severity follow
+asset vocabulary, and the crossing due date derives from the
+asset inspection rather than a second clock someone must
+remember to restart. Where no asset is linked, the crossing
+clock is explicit and backdating refuses, so overdue lists
+cannot be cleared by paperwork. Either way, inspection plan,
+health warnings and risk register read the same due date the
+inspector created, and an operator asking why a crossing is
+overdue can trace the answer to the last examination, its
+grade and its findings without reconciling two registers.
+
+Controlled states and single records are the pattern everywhere
+in this domain: proposals decided by second people and
+completed in one transaction, kit failures degrading crossings
+until cleared and restored in order, remedial work dated by
+grade and completed with a date, trespass closed after the
+fence is walked, assessments judged from measured inputs with
+review clocks by band. Each state transition refuses the
+shortcut that would make paper safer than the road. That
+refusal is not friction to route around; it is the register
+keeping faith with the next operator, assessor, signaller,
+attendant and road user who will trust it under pressure.
+
+Trust under pressure is earned in ordinary transactions:
+dates in order, second people deciding, failures cleared
+before restore, remedial work completed after inspection,
+reviews booked before they lapse, proposals priced before
+they are ranked. The gate, audit and health warnings exist
+to catch the day ordinary discipline slips, while the slip
+is still clerical and the road is still protected by habit
+and kit together.
+Ordinary discipline, checked daily, is the safety case.
+Checked daily, trusted under pressure, corrected in order.
+In order, on the record, beside the road it describes,
+with dates, names, grades, bands, prices and references
+that another operator can recompute without asking the
+author what was meant on the day it happened.
+Recomputable records are trusted records.

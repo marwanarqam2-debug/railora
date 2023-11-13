@@ -17,6 +17,7 @@ from railora import crossing_proposals as proposals
 from railora import crossing_signalling as signal_context
 from railora import signalling
 from railora import signalling_degraded as degraded
+from railora import signalling_failures as failures
 from railora import signalling_routes as routes
 from railora.values import parse_clock
 from railora_fixtures import DAY
@@ -99,6 +100,17 @@ class SignalContextTests(CrossingTestCase):
 
     def test_degraded_cover_lists_crossings(self) -> None:
         self.add_crossing()
+        self.add_signals()
+        failure = failures.report_failure(
+            self.store,
+            "sam",
+            "SIG1",
+            mode="dark",
+            severity="major",
+            reported_on=DAY,
+            reported_min=parse_clock("09:00"),
+            description="signal dark on approach",
+        )
         degraded.authorise_degraded(
             self.store,
             "pat",
@@ -111,6 +123,7 @@ class SignalContextTests(CrossingTestCase):
             pilotman="jo",
             requested_by="sam",
             reason="signal failure",
+            failure_reference=failure.reference,
         )
         cover = signal_context.degraded_crossing_cover(self.store, DAY)
         self.assertEqual(cover["authorisations"], 1)
