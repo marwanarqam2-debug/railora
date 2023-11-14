@@ -247,7 +247,9 @@ class ChecklistTemplateTests(WeatherTestCase):
             edges_entry["title"] for edges_entry in planning.checklist_template("winter")
         ]
         self.assertIn("Test point heaters on every route", winter_titles)
-        flood_titles = [edges_entry["title"] for edges_entry in planning.checklist_template("flood")]
+        flood_titles = [
+            edges_entry["title"] for edges_entry in planning.checklist_template("flood")
+        ]
         self.assertIn("Clear culverts under flood-prone sections", flood_titles)
         with self.assertRaises(RailoraError):
             planning.checklist_template("monsoon")

@@ -16,6 +16,13 @@ from typing import TYPE_CHECKING
 
 from railora.cli_parser_assets import add_asset_commands
 from railora.cli_parser_complaints import add_complaint_commands
+from railora.cli_parser_crossings import (
+    add_crossing_analytics_commands,
+    add_crossing_commands,
+    add_crossing_context_commands,
+    add_crossing_reference_commands,
+    add_crossing_signal_finance_commands,
+)
 from railora.cli_parser_depot import add_depot_commands
 from railora.cli_parser_helpers import group as _group
 from railora.cli_parser_helpers import id_leaves as _id_leaves
@@ -202,6 +209,11 @@ def add_operations_commands(commands: SubParsers) -> None:
     add_asset_commands(commands)
     add_signal_commands(commands)
     add_weather_commands(commands)
+    add_crossing_commands(commands)
+    add_crossing_analytics_commands(commands)
+    add_crossing_context_commands(commands)
+    add_crossing_reference_commands(commands)
+    add_crossing_signal_finance_commands(commands)
 
     reports = _group(commands, "report", "operational reports")
     _leaf(reports, "daily", "daily operations summary", "date")

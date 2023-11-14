@@ -148,9 +148,9 @@ def patrol_plan(store: Store, on_date: str) -> values.Report:
             if asset_row["inspect_first"]:
                 place_name = str(asset_row["section"] or asset_row["station"] or "unplaced")
                 bucket = places.setdefault(place_name, {"codes": [], "kinds": set(), "worst": 0})
-                codes = bucket["codes"]
-                assert isinstance(codes, list)
+                codes = values.text_rows(bucket["codes"])
                 codes.append(str(asset_row["asset"]))
+                bucket["codes"] = codes
                 kinds = values.text_rows(bucket["kinds"])
                 if str(watch_row["phenomenon"]) not in kinds:
                     kinds.append(str(watch_row["phenomenon"]))

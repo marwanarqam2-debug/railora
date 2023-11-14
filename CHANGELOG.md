@@ -6,6 +6,28 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.61.0] - 2023-12-25
+
+Level crossings and lineside safety (schema v53): crossing register
+with passive/active protection, sighting shortfall and inspection
+clocks linked to assets; misuse, near-miss, collision, kit-failure
+and obstruction events with degraded working; transparent risk
+assessment scoring with bands, review clocks and previews; closure,
+upgrade, bridge, underpass and diversion proposals with cost-benefit,
+second-person decisions and completion effects; lineside fencing,
+boundary and vegetation inspections with remedial debt; trespass
+reports and hotspot ranking; range reports, inspection plans, risk
+register and lineside summary; analytics, cross-register audit,
+weather and possession context, signalling route watch and degraded
+cover, discounted proposal finance and closure costing, CSV export
+and snapshot, protection/fencing/vegetation/surface/signage/
+pedestrian standards, operator handbook, glossary, inspection
+checklists and competence training; CLI groups crossing,
+crossing-analytics, crossing-context, crossing-reference,
+crossing-signals and crossing-finance; health warnings and
+Prometheus gauges; guide, reference and README documentation.
+
+
 ## [0.60.0] - 2023-12-24
 
 ### Added

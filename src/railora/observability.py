@@ -174,8 +174,35 @@ def health(store: Store, *, on_date: str | None = None) -> values.Report:
         "AND c.checked_on <= ? AND c.expires_on >= ? AND NOT EXISTS "
         "(SELECT 1 FROM weather_equipment_checks later WHERE later.unit_code = c.unit_code "
         "AND later.kind = c.kind AND later.checked_on > c.checked_on)) "
-        "AS failed_weather_equipment",
-        (day.isoformat(),) * 28,
+        "AS failed_weather_equipment, "
+        "(SELECT COUNT(*) FROM crossing_events WHERE status = 'open') "
+        "AS open_crossing_events, "
+        "(SELECT COUNT(*) FROM crossing_events WHERE status = 'open' "
+        "AND severity = 'critical') AS open_critical_crossing_events, "
+        "(SELECT COUNT(*) FROM level_crossings WHERE status = 'degraded') "
+        "AS degraded_crossings, "
+        "(SELECT COUNT(*) FROM level_crossings c WHERE c.status != 'closed' AND "
+        "COALESCE((SELECT MAX(i.inspected_on) FROM asset_inspections i "
+        "WHERE i.asset_code = c.asset_code), c.last_inspected_on, "
+        "c.installed_on) < date(?, '-' || c.inspection_interval_days "
+        "|| ' days')) AS overdue_crossing_inspections, "
+        "(SELECT COUNT(*) FROM lineside_inspections "
+        "WHERE remedial_status = 'open' AND remedial_due_on < ?) "
+        "AS overdue_lineside_remedial, "
+        "(SELECT COUNT(*) FROM lineside_inspections "
+        "WHERE sighting_obstructed = 1 AND remedial_status = 'open') "
+        "AS obstructed_crossing_sighting, "
+        "(SELECT COUNT(*) FROM trespass_reports WHERE status = 'open') "
+        "AS open_trespass_reports, "
+        "(SELECT COUNT(*) FROM level_crossings c WHERE c.status != 'closed' "
+        "AND NOT EXISTS (SELECT 1 FROM crossing_assessments a "
+        "WHERE a.crossing_code = c.code)) AS unassessed_crossings, "
+        "(SELECT COUNT(*) FROM crossing_assessments a "
+        "WHERE a.next_review_on < ? AND a.id = (SELECT MAX(later.id) "
+        "FROM crossing_assessments later "
+        "WHERE later.crossing_code = a.crossing_code)) "
+        "AS crossing_reviews_overdue",
+        (day.isoformat(),) * 31,
     )
     warnings = dict(row) if row is not None else {}
     return {
@@ -344,6 +371,27 @@ def metrics_text(store: Store) -> str:
             "railora_weather_equipment_by_result",
             "SELECT ? AS metric, result AS status, COUNT(*) AS n "
             "FROM weather_equipment_checks GROUP BY result",
+        ),
+        (
+            "railora_crossings_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM level_crossings GROUP BY status",
+        ),
+        (
+            "railora_crossing_events_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM crossing_events GROUP BY status",
+        ),
+        (
+            "railora_crossing_proposals_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM crossing_proposals GROUP BY status",
+        ),
+        (
+            "railora_lineside_remedial_by_status",
+            "SELECT ? AS metric, remedial_status AS status, COUNT(*) AS n "
+            "FROM lineside_inspections GROUP BY remedial_status",
+        ),
+        (
+            "railora_trespass_reports_by_status",
+            "SELECT ? AS metric, status, COUNT(*) AS n FROM trespass_reports GROUP BY status",
         ),
         (
             "railora_safety_assessments_by_status",

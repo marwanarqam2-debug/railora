@@ -122,4 +122,173 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON weather_equipment_checks(unit_code, kind, checked_on)",
         ),
     ),
+    (
+        53,
+        (
+            # Level crossings and lineside safety: the crossing
+            # register on sections, its misuse/failure events with
+            # degraded working, periodic risk assessments, closure
+            # and upgrade proposals priced in cents, fencing and
+            # vegetation inspections along the boundary, and
+            # trespass reports whose clustering names the hotspots.
+            """
+            CREATE TABLE level_crossings (id INTEGER PRIMARY KEY,
+                code TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                section_id INTEGER NOT NULL REFERENCES sections(id),
+                position_m INTEGER NOT NULL CHECK (position_m >= 0),
+                kind TEXT NOT NULL CHECK (kind IN ('passive', 'active')),
+                barriers INTEGER NOT NULL DEFAULT 0 CHECK (barriers IN (0, 1)),
+                lights INTEGER NOT NULL DEFAULT 0 CHECK (lights IN (0, 1)),
+                bells INTEGER NOT NULL DEFAULT 0 CHECK (bells IN (0, 1)),
+                road_name TEXT NOT NULL DEFAULT '',
+                road_speed_kmh INTEGER NOT NULL CHECK (road_speed_kmh BETWEEN 5 AND 130),
+                sight_distance_m INTEGER NOT NULL CHECK (sight_distance_m BETWEEN 0 AND 5000),
+                trains_per_day INTEGER NOT NULL CHECK (trains_per_day BETWEEN 0 AND 2000),
+                road_vehicles_per_day INTEGER NOT NULL
+                    CHECK (road_vehicles_per_day BETWEEN 0 AND 200000),
+                asset_code TEXT REFERENCES infrastructure_assets(code),
+                installed_on TEXT NOT NULL,
+                inspection_interval_days INTEGER NOT NULL
+                    CHECK (inspection_interval_days BETWEEN 1 AND 3650),
+                last_inspected_on TEXT,
+                status TEXT NOT NULL DEFAULT 'active' CHECK (
+                    status IN ('active', 'degraded', 'closed')),
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                CHECK (kind = 'active' OR (barriers = 0 AND lights = 0 AND bells = 0)),
+                CHECK (kind = 'passive' OR lights = 1 OR bells = 1),
+                CHECK (barriers = 0 OR kind = 'active')
+            )
+            """,
+            "CREATE INDEX level_crossings_section_idx "
+            "ON level_crossings(section_id, status, position_m)",
+            """
+            CREATE TABLE crossing_events (id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
+                crossing_code TEXT NOT NULL REFERENCES level_crossings(code),
+                kind TEXT NOT NULL CHECK (kind IN (
+                    'misuse', 'near_miss', 'collision', 'barrier_failure',
+                    'light_failure', 'bell_failure', 'obstruction')),
+                severity TEXT NOT NULL CHECK (severity IN ('minor', 'major', 'critical')),
+                occurred_on TEXT NOT NULL,
+                occurred_min INTEGER NOT NULL CHECK (occurred_min BETWEEN 0 AND 1439),
+                description TEXT NOT NULL,
+                incident_id INTEGER REFERENCES incidents(id),
+                degraded_working TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'cleared')),
+                cleared_on TEXT, cleared_min INTEGER
+                    CHECK (cleared_min IS NULL OR cleared_min BETWEEN 0 AND 1439),
+                cleared_by TEXT, clearance_note TEXT NOT NULL DEFAULT '',
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                CHECK ((status = 'cleared') = (cleared_on IS NOT NULL)),
+                CHECK ((cleared_on IS NULL) = (cleared_min IS NULL))
+            )
+            """,
+            "CREATE INDEX crossing_events_crossing_idx "
+            "ON crossing_events(crossing_code, status, occurred_on)",
+            "CREATE INDEX crossing_events_day_idx ON crossing_events(occurred_on, kind)",
+            """
+            CREATE TABLE crossing_assessments (id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
+                crossing_code TEXT NOT NULL REFERENCES level_crossings(code),
+                assessed_on TEXT NOT NULL, assessor TEXT NOT NULL,
+                sight_distance_m INTEGER NOT NULL CHECK (sight_distance_m BETWEEN 0 AND 5000),
+                trains_per_day INTEGER NOT NULL CHECK (trains_per_day BETWEEN 0 AND 2000),
+                train_speed_kmh INTEGER NOT NULL CHECK (train_speed_kmh BETWEEN 5 AND 400),
+                road_speed_kmh INTEGER NOT NULL CHECK (road_speed_kmh BETWEEN 5 AND 130),
+                road_vehicles_per_day INTEGER NOT NULL
+                    CHECK (road_vehicles_per_day BETWEEN 0 AND 200000),
+                risk_score INTEGER NOT NULL CHECK (risk_score BETWEEN 0 AND 100),
+                risk_band TEXT NOT NULL CHECK (
+                    risk_band IN ('low', 'medium', 'high', 'intolerable')),
+                recommendation TEXT NOT NULL DEFAULT '',
+                next_review_on TEXT NOT NULL,
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                CHECK (next_review_on > assessed_on)
+            )
+            """,
+            "CREATE INDEX crossing_assessments_crossing_idx "
+            "ON crossing_assessments(crossing_code, assessed_on)",
+            """
+            CREATE TABLE crossing_proposals (id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
+                crossing_code TEXT NOT NULL REFERENCES level_crossings(code),
+                kind TEXT NOT NULL CHECK (kind IN (
+                    'closure', 'upgrade', 'bridge', 'underpass', 'diversion')),
+                title TEXT NOT NULL,
+                cost_cents INTEGER NOT NULL CHECK (cost_cents >= 0),
+                annual_benefit_cents INTEGER NOT NULL CHECK (annual_benefit_cents >= 0),
+                status TEXT NOT NULL DEFAULT 'proposed' CHECK (status IN (
+                    'proposed', 'approved', 'rejected', 'completed')),
+                proposed_by TEXT NOT NULL, proposed_on TEXT NOT NULL,
+                decided_by TEXT, decided_on TEXT,
+                decision_note TEXT NOT NULL DEFAULT '',
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                CHECK ((status IN ('approved', 'rejected', 'completed'))
+                    = (decided_on IS NOT NULL)),
+                CHECK (decided_on IS NULL OR decided_on >= proposed_on)
+            )
+            """,
+            "CREATE INDEX crossing_proposals_crossing_idx "
+            "ON crossing_proposals(crossing_code, status)",
+            """
+            CREATE TABLE lineside_inspections (id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
+                section_id INTEGER NOT NULL REFERENCES sections(id),
+                kind TEXT NOT NULL CHECK (kind IN ('fencing', 'boundary', 'vegetation')),
+                side TEXT NOT NULL CHECK (side IN ('up', 'down', 'both')),
+                from_m INTEGER NOT NULL CHECK (from_m >= 0),
+                to_m INTEGER NOT NULL CHECK (to_m > from_m),
+                condition_grade TEXT NOT NULL CHECK (
+                    condition_grade IN ('good', 'fair', 'poor', 'critical')),
+                defects TEXT NOT NULL DEFAULT '',
+                vegetation_height_cm INTEGER
+                    CHECK (vegetation_height_cm IS NULL
+                        OR vegetation_height_cm BETWEEN 0 AND 3000),
+                crossing_code TEXT REFERENCES level_crossings(code),
+                sighting_obstructed INTEGER NOT NULL DEFAULT 0
+                    CHECK (sighting_obstructed IN (0, 1)),
+                inspected_on TEXT NOT NULL, inspector TEXT NOT NULL,
+                remedial_due_on TEXT,
+                remedial_status TEXT NOT NULL DEFAULT 'none' CHECK (
+                    remedial_status IN ('none', 'open', 'done')),
+                remedial_done_on TEXT,
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                CHECK ((condition_grade = 'good') = (defects = '')),
+                CHECK (kind = 'vegetation' OR vegetation_height_cm IS NULL),
+                CHECK ((remedial_status = 'none') = (remedial_due_on IS NULL)),
+                CHECK ((remedial_status = 'done') = (remedial_done_on IS NOT NULL)),
+                CHECK (sighting_obstructed = 0 OR crossing_code IS NOT NULL)
+            )
+            """,
+            "CREATE INDEX lineside_inspections_section_idx "
+            "ON lineside_inspections(section_id, kind, inspected_on)",
+            "CREATE INDEX lineside_inspections_remedial_idx "
+            "ON lineside_inspections(remedial_status, remedial_due_on)",
+            """
+            CREATE TABLE trespass_reports (id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
+                section_id INTEGER NOT NULL REFERENCES sections(id),
+                position_m INTEGER NOT NULL CHECK (position_m >= 0),
+                kind TEXT NOT NULL CHECK (kind IN (
+                    'trespass', 'vandalism', 'near_miss', 'gate_left_open',
+                    'livestock', 'debris')),
+                reported_on TEXT NOT NULL,
+                reported_min INTEGER NOT NULL CHECK (reported_min BETWEEN 0 AND 1439),
+                description TEXT NOT NULL,
+                crossing_code TEXT REFERENCES level_crossings(code),
+                incident_id INTEGER REFERENCES incidents(id),
+                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+                closed_on TEXT, closed_by TEXT,
+                closure_note TEXT NOT NULL DEFAULT '',
+                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                CHECK ((status = 'closed') = (closed_on IS NOT NULL)),
+                CHECK (closed_on IS NULL OR closed_on >= reported_on)
+            )
+            """,
+            "CREATE INDEX trespass_reports_section_idx "
+            "ON trespass_reports(section_id, status, reported_on)",
+            "CREATE INDEX trespass_reports_day_idx ON trespass_reports(reported_on, kind)",
+        ),
+    ),
 )
