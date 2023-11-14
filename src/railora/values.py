@@ -170,6 +170,24 @@ def range_entry(start: date | str, end: date | str, **extra: object) -> dict[str
     return {**range_fields(start, end), **extra}
 
 
+def validated_window(
+    starts_min: int, ends_min: int, *, field: str, minimum: int = 1, maximum: int = 1440
+) -> tuple[int, int]:
+    """A same-day clock window: forward, and long enough to mean something.
+
+    Shifts, crowd controls, gateline windows and facility hours all
+    state a start and an end inside one day; the bounds differ, the
+    refusal shape does not, so it is stated once here.
+    """
+    start = require_int_range(starts_min, field=f"{field} start", minimum=0, maximum=1439)
+    end = require_int_range(ends_min, field=f"{field} end", minimum=1, maximum=1440)
+    if not minimum <= end - start <= maximum:
+        raise ValidationError(
+            f"{field} must last between {minimum} and {maximum} minutes, got {end - start}"
+        )
+    return start, end
+
+
 def require_code(text: str, *, field: str = "code") -> str:
     """Validate a short speakable code such as a station or service code."""
     cleaned = text.strip().upper()
