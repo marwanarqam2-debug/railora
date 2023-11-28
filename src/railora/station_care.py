@@ -244,3 +244,20 @@ def list_cases(
 def open_cases(store: Store, station_code: str | None = None) -> list[VulnerableCase]:
     """Unresolved cases oldest first: the longest wait leads the list."""
     return [case for case in list_cases(store, station_code=station_code) if case.open]
+
+
+def care_report(store: Store, from_date: str, to_date: str) -> values.Report:
+    """Reunion speed and escalations over a range."""
+    first, last = values.year_range_text(from_date, to_date)
+    cases = [case for case in list_cases(store) if first <= case.reported_on <= last]
+    reunions = [case.minutes_to_reunion for case in cases if case.minutes_to_reunion is not None]
+    return {
+        **values.range_fields(first, last),
+        "cases": len(cases),
+        "reunited": len(reunions),
+        "escalated": sum(1 for case in cases if case.status == "escalated"),
+        "still_open": sum(1 for case in cases if case.open),
+        "safeguarding_referrals": sum(1 for case in cases if case.safeguarding_referral),
+        "mean_minutes_to_reunion": values.mean_or_none(sum(reunions), len(reunions)),
+        "slowest_reunion_min": max(reunions) if reunions else None,
+    }

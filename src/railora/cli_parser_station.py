@@ -1,4 +1,5 @@
-"""Station command declaration: facilities, accessibility, retail, lost property."""
+"""Station command declaration: facilities, accessibility, retail, lost
+property, and station operations (staffing through scorecards)."""
 
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ from railora.cli_parser_helpers import (
     station_status,
     status,
 )
+from railora.cli_parser_station_ops import add_station_ops_commands
 
 if TYPE_CHECKING:
     from railora.cli_parser_helpers import SubParsers
@@ -281,3 +283,4 @@ def add_station_commands(commands: SubParsers) -> None:
     add_lost_property_commands(station)
     add_assistance_commands(station)
     add_accessibility_commands(station)
+    add_station_ops_commands(station)

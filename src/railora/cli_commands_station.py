@@ -1,4 +1,5 @@
-"""Station command dispatch: facilities, accessibility, retail, lost property."""
+"""Station command dispatch: facilities, accessibility, retail, lost
+property, and station operations (staffing through scorecards)."""
 
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from railora import (
     retail_reports,
 )
 from railora import accessibility_outages as access_outages
+from railora.cli_commands_station_ops import STATION_OPS_COMMANDS
 from railora.cli_handlers import Handler, amount_cents, clock_or_none, dicts, listed
 from railora.values import parse_money_cents
 
@@ -324,4 +326,5 @@ STATION_COMMANDS: dict[str, Handler] = {
         s, a.on_date, expiring_within_days=a.expiring_within_days
     ),
     "retail-arrears": lambda a, s: retail_reports.arrears_report(s, a.on_date),
+    **STATION_OPS_COMMANDS,
 }
