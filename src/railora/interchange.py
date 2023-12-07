@@ -1,21 +1,16 @@
-"""Import, export, backup and restore.
+"""Import and export mapping; files, backup and restore alongside.
 
-Exports are plain JSON/CSV an operator can read and diff. Imports apply in
+Exports are plain JSON an operator can read and diff. Imports apply in
 one transaction with a savepoint per row: a bad row is reported by number
 with its typed error and skipped, good rows commit, and a crash rolls the
 whole file back. Unknown fields in an import row are refused, never
-silently ignored. Backups use SQLite's online backup into an owner-only
-file; restore validates integrity before it touches the target.
+silently ignored. CSV exports, export/import files, backup and restore
+live in railora.interchange_files and are re-exported here.
 """
 
 from __future__ import annotations
 
-import csv
-import io
-import json
-import sqlite3
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 from railora import (
@@ -23,11 +18,15 @@ from railora import (
     tickets,
     values,
     weather,
-    weather_restrictions,
     weather_seasons,
-    weather_treatment,
 )
-from railora.errors import RailoraError, StorageError, ValidationError, require_actor
+from railora.errors import RailoraError, ValidationError, require_actor
+from railora.interchange_files import backup as backup
+from railora.interchange_files import export_stations_csv as export_stations_csv
+from railora.interchange_files import export_weather_csv as export_weather_csv
+from railora.interchange_files import read_import as read_import
+from railora.interchange_files import restore as restore
+from railora.interchange_files import write_export as write_export
 from railora.store import Store
 
 EXPORT_FORMAT = "railora-export"
@@ -309,228 +308,3 @@ def _error_text(exc: BaseException) -> str:
     if isinstance(exc, KeyError):
         return f"missing_field: {exc.args[0]}"
     return f"invalid_row: {exc}"
-
-
-def _csv_safe(value: object) -> object:
-    """Neutralise spreadsheet formula injection in exported text cells."""
-    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
-        return "'" + value
-    return value
-
-
-def export_stations_csv(store: Store) -> str:
-    buffer = io.StringIO()
-    writer = csv.writer(buffer)
-    writer.writerow(["code", "name", "platforms", "zone", "step_free", "opened_on"])
-    for station in network.list_stations(store):
-        writer.writerow(
-            [
-                _csv_safe(value)
-                for value in (
-                    station.code,
-                    station.name,
-                    station.platforms,
-                    station.zone,
-                    int(station.step_free),
-                    station.opened_on or "",
-                )
-            ]
-        )
-    return buffer.getvalue()
-
-
-def write_export(store: Store, path: str | Path, *, csv_stations: bool = False) -> values.Report:
-    target = Path(path)
-    try:
-        if csv_stations:
-            target.write_text(export_stations_csv(store), encoding="utf-8")
-        else:
-            target.write_text(
-                json.dumps(export_network(store), indent=2, sort_keys=True) + "\n",
-                encoding="utf-8",
-            )
-    except OSError as exc:
-        raise StorageError(f"cannot write export {target}: {exc}") from exc
-    return {"path": str(target), "bytes": target.stat().st_size}
-
-
-def read_import(path: str | Path) -> Any:
-    source = Path(path)
-    try:
-        text = source.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise StorageError(f"cannot read import {source}: {exc}") from exc
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise ValidationError(f"import file is not valid JSON: {exc}", code="bad_json") from exc
-
-
-def backup(store: Store, path: str | Path) -> values.Report:
-    target = Path(path)
-    if target.exists():
-        raise StorageError(f"backup target {target} already exists; refusing to overwrite")
-    try:
-        destination = sqlite3.connect(str(target))
-        try:
-            store.backup_to(destination)
-        finally:
-            destination.close()
-        target.chmod(0o600)
-    except (sqlite3.Error, OSError) as exc:
-        raise StorageError(f"backup failed: {exc}") from exc
-    return {
-        "path": str(target),
-        "bytes": target.stat().st_size,
-        "schema_version": store.schema_version,
-    }
-
-
-def restore(
-    backup_path: str | Path, target_path: str | Path, *, force: bool = False
-) -> values.Report:
-    source = Path(backup_path)
-    target = Path(target_path)
-    if not source.exists():
-        raise StorageError(f"backup {source} does not exist")
-    if target.exists() and not force:
-        raise StorageError(f"target {target} already exists; pass --force to replace it")
-    # Validate the backup before touching the target: a corrupt backup must
-    # never destroy a working database.
-    try:
-        probe = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
-        try:
-            integrity = probe.execute("PRAGMA integrity_check").fetchone()[0]
-            version = probe.execute("PRAGMA user_version").fetchone()[0]
-        finally:
-            probe.close()
-    except sqlite3.Error as exc:
-        raise StorageError(f"backup {source} is not a readable database: {exc}") from exc
-    if integrity != "ok":
-        raise StorageError(f"backup {source} failed integrity check: {integrity}")
-    try:
-        source_conn = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
-        try:
-            destination = sqlite3.connect(str(target))
-            try:
-                source_conn.backup(destination)
-            finally:
-                destination.close()
-        finally:
-            source_conn.close()
-        target.chmod(0o600)
-    except (sqlite3.Error, OSError) as exc:
-        raise StorageError(f"restore failed: {exc}") from exc
-    return {"path": str(target), "schema_version": int(version), "integrity": integrity}
-
-
-def export_weather_csv(store: Store, kind: str) -> str:
-    """One weather register as CSV an operator can open in a spreadsheet.
-
-    Readings, restrictions and treatment runs each export their
-    register columns in register order; text cells are formula-safe
-    like the station export.
-    """
-    buffer = io.StringIO()
-    writer = csv.writer(buffer)
-    if kind == "readings":
-        writer.writerow(_READING_CSV_COLUMNS)
-        for reading in weather.list_readings(store):
-            writer.writerow(
-                [
-                    _csv_safe(value)
-                    for value in (
-                        reading.reference,
-                        reading.kind,
-                        reading.phenomenon,
-                        reading.severity,
-                        reading.place,
-                        reading.valid_on,
-                        reading.start_min,
-                        reading.end_min,
-                        reading.temp_tenths_c if reading.temp_tenths_c is not None else "",
-                        reading.wind_kmh if reading.wind_kmh is not None else "",
-                        reading.gust_kmh if reading.gust_kmh is not None else "",
-                        reading.precip_tenths_mm if reading.precip_tenths_mm is not None else "",
-                        reading.snow_cm if reading.snow_cm is not None else "",
-                        reading.visibility_m if reading.visibility_m is not None else "",
-                        reading.adhesion_risk if reading.adhesion_risk is not None else "",
-                        reading.status,
-                        reading.source,
-                    )
-                ]
-            )
-    elif kind == "restrictions":
-        writer.writerow(
-            [
-                "reference",
-                "kind",
-                "phenomenon",
-                "section",
-                "limit_kmh",
-                "imposed_on",
-                "imposed_min",
-                "expires_on",
-                "expires_min",
-                "status",
-                "reason",
-            ]
-        )
-        for row in weather_restrictions.list_restrictions(store):
-            writer.writerow(
-                [
-                    _csv_safe(value)
-                    for value in (
-                        row.reference,
-                        row.kind,
-                        row.phenomenon,
-                        row.section,
-                        row.limit_kmh if row.limit_kmh is not None else "",
-                        row.imposed_on,
-                        row.imposed_min,
-                        row.expires_on,
-                        row.expires_min,
-                        row.status,
-                        row.reason,
-                    )
-                ]
-            )
-    elif kind == "treatment":
-        writer.writerow(
-            [
-                "reference",
-                "kind",
-                "section",
-                "run_on",
-                "start_min",
-                "end_min",
-                "unit",
-                "driver",
-                "status",
-                "sand_kg",
-            ]
-        )
-        for run in weather_treatment.list_runs(store):
-            writer.writerow(
-                [
-                    _csv_safe(value)
-                    for value in (
-                        run.reference,
-                        run.kind,
-                        run.section,
-                        run.run_on,
-                        run.start_min,
-                        run.end_min,
-                        run.unit_code,
-                        run.driver_code,
-                        run.status,
-                        run.sand_kg,
-                    )
-                ]
-            )
-    else:
-        raise ValidationError(
-            f"weather csv kind must be readings, restrictions or treatment, not {kind!r}",
-            code="weather_csv_kind",
-        )
-    return buffer.getvalue()
