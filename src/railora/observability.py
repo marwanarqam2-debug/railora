@@ -201,8 +201,37 @@ def health(store: Store, *, on_date: str | None = None) -> values.Report:
         "WHERE a.next_review_on < ? AND a.id = (SELECT MAX(later.id) "
         "FROM crossing_assessments later "
         "WHERE later.crossing_code = a.crossing_code)) "
-        "AS crossing_reviews_overdue",
-        (day.isoformat(),) * 31,
+        "AS crossing_reviews_overdue, "
+        "(SELECT COUNT(*) FROM vulnerable_cases "
+        "WHERE status IN ('reported', 'searching', 'escalated')) "
+        "AS open_vulnerable_cases, "
+        "(SELECT COUNT(*) FROM vulnerable_cases WHERE status = 'escalated') "
+        "AS escalated_vulnerable_cases, "
+        "(SELECT COUNT(*) FROM gateline_failures WHERE status = 'open') "
+        "AS open_gateline_failures, "
+        "(SELECT COUNT(*) FROM gateline_failures WHERE status = 'open' "
+        "AND kind IN ('stuck_closed', 'power_loss') "
+        "AND passengers_affected > 0 AND manual_gate_opened = 0) "
+        "AS crowd_risk_gate_failures, "
+        "(SELECT COUNT(*) FROM crowd_controls WHERE status = 'active') "
+        "AS active_crowd_controls, "
+        "(SELECT COUNT(*) FROM crowd_counts WHERE counted_on = ? "
+        "AND headcount > capacity) AS critical_crowd_counts_on_day, "
+        "(SELECT COUNT(*) FROM platform_dispatches WHERE status = 'held') "
+        "AS held_dispatches, "
+        "(SELECT COUNT(*) FROM cleaning_inspections "
+        "WHERE remedial_status = 'open' AND remedial_due_on < ?) "
+        "AS overdue_cleaning_remedial, "
+        "(SELECT COUNT(*) FROM information_checks "
+        "WHERE accurate = 0 AND corrected_min IS NULL) "
+        "AS uncorrected_information, "
+        "(SELECT COUNT(*) FROM stations s WHERE NOT EXISTS ("
+        "SELECT 1 FROM evacuation_drills d WHERE d.station_code = s.code "
+        "AND d.kind = 'drill' AND d.status = 'completed' "
+        "AND d.next_due_on >= ?)) AS stations_drill_overdue, "
+        "(SELECT COUNT(*) FROM station_shifts WHERE shift_date = ? "
+        "AND status = 'absent') AS absent_station_shifts_on_day",
+        (day.isoformat(),) * 35,
     )
     warnings = dict(row) if row is not None else {}
     return {
@@ -234,173 +263,66 @@ def metrics_text(store: Store) -> str:
     for name, value in gauges.items():
         lines.append(f"# TYPE {name} gauge")
         lines.append(f"{name} {value}")
-    # Every by-status gauge in one query; table names are literals
-    # in this closed tuple and metric names travel as bound values.
+    # Every by-status gauge in one query.
+    # (metric, table, status column); names are literals from this
+    # closed tuple and metric names travel as bound values.
     status_tables = (
-        (
-            "railora_services_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM services GROUP BY status",
-        ),
-        (
-            "railora_incidents_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM incidents GROUP BY status",
-        ),
-        (
-            "railora_incident_actions_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM incident_actions GROUP BY status",
-        ),
-        (
-            "railora_maintenance_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM maintenance_records GROUP BY status",
-        ),
-        (
-            "railora_consignments_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM consignments GROUP BY status",
-        ),
-        (
-            "railora_freight_flows_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM freight_flows GROUP BY status",
-        ),
-        (
-            "railora_tickets_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM tickets GROUP BY status",
-        ),
-        (
-            "railora_possessions_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM possessions GROUP BY status",
-        ),
-        (
-            "railora_retail_leases_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM retail_leases GROUP BY status",
-        ),
-        (
-            "railora_retail_units_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM retail_units GROUP BY status",
-        ),
-        (
-            "railora_units_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM stock_units GROUP BY status",
-        ),
-        (
-            "railora_accessibility_outages_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM accessibility_outages GROUP BY status",
-        ),
-        (
-            "railora_accessibility_audits_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM accessibility_audits GROUP BY status",
-        ),
-        (
-            "railora_assistance_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM assistance_bookings GROUP BY status",
-        ),
-        (
-            "railora_safety_hazards_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM safety_hazards GROUP BY status",
-        ),
-        (
-            "railora_safety_actions_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM safety_actions GROUP BY status",
-        ),
-        (
-            "railora_complaints_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM complaints GROUP BY status",
-        ),
-        (
-            "railora_asset_work_orders_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM asset_work_orders GROUP BY status",
-        ),
-        (
-            "railora_speed_restrictions_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM speed_restrictions GROUP BY status",
-        ),
-        (
-            "railora_signals_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM signals GROUP BY status",
-        ),
-        (
-            "railora_signal_failures_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM signal_failures GROUP BY status",
-        ),
-        (
-            "railora_interlocking_routes_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM interlocking_routes GROUP BY status",
-        ),
-        (
-            "railora_degraded_authorisations_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM degraded_authorisations "
-            "GROUP BY status",
-        ),
-        (
-            "railora_weather_readings_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM weather_readings GROUP BY status",
-        ),
-        (
-            "railora_weather_restrictions_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM weather_restrictions GROUP BY status",
-        ),
-        (
-            "railora_treatment_runs_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM treatment_runs GROUP BY status",
-        ),
-        (
-            "railora_seasonal_plans_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM seasonal_plans GROUP BY status",
-        ),
-        (
-            "railora_seasonal_activations_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM seasonal_activations GROUP BY status",
-        ),
-        (
-            "railora_seasonal_checklist_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM seasonal_checklist_items "
-            "GROUP BY status",
-        ),
-        (
-            "railora_sand_movements_by_kind",
-            "SELECT ? AS metric, kind AS status, COUNT(*) AS n FROM sand_movements GROUP BY kind",
-        ),
-        (
-            "railora_weather_notices_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM weather_notices GROUP BY status",
-        ),
-        (
-            "railora_weather_drills_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM weather_drills GROUP BY status",
-        ),
-        (
-            "railora_weather_equipment_by_result",
-            "SELECT ? AS metric, result AS status, COUNT(*) AS n "
-            "FROM weather_equipment_checks GROUP BY result",
-        ),
-        (
-            "railora_crossings_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM level_crossings GROUP BY status",
-        ),
-        (
-            "railora_crossing_events_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM crossing_events GROUP BY status",
-        ),
-        (
-            "railora_crossing_proposals_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM crossing_proposals GROUP BY status",
-        ),
-        (
-            "railora_lineside_remedial_by_status",
-            "SELECT ? AS metric, remedial_status AS status, COUNT(*) AS n "
-            "FROM lineside_inspections GROUP BY remedial_status",
-        ),
-        (
-            "railora_trespass_reports_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM trespass_reports GROUP BY status",
-        ),
-        (
-            "railora_safety_assessments_by_status",
-            "SELECT ? AS metric, status, COUNT(*) AS n FROM safety_assessments GROUP BY status",
-        ),
+        ("railora_services_by_status", "services", "status"),
+        ("railora_incidents_by_status", "incidents", "status"),
+        ("railora_incident_actions_by_status", "incident_actions", "status"),
+        ("railora_maintenance_by_status", "maintenance_records", "status"),
+        ("railora_consignments_by_status", "consignments", "status"),
+        ("railora_freight_flows_by_status", "freight_flows", "status"),
+        ("railora_tickets_by_status", "tickets", "status"),
+        ("railora_possessions_by_status", "possessions", "status"),
+        ("railora_retail_leases_by_status", "retail_leases", "status"),
+        ("railora_retail_units_by_status", "retail_units", "status"),
+        ("railora_units_by_status", "stock_units", "status"),
+        ("railora_accessibility_outages_by_status", "accessibility_outages", "status"),
+        ("railora_accessibility_audits_by_status", "accessibility_audits", "status"),
+        ("railora_assistance_by_status", "assistance_bookings", "status"),
+        ("railora_safety_hazards_by_status", "safety_hazards", "status"),
+        ("railora_safety_actions_by_status", "safety_actions", "status"),
+        ("railora_complaints_by_status", "complaints", "status"),
+        ("railora_asset_work_orders_by_status", "asset_work_orders", "status"),
+        ("railora_speed_restrictions_by_status", "speed_restrictions", "status"),
+        ("railora_signals_by_status", "signals", "status"),
+        ("railora_signal_failures_by_status", "signal_failures", "status"),
+        ("railora_interlocking_routes_by_status", "interlocking_routes", "status"),
+        ("railora_degraded_authorisations_by_status", "degraded_authorisations", "status"),
+        ("railora_weather_readings_by_status", "weather_readings", "status"),
+        ("railora_weather_restrictions_by_status", "weather_restrictions", "status"),
+        ("railora_treatment_runs_by_status", "treatment_runs", "status"),
+        ("railora_seasonal_plans_by_status", "seasonal_plans", "status"),
+        ("railora_seasonal_activations_by_status", "seasonal_activations", "status"),
+        ("railora_seasonal_checklist_by_status", "seasonal_checklist_items", "status"),
+        ("railora_sand_movements_by_kind", "sand_movements", "kind"),
+        ("railora_weather_notices_by_status", "weather_notices", "status"),
+        ("railora_weather_drills_by_status", "weather_drills", "status"),
+        ("railora_weather_equipment_by_result", "weather_equipment_checks", "result"),
+        ("railora_crossings_by_status", "level_crossings", "status"),
+        ("railora_crossing_events_by_status", "crossing_events", "status"),
+        ("railora_crossing_proposals_by_status", "crossing_proposals", "status"),
+        ("railora_lineside_remedial_by_status", "lineside_inspections", "remedial_status"),
+        ("railora_trespass_reports_by_status", "trespass_reports", "status"),
+        ("railora_safety_assessments_by_status", "safety_assessments", "status"),
+        ("railora_station_shifts_by_status", "station_shifts", "status"),
+        ("railora_dispatches_by_status", "platform_dispatches", "status"),
+        ("railora_crowd_controls_by_status", "crowd_controls", "status"),
+        ("railora_evacuation_drills_by_status", "evacuation_drills", "status"),
+        ("railora_vulnerable_cases_by_status", "vulnerable_cases", "status"),
+        ("railora_cleaning_remedial_by_status", "cleaning_inspections", "remedial_status"),
+        ("railora_gateline_failures_by_status", "gateline_failures", "status"),
+        ("railora_information_checks_by_accuracy", "information_checks", "accurate"),
     )
+    template = "SELECT ? AS metric, COLUMN AS status, COUNT(*) AS n FROM TABLE GROUP BY COLUMN"
     status_rows = store.fetchall(
-        " UNION ALL ".join(query for _metric, query in status_tables) + " ORDER BY metric, status",
-        tuple(metric for metric, _query in status_tables),
+        " UNION ALL ".join(
+            template.replace("TABLE", table).replace("COLUMN", column)
+            for _metric, table, column in status_tables
+        )
+        + " ORDER BY metric, status",
+        tuple(metric for metric, _table, _column in status_tables),
     )
     current = ""
     for row in status_rows:
