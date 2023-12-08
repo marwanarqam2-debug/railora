@@ -3300,3 +3300,50 @@ with dates, names, grades, bands, prices and references
 that another operator can recompute without asking the
 author what was meant on the day it happened.
 Recomputable records are trusted records.
+
+## Running the station itself
+
+Stations are operated, not just stopped at. Staffing rosters name
+who works which duty; safety-critical duties need station
+qualification, a named certificate must cover the shift date, and
+nobody can be double-booked. Coverage answers name the minimum
+duties still missing rather than hiding behind a headcount.
+
+```bash
+railora --db network.db --actor sam station ops-shift-plan ALP DRV1 --duty duty_manager --date 2022-12-24 --from-time 06:00 --to-time 14:00
+railora --db network.db station ops-shift-list --station ALP --date 2022-12-24
+railora --db network.db station ops-staffing-report --from 2022-12-01 --to 2022-12-31
+```
+
+Crowds are counted against stated area capacity and judged
+normal, busy, crowded or critical by fixed thresholds; controls
+such as queues and one-way flows answer a critical count, and two
+live controls may not claim the same area with contradictory
+instructions. Evacuation drills must account for everyone at the
+muster point to pass, and a station past its drill due date is
+named, not assumed ready.
+
+```bash
+railora --db network.db --actor sam station ops-crowd-count ALP --area concourse --date 2022-12-24 --at 08:30 --headcount 260 --capacity 200
+railora --db network.db --actor sam station ops-crowd-control-plan ALP --kind queue --area concourse --date 2022-12-24 --from-time 08:30 --to-time 11:00 --reason "critical concourse count"
+railora --db network.db station ops-crowd-report --from 2022-12-01 --to 2022-12-31
+railora --db network.db station ops-drills --station ALP
+```
+
+Presentation, gatelines and passenger information close the
+passenger-facing loop: a cleaning score under 70 names its defects
+and opens a remedial, gate throughput and rejection rates are
+derived from counted windows, a stuck-closed gate with no manual
+gate opened is flagged as a crowd risk, and an inaccurate display
+carries a wrong-for clock until corrected. The scorecard joins
+all of it per station, with unjudged components stated rather than
+scored as perfect.
+
+```bash
+railora --db network.db --actor sam station ops-cleaning-record ALP --area concourse --score 88 --inspector Pat --date 2022-12-24
+railora --db network.db --actor sam station ops-gateline-count ALP GATE1 --date 2022-12-24 --from-time 08:00 --to-time 09:00 --entries 400 --exits 200 --rejected 12
+railora --db network.db --actor sam station ops-info-check ALP --channel display --date 2022-12-24 --at 08:50 --subject "departure board" --platform 1
+railora --db network.db station ops-gateline-report --from 2022-12-01 --to 2022-12-31
+railora --db network.db station ops-info-report --from 2022-12-01 --to 2022-12-31
+railora --db network.db station ops-cleaning-report --from 2022-12-01 --to 2022-12-31
+```
