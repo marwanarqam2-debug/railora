@@ -16,18 +16,15 @@ from __future__ import annotations
 
 from typing import cast
 
-from railora import (
-    network,
-    station_care,
-    station_cleaning,
-    station_crowd,
-    station_dispatch,
-    station_evacuation,
-    station_gateline,
-    station_information,
-    station_staffing,
-    values,
-)
+from railora import network, values
+from railora.station_care import list_cases
+from railora.station_cleaning import list_cleaning
+from railora.station_crowd import list_counts
+from railora.station_dispatch import list_dispatches
+from railora.station_evacuation import list_drills
+from railora.station_gateline import list_failures, list_gateline_counts
+from railora.station_information import list_information_checks
+from railora.station_staffing import list_shifts, station_day_coverage
 from railora.store import Store
 
 # Component weights; they sum to 100 across a fully judged station.
@@ -44,15 +41,8 @@ COMPONENT_WEIGHTS = {
 
 
 def scorecard_grade(score: float | None) -> str | None:
-    if score is None:
-        return None
-    if score >= 90:
-        return "excellent"
-    if score >= 75:
-        return "good"
-    if score >= 60:
-        return "fair"
-    return "poor"
+    """Band for a component score; unjudged stays unjudged."""
+    return values.score_grade(score) if score is not None else None
 
 
 def _component(score: float | None, **evidence: object) -> values.Report:
@@ -66,7 +56,7 @@ def _component(score: float | None, **evidence: object) -> values.Report:
 def _staffing(store: Store, station: str, first: str, last: str) -> values.Report:
     shifts = [
         shift
-        for shift in station_staffing.list_shifts(store, station_code=station)
+        for shift in list_shifts(store, station_code=station)
         if first <= shift.shift_date <= last
     ]
     worked = [shift for shift in shifts if shift.status in ("planned", "active", "completed")]
@@ -75,9 +65,7 @@ def _staffing(store: Store, station: str, first: str, last: str) -> values.Repor
     absent = sum(1 for shift in shifts if shift.status == "absent")
     days = {shift.shift_date for shift in worked}
     covered_days = sum(
-        1
-        for day in days
-        if not station_staffing.station_day_coverage(store, station, day)["minimum_duties_missing"]
+        1 for day in days if not station_day_coverage(store, station, day)["minimum_duties_missing"]
     )
     absence_score = 100 * (1 - absent / len(shifts))
     coverage_score = 100 * covered_days / len(days) if days else absence_score
@@ -93,7 +81,7 @@ def _staffing(store: Store, station: str, first: str, last: str) -> values.Repor
 def _dispatch(store: Store, station: str, first: str, last: str) -> values.Report:
     dispatches = [
         item
-        for item in station_dispatch.list_dispatches(store, station_code=station)
+        for item in list_dispatches(store, station_code=station)
         if first <= item.service_date <= last
     ]
     left = [item for item in dispatches if item.status == "dispatched"]
@@ -113,7 +101,7 @@ def _dispatch(store: Store, station: str, first: str, last: str) -> values.Repor
 def _crowd(store: Store, station: str, first: str, last: str) -> values.Report:
     counts = [
         item
-        for item in station_crowd.list_counts(store, station_code=station)
+        for item in list_counts(store, station_code=station)
         if first <= item.counted_on <= last
     ]
     if not counts:
@@ -133,7 +121,7 @@ def _crowd(store: Store, station: str, first: str, last: str) -> values.Report:
 def _evacuation(store: Store, station: str, last: str) -> values.Report:
     drills = [
         item
-        for item in station_evacuation.list_drills(store, station_code=station, kind="drill")
+        for item in list_drills(store, station_code=station, kind="drill")
         if item.status == "completed"
     ]
     if not drills:
@@ -154,7 +142,7 @@ def _evacuation(store: Store, station: str, last: str) -> values.Report:
 def _care(store: Store, station: str, first: str, last: str) -> values.Report:
     cases = [
         item
-        for item in station_care.list_cases(store, station_code=station)
+        for item in list_cases(store, station_code=station)
         if first <= item.reported_on <= last
     ]
     if not cases:
@@ -175,7 +163,7 @@ def _care(store: Store, station: str, first: str, last: str) -> values.Report:
 def _presentation(store: Store, station: str, first: str, last: str) -> values.Report:
     items = [
         item
-        for item in station_cleaning.list_cleaning(store, station_code=station)
+        for item in list_cleaning(store, station_code=station)
         if first <= item.inspected_on <= last
     ]
     if not items:
@@ -191,12 +179,12 @@ def _presentation(store: Store, station: str, first: str, last: str) -> values.R
 def _gateline(store: Store, station: str, first: str, last: str) -> values.Report:
     counts = [
         item
-        for item in station_gateline.list_gateline_counts(store, station_code=station)
+        for item in list_gateline_counts(store, station_code=station)
         if first <= item.counted_on <= last
     ]
     failures = [
         item
-        for item in station_gateline.list_failures(store, station_code=station)
+        for item in list_failures(store, station_code=station)
         if first <= item.failed_on <= last
     ]
     if not counts and not failures:
@@ -218,7 +206,7 @@ def _gateline(store: Store, station: str, first: str, last: str) -> values.Repor
 def _information(store: Store, station: str, first: str, last: str) -> values.Report:
     checks = [
         item
-        for item in station_information.list_information_checks(store, station_code=station)
+        for item in list_information_checks(store, station_code=station)
         if first <= item.checked_on <= last
     ]
     if not checks:

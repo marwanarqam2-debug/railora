@@ -350,22 +350,22 @@ class MigrationTests(ServiceTestCase):
             self.assertEqual(upgraded.schema_version, 54)
             names = table_names(upgraded)
             for table in (
-                "level_crossings",
-                "crossing_events",
-                "crossing_assessments",
-                "crossing_proposals",
-                "lineside_inspections",
-                "trespass_reports",
-                "station_shifts",
-                "platform_dispatches",
-                "crowd_counts",
-                "crowd_controls",
-                "evacuation_drills",
-                "vulnerable_cases",
                 "cleaning_inspections",
+                "crossing_assessments",
+                "crossing_events",
+                "crossing_proposals",
+                "crowd_controls",
+                "crowd_counts",
+                "evacuation_drills",
                 "gateline_counts",
                 "gateline_failures",
                 "information_checks",
+                "level_crossings",
+                "lineside_inspections",
+                "platform_dispatches",
+                "station_shifts",
+                "trespass_reports",
+                "vulnerable_cases",
             ):
                 self.assertIn(table, names)
         finally:

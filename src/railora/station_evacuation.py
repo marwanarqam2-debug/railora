@@ -163,18 +163,14 @@ def list_drills(
     status: str | None = None,
     kind: str | None = None,
 ) -> list[EvacuationDrill]:
-    station = network.station_code_or_none(store, station_code)
-    return records.filtered_list(
+    return records.station_filtered_list(
         store,
         _DRILL_SELECT,
-        ("station_code", "status", "kind"),
-        (
-            station,
-            choice_or_none(status, DRILL_STATUSES, field="status"),
-            choice_or_none(kind, DRILL_KINDS, field="kind"),
-        ),
-        "scheduled_on DESC, station_code",
         _drill_from_row,
+        "scheduled_on DESC, station_code",
+        network.station_code_or_none(store, station_code),
+        ("status", choice_or_none(status, DRILL_STATUSES, field="status")),
+        ("kind", choice_or_none(kind, DRILL_KINDS, field="kind")),
     )
 
 

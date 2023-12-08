@@ -310,6 +310,22 @@ def year_range_text(from_date: str, to_date: str) -> tuple[str, str]:
     return first_day.isoformat(), last_day.isoformat()
 
 
+def score_grade(score: float) -> str:
+    """Excellent/good/fair/poor band for a 0-100 score, stated once.
+
+    Cleaning inspections and station scorecards judge different
+    things on the same scale; sharing the band keeps a 74 from being
+    good in one report and fair in another.
+    """
+    if score >= 90:
+        return "excellent"
+    if score >= 75:
+        return "good"
+    if score >= 60:
+        return "fair"
+    return "poor"
+
+
 def mean_or_none(total: int, count: int) -> float | None:
     """A one-decimal mean, or None when there is nothing to average."""
     return round(total / count, 1) if count else None

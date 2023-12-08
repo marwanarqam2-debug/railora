@@ -226,18 +226,14 @@ def list_cases(
     status: str | None = None,
     kind: str | None = None,
 ) -> list[VulnerableCase]:
-    station = network.station_code_or_none(store, station_code)
-    return records.filtered_list(
+    return records.station_filtered_list(
         store,
         _CASE_SELECT,
-        ("station_code", "status", "kind"),
-        (
-            station,
-            choice_or_none(status, CASE_STATUSES, field="status"),
-            choice_or_none(kind, CASE_KINDS, field="kind"),
-        ),
-        "reported_on, reported_min, station_code",
         _case_from_row,
+        "reported_on, reported_min, station_code",
+        network.station_code_or_none(store, station_code),
+        ("status", choice_or_none(status, CASE_STATUSES, field="status")),
+        ("kind", choice_or_none(kind, CASE_KINDS, field="kind")),
     )
 
 

@@ -31,6 +31,12 @@ def _reference(parser: argparse.ArgumentParser) -> None:
     args(parser, "reference")
 
 
+def _reference_leaves(station: SubParsers, *leaves: tuple[str, str]) -> None:
+    """Reference-only leaves declared as (name, help) pairs."""
+    for name, help_text in leaves:
+        _reference(station.add_parser(name, help=help_text))
+
+
 def add_station_ops_commands(station: SubParsers) -> None:
     """Declare the station ops-* leaves under the station group."""
     shift_plan = station.add_parser("ops-shift-plan", help="roster a station duty")
@@ -42,14 +48,14 @@ def add_station_ops_commands(station: SubParsers) -> None:
     station_option(shift_list)
     _options(shift_list, "--crew", "--date", "--duty")
     status(shift_list)
-    for name, help_text in (
+    _reference_leaves(
+        station,
         ("ops-shift-show", "show one station shift"),
         ("ops-shift-activate", "start a station shift"),
         ("ops-shift-complete", "complete a station shift"),
         ("ops-shift-cancel", "cancel a station shift"),
         ("ops-shift-absent", "mark a station shift absent"),
-    ):
-        _reference(station.add_parser(name, help=help_text))
+    )
     coverage = station.add_parser("ops-coverage", help="station-day staffing coverage")
     args(coverage, "station", "date")
     staffing = station.add_parser("ops-staffing-report", help="staffing by duty")
@@ -63,11 +69,11 @@ def add_station_ops_commands(station: SubParsers) -> None:
     _reference(checklist)
     for flag in ("--doors-checked", "--platform-clear", "--signal-observed"):
         checklist.add_argument(flag, action="store_true")
-    for name, help_text in (
+    _reference_leaves(
+        station,
         ("ops-dispatch-show", "show one platform dispatch"),
         ("ops-dispatch-cancel", "cancel a platform dispatch"),
-    ):
-        _reference(station.add_parser(name, help=help_text))
+    )
     for name, help_text in (
         ("ops-dispatch-ready", "call a train ready"),
         ("ops-dispatch-held", "hold a train at the platform"),
@@ -98,12 +104,12 @@ def add_station_ops_commands(station: SubParsers) -> None:
     _options(control, "--kind", "--area", "--date", "--reason", required=True)
     _window(control)
     _options(control, "--disruption", "--assistance-note")
-    for name, help_text in (
+    _reference_leaves(
+        station,
         ("ops-crowd-control-show", "show one crowd control"),
         ("ops-crowd-control-activate", "activate a crowd control"),
         ("ops-crowd-control-cancel", "cancel a crowd control"),
-    ):
-        _reference(station.add_parser(name, help=help_text))
+    )
     lift = station.add_parser("ops-crowd-control-lift", help="lift a crowd control")
     _reference(lift)
     _options(lift, "--at", required=True)
@@ -124,11 +130,11 @@ def add_station_ops_commands(station: SubParsers) -> None:
     _ints(drill_done, "--participants", "--evacuated", "--duration-min", required=True)
     _options(drill_done, "--outcome", required=True)
     _options(drill_done, "--findings")
-    for name, help_text in (
+    _reference_leaves(
+        station,
         ("ops-drill-show", "show one evacuation drill"),
         ("ops-drill-cancel", "cancel an evacuation drill"),
-    ):
-        _reference(station.add_parser(name, help=help_text))
+    )
     drill_list = station.add_parser("ops-drills", help="list evacuation drills")
     station_option(drill_list)
     status(drill_list)

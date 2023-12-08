@@ -168,13 +168,8 @@ def plan_dispatch(
                 utc_now_iso(),
             ),
         )
-        store.audit(
-            who,
-            "dispatch.plan",
-            "platform_dispatch",
-            reference,
-            f"{service.code} {service.service_date} {station.code} p{wanted_platform}",
-        )
+        detail = f"{service.code} {service.service_date} {station.code} p{wanted_platform}"
+        store.audit(who, "dispatch.plan", "platform_dispatch", reference, detail)
     return get_dispatch(store, reference)
 
 
@@ -298,15 +293,15 @@ def list_dispatches(
     status: str | None = None,
     service_date: str | None = None,
 ) -> list[PlatformDispatch]:
-    station = network.station_code_or_none(store, station_code)
-    day = values.date_or_none(service_date, field="service_date")
-    return records.filtered_list(
+    return records.station_filtered_list(
         store,
         _DISPATCH_SELECT,
-        ("d.station_code", "d.status", "s.service_date"),
-        (station, choice_or_none(status, DISPATCH_STATUSES, field="status"), day),
-        "s.service_date, st.departure_min, d.station_code, d.platform",
         _dispatch_from_row,
+        "s.service_date, st.departure_min, d.station_code, d.platform",
+        network.station_code_or_none(store, station_code),
+        ("d.status", choice_or_none(status, DISPATCH_STATUSES, field="status")),
+        ("s.service_date", values.date_or_none(service_date, field="service_date")),
+        station_column="d.station_code",
     )
 
 
@@ -328,7 +323,7 @@ def dispatch_report(store: Store, from_date: str, to_date: str) -> values.Report
         "WHERE s.service_date BETWEEN ? AND ? GROUP BY d.station_code "
         "ORDER BY d.station_code",
         (first, last),
-        records.dict_factory(
+        records.int_dict_factory(
             "station",
             "dispatches",
             "dispatched",
@@ -336,14 +331,7 @@ def dispatch_report(store: Store, from_date: str, to_date: str) -> values.Report
             "cancelled",
             "delay_minutes",
             "on_time",
-            int_fields=(
-                "dispatches",
-                "dispatched",
-                "held",
-                "cancelled",
-                "delay_minutes",
-                "on_time",
-            ),
+            text_fields=("station",),
         ),
     )
     for row in rows:

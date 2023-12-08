@@ -397,6 +397,42 @@ def filtered_list(
     )
 
 
+def int_dict_factory(
+    *fields: str, text_fields: tuple[str, ...] = ()
+) -> Callable[[sqlite3.Row], values.Report]:
+    """dict_factory where every field but the named text ones is an int.
+
+    Aggregate report queries alias counts and sums that SQLite may
+    hand back as floats; naming only the text columns keeps the
+    field list stated once instead of twice.
+    """
+    return dict_factory(
+        *fields, int_fields=tuple(field for field in fields if field not in text_fields)
+    )
+
+
+def station_filtered_list(
+    store: Store,
+    select: str,
+    factory: Callable[[sqlite3.Row], T],
+    order: str,
+    station: str | None,
+    *filters: tuple[str, object],
+    station_column: str = "station_code",
+) -> list[T]:
+    """A station register listing: station filter plus named filters.
+
+    Every station-operations register lists by station and a handful
+    of validated choices or dates; stating the column/value pairs at
+    the call site keeps each listing one expression instead of a
+    restated nullable-parameter chain. Column names are literals
+    from the calling module, values stay bound parameters.
+    """
+    columns = (station_column, *(column for column, _value in filters))
+    bound = (station, *(value for _column, value in filters))
+    return filtered_list(store, select, columns, bound, order, factory)
+
+
 def clock_presentation(start_min: int, end_min: int, day: str, **extra: object) -> values.Report:
     """A dated clock window plus its date, for route-like records."""
     return {**clock_window(start_min, end_min), "date": day, **extra}

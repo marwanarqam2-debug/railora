@@ -204,22 +204,16 @@ def list_shifts(
     status: str | None = None,
     duty: str | None = None,
 ) -> list[StationShift]:
-    station = network.station_code_or_none(store, station_code)
-    member = values.code_or_none(crew_code, field="crew code")
-    day = date_or_none(shift_date, field="shift_date")
-    return records.filtered_list(
+    return records.station_filtered_list(
         store,
         _SHIFT_SELECT,
-        ("station_code", "crew_code", "shift_date", "status", "duty"),
-        (
-            station,
-            member,
-            day,
-            choice_or_none(status, SHIFT_STATUSES, field="status"),
-            choice_or_none(duty, STATION_DUTIES, field="duty"),
-        ),
-        "shift_date, starts_min, station_code, duty",
         _shift_from_row,
+        "shift_date, starts_min, station_code, duty",
+        network.station_code_or_none(store, station_code),
+        ("crew_code", values.code_or_none(crew_code, field="crew code")),
+        ("shift_date", date_or_none(shift_date, field="shift_date")),
+        ("status", choice_or_none(status, SHIFT_STATUSES, field="status")),
+        ("duty", choice_or_none(duty, STATION_DUTIES, field="duty")),
     )
 
 

@@ -182,16 +182,14 @@ def list_gateline_counts(
     counted_on: str | None = None,
     gate_code: str | None = None,
 ) -> list[GatelineCount]:
-    station = network.station_code_or_none(store, station_code)
-    day = values.date_or_none(counted_on, field="counted_on")
-    gate = values.code_or_none(gate_code, field="gate code")
-    return records.filtered_list(
+    return records.station_filtered_list(
         store,
         _COUNT_SELECT,
-        ("station_code", "counted_on", "gate_code"),
-        (station, day, gate),
-        "counted_on, starts_min, station_code, gate_code",
         _count_from_row,
+        "counted_on, starts_min, station_code, gate_code",
+        network.station_code_or_none(store, station_code),
+        ("counted_on", values.date_or_none(counted_on, field="counted_on")),
+        ("gate_code", values.code_or_none(gate_code, field="gate code")),
     )
 
 
@@ -314,18 +312,14 @@ def list_failures(
     status: str | None = None,
     kind: str | None = None,
 ) -> list[GatelineFailure]:
-    station = network.station_code_or_none(store, station_code)
-    return records.filtered_list(
+    return records.station_filtered_list(
         store,
         _FAILURE_SELECT,
-        ("station_code", "status", "kind"),
-        (
-            station,
-            choice_or_none(status, FAILURE_STATUSES, field="status"),
-            choice_or_none(kind, FAILURE_KINDS, field="kind"),
-        ),
-        "failed_on DESC, failed_min DESC, station_code, gate_code",
         _failure_from_row,
+        "failed_on DESC, failed_min DESC, station_code, gate_code",
+        network.station_code_or_none(store, station_code),
+        ("status", choice_or_none(status, FAILURE_STATUSES, field="status")),
+        ("kind", choice_or_none(kind, FAILURE_KINDS, field="kind")),
     )
 
 

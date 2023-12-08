@@ -34,14 +34,8 @@ REMEDIAL_STATUSES = ("none", "open", "done")
 
 
 def cleaning_grade(score: int) -> str:
-    """Presentation band for a 0-100 cleaning score."""
-    if score >= 90:
-        return "excellent"
-    if score >= 75:
-        return "good"
-    if score >= 60:
-        return "fair"
-    return "poor"
+    """Presentation band for a cleaning score (shared 0-100 scale)."""
+    return values.score_grade(score)
 
 
 @dataclass(frozen=True)
@@ -144,13 +138,8 @@ def record_cleaning(
                 utc_now_iso(),
             ),
         )
-        store.audit(
-            who,
-            "cleaning.inspect",
-            "cleaning_inspection",
-            reference,
-            f"{chosen_area} {points} {cleaning_grade(points)}",
-        )
+        detail = f"{chosen_area} {points} {cleaning_grade(points)}"
+        store.audit(who, "cleaning.inspect", "cleaning_inspection", reference, detail)
     return get_cleaning(store, reference)
 
 
@@ -186,18 +175,17 @@ def list_cleaning(
     area: str | None = None,
     remedial_status: str | None = None,
 ) -> list[CleaningInspection]:
-    station = network.station_code_or_none(store, station_code)
-    return records.filtered_list(
+    return records.station_filtered_list(
         store,
         _CLEANING_SELECT,
-        ("station_code", "area", "remedial_status"),
+        _cleaning_from_row,
+        "inspected_on DESC, station_code, area",
+        network.station_code_or_none(store, station_code),
+        ("area", choice_or_none(area, CLEANING_AREAS, field="area")),
         (
-            station,
-            choice_or_none(area, CLEANING_AREAS, field="area"),
+            "remedial_status",
             choice_or_none(remedial_status, REMEDIAL_STATUSES, field="remedial_status"),
         ),
-        "inspected_on DESC, station_code, area",
-        _cleaning_from_row,
     )
 
 

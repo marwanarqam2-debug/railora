@@ -13,8 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import network, records, values
-from railora.errors import ConflictError
+from railora import errors, network, records, values
 from railora.store import Store, utc_now_iso
 from railora.values import choice_or_none, parse_date, require_choice, require_int_range
 
@@ -87,11 +86,11 @@ def record_information_check(
     about = values.require_text(subject, field="subject", max_length=500)
     wrong = values.optional_text(discrepancy, field="discrepancy", max_length=500)
     if not accurate and not wrong:
-        raise ConflictError(
+        raise errors.ConflictError(
             "an inaccurate check must state the discrepancy", code="information_discrepancy"
         )
     if accurate and corrected_min is not None:
-        raise ConflictError(
+        raise errors.ConflictError(
             "an accurate message needs no correction time", code="information_correction"
         )
     corrected = (
@@ -100,7 +99,7 @@ def record_information_check(
         else None
     )
     if corrected is not None and corrected < minute:
-        raise ConflictError(
+        raise errors.ConflictError(
             "a message cannot be corrected before it was checked",
             code="information_correction_time",
         )
@@ -110,7 +109,7 @@ def record_information_check(
         if platform is not None:
             platform_no = require_int_range(platform, field="platform", minimum=1, maximum=40)
             if platform_no > station.platforms:
-                raise ConflictError(
+                raise errors.ConflictError(
                     f"{station.code} has {station.platforms} platforms, not {platform_no}",
                     code="information_platform",
                 )
@@ -135,13 +134,8 @@ def record_information_check(
                 utc_now_iso(),
             ),
         )
-        store.audit(
-            who,
-            "information.check",
-            "information_check",
-            reference,
-            f"{chosen_channel} {'accurate' if accurate else 'inaccurate'}",
-        )
+        detail = f"{chosen_channel} {'accurate' if accurate else 'inaccurate'}"
+        store.audit(who, "information.check", "information_check", reference, detail)
     return get_information_check(store, reference)
 
 
@@ -153,11 +147,11 @@ def correct_information(
     with store.mutation(actor) as who:
         check = get_information_check(store, reference)
         if not check.uncorrected:
-            raise ConflictError(
+            raise errors.ConflictError(
                 "only an uncorrected inaccuracy can be corrected", code="information_state"
             )
         if minute < check.checked_min:
-            raise ConflictError(
+            raise errors.ConflictError(
                 "a message cannot be corrected before it was checked",
                 code="information_correction_time",
             )
@@ -182,15 +176,14 @@ def list_information_checks(
     channel: str | None = None,
     checked_on: str | None = None,
 ) -> list[InformationCheck]:
-    station = network.station_code_or_none(store, station_code)
-    day = values.date_or_none(checked_on, field="checked_on")
-    return records.filtered_list(
+    return records.station_filtered_list(
         store,
         _INFO_SELECT,
-        ("station_code", "channel", "checked_on"),
-        (station, choice_or_none(channel, INFO_CHANNELS, field="channel"), day),
-        "checked_on DESC, checked_min DESC, station_code, channel",
         _info_from_row,
+        "checked_on DESC, checked_min DESC, station_code, channel",
+        network.station_code_or_none(store, station_code),
+        ("channel", choice_or_none(channel, INFO_CHANNELS, field="channel")),
+        ("checked_on", values.date_or_none(checked_on, field="checked_on")),
     )
 
 

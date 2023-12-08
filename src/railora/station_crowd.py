@@ -16,8 +16,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import network, records, values
-from railora.errors import ConflictError, Transitions, require_transition
+from railora import errors, network, records, values
+from railora.errors import ConflictError, Transitions
 from railora.store import Store, utc_now_iso
 from railora.values import choice_or_none, parse_date, require_choice, require_int_range
 
@@ -198,13 +198,8 @@ def record_count(
                 utc_now_iso(),
             ),
         )
-        store.audit(
-            who,
-            "crowd.count",
-            "crowd_count",
-            reference,
-            f"{chosen_area} {heads}/{room} {crowd_level(heads, room)}",
-        )
+        detail = f"{chosen_area} {heads}/{room} {crowd_level(heads, room)}"
+        store.audit(who, "crowd.count", "crowd_count", reference, detail)
     return get_count(store, reference)
 
 
@@ -215,15 +210,14 @@ def list_counts(
     counted_on: str | None = None,
     area: str | None = None,
 ) -> list[CrowdCount]:
-    station = network.station_code_or_none(store, station_code)
-    day = values.date_or_none(counted_on, field="counted_on")
-    return records.filtered_list(
+    return records.station_filtered_list(
         store,
         _COUNT_SELECT,
-        ("station_code", "counted_on", "area"),
-        (station, day, choice_or_none(area, CROWD_AREAS, field="area")),
-        "counted_on DESC, counted_min DESC, station_code, area",
         _count_from_row,
+        "counted_on DESC, counted_min DESC, station_code, area",
+        network.station_code_or_none(store, station_code),
+        ("counted_on", values.date_or_none(counted_on, field="counted_on")),
+        ("area", choice_or_none(area, CROWD_AREAS, field="area")),
     )
 
 
@@ -289,12 +283,7 @@ def plan_control(
 
 
 def transition_control(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    target: str,
-    *,
-    at_min: int | None = None,
+    store: Store, actor: str | None, reference: str, target: str, *, at_min: int | None = None
 ) -> CrowdControl:
     """Activate, lift (with the minute) or cancel a crowd control."""
     wanted = require_choice(target, CONTROL_STATUSES, field="status")
@@ -305,7 +294,7 @@ def transition_control(
     )
     with store.mutation(actor) as who:
         control = get_control(store, reference)
-        require_transition(
+        errors.require_transition(
             f"crowd control {control.reference}", control.status, wanted, _CONTROL_TRANSITIONS
         )
         if wanted == "lifted":
@@ -336,15 +325,14 @@ def list_controls(
     status: str | None = None,
     starts_on: str | None = None,
 ) -> list[CrowdControl]:
-    station = network.station_code_or_none(store, station_code)
-    day = values.date_or_none(starts_on, field="starts_on")
-    return records.filtered_list(
+    return records.station_filtered_list(
         store,
         _CONTROL_SELECT,
-        ("station_code", "status", "starts_on"),
-        (station, choice_or_none(status, CONTROL_STATUSES, field="status"), day),
-        "starts_on, starts_min, station_code, area",
         _control_from_row,
+        "starts_on, starts_min, station_code, area",
+        network.station_code_or_none(store, station_code),
+        ("status", choice_or_none(status, CONTROL_STATUSES, field="status")),
+        ("starts_on", values.date_or_none(starts_on, field="starts_on")),
     )
 
 
