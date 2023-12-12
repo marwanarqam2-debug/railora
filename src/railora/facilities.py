@@ -364,13 +364,13 @@ def facility_report(store: Store) -> values.Report:
         "COUNT(DISTINCT station_code) AS stations "
         "FROM station_facilities GROUP BY kind, status ORDER BY kind, status",
         (),
-        records.dict_factory(
+        records.int_dict_factory(
             "kind",
             "status",
             "facilities",
             "capacity",
             "stations",
-            int_fields=("facilities", "capacity", "stations"),
+            text_fields=("kind", "status"),
         ),
     )
     gaps = [

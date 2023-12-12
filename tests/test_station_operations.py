@@ -45,15 +45,13 @@ class StationOpsTestCase(RailoraTestCase):
             self.store, "sam", "NEW1", "New Starter", role="conductor", home_station="BRK"
         )
 
-    def plan_shift(self, crew_code: str = "PLT1", duty: str = "platform", **kwargs: Any) -> Any:
-        options: dict[str, Any] = {
-            "duty": duty,
-            "shift_date": DAY,
-            "starts_min": parse_clock("06:00"),
-            "ends_min": parse_clock("14:00"),
-        }
-        options.update(kwargs)
-        return station_staffing.plan_shift(self.store, "sam", "ALP", crew_code, **options)
+    def plan_shift(
+        self, crew_code: str = "PLT1", duty: str = "platform", station: str = "ALP", **kwargs: Any
+    ) -> Any:
+        defaults = {"shift_date": DAY, "starts_min": 360, "ends_min": 840}
+        return station_staffing.plan_shift(
+            self.store, "sam", station, crew_code, duty=duty, **{**defaults, **kwargs}
+        )
 
     def staff_the_day(self) -> None:
         self.plan_shift("MGR1", "duty_manager")
@@ -61,14 +59,10 @@ class StationOpsTestCase(RailoraTestCase):
         self.plan_shift("GAT1", "gateline")
 
     def complete_drill(self, reference: str, **kwargs: Any) -> Any:
-        options: dict[str, Any] = {
-            "participants": 40,
-            "evacuated": 40,
-            "duration_min": 6,
-            "outcome": "pass",
-        }
-        options.update(kwargs)
-        return station_evacuation.complete_drill(self.store, "sam", reference, **options)
+        defaults = {"participants": 40, "evacuated": 40, "duration_min": 6, "outcome": "pass"}
+        return station_evacuation.complete_drill(
+            self.store, "sam", reference, **{**defaults, **kwargs}
+        )
 
     def tick_all_steps(self, reference: str) -> Any:
         return station_dispatch.record_checklist(
@@ -81,7 +75,7 @@ class StationOpsTestCase(RailoraTestCase):
         )
 
     def gate_count(self, gate: str = "GATE1", **kwargs: Any) -> Any:
-        options: dict[str, Any] = {
+        defaults: dict[str, Any] = {
             "counted_on": DAY,
             "starts_min": parse_clock("08:00"),
             "ends_min": parse_clock("09:00"),
@@ -89,19 +83,21 @@ class StationOpsTestCase(RailoraTestCase):
             "exits": 180,
             "rejected": 25,
         }
-        options.update(kwargs)
-        return station_gateline.record_gateline_count(self.store, "sam", "ALP", gate, **options)
+        return station_gateline.record_gateline_count(
+            self.store, "sam", "ALP", gate, **{**defaults, **kwargs}
+        )
 
     def info_check(self, **kwargs: Any) -> Any:
-        options: dict[str, Any] = {
+        defaults: dict[str, Any] = {
             "channel": "display",
             "checked_on": DAY,
             "checked_min": parse_clock("08:50"),
             "subject": "IC1 departure board",
             "accurate": True,
         }
-        options.update(kwargs)
-        return station_information.record_information_check(self.store, "sam", "ALP", **options)
+        return station_information.record_information_check(
+            self.store, "sam", "ALP", **{**defaults, **kwargs}
+        )
 
 
 class StaffingTests(StationOpsTestCase):
@@ -145,27 +141,9 @@ class StaffingTests(StationOpsTestCase):
     def test_double_booking_refused_across_stations(self) -> None:
         self.plan_shift()
         with self.assert_error("station_shift_overlap"):
-            station_staffing.plan_shift(
-                self.store,
-                "sam",
-                "BRK",
-                "PLT1",
-                duty="gateline",
-                shift_date=DAY,
-                starts_min=parse_clock("13:00"),
-                ends_min=parse_clock("20:00"),
-            )
+            self.plan_shift("PLT1", "gateline", station="BRK", starts_min=780, ends_min=1200)
         # Back-to-back is not an overlap.
-        later = station_staffing.plan_shift(
-            self.store,
-            "sam",
-            "BRK",
-            "PLT1",
-            duty="gateline",
-            shift_date=DAY,
-            starts_min=parse_clock("14:00"),
-            ends_min=parse_clock("20:00"),
-        )
+        later = self.plan_shift("PLT1", "gateline", station="BRK", starts_min=840, ends_min=1200)
         self.assertEqual(later.station_code, "BRK")
 
     def test_coverage_names_missing_duties_and_gaps(self) -> None:
@@ -196,9 +174,10 @@ class StaffingTests(StationOpsTestCase):
 
 class DispatchTests(StationOpsTestCase):
     def plan(self, **kwargs: Any) -> Any:
-        options: dict[str, Any] = {"platform": 1, "dispatcher_code": "DSP1"}
-        options.update(kwargs)
-        return station_dispatch.plan_dispatch(self.store, "sam", "ALP", "IC1", DAY, **options)
+        defaults: dict[str, Any] = {"platform": 1, "dispatcher_code": "DSP1"}
+        return station_dispatch.plan_dispatch(
+            self.store, "sam", "ALP", "IC1", DAY, **{**defaults, **kwargs}
+        )
 
     def test_full_dispatch_procedure_and_delay(self) -> None:
         dispatch = self.plan()
@@ -270,15 +249,14 @@ class DispatchTests(StationOpsTestCase):
 
 class CrowdTests(StationOpsTestCase):
     def count(self, headcount: int, capacity: int = 200, **kwargs: Any) -> Any:
-        options: dict[str, Any] = {
+        defaults: dict[str, Any] = {
             "area": "concourse",
             "counted_on": DAY,
             "counted_min": parse_clock("08:30"),
             "headcount": headcount,
             "capacity": capacity,
         }
-        options.update(kwargs)
-        return station_crowd.record_count(self.store, "sam", "ALP", **options)
+        return station_crowd.record_count(self.store, "sam", "ALP", **{**defaults, **kwargs})
 
     def test_levels_follow_capacity_thresholds(self) -> None:
         self.assertEqual(self.count(100).level, "normal")
@@ -398,7 +376,7 @@ class EvacuationTests(StationOpsTestCase):
 
 class CareTests(StationOpsTestCase):
     def report_case(self, **kwargs: Any) -> Any:
-        options: dict[str, Any] = {
+        defaults: dict[str, Any] = {
             "kind": "lost_child",
             "reported_on": DAY,
             "reported_min": parse_clock("10:00"),
@@ -406,8 +384,7 @@ class CareTests(StationOpsTestCase):
             "last_seen": "platform 1 footbridge stairs",
             "age_band": "5_11",
         }
-        options.update(kwargs)
-        return station_care.report_case(self.store, "sam", "ALP", **options)
+        return station_care.report_case(self.store, "sam", "ALP", **{**defaults, **kwargs})
 
     def test_reunion_clock_and_evidence(self) -> None:
         case = self.report_case()

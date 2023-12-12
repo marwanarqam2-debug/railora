@@ -3014,6 +3014,16 @@ drills due, a scorecard with unjudged components) exit 1.
 - `station ops-info-report --from DATE --to DATE` — accuracy rate
   and uncorrected debt by station and channel.
 
+### Handbook and digest
+
+- `station ops-handbook` — procedure topics index; each topic names
+  the register that records it. `station ops-handbook-show CODE`,
+  `station ops-handbook-search WORD`.
+- `station ops-digest STATION --on DATE` — one station-day across
+  coverage, dispatch, crowd, care, gateline, information,
+  presentation and drill state, with an attention list of facts
+  needing a decision. Partial (exit 1) while attention is non-empty.
+
 ### Scorecards
 
 - `station ops-scorecard STATION --from DATE --to DATE` — weighted

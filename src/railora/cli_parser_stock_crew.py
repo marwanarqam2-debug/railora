@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 from railora.cli_parser_helpers import args as _args
 from railora.cli_parser_helpers import group as _group
 from railora.cli_parser_helpers import id_arg as _id
+from railora.cli_parser_helpers import leaf_table as _leaf_table
 from railora.cli_parser_helpers import life_args as _life_args
 from railora.cli_parser_helpers import note as _note
 from railora.cli_parser_helpers import on as _on
@@ -134,12 +135,14 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
     _status(clist)
     clist.add_argument("--kind", default=None)
     _on(clist)
-    for name, help_text in (
-        ("component-due", "components overdue or due soon"),
-        ("component-report", "components by kind and health"),
-    ):
-        sub = stock_cmd.add_parser(name, help=help_text)
-        _on(sub, required=True)
+    _leaf_table(
+        stock_cmd,
+        (
+            ("component-due", "components overdue or due soon"),
+            ("component-report", "components by kind and health"),
+        ),
+        lambda sub: _on(sub, required=True),
+    )
     cert_horizon = stock_cmd.add_parser("component-horizon", help="calendar-life expiry horizon")
     _on(cert_horizon, required=True)
     cert_horizon.add_argument("--within-days", type=int, default=90)
@@ -224,13 +227,15 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
     cert_comp = crew_cmd.add_parser("cert-compliance", help="role certificate standing")
     _args(cert_comp, "code")
     cert_comp.add_argument("--on", dest="on_date", default=None)
-    for name, help_text in (
-        ("cert-gaps", "members blocked by missing certificates"),
-        ("cert-report", "certificates by kind and state"),
-        ("cert-matrix", "required certificates by role"),
-    ):
-        sub = crew_cmd.add_parser(name, help=help_text)
-        sub.add_argument("--on", dest="on_date", default=None)
+    _leaf_table(
+        crew_cmd,
+        (
+            ("cert-gaps", "members blocked by missing certificates"),
+            ("cert-report", "certificates by kind and state"),
+            ("cert-matrix", "required certificates by role"),
+        ),
+        lambda sub: sub.add_argument("--on", dest="on_date", default=None),
+    )
     cert_horizon = crew_cmd.add_parser("cert-horizon", help="certificates expiring soon")
     cert_horizon.add_argument("--on", dest="on_date", required=True)
     cert_horizon.add_argument("--within-days", type=int, default=90)
@@ -253,14 +258,17 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
     period_create.add_argument("--require-certificates", action="store_true")
     period_list = crew_cmd.add_parser("roster-period-list", help="list roster periods")
     _status(period_list)
-    for name, help_text in (
-        ("roster-period-show", "roster period with coverage summary"),
-        ("roster-period-publish", "publish a draft roster period"),
-        ("roster-period-lock", "lock a published roster period"),
-        ("roster-template-adherence", "template pattern against actual roster"),
-    ):
-        sub = crew_cmd.add_parser(name, help=help_text)
-        sub.add_argument("code")
+    _leaf_table(
+        crew_cmd,
+        (
+            ("roster-period-show", "roster period with coverage summary"),
+            ("roster-period-publish", "publish a draft roster period"),
+            ("roster-period-lock", "lock a published roster period"),
+            ("roster-template-adherence", "template pattern against actual roster"),
+        ),
+        None,
+        "code",
+    )
     template_create = crew_cmd.add_parser("roster-template-create", help="define a weekly pattern")
     _args(template_create, "code", "name")
     template_create.add_argument("--role", required=True)

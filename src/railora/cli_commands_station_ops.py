@@ -7,18 +7,24 @@ import argparse
 import railora.station_care as station_care
 import railora.station_cleaning as station_cleaning
 import railora.station_crowd as station_crowd
+import railora.station_digest as station_digest
 import railora.station_dispatch as station_dispatch
 import railora.station_evacuation as station_evacuation
 import railora.station_gateline as station_gateline
+import railora.station_handbook as station_handbook
 import railora.station_information as station_information
 import railora.station_scorecard as station_scorecard
 import railora.station_staffing as station_staffing
-from railora.cli_handlers import Handler, clock_or_none, dicts, listed
+from railora.cli_handlers import (
+    Handler,
+    clock_or_none,
+    dated_report,
+    dicts,
+    listed,
+    range_report,
+    transitions,
+)
 from railora.values import parse_clock
-
-
-def _shift_transition(status: str) -> Handler:
-    return lambda a, s: station_staffing.transition_shift(s, a.actor, a.reference, status).to_dict()
 
 
 def _dispatch_transition(status: str) -> Handler:
@@ -30,10 +36,6 @@ def _dispatch_transition(status: str) -> Handler:
         at_min=clock_or_none(a.at, field="at"),
         reason=a.reason or "",
     ).to_dict()
-
-
-def _control_transition(status: str) -> Handler:
-    return lambda a, s: station_crowd.transition_control(s, a.actor, a.reference, status).to_dict()
 
 
 def _case_transition(status: str) -> Handler:
@@ -74,12 +76,8 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         )
     ),
     "ops-shift-show": lambda a, s: station_staffing.get_shift(s, a.reference).to_dict(),
-    "ops-shift-activate": _shift_transition("active"),
-    "ops-shift-complete": _shift_transition("completed"),
-    "ops-shift-cancel": _shift_transition("cancelled"),
-    "ops-shift-absent": _shift_transition("absent"),
     "ops-coverage": lambda a, s: station_staffing.station_day_coverage(s, a.station, a.date),
-    "ops-staffing-report": lambda a, s: station_staffing.staffing_report(s, a.from_date, a.to_date),
+    "ops-staffing-report": range_report(station_staffing.staffing_report),
     "ops-dispatch-plan": lambda a, s: station_dispatch.plan_dispatch(
         s,
         a.actor,
@@ -109,7 +107,7 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
             s, station_code=a.station, status=a.status, service_date=a.date
         )
     ),
-    "ops-dispatch-report": lambda a, s: station_dispatch.dispatch_report(s, a.from_date, a.to_date),
+    "ops-dispatch-report": range_report(station_dispatch.dispatch_report),
     "ops-crowd-count": lambda a, s: station_crowd.record_count(
         s,
         a.actor,
@@ -142,8 +140,6 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         assistance_note=a.assistance_note or "",
     ).to_dict(),
     "ops-crowd-control-show": lambda a, s: station_crowd.get_control(s, a.reference).to_dict(),
-    "ops-crowd-control-activate": _control_transition("active"),
-    "ops-crowd-control-cancel": _control_transition("cancelled"),
     "ops-crowd-control-lift": lambda a, s: station_crowd.transition_control(
         s, a.actor, a.reference, "lifted", at_min=parse_clock(a.at, field="at")
     ).to_dict(),
@@ -152,7 +148,7 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
             s, station_code=a.station, status=a.status, starts_on=a.date
         )
     ),
-    "ops-crowd-report": lambda a, s: station_crowd.crowd_report(s, a.from_date, a.to_date),
+    "ops-crowd-report": range_report(station_crowd.crowd_report),
     "ops-drill-schedule": lambda a, s: station_evacuation.schedule_drill(
         s,
         a.actor,
@@ -181,7 +177,7 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
             s, station_code=a.station, status=a.status, kind=a.kind
         )
     ),
-    "ops-drills-due": lambda a, s: station_evacuation.drills_due(s, a.on_date),
+    "ops-drills-due": dated_report(station_evacuation.drills_due),
     "ops-case-report": lambda a, s: station_care.report_case(
         s,
         a.actor,
@@ -221,7 +217,7 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         )
     ),
     "ops-cases-open": lambda a, s: dicts(station_care.open_cases(s, a.station)),
-    "ops-care-report": lambda a, s: station_care.care_report(s, a.from_date, a.to_date),
+    "ops-care-report": range_report(station_care.care_report),
     "ops-cleaning-record": lambda a, s: station_cleaning.record_cleaning(
         s,
         a.actor,
@@ -244,7 +240,7 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
             s, station_code=a.station, area=a.area, remedial_status=a.remedial_status
         )
     ),
-    "ops-cleaning-report": lambda a, s: station_cleaning.cleaning_report(s, a.from_date, a.to_date),
+    "ops-cleaning-report": range_report(station_cleaning.cleaning_report),
     "ops-gateline-count": lambda a, s: station_gateline.record_gateline_count(
         s,
         a.actor,
@@ -288,7 +284,7 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
             s, station_code=a.station, status=a.status, kind=a.kind
         )
     ),
-    "ops-gateline-report": lambda a, s: station_gateline.gateline_report(s, a.from_date, a.to_date),
+    "ops-gateline-report": range_report(station_gateline.gateline_report),
     "ops-info-check": lambda a, s: station_information.record_information_check(
         s,
         a.actor,
@@ -313,11 +309,35 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
             s, station_code=a.station, channel=a.channel, checked_on=a.date
         )
     ),
-    "ops-info-report": lambda a, s: station_information.information_report(
-        s, a.from_date, a.to_date
-    ),
+    "ops-info-report": range_report(station_information.information_report),
     "ops-scorecard": lambda a, s: station_scorecard.station_scorecard(
         s, a.station, a.from_date, a.to_date
     ),
-    "ops-scorecards": lambda a, s: station_scorecard.scorecard_report(s, a.from_date, a.to_date),
+    "ops-scorecards": range_report(station_scorecard.scorecard_report),
+    "ops-digest": lambda a, s: station_digest.station_day_digest(s, a.station, a.on_date),
+    "ops-handbook": lambda _a, _s: station_handbook.handbook_index(),
+    "ops-handbook-show": lambda a, _s: station_handbook.get_topic(a.code).to_dict(),
+    "ops-handbook-search": lambda a, _s: dicts(station_handbook.search_topics(a.word)),
 }
+
+STATION_OPS_COMMANDS.update(
+    transitions(
+        lambda a, s, status: station_staffing.transition_shift(
+            s, a.actor, a.reference, status
+        ).to_dict(),
+        (
+            ("ops-shift-activate", "active"),
+            ("ops-shift-complete", "completed"),
+            ("ops-shift-cancel", "cancelled"),
+            ("ops-shift-absent", "absent"),
+        ),
+    )
+)
+STATION_OPS_COMMANDS.update(
+    transitions(
+        lambda a, s, status: station_crowd.transition_control(
+            s, a.actor, a.reference, status
+        ).to_dict(),
+        (("ops-crowd-control-activate", "active"), ("ops-crowd-control-cancel", "cancelled")),
+    )
+)

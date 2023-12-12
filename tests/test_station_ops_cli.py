@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import unittest
 
+from railora import station_crowd
 from railora_fixtures import DAY
 from test_station_operations import StationOpsTestCase
 
@@ -344,6 +345,48 @@ class StationOpsCliTests(StationOpsTestCase):
         )
         self.assertEqual(code, 2)
         self.assertIn("validation_error", err)
+
+
+class HandbookCliTests(StationOpsTestCase):
+    def test_handbook_index_show_and_search(self) -> None:
+        index = self.cli_ok("station", "ops-handbook")
+        codes = [topic["code"] for topic in index["topics"]]  # type: ignore[union-attr]
+        self.assertIn("dispatch-procedure", codes)
+        self.assertIn("lost-child", codes)
+        self.assertEqual(index["count"], len(codes))
+        topic = self.cli_ok("station", "ops-handbook-show", "crowd-counting")
+        self.assertEqual(topic["register"], "crowd_counts")
+        self.assertIn("sixty percent", str(topic["summary"]))
+        hits = self.cli_ok("station", "ops-handbook-search", "muster")
+        hit_codes = [hit["code"] for hit in hits]  # type: ignore[union-attr]
+        self.assertIn("evacuation-drill", hit_codes)
+        code, _out, err = self.run_cli_text(
+            "station", "ops-handbook-show", "no-such-topic", json_output=True
+        )
+        self.assertEqual(code, 1)
+        self.assertIn("handbook_topic_not_found", err)
+
+
+class DigestCliTests(StationOpsTestCase):
+    def test_digest_joins_the_day_and_names_attention(self) -> None:
+        crowd_kwargs = {"area": "concourse", "counted_on": DAY, "counted_min": 510}
+        station_crowd.record_count(
+            self.store, "sam", "ALP", headcount=260, capacity=200, **crowd_kwargs
+        )
+        digest = self.cli_partial("station", "ops-digest", "ALP", "--on", DAY)
+        self.assertEqual(digest["station"], "ALP")
+        self.assertEqual(digest["crowd"]["critical_counts"], 1)  # type: ignore[index]
+        attention = " ".join(digest["attention"])  # type: ignore[arg-type]
+        self.assertIn("concourse critical at 130% of capacity", attention)
+        self.assertIn("minimum duties unstaffed", attention)
+        self.assertIn("evacuation drill overdue", attention)
+        self.assertTrue(digest["evacuation"]["drill_overdue"])  # type: ignore[index]
+
+    def test_digest_quiet_station_still_reports(self) -> None:
+        digest = self.cli_partial("station", "ops-digest", "BRK", "--on", DAY)
+        self.assertEqual(digest["gateline"]["passengers"], 0)  # type: ignore[index]
+        self.assertEqual(digest["dispatch"]["planned"], 0)  # type: ignore[index]
+        self.assertIsNone(digest["crowd"]["peak_occupancy_percent"])  # type: ignore[index]
 
 
 if __name__ == "__main__":

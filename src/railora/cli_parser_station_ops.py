@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from railora.cli_parser_helpers import args, on, range_args, station_option, status
+from railora.cli_parser_helpers import (
+    args,
+    leaf_table,
+    on,
+    range_args,
+    station_option,
+    status,
+)
 
 if TYPE_CHECKING:
     import argparse
@@ -33,8 +40,7 @@ def _reference(parser: argparse.ArgumentParser) -> None:
 
 def _reference_leaves(station: SubParsers, *leaves: tuple[str, str]) -> None:
     """Reference-only leaves declared as (name, help) pairs."""
-    for name, help_text in leaves:
-        _reference(station.add_parser(name, help=help_text))
+    leaf_table(station, leaves, None, "reference")
 
 
 def add_station_ops_commands(station: SubParsers) -> None:
@@ -74,15 +80,16 @@ def add_station_ops_commands(station: SubParsers) -> None:
         ("ops-dispatch-show", "show one platform dispatch"),
         ("ops-dispatch-cancel", "cancel a platform dispatch"),
     )
-    for name, help_text in (
-        ("ops-dispatch-ready", "call a train ready"),
-        ("ops-dispatch-held", "hold a train at the platform"),
-        ("ops-dispatch-departed", "record the train dispatched"),
-    ):
-        leaf = station.add_parser(name, help=help_text)
-        _reference(leaf)
-        _options(leaf, "--at")
-        _options(leaf, "--reason")
+    leaf_table(
+        station,
+        (
+            ("ops-dispatch-ready", "call a train ready"),
+            ("ops-dispatch-held", "hold a train at the platform"),
+            ("ops-dispatch-departed", "record the train dispatched"),
+        ),
+        lambda leaf: _options(leaf, "--at", "--reason"),
+        "reference",
+    )
     dispatch_list = station.add_parser("ops-dispatch-list", help="list platform dispatches")
     station_option(dispatch_list)
     status(dispatch_list)
@@ -146,14 +153,16 @@ def add_station_ops_commands(station: SubParsers) -> None:
     args(case, "station")
     _options(case, "--kind", "--date", "--at", "--description", required=True)
     _options(case, "--last-seen", "--age-band", "--assistance", "--lost-property")
-    for name, help_text in (
-        ("ops-case-show", "show one vulnerable-passenger case"),
-        ("ops-case-searching", "mark a case searching"),
-        ("ops-case-close", "close a vulnerable-passenger case"),
-    ):
-        leaf = station.add_parser(name, help=help_text)
-        _reference(leaf)
-        leaf.add_argument("--safeguarding-referral", action="store_true")
+    leaf_table(
+        station,
+        (
+            ("ops-case-show", "show one vulnerable-passenger case"),
+            ("ops-case-searching", "mark a case searching"),
+            ("ops-case-close", "close a vulnerable-passenger case"),
+        ),
+        lambda leaf: leaf.add_argument("--safeguarding-referral", action="store_true"),
+        "reference",
+    )
     reunite = station.add_parser("ops-case-reunited", help="reunite a vulnerable passenger")
     _reference(reunite)
     _options(reunite, "--found-at", "--reunited-with", required=True)
@@ -235,3 +244,11 @@ def add_station_ops_commands(station: SubParsers) -> None:
     range_args(scorecard)
     scorecards = station.add_parser("ops-scorecards", help="all stations ranked")
     range_args(scorecards)
+    station.add_parser("ops-handbook", help="station operations handbook index")
+    handbook_show = station.add_parser("ops-handbook-show", help="one handbook topic")
+    args(handbook_show, "code")
+    handbook_search = station.add_parser("ops-handbook-search", help="search the handbook")
+    args(handbook_search, "word")
+    digest = station.add_parser("ops-digest", help="one station-day across every ops register")
+    args(digest, "station")
+    on(digest, required=True)

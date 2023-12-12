@@ -28,6 +28,7 @@ from railora.cli_parser_helpers import group as _group
 from railora.cli_parser_helpers import id_leaves as _id_leaves
 from railora.cli_parser_helpers import int_options as _ints
 from railora.cli_parser_helpers import leaf as _leaf
+from railora.cli_parser_helpers import leaf_table as _leaf_table
 from railora.cli_parser_helpers import named_leaves as _ref_leaves
 from railora.cli_parser_helpers import note as _note
 from railora.cli_parser_helpers import on as _on
@@ -224,12 +225,15 @@ def add_operations_commands(commands: SubParsers) -> None:
     _leaf(reports, "overview", "network overview")
     _leaf(reports, "metrics", "prometheus text metrics")
     _leaf(reports, "load", "seats sold against formation capacity", "service", "date")
-    for name, help_text in (
-        ("punctuality", "incident delay by service over a range"),
-        ("possessions", "possession calendar over a range"),
-        ("revenue-range", "daily net revenue over a range"),
-    ):
-        _range_args(_leaf(reports, name, help_text))
+    _leaf_table(
+        reports,
+        (
+            ("punctuality", "incident delay by service over a range"),
+            ("possessions", "possession calendar over a range"),
+            ("revenue-range", "daily net revenue over a range"),
+        ),
+        _range_args,
+    )
 
     export = _leaf(commands, "export", "export network as JSON or CSV", "path")
     export.add_argument("--csv", action="store_true", help="stations as CSV")
