@@ -182,8 +182,9 @@ list_information_checks = records.station_list_factory(
 
 def information_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Accuracy rate and uncorrected debt by station and channel."""
-    first, last = values.year_range_text(from_date, to_date)
-    checks = records.in_date_range(list_information_checks(store), "checked_on", first, last)
+    first, last, checks = records.range_filter(
+        list_information_checks(store), "checked_on", from_date, to_date
+    )
     grouped: dict[tuple[str, str], list[InformationCheck]] = {}
     for item in checks:
         grouped.setdefault((item.station_code, item.channel), []).append(item)

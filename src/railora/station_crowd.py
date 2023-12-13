@@ -324,8 +324,9 @@ list_controls = records.station_list_factory(
 
 def crowd_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Peak occupancy, critical counts and controls by station and area."""
-    first, last = values.year_range_text(from_date, to_date)
-    in_range = records.in_date_range(list_counts(store), "counted_on", first, last)
+    first, last, in_range = records.range_filter(
+        list_counts(store), "counted_on", from_date, to_date
+    )
     grouped: dict[tuple[str, str], list[CrowdCount]] = {}
     for count in in_range:
         grouped.setdefault((count.station_code, count.area), []).append(count)

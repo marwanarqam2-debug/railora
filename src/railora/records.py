@@ -492,3 +492,11 @@ def in_date_range(items: list[T], date_attr: str, first: str, last: str) -> list
     attribute name is the only difference between those filters.
     """
     return [item for item in items if first <= str(getattr(item, date_attr)) <= last]
+
+
+def range_filter(
+    items: list[T], date_attr: str, from_date: str, to_date: str
+) -> tuple[str, str, list[T]]:
+    """A report range validated once, with the register filtered to it."""
+    first, last = values.year_range_text(from_date, to_date)
+    return first, last, in_date_range(items, date_attr, first, last)

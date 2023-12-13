@@ -237,8 +237,7 @@ def open_cases(store: Store, station_code: str | None = None) -> list[Vulnerable
 
 def care_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Reunion speed and escalations over a range."""
-    first, last = values.year_range_text(from_date, to_date)
-    cases = records.in_date_range(list_cases(store), "reported_on", first, last)
+    first, last, cases = records.range_filter(list_cases(store), "reported_on", from_date, to_date)
     reunions = [case.minutes_to_reunion for case in cases if case.minutes_to_reunion is not None]
     return {
         **values.range_fields(first, last),

@@ -311,8 +311,9 @@ list_failures = records.station_list_factory(
 
 def gateline_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Throughput, rejection and failures by station."""
-    first, last = values.year_range_text(from_date, to_date)
-    counts = records.in_date_range(list_gateline_counts(store), "counted_on", first, last)
+    first, last, counts = records.range_filter(
+        list_gateline_counts(store), "counted_on", from_date, to_date
+    )
     failures = records.in_date_range(list_failures(store), "failed_on", first, last)
     stations = sorted(
         {item.station_code for item in counts} | {item.station_code for item in failures}

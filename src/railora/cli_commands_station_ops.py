@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from typing import TypedDict
 
 import railora.station_care as station_care
 import railora.station_cleaning as station_cleaning
@@ -29,29 +30,42 @@ from railora.cli_handlers import (
 from railora.values import parse_clock
 
 
-def _dispatch_transition(status: str) -> Handler:
-    return lambda a, s: station_dispatch.transition_dispatch(
-        s,
+def _dispatch_transition(a: argparse.Namespace, s: object, status: str) -> object:
+    return station_dispatch.transition_dispatch(
+        s,  # type: ignore[arg-type]
         a.actor,
         a.reference,
         status,
-        at_min=clock_or_none(a.at, field="at"),
-        reason=a.reason or "",
+        at_min=clock_or_none(getattr(a, "at", None), field="at"),
+        reason=getattr(a, "reason", "") or "",
     ).to_dict()
 
 
-def _case_transition(status: str) -> Handler:
-    return lambda a, s: station_care.transition_case(
-        s,
+def _case_transition(a: argparse.Namespace, s: object, status: str) -> object:
+    """One case transition; reunion and escalation carry their evidence."""
+    return station_care.transition_case(
+        s,  # type: ignore[arg-type]
         a.actor,
         a.reference,
         status,
+        found_min=clock_or_none(getattr(a, "found_at", None), field="found-at"),
+        reunited_with=getattr(a, "reunited_with", "") or "",
+        reason=getattr(a, "reason", "") or "",
         safeguarding_referral=a.safeguarding_referral,
     ).to_dict()
 
 
-def _window(a: argparse.Namespace) -> tuple[int, int]:
-    return parse_clock(a.starts, field="from-time"), parse_clock(a.ends, field="to-time")
+class _WindowKwargs(TypedDict):
+    starts_min: int
+    ends_min: int
+
+
+def _window(a: argparse.Namespace) -> _WindowKwargs:
+    """The --from-time/--to-time pair as domain keywords, parsed once."""
+    return {
+        "starts_min": parse_clock(a.starts, field="from-time"),
+        "ends_min": parse_clock(a.ends, field="to-time"),
+    }
 
 
 STATION_OPS_COMMANDS: dict[str, Handler] = {
@@ -62,8 +76,7 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         a.crew,
         duty=a.duty,
         shift_date=a.date,
-        starts_min=_window(a)[0],
-        ends_min=_window(a)[1],
+        **_window(a),
         required_cert=a.required_cert,
         note=a.note or "",
     ).to_dict(),
@@ -98,12 +111,6 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         signal_observed=a.signal_observed,
     ).to_dict(),
     "ops-dispatch-show": lambda a, s: station_dispatch.get_dispatch(s, a.reference).to_dict(),
-    "ops-dispatch-ready": _dispatch_transition("ready"),
-    "ops-dispatch-held": _dispatch_transition("held"),
-    "ops-dispatch-departed": _dispatch_transition("dispatched"),
-    "ops-dispatch-cancel": lambda a, s: station_dispatch.transition_dispatch(
-        s, a.actor, a.reference, "cancelled"
-    ).to_dict(),
     "ops-dispatch-list": listed(
         lambda a, s: station_dispatch.list_dispatches(
             s, station_code=a.station, status=a.status, service_date=a.date
@@ -135,8 +142,7 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         kind=a.kind,
         area=a.area,
         starts_on=a.date,
-        starts_min=_window(a)[0],
-        ends_min=_window(a)[1],
+        **_window(a),
         reason=a.reason,
         disruption_reference=a.disruption,
         assistance_note=a.assistance_note or "",
@@ -194,25 +200,6 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         lost_property_reference=a.lost_property,
     ).to_dict(),
     "ops-case-show": lambda a, s: station_care.get_case(s, a.reference).to_dict(),
-    "ops-case-searching": _case_transition("searching"),
-    "ops-case-close": _case_transition("closed"),
-    "ops-case-reunited": lambda a, s: station_care.transition_case(
-        s,
-        a.actor,
-        a.reference,
-        "reunited",
-        found_min=parse_clock(a.found_at, field="found-at"),
-        reunited_with=a.reunited_with,
-        safeguarding_referral=a.safeguarding_referral,
-    ).to_dict(),
-    "ops-case-escalate": lambda a, s: station_care.transition_case(
-        s,
-        a.actor,
-        a.reference,
-        "escalated",
-        reason=a.reason,
-        safeguarding_referral=a.safeguarding_referral,
-    ).to_dict(),
     "ops-cases": listed(
         lambda a, s: station_care.list_cases(
             s, station_code=a.station, status=a.status, kind=a.kind
@@ -249,8 +236,7 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         a.station,
         a.gate,
         counted_on=a.date,
-        starts_min=_window(a)[0],
-        ends_min=_window(a)[1],
+        **_window(a),
         entries=a.entries,
         exits=a.exits,
         rejected=a.rejected,
@@ -343,5 +329,27 @@ STATION_OPS_COMMANDS.update(
             s, a.actor, a.reference, status
         ).to_dict(),
         (("ops-crowd-control-activate", "active"), ("ops-crowd-control-cancel", "cancelled")),
+    )
+)
+STATION_OPS_COMMANDS.update(
+    transitions(
+        _case_transition,
+        (
+            ("ops-case-searching", "searching"),
+            ("ops-case-close", "closed"),
+            ("ops-case-reunited", "reunited"),
+            ("ops-case-escalate", "escalated"),
+        ),
+    )
+)
+STATION_OPS_COMMANDS.update(
+    transitions(
+        _dispatch_transition,
+        (
+            ("ops-dispatch-ready", "ready"),
+            ("ops-dispatch-held", "held"),
+            ("ops-dispatch-departed", "dispatched"),
+            ("ops-dispatch-cancel", "cancelled"),
+        ),
     )
 )

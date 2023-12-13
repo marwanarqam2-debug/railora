@@ -185,8 +185,9 @@ list_cleaning = records.station_list_factory(
 
 def cleaning_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Presentation scores and remedial debt by station over a range."""
-    first, last = values.year_range_text(from_date, to_date)
-    items = records.in_date_range(list_cleaning(store), "inspected_on", first, last)
+    first, last, items = records.range_filter(
+        list_cleaning(store), "inspected_on", from_date, to_date
+    )
     by_station: dict[str, list[CleaningInspection]] = {}
     for item in items:
         by_station.setdefault(item.station_code, []).append(item)
