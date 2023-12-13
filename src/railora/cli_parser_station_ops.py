@@ -254,3 +254,5 @@ def add_station_ops_commands(station: SubParsers) -> None:
     on(digest, required=True)
     snapshot = station.add_parser("ops-snapshot", help="station operations registers snapshot")
     station_option(snapshot)
+    readiness = station.add_parser("ops-readiness", help="stations ranked by attention needed")
+    on(readiness, required=True)

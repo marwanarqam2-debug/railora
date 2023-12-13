@@ -410,5 +410,16 @@ class SnapshotCliTests(StationOpsTestCase):
         self.assertEqual(quiet["total_records"], 0)
 
 
+class ReadinessCliTests(StationOpsTestCase):
+    def test_readiness_ranks_attention_first(self) -> None:
+        readiness = self.cli_ok("station", "ops-readiness", "--on", DAY)
+        stations = readiness["stations"]  # type: ignore[assignment]
+        self.assertEqual(len(stations), 3)
+        counts = [entry["attention_count"] for entry in stations]
+        self.assertEqual(counts, sorted(counts, reverse=True))
+        self.assertEqual(readiness["date"], DAY)
+        self.assertIn(stations[0]["band"], ("watch", "strained", "critical"))
+
+
 if __name__ == "__main__":
     unittest.main()
