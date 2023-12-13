@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 from railora import errors, network, records, values
 from railora.store import Store, utc_now_iso
-from railora.values import choice_or_none, parse_date, require_choice, require_int_range
+from railora.values import parse_date, require_choice, require_int_range
 
 INFO_CHANNELS = ("pa", "display", "help_point", "poster")
 
@@ -169,28 +169,21 @@ def correct_information(
     return get_information_check(store, reference)
 
 
-def list_information_checks(
-    store: Store,
-    *,
-    station_code: str | None = None,
-    channel: str | None = None,
-    checked_on: str | None = None,
-) -> list[InformationCheck]:
-    return records.station_filtered_list(
-        store,
-        _INFO_SELECT,
-        _info_from_row,
-        "checked_on DESC, checked_min DESC, station_code, channel",
-        network.station_code_or_none(store, station_code),
-        ("channel", choice_or_none(channel, INFO_CHANNELS, field="channel")),
-        ("checked_on", values.date_or_none(checked_on, field="checked_on")),
-    )
+list_information_checks = records.station_list_factory(
+    _INFO_SELECT,
+    _info_from_row,
+    "checked_on DESC, checked_min DESC, station_code, channel",
+    (
+        ("channel", "channel", values.choice_validator(INFO_CHANNELS, field="channel")),
+        ("checked_on", "checked_on", values.date_validator(field="checked_on")),
+    ),
+)
 
 
 def information_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Accuracy rate and uncorrected debt by station and channel."""
     first, last = values.year_range_text(from_date, to_date)
-    checks = [item for item in list_information_checks(store) if first <= item.checked_on <= last]
+    checks = records.in_date_range(list_information_checks(store), "checked_on", first, last)
     grouped: dict[tuple[str, str], list[InformationCheck]] = {}
     for item in checks:
         grouped.setdefault((item.station_code, item.channel), []).append(item)

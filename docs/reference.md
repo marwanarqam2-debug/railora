@@ -3019,6 +3019,8 @@ drills due, a scorecard with unjudged components) exit 1.
 - `station ops-handbook` — procedure topics index; each topic names
   the register that records it. `station ops-handbook-show CODE`,
   `station ops-handbook-search WORD`.
+- `station ops-snapshot [--station S]` — register counts, open work
+  and governing handbook topics across station operations.
 - `station ops-digest STATION --on DATE` — one station-day across
   coverage, dispatch, crowd, care, gateline, information,
   presentation and drill state, with an attention list of facts

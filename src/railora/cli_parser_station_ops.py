@@ -252,3 +252,5 @@ def add_station_ops_commands(station: SubParsers) -> None:
     digest = station.add_parser("ops-digest", help="one station-day across every ops register")
     args(digest, "station")
     on(digest, required=True)
+    snapshot = station.add_parser("ops-snapshot", help="station operations registers snapshot")
+    station_option(snapshot)

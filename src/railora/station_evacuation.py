@@ -19,7 +19,7 @@ from datetime import timedelta
 from railora import network, records, values
 from railora.errors import ConflictError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
-from railora.values import choice_or_none, parse_date, require_choice, require_int_range
+from railora.values import parse_date, require_choice, require_int_range
 
 DRILL_KINDS = ("drill", "real")
 DRILL_STATUSES = ("scheduled", "completed", "cancelled")
@@ -156,22 +156,15 @@ def cancel_drill(store: Store, actor: str | None, reference: str) -> EvacuationD
     return get_drill(store, reference)
 
 
-def list_drills(
-    store: Store,
-    *,
-    station_code: str | None = None,
-    status: str | None = None,
-    kind: str | None = None,
-) -> list[EvacuationDrill]:
-    return records.station_filtered_list(
-        store,
-        _DRILL_SELECT,
-        _drill_from_row,
-        "scheduled_on DESC, station_code",
-        network.station_code_or_none(store, station_code),
-        ("status", choice_or_none(status, DRILL_STATUSES, field="status")),
-        ("kind", choice_or_none(kind, DRILL_KINDS, field="kind")),
-    )
+list_drills = records.station_list_factory(
+    _DRILL_SELECT,
+    _drill_from_row,
+    "scheduled_on DESC, station_code",
+    (
+        ("status", "status", values.choice_validator(DRILL_STATUSES, field="status")),
+        ("kind", "kind", values.choice_validator(DRILL_KINDS, field="kind")),
+    ),
+)
 
 
 def drills_due(store: Store, on_date: str) -> values.Report:

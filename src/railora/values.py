@@ -10,6 +10,7 @@ smuggle ambiguity into a bare number.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
@@ -261,6 +262,21 @@ def choice_or_none(value: str | None, choices: tuple[str, ...], *, field: str) -
 def date_or_none(value: str | None, *, field: str) -> str | None:
     """An optional date filter as ISO text, or None when absent."""
     return parse_date(value, field=field).isoformat() if value else None
+
+
+def choice_validator(choices: tuple[str, ...], *, field: str) -> Callable[[str | None], str | None]:
+    """A list-filter validator bound to one choice set, for factories."""
+    return lambda value: choice_or_none(value, choices, field=field)
+
+
+def date_validator(*, field: str) -> Callable[[str | None], str | None]:
+    """A list-filter validator bound to one date field, for factories."""
+    return lambda value: date_or_none(value, field=field)
+
+
+def code_validator(*, field: str) -> Callable[[str | None], str | None]:
+    """A list-filter validator bound to one code field, for factories."""
+    return lambda value: code_or_none(value, field=field)
 
 
 def date_or_today(value: str | None, *, field: str) -> date:

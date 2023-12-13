@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from railora import errors, network, records, values
 from railora.errors import ConflictError, Transitions
 from railora.store import Store, utc_now_iso
-from railora.values import choice_or_none, parse_date, require_choice, require_int_range
+from railora.values import parse_date, require_choice, require_int_range
 
 CROWD_AREAS = ("concourse", "platform", "gateline", "subway", "footbridge", "ticket_hall")
 COUNT_SOURCES = ("manual", "sensor", "gateline", "cctv_estimate")
@@ -203,22 +203,15 @@ def record_count(
     return get_count(store, reference)
 
 
-def list_counts(
-    store: Store,
-    *,
-    station_code: str | None = None,
-    counted_on: str | None = None,
-    area: str | None = None,
-) -> list[CrowdCount]:
-    return records.station_filtered_list(
-        store,
-        _COUNT_SELECT,
-        _count_from_row,
-        "counted_on DESC, counted_min DESC, station_code, area",
-        network.station_code_or_none(store, station_code),
-        ("counted_on", values.date_or_none(counted_on, field="counted_on")),
-        ("area", choice_or_none(area, CROWD_AREAS, field="area")),
-    )
+list_counts = records.station_list_factory(
+    _COUNT_SELECT,
+    _count_from_row,
+    "counted_on DESC, counted_min DESC, station_code, area",
+    (
+        ("counted_on", "counted_on", values.date_validator(field="counted_on")),
+        ("area", "area", values.choice_validator(CROWD_AREAS, field="area")),
+    ),
+)
 
 
 def plan_control(
@@ -318,29 +311,21 @@ def transition_control(
     return get_control(store, reference)
 
 
-def list_controls(
-    store: Store,
-    *,
-    station_code: str | None = None,
-    status: str | None = None,
-    starts_on: str | None = None,
-) -> list[CrowdControl]:
-    return records.station_filtered_list(
-        store,
-        _CONTROL_SELECT,
-        _control_from_row,
-        "starts_on, starts_min, station_code, area",
-        network.station_code_or_none(store, station_code),
-        ("status", choice_or_none(status, CONTROL_STATUSES, field="status")),
-        ("starts_on", values.date_or_none(starts_on, field="starts_on")),
-    )
+list_controls = records.station_list_factory(
+    _CONTROL_SELECT,
+    _control_from_row,
+    "starts_on, starts_min, station_code, area",
+    (
+        ("status", "status", values.choice_validator(CONTROL_STATUSES, field="status")),
+        ("starts_on", "starts_on", values.date_validator(field="starts_on")),
+    ),
+)
 
 
 def crowd_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Peak occupancy, critical counts and controls by station and area."""
     first, last = values.year_range_text(from_date, to_date)
-    counts = list_counts(store)
-    in_range = [count for count in counts if first <= count.counted_on <= last]
+    in_range = records.in_date_range(list_counts(store), "counted_on", first, last)
     grouped: dict[tuple[str, str], list[CrowdCount]] = {}
     for count in in_range:
         grouped.setdefault((count.station_code, count.area), []).append(count)

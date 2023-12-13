@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from railora import certifications, crew, network, records, values
 from railora.errors import ConflictError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
-from railora.values import choice_or_none, date_or_none, parse_date, require_choice
+from railora.values import parse_date, require_choice
 
 STATION_DUTIES = (
     "duty_manager",
@@ -195,26 +195,17 @@ def transition_shift(store: Store, actor: str | None, reference: str, target: st
     return get_shift(store, reference)
 
 
-def list_shifts(
-    store: Store,
-    *,
-    station_code: str | None = None,
-    crew_code: str | None = None,
-    shift_date: str | None = None,
-    status: str | None = None,
-    duty: str | None = None,
-) -> list[StationShift]:
-    return records.station_filtered_list(
-        store,
-        _SHIFT_SELECT,
-        _shift_from_row,
-        "shift_date, starts_min, station_code, duty",
-        network.station_code_or_none(store, station_code),
-        ("crew_code", values.code_or_none(crew_code, field="crew code")),
-        ("shift_date", date_or_none(shift_date, field="shift_date")),
-        ("status", choice_or_none(status, SHIFT_STATUSES, field="status")),
-        ("duty", choice_or_none(duty, STATION_DUTIES, field="duty")),
-    )
+list_shifts = records.station_list_factory(
+    _SHIFT_SELECT,
+    _shift_from_row,
+    "shift_date, starts_min, station_code, duty",
+    (
+        ("crew_code", "crew_code", values.code_validator(field="crew code")),
+        ("shift_date", "shift_date", values.date_validator(field="shift_date")),
+        ("status", "status", values.choice_validator(SHIFT_STATUSES, field="status")),
+        ("duty", "duty", values.choice_validator(STATION_DUTIES, field="duty")),
+    ),
+)
 
 
 def station_day_coverage(store: Store, station_code: str, on_date: str) -> values.Report:

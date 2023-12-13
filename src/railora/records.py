@@ -433,6 +433,42 @@ def station_filtered_list(
     return filtered_list(store, select, columns, bound, order, factory)
 
 
+FilterSpec = tuple[str, str, Callable[[str | None], object]]
+
+
+def station_list_factory(
+    select: str,
+    factory: Callable[[sqlite3.Row], T],
+    order: str,
+    filters: tuple[FilterSpec, ...],
+    *,
+    station_column: str = "station_code",
+) -> Callable[..., list[T]]:
+    """A station register listing declared as filter specifications.
+
+    Each spec is (keyword, column, validator): the keyword callers
+    pass, the column it filters, and how the value is validated
+    before binding. ``station_code`` is validated against the
+    register itself. Declaring the specs as data keeps ten register
+    listings from restating one signature-and-clause shape; unknown
+    keywords are refused loudly instead of silently ignored.
+    """
+    from railora import network
+
+    def listing(store: Store, **kwargs: str | None) -> list[T]:
+        allowed = {"station_code", *(name for name, _column, _validate in filters)}
+        unknown = sorted(set(kwargs) - allowed)
+        if unknown:
+            raise ValidationError(f"unknown list filter(s): {', '.join(unknown)}")
+        station = network.station_code_or_none(store, kwargs.get("station_code"))
+        bound = tuple((column, validate(kwargs.get(name))) for name, column, validate in filters)
+        return station_filtered_list(
+            store, select, factory, order, station, *bound, station_column=station_column
+        )
+
+    return listing
+
+
 def clock_presentation(start_min: int, end_min: int, day: str, **extra: object) -> values.Report:
     """A dated clock window plus its date, for route-like records."""
     return {**clock_window(start_min, end_min), "date": day, **extra}
@@ -447,3 +483,12 @@ def ranked_counter(counter: dict[str, int], key: str = "name") -> list[values.Re
 def sort_entries_by_int(entries: list[values.Report], key: str) -> None:
     """Sort presentation entries by one integer field, in place."""
     entries.sort(key=lambda entry: cast(int, entry[key]))
+
+
+def in_date_range(items: list[T], date_attr: str, first: str, last: str) -> list[T]:
+    """Records whose ISO date attribute falls inside a report range.
+
+    Station reports load a register and judge one range of it; the
+    attribute name is the only difference between those filters.
+    """
+    return [item for item in items if first <= str(getattr(item, date_attr)) <= last]

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import station_crowd
+from railora import station_cleaning, station_crowd
 from railora_fixtures import DAY
 from test_station_operations import StationOpsTestCase
 
@@ -387,6 +387,27 @@ class DigestCliTests(StationOpsTestCase):
         self.assertEqual(digest["gateline"]["passengers"], 0)  # type: ignore[index]
         self.assertEqual(digest["dispatch"]["planned"], 0)  # type: ignore[index]
         self.assertIsNone(digest["crowd"]["peak_occupancy_percent"])  # type: ignore[index]
+
+
+class SnapshotCliTests(StationOpsTestCase):
+    def test_snapshot_counts_registers_and_open_work(self) -> None:
+        cleaning_kwargs = {"area": "toilets", "score": 55, "inspector": "Pat"}
+        station_cleaning.record_cleaning(
+            self.store,
+            "sam",
+            "ALP",
+            inspected_on=DAY,
+            defects="blocked cubicle",
+            **cleaning_kwargs,
+        )
+        snapshot = self.cli_partial("station", "ops-snapshot", "--station", "ALP")
+        by_register = {entry["register"]: entry for entry in snapshot["registers"]}  # type: ignore[union-attr]
+        self.assertEqual(by_register["cleaning_inspections"]["records"], 1)
+        self.assertEqual(by_register["cleaning_inspections"]["open_work"], 1)
+        self.assertIn("cleaning-presentation", by_register["cleaning_inspections"]["handbook"])
+        self.assertGreaterEqual(snapshot["total_records"], 1)  # type: ignore[arg-type]
+        quiet = self.cli_ok("station", "ops-snapshot", "--station", "CRD")
+        self.assertEqual(quiet["total_records"], 0)
 
 
 if __name__ == "__main__":

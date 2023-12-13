@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from railora import crew, network, records, timetable, values
 from railora.errors import ConflictError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
-from railora.values import choice_or_none, require_choice, require_int_range
+from railora.values import require_choice, require_int_range
 
 DISPATCH_STATUSES = ("planned", "ready", "dispatched", "held", "cancelled")
 CHECKLIST_STEPS = ("doors_checked", "platform_clear", "signal_observed")
@@ -286,23 +286,16 @@ def transition_dispatch(
     return get_dispatch(store, reference)
 
 
-def list_dispatches(
-    store: Store,
-    *,
-    station_code: str | None = None,
-    status: str | None = None,
-    service_date: str | None = None,
-) -> list[PlatformDispatch]:
-    return records.station_filtered_list(
-        store,
-        _DISPATCH_SELECT,
-        _dispatch_from_row,
-        "s.service_date, st.departure_min, d.station_code, d.platform",
-        network.station_code_or_none(store, station_code),
-        ("d.status", choice_or_none(status, DISPATCH_STATUSES, field="status")),
-        ("s.service_date", values.date_or_none(service_date, field="service_date")),
-        station_column="d.station_code",
-    )
+list_dispatches = records.station_list_factory(
+    _DISPATCH_SELECT,
+    _dispatch_from_row,
+    "s.service_date, st.departure_min, d.station_code, d.platform",
+    (
+        ("status", "d.status", values.choice_validator(DISPATCH_STATUSES, field="status")),
+        ("service_date", "s.service_date", values.date_validator(field="service_date")),
+    ),
+    station_column="d.station_code",
+)
 
 
 def dispatch_report(store: Store, from_date: str, to_date: str) -> values.Report:

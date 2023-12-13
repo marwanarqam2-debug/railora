@@ -18,7 +18,7 @@ from datetime import timedelta
 from railora import facilities, network, records, retail, values
 from railora.errors import ConflictError
 from railora.store import Store, utc_now_iso
-from railora.values import choice_or_none, parse_date, require_choice, require_int_range
+from railora.values import parse_date, require_choice, require_int_range
 
 CLEANING_AREAS = (
     "concourse",
@@ -168,31 +168,25 @@ def complete_remedial(
     return get_cleaning(store, reference)
 
 
-def list_cleaning(
-    store: Store,
-    *,
-    station_code: str | None = None,
-    area: str | None = None,
-    remedial_status: str | None = None,
-) -> list[CleaningInspection]:
-    return records.station_filtered_list(
-        store,
-        _CLEANING_SELECT,
-        _cleaning_from_row,
-        "inspected_on DESC, station_code, area",
-        network.station_code_or_none(store, station_code),
-        ("area", choice_or_none(area, CLEANING_AREAS, field="area")),
+list_cleaning = records.station_list_factory(
+    _CLEANING_SELECT,
+    _cleaning_from_row,
+    "inspected_on DESC, station_code, area",
+    (
+        ("area", "area", values.choice_validator(CLEANING_AREAS, field="area")),
         (
             "remedial_status",
-            choice_or_none(remedial_status, REMEDIAL_STATUSES, field="remedial_status"),
+            "remedial_status",
+            values.choice_validator(REMEDIAL_STATUSES, field="remedial_status"),
         ),
-    )
+    ),
+)
 
 
 def cleaning_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Presentation scores and remedial debt by station over a range."""
     first, last = values.year_range_text(from_date, to_date)
-    items = [item for item in list_cleaning(store) if first <= item.inspected_on <= last]
+    items = records.in_date_range(list_cleaning(store), "inspected_on", first, last)
     by_station: dict[str, list[CleaningInspection]] = {}
     for item in items:
         by_station.setdefault(item.station_code, []).append(item)

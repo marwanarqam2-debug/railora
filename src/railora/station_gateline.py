@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from railora import network, records, values
 from railora.errors import ConflictError
 from railora.store import Store, utc_now_iso
-from railora.values import choice_or_none, parse_date, require_choice, require_int_range
+from railora.values import parse_date, require_choice, require_int_range
 
 FAILURE_KINDS = (
     "stuck_closed",
@@ -175,22 +175,15 @@ def record_gateline_count(
     return get_gateline_count(store, reference)
 
 
-def list_gateline_counts(
-    store: Store,
-    *,
-    station_code: str | None = None,
-    counted_on: str | None = None,
-    gate_code: str | None = None,
-) -> list[GatelineCount]:
-    return records.station_filtered_list(
-        store,
-        _COUNT_SELECT,
-        _count_from_row,
-        "counted_on, starts_min, station_code, gate_code",
-        network.station_code_or_none(store, station_code),
-        ("counted_on", values.date_or_none(counted_on, field="counted_on")),
-        ("gate_code", values.code_or_none(gate_code, field="gate code")),
-    )
+list_gateline_counts = records.station_list_factory(
+    _COUNT_SELECT,
+    _count_from_row,
+    "counted_on, starts_min, station_code, gate_code",
+    (
+        ("counted_on", "counted_on", values.date_validator(field="counted_on")),
+        ("gate_code", "gate_code", values.code_validator(field="gate code")),
+    ),
+)
 
 
 def report_failure(
@@ -305,29 +298,22 @@ def repair_failure(
     return get_failure(store, reference)
 
 
-def list_failures(
-    store: Store,
-    *,
-    station_code: str | None = None,
-    status: str | None = None,
-    kind: str | None = None,
-) -> list[GatelineFailure]:
-    return records.station_filtered_list(
-        store,
-        _FAILURE_SELECT,
-        _failure_from_row,
-        "failed_on DESC, failed_min DESC, station_code, gate_code",
-        network.station_code_or_none(store, station_code),
-        ("status", choice_or_none(status, FAILURE_STATUSES, field="status")),
-        ("kind", choice_or_none(kind, FAILURE_KINDS, field="kind")),
-    )
+list_failures = records.station_list_factory(
+    _FAILURE_SELECT,
+    _failure_from_row,
+    "failed_on DESC, failed_min DESC, station_code, gate_code",
+    (
+        ("status", "status", values.choice_validator(FAILURE_STATUSES, field="status")),
+        ("kind", "kind", values.choice_validator(FAILURE_KINDS, field="kind")),
+    ),
+)
 
 
 def gateline_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Throughput, rejection and failures by station."""
     first, last = values.year_range_text(from_date, to_date)
-    counts = [item for item in list_gateline_counts(store) if first <= item.counted_on <= last]
-    failures = [item for item in list_failures(store) if first <= item.failed_on <= last]
+    counts = records.in_date_range(list_gateline_counts(store), "counted_on", first, last)
+    failures = records.in_date_range(list_failures(store), "failed_on", first, last)
     stations = sorted(
         {item.station_code for item in counts} | {item.station_code for item in failures}
     )

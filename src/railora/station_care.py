@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from railora import network, records, values
 from railora.errors import ConflictError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
-from railora.values import choice_or_none, parse_date, require_choice, require_int_range
+from railora.values import parse_date, require_choice, require_int_range
 
 CASE_KINDS = ("lost_child", "vulnerable_adult", "separated_group")
 CASE_STATUSES = ("reported", "searching", "reunited", "escalated", "closed")
@@ -219,22 +219,15 @@ def transition_case(
     return get_case(store, reference)
 
 
-def list_cases(
-    store: Store,
-    *,
-    station_code: str | None = None,
-    status: str | None = None,
-    kind: str | None = None,
-) -> list[VulnerableCase]:
-    return records.station_filtered_list(
-        store,
-        _CASE_SELECT,
-        _case_from_row,
-        "reported_on, reported_min, station_code",
-        network.station_code_or_none(store, station_code),
-        ("status", choice_or_none(status, CASE_STATUSES, field="status")),
-        ("kind", choice_or_none(kind, CASE_KINDS, field="kind")),
-    )
+list_cases = records.station_list_factory(
+    _CASE_SELECT,
+    _case_from_row,
+    "reported_on, reported_min, station_code",
+    (
+        ("status", "status", values.choice_validator(CASE_STATUSES, field="status")),
+        ("kind", "kind", values.choice_validator(CASE_KINDS, field="kind")),
+    ),
+)
 
 
 def open_cases(store: Store, station_code: str | None = None) -> list[VulnerableCase]:
@@ -245,7 +238,7 @@ def open_cases(store: Store, station_code: str | None = None) -> list[Vulnerable
 def care_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Reunion speed and escalations over a range."""
     first, last = values.year_range_text(from_date, to_date)
-    cases = [case for case in list_cases(store) if first <= case.reported_on <= last]
+    cases = records.in_date_range(list_cases(store), "reported_on", first, last)
     reunions = [case.minutes_to_reunion for case in cases if case.minutes_to_reunion is not None]
     return {
         **values.range_fields(first, last),

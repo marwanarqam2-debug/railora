@@ -14,6 +14,7 @@ import railora.station_gateline as station_gateline
 import railora.station_handbook as station_handbook
 import railora.station_information as station_information
 import railora.station_scorecard as station_scorecard
+import railora.station_snapshot as station_snapshot
 import railora.station_staffing as station_staffing
 from railora.cli_handlers import (
     Handler,
@@ -315,6 +316,7 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
     ),
     "ops-scorecards": range_report(station_scorecard.scorecard_report),
     "ops-digest": lambda a, s: station_digest.station_day_digest(s, a.station, a.on_date),
+    "ops-snapshot": lambda a, s: station_snapshot.station_ops_snapshot(s, a.station),
     "ops-handbook": lambda _a, _s: station_handbook.handbook_index(),
     "ops-handbook-show": lambda a, _s: station_handbook.get_topic(a.code).to_dict(),
     "ops-handbook-search": lambda a, _s: dicts(station_handbook.search_topics(a.word)),
