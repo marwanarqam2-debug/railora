@@ -500,3 +500,25 @@ def range_filter(
     """A report range validated once, with the register filtered to it."""
     first, last = values.year_range_text(from_date, to_date)
     return first, last, in_date_range(items, date_attr, first, last)
+
+
+def overlap_clash(
+    store: Store,
+    table: str,
+    columns: str,
+    where: str,
+    params: tuple[object, ...],
+    starts_min: int,
+    ends_min: int,
+) -> sqlite3.Row | None:
+    """First live row whose minute window overlaps a proposed window.
+
+    Shifts, crowd controls and gate counts all refuse overlapping
+    windows over the same key; table and column names are literals
+    from the calling module, values stay bound parameters.
+    """
+    query = (
+        f"SELECT {columns} FROM {table} WHERE {where} "  # noqa: S608
+        "AND starts_min < ? AND ? < ends_min ORDER BY starts_min LIMIT 1"
+    )
+    return store.fetchone(query, (*params, ends_min, starts_min))

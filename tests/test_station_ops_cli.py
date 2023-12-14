@@ -360,6 +360,10 @@ class HandbookCliTests(StationOpsTestCase):
         hits = self.cli_ok("station", "ops-handbook-search", "muster")
         hit_codes = [hit["code"] for hit in hits]  # type: ignore[union-attr]
         self.assertIn("evacuation-drill", hit_codes)
+        by_register = self.cli_ok("station", "ops-handbook-register", "crowd_counts")
+        register_codes = [topic["code"] for topic in by_register]  # type: ignore[union-attr]
+        self.assertIn("crowd-counting", register_codes)
+        self.assertIn("crowd-sensors", register_codes)
         code, _out, err = self.run_cli_text(
             "station", "ops-handbook-show", "no-such-topic", json_output=True
         )

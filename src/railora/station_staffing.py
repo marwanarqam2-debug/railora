@@ -103,11 +103,14 @@ def _require_certificate(store: Store, member: crew.CrewMember, kind: str, day: 
 def _require_no_overlap(
     store: Store, crew_code: str, day: str, starts_min: int, ends_min: int
 ) -> None:
-    clash = store.fetchone(
-        "SELECT reference, station_code, duty FROM station_shifts "
-        "WHERE crew_code = ? AND shift_date = ? AND status IN ('planned', 'active') "
-        "AND starts_min < ? AND ? < ends_min ORDER BY starts_min LIMIT 1",
-        (crew_code, day, ends_min, starts_min),
+    clash = records.overlap_clash(
+        store,
+        "station_shifts",
+        "reference, station_code, duty",
+        "crew_code = ? AND shift_date = ? AND status IN ('planned', 'active')",
+        (crew_code, day),
+        starts_min,
+        ends_min,
     )
     if clash is not None:
         raise ConflictError(

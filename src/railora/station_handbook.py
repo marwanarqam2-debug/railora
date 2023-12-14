@@ -404,6 +404,70 @@ _TOPICS: tuple[HandbookTopic, ...] = (
         escalation="Suspected record-gaming escalates to the area "
         "manager; the audit trail shows who wrote what, when.",
     ),
+    HandbookTopic(
+        code="readiness-bands",
+        title="Readiness bands and the morning page",
+        register="station_digest",
+        summary="Ready, watch, strained, critical: bands count "
+        "attention items, so a station cannot average its way out of "
+        "a held train and a critical concourse.",
+        steps=(
+            "Read the worst station first, whatever its size",
+            "Clear watch items before they become strained",
+            "Name an owner for every critical station by name",
+            "Re-read readiness after the peak, not just before it",
+        ),
+        escalation="Two critical stations at once escalate to the area "
+        "manager for staff to be moved between stations.",
+    ),
+    HandbookTopic(
+        code="snapshot-handover",
+        title="Snapshot handover between operators",
+        register="station_snapshot",
+        summary="A snapshot carries counts, open work and the handbook "
+        "topics governing each register, so handover includes the "
+        "instructions, not just the numbers.",
+        steps=(
+            "Snapshot at handover, scoped to the station handed over",
+            "Walk open work register by register with the relief",
+            "Point at the handbook topic for anything disputed",
+            "Never hand over a critical crowd count by word of mouth",
+        ),
+        escalation="Open work nobody accepts at handover escalates to "
+        "the duty manager before the outgoing shift leaves.",
+    ),
+    HandbookTopic(
+        code="digest-attention",
+        title="The digest attention list",
+        register="station_digest",
+        summary="Attention items are ordered as a manager acts: "
+        "staffing, held trains, crowds, cases, gates, information, "
+        "drills -- worst evidence first, each with its numbers.",
+        steps=(
+            "Work the list top-down unless safety says otherwise",
+            "Clear staffing gaps before chasing presentation scores",
+            "Re-run the digest after each clearance to see what remains",
+            "Treat an empty attention list as ready, and say so",
+        ),
+        escalation="An attention list growing through the peak "
+        "escalates even if no single item is critical alone.",
+    ),
+    HandbookTopic(
+        code="register-evidence",
+        title="Registers as evidence",
+        register="station_snapshot",
+        summary="Every register is append-and-transition: records are "
+        "cancelled, lifted, repaired or closed, never deleted, so "
+        "the day can be reconstructed afterwards.",
+        steps=(
+            "Cancel with a status, never by removing the record",
+            "State reasons where the register asks for them",
+            "Let audit rows carry who did what, in the same transaction",
+            "Correct mistakes with a new record that references the old",
+        ),
+        escalation="Any request to delete register history escalates "
+        "to the area manager; the answer is recorded too.",
+    ),
 )
 
 

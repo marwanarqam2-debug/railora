@@ -146,11 +146,14 @@ def record_gateline_count(
     ]
     with store.mutation(actor) as who:
         station = network.require_station_code(store, station_code)
-        clash = store.fetchone(
-            "SELECT reference FROM gateline_counts WHERE station_code = ? "
-            "AND gate_code = ? AND counted_on = ? "
-            "AND starts_min < ? AND ? < ends_min LIMIT 1",
-            (station, gate, day, ends, starts),
+        clash = records.overlap_clash(
+            store,
+            "gateline_counts",
+            "reference",
+            "station_code = ? AND gate_code = ? AND counted_on = ?",
+            (station, gate, day),
+            starts,
+            ends,
         )
         if clash is not None:
             raise ConflictError(

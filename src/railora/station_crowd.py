@@ -238,11 +238,14 @@ def plan_control(
     with store.mutation(actor) as who:
         station = network.require_station_code(store, station_code)
         disruption = _disruption_id(store, disruption_reference)
-        clash = store.fetchone(
-            "SELECT reference, kind FROM crowd_controls WHERE station_code = ? "
-            "AND area = ? AND starts_on = ? AND status IN ('planned', 'active') "
-            "AND starts_min < ? AND ? < ends_min ORDER BY starts_min LIMIT 1",
-            (station, chosen_area, day, ends, starts),
+        clash = records.overlap_clash(
+            store,
+            "crowd_controls",
+            "reference, kind",
+            "station_code = ? AND area = ? AND starts_on = ? AND status IN ('planned', 'active')",
+            (station, chosen_area, day),
+            starts,
+            ends,
         )
         if clash is not None:
             raise ConflictError(

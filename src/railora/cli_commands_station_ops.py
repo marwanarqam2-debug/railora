@@ -308,6 +308,7 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
     "ops-handbook": lambda _a, _s: station_handbook.handbook_index(),
     "ops-handbook-show": lambda a, _s: station_handbook.get_topic(a.code).to_dict(),
     "ops-handbook-search": lambda a, _s: dicts(station_handbook.search_topics(a.word)),
+    "ops-handbook-register": lambda a, _s: dicts(station_handbook.topics_for_register(a.register)),
 }
 
 STATION_OPS_COMMANDS.update(
