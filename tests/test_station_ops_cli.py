@@ -35,9 +35,7 @@ class StationOpsCliTests(StationOpsTestCase):
         self.assertEqual(len(listing), 1)  # type: ignore[arg-type]
         coverage = self.cli_partial("station", "ops-coverage", "ALP", DAY)
         self.assertEqual(coverage["minimum_duties_missing"], ["platform", "gateline"])
-        report = self.cli_ok(
-            "station", "ops-staffing-report", "--from", "2026-12-01", "--to", "2026-12-31"
-        )
+        report = self.cli_report("ops-staffing-report")
         self.assertEqual(report["shifts"], 1)
         completed = self.cli_ok("station", "ops-shift-complete", reference)
         self.assertEqual(completed["status"], "completed")
@@ -73,9 +71,7 @@ class StationOpsCliTests(StationOpsTestCase):
         self.assertEqual(departed["delay_min"], 5)
         listing = self.cli_ok("station", "ops-dispatch-list", "--station", "ALP")
         self.assertEqual(len(listing), 1)  # type: ignore[arg-type]
-        report = self.cli_ok(
-            "station", "ops-dispatch-report", "--from", "2026-12-01", "--to", "2026-12-31"
-        )
+        report = self.cli_report("ops-dispatch-report")
         self.assertEqual(report["stations"][0]["dispatched"], 1)  # type: ignore[index]
 
     def test_crowd_and_drill_leaves(self) -> None:
@@ -120,9 +116,7 @@ class StationOpsCliTests(StationOpsTestCase):
         self.assertEqual(lifted["status"], "lifted")
         controls = self.cli_ok("station", "ops-crowd-controls", "--station", "ALP")
         self.assertEqual(len(controls), 1)  # type: ignore[arg-type]
-        report = self.cli_ok(
-            "station", "ops-crowd-report", "--from", "2026-12-01", "--to", "2026-12-31"
-        )
+        report = self.cli_report("ops-crowd-report")
         self.assertEqual(report["areas"][0]["critical_counts"], 1)  # type: ignore[index]
         drill = self.cli_ok(
             "station",
@@ -189,9 +183,7 @@ class StationOpsCliTests(StationOpsTestCase):
         self.assertEqual(reunited["minutes_to_reunion"], 18)
         cases = self.cli_ok("station", "ops-cases", "--station", "ALP")
         self.assertEqual(len(cases), 1)  # type: ignore[arg-type]
-        report = self.cli_ok(
-            "station", "ops-care-report", "--from", "2026-12-01", "--to", "2026-12-31"
-        )
+        report = self.cli_report("ops-care-report")
         self.assertEqual(report["reunited"], 1)
         cleaning = self.cli_ok(
             "station",
@@ -219,9 +211,7 @@ class StationOpsCliTests(StationOpsTestCase):
         self.assertEqual(remedial["remedial_status"], "done")
         listing = self.cli_ok("station", "ops-cleaning-list", "--station", "ALP")
         self.assertEqual(len(listing), 1)  # type: ignore[arg-type]
-        cleaning_report = self.cli_ok(
-            "station", "ops-cleaning-report", "--from", "2026-12-01", "--to", "2026-12-31"
-        )
+        cleaning_report = self.cli_report("ops-cleaning-report")
         self.assertEqual(cleaning_report["stations"][0]["poor"], 1)  # type: ignore[index]
 
     def test_gateline_information_and_scorecard_leaves(self) -> None:
@@ -273,9 +263,7 @@ class StationOpsCliTests(StationOpsTestCase):
         self.assertEqual(repaired["downtime_min"], 30)
         failures = self.cli_ok("station", "ops-gate-failures", "--station", "ALP")
         self.assertEqual(len(failures), 1)  # type: ignore[arg-type]
-        gateline = self.cli_ok(
-            "station", "ops-gateline-report", "--from", "2026-12-01", "--to", "2026-12-31"
-        )
+        gateline = self.cli_report("ops-gateline-report")
         self.assertEqual(gateline["stations"][0]["passengers"], 600)  # type: ignore[index]
         check = self.cli_ok(
             "station",
@@ -301,9 +289,7 @@ class StationOpsCliTests(StationOpsTestCase):
         self.assertEqual(corrected["wrong_for_min"], 12)
         checks = self.cli_ok("station", "ops-info-checks", "--station", "ALP")
         self.assertEqual(len(checks), 1)  # type: ignore[arg-type]
-        info = self.cli_ok(
-            "station", "ops-info-report", "--from", "2026-12-01", "--to", "2026-12-31"
-        )
+        info = self.cli_report("ops-info-report")
         self.assertEqual(info["channels"][0]["accuracy_percent"], 0.0)  # type: ignore[index]
         card = self.cli_partial(
             "station",
@@ -316,9 +302,7 @@ class StationOpsCliTests(StationOpsTestCase):
         )
         self.assertEqual(card["station"], "ALP")
         self.assertIn("gateline", card["components"])  # type: ignore[arg-type]
-        ranked = self.cli_ok(
-            "station", "ops-scorecards", "--from", "2026-12-01", "--to", "2026-12-31"
-        )
+        ranked = self.cli_report("ops-scorecards")
         self.assertEqual(len(ranked["stations"]), 3)  # type: ignore[arg-type]
 
     def test_ops_errors_are_typed(self) -> None:
@@ -423,6 +407,31 @@ class ReadinessCliTests(StationOpsTestCase):
         self.assertEqual(counts, sorted(counts, reverse=True))
         self.assertEqual(readiness["date"], DAY)
         self.assertIn(stations[0]["band"], ("watch", "strained", "critical"))
+
+
+class ReadinessBandTests(StationOpsTestCase):
+    def test_bands_follow_attention_count(self) -> None:
+        from railora.station_readiness import _readiness_band
+
+        self.assertEqual(_readiness_band(0), "ready")
+        self.assertEqual(_readiness_band(1), "watch")
+        self.assertEqual(_readiness_band(2), "watch")
+        self.assertEqual(_readiness_band(3), "strained")
+        self.assertEqual(_readiness_band(5), "strained")
+        self.assertEqual(_readiness_band(6), "critical")
+        self.assertEqual(_readiness_band(20), "critical")
+
+    def test_snapshot_open_work_counts_only_live_registers(self) -> None:
+        from railora import station_snapshot
+
+        empty = station_snapshot.station_ops_snapshot(self.store, "CRD")
+        self.assertEqual(empty["total_records"], 0)
+        self.assertEqual(empty["total_open_work"], 0)
+        self.assertFalse(empty["partial"])
+        registers = {entry["register"] for entry in empty["registers"]}  # type: ignore[union-attr]
+        self.assertIn("station_shifts", registers)
+        self.assertIn("information_checks", registers)
+        self.assertEqual(len(registers), 10)
 
 
 if __name__ == "__main__":

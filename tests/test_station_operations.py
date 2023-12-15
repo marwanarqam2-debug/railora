@@ -29,6 +29,9 @@ RANGE = ("2026-12-01", "2026-12-31")
 
 
 class StationOpsTestCase(RailoraTestCase):
+    def cli_report(self, leaf: str) -> Any:
+        return self.cli_ok("station", leaf, "--from", RANGE[0], "--to", RANGE[1])
+
     def setUp(self) -> None:
         super().setUp()
         build_network(self.store)
@@ -48,9 +51,9 @@ class StationOpsTestCase(RailoraTestCase):
     def plan_shift(
         self, crew_code: str = "PLT1", duty: str = "platform", station: str = "ALP", **kwargs: Any
     ) -> Any:
-        defaults = {"shift_date": DAY, "starts_min": 360, "ends_min": 840}
+        shift_kwargs = {"shift_date": DAY, "starts_min": 360, "ends_min": 840, **kwargs}
         return station_staffing.plan_shift(
-            self.store, "sam", station, crew_code, duty=duty, **{**defaults, **kwargs}
+            self.store, "sam", station, crew_code, duty=duty, **shift_kwargs
         )
 
     def staff_the_day(self) -> None:
@@ -58,11 +61,20 @@ class StationOpsTestCase(RailoraTestCase):
         self.plan_shift("PLT1", "platform")
         self.plan_shift("GAT1", "gateline")
 
-    def complete_drill(self, reference: str, **kwargs: Any) -> Any:
-        defaults = {"participants": 40, "evacuated": 40, "duration_min": 6, "outcome": "pass"}
-        return station_evacuation.complete_drill(
-            self.store, "sam", reference, **{**defaults, **kwargs}
+    def schedule_drill(self, scheduled_on: str = DAY, station: str = "ALP") -> Any:
+        return station_evacuation.schedule_drill(
+            self.store, "sam", station, scheduled_on=scheduled_on, muster_point="Forecourt"
         )
+
+    def complete_drill(self, reference: str, **kwargs: Any) -> Any:
+        drill_kwargs = {
+            "participants": 40,
+            "evacuated": 40,
+            "duration_min": 6,
+            "outcome": "pass",
+            **kwargs,
+        }
+        return station_evacuation.complete_drill(self.store, "sam", reference, **drill_kwargs)
 
     def tick_all_steps(self, reference: str) -> Any:
         return station_dispatch.record_checklist(
@@ -75,7 +87,7 @@ class StationOpsTestCase(RailoraTestCase):
         )
 
     def gate_count(self, gate: str = "GATE1", **kwargs: Any) -> Any:
-        defaults: dict[str, Any] = {
+        gate_kwargs: dict[str, Any] = {
             "counted_on": DAY,
             "starts_min": parse_clock("08:00"),
             "ends_min": parse_clock("09:00"),
@@ -84,11 +96,11 @@ class StationOpsTestCase(RailoraTestCase):
             "rejected": 25,
         }
         return station_gateline.record_gateline_count(
-            self.store, "sam", "ALP", gate, **{**defaults, **kwargs}
+            self.store, "sam", "ALP", gate, **{**gate_kwargs, **kwargs}
         )
 
     def info_check(self, **kwargs: Any) -> Any:
-        defaults: dict[str, Any] = {
+        info_kwargs: dict[str, Any] = {
             "channel": "display",
             "checked_on": DAY,
             "checked_min": parse_clock("08:50"),
@@ -96,7 +108,7 @@ class StationOpsTestCase(RailoraTestCase):
             "accurate": True,
         }
         return station_information.record_information_check(
-            self.store, "sam", "ALP", **{**defaults, **kwargs}
+            self.store, "sam", "ALP", **{**info_kwargs, **kwargs}
         )
 
 
@@ -174,9 +186,9 @@ class StaffingTests(StationOpsTestCase):
 
 class DispatchTests(StationOpsTestCase):
     def plan(self, **kwargs: Any) -> Any:
-        defaults: dict[str, Any] = {"platform": 1, "dispatcher_code": "DSP1"}
+        dispatch_kwargs: dict[str, Any] = {"platform": 1, "dispatcher_code": "DSP1"}
         return station_dispatch.plan_dispatch(
-            self.store, "sam", "ALP", "IC1", DAY, **{**defaults, **kwargs}
+            self.store, "sam", "ALP", "IC1", DAY, **{**dispatch_kwargs, **kwargs}
         )
 
     def test_full_dispatch_procedure_and_delay(self) -> None:
@@ -249,14 +261,14 @@ class DispatchTests(StationOpsTestCase):
 
 class CrowdTests(StationOpsTestCase):
     def count(self, headcount: int, capacity: int = 200, **kwargs: Any) -> Any:
-        defaults: dict[str, Any] = {
+        count_kwargs: dict[str, Any] = {
             "area": "concourse",
             "counted_on": DAY,
             "counted_min": parse_clock("08:30"),
             "headcount": headcount,
             "capacity": capacity,
         }
-        return station_crowd.record_count(self.store, "sam", "ALP", **{**defaults, **kwargs})
+        return station_crowd.record_count(self.store, "sam", "ALP", **{**count_kwargs, **kwargs})
 
     def test_levels_follow_capacity_thresholds(self) -> None:
         self.assertEqual(self.count(100).level, "normal")
@@ -345,9 +357,7 @@ class EvacuationTests(StationOpsTestCase):
         self.assertEqual(done.next_due_on, "2027-06-22")
 
     def test_pass_must_account_for_everyone(self) -> None:
-        drill = station_evacuation.schedule_drill(
-            self.store, "sam", "ALP", scheduled_on=DAY, muster_point="Forecourt"
-        )
+        drill = self.schedule_drill()
         with self.assert_error("evacuation_unaccounted"):
             self.complete_drill(drill.reference, evacuated=37, duration_min=9)
         with self.assert_error("evacuation_findings"):
@@ -365,9 +375,7 @@ class EvacuationTests(StationOpsTestCase):
         due = station_evacuation.drills_due(self.store, DAY)
         stations = {entry["station"] for entry in due["due"]}  # type: ignore[union-attr]
         self.assertEqual(stations, {"ALP", "BRK", "CRD"})
-        drill = station_evacuation.schedule_drill(
-            self.store, "sam", "ALP", scheduled_on="2026-01-10", muster_point="Forecourt"
-        )
+        drill = self.schedule_drill("2026-01-10")
         self.complete_drill(drill.reference, participants=10, evacuated=10, duration_min=5)
         due = station_evacuation.drills_due(self.store, DAY)
         alp = next(entry for entry in due["due"] if entry["station"] == "ALP")  # type: ignore[union-attr]
@@ -376,7 +384,7 @@ class EvacuationTests(StationOpsTestCase):
 
 class CareTests(StationOpsTestCase):
     def report_case(self, **kwargs: Any) -> Any:
-        defaults: dict[str, Any] = {
+        case_kwargs: dict[str, Any] = {
             "kind": "lost_child",
             "reported_on": DAY,
             "reported_min": parse_clock("10:00"),
@@ -384,7 +392,7 @@ class CareTests(StationOpsTestCase):
             "last_seen": "platform 1 footbridge stairs",
             "age_band": "5_11",
         }
-        return station_care.report_case(self.store, "sam", "ALP", **{**defaults, **kwargs})
+        return station_care.report_case(self.store, "sam", "ALP", **{**case_kwargs, **kwargs})
 
     def test_reunion_clock_and_evidence(self) -> None:
         case = self.report_case()
@@ -432,17 +440,14 @@ class CareTests(StationOpsTestCase):
 
 
 class CleaningTests(StationOpsTestCase):
-    def test_poor_score_creates_remedial(self) -> None:
-        inspection = station_cleaning.record_cleaning(
-            self.store,
-            "sam",
-            "ALP",
-            area="toilets",
-            score=55,
-            inspector="Pat",
-            inspected_on=DAY,
-            defects="two cubicles out of order, litter",
+    def inspect(self, area: str, score: int, **kwargs: Any) -> Any:
+        cleaning_kwargs = {"inspector": "Pat", "inspected_on": DAY, **kwargs}
+        return station_cleaning.record_cleaning(
+            self.store, "sam", "ALP", area=area, score=score, **cleaning_kwargs
         )
+
+    def test_poor_score_creates_remedial(self) -> None:
+        inspection = self.inspect("toilets", 55, defects="two cubicles out of order, litter")
         self.assertEqual(inspection.grade, "poor")
         self.assertEqual(inspection.remedial_status, "open")
         self.assertEqual(inspection.remedial_due_on, "2026-12-31")
@@ -457,42 +462,17 @@ class CleaningTests(StationOpsTestCase):
 
     def test_low_score_must_name_defects(self) -> None:
         with self.assert_error("cleaning_defects"):
-            station_cleaning.record_cleaning(
-                self.store,
-                "sam",
-                "ALP",
-                area="concourse",
-                score=60,
-                inspector="Pat",
-                inspected_on=DAY,
-            )
+            self.inspect("concourse", 60)
 
     def test_facility_and_retail_links(self) -> None:
         facilities.add_facility(
             self.store, "sam", "ALP", "WAIT1", kind="waiting_room", name="Waiting room"
         )
         retail.add_unit(self.store, "sam", "ALP", "CAFE1", "cafe", "Station Cafe", area_sqm=40)
-        facility_score = station_cleaning.record_cleaning(
-            self.store,
-            "sam",
-            "ALP",
-            area="facility",
-            facility_code="WAIT1",
-            score=92,
-            inspector="Pat",
-            inspected_on=DAY,
-        )
+        facility_score = self.inspect("facility", 92, facility_code="WAIT1")
         self.assertEqual(facility_score.grade, "excellent")
         with self.assert_error("cleaning_retail_area"):
-            station_cleaning.record_cleaning(
-                self.store,
-                "sam",
-                "ALP",
-                area="retail",
-                score=80,
-                inspector="Pat",
-                inspected_on=DAY,
-            )
+            self.inspect("retail", 80)
         report = station_cleaning.cleaning_report(self.store, *RANGE)
         self.assertEqual(report["stations"][0]["mean_score"], 92.0)  # type: ignore[index]
 
@@ -617,9 +597,7 @@ class ScorecardTests(StationOpsTestCase):
             headcount=80,
             capacity=200,
         )
-        drill = station_evacuation.schedule_drill(
-            self.store, "sam", "ALP", scheduled_on=DAY, muster_point="Forecourt"
-        )
+        drill = self.schedule_drill()
         self.complete_drill(drill.reference, participants=20, evacuated=20, duration_min=5)
         station_cleaning.record_cleaning(
             self.store,
@@ -669,6 +647,35 @@ class ScorecardTests(StationOpsTestCase):
         self.assertIn('railora_vulnerable_cases_by_status{status="reported"} 1', metrics)
         self.assertIn("railora_gateline_failures_by_status", metrics)
         self.assertEqual(case.status, "reported")
+
+
+class HandbookInvariantTests(StationOpsTestCase):
+    def test_every_topic_names_a_real_register_or_view(self) -> None:
+        from railora import records, station_handbook
+
+        known = set(records._REFERENCE_TABLES) | {
+            "station_scorecard",
+            "station_digest",
+            "station_snapshot",
+        }
+        topics = station_handbook.list_topics()
+        self.assertGreaterEqual(len(topics), 24)
+        for topic in topics:
+            self.assertIn(topic.register, known, topic.code)
+            self.assertGreaterEqual(len(topic.steps), 3, topic.code)
+            self.assertTrue(topic.escalation.strip(), topic.code)
+        codes = [topic.code for topic in topics]
+        self.assertEqual(len(codes), len(set(codes)))
+
+    def test_search_and_register_views_agree(self) -> None:
+        from railora import station_handbook
+
+        crowd_topics = station_handbook.topics_for_register("crowd_controls")
+        self.assertTrue(crowd_topics)
+        for topic in crowd_topics:
+            self.assertEqual(topic.register, "crowd_controls")
+        with self.assert_error("validation_error"):
+            station_handbook.search_topics("ab")
 
 
 if __name__ == "__main__":
