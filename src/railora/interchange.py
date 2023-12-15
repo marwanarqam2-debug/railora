@@ -15,13 +15,15 @@ from typing import Any
 
 from railora import (
     network,
-    tickets,
     values,
     weather,
     weather_seasons,
 )
 from railora.errors import RailoraError, ValidationError, require_actor
+from railora.interchange_files import EXPORT_FORMAT as EXPORT_FORMAT
+from railora.interchange_files import EXPORT_VERSION as EXPORT_VERSION
 from railora.interchange_files import backup as backup
+from railora.interchange_files import export_network as export_network
 from railora.interchange_files import export_stations_csv as export_stations_csv
 from railora.interchange_files import export_weather_csv as export_weather_csv
 from railora.interchange_files import read_import as read_import
@@ -29,8 +31,6 @@ from railora.interchange_files import restore as restore
 from railora.interchange_files import write_export as write_export
 from railora.store import Store
 
-EXPORT_FORMAT = "railora-export"
-EXPORT_VERSION = 1
 _STATION_FIELDS = {"code", "name", "platforms", "zone", "step_free", "opened_on"}
 _SECTION_FIELDS = {"from", "to", "length_m", "tracks", "max_speed_kmh", "electrified"}
 _READING_FIELDS = {
@@ -70,91 +70,6 @@ _PLAN_FIELDS = {
     "extra_minutes_per_leg",
     "treatment_interval_days",
 }
-
-
-_READING_CSV_COLUMNS = (
-    "reference",
-    "kind",
-    "phenomenon",
-    "severity",
-    "place",
-    "valid_on",
-    "start_min",
-    "end_min",
-    "temp_tenths_c",
-    "wind_kmh",
-    "gust_kmh",
-    "precip_tenths_mm",
-    "snow_cm",
-    "visibility_m",
-    "adhesion_risk",
-    "status",
-    "source",
-)
-
-
-def export_network(store: Store) -> values.Report:
-    return {
-        "format": EXPORT_FORMAT,
-        "version": EXPORT_VERSION,
-        "stations": [station.to_dict() for station in network.list_stations(store)],
-        "sections": [
-            {
-                "from": section.from_code,
-                "to": section.to_code,
-                "length_m": section.length_m,
-                "tracks": section.tracks,
-                "max_speed_kmh": section.max_speed_kmh,
-                "electrified": section.electrified,
-            }
-            for section in network.list_sections(store)
-        ],
-        "fares": [fare.to_dict() for fare in tickets.list_fares(store)],
-        "weather_readings": [
-            {
-                "kind": reading.kind,
-                "phenomenon": reading.phenomenon,
-                "severity": reading.severity,
-                "valid_on": reading.valid_on,
-                "start_min": reading.start_min,
-                "end_min": reading.end_min,
-                "station_code": reading.station_code,
-                "section_from": reading.section.split("-")[0] if reading.section else None,
-                "section_to": reading.section.split("-")[1] if reading.section else None,
-                "source": reading.source,
-                "temp_tenths_c": reading.temp_tenths_c,
-                "wind_kmh": reading.wind_kmh,
-                "gust_kmh": reading.gust_kmh,
-                "precip_tenths_mm": reading.precip_tenths_mm,
-                "snow_cm": reading.snow_cm,
-                "visibility_m": reading.visibility_m,
-                "adhesion_risk": reading.adhesion_risk,
-            }
-            for reading in weather.list_readings(store, status="active")
-        ],
-        "seasonal_plans": [
-            {
-                "code": plan.code,
-                "kind": plan.kind,
-                "name": plan.name,
-                "valid_from": plan.valid_from,
-                "valid_to": plan.valid_to,
-                "status": plan.status,
-                "trigger_phenomenon": plan.trigger_phenomenon,
-                "trigger_severity": plan.trigger_severity,
-                "adhesion_risk_at_least": plan.adhesion_risk_at_least,
-                "temp_at_least_tenths": plan.temp_at_least_tenths,
-                "temp_at_most_tenths": plan.temp_at_most_tenths,
-                "gust_at_least_kmh": plan.gust_at_least_kmh,
-                "precip_at_least_tenths_mm": plan.precip_at_least_tenths_mm,
-                "speed_cap_kmh": plan.speed_cap_kmh,
-                "extra_minutes_per_leg": plan.extra_minutes_per_leg,
-                "treatment_interval_days": plan.treatment_interval_days,
-            }
-            for plan in weather_seasons.list_plans(store)
-            if plan.status != "retired"
-        ],
-    }
 
 
 def _require_row_object(row: Any, kind: str, index: int) -> dict[str, Any]:

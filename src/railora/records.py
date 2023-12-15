@@ -433,6 +433,23 @@ def station_filtered_list(
     return filtered_list(store, select, columns, bound, order, factory)
 
 
+def station_code_or_none(store: Store, code: str | None) -> str | None:
+    """An optional station filter, validated when given, None when absent.
+
+    Lives here, below the network module that re-exports it, so the
+    listing factory can validate station filters without a cycle.
+    """
+    if not code:
+        return None
+    wanted = values.require_code(code, field="station code")
+    row = require_found(
+        store.fetchone("SELECT code FROM stations WHERE code = ?", (wanted,)),
+        f"station {wanted} does not exist",
+        "station_not_found",
+    )
+    return str(row["code"])
+
+
 FilterSpec = tuple[str, str, Callable[[str | None], object]]
 
 
@@ -453,14 +470,13 @@ def station_list_factory(
     listings from restating one signature-and-clause shape; unknown
     keywords are refused loudly instead of silently ignored.
     """
-    from railora import network
 
     def listing(store: Store, **kwargs: str | None) -> list[T]:
         allowed = {"station_code", *(name for name, _column, _validate in filters)}
         unknown = sorted(set(kwargs) - allowed)
         if unknown:
             raise ValidationError(f"unknown list filter(s): {', '.join(unknown)}")
-        station = network.station_code_or_none(store, kwargs.get("station_code"))
+        station = station_code_or_none(store, kwargs.get("station_code"))
         bound = tuple((column, validate(kwargs.get(name))) for name, column, validate in filters)
         return station_filtered_list(
             store, select, factory, order, station, *bound, station_column=station_column

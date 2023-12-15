@@ -18,7 +18,15 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from railora import network, values, weather, weather_restrictions, weather_treatment
+from railora import (
+    network,
+    tickets,
+    values,
+    weather,
+    weather_restrictions,
+    weather_seasons,
+    weather_treatment,
+)
 from railora.errors import StorageError, ValidationError
 from railora.store import Store
 
@@ -28,6 +36,95 @@ def _csv_safe(value: object) -> object:
     if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
         return "'" + value
     return value
+
+
+EXPORT_FORMAT = "railora-export"
+EXPORT_VERSION = 1
+
+
+_READING_CSV_COLUMNS = (
+    "reference",
+    "kind",
+    "phenomenon",
+    "severity",
+    "place",
+    "valid_on",
+    "start_min",
+    "end_min",
+    "temp_tenths_c",
+    "wind_kmh",
+    "gust_kmh",
+    "precip_tenths_mm",
+    "snow_cm",
+    "visibility_m",
+    "adhesion_risk",
+    "status",
+    "source",
+)
+
+
+def export_network(store: Store) -> values.Report:
+    return {
+        "format": EXPORT_FORMAT,
+        "version": EXPORT_VERSION,
+        "stations": [station.to_dict() for station in network.list_stations(store)],
+        "sections": [
+            {
+                "from": section.from_code,
+                "to": section.to_code,
+                "length_m": section.length_m,
+                "tracks": section.tracks,
+                "max_speed_kmh": section.max_speed_kmh,
+                "electrified": section.electrified,
+            }
+            for section in network.list_sections(store)
+        ],
+        "fares": [fare.to_dict() for fare in tickets.list_fares(store)],
+        "weather_readings": [
+            {
+                "kind": reading.kind,
+                "phenomenon": reading.phenomenon,
+                "severity": reading.severity,
+                "valid_on": reading.valid_on,
+                "start_min": reading.start_min,
+                "end_min": reading.end_min,
+                "station_code": reading.station_code,
+                "section_from": reading.section.split("-")[0] if reading.section else None,
+                "section_to": reading.section.split("-")[1] if reading.section else None,
+                "source": reading.source,
+                "temp_tenths_c": reading.temp_tenths_c,
+                "wind_kmh": reading.wind_kmh,
+                "gust_kmh": reading.gust_kmh,
+                "precip_tenths_mm": reading.precip_tenths_mm,
+                "snow_cm": reading.snow_cm,
+                "visibility_m": reading.visibility_m,
+                "adhesion_risk": reading.adhesion_risk,
+            }
+            for reading in weather.list_readings(store, status="active")
+        ],
+        "seasonal_plans": [
+            {
+                "code": plan.code,
+                "kind": plan.kind,
+                "name": plan.name,
+                "valid_from": plan.valid_from,
+                "valid_to": plan.valid_to,
+                "status": plan.status,
+                "trigger_phenomenon": plan.trigger_phenomenon,
+                "trigger_severity": plan.trigger_severity,
+                "adhesion_risk_at_least": plan.adhesion_risk_at_least,
+                "temp_at_least_tenths": plan.temp_at_least_tenths,
+                "temp_at_most_tenths": plan.temp_at_most_tenths,
+                "gust_at_least_kmh": plan.gust_at_least_kmh,
+                "precip_at_least_tenths_mm": plan.precip_at_least_tenths_mm,
+                "speed_cap_kmh": plan.speed_cap_kmh,
+                "extra_minutes_per_leg": plan.extra_minutes_per_leg,
+                "treatment_interval_days": plan.treatment_interval_days,
+            }
+            for plan in weather_seasons.list_plans(store)
+            if plan.status != "retired"
+        ],
+    }
 
 
 def export_stations_csv(store: Store) -> str:
@@ -51,14 +148,6 @@ def export_stations_csv(store: Store) -> str:
     return buffer.getvalue()
 
 
-def _export_network(store: Store) -> values.Report:
-    # Local import: interchange re-exports this module's names, so a
-    # top-level import back would be circular.
-    from railora.interchange import export_network
-
-    return export_network(store)
-
-
 def write_export(store: Store, path: str | Path, *, csv_stations: bool = False) -> values.Report:
     target = Path(path)
     try:
@@ -66,7 +155,7 @@ def write_export(store: Store, path: str | Path, *, csv_stations: bool = False) 
             target.write_text(export_stations_csv(store), encoding="utf-8")
         else:
             target.write_text(
-                json.dumps(_export_network(store), indent=2, sort_keys=True) + "\n",
+                json.dumps(export_network(store), indent=2, sort_keys=True) + "\n",
                 encoding="utf-8",
             )
     except OSError as exc:
@@ -154,8 +243,6 @@ def export_weather_csv(store: Store, kind: str) -> str:
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     if kind == "readings":
-        from railora.interchange import _READING_CSV_COLUMNS
-
         writer.writerow(_READING_CSV_COLUMNS)
         for reading in weather.list_readings(store):
             writer.writerow(
