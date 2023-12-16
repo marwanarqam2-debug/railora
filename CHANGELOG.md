@@ -6,6 +6,23 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.62.0] - 2023-12-25
+
+Station operations and crowd management: staffing rosters with
+qualification, certificate-currency and double-booking rules and
+minimum-duty coverage; platform dispatch with train-ready checklist,
+hold reasons and derived delay; crowd counts judged against area
+capacity with queue/one-way/holding controls; evacuation drills
+whose pass must account for everyone; lost-child and vulnerable
+passenger cases with reunion clock and safeguarding flag; cleaning
+and presentation inspections with remedial debt; gateline throughput,
+rejection rates and crowd-risk gate failures; passenger-information
+accuracy checks with wrong-for clock; per-station scorecards with
+unjudged components stated; operations handbook, station-day digest,
+readiness ranking and register snapshot. Schema v54, health warnings
+and Prometheus gauges, reference/guide/README.
+
+
 ## [0.61.0] - 2023-12-25
 
 Level crossings and lineside safety (schema v53): crossing register
