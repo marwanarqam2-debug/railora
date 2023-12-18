@@ -228,17 +228,13 @@ def report_failure(
                     f"validator fault {fault_ref} is at {fault['station_code']}, not {station}",
                     code="gateline_fault_station",
                 )
-        shift_id: int | None = None
-        if inspection_shift_reference:
-            shift_ref = values.normalise_reference(inspection_shift_reference)
-            shift = store.fetchone(
-                "SELECT id FROM inspection_shifts WHERE reference = ?", (shift_ref,)
-            )
-            if shift is None:
-                raise ConflictError(
-                    f"inspection shift {shift_ref} does not exist", code="gateline_shift_link"
-                )
-            shift_id = int(shift["id"])
+        shift_id = records.linked_reference_id(
+            store,
+            "inspection_shifts",
+            inspection_shift_reference,
+            "inspection shift",
+            "gateline_shift_link",
+        )
         reference = records.new_reference(store, "gateline_failures", "GF")
         store.execute(
             "INSERT INTO gateline_failures(reference, station_code, gate_code, "

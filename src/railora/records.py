@@ -18,7 +18,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast
 
 from railora import values
-from railora.errors import NotFoundError, StorageError, ValidationError
+from railora.errors import ConflictError, NotFoundError, StorageError, ValidationError
 from railora.range_reports import as_int as as_int
 from railora.range_reports import dict_factory as dict_factory
 from railora.range_reports import grouped_range_report as grouped_range_report
@@ -356,6 +356,38 @@ def new_reference(store: Store, table: str, prefix: str) -> str:
         reference = prefix + secrets.token_hex(4).upper()
         if store.fetchone(query, (reference,)) is None:
             return reference
+
+
+def linked_reference_id(
+    store: Store, table: str, reference: str | None, what: str, code: str
+) -> int | None:
+    """Resolve an optional cross-register reference to its row id.
+
+    Strikes link incidents, watches link weather readings, crowd
+    controls link disruptions: the refusal shape is one, and the
+    lookup query comes from the same closed table tuple references
+    are minted from, so no caller identifier reaches SQL text.
+    """
+    if not reference:
+        return None
+    query = _REFERENCE_QUERIES.get(table)
+    if query is None:
+        raise ValidationError(f"no references are linked for {table!r}")
+    wanted = normalise_reference(reference)
+    row = store.fetchone(query, (wanted,))
+    if row is None:
+        raise ConflictError(f"{what} {wanted} does not exist", code=code)
+    return int(row["id"])
+
+
+def linked_reference(
+    store: Store, table: str, reference: str | None, what: str, code: str
+) -> str | None:
+    """As linked_reference_id, keeping the canonical reference text."""
+    if not reference:
+        return None
+    linked_reference_id(store, table, reference, what, code)
+    return normalise_reference(reference)
 
 
 def dict_rows(store: Store, sql: str, params: tuple[object, ...]) -> list[values.Report]:

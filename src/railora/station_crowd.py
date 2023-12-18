@@ -119,19 +119,6 @@ get_control = records.reference_getter(
 )
 
 
-def _disruption_id(store: Store, reference: str | None) -> int | None:
-    """Resolve an optional disruption reference, refusing unknown ones."""
-    if not reference:
-        return None
-    row = store.fetchone(
-        "SELECT id FROM disruptions WHERE reference = ?",
-        (values.normalise_reference(reference),),
-    )
-    if row is None:
-        raise ConflictError(f"disruption {reference} does not exist", code="disruption_not_found")
-    return int(row["id"])
-
-
 def _platform_for_area(
     store: Store, station_code: str, area: str, platform: int | None
 ) -> int | None:
@@ -177,7 +164,9 @@ def record_count(
     with store.mutation(actor) as who:
         station = network.require_station_code(store, station_code)
         platform_no = _platform_for_area(store, station, chosen_area, platform)
-        disruption = _disruption_id(store, disruption_reference)
+        disruption = records.linked_reference_id(
+            store, "disruptions", disruption_reference, "disruption", "disruption_not_found"
+        )
         reference = records.new_reference(store, "crowd_counts", "CC")
         store.execute(
             "INSERT INTO crowd_counts(reference, station_code, area, platform, "
@@ -237,7 +226,9 @@ def plan_control(
     note = values.note_text(assistance_note)
     with store.mutation(actor) as who:
         station = network.require_station_code(store, station_code)
-        disruption = _disruption_id(store, disruption_reference)
+        disruption = records.linked_reference_id(
+            store, "disruptions", disruption_reference, "disruption", "disruption_not_found"
+        )
         clash = records.overlap_clash(
             store,
             "crowd_controls",

@@ -127,6 +127,23 @@ def optional_options(parser: argparse.ArgumentParser, *flags: str) -> None:
         parser.add_argument(flag, default=None)
 
 
+def option_flags(parser: argparse.ArgumentParser, *flags: str, required: bool = False) -> None:
+    """Text options sharing one required-ness, declared as a flag run.
+
+    Command groups state runs like ``--kind --date --reason`` as data;
+    one helper keeps the required/optional spelling identical instead
+    of each group restating its own two-line loop.
+    """
+    for flag in flags:
+        parser.add_argument(flag, required=required, default=None)
+
+
+def int_flags(parser: argparse.ArgumentParser, *flags: str, required: bool = False) -> None:
+    """Integer options sharing one required-ness; see option_flags."""
+    for flag in flags:
+        parser.add_argument(flag, type=int, required=required, default=None)
+
+
 def int_options(
     parser: argparse.ArgumentParser,
     *,

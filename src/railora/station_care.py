@@ -81,17 +81,6 @@ get_case = records.reference_getter(
 )
 
 
-def _linked_reference(
-    store: Store, table_query: str, reference: str | None, what: str
-) -> str | None:
-    if not reference:
-        return None
-    wanted = values.normalise_reference(reference)
-    if store.fetchone(table_query, (wanted,)) is None:
-        raise ConflictError(f"{what} {wanted} does not exist", code="station_care_link")
-    return wanted
-
-
 def report_case(
     store: Store,
     actor: str | None,
@@ -119,17 +108,19 @@ def report_case(
         )
     with store.mutation(actor) as who:
         station = network.require_station_code(store, station_code)
-        assistance = _linked_reference(
+        assistance = records.linked_reference(
             store,
-            "SELECT id FROM assistance_bookings WHERE reference = ?",
+            "assistance_bookings",
             assistance_reference,
             "assistance booking",
+            "station_care_link",
         )
-        lost = _linked_reference(
+        lost = records.linked_reference(
             store,
-            "SELECT id FROM lost_property WHERE reference = ?",
+            "lost_property",
             lost_property_reference,
             "lost property item",
+            "station_care_link",
         )
         reference = records.new_reference(store, "vulnerable_cases", "VC")
         store.execute(
