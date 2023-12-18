@@ -40,6 +40,11 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
     uadd.add_argument("--max-speed-kmh", type=int, default=100)
     uadd.add_argument("--length-m", type=int, default=20, help="unit length in metres")
     uadd.add_argument("--regenerative", action="store_true", help="regenerative braking fitted")
+    uadd.add_argument(
+        "--axle-load-tenths-t", type=int, default=0, help="axle load, tenths of a tonne"
+    )
+    uadd.add_argument("--gauge-mm", type=int, default=1435, help="track gauge in millimetres")
+    uadd.add_argument("--height-mm", type=int, default=0, help="vehicle height in millimetres")
     ulist = stock_cmd.add_parser("list", help="list stock units")
     _status(ulist)
     ustatus = stock_cmd.add_parser("status", help="change a unit status")

@@ -44,6 +44,20 @@ class StockUnit(records.Record):
     status: str
     regenerative: bool = False
     length_m: int = 20
+    axle_load_tenths_t: int = 0
+    gauge_mm: int = 1435
+    height_mm: int = 0
+
+    presentation_drop = ("axle_load_tenths_t",)
+
+    def presentation_extra(self) -> values.Report:
+        # Axle load in tonnes; zero is unstated, presented as null
+        # rather than a fictional nought-tonne axle.
+        return {
+            "axle_load_t": round(self.axle_load_tenths_t / 10, 1)
+            if self.axle_load_tenths_t
+            else None
+        }
 
 
 _unit_from_row = records.row_factory(StockUnit)
@@ -62,6 +76,9 @@ def add_unit(
     max_speed_kmh: int = 100,
     regenerative: bool = False,
     length_m: int = 20,
+    axle_load_tenths_t: int = 0,
+    gauge_mm: int = 1435,
+    height_mm: int = 0,
 ) -> StockUnit:
     unit_code = require_code(code, field="unit code")
     unit_kind = require_choice(kind, UNIT_KINDS, field="kind")
@@ -78,6 +95,9 @@ def add_unit(
         raise ConflictError("only wagons carry freight capacity", code="capacity_not_wagon")
     speed = require_int_range(max_speed_kmh, field="max_speed_kmh", minimum=10, maximum=350)
     length = require_int_range(length_m, field="length_m", minimum=5, maximum=400)
+    axle = require_int_range(axle_load_tenths_t, field="axle_load_tenths_t", minimum=0, maximum=400)
+    gauge = require_int_range(gauge_mm, field="gauge_mm", minimum=600, maximum=3000)
+    height = require_int_range(height_mm, field="height_mm", minimum=0, maximum=6000)
     if regenerative and unit_power != "electric":
         raise ConflictError(
             "only an electric unit can brake regeneratively", code="regen_not_electric"
@@ -88,8 +108,9 @@ def add_unit(
             raise ConflictError(f"unit {unit_code} already exists", code="unit_exists")
         store.execute(
             "INSERT INTO stock_units(code, kind, power, seats, capacity_kg, max_speed_kmh, "
-            "home_station, status, regenerative, length_m, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, 'available', ?, ?, ?, ?)",
+            "home_station, status, regenerative, length_m, axle_load_tenths_t, "
+            "gauge_mm, height_mm, created_by, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 'available', ?, ?, ?, ?, ?, ?, ?)",
             (
                 unit_code,
                 unit_kind,
@@ -100,6 +121,9 @@ def add_unit(
                 home.code,
                 int(regenerative),
                 length,
+                axle,
+                gauge,
+                height,
                 who,
                 utc_now_iso(),
             ),

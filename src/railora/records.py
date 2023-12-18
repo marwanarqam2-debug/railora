@@ -335,6 +335,13 @@ _REFERENCE_TABLES = (
     "gateline_counts",
     "gateline_failures",
     "information_checks",
+    "structure_inspections",
+    "structure_defects",
+    "structure_works",
+    "tunnel_system_tests",
+    "bridge_strikes",
+    "structure_watches",
+    "structure_restrictions",
 )
 _REFERENCE_QUERIES = {
     table: "SELECT id FROM TABLE WHERE reference = ?".replace("TABLE", table)
