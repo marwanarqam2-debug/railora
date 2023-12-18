@@ -131,7 +131,7 @@ def require_station_code(store: Store, code: str) -> str:
 
 def station_code_or_none(store: Store, code: str | None) -> str | None:
     """An optional station filter, validated when given, None when absent."""
-    return require_station_code(store, code) if code else None
+    return records.station_code_or_none(store, code)
 
 
 def list_stations(store: Store, *, zone: int | None = None) -> list[Station]:

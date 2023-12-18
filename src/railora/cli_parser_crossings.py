@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from railora.cli_parser_helpers import (
     SubParsers,
+    dated_horizon,
     int_options,
     leaf,
+    leaf_table,
     on,
     optional_options,
     required_options,
@@ -146,9 +148,7 @@ def add_crossing_commands(commands: SubParsers) -> None:
     _range(hotspots)
     int_options(hotspots, optional=("--bucket-m",))
     _range(leaf(crossing, "report", "crossing and lineside report over a range"))
-    plan = leaf(crossing, "inspection-plan", "inspections and remedial work due")
-    on(plan, required=True)
-    int_options(plan, optional=("--horizon-days",))
+    dated_horizon(leaf(crossing, "inspection-plan", "inspections and remedial work due"))
     register = leaf(crossing, "risk-register", "latest risk band per crossing")
     on(register, required=True)
     summary = leaf(crossing, "lineside-summary", "boundary condition by section")
@@ -161,12 +161,15 @@ def add_crossing_commands(commands: SubParsers) -> None:
 def add_crossing_analytics_commands(commands: SubParsers) -> None:
     """Analytics and audit leaves, declared beside the register group."""
     crossing = _group(commands, "crossing-analytics", "crossing trends and audit")
-    for name, help_text in (
-        ("monthly-trend", "events and trespass month by month"),
-        ("misuse-profile", "misuse by crossing and hour"),
-        ("kit-reliability", "kit failures and restoration per crossing"),
-    ):
-        _range(leaf(crossing, name, help_text))
+    leaf_table(
+        crossing,
+        (
+            ("monthly-trend", "events and trespass month by month"),
+            ("misuse-profile", "misuse by crossing and hour"),
+            ("kit-reliability", "kit failures and restoration per crossing"),
+        ),
+        _range,
+    )
     pipeline = leaf(crossing, "proposal-pipeline", "proposal queue valued")
     on(pipeline, required=True)
     leaf(crossing, "band-movement", "first against latest risk band")

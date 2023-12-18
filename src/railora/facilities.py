@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from railora import network, records, values
-from railora.errors import ConflictError, Transitions, require_transition
+from railora.errors import ConflictError, Transitions, ValidationError, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_clock,
@@ -95,15 +95,14 @@ def validated_hours(opens_min: int | None, closes_min: int | None) -> tuple[int 
         )
     if opens_min is None or closes_min is None:
         return None, None
-    opens = require_int_range(opens_min, field="opens", minimum=0, maximum=1439)
-    closes = require_int_range(closes_min, field="closes", minimum=1, maximum=1440)
-    if closes <= opens:
+    try:
+        return values.validated_window(opens_min, closes_min, field="facility hours")
+    except ValidationError as exc:
         raise ConflictError(
             "the end time must be after the start time; overnight spans "
             "are recorded as open around the clock instead",
             code="facility_hours_reversed",
-        )
-    return opens, closes
+        ) from exc
 
 
 def add_facility(
@@ -365,13 +364,13 @@ def facility_report(store: Store) -> values.Report:
         "COUNT(DISTINCT station_code) AS stations "
         "FROM station_facilities GROUP BY kind, status ORDER BY kind, status",
         (),
-        records.dict_factory(
+        records.int_dict_factory(
             "kind",
             "status",
             "facilities",
             "capacity",
             "stations",
-            int_fields=("facilities", "capacity", "stations"),
+            text_fields=("kind", "status"),
         ),
     )
     gaps = [

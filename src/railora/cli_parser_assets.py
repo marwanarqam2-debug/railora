@@ -77,10 +77,11 @@ def add_asset_commands(commands: SubParsers) -> None:
         asset, "speed", "effective speed limit on a section", "from_code", "to_code"
     )
     helpers.on(speed, required=True)
-    for name, help_text in (
-        ("inspection-plan", "overdue and upcoming asset inspections"),
-        ("renewal-plan", "renewal candidates, risk and estimated cost"),
-    ):
-        plan = helpers.leaf(asset, name, help_text)
-        helpers.on(plan, required=True)
-        helpers.int_options(plan, optional=("--horizon-days",))
+    helpers.leaf_table(
+        asset,
+        (
+            ("inspection-plan", "overdue and upcoming asset inspections"),
+            ("renewal-plan", "renewal candidates, risk and estimated cost"),
+        ),
+        helpers.dated_horizon,
+    )

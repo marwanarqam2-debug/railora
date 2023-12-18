@@ -269,67 +269,84 @@ def to_dict(
     return result
 
 
+# Tables whose rows carry a minted human reference. The lookup query
+# is built only from this closed tuple -- never from caller input --
+# and the candidate reference itself stays a bound parameter.
+_REFERENCE_TABLES = (
+    "tickets",
+    "consignments",
+    "season_passes",
+    "penalty_notices",
+    "waitlist_entries",
+    "freight_invoices",
+    "group_bookings",
+    "loyalty_vouchers",
+    "catering_orders",
+    "lost_property",
+    "assistance_bookings",
+    "bike_reservations",
+    "disruptions",
+    "disruption_alterations",
+    "disruption_notices",
+    "retail_leases",
+    "denied_boardings",
+    "duty_swap_requests",
+    "freight_flows",
+    "freight_loads",
+    "accessibility_audits",
+    "accessibility_outages",
+    "safety_hazards",
+    "safety_actions",
+    "safety_assessments",
+    "complaints",
+    "inspection_shifts",
+    "ticket_inspections",
+    "validator_faults",
+    "stabling_allocations",
+    "shunt_moves",
+    "asset_inspections",
+    "asset_work_orders",
+    "speed_restrictions",
+    "signal_failures",
+    "interlocking_routes",
+    "degraded_authorisations",
+    "spad_events",
+    "weather_readings",
+    "weather_restrictions",
+    "treatment_runs",
+    "seasonal_checklist_items",
+    "seasonal_activations",
+    "sand_movements",
+    "weather_notices",
+    "weather_drills",
+    "weather_equipment_checks",
+    "crossing_events",
+    "crossing_assessments",
+    "crossing_proposals",
+    "lineside_inspections",
+    "trespass_reports",
+    "station_shifts",
+    "platform_dispatches",
+    "crowd_counts",
+    "crowd_controls",
+    "evacuation_drills",
+    "vulnerable_cases",
+    "cleaning_inspections",
+    "gateline_counts",
+    "gateline_failures",
+    "information_checks",
+)
 _REFERENCE_QUERIES = {
-    "tickets": "SELECT id FROM tickets WHERE reference = ?",
-    "consignments": "SELECT id FROM consignments WHERE reference = ?",
-    "season_passes": "SELECT id FROM season_passes WHERE reference = ?",
-    "penalty_notices": "SELECT id FROM penalty_notices WHERE reference = ?",
-    "waitlist_entries": "SELECT id FROM waitlist_entries WHERE reference = ?",
-    "freight_invoices": "SELECT id FROM freight_invoices WHERE reference = ?",
-    "group_bookings": "SELECT id FROM group_bookings WHERE reference = ?",
-    "loyalty_vouchers": "SELECT id FROM loyalty_vouchers WHERE reference = ?",
-    "catering_orders": "SELECT id FROM catering_orders WHERE reference = ?",
-    "lost_property": "SELECT id FROM lost_property WHERE reference = ?",
-    "assistance_bookings": "SELECT id FROM assistance_bookings WHERE reference = ?",
-    "bike_reservations": "SELECT id FROM bike_reservations WHERE reference = ?",
-    "disruptions": "SELECT id FROM disruptions WHERE reference = ?",
-    "disruption_alterations": "SELECT id FROM disruption_alterations WHERE reference = ?",
-    "disruption_notices": "SELECT id FROM disruption_notices WHERE reference = ?",
-    "retail_leases": "SELECT id FROM retail_leases WHERE reference = ?",
-    "denied_boardings": "SELECT id FROM denied_boardings WHERE reference = ?",
-    "duty_swap_requests": "SELECT id FROM duty_swap_requests WHERE reference = ?",
-    "freight_flows": "SELECT id FROM freight_flows WHERE reference = ?",
-    "freight_loads": "SELECT id FROM freight_loads WHERE reference = ?",
-    "accessibility_audits": "SELECT id FROM accessibility_audits WHERE reference = ?",
-    "accessibility_outages": "SELECT id FROM accessibility_outages WHERE reference = ?",
-    "safety_hazards": "SELECT id FROM safety_hazards WHERE reference = ?",
-    "safety_actions": "SELECT id FROM safety_actions WHERE reference = ?",
-    "safety_assessments": "SELECT id FROM safety_assessments WHERE reference = ?",
-    "complaints": "SELECT id FROM complaints WHERE reference = ?",
-    "inspection_shifts": "SELECT id FROM inspection_shifts WHERE reference = ?",
-    "ticket_inspections": "SELECT id FROM ticket_inspections WHERE reference = ?",
-    "validator_faults": "SELECT id FROM validator_faults WHERE reference = ?",
-    "stabling_allocations": "SELECT id FROM stabling_allocations WHERE reference = ?",
-    "shunt_moves": "SELECT id FROM shunt_moves WHERE reference = ?",
-    "asset_inspections": "SELECT id FROM asset_inspections WHERE reference = ?",
-    "asset_work_orders": "SELECT id FROM asset_work_orders WHERE reference = ?",
-    "speed_restrictions": "SELECT id FROM speed_restrictions WHERE reference = ?",
-    "signal_failures": "SELECT id FROM signal_failures WHERE reference = ?",
-    "interlocking_routes": "SELECT id FROM interlocking_routes WHERE reference = ?",
-    "degraded_authorisations": "SELECT id FROM degraded_authorisations WHERE reference = ?",
-    "spad_events": "SELECT id FROM spad_events WHERE reference = ?",
-    "weather_readings": "SELECT id FROM weather_readings WHERE reference = ?",
-    "weather_restrictions": "SELECT id FROM weather_restrictions WHERE reference = ?",
-    "treatment_runs": "SELECT id FROM treatment_runs WHERE reference = ?",
-    "seasonal_checklist_items": "SELECT id FROM seasonal_checklist_items WHERE reference = ?",
-    "seasonal_activations": "SELECT id FROM seasonal_activations WHERE reference = ?",
-    "sand_movements": "SELECT id FROM sand_movements WHERE reference = ?",
-    "weather_notices": "SELECT id FROM weather_notices WHERE reference = ?",
-    "weather_drills": "SELECT id FROM weather_drills WHERE reference = ?",
-    "weather_equipment_checks": "SELECT id FROM weather_equipment_checks WHERE reference = ?",
-    "crossing_events": "SELECT id FROM crossing_events WHERE reference = ?",
-    "crossing_assessments": "SELECT id FROM crossing_assessments WHERE reference = ?",
-    "crossing_proposals": "SELECT id FROM crossing_proposals WHERE reference = ?",
-    "lineside_inspections": "SELECT id FROM lineside_inspections WHERE reference = ?",
-    "trespass_reports": "SELECT id FROM trespass_reports WHERE reference = ?",
+    table: "SELECT id FROM TABLE WHERE reference = ?".replace("TABLE", table)
+    for table in _REFERENCE_TABLES
 }
 
 
 def new_reference(store: Store, table: str, prefix: str) -> str:
     """Mint a unique human reference like ``T9F3AC21B`` for a table.
 
-    Each table's lookup is a literal query from a closed mapping, so no
-    caller-supplied identifier ever reaches SQL text; the candidate
+    Each table's lookup is built from the closed _REFERENCE_TABLES tuple,
+    so no caller-supplied identifier ever reaches SQL text; the candidate
     reference itself is always a bound parameter.
     """
     query = _REFERENCE_QUERIES.get(table)
@@ -380,6 +397,94 @@ def filtered_list(
     )
 
 
+def int_dict_factory(
+    *fields: str, text_fields: tuple[str, ...] = ()
+) -> Callable[[sqlite3.Row], values.Report]:
+    """dict_factory where every field but the named text ones is an int.
+
+    Aggregate report queries alias counts and sums that SQLite may
+    hand back as floats; naming only the text columns keeps the
+    field list stated once instead of twice.
+    """
+    return dict_factory(
+        *fields, int_fields=tuple(field for field in fields if field not in text_fields)
+    )
+
+
+def station_filtered_list(
+    store: Store,
+    select: str,
+    factory: Callable[[sqlite3.Row], T],
+    order: str,
+    station: str | None,
+    *filters: tuple[str, object],
+    station_column: str = "station_code",
+) -> list[T]:
+    """A station register listing: station filter plus named filters.
+
+    Every station-operations register lists by station and a handful
+    of validated choices or dates; stating the column/value pairs at
+    the call site keeps each listing one expression instead of a
+    restated nullable-parameter chain. Column names are literals
+    from the calling module, values stay bound parameters.
+    """
+    columns = (station_column, *(column for column, _value in filters))
+    bound = (station, *(value for _column, value in filters))
+    return filtered_list(store, select, columns, bound, order, factory)
+
+
+def station_code_or_none(store: Store, code: str | None) -> str | None:
+    """An optional station filter, validated when given, None when absent.
+
+    Lives here, below the network module that re-exports it, so the
+    listing factory can validate station filters without a cycle.
+    """
+    if not code:
+        return None
+    wanted = values.require_code(code, field="station code")
+    row = require_found(
+        store.fetchone("SELECT code FROM stations WHERE code = ?", (wanted,)),
+        f"station {wanted} does not exist",
+        "station_not_found",
+    )
+    return str(row["code"])
+
+
+FilterSpec = tuple[str, str, Callable[[str | None], object]]
+
+
+def station_list_factory(
+    select: str,
+    factory: Callable[[sqlite3.Row], T],
+    order: str,
+    filters: tuple[FilterSpec, ...],
+    *,
+    station_column: str = "station_code",
+) -> Callable[..., list[T]]:
+    """A station register listing declared as filter specifications.
+
+    Each spec is (keyword, column, validator): the keyword callers
+    pass, the column it filters, and how the value is validated
+    before binding. ``station_code`` is validated against the
+    register itself. Declaring the specs as data keeps ten register
+    listings from restating one signature-and-clause shape; unknown
+    keywords are refused loudly instead of silently ignored.
+    """
+
+    def listing(store: Store, **kwargs: str | None) -> list[T]:
+        allowed = {"station_code", *(name for name, _column, _validate in filters)}
+        unknown = sorted(set(kwargs) - allowed)
+        if unknown:
+            raise ValidationError(f"unknown list filter(s): {', '.join(unknown)}")
+        station = station_code_or_none(store, kwargs.get("station_code"))
+        bound = tuple((column, validate(kwargs.get(name))) for name, column, validate in filters)
+        return station_filtered_list(
+            store, select, factory, order, station, *bound, station_column=station_column
+        )
+
+    return listing
+
+
 def clock_presentation(start_min: int, end_min: int, day: str, **extra: object) -> values.Report:
     """A dated clock window plus its date, for route-like records."""
     return {**clock_window(start_min, end_min), "date": day, **extra}
@@ -394,3 +499,42 @@ def ranked_counter(counter: dict[str, int], key: str = "name") -> list[values.Re
 def sort_entries_by_int(entries: list[values.Report], key: str) -> None:
     """Sort presentation entries by one integer field, in place."""
     entries.sort(key=lambda entry: cast(int, entry[key]))
+
+
+def in_date_range(items: list[T], date_attr: str, first: str, last: str) -> list[T]:
+    """Records whose ISO date attribute falls inside a report range.
+
+    Station reports load a register and judge one range of it; the
+    attribute name is the only difference between those filters.
+    """
+    return [item for item in items if first <= str(getattr(item, date_attr)) <= last]
+
+
+def range_filter(
+    items: list[T], date_attr: str, from_date: str, to_date: str
+) -> tuple[str, str, list[T]]:
+    """A report range validated once, with the register filtered to it."""
+    first, last = values.year_range_text(from_date, to_date)
+    return first, last, in_date_range(items, date_attr, first, last)
+
+
+def overlap_clash(
+    store: Store,
+    table: str,
+    columns: str,
+    where: str,
+    params: tuple[object, ...],
+    starts_min: int,
+    ends_min: int,
+) -> sqlite3.Row | None:
+    """First live row whose minute window overlaps a proposed window.
+
+    Shifts, crowd controls and gate counts all refuse overlapping
+    windows over the same key; table and column names are literals
+    from the calling module, values stay bound parameters.
+    """
+    query = (
+        f"SELECT {columns} FROM {table} WHERE {where} "  # noqa: S608
+        "AND starts_min < ? AND ? < ends_min ORDER BY starts_min LIMIT 1"
+    )
+    return store.fetchone(query, (*params, ends_min, starts_min))

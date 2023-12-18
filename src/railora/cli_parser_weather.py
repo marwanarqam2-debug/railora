@@ -191,7 +191,7 @@ def add_weather_commands(commands: SubParsers) -> None:
     helpers.required_options(clone, "--valid-from", "--valid-to")
     helpers.named_leaves(weather, ("reading-chain",), "a weather reading", "reference")
     expiry = _dated_leaf(weather, "expiry", "restrictions and seasons expiring soon")
-    helpers.int_options(expiry, optional=("--horizon-days",))
+    helpers.horizon_days(expiry)
     _dated_leaf(weather, "diary", "the weather diary for one day")
     _dated_leaf(weather, "weekly", "seven weather diaries rolled into totals")
     helpers.named_leaves(weather, ("season-review",), "a seasonal plan", "code")
@@ -288,7 +288,7 @@ def add_weather_commands(commands: SubParsers) -> None:
     _dated_leaf(weather, "fleet-readiness", "powered units whose weather kit is ready")
     _dated_leaf(weather, "unit-readiness", "one unit's weather kit judged", "unit")
     equipment_expiry = _dated_leaf(weather, "equipment-expiry", "weather kit checks expiring soon")
-    helpers.int_options(equipment_expiry, optional=("--horizon-days",))
+    helpers.horizon_days(equipment_expiry)
     for verify_name, verify_help in (
         ("calibration", "forecast severity against observed severity"),
         ("measure-bias", "signed forecast error by measure"),

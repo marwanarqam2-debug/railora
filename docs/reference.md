@@ -2878,6 +2878,168 @@ New training exercises in this release:
 - **ice_flangeway** every 12 months: ice closes flangeways and road braking distances double on a hill passive crossing. Pass: obstruction events recorded, lenses checked after freezing fog, attendant prioritised to degraded crossings first.
 - **road_diversion** every 24 months: road works divert buses over a farm crossing for six weeks, doubling the traffic moment. Pass: re-assessment with diverted count stated, protection standard compared, attendant at school peaks while diversion lasts.
 
+## station operations (`station ops-*`)
+
+Staffing, dispatch, crowd management, evacuation, vulnerable
+passengers, presentation, gatelines, passenger information and the
+station scorecard. References are minted per register (`SS…` shifts,
+`PD…` dispatches, `CC…` crowd counts, `CT…` controls, `EV…` drills,
+`VC…` cases, `CL…` cleaning, `GC…`/`GF…` gateline, `IC…` information
+checks). Partial answers (coverage with minimum duties missing,
+drills due, a scorecard with unjudged components) exit 1.
+
+### Staffing
+
+- `station ops-shift-plan STATION CREW --duty DUTY --date DATE
+  --from-time HH:MM --to-time HH:MM [--required-cert KIND] [--note TEXT]`
+  — duties: `duty_manager`, `dispatcher`, `platform`, `gateline`,
+  `assistance`, `information`, `cleaning_supervisor`. Safety-critical
+  duties (`duty_manager`, `dispatcher`) require station
+  qualification; a named certificate must be live on the shift date;
+  overlapping live shifts for one member are refused.
+- `station ops-shift-list [--station S] [--crew C] [--date DATE]
+  [--duty DUTY] [--status STATUS]`, `station ops-shift-show REF`
+- `station ops-shift-activate|ops-shift-complete|ops-shift-cancel|
+  ops-shift-absent REF` — planned → active → completed, or absent.
+- `station ops-coverage STATION DATE` — duties present, minimum
+  duties missing (`duty_manager`, `platform`, `gateline`), staffed
+  minutes and unstaffed gaps inside the staffed span.
+- `station ops-staffing-report --from DATE --to DATE` — shifts,
+  minutes and absence rate by duty and status.
+
+### Platform dispatch
+
+- `station ops-dispatch-plan STATION SERVICE DATE --platform N
+  --dispatcher CREW` — the service must depart that platform and the
+  dispatcher must be qualified for the station; one live dispatch
+  per departure.
+- `station ops-dispatch-checklist REF [--doors-checked]
+  [--platform-clear] [--signal-observed]` — steps accumulate.
+- `station ops-dispatch-ready REF --at HH:MM` — refused until the
+  checklist is complete. `station ops-dispatch-held REF --reason TEXT`
+  — a held train must be re-readied before dispatch.
+  `station ops-dispatch-departed REF --at HH:MM` — delay against the
+  booked departure is derived. `station ops-dispatch-cancel REF`
+- `station ops-dispatch-list [--station S] [--status STATUS]
+  [--date DATE]`, `station ops-dispatch-show REF`
+- `station ops-dispatch-report --from DATE --to DATE` — dispatched,
+  held, on-time (within two minutes) and mean delay by station.
+
+### Crowd counts and controls
+
+- `station ops-crowd-count STATION --area AREA --date DATE --at HH:MM
+  --headcount N --capacity N [--platform N] [--source SOURCE]
+  [--disruption REF]` — areas: `concourse`, `platform`, `gateline`,
+  `subway`, `footbridge`, `ticket_hall`. Level is derived:
+  normal below 60% of capacity, busy to 85%, crowded to capacity,
+  critical above it.
+- `station ops-crowd-counts [--station S] [--date DATE] [--area AREA]`
+- `station ops-crowd-control-plan STATION --kind KIND --area AREA
+  --date DATE --from-time HH:MM --to-time HH:MM --reason TEXT
+  [--disruption REF] [--assistance-note TEXT]` — kinds: `queue`,
+  `one_way`, `holding`, `entry_metering`, `platform_closure`,
+  `exit_only`. Two live controls may not claim one area at once.
+- `station ops-crowd-control-activate|ops-crowd-control-cancel REF`,
+  `station ops-crowd-control-lift REF --at HH:MM`,
+  `station ops-crowd-control-show REF`,
+  `station ops-crowd-controls [--station S] [--status STATUS] [--date DATE]`
+- `station ops-crowd-report --from DATE --to DATE` — peak occupancy,
+  critical counts and controls by station and area.
+
+### Evacuation drills
+
+- `station ops-drill-schedule STATION --date DATE --muster-point TEXT
+  [--kind drill|real] [--participants N]`
+- `station ops-drill-complete REF --participants N --evacuated N
+  --duration-min N --outcome pass|fail [--findings TEXT]` — a pass
+  must account for everyone; a fail must state findings. Completion
+  sets the next due date 180 days out.
+- `station ops-drill-show REF`, `station ops-drill-cancel REF`,
+  `station ops-drills [--station S] [--status STATUS] [--kind KIND]`
+- `station ops-drills-due --on DATE` — stations never drilled or past
+  due (partial answer, exit 1).
+
+### Vulnerable passengers
+
+- `station ops-case-report STATION --kind KIND --date DATE --at HH:MM
+  --description TEXT [--last-seen TEXT] [--age-band BAND]
+  [--assistance REF] [--lost-property REF]` — kinds: `lost_child`,
+  `vulnerable_adult`, `separated_group`.
+- `station ops-case-searching REF [--safeguarding-referral]`,
+  `station ops-case-reunited REF --found-at HH:MM --reunited-with TEXT`,
+  `station ops-case-escalate REF --reason TEXT`,
+  `station ops-case-close REF`, `station ops-case-show REF`
+- `station ops-cases [--station S] [--status STATUS] [--kind KIND]`,
+  `station ops-cases-open [--station S]` — oldest first.
+- `station ops-care-report --from DATE --to DATE` — reunions, mean
+  and slowest minutes to reunion, escalations, referrals.
+
+### Cleaning and presentation
+
+- `station ops-cleaning-record STATION --area AREA --score 0-100
+  --inspector NAME --date DATE [--facility CODE] [--retail-unit CODE]
+  [--defects TEXT] [--remedial-days N]` — grade band derived from
+  the score; under 70 must name defects and opens a remedial.
+- `station ops-cleaning-remedial-done REF --on DATE`,
+  `station ops-cleaning-show REF`,
+  `station ops-cleaning-list [--station S] [--area AREA]
+  [--remedial-status STATUS]`
+- `station ops-cleaning-report --from DATE --to DATE` — mean score,
+  poor inspections and remedial debt by station.
+
+### Gatelines and passenger information
+
+- `station ops-gateline-count STATION GATE --date DATE
+  --from-time HH:MM --to-time HH:MM --entries N --exits N
+  [--rejected N]` — throughput per minute and rejection rate are
+  derived; overlapping windows for one gate are refused.
+- `station ops-gateline-counts [--station S] [--date DATE] [--gate GATE]`
+- `station ops-gate-failure STATION GATE --kind KIND --date DATE
+  --at HH:MM [--passengers-affected N] [--manual-gate-opened]
+  [--validator-fault REF] [--inspection-shift REF]` — kinds:
+  `stuck_closed`, `stuck_open`, `rejecting_valid`, `power_loss`,
+  `reader_fault`, `alarm`. Stuck shut with passengers affected and
+  no manual gate opened is flagged `crowd_risk`.
+- `station ops-gate-repair REF --at HH:MM [--note TEXT]`,
+  `station ops-gate-failure-show REF`,
+  `station ops-gate-failures [--station S] [--status STATUS] [--kind KIND]`
+- `station ops-gateline-report --from DATE --to DATE`
+- `station ops-info-check STATION --channel CHANNEL --date DATE
+  --at HH:MM --subject TEXT [--inaccurate] [--discrepancy TEXT]
+  [--platform N] [--corrected-at HH:MM]` — channels: `pa`, `display`,
+  `help_point`, `poster`. An inaccuracy must state the discrepancy.
+- `station ops-info-correct REF --at HH:MM` — closes the wrong-for
+  clock. `station ops-info-show REF`,
+  `station ops-info-checks [--station S] [--channel CHANNEL] [--date DATE]`
+- `station ops-info-report --from DATE --to DATE` — accuracy rate
+  and uncorrected debt by station and channel.
+
+### Handbook and digest
+
+- `station ops-handbook` — procedure topics index; each topic names
+  the register that records it. `station ops-handbook-show CODE`,
+  `station ops-handbook-search WORD`,
+  `station ops-handbook-register TABLE`.
+- `station ops-readiness --on DATE` — every station ranked by
+  attention items that day, banded ready/watch/strained/critical.
+- `station ops-snapshot [--station S]` — register counts, open work
+  and governing handbook topics across station operations.
+- `station ops-digest STATION --on DATE` — one station-day across
+  coverage, dispatch, crowd, care, gateline, information,
+  presentation and drill state, with an attention list of facts
+  needing a decision. Partial (exit 1) while attention is non-empty.
+
+### Scorecards
+
+- `station ops-scorecard STATION --from DATE --to DATE` — weighted
+  components (staffing 15, dispatch 20, crowd 15, evacuation 10,
+  care 10, presentation 10, gateline 10, information 10). A
+  component with no evidence is unjudged, never scored as perfect;
+  the overall is weighted over judged components only, with
+  `judged_weight` stated. Partial when judged weight is under 100.
+- `station ops-scorecards --from DATE --to DATE` — every station
+  ranked, unjudged stations last.
+
 ## report
 
 - `report daily DATE`

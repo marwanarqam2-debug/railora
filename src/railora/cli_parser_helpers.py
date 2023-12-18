@@ -9,6 +9,7 @@ commands rather than argparse plumbing repeated per group.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from typing import TypeAlias
 
 SubParsers: TypeAlias = "argparse._SubParsersAction[argparse.ArgumentParser]"
@@ -150,3 +151,33 @@ def risk_options(parser: argparse.ArgumentParser, *, required_residual: bool) ->
 def section_pair(parser: argparse.ArgumentParser) -> None:
     """The --section-from/--section-to option pair, declared once."""
     optional_options(parser, "--section-from", "--section-to")
+
+
+def leaf_table(
+    group: SubParsers,
+    leaves: tuple[tuple[str, str], ...],
+    decorate: Callable[[argparse.ArgumentParser], object] | None = None,
+    *positionals: str,
+) -> None:
+    """A table of leaves sharing one decoration: (name, help) pairs.
+
+    Range reports, dated plans and reference leaves recur in every
+    command group; declaring the pairs as data and the shared
+    options once keeps each group a table instead of a loop restated
+    per file.
+    """
+    for name, help_text in leaves:
+        parser = leaf(group, name, help_text, *positionals)
+        if decorate is not None:
+            decorate(parser)
+
+
+def horizon_days(parser: argparse.ArgumentParser) -> None:
+    """The optional --horizon-days look-ahead plan leaves share."""
+    int_options(parser, optional=("--horizon-days",))
+
+
+def dated_horizon(parser: argparse.ArgumentParser) -> None:
+    """A dated plan leaf: required --on plus optional --horizon-days."""
+    on(parser, required=True)
+    horizon_days(parser)

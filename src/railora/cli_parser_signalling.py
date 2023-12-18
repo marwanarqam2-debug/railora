@@ -10,9 +10,11 @@ from __future__ import annotations
 
 from railora.cli_parser_helpers import (
     SubParsers,
+    dated_horizon,
     group,
     int_options,
     leaf,
+    leaf_table,
     named_leaves,
     note,
     on,
@@ -40,9 +42,7 @@ def _filtered_list(signal: SubParsers, name: str, help_text: str) -> object:
 
 def _horizon_plan(signal: SubParsers, name: str, help_text: str) -> None:
     """A dated plan leaf: required --on plus optional --horizon-days."""
-    parser = leaf(signal, name, help_text)
-    on(parser, required=True)
-    int_options(parser, optional=("--horizon-days",))
+    dated_horizon(leaf(signal, name, help_text))
 
 
 def add_signal_commands(commands: SubParsers) -> None:
@@ -131,27 +131,32 @@ def add_signal_commands(commands: SubParsers) -> None:
     _window(preview)
     _horizon_plan(signal, "protection-expiry", "protection certifications expiring")
     named_leaves(signal, ("failure-history",), "failure history", "code")
-    for name, help_text in (
-        ("reliability", "per-signal reliability over a range"),
-        ("mode-pareto", "failure modes as a Pareto over a range"),
-        ("place-reliability", "failures, degraded minutes and SPADs by place"),
-        ("degraded-summary", "degraded working planned against actual"),
-        ("spad-summary", "SPADs by signal, driver and overshoot band"),
-        ("monthly-trend", "month-by-month signalling trend"),
-        ("route-utilisation", "interlocking route minutes by section"),
-        ("severity-summary", "failures by severity, weighted"),
-        ("restoration-summary", "how quickly failures were restored"),
-    ):
-        range_args(leaf(signal, name, help_text))
-    for name, help_text in (
-        ("inventory", "signal register counted by kind, place and level"),
-        ("protection-coverage", "fleet protection coverage on a day"),
-        ("expiry-forecast", "protection certifications bucketed by time left"),
-        ("service-coverage", "one day's services against protection demand"),
-        ("coverage-report", "inventory, protection and service coverage"),
-        ("demand-map", "highest protection level by section and station"),
-        ("level-matrix", "signals and fleet at every protection level"),
-    ):
-        dated_leaf = leaf(signal, name, help_text)
-        on(dated_leaf, required=True)
+    leaf_table(
+        signal,
+        (
+            ("reliability", "per-signal reliability over a range"),
+            ("mode-pareto", "failure modes as a Pareto over a range"),
+            ("place-reliability", "failures, degraded minutes and SPADs by place"),
+            ("degraded-summary", "degraded working planned against actual"),
+            ("spad-summary", "SPADs by signal, driver and overshoot band"),
+            ("monthly-trend", "month-by-month signalling trend"),
+            ("route-utilisation", "interlocking route minutes by section"),
+            ("severity-summary", "failures by severity, weighted"),
+            ("restoration-summary", "how quickly failures were restored"),
+        ),
+        range_args,
+    )
+    leaf_table(
+        signal,
+        (
+            ("inventory", "signal register counted by kind, place and level"),
+            ("protection-coverage", "fleet protection coverage on a day"),
+            ("expiry-forecast", "protection certifications bucketed by time left"),
+            ("service-coverage", "one day's services against protection demand"),
+            ("coverage-report", "inventory, protection and service coverage"),
+            ("demand-map", "highest protection level by section and station"),
+            ("level-matrix", "signals and fleet at every protection level"),
+        ),
+        lambda dated: on(dated, required=True),
+    )
     _horizon_plan(signal, "inspection-forecast", "signal inspections bucketed by due date")

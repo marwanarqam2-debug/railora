@@ -1,4 +1,4 @@
-"""Lineside inspections, trespass hotspots, CLI leaves, v53 upgrade."""
+"""Lineside inspections, trespass hotspots, CLI leaves, v54 upgrade."""
 
 from __future__ import annotations
 
@@ -344,18 +344,28 @@ class CrossingCliTests(ServiceTestCase):
 
 
 class MigrationTests(ServiceTestCase):
-    def test_v52_database_upgrades_to_v53(self) -> None:
-        upgraded = upgraded_store(self.tmp.name, upto=52)
+    def test_v53_database_upgrades_to_v54(self) -> None:
+        upgraded = upgraded_store(self.tmp.name, upto=53)
         try:
-            self.assertEqual(upgraded.schema_version, 53)
+            self.assertEqual(upgraded.schema_version, 54)
             names = table_names(upgraded)
             for table in (
-                "level_crossings",
-                "crossing_events",
+                "cleaning_inspections",
                 "crossing_assessments",
+                "crossing_events",
                 "crossing_proposals",
+                "crowd_controls",
+                "crowd_counts",
+                "evacuation_drills",
+                "gateline_counts",
+                "gateline_failures",
+                "information_checks",
+                "level_crossings",
                 "lineside_inspections",
+                "platform_dispatches",
+                "station_shifts",
                 "trespass_reports",
+                "vulnerable_cases",
             ):
                 self.assertIn(table, names)
         finally:
@@ -372,7 +382,7 @@ class MigrationTests(ServiceTestCase):
             position_m=3000,
             installed_on="2020-01-01",
         )
-        self.assertEqual(self.store.schema_version, 53)
+        self.assertEqual(self.store.schema_version, 54)
         self.assertEqual(crossings.get_crossing(self.store, "LC1").kind, "passive")
 
 

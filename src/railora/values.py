@@ -10,6 +10,7 @@ smuggle ambiguity into a bare number.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
@@ -170,6 +171,24 @@ def range_entry(start: date | str, end: date | str, **extra: object) -> dict[str
     return {**range_fields(start, end), **extra}
 
 
+def validated_window(
+    starts_min: int, ends_min: int, *, field: str, minimum: int = 1, maximum: int = 1440
+) -> tuple[int, int]:
+    """A same-day clock window: forward, and long enough to mean something.
+
+    Shifts, crowd controls, gateline windows and facility hours all
+    state a start and an end inside one day; the bounds differ, the
+    refusal shape does not, so it is stated once here.
+    """
+    start = require_int_range(starts_min, field=f"{field} start", minimum=0, maximum=1439)
+    end = require_int_range(ends_min, field=f"{field} end", minimum=1, maximum=1440)
+    if not minimum <= end - start <= maximum:
+        raise ValidationError(
+            f"{field} must last between {minimum} and {maximum} minutes, got {end - start}"
+        )
+    return start, end
+
+
 def require_code(text: str, *, field: str = "code") -> str:
     """Validate a short speakable code such as a station or service code."""
     cleaned = text.strip().upper()
@@ -245,6 +264,21 @@ def date_or_none(value: str | None, *, field: str) -> str | None:
     return parse_date(value, field=field).isoformat() if value else None
 
 
+def choice_validator(choices: tuple[str, ...], *, field: str) -> Callable[[str | None], str | None]:
+    """A list-filter validator bound to one choice set, for factories."""
+    return lambda value: choice_or_none(value, choices, field=field)
+
+
+def date_validator(*, field: str) -> Callable[[str | None], str | None]:
+    """A list-filter validator bound to one date field, for factories."""
+    return lambda value: date_or_none(value, field=field)
+
+
+def code_validator(*, field: str) -> Callable[[str | None], str | None]:
+    """A list-filter validator bound to one code field, for factories."""
+    return lambda value: code_or_none(value, field=field)
+
+
 def date_or_today(value: str | None, *, field: str) -> date:
     """An optional as-of date, today when absent: the report-day shape."""
     return parse_date(value, field=field) if value else date.today()
@@ -290,6 +324,22 @@ def year_range_text(from_date: str, to_date: str) -> tuple[str, str]:
     """A year-capped report range as ISO text, ready for SQL and answers."""
     first_day, last_day = year_range(from_date, to_date)
     return first_day.isoformat(), last_day.isoformat()
+
+
+def score_grade(score: float) -> str:
+    """Excellent/good/fair/poor band for a 0-100 score, stated once.
+
+    Cleaning inspections and station scorecards judge different
+    things on the same scale; sharing the band keeps a 74 from being
+    good in one report and fair in another.
+    """
+    if score >= 90:
+        return "excellent"
+    if score >= 75:
+        return "good"
+    if score >= 60:
+        return "fair"
+    return "poor"
 
 
 def mean_or_none(total: int, count: int) -> float | None:

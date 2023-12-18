@@ -161,6 +161,19 @@ MIT. Copyright (c) 2022 Marwan Othman.
   inspections whose remedial work falls due by condition grade and
   whose obstructed sighting names the crossing it blinds, and
   trespass reports clustered into weighted hotspots.
+- **Station operations and crowd management** — staffing rosters with
+  qualification, certificate-currency and double-booking rules and
+  minimum-duty coverage, platform dispatch with a train-ready
+  checklist, hold reasons and derived delay, crowd counts judged
+  against area capacity with queue/one-way/holding controls that may
+  not contradict each other, evacuation drills whose pass must
+  account for everyone at the muster point, lost-child and
+  vulnerable-passenger cases with a reunion clock and safeguarding
+  referral flag, cleaning and presentation inspections with remedial
+  debt, gateline throughput, rejection rates and crowd-risk gate
+  failures linked to revenue protection, passenger-information
+  accuracy checks with a wrong-for clock, and per-station scorecards
+  whose unjudged components are stated, never scored as perfect.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.
