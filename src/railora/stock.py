@@ -14,7 +14,15 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date
 
-from railora import network, records, scheduling, signalling_protection, timetable, values
+from railora import (
+    network,
+    records,
+    scheduling,
+    signalling_protection,
+    structure_restrictions,
+    timetable,
+    values,
+)
 from railora.errors import ConflictError, NotFoundError, StateError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import choice_or_none, require_choice, require_code, require_int_range
@@ -202,7 +210,7 @@ def _formation_after(store: Store, service_code: str, service_date: str) -> list
 
 
 def _check_assignable(store: Store, service: timetable.Service, unit: StockUnit) -> None:
-    """Availability, protection, electrification, overlap, maintenance."""
+    """Availability, protection, structure fit, electrification, overlap."""
     if unit.status != "available":
         raise StateError(
             f"unit {unit.code} is {unit.status}, not available", code="unit_unavailable"
@@ -229,6 +237,16 @@ def _check_assignable(store: Store, service: timetable.Service, unit: StockUnit)
         )
     if unit.kind in _POWERED:
         signalling_protection.require_unit_protection(store, service, unit.code)
+    structure_restrictions.require_unit_fit(
+        store,
+        service,
+        {
+            "code": unit.code,
+            "axle_load_tenths_t": unit.axle_load_tenths_t,
+            "gauge_mm": unit.gauge_mm,
+            "height_mm": unit.height_mm,
+        },
+    )
     if unit.power == "electric":
         for traversal in scheduling.traversals(store, service):
             if not traversal.electrified:
