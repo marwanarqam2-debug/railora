@@ -36,6 +36,7 @@ from railora.cli_commands_crew import CREW_COMMANDS
 from railora.cli_commands_disruption import DISRUPTION_COMMANDS
 from railora.cli_commands_operations import OPERATIONS_COMMANDS
 from railora.cli_commands_station import STATION_COMMANDS
+from railora.cli_commands_structures import STRUCTURE_COMMANDS
 from railora.cli_handlers import Handler, dicts, parse_weekdays
 from railora.store import Store
 from railora.values import parse_clock, parse_money_cents
@@ -314,4 +315,5 @@ COMMANDS: dict[str, dict[str, Handler]] = {
     "audit": {
         "list": lambda a, s: s.audit_entries(entity=a.entity, limit=a.limit),
     },
+    "structure": STRUCTURE_COMMANDS,
 }
