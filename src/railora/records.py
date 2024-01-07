@@ -492,6 +492,41 @@ def station_code_or_none(store: Store, code: str | None) -> str | None:
 FilterSpec = tuple[str, str, Callable[[str | None], object]]
 
 
+def register_list_factory(
+    select: str,
+    factory: Callable[[sqlite3.Row], T],
+    order: str,
+    filters: tuple[FilterSpec, ...],
+    *,
+    key_keyword: str,
+    key_column: str,
+    key_validator: Callable[[Store, str | None], str | None],
+) -> Callable[..., list[T]]:
+    """A register listing declared as filter specifications.
+
+    Each spec is (keyword, column, validator): the keyword callers
+    pass, the column it filters, and how the value is validated
+    before binding. The register's own key (a station, a structure)
+    is validated against the register itself. Declaring the specs
+    as data keeps register listings from restating one
+    signature-and-clause shape; unknown keywords are refused loudly
+    instead of silently ignored.
+    """
+
+    def listing(store: Store, **kwargs: str | None) -> list[T]:
+        allowed = {key_keyword, *(name for name, _column, _validate in filters)}
+        unknown = sorted(set(kwargs) - allowed)
+        if unknown:
+            raise ValidationError(f"unknown list filter(s): {', '.join(unknown)}")
+        key = key_validator(store, kwargs.get(key_keyword))
+        bound = tuple((column, validate(kwargs.get(name))) for name, column, validate in filters)
+        return station_filtered_list(
+            store, select, factory, order, key, *bound, station_column=key_column
+        )
+
+    return listing
+
+
 def station_list_factory(
     select: str,
     factory: Callable[[sqlite3.Row], T],
@@ -500,28 +535,16 @@ def station_list_factory(
     *,
     station_column: str = "station_code",
 ) -> Callable[..., list[T]]:
-    """A station register listing declared as filter specifications.
-
-    Each spec is (keyword, column, validator): the keyword callers
-    pass, the column it filters, and how the value is validated
-    before binding. ``station_code`` is validated against the
-    register itself. Declaring the specs as data keeps ten register
-    listings from restating one signature-and-clause shape; unknown
-    keywords are refused loudly instead of silently ignored.
-    """
-
-    def listing(store: Store, **kwargs: str | None) -> list[T]:
-        allowed = {"station_code", *(name for name, _column, _validate in filters)}
-        unknown = sorted(set(kwargs) - allowed)
-        if unknown:
-            raise ValidationError(f"unknown list filter(s): {', '.join(unknown)}")
-        station = station_code_or_none(store, kwargs.get("station_code"))
-        bound = tuple((column, validate(kwargs.get(name))) for name, column, validate in filters)
-        return station_filtered_list(
-            store, select, factory, order, station, *bound, station_column=station_column
-        )
-
-    return listing
+    """register_list_factory keyed by station, for station operations."""
+    return register_list_factory(
+        select,
+        factory,
+        order,
+        filters,
+        key_keyword="station_code",
+        key_column=station_column,
+        key_validator=station_code_or_none,
+    )
 
 
 def clock_presentation(start_min: int, end_min: int, day: str, **extra: object) -> values.Report:

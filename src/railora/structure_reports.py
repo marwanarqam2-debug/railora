@@ -61,17 +61,13 @@ def _inspection_score(store: Store, code: str, day: date) -> tuple[float | None,
     judged: list[float] = []
     regimes: dict[str, object] = {}
     for regime in structure_inspections.REGIMES:
-        row = store.fetchone(
-            "SELECT MAX(inspected_on) AS latest FROM structure_inspections "
-            "WHERE structure_code = ? AND regime = ?",
-            (code, regime),
-        )
-        latest = str(row["latest"]) if row is not None and row["latest"] else None
+        latest = structure_inspections.latest_inspection_on(store, code, regime)
         if latest is None:
             regimes[regime] = {"last_inspected_on": None, "due_on": None}
             continue
-        interval = structure_inspections.REGIME_INTERVAL_DAYS[regime]
-        due = date.fromisoformat(latest) + timedelta(days=interval)
+        due = structure_inspections.regime_due_on(latest, regime)
+        if due is None:  # pragma: no cover - latest is stated above
+            continue
         regimes[regime] = {"last_inspected_on": latest, "due_on": due.isoformat()}
         overdue_days = (day - due).days
         judged.append(100.0 if overdue_days <= 0 else max(0.0, 100.0 - overdue_days / 3.65))
@@ -215,18 +211,8 @@ def structure_plan(store: Store, *, on_date: str, horizon_days: int = 365) -> va
         if structure.status == "retired":
             continue
         for regime in structure_inspections.REGIMES:
-            row = store.fetchone(
-                "SELECT MAX(inspected_on) AS latest FROM structure_inspections "
-                "WHERE structure_code = ? AND regime = ?",
-                (structure.code, regime),
-            )
-            latest = str(row["latest"]) if row is not None and row["latest"] else None
-            due = (
-                date.fromisoformat(latest)
-                + timedelta(days=structure_inspections.REGIME_INTERVAL_DAYS[regime])
-                if latest
-                else day
-            )
+            latest = structure_inspections.latest_inspection_on(store, structure.code, regime)
+            due = structure_inspections.regime_due_on(latest, regime) or day
             if due <= until:
                 examinations.append(
                     {

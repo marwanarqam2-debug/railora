@@ -39,10 +39,7 @@ _LEVEL_RANK = {level: rank for rank, level in enumerate(WATCH_LEVELS)}
 
 
 @dataclass(frozen=True)
-class BridgeStrike(records.Record):
-    id: int
-    reference: str
-    structure_code: str
+class BridgeStrike(structures.ReferencedStructureRecord):
     occurred_on: str
     occurred_min: int
     vehicle_kind: str
@@ -72,10 +69,7 @@ class BridgeStrike(records.Record):
 
 
 @dataclass(frozen=True)
-class StructureWatch(records.Record):
-    id: int
-    reference: str
-    structure_code: str
+class StructureWatch(structures.ReferencedStructureRecord):
     kind: str
     level: str
     starts_on: str
@@ -237,26 +231,15 @@ def record_strike(
     return get_strike(store, reference)
 
 
-def list_strikes(
-    store: Store,
-    *,
-    structure_code: str | None = None,
-    status: str | None = None,
-    damage: str | None = None,
-) -> list[BridgeStrike]:
-    """Strikes, newest first, optionally for one structure."""
-    return records.filtered_list(
-        store,
-        _STRIKE_SELECT,
-        ("structure_code", "status", "damage"),
-        (
-            structures.structure_code_or_none(store, structure_code),
-            values.choice_or_none(status, STRIKE_STATUSES, field="status"),
-            values.choice_or_none(damage, DAMAGE_GRADES, field="damage"),
-        ),
-        "occurred_on DESC, occurred_min DESC, reference",
-        _strike_from_row,
-    )
+list_strikes = structures.structure_list_factory(
+    _STRIKE_SELECT,
+    _strike_from_row,
+    "occurred_on DESC, occurred_min DESC, reference",
+    (
+        ("status", "status", values.choice_validator(STRIKE_STATUSES, field="status")),
+        ("damage", "damage", values.choice_validator(DAMAGE_GRADES, field="damage")),
+    ),
+)
 
 
 def transition_strike(store: Store, actor: str | None, reference: str, target: str) -> BridgeStrike:
@@ -392,30 +375,26 @@ def raise_watch(
     return get_watch(store, reference)
 
 
+_list_watches = structures.structure_list_factory(
+    _WATCH_SELECT,
+    _watch_from_row,
+    "w.starts_on, w.reference",
+    (
+        ("status", "w.status", values.choice_validator(WATCH_STATUSES, field="status")),
+        ("kind", "w.kind", values.choice_validator(WATCH_KINDS, field="kind")),
+    ),
+    structure_column="w.structure_code",
+)
+
+
 def list_watches(
-    store: Store,
-    *,
-    structure_code: str | None = None,
-    status: str | None = None,
-    kind: str | None = None,
-    on_date: str | None = None,
+    store: Store, *, on_date: str | None = None, **filters: str | None
 ) -> list[StructureWatch]:
     """Watches by start date; a dated listing keeps those in force."""
-    rows = records.filtered_list(
-        store,
-        _WATCH_SELECT,
-        ("w.structure_code", "w.status", "w.kind"),
-        (
-            structures.structure_code_or_none(store, structure_code),
-            values.choice_or_none(status, WATCH_STATUSES, field="status"),
-            values.choice_or_none(kind, WATCH_KINDS, field="kind"),
-        ),
-        "w.starts_on, w.reference",
-        _watch_from_row,
-    )
+    rows = _list_watches(store, **filters)
     if on_date:
-        day = values.on_day(on_date)
-        rows = [row for row in rows if row.in_force_on(day)]
+        judged = values.on_day(on_date)
+        rows = [row for row in rows if row.in_force_on(judged)]
     return rows
 
 

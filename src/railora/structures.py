@@ -16,12 +16,17 @@ health index in :mod:`railora.structure_reports`.
 
 from __future__ import annotations
 
+import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
+from typing import TypeVar
 
 from railora import assets, network, records, values
 from railora.errors import ConflictError, StateError, ValidationError, require_transition
 from railora.store import Store, utc_now_iso
+
+_T = TypeVar("_T")
 
 STRUCTURE_KINDS = ("tunnel", "bridge", "viaduct", "culvert", "retaining_wall")
 STRUCTURE_STATUSES = ("active", "restricted", "closed", "retired")
@@ -49,6 +54,23 @@ _STRUCTURE_TRANSITIONS: dict[str, tuple[str, ...]] = {
 def axle_tonnes(tenths: int) -> float:
     """Axle load in tonnes from stored tenths, for presentation."""
     return round(tenths / 10, 1)
+
+
+@dataclass(frozen=True)
+class StructureRecord(records.Record):
+    """A record belonging to one structure, named by its code."""
+
+    structure_code: str
+
+
+@dataclass(frozen=True)
+class ReferencedStructureRecord(StructureRecord):
+    """A structure record with a minted human reference."""
+
+    id: int
+    reference: str
+
+    presentation_drop = ("id",)
 
 
 @dataclass(frozen=True)
@@ -435,4 +457,24 @@ def structures_on_section(store: Store, section_id: int) -> list[Structure]:
         "ORDER BY st.chainage_m, st.code",
         (section_id,),
         _structure_from_row,
+    )
+
+
+def structure_list_factory(
+    select: str,
+    factory: Callable[[sqlite3.Row], _T],
+    order: str,
+    filters: tuple[records.FilterSpec, ...],
+    *,
+    structure_column: str = "structure_code",
+) -> Callable[..., list[_T]]:
+    """register_list_factory keyed by structure, for structure registers."""
+    return records.register_list_factory(
+        select,
+        factory,
+        order,
+        filters,
+        key_keyword="structure_code",
+        key_column=structure_column,
+        key_validator=structure_code_or_none,
     )

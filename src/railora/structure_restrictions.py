@@ -19,7 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from railora import network, records, structures, timetable, values
+from railora import network, records, structure_inspections, structures, timetable, values
 from railora.errors import ConflictError, StateError, require_second_person
 from railora.store import Store, utc_now_iso
 
@@ -28,10 +28,7 @@ RESTRICTION_STATUSES = ("active", "lifted")
 
 
 @dataclass(frozen=True)
-class StructureRestriction(records.Record):
-    id: int
-    reference: str
-    structure_code: str
+class StructureRestriction(structures.ReferencedStructureRecord):
     section_id: int
     section: str
     kind: str
@@ -45,9 +42,9 @@ class StructureRestriction(records.Record):
     expires_on: str
     status: str
     imposed_by: str
+    lift_note: str
     lifted_by: str | None
     lifted_on: str | None
-    lift_note: str
 
     presentation_drop = ("id", "section_id", "defect_id", "max_axle_tenths_t")
 
@@ -134,24 +131,10 @@ def impose_restriction(
             )
     with store.mutation(actor) as who:
         structure = structures.live_structure(store, structure_code, "restricted")
-        defect_id = records.linked_reference_id(
-            store,
-            "structure_defects",
-            defect_reference,
-            "structure defect",
-            "structure_defect_not_found",
-        )
+        defect_id = structure_inspections.linked_defect_id(store, defect_reference, structure.code)
         if defect_id is not None:
-            row = store.fetchone(
-                "SELECT structure_code, status FROM structure_defects WHERE id = ?",
-                (defect_id,),
-            )
-            if row is None or row["structure_code"] != structure.code:
-                raise ConflictError(
-                    "the linked defect belongs to another structure",
-                    code="structure_restriction_defect",
-                )
-            if row["status"] == "closed":
+            defect = structure_inspections.get_defect(store, defect_reference or "")
+            if defect.status == "closed":
                 raise ConflictError(
                     "a closed defect cannot justify a restriction",
                     code="structure_restriction_defect",
@@ -233,8 +216,8 @@ def lift_restriction(
     closed) structure to active, so the register and the enforceable
     record cannot disagree about whether trains are slowed.
     """
-    lifted = values.on_day(on_date)
-    remark = values.note_text(note, max_length=500)
+    lift_day = values.on_day(on_date)
+    lift_note = values.note_text(note, max_length=500)
     with store.mutation(actor) as who:
         restriction = get_restriction(store, reference)
         if restriction.status != "active":
@@ -247,7 +230,7 @@ def lift_restriction(
             restriction.imposed_by,
             "a structure restriction must be lifted by someone other than its imposer",
         )
-        if lifted.isoformat() < restriction.imposed_on:
+        if lift_day.isoformat() < restriction.imposed_on:
             raise ConflictError(
                 "a restriction cannot be lifted before it was imposed",
                 code="lift_order",
@@ -255,7 +238,7 @@ def lift_restriction(
         store.execute(
             "UPDATE structure_restrictions SET status = 'lifted', "
             "lifted_by = ?, lifted_on = ?, lift_note = ? WHERE id = ?",
-            (who, lifted.isoformat(), remark, restriction.id),
+            (who, lift_day.isoformat(), lift_note, restriction.id),
         )
         remaining = store.scalar_int(
             "SELECT COUNT(*) AS n FROM structure_restrictions "
@@ -278,34 +261,48 @@ def lift_restriction(
     return get_restriction(store, reference)
 
 
+_list_restrictions = structures.structure_list_factory(
+    _RESTRICTION_SELECT,
+    _restriction_from_row,
+    "r.expires_on, r.reference",
+    (
+        ("status", "r.status", values.choice_validator(RESTRICTION_STATUSES, field="status")),
+        ("kind", "r.kind", values.choice_validator(RESTRICTION_KINDS, field="kind")),
+    ),
+    structure_column="r.structure_code",
+)
+
+
 def list_restrictions(
     store: Store,
     *,
-    structure_code: str | None = None,
-    status: str | None = None,
-    kind: str | None = None,
     section_from: str | None = None,
     section_to: str | None = None,
     on_date: str | None = None,
+    **filters: str | None,
 ) -> list[StructureRestriction]:
-    """Restrictions by expiry; a dated listing keeps those in force."""
-    rows = records.filtered_list(
-        store,
-        _RESTRICTION_SELECT,
-        ("r.structure_code", "r.status", "r.kind", "r.section_id"),
-        (
-            structures.structure_code_or_none(store, structure_code),
-            values.choice_or_none(status, RESTRICTION_STATUSES, field="status"),
-            values.choice_or_none(kind, RESTRICTION_KINDS, field="kind"),
-            network.section_filter_id(store, section_from, section_to),
-        ),
-        "r.expires_on, r.reference",
-        _restriction_from_row,
-    )
+    """Restrictions by expiry; dated/section listings narrow further."""
+    rows = _list_restrictions(store, **filters)
+    section_id = network.section_filter_id(store, section_from, section_to)
+    if section_id is not None:
+        rows = [row for row in rows if row.section_id == section_id]
     if on_date:
-        day = values.on_day(on_date)
-        rows = [row for row in rows if row.in_force_on(day)]
+        judged = values.on_day(on_date)
+        rows = [row for row in rows if row.in_force_on(judged)]
     return rows
+
+
+def live_restrictions(
+    store: Store, section: network.Section, day: date
+) -> list[StructureRestriction]:
+    """Restrictions in force on one section on one day."""
+    return [
+        row
+        for row in list_restrictions(
+            store, section_from=section.from_code, section_to=section.to_code
+        )
+        if row.in_force_on(day)
+    ]
 
 
 def effective_limits(store: Store, from_code: str, to_code: str, *, on_date: str) -> values.Report:
@@ -317,13 +314,7 @@ def effective_limits(store: Store, from_code: str, to_code: str, *, on_date: str
     """
     day = values.on_day(on_date)
     section = network.require_section(store, from_code, to_code)
-    live = [
-        row
-        for row in list_restrictions(
-            store, section_from=section.from_code, section_to=section.to_code
-        )
-        if row.in_force_on(day)
-    ]
+    live = live_restrictions(store, section, day)
     speeds = [row.limit_kmh for row in live if row.limit_kmh is not None]
     axles = [row.max_axle_tenths_t for row in live if row.max_axle_tenths_t is not None]
     heights = [row.max_height_mm for row in live if row.max_height_mm is not None]
@@ -392,13 +383,7 @@ def service_problems(
                 continue
             for unit in unit_rows:
                 problems.extend(structures.unit_fit_problems(structure, unit))
-        live = [
-            row
-            for row in list_restrictions(
-                store, section_from=section.from_code, section_to=section.to_code
-            )
-            if row.in_force_on(day)
-        ]
+        live = live_restrictions(store, section, day)
         for restriction in live:
             label = f"restriction {restriction.reference} on {section.label}"
             if restriction.kind == "closure":

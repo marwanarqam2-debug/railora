@@ -48,9 +48,8 @@ _RESULT_STATUS = {"pass": "operational", "degraded": "degraded", "fail": "failed
 
 
 @dataclass(frozen=True)
-class TunnelSystem(records.Record):
+class TunnelSystem(structures.StructureRecord):
     id: int
-    structure_code: str
     system: str
     name: str
     status: str
@@ -82,11 +81,8 @@ class TunnelSystem(records.Record):
 
 
 @dataclass(frozen=True)
-class SystemTest(records.Record):
-    id: int
-    reference: str
+class SystemTest(structures.ReferencedStructureRecord):
     system_id: int
-    structure_code: str
     system: str
     system_name: str
     tested_on: str
@@ -203,27 +199,17 @@ def register_system(
     return get_system(store, structure_code, chosen, heading)
 
 
-def list_systems(
-    store: Store,
-    *,
-    structure_code: str | None = None,
-    system: str | None = None,
-    status: str | None = None,
-) -> list[TunnelSystem]:
-    """Tunnel systems, failed first so the register leads with risk."""
-    return records.filtered_list(
-        store,
-        _SYSTEM_SELECT,
-        ("t.structure_code", "t.system", "t.status"),
-        (
-            structures.structure_code_or_none(store, structure_code),
-            values.choice_or_none(system, SYSTEM_KINDS, field="system"),
-            values.choice_or_none(status, SYSTEM_STATUSES, field="status"),
-        ),
-        "CASE t.status WHEN 'failed' THEN 0 WHEN 'degraded' THEN 1 "
-        "WHEN 'offline' THEN 2 ELSE 3 END, t.structure_code, t.system, t.name",
-        _system_from_row,
-    )
+list_systems = structures.structure_list_factory(
+    _SYSTEM_SELECT,
+    _system_from_row,
+    "CASE t.status WHEN 'failed' THEN 0 WHEN 'degraded' THEN 1 "
+    "WHEN 'offline' THEN 2 ELSE 3 END, t.structure_code, t.system, t.name",
+    (
+        ("system", "t.system", values.choice_validator(SYSTEM_KINDS, field="system")),
+        ("status", "t.status", values.choice_validator(SYSTEM_STATUSES, field="status")),
+    ),
+    structure_column="t.structure_code",
+)
 
 
 def set_system_status(
@@ -340,24 +326,13 @@ def record_test(
     return get_test(store, reference)
 
 
-def list_tests(
-    store: Store,
-    *,
-    structure_code: str | None = None,
-    result: str | None = None,
-) -> list[SystemTest]:
-    """System tests, newest first."""
-    return records.filtered_list(
-        store,
-        _TEST_SELECT,
-        ("t.structure_code", "x.result"),
-        (
-            structures.structure_code_or_none(store, structure_code),
-            values.choice_or_none(result, TEST_RESULTS, field="result"),
-        ),
-        "x.tested_on DESC, x.id DESC",
-        _test_from_row,
-    )
+list_tests = structures.structure_list_factory(
+    _TEST_SELECT,
+    _test_from_row,
+    "x.tested_on DESC, x.id DESC",
+    (("result", "x.result", values.choice_validator(TEST_RESULTS, field="result")),),
+    structure_column="t.structure_code",
+)
 
 
 def evacuation_readiness(store: Store, structure_code: str, *, on_date: str) -> values.Report:

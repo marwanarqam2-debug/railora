@@ -18,14 +18,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from railora import assets, records, structures, values
-from railora.errors import (
-    ConflictError,
-    StateError,
-    Transitions,
-    require_second_person,
-    require_transition,
-)
+from railora import assets, errors, records, structures, values
+from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
 
 REGIMES = ("principal", "detailed", "general")
@@ -77,10 +71,7 @@ def defect_band(grade: int) -> str:
 
 
 @dataclass(frozen=True)
-class StructureInspection(records.Record):
-    id: int
-    reference: str
-    structure_code: str
+class StructureInspection(structures.ReferencedStructureRecord):
     regime: str
     inspected_on: str
     inspector: str
@@ -103,10 +94,7 @@ class StructureInspection(records.Record):
 
 
 @dataclass(frozen=True)
-class StructureDefect(records.Record):
-    id: int
-    reference: str
-    structure_code: str
+class StructureDefect(structures.ReferencedStructureRecord):
     inspection_id: int | None
     category: str
     grade: int
@@ -133,10 +121,7 @@ class StructureDefect(records.Record):
 
 
 @dataclass(frozen=True)
-class StructureWork(records.Record):
-    id: int
-    reference: str
-    structure_code: str
+class StructureWork(structures.ReferencedStructureRecord):
     defect_id: int | None
     defect_reference: str | None
     kind: str
@@ -355,26 +340,32 @@ def record_inspection(
     return get_inspection(store, reference)
 
 
-def list_inspections(
-    store: Store,
-    *,
-    structure_code: str | None = None,
-    regime: str | None = None,
-    severity: str | None = None,
-) -> list[StructureInspection]:
-    """Examinations, newest first, optionally for one structure."""
-    return records.filtered_list(
-        store,
-        _INSPECTION_SELECT,
-        ("structure_code", "regime", "severity"),
-        (
-            structures.structure_code_or_none(store, structure_code),
-            values.choice_or_none(regime, REGIMES, field="regime"),
-            values.choice_or_none(severity, FINDING_SEVERITIES, field="severity"),
-        ),
-        "inspected_on DESC, id DESC",
-        _inspection_from_row,
+list_inspections = structures.structure_list_factory(
+    _INSPECTION_SELECT,
+    _inspection_from_row,
+    "inspected_on DESC, id DESC",
+    (
+        ("regime", "regime", values.choice_validator(REGIMES, field="regime")),
+        ("severity", "severity", values.choice_validator(FINDING_SEVERITIES, field="severity")),
+    ),
+)
+
+
+def latest_inspection_on(store: Store, structure_code: str, regime: str) -> str | None:
+    """The latest examination date under one regime, if any."""
+    row = store.fetchone(
+        "SELECT MAX(inspected_on) AS latest FROM structure_inspections "
+        "WHERE structure_code = ? AND regime = ?",
+        (structure_code, regime),
     )
+    return str(row["latest"]) if row is not None and row["latest"] else None
+
+
+def regime_due_on(latest: str | None, regime: str) -> date | None:
+    """When a regime next falls due, from its latest examination."""
+    if latest is None:
+        return None
+    return date.fromisoformat(latest) + timedelta(days=REGIME_INTERVAL_DAYS[regime])
 
 
 def inspection_due(store: Store, on_date: str) -> values.Report:
@@ -385,17 +376,8 @@ def inspection_due(store: Store, on_date: str) -> values.Report:
         if structure.status == "retired":
             continue
         for regime in REGIMES:
-            row = store.fetchone(
-                "SELECT MAX(inspected_on) AS latest FROM structure_inspections "
-                "WHERE structure_code = ? AND regime = ?",
-                (structure.code, regime),
-            )
-            latest = str(row["latest"]) if row is not None and row["latest"] else None
-            due = (
-                date.fromisoformat(latest) + timedelta(days=REGIME_INTERVAL_DAYS[regime])
-                if latest
-                else None
-            )
+            latest = latest_inspection_on(store, structure.code, regime)
+            due = regime_due_on(latest, regime)
             if due is None or due < day:
                 entries.append(
                     {
@@ -468,30 +450,24 @@ def report_defect(
         )
 
 
+_list_defects = structures.structure_list_factory(
+    _DEFECT_SELECT,
+    _defect_from_row,
+    "grade DESC, remedial_due_on, reference",
+    (
+        ("status", "status", values.choice_validator(DEFECT_STATUSES, field="status")),
+        ("category", "category", values.choice_validator(DEFECT_CATEGORIES, field="category")),
+    ),
+)
+
+
 def list_defects(
-    store: Store,
-    *,
-    structure_code: str | None = None,
-    status: str | None = None,
-    category: str | None = None,
-    on_date: str | None = None,
+    store: Store, *, on_date: str | None = None, **filters: str | None
 ) -> list[StructureDefect]:
-    """Defects worst-first; dated listings judge the remedial clock."""
-    rows = records.filtered_list(
-        store,
-        _DEFECT_SELECT,
-        ("structure_code", "status", "category"),
-        (
-            structures.structure_code_or_none(store, structure_code),
-            values.choice_or_none(status, DEFECT_STATUSES, field="status"),
-            values.choice_or_none(category, DEFECT_CATEGORIES, field="category"),
-        ),
-        "grade DESC, remedial_due_on, reference",
-        _defect_from_row,
-    )
+    """Defects worst-first; a dated listing validates its day."""
     if on_date:
         values.on_day(on_date)
-    return rows
+    return _list_defects(store, **filters)
 
 
 def transition_defect(
@@ -550,6 +526,27 @@ def transition_defect(
     return get_defect(store, reference)
 
 
+def linked_defect_id(store: Store, defect_reference: str | None, structure_code: str) -> int | None:
+    """Resolve a defect link, refusing another structure's defect."""
+    defect_id = records.linked_reference_id(
+        store,
+        "structure_defects",
+        defect_reference,
+        "structure defect",
+        "structure_defect_not_found",
+    )
+    if defect_id is not None:
+        row = store.fetchone(
+            "SELECT structure_code FROM structure_defects WHERE id = ?", (defect_id,)
+        )
+        if row is None or row["structure_code"] != structure_code:
+            raise ConflictError(
+                "the linked defect belongs to another structure",
+                code="structure_work_defect",
+            )
+    return defect_id
+
+
 def plan_work(
     store: Store,
     actor: str | None,
@@ -571,25 +568,12 @@ def plan_work(
     firm = values.optional_text(contractor, field="contractor", max_length=120)
     with store.mutation(actor) as who:
         structure = structures.live_structure(store, structure_code, "worked on")
-        defect_id = records.linked_reference_id(
-            store,
-            "structure_defects",
-            defect_reference,
-            "structure defect",
-            "structure_defect_not_found",
-        )
-        if defect_id is not None:
-            defect = get_defect(store, defect_reference or "")
-            if defect.structure_code != structure.code:
-                raise ConflictError(
-                    "the linked defect belongs to another structure",
-                    code="structure_work_defect",
-                )
-            if defect.status == "closed":
-                raise StateError(
-                    f"defect {defect.reference} is already closed",
-                    code="structure_work_defect_closed",
-                )
+        defect_id = linked_defect_id(store, defect_reference, structure.code)
+        if defect_id is not None and get_defect(store, defect_reference or "").status == "closed":
+            raise StateError(
+                f"defect {defect_reference} is already closed",
+                code="structure_work_defect_closed",
+            )
         if chosen == "remedial" and defect_id is None:
             raise ConflictError(
                 "remedial work must name the defect it remedies",
@@ -626,26 +610,16 @@ def plan_work(
     return get_work(store, reference)
 
 
-def list_works(
-    store: Store,
-    *,
-    structure_code: str | None = None,
-    status: str | None = None,
-    kind: str | None = None,
-) -> list[StructureWork]:
-    """Works by planned date, optionally for one structure."""
-    return records.filtered_list(
-        store,
-        _WORK_SELECT,
-        ("w.structure_code", "w.status", "w.kind"),
-        (
-            structures.structure_code_or_none(store, structure_code),
-            values.choice_or_none(status, WORK_STATUSES, field="status"),
-            values.choice_or_none(kind, WORK_KINDS, field="kind"),
-        ),
-        "w.planned_on, w.reference",
-        _work_from_row,
-    )
+list_works = structures.structure_list_factory(
+    _WORK_SELECT,
+    _work_from_row,
+    "w.planned_on, w.reference",
+    (
+        ("status", "w.status", values.choice_validator(WORK_STATUSES, field="status")),
+        ("kind", "w.kind", values.choice_validator(WORK_KINDS, field="kind")),
+    ),
+    structure_column="w.structure_code",
+)
 
 
 def transition_work(
@@ -675,7 +649,7 @@ def transition_work(
         work = get_work(store, reference)
         require_transition(f"work {work.reference}", work.status, wanted, _WORK_TRANSITIONS)
         if wanted == "approved":
-            require_second_person(
+            errors.require_second_person(
                 who,
                 work.created_by,
                 "structure work must be approved by someone other than its planner",
