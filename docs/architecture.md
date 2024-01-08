@@ -3,39 +3,104 @@
 Railora is layered so each rule has exactly one home:
 
 ```
-cli.py        parse arguments -> call one domain function -> render text/JSON
-network.py    stations, sections, routing        (domain rules)
-store.py      SQLite connection, migrations, transactions, audit choke point
-values.py     exact money/clock/date/code parsing
-errors.py     typed errors, stable codes, exit-status contract
+cli.py            parse arguments -> call one domain function -> render
+cli_parser_*.py   command/option declaration, one module per group
+cli_commands_*.py dispatch tables: parsed args -> one domain call
+cli_handlers.py   shared handler plumbing (listed, dated, reference)
+<domain>.py       domain rules and registers (see below)
+records.py        dataclass <-> row/dict mapping, listing factories
+reference_table.py handbook/glossary serving over entry tables
+store.py          SQLite, migrations, transactions, audit choke point
+values.py         exact money/clock/date/code parsing and envelopes
+errors.py         typed errors, stable codes, exit-status contract
+observability.py  health warnings and Prometheus gauges over registers
 ```
+
+Domain modules group by register family, not by table: network and
+timetable; stock, crew and rostering; tickets, freight and
+invoicing; possessions, incidents, safety and disruptions; assets
+and signalling; weather; crossings and lineside; station
+operations; and structures (`structures.py` register and fit,
+`structure_inspections.py` examinations/defects/works,
+`structure_systems.py` tunnel life safety,
+`structure_events.py` strikes and watches,
+`structure_restrictions.py` enforceable limits,
+`structure_reports.py` health/plan/report,
+`structure_analytics.py` ageing/compliance/burden, plus handbook,
+glossary and standards as data). A domain module owns its tables'
+rules, its presentation dataclasses and its reports; cross-domain
+consequences go through the owning module's functions, never by
+writing another register's tables directly.
 
 Rules that hold across the codebase:
 
 - **The CLI computes nothing.** Renderers format; derivations live in the
   domain modules. A handler that starts assembling answers is a bug.
+  Parser modules declare, command modules dispatch, `cli_handlers`
+  holds the shared shapes (listed, dated, range and reference
+  handlers) so a leaf is one expression.
 - **One transaction per multi-row write.** Check-then-write rules re-read
   inside `BEGIN IMMEDIATE`; nested calls join the outer transaction; imports
   use a savepoint per row so one bad row is reported, not fatal to the file,
-  while a crash rolls the whole import back.
-- **Migrations are append-only** and contiguity-checked. A database newer
-  than the build is refused, never guessed at.
+  while a crash rolls the whole import back. `store.mutation(actor)`
+  is the choke point: it validates the actor, opens the transaction
+  and hands back the name every audit row is written under.
+- **Migrations are append-only** and contiguity-checked, one module
+  per domain family (`migrations_structures.py` is schema v55). A
+  database newer than the build is refused, never guessed at.
+  Shipped migration text is never edited; a correction is a new
+  version.
 - **SQL values are always bound parameters.** Identifiers reach SQL text
-  only through a closed allowlist helper that raises a typed error otherwise.
-  Optional filters are nullable bound parameters, not assembled SQL.
+  only through closed allowlists (the reference-table tuple in
+  `records.py`, literal column names in listing factories) that
+  raise a typed error otherwise. Optional filters are nullable
+  bound parameters, not assembled SQL.
+- **Listings are declared, not restated.** `records` listing
+  factories take filter specifications — keyword, column, validator
+  — including store-aware filters and section pairs, refuse unknown
+  keywords, and bind every value. A register list is data: select,
+  row factory, order, filters.
+- **Presentation is derived from the dataclass.** `records.Record`
+  maps fields to presentation with declared drops and extras;
+  `ReferencedRecord` hides the surrogate id for reference-addressed
+  registers. Money presents as formatted-plus-cents pairs from one
+  helper, dated answers share the `values.dated_entry` envelope,
+  range reports share `values.range_entry`.
+- **Cross-register enforcement lives with the rule.** Structural
+  restrictions are imposed in `structure_restrictions` and judged
+  in scheduling's formation bars and stock assignment through that
+  module's `service_problems`/`require_unit_fit`, alongside
+  signalling protection, so publishing and diagramming meet the
+  same bars. Weather, incidents, crossings, assets and possessions
+  link into structure records by validated reference, not by
+  copied text.
+- **Reference data is served, not duplicated.** Handbooks,
+  glossaries and standards are entry tables served whole, by key
+  or by search through `reference_table`; standards read the same
+  constants the domain enforces (examination cycles, defect
+  clocks, test intervals, health weights), so published and
+  enforced numbers cannot drift.
+- **Health and metrics read every register.** `observability`
+  declares warning counts as a fragment table — one scalar
+  subquery per warning, all bound to the as-of day — and status
+  gauges per register table, so a new domain adds rows to tables,
+  not new query plumbing.
 - **No queries in loops.** Whole-timetable scans preload one section map
   (`network.sections_by_pair`) and resolve every leg from it; reference
   checks are batched (`json_each`); aggregation happens in SQL where SQL
   can aggregate.
 - **Money is integer USD cents**, parsed exactly with `Decimal`; fractional
   cents are refused. Energy and fuel quantities are integer milli-units
-  (milli-kWh, milli-litres) under the same exactness rule. Clock times are
+  (milli-kWh, milli-litres) under the same exactness rule. Axle loads
+  are tenths of a tonne for the same reason. Clock times are
   minutes since midnight with an explicit day offset for overnight working.
 - **Nothing fails silently.** Invalid input, missing references and unknown
   fields raise typed errors with stable codes; partial answers are reported
   as partial with the correct exit status.
 - **Every mutation is audited** with a required non-blank actor, in the same
-  transaction as the change.
+  transaction as the change. Created-by/at inserts and their audit
+  row are one step (`store.insert_audited`) so attribution cannot
+  drift between registers.
 
 The runtime has no third-party dependencies: Python 3.10+ standard library
 and SQLite only. Development tooling (pytest, ruff, mypy, pip-audit) is an
