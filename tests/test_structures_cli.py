@@ -409,6 +409,27 @@ class StructureCliTests(StructureTestCase):
         whole = self.cli_ok("structure", "standards")
         self.assertEqual(len(whole["standards"]), 4)
 
+    def test_analytics_leaves(self) -> None:
+        self.add_bridge()
+        ageing = self.cli_ok("structure", "defect-ageing", "--on", DAY)
+        self.assertEqual(ageing["open_defects"], 0)
+        compliance = self.cli_partial("structure", "examination-compliance", "--on", DAY)
+        self.assertEqual(compliance["structures"], 1)
+        profile = self.cli_ok(
+            "structure", "strike-profile", "--from", "2026-12-01", "--to", "2026-12-31"
+        )
+        self.assertEqual(profile["strikes"], 0)
+        burden = self.cli_ok(
+            "structure", "restriction-burden", "--from", "2026-12-01", "--to", "2026-12-31"
+        )
+        self.assertEqual(burden["restriction_days"], 0)
+        board = self.cli_ok("structure", "readiness-board", "--on", DAY)
+        self.assertEqual(board["tunnels"], 0)
+        history = self.cli_ok(
+            "structure", "watch-history", "--from", "2026-12-01", "--to", "2026-12-31"
+        )
+        self.assertEqual(history["watches"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

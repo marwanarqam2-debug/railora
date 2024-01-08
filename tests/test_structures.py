@@ -117,6 +117,17 @@ class StructureTestCase(RailoraTestCase):
         }
         return structure_events.record_strike(self.store, "sam", "BRG1", **{**fields, **kwargs})
 
+    def speed_restriction(self, reason: str, **kwargs: Any) -> Any:
+        fields: dict[str, Any] = {
+            "kind": "speed",
+            "limit_kmh": 40,
+            "imposed_on": "2026-12-20",
+            "expires_on": "2027-01-20",
+        }
+        return structure_restrictions.impose_restriction(
+            self.store, "sam", "BRG1", reason=reason, **{**fields, **kwargs}
+        )
+
     def closure(self, reason: str, **kwargs: Any) -> Any:
         return structure_restrictions.impose_restriction(
             self.store,
@@ -618,16 +629,7 @@ class EventTests(StructureTestCase):
 class RestrictionTests(StructureTestCase):
     def test_speed_restriction_blocks_publication(self) -> None:
         self.bridge(condition_grade="poor")
-        restriction = structure_restrictions.impose_restriction(
-            self.store,
-            "sam",
-            "BRG1",
-            kind="speed",
-            limit_kmh=40,
-            imposed_on="2026-12-20",
-            expires_on="2027-01-20",
-            reason="Deck defect over the river span",
-        )
+        restriction = self.speed_restriction("Deck defect over the river span")
         self.assertEqual(structures.get_structure(self.store, "BRG1").status, "restricted")
         limits = structure_restrictions.effective_limits(self.store, "ALP", "BRK", on_date=DAY)
         self.assertEqual(limits["effective_kmh"], 40)
@@ -808,3 +810,42 @@ class HandbookTests(StructureTestCase):
         health = structure_standards.standard("health")
         self.assertEqual(health["total_weight"], 100)
         self.assertEqual(len(structure_standards.standards()["standards"]), 4)
+
+
+class AnalyticsTests(StructureTestCase):
+    def test_defect_ageing_and_compliance(self) -> None:
+        from railora import structure_analytics
+
+        self.bridge()
+        self.examine()
+        ageing = structure_analytics.defect_ageing(self.store, on_date="2027-02-01")
+        self.assertEqual(ageing["open_defects"], 1)
+        self.assertEqual(ageing["overdue_defects"], 1)
+        self.assertTrue(ageing["partial"])
+        compliance = structure_analytics.examination_compliance(self.store, on_date=DAY)
+        regimes = {row["regime"]: row for row in compliance["regimes"]}
+        self.assertEqual(regimes["detailed"]["current"], 1)
+        self.assertEqual(regimes["principal"]["never_examined"], 1)
+        self.assertTrue(compliance["partial"])
+
+    def test_strike_burden_readiness_and_watch_history(self) -> None:
+        from railora import structure_analytics
+
+        self.bridge()
+        self.tunnel()
+        self.examine()
+        defect = structure_inspections.list_defects(self.store)[0]
+        self.strike()
+        self.speed_restriction(
+            "Bearing corrosion", expires_on="2026-12-31", defect_reference=defect.reference
+        )
+        profile = structure_analytics.strike_profile(self.store, "2026-12-01", "2026-12-31")
+        self.assertEqual(profile["strikes"], 1)
+        self.assertEqual(profile["damaging"], 1)
+        burden = structure_analytics.restriction_burden(self.store, "2026-12-01", "2026-12-31")
+        self.assertEqual(burden["restriction_days"], 12)
+        board = structure_analytics.readiness_board(self.store, on_date=DAY)
+        self.assertEqual(board["tunnels"], 1)
+        self.assertEqual(board["unready"], 1)
+        history = structure_analytics.watch_history(self.store, "2026-12-01", "2026-12-31")
+        self.assertEqual(history["watches"], 0)

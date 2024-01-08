@@ -1,0 +1,253 @@
+"""Structure analytics: ageing, compliance, strikes and burden.
+
+The registers answer what is true now; analytics answer how the
+estate is trending. Defect ageing shows whether remedial clocks
+are being met or merely recorded, examination compliance shows
+which regime is slipping, the strike profile prices road-vehicle
+damage in delay, restriction burden counts the days each kind of
+limit has bound the railway, the readiness board ranks tunnels by
+evacuation state, and watch history shows how often rivers have
+put structures under watch. Every answer is partial while the
+risk it measures is live, so a clean-looking report cannot hide
+an overdue defect or an unready tunnel.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from datetime import date
+
+import railora.structure_events as structure_events
+import railora.structure_inspections as structure_inspections
+import railora.structure_restrictions as structure_restrictions
+import railora.structure_systems as structure_systems
+from railora import records, structures, values
+from railora.store import Store
+
+_AGE_BUCKETS = ((30, "0-30"), (90, "31-90"), (180, "91-180"), (365, "181-365"))
+
+
+def _age_bucket(days: int) -> str:
+    for limit, label in _AGE_BUCKETS:
+        if days <= limit:
+            return label
+    return "over-365"
+
+
+def defect_ageing(store: Store, *, on_date: str) -> values.Report:
+    """Open defects by age, band and structure, overdue first."""
+    day = values.on_day(on_date)
+    open_defects = [
+        defect for defect in structure_inspections.list_defects(store) if defect.status != "closed"
+    ]
+    buckets: Counter[str] = Counter()
+    bands: Counter[str] = Counter()
+    by_structure: Counter[str] = Counter()
+    overdue_by_structure: Counter[str] = Counter()
+    entries: list[values.Report] = []
+    for defect in open_defects:
+        age_days = (day - date.fromisoformat(defect.reported_on)).days
+        overdue_days = max(0, (day - date.fromisoformat(defect.remedial_due_on)).days)
+        buckets[_age_bucket(age_days)] += 1
+        bands[structure_inspections.defect_band(defect.grade)] += 1
+        by_structure[defect.structure_code] += 1
+        if overdue_days:
+            overdue_by_structure[defect.structure_code] += 1
+        entries.append(
+            {
+                "reference": defect.reference,
+                "structure": defect.structure_code,
+                "category": defect.category,
+                "grade": defect.grade,
+                "band": structure_inspections.defect_band(defect.grade),
+                "age_days": age_days,
+                "remedial_due_on": defect.remedial_due_on,
+                "days_overdue": overdue_days,
+            }
+        )
+    entries.sort(key=lambda entry: (-int(entry["days_overdue"]), -int(entry["grade"])))  # type: ignore[arg-type]
+    overdue = sum(1 for entry in entries if int(entry["days_overdue"]) > 0)  # type: ignore[arg-type]
+    return {
+        "on": day.isoformat(),
+        "open_defects": len(open_defects),
+        "overdue_defects": overdue,
+        "grade_4_plus": sum(1 for defect in open_defects if defect.grade >= 4),
+        "by_age_bucket": records.ranked_counter(dict(buckets), key="bucket"),
+        "by_band": records.ranked_counter(dict(bands), key="band"),
+        "by_structure": records.ranked_counter(dict(by_structure), key="structure"),
+        "overdue_by_structure": records.ranked_counter(dict(overdue_by_structure), key="structure"),
+        "defects": entries,
+        "partial": overdue > 0,
+    }
+
+
+def examination_compliance(store: Store, *, on_date: str) -> values.Report:
+    """Per-regime examination compliance across the live register."""
+    day = values.on_day(on_date)
+    live = [row for row in structures.list_structures(store) if row.status != "retired"]
+    regimes: list[values.Report] = []
+    total_due = 0
+    for regime in structure_inspections.REGIMES:
+        never = 0
+        overdue = 0
+        current = 0
+        worst_overdue_days = 0
+        for structure in live:
+            latest = structure_inspections.latest_inspection_on(store, structure.code, regime)
+            if latest is None:
+                never += 1
+                continue
+            due = structure_inspections.regime_due_on(latest, regime)
+            if due is not None and due < day:
+                overdue += 1
+                worst_overdue_days = max(worst_overdue_days, (day - due).days)
+            else:
+                current += 1
+        due_count = never + overdue
+        total_due += due_count
+        regimes.append(
+            {
+                "regime": regime,
+                "interval_days": structure_inspections.REGIME_INTERVAL_DAYS[regime],
+                "structures": len(live),
+                "current": current,
+                "overdue": overdue,
+                "never_examined": never,
+                "worst_overdue_days": worst_overdue_days,
+                "compliance_percent": values.ratio_percent(current, len(live)),
+            }
+        )
+    return {
+        "on": day.isoformat(),
+        "structures": len(live),
+        "regimes": regimes,
+        "examinations_due": total_due,
+        "partial": total_due > 0,
+    }
+
+
+def strike_profile(store: Store, from_date: str, to_date: str) -> values.Report:
+    """Bridge strikes over a range by damage, vehicle and delay."""
+    start, end, strikes = records.range_filter(
+        structure_events.list_strikes(store), "occurred_on", from_date, to_date
+    )
+    by_damage: Counter[str] = Counter(strike.damage for strike in strikes)
+    by_vehicle: Counter[str] = Counter(strike.vehicle_kind for strike in strikes)
+    by_structure: Counter[str] = Counter(strike.structure_code for strike in strikes)
+    damaging = [strike for strike in strikes if strike.damage != "none"]
+    return values.range_entry(
+        start,
+        end,
+        strikes=len(strikes),
+        damaging=len(damaging),
+        road_closures=sum(1 for strike in strikes if strike.road_closed),
+        delay_min=sum(strike.delay_min for strike in strikes),
+        worst_over_height_mm=max((strike.over_height_mm for strike in strikes), default=None),
+        open_strikes=sum(1 for strike in strikes if strike.status != "closed"),
+        by_damage=records.ranked_counter(dict(by_damage), key="damage"),
+        by_vehicle=records.ranked_counter(dict(by_vehicle), key="vehicle_kind"),
+        by_structure=records.ranked_counter(dict(by_structure), key="structure"),
+        partial=any(strike.status != "closed" for strike in damaging),
+    )
+
+
+def restriction_burden(store: Store, from_date: str, to_date: str) -> values.Report:
+    """Restriction-days bound inside a range, by kind and structure."""
+    start_day, end_day = values.year_range(from_date, to_date)
+    by_kind: Counter[str] = Counter()
+    by_structure: Counter[str] = Counter()
+    counted = 0
+    live_now = 0
+    for row in structure_restrictions.list_restrictions(store):
+        imposed = date.fromisoformat(row.imposed_on)
+        expires = date.fromisoformat(row.expires_on)
+        lifted = date.fromisoformat(row.lifted_on) if row.lifted_on else None
+        effective_end = min(expires, lifted) if lifted else expires
+        overlap_start = max(imposed, start_day)
+        overlap_end = min(effective_end, end_day)
+        if overlap_end < overlap_start:
+            continue
+        days = (overlap_end - overlap_start).days + 1
+        counted += 1
+        by_kind[row.kind] += days
+        by_structure[row.structure_code] += days
+        if row.in_force_on(end_day):
+            live_now += 1
+    return values.range_entry(
+        start_day,
+        end_day,
+        restrictions=counted,
+        restriction_days=sum(by_kind.values()),
+        closure_days=by_kind.get("closure", 0),
+        live_at_range_end=live_now,
+        by_kind=records.ranked_counter(dict(by_kind), key="kind"),
+        by_structure=records.ranked_counter(dict(by_structure), key="structure"),
+        partial=live_now > 0,
+    )
+
+
+def readiness_board(store: Store, *, on_date: str) -> values.Report:
+    """Every tunnel ranked by evacuation readiness, unready first."""
+    day = values.on_day(on_date)
+    tunnels = [
+        row for row in structures.list_structures(store, kind="tunnel") if row.status != "retired"
+    ]
+    entries: list[values.Report] = []
+    for tunnel in tunnels:
+        verdict = structure_systems.evacuation_readiness(
+            store, tunnel.code, on_date=day.isoformat()
+        )
+        entries.append(
+            {
+                "structure": tunnel.code,
+                "section": tunnel.section,
+                "ready": verdict["ready"],
+                "blockers": verdict["blockers"],
+                "warnings": verdict["warnings"],
+                "required_missing": verdict["required_missing"],
+                "longest_walk_m": verdict["longest_walk_m"],
+            }
+        )
+    entries.sort(
+        key=lambda entry: (
+            bool(entry["ready"]),
+            -len(entry["blockers"]),  # type: ignore[arg-type]
+            str(entry["structure"]),
+        )
+    )
+    unready = sum(1 for entry in entries if not entry["ready"])
+    return {
+        "on": day.isoformat(),
+        "tunnels": len(entries),
+        "ready": len(entries) - unready,
+        "unready": unready,
+        "entries": entries,
+        "partial": unready > 0,
+    }
+
+
+def watch_history(store: Store, from_date: str, to_date: str) -> values.Report:
+    """Scour and weather watches over a range, alarms and lag."""
+    start, end, watches = records.range_filter(
+        structure_events.list_watches(store), "starts_on", from_date, to_date
+    )
+    by_kind: Counter[str] = Counter(watch.kind for watch in watches)
+    by_level: Counter[str] = Counter(watch.level for watch in watches)
+    by_structure: Counter[str] = Counter(watch.structure_code for watch in watches)
+    stood_down = [watch for watch in watches if watch.stood_down_on]
+    lags = [
+        (date.fromisoformat(str(watch.stood_down_on)) - date.fromisoformat(watch.starts_on)).days
+        for watch in stood_down
+    ]
+    return values.range_entry(
+        start,
+        end,
+        watches=len(watches),
+        alarms=sum(1 for watch in watches if watch.effective_level == "alarm"),
+        still_active=sum(1 for watch in watches if watch.status == "active"),
+        mean_watch_days=values.mean_or_none(sum(lags), len(lags)),
+        by_kind=records.ranked_counter(dict(by_kind), key="kind"),
+        by_level=records.ranked_counter(dict(by_level), key="level"),
+        by_structure=records.ranked_counter(dict(by_structure), key="structure"),
+        partial=any(watch.effective_level == "alarm" for watch in watches),
+    )

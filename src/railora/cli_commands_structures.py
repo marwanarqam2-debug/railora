@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import railora.structure_analytics as analytics
 import railora.structure_events as events
 import railora.structure_glossary as glossary_module
 import railora.structure_handbook as handbook_module
@@ -292,6 +293,12 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
     ),
     "report": range_report(reports.structure_report),
     "snapshot": lambda a, s: reports.snapshot(s, on_date=a.on_date),
+    "defect-ageing": lambda a, s: analytics.defect_ageing(s, on_date=a.on_date),
+    "examination-compliance": lambda a, s: analytics.examination_compliance(s, on_date=a.on_date),
+    "strike-profile": range_report(analytics.strike_profile),
+    "restriction-burden": range_report(analytics.restriction_burden),
+    "readiness-board": lambda a, s: analytics.readiness_board(s, on_date=a.on_date),
+    "watch-history": range_report(analytics.watch_history),
     "handbook": handbook_handler(handbook_module),
     "glossary": glossary_handler(glossary_module),
     "standards": reference_handler(
