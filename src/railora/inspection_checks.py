@@ -292,25 +292,25 @@ def record_check(
     return get_check(store, reference)
 
 
-def list_checks(
-    store: Store,
-    *,
-    shift_reference: str | None = None,
-    passenger_name: str | None = None,
-    result: str | None = None,
-    outcome: str | None = None,
-) -> list[TicketInspection]:
-    seen = values.choice_or_none(result, CHECK_RESULTS, field="result")
-    ending = values.choice_or_none(outcome, CHECK_OUTCOMES, field="outcome")
-    shift = inspections.get_shift(store, shift_reference).id if shift_reference else None
-    return store.query(
-        _CHECK_SELECT + "WHERE (? IS NULL OR c.shift_id = ?) "
-        "AND (? IS NULL OR UPPER(c.passenger_name) = UPPER(?)) "
-        "AND (? IS NULL OR c.result = ?) AND (? IS NULL OR c.outcome = ?) "
-        "ORDER BY c.checked_on, c.id",
-        records.nullable_params(shift, passenger_name, seen, ending),
-        _check_from_row,
-    )
+list_checks = records.list_factory(
+    _CHECK_SELECT,
+    _check_from_row,
+    "c.checked_on, c.id",
+    (
+        records.store_filter(
+            "shift_reference",
+            "c.shift_id",
+            lambda store, ref: inspections.get_shift(store, ref).id if ref else None,
+        ),
+        records.store_filter(
+            "passenger_name",
+            "UPPER(c.passenger_name)",
+            lambda _store, name: name.upper() if name else None,
+        ),
+        records.choice_filter("result", "c.result", CHECK_RESULTS, field="result"),
+        records.choice_filter("outcome", "c.outcome", CHECK_OUTCOMES, field="outcome"),
+    ),
+)
 
 
 def shift_detail(store: Store, reference: str) -> values.Report:

@@ -289,24 +289,22 @@ def stable_formation(
     return [get_allocation(store, reference) for reference in references]
 
 
-def list_stabling(
-    store: Store,
-    *,
-    depot: str | None = None,
-    road: str | None = None,
-    unit: str | None = None,
-    stabling_status: str | None = None,
-) -> list[Stabling]:
-    depot = values.code_or_none(depot, field="depot code")
-    if depot:
-        depots.get_depot(store, depot)
-    road = values.code_or_none(road, field="road code")
-    unit = values.code_or_none(unit, field="unit code")
-    wanted = values.choice_or_none(stabling_status, STABLING_STATUSES, field="status")
-    return store.query(
-        _STABLING_SELECT + "WHERE (? IS NULL OR r.depot_code = ?) AND (? IS NULL OR r.code = ?) "
-        "AND (? IS NULL OR u.code = ?) AND (? IS NULL OR a.status = ?) "
-        "ORDER BY r.depot_code, r.code, a.starts_on, a.starts_min, u.code",
-        records.nullable_params(depot, road, unit, wanted),
-        _stabling_from_row,
-    )
+list_stabling = records.list_factory(
+    _STABLING_SELECT,
+    _stabling_from_row,
+    "r.depot_code, r.code, a.starts_on, a.starts_min, u.code",
+    (
+        records.store_filter(
+            "depot",
+            "r.depot_code",
+            lambda store, code: (
+                depots.get_depot(store, values.code_or_none(code, field="depot code")).code
+                if code
+                else None
+            ),
+        ),
+        records.code_filter("road", "r.code", field="road code"),
+        records.code_filter("unit", "u.code", field="unit code"),
+        records.choice_filter("stabling_status", "a.status", STABLING_STATUSES, field="status"),
+    ),
+)

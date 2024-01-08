@@ -220,32 +220,20 @@ get_alteration = reference_getter(
 )
 
 
-def list_alterations(
-    store: Store,
-    *,
-    disruption_reference: str | None = None,
-    service_code: str | None = None,
-    status: str | None = None,
-) -> list[Alteration]:
-    wanted_status = values.choice_or_none(status, ALTERATION_STATUSES, field="status")
-    wanted_service = values.code_or_none(service_code, field="service code")
-    wanted_parent = (
-        values.normalise_reference(disruption_reference) if disruption_reference else None
-    )
-    return store.query(
-        _ALTERATION_SELECT
-        + "WHERE (? IS NULL OR d.reference = ?) AND (? IS NULL OR a.service_code = ?) "
-        "AND (? IS NULL OR a.status = ?) ORDER BY a.service_date, a.reference",
-        (
-            wanted_parent,
-            wanted_parent,
-            wanted_service,
-            wanted_service,
-            wanted_status,
-            wanted_status,
+list_alterations = records.list_factory(
+    _ALTERATION_SELECT,
+    _alteration_from_row,
+    "a.service_date, a.reference",
+    (
+        records.store_filter(
+            "disruption_reference",
+            "d.reference",
+            lambda _store, ref: values.normalise_reference(ref) if ref else None,
         ),
-        _alteration_from_row,
-    )
+        records.code_filter("service_code", "a.service_code", field="service code"),
+        records.choice_filter("status", "a.status", ALTERATION_STATUSES, field="status"),
+    ),
+)
 
 
 def transition_alteration(
