@@ -173,19 +173,21 @@ get_unavailability = records.key_getter(
 )
 
 
-def list_unavailability(
-    store: Store, *, crew_code: str | None = None, status: str | None = None
-) -> list[Unavailability]:
-    wanted = choice_or_none(status, UNAVAILABILITY_STATUSES, field="status")
-    code = code_or_none(crew_code, field="crew code")
-    if code is not None:
-        get_member(store, code)
-    return store.query(
-        _UNAVAILABILITY_SELECT + "WHERE (? IS NULL OR c.code = ?) AND (? IS NULL OR u.status = ?) "
-        "ORDER BY u.from_date, c.code, u.id",
-        records.nullable_params(code, wanted),
-        _unavailability_from_row,
-    )
+list_unavailability = records.list_factory(
+    _UNAVAILABILITY_SELECT,
+    _unavailability_from_row,
+    "u.from_date, c.code, u.id",
+    (
+        records.store_filter(
+            "crew_code",
+            "c.code",
+            lambda store, code: (
+                get_member(store, code_or_none(code, field="crew code")).code if code else None
+            ),
+        ),
+        records.choice_filter("status", "u.status", UNAVAILABILITY_STATUSES, field="status"),
+    ),
+)
 
 
 def active_unavailability(store: Store, member: CrewMember) -> list[Unavailability]:

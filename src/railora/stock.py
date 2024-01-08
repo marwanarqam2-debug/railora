@@ -25,7 +25,7 @@ from railora import (
 )
 from railora.errors import ConflictError, NotFoundError, StateError, Transitions, require_transition
 from railora.store import Store
-from railora.values import choice_or_none, require_choice, require_code, require_int_range
+from railora.values import require_choice, require_code, require_int_range
 
 UNIT_KINDS = ("locomotive", "dmu", "emu", "coach", "wagon")
 POWER_TYPES = ("diesel", "electric", "none")
@@ -147,13 +147,12 @@ get_unit = records.key_getter(
 )
 
 
-def list_units(store: Store, *, status: str | None = None) -> list[StockUnit]:
-    wanted = choice_or_none(status, UNIT_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM stock_units WHERE (? IS NULL OR status = ?) ORDER BY code",
-        (wanted, wanted),
-        _unit_from_row,
-    )
+list_units = records.list_factory(
+    "SELECT * FROM stock_units ",
+    _unit_from_row,
+    "code",
+    (records.choice_filter("status", "status", UNIT_STATUSES, field="status"),),
+)
 
 
 def apply_status_change(store: Store, who: str, unit: StockUnit, wanted: str) -> None:

@@ -236,23 +236,16 @@ def transition_reservation(
     return get_reservation(store, reference)
 
 
-def list_reservations(
-    store: Store,
-    *,
-    service_code: str | None = None,
-    service_date: str | None = None,
-    status: str | None = None,
-) -> list[BikeReservation]:
-    bike_service = values.code_or_none(service_code, field="service code")
-    bike_day = values.date_or_none(service_date, field="service date")
-    bike_status = values.choice_or_none(status, tuple(BIKE_TRANSITIONS), field="status")
-    return store.query(
-        _RESERVATION_SELECT
-        + "WHERE (? IS NULL OR service_code = ?) AND (? IS NULL OR service_date = ?) "
-        "AND (? IS NULL OR status = ?) ORDER BY service_date, reference",
-        records.nullable_params(bike_service, bike_day, bike_status),
-        _reservation_from_row,
-    )
+list_reservations = records.list_factory(
+    _RESERVATION_SELECT,
+    _reservation_from_row,
+    "service_date, reference",
+    (
+        records.code_filter("service_code", "service_code", field="service code"),
+        records.date_filter("service_date", "service_date", field="service date"),
+        records.choice_filter("status", "status", tuple(BIKE_TRANSITIONS), field="status"),
+    ),
+)
 
 
 def bike_report(store: Store, from_date: str, to_date: str) -> values.Report:

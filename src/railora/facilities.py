@@ -179,22 +179,16 @@ def get_facility(store: Store, station_code: str, code: str) -> Facility:
     )
 
 
-def list_facilities(
-    store: Store,
-    *,
-    station_code: str | None = None,
-    status: str | None = None,
-    kind: str | None = None,
-) -> list[Facility]:
-    station = network.station_code_or_none(store, station_code)
-    wanted_status = values.choice_or_none(status, FACILITY_STATUSES, field="status")
-    wanted_kind = values.choice_or_none(kind, FACILITY_KINDS, field="kind")
-    return store.query(
-        _FACILITY_SELECT + "WHERE (? IS NULL OR station_code = ?) AND (? IS NULL OR status = ?) "
-        "AND (? IS NULL OR kind = ?) ORDER BY station_code, kind, code",
-        records.nullable_params(station, wanted_status, wanted_kind),
-        _from_row,
-    )
+list_facilities = records.list_factory(
+    _FACILITY_SELECT,
+    _from_row,
+    "station_code, kind, code",
+    (
+        records.store_filter("station_code", "station_code", network.station_code_or_none),
+        records.choice_filter("status", "status", FACILITY_STATUSES, field="status"),
+        records.choice_filter("kind", "kind", FACILITY_KINDS, field="kind"),
+    ),
+)
 
 
 def _open_step_free_count(store: Store, station_code: str, *, excluding_id: int) -> int:

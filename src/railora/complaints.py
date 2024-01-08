@@ -256,29 +256,18 @@ def file_complaint(
     return filed_complaint
 
 
-def list_complaints(
-    store: Store,
-    *,
-    status: str | None = None,
-    category: str | None = None,
-    station_code: str | None = None,
-    assigned_to: str | None = None,
-    severity: str | None = None,
-) -> list[Complaint]:
-    wanted_status = values.choice_or_none(status, STATUSES, field="status")
-    wanted_category = values.choice_or_none(category, CATEGORIES, field="category")
-    wanted_severity = values.choice_or_none(severity, SEVERITIES, field="severity")
-    station_filter = network.station_code_or_none(store, station_code)
-    return store.query(
-        "SELECT * FROM complaints WHERE (? IS NULL OR status = ?) "
-        "AND (? IS NULL OR category = ?) AND (? IS NULL OR station_code = ?) "
-        "AND (? IS NULL OR assigned_to = ?) AND (? IS NULL OR severity = ?) "
-        "ORDER BY resolution_due_on, reference",
-        records.nullable_params(
-            wanted_status, wanted_category, station_filter, assigned_to, wanted_severity
-        ),
-        _from_row,
-    )
+list_complaints = records.list_factory(
+    "SELECT * FROM complaints ",
+    _from_row,
+    "resolution_due_on, reference",
+    (
+        records.choice_filter("status", "status", STATUSES, field="status"),
+        records.choice_filter("category", "category", CATEGORIES, field="category"),
+        records.store_filter("station_code", "station_code", network.station_code_or_none),
+        records.value_filter("assigned_to", "assigned_to"),
+        records.choice_filter("severity", "severity", SEVERITIES, field="severity"),
+    ),
+)
 
 
 def triage_complaint(

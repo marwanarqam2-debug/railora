@@ -92,29 +92,20 @@ def resolve_defect(
     return get_defect(store, defect_id)
 
 
-def list_defects(
-    store: Store,
-    *,
-    unit_code: str | None = None,
-    status: str | None = None,
-    severity: str | None = None,
-) -> list[UnitDefect]:
-    wanted_status = values.choice_or_none(status, DEFECT_STATUSES, field="status")
-    wanted_severity = values.choice_or_none(severity, SEVERITIES, field="severity")
-    unit = stock.get_unit(store, unit_code) if unit_code else None
-    return store.query(
-        _DEFECT_SELECT + "WHERE (? IS NULL OR u.code = ?) AND (? IS NULL OR d.status = ?) "
-        "AND (? IS NULL OR d.severity = ?) ORDER BY d.id DESC",
-        (
-            unit.code if unit else None,
-            unit.code if unit else None,
-            wanted_status,
-            wanted_status,
-            wanted_severity,
-            wanted_severity,
+list_defects = records.list_factory(
+    _DEFECT_SELECT,
+    _defect_from_row,
+    "d.id DESC",
+    (
+        records.store_filter(
+            "unit_code",
+            "u.code",
+            lambda store, code: stock.get_unit(store, code).code if code else None,
         ),
-        _defect_from_row,
-    )
+        records.choice_filter("status", "d.status", DEFECT_STATUSES, field="status"),
+        records.choice_filter("severity", "d.severity", SEVERITIES, field="severity"),
+    ),
+)
 
 
 def open_defects_for_service(store: Store, service: timetable.Service) -> list[values.Report]:

@@ -92,23 +92,16 @@ def get_lease(store: Store, reference: str) -> RetailLease:
     )
 
 
-def list_leases(
-    store: Store,
-    *,
-    station_code: str | None = None,
-    tenant_code: str | None = None,
-    status: str | None = None,
-) -> list[RetailLease]:
-    station = network.station_code_or_none(store, station_code)
-    tenant = values.code_or_none(tenant_code, field="tenant code")
-    wanted = values.choice_or_none(status, LEASE_STATUSES, field="status")
-    return store.query(
-        _LEASE_SELECT
-        + "WHERE (? IS NULL OR u.station_code = ?) AND (? IS NULL OR l.tenant_code = ?) "
-        "AND (? IS NULL OR l.status = ?) ORDER BY l.starts_on, l.id",
-        records.nullable_params(station, tenant, wanted),
-        _lease_from_row,
-    )
+list_leases = records.list_factory(
+    _LEASE_SELECT,
+    _lease_from_row,
+    "l.starts_on, l.id",
+    (
+        records.store_filter("station_code", "u.station_code", network.station_code_or_none),
+        records.code_filter("tenant_code", "l.tenant_code", field="tenant code"),
+        records.choice_filter("status", "l.status", LEASE_STATUSES, field="status"),
+    ),
+)
 
 
 def escalated_rent_cents(lease: RetailLease, on_day: date) -> int:

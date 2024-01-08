@@ -311,18 +311,12 @@ def propose_series(
     }
 
 
-def list_possessions(
-    store: Store, *, possession_date: str | None = None, status: str | None = None
-) -> list[Possession]:
-    day = (
-        values.parse_date(possession_date, field="possession date").isoformat()
-        if possession_date
-        else None
-    )
-    wanted = values.choice_or_none(status, POSSESSION_STATUSES, field="status")
-    return store.query(
-        _POSSESSION_SELECT + "WHERE (? IS NULL OR p.possession_date = ?) "
-        "AND (? IS NULL OR p.status = ?) ORDER BY p.possession_date, p.start_min",
-        records.nullable_params(day, wanted),
-        _from_row,
-    )
+list_possessions = records.list_factory(
+    _POSSESSION_SELECT,
+    _from_row,
+    "p.possession_date, p.start_min",
+    (
+        records.date_filter("possession_date", "p.possession_date", field="possession date"),
+        records.choice_filter("status", "p.status", POSSESSION_STATUSES, field="status"),
+    ),
+)

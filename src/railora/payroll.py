@@ -314,16 +314,15 @@ def payslip_detail(store: Store, payslip_id: int) -> values.Report:
     return {**slip.to_dict(), "lines": [dict(row) for row in rows]}
 
 
-def list_payslips(
-    store: Store, *, crew_code: str | None = None, status: str | None = None
-) -> list[Payslip]:
-    wanted = values.choice_or_none(status, PAYSLIP_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM crew_payslips WHERE (? IS NULL OR crew_code = ?) "
-        "AND (? IS NULL OR status = ?) ORDER BY period_start, crew_code",
-        records.nullable_params(crew_code, wanted),
-        _payslip_from_row,
-    )
+list_payslips = records.list_factory(
+    "SELECT * FROM crew_payslips ",
+    _payslip_from_row,
+    "period_start, crew_code",
+    (
+        records.value_filter("crew_code", "crew_code"),
+        records.choice_filter("status", "status", PAYSLIP_STATUSES, field="status"),
+    ),
+)
 
 
 def payroll_report(store: Store, from_date: str, to_date: str) -> values.Report:
