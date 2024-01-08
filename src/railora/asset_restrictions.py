@@ -23,7 +23,7 @@ SERIOUS_FINDINGS = ("major", "critical")
 
 
 @dataclass(frozen=True)
-class SpeedRestriction(records.Record):
+class SpeedRestriction(records.ReferencedRecord):
     id: int
     reference: str
     asset_code: str
@@ -40,7 +40,7 @@ class SpeedRestriction(records.Record):
     lifted_on: str | None
     lift_note: str
 
-    presentation_drop = ("id", "section_id")
+    presentation_drop_extra = ("section_id",)
 
     def in_force_on(self, day: date) -> bool:
         return self.status == "active" and self.imposed_on <= str(day) <= self.expires_on

@@ -122,6 +122,9 @@ class Record:
     """
 
     presentation_drop: ClassVar[tuple[str, ...]] = ()
+    # Fields dropped on top of a base class's own presentation_drop,
+    # so a subclass adds to the inherited set instead of restating it.
+    presentation_drop_extra: ClassVar[tuple[str, ...]] = ()
     presentation_rename: ClassVar[dict[str, str]] = {}
 
     def presentation_extra(self) -> values.Report:
@@ -130,14 +133,25 @@ class Record:
     def to_dict(self) -> values.Report:
         return to_dict(
             self,
-            drop=self.presentation_drop,
+            drop=self.presentation_drop + self.presentation_drop_extra,
             rename=self.presentation_rename,
             extra=self.presentation_extra(),
         )
 
 
+class ReferencedRecord(Record):
+    """A record addressed by a minted human reference, not its row id.
+
+    The surrogate ``id`` stays in the database and out of every
+    presentation; subclasses drop further fields via
+    ``presentation_drop_extra`` instead of restating ``id``.
+    """
+
+    presentation_drop = ("id",)
+
+
 @dataclass(frozen=True)
-class LegRecord(Record):
+class LegRecord(ReferencedRecord):
     """A priced leg on one service: the shape tickets and waitlist share."""
 
     id: int

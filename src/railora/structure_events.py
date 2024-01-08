@@ -54,7 +54,7 @@ class BridgeStrike(structures.ReferencedStructureRecord):
     description: str
     reported_by: str
 
-    presentation_drop = ("id", "occurred_min")
+    presentation_drop_extra = ("occurred_min",)
 
     @property
     def over_height_mm(self) -> int:
@@ -84,7 +84,7 @@ class StructureWatch(structures.ReferencedStructureRecord):
     stood_down_by: str | None
     created_by: str
 
-    presentation_drop = ("id", "weather_reading_id")
+    presentation_drop_extra = ("weather_reading_id",)
 
     @property
     def threshold_breached(self) -> bool:

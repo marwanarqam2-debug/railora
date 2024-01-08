@@ -43,7 +43,7 @@ _TREATMENT_EFFECT_MIN = 12 * 60
 
 
 @dataclass(frozen=True)
-class TreatmentRun(records.Record):
+class TreatmentRun(records.ReferencedRecord):
     id: int
     reference: str
     kind: str
@@ -64,7 +64,7 @@ class TreatmentRun(records.Record):
     sand_kg: int
     note: str
 
-    presentation_drop = ("id", "section_id", "reading_id", "start_min", "end_min")
+    presentation_drop_extra = ("section_id", "reading_id", "start_min", "end_min")
 
     @property
     def starts_at(self) -> int:

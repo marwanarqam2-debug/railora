@@ -81,7 +81,8 @@ def add_action(
         _linked_incident(store, incident_id)
         _linked_review(store, review_id)
         reference = records.new_reference(store, "safety_actions", "SA")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO safety_actions(reference, hazard_id, incident_id, review_id, "
             "title, owner, due_on, status, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)",
@@ -93,11 +94,9 @@ def add_action(
                 heading,
                 action_owner,
                 due,
-                who,
-                utc_now_iso(),
             ),
+            ("safety.action_add", "safety_action", reference, heading),
         )
-        store.audit(who, "safety.action_add", "safety_action", reference, heading)
     return get_action(store, reference)
 
 

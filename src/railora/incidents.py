@@ -96,7 +96,8 @@ def report_incident(
         station_code = None
         if at_station is not None:
             station_code = network.get_station(store, at_station).code
-        incident_id = store.insert_id(
+        incident_id = store.insert_audited(
+            who,
             "INSERT INTO incidents(service_id, category, severity, delay_min, at_station, "
             "description, status, reported_by, reported_at) "
             "VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)",
@@ -107,16 +108,13 @@ def report_incident(
                 delay,
                 station_code,
                 text,
-                who,
-                utc_now_iso(),
             ),
-        )
-        store.audit(
-            who,
-            "incident.report",
-            "incident",
-            str(incident_id),
-            f"{report_service.ref} +{delay}m",
+            (
+                "incident.report",
+                "incident",
+                lambda row_id: str(row_id),
+                f"{report_service.ref} +{delay}m",
+            ),
         )
     return get_incident(store, incident_id)
 
@@ -203,13 +201,19 @@ def add_action(
                 "report a new incident instead",
                 code="incident_resolved",
             )
-        action_id = store.insert_id(
+        action_id = store.insert_audited(
+            who,
             "INSERT INTO incident_actions"
             "(incident_id, title, owner, due_date, status, created_by, created_at) "
             "VALUES (?, ?, ?, ?, 'open', ?, ?)",
-            (incident.id, action_title, action_owner, due, who, utc_now_iso()),
+            (
+                incident.id,
+                action_title,
+                action_owner,
+                due,
+            ),
+            ("incident.action_add", "incident_action", lambda row_id: str(row_id), action_title),
         )
-        store.audit(who, "incident.action_add", "incident_action", str(action_id), action_title)
     return get_action(store, action_id)
 
 

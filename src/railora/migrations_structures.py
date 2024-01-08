@@ -118,9 +118,8 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """
             CREATE TABLE structure_works (
                 reference TEXT NOT NULL UNIQUE, id INTEGER PRIMARY KEY,
-                structure_code TEXT NOT NULL REFERENCES structures(code),
-                defect_id INTEGER REFERENCES structure_defects(id),
-                kind TEXT NOT NULL CHECK (kind IN (
+                structure_code TEXT NOT NULL REFERENCES structures(code), defect_id INTEGER
+                    REFERENCES structure_defects(id), kind TEXT NOT NULL CHECK (kind IN (
                     'remedial', 'preventive', 'renewal', 'emergency')),
                 title TEXT NOT NULL, planned_on TEXT NOT NULL,
                 possession_id INTEGER REFERENCES possessions(id),
@@ -144,9 +143,8 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # evacuation arithmetic depends on it.
             """
             CREATE TABLE tunnel_systems (
-                id INTEGER PRIMARY KEY,
-                structure_code TEXT NOT NULL REFERENCES structures(code),
-                system TEXT NOT NULL CHECK (system IN (
+                id INTEGER PRIMARY KEY, structure_code TEXT NOT NULL
+                    REFERENCES structures(code), system TEXT NOT NULL CHECK (system IN (
                     'ventilation', 'lighting', 'fire_detection',
                     'fire_suppression', 'cross_passage', 'communications',
                     'drainage')),
@@ -188,8 +186,7 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """
             CREATE TABLE bridge_strikes (
                 id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                structure_code TEXT NOT NULL REFERENCES structures(code),
-                occurred_on TEXT NOT NULL,
+                structure_code TEXT NOT NULL REFERENCES structures(code), occurred_on TEXT NOT NULL,
                 occurred_min INTEGER NOT NULL CHECK (occurred_min BETWEEN 0 AND 1439),
                 vehicle_kind TEXT NOT NULL CHECK (vehicle_kind IN (
                     'lorry', 'bus', 'car', 'plant', 'other')),
@@ -215,9 +212,8 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """
             CREATE TABLE structure_watches (
                 reference TEXT NOT NULL UNIQUE, id INTEGER PRIMARY KEY,
-                structure_code TEXT NOT NULL REFERENCES structures(code),
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'scour', 'flood', 'ice', 'wind', 'heat')),
+                structure_code TEXT NOT NULL REFERENCES structures(code), kind TEXT NOT NULL
+                    CHECK (kind IN ('scour', 'flood', 'ice', 'wind', 'heat')),
                 level TEXT NOT NULL CHECK (level IN (
                     'normal', 'watch', 'warning', 'alarm')),
                 starts_on TEXT NOT NULL, ends_on TEXT NOT NULL,

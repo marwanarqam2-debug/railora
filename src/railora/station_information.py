@@ -21,7 +21,7 @@ INFO_CHANNELS = ("pa", "display", "help_point", "poster")
 
 
 @dataclass(frozen=True)
-class InformationCheck(records.Record):
+class InformationCheck(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -35,7 +35,7 @@ class InformationCheck(records.Record):
     corrected_min: int | None
     checker: str
 
-    presentation_drop = ("id", "checked_min", "corrected_min")
+    presentation_drop_extra = ("checked_min", "corrected_min")
 
     @property
     def wrong_for_min(self) -> int | None:

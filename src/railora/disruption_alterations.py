@@ -22,7 +22,7 @@ from railora.errors import (
     require_transition,
 )
 from railora.records import reference_getter
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 ALTERATION_KINDS = ("cancel", "short_turn", "divert", "retime")
 ALTERATION_STATUSES = ("planned", "applied", "withdrawn")
@@ -189,7 +189,8 @@ def add_alteration(
             store, altered_service, alteration_kind, at_station, via_station, delay_min
         )
         alteration_reference = records.new_reference(store, "disruption_alterations", "A")
-        store.insert_id(
+        store.insert_audited(
+            who,
             "INSERT INTO disruption_alterations(reference, disruption_id, service_code, "
             "service_date, kind, at_station, via_station, delay_min, note, created_by, "
             "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -203,16 +204,13 @@ def add_alteration(
                 shaped_via,
                 shaped_delay,
                 alteration_note,
-                who,
-                utc_now_iso(),
             ),
-        )
-        store.audit(
-            who,
-            "disruption.alter",
-            "disruption",
-            parent.reference,
-            f"{alteration_kind} {altered_service.ref}",
+            (
+                "disruption.alter",
+                "disruption",
+                parent.reference,
+                f"{alteration_kind} {altered_service.ref}",
+            ),
         )
     return get_alteration(store, alteration_reference)
 

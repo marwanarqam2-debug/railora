@@ -29,7 +29,7 @@ LEASE_STATUSES = ("active", "ended", "terminated")
 
 
 @dataclass(frozen=True)
-class RetailLease(records.Record):
+class RetailLease(records.ReferencedRecord):
     id: int
     reference: str
     unit_id: int
@@ -50,8 +50,7 @@ class RetailLease(records.Record):
     created_by: str
     deposit_held_cents: int = 0
 
-    presentation_drop = (
-        "id",
+    presentation_drop_extra = (
         "unit_id",
         "rent_cents_monthly",
         "deposit_cents",

@@ -125,7 +125,8 @@ def create_period(
     with store.mutation(actor) as who:
         if store.fetchone("SELECT id FROM roster_periods WHERE code = ?", (period_code,)):
             raise ConflictError(f"roster period {period_code} already exists", code="period_exists")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO roster_periods(code, name, starts_on, ends_on, max_duty_min, "
             "min_rest_min, weekly_cap_min, max_consecutive_days, max_night_duties, "
             "require_certificates, created_by, created_at) "
@@ -141,11 +142,9 @@ def create_period(
                 chosen["max_consecutive_days"],
                 chosen["max_night_duties"],
                 int(require_certificates),
-                who,
-                utc_now_iso(),
             ),
+            ("roster.period_create", "roster_period", period_code, period_name),
         )
-        store.audit(who, "roster.period_create", "roster_period", period_code, period_name)
     return get_period(store, period_code)
 
 
@@ -250,12 +249,18 @@ def create_template(
             raise ConflictError(
                 f"roster template {template_code} already exists", code="template_exists"
             )
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO roster_templates(code, name, role, pattern, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?)",
-            (template_code, template_name, template_role, marks, who, utc_now_iso()),
+            (
+                template_code,
+                template_name,
+                template_role,
+                marks,
+            ),
+            ("roster.template_create", "roster_template", template_code, marks),
         )
-        store.audit(who, "roster.template_create", "roster_template", template_code, marks)
     return get_template(store, template_code)
 
 

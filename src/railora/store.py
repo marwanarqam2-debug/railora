@@ -169,6 +169,30 @@ class Store:
             raise StorageError("insert did not produce a row id")
         return int(cursor.lastrowid)
 
+    def insert_audited(
+        self,
+        who: str,
+        sql: str,
+        params: Sequence[object],
+        audit: tuple[str, str, str | Callable[[int], str], str],
+    ) -> int:
+        """Insert a created-by/at row and its audit entry as one step.
+
+        Register creations all end their parameter tuple with the actor
+        and the clock, then audit the new row under the same actor;
+        stating that tail once here keeps the attribution pair from
+        drifting between registers. ``params`` therefore excludes the
+        trailing created-by/at pair, which this appends. The audit
+        entity id may be a callable of the new row id for registers
+        addressed by id rather than by a minted reference.
+        """
+        row_id = self.insert_id(sql, (*params, who, utc_now_iso()))
+        action, entity, entity_id, detail = audit
+        self.audit(
+            who, action, entity, entity_id(row_id) if callable(entity_id) else entity_id, detail
+        )
+        return row_id
+
     def delete_count(self, sql: str, params: Sequence[object] = ()) -> int:
         """Delete rows and return how many went, for not-found checks."""
         return self.execute(sql, params).rowcount

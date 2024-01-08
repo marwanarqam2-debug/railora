@@ -58,7 +58,7 @@ def penalty_amount_cents(reason: str, fare_cents: int) -> int:
 
 
 @dataclass(frozen=True)
-class PenaltyNotice(records.Record):
+class PenaltyNotice(records.ReferencedRecord):
     id: int
     reference: str
     service_code: str
@@ -90,7 +90,7 @@ class PenaltyNotice(records.Record):
         """Amount payable: frozen penalty plus any frozen late fee."""
         return self.amount_cents + self.late_fee_cents
 
-    presentation_drop = ("id", "fare_cents", "amount_cents", "late_fee_cents")
+    presentation_drop_extra = ("fare_cents", "amount_cents", "late_fee_cents")
 
     def presentation_extra(self) -> values.Report:
         return records.money_presentation(

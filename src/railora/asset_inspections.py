@@ -36,7 +36,7 @@ _DUE_DAYS = {"major": 30, "critical": 7}
 
 
 @dataclass(frozen=True)
-class AssetInspection(records.Record):
+class AssetInspection(records.ReferencedRecord):
     id: int
     reference: str
     asset_code: str
@@ -46,8 +46,6 @@ class AssetInspection(records.Record):
     severity: str
     findings: str
     recorded_by: str
-
-    presentation_drop = ("id",)
 
 
 _inspection_from_row = records.row_factory(AssetInspection)

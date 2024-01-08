@@ -13,14 +13,14 @@ from datetime import date
 
 from railora import assets, possessions, records, safety, values
 from railora.errors import ConflictError, StateError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 WORK_ORDER_SEVERITIES = ("minor", "major", "critical")
 WORK_ORDER_STATUSES = ("open", "planned", "completed", "cancelled")
 
 
 @dataclass(frozen=True)
-class WorkOrder(records.Record):
+class WorkOrder(records.ReferencedRecord):
     id: int
     reference: str
     asset_code: str
@@ -37,7 +37,7 @@ class WorkOrder(records.Record):
     completed_by: str | None
     completion_note: str
 
-    presentation_drop = ("id", "estimated_cost_cents")
+    presentation_drop_extra = ("estimated_cost_cents",)
 
     def presentation_extra(self) -> values.Report:
         return records.money_presentation(estimated_cost=self.estimated_cost_cents)
@@ -63,7 +63,8 @@ def raise_work_order(
     hazard_reference: str | None,
 ) -> WorkOrder:
     reference = records.new_reference(store, "asset_work_orders", "WO")
-    store.execute(
+    store.insert_audited(
+        who,
         "INSERT INTO asset_work_orders(reference, asset_code, inspection_id, title, "
         "severity, status, hazard_reference, due_on, estimated_cost_cents, "
         "created_by, created_at) VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)",
@@ -76,11 +77,9 @@ def raise_work_order(
             hazard_reference,
             due_on.isoformat(),
             estimated_cost_cents,
-            who,
-            utc_now_iso(),
         ),
+        ("asset.work_order_raise", "asset", asset.code, f"{reference} {severity}"),
     )
-    store.audit(who, "asset.work_order_raise", "asset", asset.code, f"{reference} {severity}")
     return get_work_order(store, reference)
 
 

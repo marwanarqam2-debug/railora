@@ -39,7 +39,7 @@ def cleaning_grade(score: int) -> str:
 
 
 @dataclass(frozen=True)
-class CleaningInspection(records.Record):
+class CleaningInspection(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -54,8 +54,6 @@ class CleaningInspection(records.Record):
     remedial_status: str
     remedial_done_on: str | None
     created_by: str
-
-    presentation_drop = ("id",)
 
     @property
     def grade(self) -> str:

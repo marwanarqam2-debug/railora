@@ -119,12 +119,18 @@ def add_member(
         home = network.get_station(store, home_station)
         if store.fetchone("SELECT id FROM crew_members WHERE code = ?", (member_code,)):
             raise ConflictError(f"crew member {member_code} already exists", code="crew_exists")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO crew_members(code, name, role, home_station, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?)",
-            (member_code, member_name, member_role, home.code, who, utc_now_iso()),
+            (
+                member_code,
+                member_name,
+                member_role,
+                home.code,
+            ),
+            ("crew.add", "crew_member", member_code, member_role),
         )
-        store.audit(who, "crew.add", "crew_member", member_code, member_role)
     return get_member(store, member_code)
 
 
@@ -221,13 +227,20 @@ def add_unavailability(
                     f"on {service.service_date} inside that absence",
                     code="crew_rostered_during_absence",
                 )
-        record_id = store.insert_id(
+        record_id = store.insert_audited(
+            who,
             "INSERT INTO crew_unavailability(crew_id, kind, from_date, to_date, "
             "reason, status, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
-            (member.id, chosen, start.isoformat(), end.isoformat(), why, who, utc_now_iso()),
+            (
+                member.id,
+                chosen,
+                start.isoformat(),
+                end.isoformat(),
+                why,
+            ),
+            ("crew.unavailable", "crew_member", member.code, chosen),
         )
-        store.audit(who, "crew.unavailable", "crew_member", member.code, chosen)
     return get_unavailability(store, record_id)
 
 

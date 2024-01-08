@@ -26,7 +26,7 @@ BASE_WEEKLY_MIN = 40 * 60
 
 
 @dataclass(frozen=True)
-class PayRate(records.Record):
+class PayRate(records.ReferencedRecord):
     id: int
     role: str
     hourly_cents: int
@@ -34,14 +34,14 @@ class PayRate(records.Record):
     effective_from: str
     created_by: str
 
-    presentation_drop = ("id", "hourly_cents")
+    presentation_drop_extra = ("hourly_cents",)
 
     def presentation_extra(self) -> values.Report:
         return records.money_presentation(hourly=self.hourly_cents)
 
 
 @dataclass(frozen=True)
-class Payslip(records.Record):
+class Payslip(records.ReferencedRecord):
     id: int
     crew_code: str
     role: str
@@ -55,7 +55,7 @@ class Payslip(records.Record):
     approved_by: str | None
     paid_by: str | None
 
-    presentation_drop = ("id", "gross_cents")
+    presentation_drop_extra = ("gross_cents",)
 
     def presentation_extra(self) -> values.Report:
         return records.money_presentation(gross=self.gross_cents)
@@ -91,17 +91,22 @@ def add_rate(
                 f"a {chosen_role} rate already takes effect on {effective}",
                 code="pay_rate_exists",
             )
-        rate_id = store.insert_id(
+        rate_id = store.insert_audited(
+            who,
             "INSERT INTO crew_pay_rates(role, hourly_cents, overtime_percent, "
             "effective_from, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (chosen_role, hourly, overtime, effective.isoformat(), who, utc_now_iso()),
-        )
-        store.audit(
-            who,
-            "crew.pay_rate_add",
-            "crew_role",
-            chosen_role,
-            f"{values.format_money(hourly)}/h from {effective}",
+            (
+                chosen_role,
+                hourly,
+                overtime,
+                effective.isoformat(),
+            ),
+            (
+                "crew.pay_rate_add",
+                "crew_role",
+                chosen_role,
+                f"{values.format_money(hourly)}/h from {effective}",
+            ),
         )
     return get_one(
         store, "SELECT * FROM crew_pay_rates WHERE id = ?", rate_id, _rate_from_row, "pay rate"

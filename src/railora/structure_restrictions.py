@@ -46,7 +46,7 @@ class StructureRestriction(structures.ReferencedStructureRecord):
     lifted_by: str | None
     lifted_on: str | None
 
-    presentation_drop = ("id", "section_id", "defect_id", "max_axle_tenths_t")
+    presentation_drop_extra = ("section_id", "defect_id", "max_axle_tenths_t")
 
     def in_force_on(self, day: date) -> bool:
         return self.status == "active" and self.imposed_on <= str(day) <= self.expires_on

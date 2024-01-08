@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from railora import network, records, values
 from railora.errors import ConflictError, Transitions, require_transition
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 from railora.values import parse_date, require_choice, require_int_range
 
 CASE_KINDS = ("lost_child", "vulnerable_adult", "separated_group")
@@ -34,7 +34,7 @@ _CASE_TRANSITIONS: Transitions = {
 
 
 @dataclass(frozen=True)
-class VulnerableCase(records.Record):
+class VulnerableCase(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -53,7 +53,7 @@ class VulnerableCase(records.Record):
     escalation_reason: str
     created_by: str
 
-    presentation_drop = ("id", "reported_min", "found_min")
+    presentation_drop_extra = ("reported_min", "found_min")
 
     @property
     def open(self) -> bool:
@@ -123,7 +123,8 @@ def report_case(
             "station_care_link",
         )
         reference = records.new_reference(store, "vulnerable_cases", "VC")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO vulnerable_cases(reference, station_code, kind, "
             "reported_on, reported_min, description, last_seen, age_band, "
             "assistance_reference, lost_property_reference, created_by, "
@@ -139,11 +140,9 @@ def report_case(
                 band,
                 assistance,
                 lost,
-                who,
-                utc_now_iso(),
             ),
+            ("vulnerable.report", "vulnerable_case", reference, chosen_kind),
         )
-        store.audit(who, "vulnerable.report", "vulnerable_case", reference, chosen_kind)
     return get_case(store, reference)
 
 

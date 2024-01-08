@@ -18,7 +18,7 @@ from datetime import timedelta
 
 from railora import network, records, values
 from railora.errors import ConflictError, Transitions, require_transition
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 from railora.values import parse_date, require_choice, require_int_range
 
 DRILL_KINDS = ("drill", "real")
@@ -32,7 +32,7 @@ _DRILL_TRANSITIONS: Transitions = {
 
 
 @dataclass(frozen=True)
-class EvacuationDrill(records.Record):
+class EvacuationDrill(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -47,8 +47,6 @@ class EvacuationDrill(records.Record):
     findings: str
     next_due_on: str | None
     created_by: str
-
-    presentation_drop = ("id",)
 
     @property
     def unaccounted(self) -> int:
@@ -83,13 +81,21 @@ def schedule_drill(
     with store.mutation(actor) as who:
         station = network.require_station_code(store, station_code)
         reference = records.new_reference(store, "evacuation_drills", "EV")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO evacuation_drills(reference, station_code, kind, "
             "scheduled_on, muster_point, participants, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (reference, station, chosen_kind, day, muster, people, who, utc_now_iso()),
+            (
+                reference,
+                station,
+                chosen_kind,
+                day,
+                muster,
+                people,
+            ),
+            ("evacuation.schedule", "evacuation_drill", reference, chosen_kind),
         )
-        store.audit(who, "evacuation.schedule", "evacuation_drill", reference, chosen_kind)
     return get_drill(store, reference)
 
 

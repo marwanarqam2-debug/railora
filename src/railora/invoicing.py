@@ -34,7 +34,7 @@ OPEN_INVOICES = ("issued", "part_paid")
 
 
 @dataclass(frozen=True)
-class FreightInvoice(records.Record):
+class FreightInvoice(records.ReferencedRecord):
     id: int
     reference: str
     customer_code: str
@@ -50,7 +50,7 @@ class FreightInvoice(records.Record):
     def balance_cents(self) -> int:
         return self.total_cents - self.paid_cents - self.credited_cents
 
-    presentation_drop = ("id", "total_cents", "paid_cents", "credited_cents")
+    presentation_drop_extra = ("total_cents", "paid_cents", "credited_cents")
 
     def presentation_extra(self) -> values.Report:
         return {

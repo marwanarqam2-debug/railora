@@ -27,7 +27,7 @@ from typing import TypeVar
 
 from railora import facilities, network, records, values
 from railora.errors import ConflictError, StateError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 STEP_FREE_ROUTES = ("full", "partial", "none")
 AUDIT_OUTCOMES = ("pass", "conditional", "fail")
@@ -66,7 +66,7 @@ class AccessibilityProfile(records.Record):
 
 
 @dataclass(frozen=True)
-class AccessibilityAudit(records.Record):
+class AccessibilityAudit(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -78,8 +78,6 @@ class AccessibilityAudit(records.Record):
     expires_on: str
     status: str
     recorded_by: str
-
-    presentation_drop = ("id",)
 
 
 _profile_from_row = records.row_factory(AccessibilityProfile)
@@ -107,7 +105,8 @@ def set_profile(
     note_text = values.optional_text(notes, field="notes", max_length=500)
     with store.mutation(actor) as who:
         station = network.require_station_code(store, station_code)
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO station_accessibility_profiles(station_code, "
             "step_free_route, tactile_paving, hearing_loops, accessible_toilets, "
             "staffed_from_min, staffed_to_min, assistance_point, notes, "
@@ -130,11 +129,9 @@ def set_profile(
                 staffed_to,
                 point,
                 note_text,
-                who,
-                utc_now_iso(),
             ),
+            ("accessibility.profile", "station", station, route),
         )
-        store.audit(who, "accessibility.profile", "station", station, route)
     profile = profile_for(store, station)
     if profile is None:  # pragma: no cover - just written above
         raise StateError(f"profile for {station} was not stored", code="profile_missing")
@@ -224,7 +221,8 @@ def record_audit(
                 (previous.id,),
             )
         reference = records.new_reference(store, "accessibility_audits", "AA")
-        store.insert_id(
+        store.insert_audited(
+            who,
             "INSERT INTO accessibility_audits(reference, station_code, audited_on, "
             "auditor, outcome, score, findings, expires_on, recorded_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -237,12 +235,8 @@ def record_audit(
                 points,
                 finding_text,
                 expires.isoformat(),
-                who,
-                utc_now_iso(),
             ),
-        )
-        store.audit(
-            who, "accessibility.audit", "station", station, f"{result} {points} until {expires}"
+            ("accessibility.audit", "station", station, f"{result} {points} until {expires}"),
         )
     return get_audit(store, reference)
 

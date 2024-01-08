@@ -30,7 +30,7 @@ ASSESSMENT_DECISIONS = ("approved", "refused")
 
 
 @dataclass(frozen=True)
-class RiskAssessment(records.Record):
+class RiskAssessment(records.ReferencedRecord):
     id: int
     reference: str
     kind: str
@@ -47,7 +47,7 @@ class RiskAssessment(records.Record):
     decision_note: str | None
     hazard_references: tuple[str, ...] = ()
 
-    presentation_drop = ("id", "hazard_references")
+    presentation_drop_extra = ("hazard_references",)
 
     @property
     def residual_score(self) -> int:

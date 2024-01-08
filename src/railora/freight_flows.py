@@ -41,7 +41,7 @@ FLOW_TRANSITIONS: errors.Transitions = {
 
 
 @dataclass(frozen=True)
-class FreightFlow(records.Record):
+class FreightFlow(records.ReferencedRecord):
     id: int
     reference: str
     customer_code: str | None
@@ -63,7 +63,7 @@ class FreightFlow(records.Record):
         """Distance price plus terminal handling, before dwell."""
         return self.price_cents + self.handling_cents
 
-    presentation_drop = ("id", "rate_cents_per_tonne_km", "price_cents", "handling_cents")
+    presentation_drop_extra = ("rate_cents_per_tonne_km", "price_cents", "handling_cents")
 
     def presentation_extra(self) -> values.Report:
         return {

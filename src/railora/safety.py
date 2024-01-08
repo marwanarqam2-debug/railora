@@ -67,7 +67,7 @@ def score_pair(likelihood: int, severity: int, *, prefix: str = "") -> tuple[int
 
 
 @dataclass(frozen=True)
-class Hazard(records.Record):
+class Hazard(records.ReferencedRecord):
     id: int
     reference: str
     title: str
@@ -88,7 +88,7 @@ class Hazard(records.Record):
     created_by: str
     open_actions: int = 0
 
-    presentation_drop = ("id", "section_id")
+    presentation_drop_extra = ("section_id",)
 
     @property
     def risk_score(self) -> int:

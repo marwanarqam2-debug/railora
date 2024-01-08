@@ -23,7 +23,7 @@ ACTIVATION_STATUSES = ("active", "ended")
 
 
 @dataclass(frozen=True)
-class SeasonalActivation(records.Record):
+class SeasonalActivation(records.ReferencedRecord):
     id: int
     reference: str
     plan_code: str
@@ -42,7 +42,7 @@ class SeasonalActivation(records.Record):
     ended_by: str | None
     reason: str
 
-    presentation_drop = ("id", "reading_id", "activated_min", "ended_min")
+    presentation_drop_extra = ("reading_id", "activated_min", "ended_min")
 
     @property
     def starts_at(self) -> int:

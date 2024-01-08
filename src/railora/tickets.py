@@ -107,7 +107,7 @@ class Ticket(records.LegRecord):
         """What the passenger actually paid: price plus class adjustment."""
         return self.price_cents + self.class_change_cents
 
-    presentation_drop = ("id", "refund_cents", "class_change_cents", "exchange_fee_cents")
+    presentation_drop_extra = ("refund_cents", "class_change_cents", "exchange_fee_cents")
 
     def presentation_extra(self) -> values.Report:
         return {
@@ -144,7 +144,8 @@ def add_fare(
     with store.mutation(actor) as who:
         if store.fetchone("SELECT id FROM fare_products WHERE code = ?", (fare_code,)):
             raise ConflictError(f"fare {fare_code} already exists", code="fare_exists")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO fare_products(code, name, base_cents, per_zone_cents, "
             "first_class_percent, refundable, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -155,11 +156,9 @@ def add_fare(
                 per_zone,
                 percent,
                 int(bool(refundable)),
-                who,
-                utc_now_iso(),
             ),
+            ("fare.add", "fare_product", fare_code, fare_name),
         )
-        store.audit(who, "fare.add", "fare_product", fare_code, fare_name)
     return get_fare(store, fare_code)
 
 

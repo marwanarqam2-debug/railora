@@ -133,7 +133,8 @@ _WARNING_COUNTS: tuple[tuple[str, str], ...] = (
     (
         "complaints_past_resolution_sla",
         "(SELECT COUNT(*) FROM complaints WHERE "
-        "resolution_due_on < ? AND status IN ('received', 'triaged', 'investigating', 'reopened')) ",
+        "resolution_due_on < ? AND status IN "
+        "('received', 'triaged', 'investigating', 'reopened')) ",
     ),
     ("untriaged_complaints", "(SELECT COUNT(*) FROM complaints WHERE status = 'received') "),
     (

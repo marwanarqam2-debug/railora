@@ -20,7 +20,7 @@ from datetime import date
 from railora import records, tickets, timetable, values
 from railora.errors import ConflictError, StateError, ValidationError
 from railora.records import get_by_reference
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 WAITLIST_STATUSES = ("waiting", "promoted", "cancelled", "expired")
 _LIVE = ("waiting",)
@@ -35,7 +35,7 @@ class WaitlistEntry(records.LegRecord):
     promoted_ticket: str | None = None
     position: int | None = None
 
-    presentation_drop = ("id", "price_cents")
+    presentation_drop_extra = ("price_cents",)
 
     def presentation_extra(self) -> values.Report:
         return records.money_presentation(price=self.price_cents)
@@ -126,7 +126,8 @@ def join_waitlist(
                 code="waitlist_duplicate",
             )
         reference = records.new_reference(store, "waitlist_entries", "W")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO waitlist_entries(passenger_name, status, reference, service_id, "
             "fare_id, origin_code, destination_code, travel_class, price_cents, "
             "joined_on, expires_on, created_by, created_at) "
@@ -142,11 +143,9 @@ def join_waitlist(
                 price,
                 joined.isoformat(),
                 expires.isoformat(),
-                who,
-                utc_now_iso(),
             ),
+            ("waitlist.join", "service", service.ref, f"{reference} {passenger}"),
         )
-        store.audit(who, "waitlist.join", "service", service.ref, f"{reference} {passenger}")
     return get_entry(store, reference)
 
 

@@ -15,7 +15,7 @@ from typing import cast
 
 from railora import records, signalling, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 FAILURE_MODES = ("dark", "aspect_failure", "intermittent", "track_circuit", "power", "wrong_side")
 FAILURE_SEVERITIES = ("minor", "major", "critical")
@@ -24,7 +24,7 @@ _SEVERITY_RANK = {name: rank for rank, name in enumerate(FAILURE_SEVERITIES)}
 
 
 @dataclass(frozen=True)
-class SignalFailure(records.Record):
+class SignalFailure(records.ReferencedRecord):
     id: int
     reference: str
     signal_code: str
@@ -42,7 +42,7 @@ class SignalFailure(records.Record):
     section: str | None = None
     station_code: str | None = None
 
-    presentation_drop = ("id", "reported_min", "restored_min")
+    presentation_drop_extra = ("reported_min", "restored_min")
 
     def presentation_extra(self) -> values.Report:
         extra: values.Report = {
@@ -116,7 +116,8 @@ def report_failure(
                 code="failure_already_open",
             )
         reference = records.new_reference(store, "signal_failures", "SF")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO signal_failures(reference, signal_code, mode, severity, "
             "description, reported_on, reported_min, status, reported_by, "
             "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)",
@@ -128,12 +129,8 @@ def report_failure(
                 text,
                 day.isoformat(),
                 minute,
-                who,
-                utc_now_iso(),
             ),
-        )
-        store.audit(
-            who, "signal.failure", "signal", signal.code, f"{reference} {failure_mode} {level}"
+            ("signal.failure", "signal", signal.code, f"{reference} {failure_mode} {level}"),
         )
     return get_failure(store, reference)
 

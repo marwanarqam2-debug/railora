@@ -125,7 +125,7 @@ def assess(phenomenon: str, severity: str, measures: Mapping[str, int | None]) -
 
 
 @dataclass(frozen=True)
-class WeatherReading(records.Record):
+class WeatherReading(records.ReferencedRecord):
     id: int
     reference: str
     kind: str
@@ -151,7 +151,7 @@ class WeatherReading(records.Record):
     withdrawn_by: str | None
     withdraw_note: str
 
-    presentation_drop = ("id", "section_id", "start_min", "end_min", "supersedes_id")
+    presentation_drop_extra = ("section_id", "start_min", "end_min", "supersedes_id")
 
     @property
     def place(self) -> str:

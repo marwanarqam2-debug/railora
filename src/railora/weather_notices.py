@@ -19,14 +19,14 @@ from dataclasses import dataclass
 from railora import network, records, values, weather
 from railora import weather_restrictions as restrictions
 from railora.errors import StateError, ValidationError, require_second_person
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 CHANNELS = ("station", "onboard", "website", "app", "all")
 NOTICE_STATUSES = ("draft", "published", "withdrawn", "expired")
 
 
 @dataclass(frozen=True)
-class WeatherNotice(records.Record):
+class WeatherNotice(records.ReferencedRecord):
     id: int
     reference: str
     headline: str
@@ -43,8 +43,6 @@ class WeatherNotice(records.Record):
     withdrawn_by: str | None
     withdraw_reason: str
     created_by: str
-
-    presentation_drop = ("id",)
 
     def in_validity(self, on_date: str) -> bool:
         """Whether the notice speaks for the given day."""
@@ -104,7 +102,8 @@ def draft_notice(
             else None
         )
         reference = records.new_reference(store, "weather_notices", "WN")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO weather_notices(reference, headline, body, channel, "
             "valid_from, valid_to, station_code, reading_reference, "
             "restriction_reference, status, created_by, created_at) "
@@ -119,11 +118,9 @@ def draft_notice(
                 station,
                 notices_reading,
                 restriction,
-                who,
-                utc_now_iso(),
             ),
+            ("weather.notice_draft", "weather_notice", reference, notice_channel),
         )
-        store.audit(who, "weather.notice_draft", "weather_notice", reference, notice_channel)
         return get_notice(store, reference)
 
 

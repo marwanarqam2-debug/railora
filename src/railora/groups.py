@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from railora import records, tickets, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 GROUP_STATUSES = ("enquiry", "confirmed", "paid", "cancelled")
 _DISCOUNT_TIERS = ((50, 30), (20, 20), (10, 10))
@@ -51,7 +51,7 @@ class GroupBooking(records.LegRecord):
     def total_cents(self) -> int:
         return values.percent_of(self.gross_cents, 100 - self.discount_percent)
 
-    presentation_drop = ("id", "price_cents", "paid_cents")
+    presentation_drop_extra = ("price_cents", "paid_cents")
 
     def presentation_extra(self) -> values.Report:
         return records.money_presentation(
@@ -111,7 +111,8 @@ def create_group(
         if expiry is not None and expiry > service.service_date:
             raise ValidationError("hold expiry must not be after the service date")
         reference = records.new_reference(store, "group_bookings", "G")
-        group_id = store.insert_id(
+        group_id = store.insert_audited(
+            who,
             "INSERT INTO group_bookings(reference, service_id, fare_id, origin_code, "
             "destination_code, travel_class, organiser, group_name, seats_requested, "
             "price_cents, discount_percent, status, hold_expires_on, created_by, "
@@ -129,16 +130,13 @@ def create_group(
                 unit_price,
                 discount_percent(block),
                 expiry,
-                who,
-                utc_now_iso(),
             ),
-        )
-        store.audit(
-            who,
-            "ticket.group_create",
-            "group_booking",
-            reference,
-            f"{name} {block} seats {service.ref}",
+            (
+                "ticket.group_create",
+                "group_booking",
+                reference,
+                f"{name} {block} seats {service.ref}",
+            ),
         )
         del group_id
     return get_group(store, reference)
@@ -185,12 +183,16 @@ def add_member(store: Store, actor: str | None, reference: str, traveller: str) 
                 f"{name} is already named in group {group.reference}",
                 code="group_member_duplicate",
             )
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO group_members(group_id, passenger_name, created_by, created_at) "
             "VALUES (?, ?, ?, ?)",
-            (group.id, name, who, utc_now_iso()),
+            (
+                group.id,
+                name,
+            ),
+            ("ticket.group_member_add", "group_booking", group.reference, name),
         )
-        store.audit(who, "ticket.group_member_add", "group_booking", group.reference, name)
     return group_detail(store, reference)
 
 

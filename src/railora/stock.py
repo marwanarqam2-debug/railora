@@ -24,7 +24,7 @@ from railora import (
     values,
 )
 from railora.errors import ConflictError, NotFoundError, StateError, Transitions, require_transition
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 from railora.values import choice_or_none, require_choice, require_code, require_int_range
 
 UNIT_KINDS = ("locomotive", "dmu", "emu", "coach", "wagon")
@@ -114,7 +114,8 @@ def add_unit(
         home = network.get_station(store, home_station)
         if store.fetchone("SELECT id FROM stock_units WHERE code = ?", (unit_code,)):
             raise ConflictError(f"unit {unit_code} already exists", code="unit_exists")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO stock_units(code, kind, power, seats, capacity_kg, max_speed_kmh, "
             "home_station, status, regenerative, length_m, axle_load_tenths_t, "
             "gauge_mm, height_mm, created_by, created_at) "
@@ -132,11 +133,9 @@ def add_unit(
                 axle,
                 gauge,
                 height,
-                who,
-                utc_now_iso(),
             ),
+            ("stock.add", "stock_unit", unit_code, unit_kind),
         )
-        store.audit(who, "stock.add", "stock_unit", unit_code, unit_kind)
     return get_unit(store, unit_code)
 
 

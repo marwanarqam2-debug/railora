@@ -30,7 +30,7 @@ _DEGRADED_TRANSITIONS: StateMap = {
 
 
 @dataclass(frozen=True)
-class DegradedAuthorisation(records.Record):
+class DegradedAuthorisation(records.ReferencedRecord):
     id: int
     reference: str
     section_id: int
@@ -47,7 +47,7 @@ class DegradedAuthorisation(records.Record):
     completed_end_min: int | None
     section: str | None = None
 
-    presentation_drop = ("id", "section_id", "start_min", "end_min", "completed_end_min")
+    presentation_drop_extra = ("section_id", "start_min", "end_min", "completed_end_min")
 
     @property
     def minutes(self) -> int:

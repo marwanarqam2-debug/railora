@@ -49,7 +49,7 @@ def crowd_level(headcount: int, capacity: int) -> str:
 
 
 @dataclass(frozen=True)
-class CrowdCount(records.Record):
+class CrowdCount(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -63,7 +63,7 @@ class CrowdCount(records.Record):
     disruption_id: int | None
     counted_by: str
 
-    presentation_drop = ("id", "counted_min")
+    presentation_drop_extra = ("counted_min",)
 
     @property
     def occupancy_percent(self) -> float:
@@ -82,7 +82,7 @@ class CrowdCount(records.Record):
 
 
 @dataclass(frozen=True)
-class CrowdControl(records.Record):
+class CrowdControl(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -98,7 +98,7 @@ class CrowdControl(records.Record):
     lifted_min: int | None
     created_by: str
 
-    presentation_drop = ("id", "starts_min", "ends_min", "starts_on", "lifted_min")
+    presentation_drop_extra = ("starts_min", "ends_min", "starts_on", "lifted_min")
 
     def presentation_extra(self) -> values.Report:
         return {
@@ -245,7 +245,8 @@ def plan_control(
                 code="crowd_control_overlap",
             )
         reference = records.new_reference(store, "crowd_controls", "CT")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO crowd_controls(reference, station_code, kind, area, "
             "starts_on, starts_min, ends_min, reason, disruption_id, "
             "assistance_note, created_by, created_at) "
@@ -261,11 +262,9 @@ def plan_control(
                 why,
                 disruption,
                 note,
-                who,
-                utc_now_iso(),
             ),
+            ("crowd.control.plan", "crowd_control", reference, chosen_kind),
         )
-        store.audit(who, "crowd.control.plan", "crowd_control", reference, chosen_kind)
     return get_control(store, reference)
 
 

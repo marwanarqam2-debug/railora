@@ -44,7 +44,7 @@ DEFAULT_CREDIT_LIMIT_CENTS = 10_000_000
 
 
 @dataclass(frozen=True)
-class RetailUnit(records.Record):
+class RetailUnit(records.ReferencedRecord):
     id: int
     station_code: str
     code: str
@@ -52,8 +52,6 @@ class RetailUnit(records.Record):
     name: str
     area_sqm: int
     status: str
-
-    presentation_drop = ("id",)
 
     @property
     def ref(self) -> str:
@@ -98,18 +96,24 @@ def add_unit(
                 f"retail unit {unit_code} already exists at {station}",
                 code="retail_unit_exists",
             )
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO retail_units(station_code, code, kind, name, area_sqm, "
             "status, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, 'available', ?, ?)",
-            (station, unit_code, chosen_kind, unit_name, area, who, utc_now_iso()),
-        )
-        store.audit(
-            who,
-            "retail.unit_add",
-            "retail_unit",
-            f"{station}/{unit_code}",
-            f"{chosen_kind} {area}sqm",
+            (
+                station,
+                unit_code,
+                chosen_kind,
+                unit_name,
+                area,
+            ),
+            (
+                "retail.unit_add",
+                "retail_unit",
+                f"{station}/{unit_code}",
+                f"{chosen_kind} {area}sqm",
+            ),
         )
     return get_unit(store, station, unit_code)
 

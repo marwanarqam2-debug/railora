@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from railora import network, records, stock, values
 from railora.errors import ConflictError, StateError
 from railora.records import get_one
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 DEPOT_STATUSES = ("active", "closed")
 MOVEMENT_KINDS = ("delivery", "issue")
@@ -88,13 +88,20 @@ def add_depot(
         add_station = network.get_station(store, station_code)
         if store.fetchone("SELECT code FROM fuel_depots WHERE code = ?", (depot_code,)):
             raise ConflictError(f"fuel depot {depot_code} already exists", code="depot_exists")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO fuel_depots(code, station_code, name, capacity_milli_litres, "
             "reorder_milli_litres, status, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
-            (depot_code, add_station.code, depot_name, capacity, reorder, who, utc_now_iso()),
+            (
+                depot_code,
+                add_station.code,
+                depot_name,
+                capacity,
+                reorder,
+            ),
+            ("fuel.depot_add", "fuel_depot", depot_code, add_station.code),
         )
-        store.audit(who, "fuel.depot_add", "fuel_depot", depot_code, add_station.code)
     return get_depot(store, depot_code)
 
 
@@ -179,13 +186,22 @@ def _record(
     unit_id: int | None = None,
     unit_price: int | None = None,
 ) -> FuelMovement:
-    movement_id = store.insert_id(
+    movement_id = store.insert_audited(
+        who,
         "INSERT INTO fuel_movements(depot_code, kind, unit_id, quantity_milli_litres, "
         "unit_price_cents_per_litre, cost_cents, moved_on, created_by, created_at) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (depot.code, kind, unit_id, quantity, unit_price, cost_cents, moved_on, who, utc_now_iso()),
+        (
+            depot.code,
+            kind,
+            unit_id,
+            quantity,
+            unit_price,
+            cost_cents,
+            moved_on,
+        ),
+        (f"fuel.{kind}", "fuel_depot", depot.code, values.format_milli(quantity)),
     )
-    store.audit(who, f"fuel.{kind}", "fuel_depot", depot.code, values.format_milli(quantity))
     return get_one(
         store, _MOVEMENT_SELECT + "WHERE m.id = ?", movement_id, _movement_from_row, "fuel movement"
     )

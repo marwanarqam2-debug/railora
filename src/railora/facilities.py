@@ -18,7 +18,7 @@ from datetime import timedelta
 
 from railora import network, records, values
 from railora.errors import ConflictError, Transitions, ValidationError, require_transition
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 from railora.values import (
     format_clock,
     parse_date,
@@ -53,7 +53,7 @@ _FACILITY_TRANSITIONS: Transitions = {
 
 
 @dataclass(frozen=True)
-class Facility(records.Record):
+class Facility(records.ReferencedRecord):
     id: int
     station_code: str
     code: str
@@ -69,7 +69,7 @@ class Facility(records.Record):
     next_inspection_due: str | None
     closure_reason: str | None
 
-    presentation_drop = ("id", "opens_min", "closes_min")
+    presentation_drop_extra = ("opens_min", "closes_min")
 
     @property
     def ref(self) -> str:
@@ -142,7 +142,8 @@ def add_facility(
                 f"facility {facility_code} already exists at {station_code}",
                 code="facility_exists",
             )
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO station_facilities(station_code, code, kind, name, status, "
             "capacity, step_free, opens_min, closes_min, inspection_interval_days, "
             "last_inspected_on, next_inspection_due, created_by, created_at) "
@@ -159,11 +160,9 @@ def add_facility(
                 interval,
                 inspected.isoformat() if inspected else None,
                 due.isoformat() if due else None,
-                who,
-                utc_now_iso(),
             ),
+            ("facility.add", "facility", f"{station_code}/{facility_code}", chosen_kind),
         )
-        store.audit(who, "facility.add", "facility", f"{station_code}/{facility_code}", chosen_kind)
     return get_facility(store, station_code, facility_code)
 
 

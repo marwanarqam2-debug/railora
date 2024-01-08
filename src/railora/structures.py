@@ -57,7 +57,7 @@ def axle_tonnes(tenths: int) -> float:
 
 
 @dataclass(frozen=True)
-class StructureRecord(records.Record):
+class StructureRecord(records.ReferencedRecord):
     """A record belonging to one structure, named by its code."""
 
     structure_code: str
@@ -69,8 +69,6 @@ class ReferencedStructureRecord(StructureRecord):
 
     id: int
     reference: str
-
-    presentation_drop = ("id",)
 
 
 @dataclass(frozen=True)

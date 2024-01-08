@@ -61,8 +61,6 @@ class TunnelSystem(structures.StructureRecord):
     created_by: str
     latest_result: str | None = None
 
-    presentation_drop = ("id",)
-
     @property
     def next_test_due_on(self) -> str:
         anchor = date.fromisoformat(self.last_tested_on or self.installed_on)
@@ -93,7 +91,7 @@ class SystemTest(structures.ReferencedStructureRecord):
     findings: str
     recorded_by: str
 
-    presentation_drop = ("id", "system_id")
+    presentation_drop_extra = ("system_id",)
 
 
 _SYSTEM_SELECT = (
@@ -176,7 +174,8 @@ def register_system(
                 f"{chosen} system {heading} already exists in {tunnel.code}",
                 code="tunnel_system_exists",
             )
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO tunnel_systems(structure_code, system, name, status, "
             "installed_on, test_interval_days, spacing_m, capacity_note, "
             "created_by, created_at) "
@@ -189,12 +188,8 @@ def register_system(
                 interval,
                 spacing,
                 note,
-                who,
-                utc_now_iso(),
             ),
-        )
-        store.audit(
-            who, "structure.system_register", "structure", tunnel.code, f"{chosen} {heading}"
+            ("structure.system_register", "structure", tunnel.code, f"{chosen} {heading}"),
         )
     return get_system(store, structure_code, chosen, heading)
 

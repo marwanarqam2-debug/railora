@@ -34,7 +34,7 @@ _DISPATCH_TRANSITIONS: Transitions = {
 
 
 @dataclass(frozen=True)
-class PlatformDispatch(records.Record):
+class PlatformDispatch(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -53,13 +53,7 @@ class PlatformDispatch(records.Record):
     hold_reason: str
     created_by: str
 
-    presentation_drop = (
-        "id",
-        "service_id",
-        "ready_min",
-        "dispatched_min",
-        "booked_departure_min",
-    )
+    presentation_drop_extra = ("service_id", "ready_min", "dispatched_min", "booked_departure_min")
 
     @property
     def checklist_complete(self) -> bool:

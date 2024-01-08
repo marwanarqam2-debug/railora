@@ -84,12 +84,13 @@ def open_review(store: Store, actor: str | None, incident_id: int) -> IncidentRe
                 f"incident {incident.id} already has review {existing['id']}",
                 code="review_exists",
             )
-        review_id = store.insert_id(
+        review_id = store.insert_audited(
+            who,
             "INSERT INTO incident_reviews(incident_id, status, opened_by, opened_at) "
             "VALUES (?, 'draft', ?, ?)",
-            (incident.id, who, utc_now_iso()),
+            (incident.id,),
+            ("incident.review_open", "incident", str(incident.id), incident.severity),
         )
-        store.audit(who, "incident.review_open", "incident", str(incident.id), incident.severity)
     return get_review(store, review_id)
 
 

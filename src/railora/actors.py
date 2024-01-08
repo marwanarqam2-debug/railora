@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from railora import records, values
 from railora.errors import ConflictError, ValidationError, require_actor
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 from railora.values import require_choice, require_text
 
 ACTOR_ROLES = ("admin", "operator", "viewer")
@@ -55,11 +55,15 @@ def register_actor(store: Store, actor: str | None, name: str, *, role: str = "o
             _require_admin(store, who)
         if store.fetchone("SELECT name FROM actors WHERE name = ?", (actor_name,)):
             raise ConflictError(f"actor {actor_name!r} already exists", code="actor_exists")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO actors(name, role, created_by, created_at) VALUES (?, ?, ?, ?)",
-            (actor_name, actor_role, who, utc_now_iso()),
+            (
+                actor_name,
+                actor_role,
+            ),
+            ("actor.register", "actor", actor_name, actor_role),
         )
-        store.audit(who, "actor.register", "actor", actor_name, actor_role)
     return get_actor(store, actor_name)
 
 

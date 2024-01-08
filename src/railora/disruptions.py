@@ -29,7 +29,7 @@ from railora.errors import (
     ValidationError,
     require_transition,
 )
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 DISRUPTION_CAUSES = (
     "signal_failure",
@@ -178,7 +178,8 @@ def declare_disruption(
                 code="disruption_duplicate",
             )
         declared_reference = records.new_reference(store, "disruptions", "D")
-        store.insert_id(
+        store.insert_audited(
+            who,
             "INSERT INTO disruptions(reference, cause, severity, title, station_code, "
             "section_id, declared_on, declared_min, expected_end_min, declared_by, "
             "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -192,11 +193,9 @@ def declare_disruption(
                 declared_day.isoformat(),
                 declared_clock,
                 expected_clock,
-                who,
-                utc_now_iso(),
             ),
+            ("disruption.declare", "disruption", declared_reference, declared_title),
         )
-        store.audit(who, "disruption.declare", "disruption", declared_reference, declared_title)
     return get_disruption(store, declared_reference)
 
 

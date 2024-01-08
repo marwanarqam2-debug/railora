@@ -369,8 +369,11 @@ class InspectionTests(StructureTestCase):
 
 
 class TunnelSystemTests(StructureTestCase):
-    def fit_tunnel(self) -> None:
+    def fit_tunnel(self, installed_on: str = "2020-01-01") -> None:
         self.tunnel()
+        self.fit_systems(installed_on)
+
+    def fit_systems(self, installed_on: str) -> None:
         for kind, name, extra in (
             ("ventilation", "Main fans", {}),
             ("lighting", "Walkway lights", {}),
@@ -383,7 +386,7 @@ class TunnelSystemTests(StructureTestCase):
                 "TUN1",
                 system=kind,
                 name=name,
-                installed_on="2020-01-01",
+                installed_on=installed_on,
                 **extra,
             )
 
@@ -424,28 +427,11 @@ class TunnelSystemTests(StructureTestCase):
         verdict = structure_systems.evacuation_readiness(self.store, "TUN1", on_date=DAY)
         self.assertFalse(verdict["ready"])
         self.assertIn("ventilation", verdict["required_missing"])
-        self.fit_tunnel_systems_only()
+        self.fit_systems("2026-12-01")
         verdict = structure_systems.evacuation_readiness(self.store, "TUN1", on_date=DAY)
         self.assertTrue(verdict["ready"])
         self.assertEqual(verdict["longest_walk_m"], 250)
         self.assertTrue(verdict["warnings"])
-
-    def fit_tunnel_systems_only(self) -> None:
-        for kind, name, extra in (
-            ("ventilation", "Main fans", {}),
-            ("lighting", "Walkway lights", {}),
-            ("fire_detection", "Linear heat cable", {}),
-            ("cross_passage", "Evacuation passages", {"spacing_m": 500}),
-        ):
-            structure_systems.register_system(
-                self.store,
-                "sam",
-                "TUN1",
-                system=kind,
-                name=name,
-                installed_on="2026-12-01",
-                **extra,
-            )
 
     def test_system_rules_refused(self) -> None:
         self.bridge()

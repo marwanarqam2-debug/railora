@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 from railora import certifications, crew, network, records, values
 from railora.errors import ConflictError, Transitions, require_transition
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 from railora.values import parse_date, require_choice
 
 STATION_DUTIES = (
@@ -47,7 +47,7 @@ _SHIFT_TRANSITIONS: Transitions = {
 
 
 @dataclass(frozen=True)
-class StationShift(records.Record):
+class StationShift(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -61,7 +61,7 @@ class StationShift(records.Record):
     note: str
     planned_by: str
 
-    presentation_drop = ("id", "starts_min", "ends_min", "shift_date")
+    presentation_drop_extra = ("starts_min", "ends_min", "shift_date")
 
     @property
     def minutes(self) -> int:
@@ -157,7 +157,8 @@ def plan_shift(
             _require_certificate(store, member, cert, day)
         _require_no_overlap(store, member.code, day, starts, ends)
         reference = records.new_reference(store, "station_shifts", "SS")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO station_shifts(reference, station_code, crew_code, duty, "
             "shift_date, starts_min, ends_min, required_cert, note, planned_by, "
             "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -171,11 +172,9 @@ def plan_shift(
                 ends,
                 cert,
                 note_text,
-                who,
-                utc_now_iso(),
             ),
+            ("station_shift.plan", "station_shift", reference, chosen_duty),
         )
-        store.audit(who, "station_shift.plan", "station_shift", reference, chosen_duty)
     return get_shift(store, reference)
 
 

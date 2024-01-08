@@ -16,7 +16,7 @@ from datetime import timedelta
 
 from railora import records, values
 from railora.errors import StateError, ValidationError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 SCENARIOS = ("leaf_fall", "winter", "heat", "flood", "fog", "wind")
 DRILL_KINDS = ("tabletop", "live")
@@ -24,7 +24,7 @@ DRILL_STATUSES = ("scheduled", "completed", "cancelled")
 
 
 @dataclass(frozen=True)
-class WeatherDrill(records.Record):
+class WeatherDrill(records.ReferencedRecord):
     id: int
     reference: str
     title: str
@@ -38,8 +38,6 @@ class WeatherDrill(records.Record):
     completed_on: str | None
     completed_by: str | None
     created_by: str
-
-    presentation_drop = ("id",)
 
 
 _drill_from_row = records.row_factory(WeatherDrill)
@@ -69,7 +67,8 @@ def schedule_drill(
             raise ValidationError("a drill needs a title and a named lead", code="drill_text")
         day = values.parse_date(scheduled_on, field="scheduled_on").isoformat()
         reference = records.new_reference(store, "weather_drills", "WD")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO weather_drills(reference, title, scenario, kind, "
             "scheduled_on, status, lead, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, 'scheduled', ?, ?, ?)",
@@ -80,11 +79,9 @@ def schedule_drill(
                 drill_kind,
                 day,
                 lead.strip(),
-                who,
-                utc_now_iso(),
             ),
+            ("weather.drill_schedule", "weather_drill", reference, drill_scenario),
         )
-        store.audit(who, "weather.drill_schedule", "weather_drill", reference, drill_scenario)
         return get_drill(store, reference)
 
 

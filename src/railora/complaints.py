@@ -25,7 +25,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import ClassVar
 
 from railora import incidents, loyalty, network, records, tickets, timetable, values
 from railora.errors import ConflictError, Transitions, require_transition
@@ -74,7 +73,7 @@ def sla_due_dates(severity: str, filed_on: date) -> tuple[date, date]:
 
 
 @dataclass(frozen=True)
-class Complaint(records.Record):
+class Complaint(records.ReferencedRecord):
     id: int
     reference: str
     channel: str
@@ -111,8 +110,6 @@ class Complaint(records.Record):
     reopened_on: str | None
     root_cause_category: str | None
     root_cause: str
-
-    presentation_drop: ClassVar[tuple[str, ...]] = ("id",)
 
     def presentation_extra(self) -> values.Report:
         return {"outcome_amount": values.format_money(self.outcome_amount_cents)}

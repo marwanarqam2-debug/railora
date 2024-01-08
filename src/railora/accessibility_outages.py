@@ -21,7 +21,7 @@ ACCESS_KINDS = ("lift", "ramp", "escalator", "hearing_loop", "toilets", "help_po
 
 
 @dataclass(frozen=True)
-class AccessibilityOutage(records.Record):
+class AccessibilityOutage(records.ReferencedRecord):
     id: int
     reference: str
     facility_id: int
@@ -37,7 +37,7 @@ class AccessibilityOutage(records.Record):
     reported_by: str
     restored_by: str | None
 
-    presentation_drop = ("id", "facility_id")
+    presentation_drop_extra = ("facility_id",)
 
 
 _outage_from_row = records.row_factory(AccessibilityOutage)

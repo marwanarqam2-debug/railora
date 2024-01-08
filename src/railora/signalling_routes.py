@@ -46,7 +46,7 @@ def window(start_min: int, end_min: int, *, what: str) -> tuple[int, int]:
 
 
 @dataclass(frozen=True)
-class InterlockingRoute(records.Record):
+class InterlockingRoute(records.ReferencedRecord):
     id: int
     reference: str
     from_signal: str
@@ -62,7 +62,7 @@ class InterlockingRoute(records.Record):
     section: str | None = None
     service: str | None = None
 
-    presentation_drop = ("id", "section_id", "service_id", "start_min", "end_min")
+    presentation_drop_extra = ("section_id", "service_id", "start_min", "end_min")
 
     def presentation_extra(self) -> values.Report:
         return records.clock_presentation(self.start_min, self.end_min, self.route_date)

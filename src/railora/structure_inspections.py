@@ -81,8 +81,6 @@ class StructureInspection(structures.ReferencedStructureRecord):
     asset_inspection_id: int | None
     recorded_by: str
 
-    presentation_drop = ("id",)
-
     @property
     def next_due_on(self) -> str:
         """This regime's next examination, derived from its cycle."""
@@ -107,8 +105,6 @@ class StructureDefect(structures.ReferencedStructureRecord):
     closed_by: str | None
     close_note: str
     reported_by: str
-
-    presentation_drop = ("id",)
 
     def presentation_extra(self) -> values.Report:
         return {"band": defect_band(self.grade)}
@@ -136,7 +132,7 @@ class StructureWork(structures.ReferencedStructureRecord):
     approved_by: str | None
     created_by: str
 
-    presentation_drop = ("id", "defect_id", "estimated_cents", "actual_cents")
+    presentation_drop_extra = ("defect_id", "estimated_cents", "actual_cents")
 
     def presentation_extra(self) -> values.Report:
         presented = records.money_presentation(estimated=self.estimated_cents)

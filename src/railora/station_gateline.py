@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from railora import network, records, values
 from railora.errors import ConflictError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 from railora.values import parse_date, require_choice, require_int_range
 
 FAILURE_KINDS = (
@@ -31,7 +31,7 @@ FAILURE_STATUSES = ("open", "repaired")
 
 
 @dataclass(frozen=True)
-class GatelineCount(records.Record):
+class GatelineCount(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -44,7 +44,7 @@ class GatelineCount(records.Record):
     rejected: int
     recorded_by: str
 
-    presentation_drop = ("id", "starts_min", "ends_min", "counted_on")
+    presentation_drop_extra = ("starts_min", "ends_min", "counted_on")
 
     @property
     def passengers(self) -> int:
@@ -68,7 +68,7 @@ class GatelineCount(records.Record):
 
 
 @dataclass(frozen=True)
-class GatelineFailure(records.Record):
+class GatelineFailure(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -85,7 +85,7 @@ class GatelineFailure(records.Record):
     repair_note: str
     reported_by: str
 
-    presentation_drop = ("id", "failed_min", "repaired_min")
+    presentation_drop_extra = ("failed_min", "repaired_min")
 
     @property
     def downtime_min(self) -> int | None:
@@ -162,18 +162,26 @@ def record_gateline_count(
                 code="gateline_count_overlap",
             )
         reference = records.new_reference(store, "gateline_counts", "GC")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO gateline_counts(reference, station_code, gate_code, "
             "counted_on, starts_min, ends_min, entries, exits, rejected, "
             "recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (reference, station, gate, day, starts, ends, *counted, who, utc_now_iso()),
-        )
-        store.audit(
-            who,
-            "gateline.count",
-            "gateline_count",
-            reference,
-            f"{gate} {counted[0] + counted[1]} passengers, {counted[2]} rejected",
+            (
+                reference,
+                station,
+                gate,
+                day,
+                starts,
+                ends,
+                *counted,
+            ),
+            (
+                "gateline.count",
+                "gateline_count",
+                reference,
+                f"{gate} {counted[0] + counted[1]} passengers, {counted[2]} rejected",
+            ),
         )
     return get_gateline_count(store, reference)
 
@@ -236,7 +244,8 @@ def report_failure(
             "gateline_shift_link",
         )
         reference = records.new_reference(store, "gateline_failures", "GF")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO gateline_failures(reference, station_code, gate_code, "
             "kind, failed_on, failed_min, passengers_affected, "
             "manual_gate_opened, validator_fault_reference, "
@@ -253,11 +262,9 @@ def report_failure(
                 int(manual_gate_opened),
                 fault_ref,
                 shift_id,
-                who,
-                utc_now_iso(),
             ),
+            ("gateline.failure", "gateline_failure", reference, chosen_kind),
         )
-        store.audit(who, "gateline.failure", "gateline_failure", reference, chosen_kind)
     return get_failure(store, reference)
 
 
