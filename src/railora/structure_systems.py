@@ -44,6 +44,8 @@ _INTERVAL_DEFAULTS = {
     "communications": 90,
     "drainage": 180,
 }
+REQUIRED_SYSTEMS = _REQUIRED_SYSTEMS
+SYSTEM_TEST_INTERVAL_DAYS = dict(_INTERVAL_DEFAULTS)
 _RESULT_STATUS = {"pass": "operational", "degraded": "degraded", "fail": "failed"}
 
 

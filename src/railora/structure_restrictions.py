@@ -21,7 +21,7 @@ from datetime import date
 
 from railora import network, records, structure_inspections, structures, timetable, values
 from railora.errors import ConflictError, StateError, require_second_person
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 RESTRICTION_KINDS = ("speed", "axle_load", "gauge", "closure")
 RESTRICTION_STATUSES = ("active", "lifted")
@@ -171,7 +171,8 @@ def impose_restriction(
                 code="structure_restriction_not_tighter",
             )
         reference = records.new_reference(store, "structure_restrictions", "XR")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO structure_restrictions(reference, structure_code, "
             "section_id, kind, limit_kmh, max_axle_tenths_t, max_height_mm, "
             "reason, defect_id, imposed_on, expires_on, status, imposed_by, "
@@ -188,8 +189,12 @@ def impose_restriction(
                 defect_id,
                 imposed.isoformat(),
                 expires.isoformat(),
-                who,
-                utc_now_iso(),
+            ),
+            (
+                "structure.restriction_impose",
+                "structure",
+                structure.code,
+                f"{chosen} until {expires.isoformat()}: {why}",
             ),
         )
         if chosen == "closure" and structure.status == "active":
@@ -202,8 +207,6 @@ def impose_restriction(
                 "UPDATE structures SET status = 'restricted' WHERE code = ?",
                 (structure.code,),
             )
-        detail = f"{chosen} until {expires.isoformat()}: {why}"
-        store.audit(who, "structure.restriction_impose", "structure", structure.code, detail)
     return get_restriction(store, reference)
 
 

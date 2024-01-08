@@ -39,6 +39,9 @@ _WEIGHTS = {
     "events": 10,
 }
 
+HEALTH_WEIGHTS = dict(_WEIGHTS)
+CONDITION_SCORES = dict(_CONDITION_SCORE)
+
 
 def _defect_score(store: Store, code: str, day: date) -> tuple[float, values.Report]:
     defects = [

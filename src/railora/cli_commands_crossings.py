@@ -27,6 +27,8 @@ from railora import crossings, lineside
 from railora.cli_handlers import (
     Handler,
     dated,
+    glossary_handler,
+    handbook_handler,
     horizon_plan,
     listed,
     section_pair,
@@ -259,20 +261,8 @@ CROSSING_REFERENCE_COMMANDS: dict[str, Handler] = {
     "signage-standard": lambda a, _s: standards.signage_standard(a.protection),
     "pedestrian-standard": lambda a, _s: standards.pedestrian_standard(a.route_kind),
     "standards": lambda _a, _s: standards.standards_summary(),
-    "handbook": lambda a, _s: (
-        handbook_module.handbook_search(a.search)
-        if a.search
-        else handbook_module.handbook_entry(a.topic)
-        if a.topic
-        else handbook_module.handbook()
-    ),
-    "glossary": lambda a, _s: (
-        glossary_module.glossary_search(a.search)
-        if a.search
-        else glossary_module.glossary_entry(a.term)
-        if a.term
-        else glossary_module.glossary()
-    ),
+    "handbook": handbook_handler(handbook_module),
+    "glossary": glossary_handler(glossary_module),
     "training": lambda a, _s: (
         training_module.role_standard(a.role)
         if a.role

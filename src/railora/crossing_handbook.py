@@ -14,9 +14,8 @@ by automation building a briefing.
 
 from __future__ import annotations
 
-from railora import values
+from railora import reference_table, values
 from railora.crossing_handbook_topics import EXTRA_TOPICS
-from railora.errors import ValidationError
 
 HANDBOOK: dict[str, values.Report] = {
     "barrier_failure": {
@@ -410,32 +409,20 @@ HANDBOOK.update(EXTRA_TOPICS)
 
 
 def handbook_topics() -> list[str]:
-    """Topic names in the order an operator meets them."""
+    """crossing handbook topics in operator order."""
     return list(HANDBOOK)
 
 
 def handbook_entry(topic: str) -> values.Report:
-    """One handbook entry by topic, refusing an unknown topic."""
-    chosen = values.require_choice(topic, tuple(HANDBOOK), field="topic")
-    return {"topic": chosen, **HANDBOOK[chosen]}
+    """One crossing handbook entry by topic."""
+    return reference_table.entry(HANDBOOK, topic, field="topic", key_name="topic")
 
 
 def handbook() -> values.Report:
-    """The whole handbook, topics and entries together."""
-    return {
-        "topics": handbook_topics(),
-        "entries": [handbook_entry(topic) for topic in HANDBOOK],
-    }
+    """The whole crossing handbook, topics and entries together."""
+    return reference_table.whole(HANDBOOK, field="topic", key_name="topic", list_name="topics")
 
 
 def handbook_search(word: str) -> values.Report:
-    """Entries whose title or guidance mentions a word."""
-    needle = values.require_text(word, field="word", max_length=80).lower()
-    matches = [
-        handbook_entry(topic)
-        for topic, entry in HANDBOOK.items()
-        if needle in str(entry["title"]).lower() or needle in str(entry["guidance"]).lower()
-    ]
-    if not matches:
-        raise ValidationError(f"no handbook entry mentions {word!r}", code="handbook_search")
-    return {"word": needle, "matches": matches, "match_count": len(matches)}
+    """Crossing handbook entries mentioning a word."""
+    return reference_table.handbook_search(HANDBOOK, word)

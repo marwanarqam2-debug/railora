@@ -63,19 +63,15 @@ class StructureCliTests(StructureTestCase):
             "250",
         )
 
-    def test_register_and_inspection_leaves(self) -> None:
-        added = self.add_bridge()
-        self.assertEqual(added["max_axle_load_t"], 22.5)
-        shown = self.cli_ok("structure", "show", "BRG1", "--on", DAY)
-        self.assertEqual(shown["section"], "ALP-BRK")
-        listing = self.cli_ok("structure", "list", "--kind", "bridge", "--on", DAY)
-        self.assertEqual(len(listing), 1)  # type: ignore[arg-type]
-        examination = self.cli_ok(
+    def inspect_bridge(
+        self, regime: str, severity: str, findings: str, *extra: str
+    ) -> dict[str, object]:
+        return self.cli_ok(
             "structure",
             "inspect",
             "BRG1",
             "--regime",
-            "detailed",
+            regime,
             "--date",
             "2026-12-01",
             "--inspector",
@@ -83,8 +79,22 @@ class StructureCliTests(StructureTestCase):
             "--condition",
             "poor",
             "--severity",
-            "major",
+            severity,
             "--findings",
+            findings,
+            *extra,
+        )
+
+    def test_register_and_inspection_leaves(self) -> None:
+        added = self.add_bridge()
+        self.assertEqual(added["max_axle_load_t"], 22.5)
+        shown = self.cli_ok("structure", "show", "BRG1", "--on", DAY)
+        self.assertEqual(shown["section"], "ALP-BRK")
+        listing = self.cli_ok("structure", "list", "--kind", "bridge", "--on", DAY)
+        self.assertEqual(len(listing), 1)  # type: ignore[arg-type]
+        examination = self.inspect_bridge(
+            "detailed",
+            "major",
             "Bearing corrosion",
             "--defect-category",
             "corrosion",
@@ -314,23 +324,7 @@ class StructureCliTests(StructureTestCase):
         stood_down = self.cli_ok("structure", "watch-stand-down", watch_ref, "--on", "2026-12-27")
         self.assertEqual(stood_down["status"], "stood_down")
 
-        self.cli_ok(
-            "structure",
-            "inspect",
-            "BRG1",
-            "--regime",
-            "general",
-            "--date",
-            "2026-12-01",
-            "--inspector",
-            "Ivy Engineer",
-            "--condition",
-            "poor",
-            "--severity",
-            "minor",
-            "--findings",
-            "Paint failure and corrosion",
-        )
+        self.inspect_bridge("general", "minor", "Paint failure and corrosion")
         restriction = self.cli_ok(
             "structure",
             "restrict",
@@ -400,6 +394,20 @@ class StructureCliTests(StructureTestCase):
         self.assertEqual(report["register"][0]["structures"], 1)  # type: ignore[index]
         snapshot = self.cli_ok("structure", "snapshot", "--on", DAY)
         self.assertEqual(snapshot["structures"], 1)
+
+    def test_reference_leaves(self) -> None:
+        handbook = self.cli_ok("structure", "handbook")
+        self.assertIn("bridge_strike", handbook["topics"])
+        entry = self.cli_ok("structure", "handbook", "--topic", "scour_watch")
+        self.assertEqual(entry["topic"], "scour_watch")
+        found = self.cli_ok("structure", "handbook", "--search", "evacuation")
+        self.assertGreaterEqual(found["match_count"], 1)
+        glossary = self.cli_ok("structure", "glossary", "--term", "axle_load")
+        self.assertEqual(glossary["register"], "structures")
+        standards = self.cli_ok("structure", "standards", "--standard", "defects")
+        self.assertEqual(standards["standard"], "defects")
+        whole = self.cli_ok("structure", "standards")
+        self.assertEqual(len(whole["standards"]), 4)
 
 
 if __name__ == "__main__":

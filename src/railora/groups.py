@@ -118,12 +118,7 @@ def create_group(
             "price_cents, discount_percent, status, hold_expires_on, created_by, "
             "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'enquiry', ?, ?, ?)",
             (
-                reference,
-                service.id,
-                fare.id,
-                start.code,
-                end.code,
-                travel_class,
+                *tickets.leg_params(reference, service, fare, start, end, travel_class),
                 organiser_name,
                 name,
                 block,

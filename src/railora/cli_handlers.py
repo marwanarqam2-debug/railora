@@ -37,6 +37,47 @@ def listed(fn: Callable[[argparse.Namespace, Store], list[T]]) -> Handler:
     return lambda a, s: dicts(fn(a, s))
 
 
+def reference_handler(
+    search: Callable[[str], object],
+    entry: Callable[[str], object],
+    whole: Callable[[], object],
+    key_attr: str,
+) -> Handler:
+    """A handbook/glossary leaf: search, one entry, or the whole table.
+
+    Every reference leaf takes the same --search/--topic style pair;
+    stating the precedence once keeps domains from restating the
+    nested conditional per handbook, glossary and standards leaf.
+    """
+    return lambda a, _s: (
+        search(a.search)
+        if a.search
+        else entry(getattr(a, key_attr))
+        if getattr(a, key_attr)
+        else whole()
+    )
+
+
+def handbook_handler(module: object) -> Handler:
+    """The handbook leaf for a domain module serving one handbook."""
+    return reference_handler(
+        module.handbook_search,
+        module.handbook_entry,
+        module.handbook,
+        "topic",  # type: ignore[attr-defined]
+    )
+
+
+def glossary_handler(module: object) -> Handler:
+    """The glossary leaf for a domain module serving one glossary."""
+    return reference_handler(
+        module.glossary_search,
+        module.glossary_entry,
+        module.glossary,
+        "term",  # type: ignore[attr-defined]
+    )
+
+
 def parse_weekdays(text: str) -> tuple[int, ...]:
     """Weekday-set option value as a tuple, shared by repeat/series."""
     return tuple(int(day) for day in text.split(",") if day.strip())

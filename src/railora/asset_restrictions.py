@@ -16,7 +16,7 @@ from datetime import date
 
 from railora import assets, network, records, values
 from railora.errors import ConflictError, StateError, ValidationError, require_second_person
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 RESTRICTION_STATUSES = ("active", "lifted")
 SERIOUS_FINDINGS = ("major", "critical")
@@ -105,7 +105,8 @@ def impose_on_section(
     if expires <= imposed:
         raise ValidationError("a restriction must expire after it is imposed", code="expiry_order")
     reference = records.new_reference(store, "speed_restrictions", "SR")
-    store.execute(
+    store.insert_audited(
+        who,
         "INSERT INTO speed_restrictions(reference, asset_code, inspection_id, section_id, "
         "limit_kmh, reason, imposed_on, expires_on, status, imposed_by, created_at) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)",
@@ -118,12 +119,14 @@ def impose_on_section(
             reason,
             imposed.isoformat(),
             expires.isoformat(),
-            who,
-            utc_now_iso(),
+        ),
+        (
+            "asset.restriction_impose",
+            "asset",
+            asset.code,
+            f"{reference} {limit} km/h until {expires}",
         ),
     )
-    detail = f"{reference} {limit} km/h until {expires}"
-    store.audit(who, "asset.restriction_impose", "asset", asset.code, detail)
     return get_restriction(store, reference)
 
 

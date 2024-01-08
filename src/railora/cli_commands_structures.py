@@ -3,12 +3,24 @@
 from __future__ import annotations
 
 import railora.structure_events as events
+import railora.structure_glossary as glossary_module
+import railora.structure_handbook as handbook_module
 import railora.structure_inspections as inspections
 import railora.structure_reports as reports
 import railora.structure_restrictions as restrictions
+import railora.structure_standards as standards_module
 import railora.structure_systems as systems
 import railora.structures as structures
-from railora.cli_handlers import Handler, dated_report, dicts, listed, range_report
+from railora.cli_handlers import (
+    Handler,
+    dated_report,
+    dicts,
+    glossary_handler,
+    handbook_handler,
+    listed,
+    range_report,
+    reference_handler,
+)
 from railora.values import date_or_today, parse_clock, parse_money_cents
 
 
@@ -280,4 +292,12 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
     ),
     "report": range_report(reports.structure_report),
     "snapshot": lambda a, s: reports.snapshot(s, on_date=a.on_date),
+    "handbook": handbook_handler(handbook_module),
+    "glossary": glossary_handler(glossary_module),
+    "standards": reference_handler(
+        standards_module.standard_search,
+        standards_module.standard,
+        standards_module.standards,
+        "standard",
+    ),
 }

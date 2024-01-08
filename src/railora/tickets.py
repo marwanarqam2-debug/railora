@@ -251,6 +251,25 @@ def priced_leg(
     return fare, start, end, price
 
 
+def leg_params(
+    reference: str,
+    service: timetable.Service,
+    fare: FareProduct,
+    start: network.Station,
+    end: network.Station,
+    travel_class: str,
+    price_cents: int | None = None,
+) -> tuple[object, ...]:
+    """The shared leg columns every ticket-shaped insert binds first.
+
+    Tickets, waitlist entries and group bookings all open with the
+    same reference/service/fare/leg/class/price tuple; stating it
+    once keeps the three inserts from drifting column by column.
+    """
+    leg = (reference, service.id, fare.id, start.code, end.code, travel_class)
+    return leg if price_cents is None else (*leg, price_cents)
+
+
 def seat_availability(store: Store, service: timetable.Service) -> values.Report:
     """Formation seats, sold/used tickets and the seats still sellable."""
     seats = stock.formation_seats(store, service)
@@ -310,13 +329,7 @@ def sell_ticket(
             "destination_code, travel_class, price_cents, status, sold_by, sold_at, "
             "bucket_code) VALUES (?, ?, ?, ?, ?, ?, ?, 'sold', ?, ?, ?)",
             (
-                reference,
-                service.id,
-                fare.id,
-                start.code,
-                end.code,
-                chosen,
-                price,
+                *leg_params(reference, service, fare, start, end, chosen, price),
                 who,
                 utc_now_iso(),
                 bucket_code.strip().upper() if bucket_code else None,

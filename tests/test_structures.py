@@ -8,7 +8,6 @@ from typing import Any
 
 from railora import (
     assets,
-    crossings,
     incidents,
     observability,
     possessions,
@@ -27,6 +26,7 @@ from railora.values import parse_clock
 from railora_fixtures import (
     DAY,
     RailoraTestCase,
+    build_crossing,
     build_network,
     build_service,
     table_names,
@@ -93,6 +93,40 @@ class StructureTestCase(RailoraTestCase):
         }
         return structure_inspections.record_inspection(
             self.store, "sam", code, **{**fields, **kwargs}
+        )
+
+    def examine_clean(self, regime: str, inspected_on: str = "2026-12-01") -> Any:
+        return self.examine(
+            regime=regime,
+            inspected_on=inspected_on,
+            severity="none",
+            findings="",
+            defect_category=None,
+            defect_grade=None,
+            condition_grade="fair",
+        )
+
+    def strike(self, **kwargs: Any) -> Any:
+        fields: dict[str, Any] = {
+            "occurred_on": DAY,
+            "occurred_min": 600,
+            "vehicle_kind": "lorry",
+            "vehicle_height_mm": 5100,
+            "damage": "major",
+            "description": "Parapet bent and deck edge spalled",
+        }
+        return structure_events.record_strike(self.store, "sam", "BRG1", **{**fields, **kwargs})
+
+    def closure(self, reason: str, **kwargs: Any) -> Any:
+        return structure_restrictions.impose_restriction(
+            self.store,
+            "sam",
+            "BRG1",
+            kind="closure",
+            imposed_on=DAY,
+            expires_on="2026-12-31",
+            reason=reason,
+            **kwargs,
         )
 
 
@@ -245,27 +279,12 @@ class InspectionTests(StructureTestCase):
 
     def test_regime_cycles_and_due(self) -> None:
         self.bridge()
-        self.examine(
-            regime="principal",
-            severity="none",
-            findings="",
-            defect_category=None,
-            defect_grade=None,
-            condition_grade="fair",
-        )
+        self.examine_clean("principal")
         due = structure_inspections.inspection_due(self.store, DAY)
         regimes = {entry["regime"] for entry in due["due"]}
         self.assertEqual(regimes, {"detailed", "general"})
         self.assertTrue(due["partial"])
-        self.examine(
-            regime="general",
-            inspected_on="2026-09-01",
-            severity="none",
-            findings="",
-            defect_category=None,
-            defect_grade=None,
-            condition_grade="fair",
-        )
+        self.examine_clean("general", "2026-09-01")
         due = structure_inspections.inspection_due(self.store, "2026-12-24")
         self.assertEqual({entry["regime"] for entry in due["due"]}, {"detailed"})
 
@@ -498,20 +517,7 @@ class EventTests(StructureTestCase):
             delay_min=35,
             description="Bridge strike at River Test",
         )
-        strike = structure_events.record_strike(
-            self.store,
-            "sam",
-            "BRG1",
-            occurred_on=DAY,
-            occurred_min=parse_clock("10:00"),
-            vehicle_kind="lorry",
-            vehicle_height_mm=5100,
-            damage="major",
-            incident_id=incident.id,
-            road_closed=True,
-            delay_min=35,
-            description="Parapet bent and deck edge spalled",
-        )
+        strike = self.strike(incident_id=incident.id, road_closed=True, delay_min=35)
         self.assertEqual(strike.over_height_mm, 300)
         self.assertEqual(strike.clearance_mm, 4800)
         defects = structure_inspections.list_defects(self.store, structure_code="BRG1")
@@ -531,22 +537,8 @@ class EventTests(StructureTestCase):
 
     def test_strike_crossing_link(self) -> None:
         self.bridge()
-        crossings.register_crossing(
-            self.store,
-            "sam",
-            "LC1",
-            name="Mill Lane",
-            section_from="ALP",
-            section_to="BRK",
-            position_m=3200,
-            installed_on="2020-01-01",
-        )
-        strike = structure_events.record_strike(
-            self.store,
-            "sam",
-            "BRG1",
-            occurred_on=DAY,
-            occurred_min=600,
+        build_crossing(self.store, position_m=3200)
+        strike = self.strike(
             vehicle_kind="bus",
             vehicle_height_mm=4900,
             damage="minor",
@@ -677,27 +669,10 @@ class RestrictionTests(StructureTestCase):
     def test_closure_restriction_and_justification(self) -> None:
         self.bridge()
         with self.assert_error("structure_restriction_unjustified"):
-            structure_restrictions.impose_restriction(
-                self.store,
-                "sam",
-                "BRG1",
-                kind="closure",
-                imposed_on=DAY,
-                expires_on="2026-12-31",
-                reason="Just in case",
-            )
+            self.closure("Just in case")
         self.examine()
         defect = structure_inspections.list_defects(self.store)[0]
-        closure = structure_restrictions.impose_restriction(
-            self.store,
-            "sam",
-            "BRG1",
-            kind="closure",
-            imposed_on=DAY,
-            expires_on="2026-12-31",
-            reason="Bearing failure risk",
-            defect_reference=defect.reference,
-        )
+        closure = self.closure("Bearing failure risk", defect_reference=defect.reference)
         self.assertEqual(closure.kind, "closure")
         self.assertEqual(structures.get_structure(self.store, "BRG1").status, "closed")
         limits = structure_restrictions.effective_limits(self.store, "ALP", "BRK", on_date=DAY)
@@ -788,3 +763,48 @@ class MigrationTests(StructureTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HandbookTests(StructureTestCase):
+    def test_handbook_topics_name_real_commands(self) -> None:
+        from railora import structure_handbook
+
+        topics = structure_handbook.handbook_topics()
+        self.assertIn("bridge_strike", topics)
+        self.assertIn("evacuation", topics)
+        for topic in topics:
+            entry = structure_handbook.handbook_entry(topic)
+            self.assertTrue(entry["commands"])
+            for command in entry["commands"]:  # type: ignore[union-attr]
+                self.assertTrue(command.startswith(("structure ", "stock ", "service ")), command)
+        found = structure_handbook.handbook_search("scour")
+        self.assertGreaterEqual(found["match_count"], 1)
+        with self.assert_error("validation_error"):
+            structure_handbook.handbook_entry("not_a_topic")
+
+    def test_glossary_terms_cover_registers(self) -> None:
+        from railora import structure_glossary
+
+        terms = structure_glossary.glossary_terms()
+        self.assertIn("principal_examination", terms)
+        self.assertIn("health_index", terms)
+        entry = structure_glossary.glossary_entry("scour")
+        self.assertEqual(entry["register"], "structure_watches")
+        found = structure_glossary.glossary_search("axle")
+        self.assertGreaterEqual(found["match_count"], 1)
+
+    def test_standards_read_enforced_constants(self) -> None:
+        from railora import structure_standards
+
+        examinations = structure_standards.standard("examinations")
+        cycles = {row["regime"]: row["interval_days"] for row in examinations["regimes"]}
+        self.assertEqual(cycles, {"principal": 2190, "detailed": 730, "general": 182})
+        defects = structure_standards.standard("defects")
+        clocks = {row["grade"]: row["remedial_due_days"] for row in defects["grades"]}
+        self.assertEqual(clocks[5], 7)
+        self.assertEqual(clocks[1], 730)
+        systems = structure_standards.standard("systems")
+        self.assertIn("cross_passage", systems["required_systems"])
+        health = structure_standards.standard("health")
+        self.assertEqual(health["total_weight"], 100)
+        self.assertEqual(len(structure_standards.standards()["standards"]), 4)
