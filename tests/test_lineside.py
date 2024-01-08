@@ -344,10 +344,10 @@ class CrossingCliTests(ServiceTestCase):
 
 
 class MigrationTests(ServiceTestCase):
-    def test_v53_database_upgrades_to_v54(self) -> None:
+    def test_v53_database_upgrades_to_current(self) -> None:
         upgraded = upgraded_store(self.tmp.name, upto=53)
         try:
-            self.assertEqual(upgraded.schema_version, 54)
+            self.assertEqual(upgraded.schema_version, 55)
             names = table_names(upgraded)
             for table in (
                 "cleaning_inspections",
@@ -382,7 +382,7 @@ class MigrationTests(ServiceTestCase):
             position_m=3000,
             installed_on="2020-01-01",
         )
-        self.assertEqual(self.store.schema_version, 54)
+        self.assertEqual(self.store.schema_version, 55)
         self.assertEqual(crossings.get_crossing(self.store, "LC1").kind, "passive")
 
 
