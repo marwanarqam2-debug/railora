@@ -223,23 +223,19 @@ def end_activation(
     return get_activation(store, reference)
 
 
-def list_activations(
-    store: Store, *, plan_code: values.MaybeStr = None, status: values.MaybeStr = None
-) -> list[SeasonalActivation]:
-    """Activations in starting order, optionally for one plan or state."""
-    activations_plan = get_plan(store, plan_code).code if plan_code else None
-    activation_filters = (
-        activations_plan,
-        values.choice_or_none(status, ACTIVATION_STATUSES, field="status"),
-    )
-    return records.filtered_list(
-        store,
-        _ACTIVATION_SELECT,
-        ("a.plan_code", "a.status"),
-        activation_filters,
-        "a.activated_on, a.activated_min, a.reference",
-        _activation_from_row,
-    )
+list_activations = records.list_factory(
+    _ACTIVATION_SELECT,
+    _activation_from_row,
+    "a.activated_on, a.activated_min, a.reference",
+    (
+        records.store_filter(
+            "plan_code",
+            "a.plan_code",
+            lambda store, code: get_plan(store, code).code if code else None,
+        ),
+        records.choice_filter("status", "a.status", ACTIVATION_STATUSES, field="status"),
+    ),
+)
 
 
 def covering_activations(store: Store, on_date: str) -> list[SeasonalActivation]:

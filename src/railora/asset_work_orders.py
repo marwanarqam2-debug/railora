@@ -220,20 +220,13 @@ def cancel_work_order(
     return get_work_order(store, cancelling.reference)
 
 
-def list_work_orders(
-    store: Store,
-    *,
-    asset_code: str | None = None,
-    status: str | None = None,
-    possession_id: int | None = None,
-) -> list[WorkOrder]:
-    asset_code = assets.asset_code_or_none(store, asset_code)
-    wanted = values.choice_or_none(status, WORK_ORDER_STATUSES, field="status")
-    return records.filtered_list(
-        store,
-        "SELECT * FROM asset_work_orders ",
-        ("asset_code", "status", "possession_id"),
-        (asset_code, wanted, possession_id),
-        "due_on, id",
-        _work_order_from_row,
-    )
+list_work_orders = records.list_factory(
+    "SELECT * FROM asset_work_orders ",
+    _work_order_from_row,
+    "due_on, id",
+    (
+        records.store_filter("asset_code", "asset_code", assets.asset_code_or_none),
+        records.choice_filter("status", "status", WORK_ORDER_STATUSES, field="status"),
+        records.value_filter("possession_id", "possession_id"),
+    ),
+)

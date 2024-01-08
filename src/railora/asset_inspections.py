@@ -196,16 +196,12 @@ def record_inspection(
     }
 
 
-def list_inspections(
-    store: Store, *, asset_code: str | None = None, severity: str | None = None
-) -> list[AssetInspection]:
-    asset_code = assets.asset_code_or_none(store, asset_code)
-    level = values.choice_or_none(severity, FINDING_SEVERITIES, field="severity")
-    return records.filtered_list(
-        store,
-        "SELECT * FROM asset_inspections ",
-        ("asset_code", "severity"),
-        (asset_code, level),
-        "inspected_on DESC, id DESC",
-        _inspection_from_row,
-    )
+list_inspections = records.list_factory(
+    "SELECT * FROM asset_inspections ",
+    _inspection_from_row,
+    "inspected_on DESC, id DESC",
+    (
+        records.store_filter("asset_code", "asset_code", assets.asset_code_or_none),
+        records.choice_filter("severity", "severity", FINDING_SEVERITIES, field="severity"),
+    ),
+)

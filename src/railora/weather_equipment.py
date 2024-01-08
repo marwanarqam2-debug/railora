@@ -117,28 +117,20 @@ def record_check(
         return get_check(store, reference)
 
 
-def list_checks(
-    store: Store,
-    *,
-    unit_code: values.MaybeStr = None,
-    kind: values.MaybeStr = None,
-    result: values.MaybeStr = None,
-) -> list[EquipmentCheck]:
-    """Equipment checks newest first, optionally filtered."""
-    equipment_unit = stock.get_unit(store, unit_code).code if unit_code else None
-    check_filters = (
-        equipment_unit,
-        values.choice_or_none(kind, EQUIPMENT_KINDS, field="kind"),
-        values.choice_or_none(result, EQUIPMENT_RESULTS, field="result"),
-    )
-    return records.filtered_list(
-        store,
-        "SELECT * FROM weather_equipment_checks ",
-        ("unit_code", "kind", "result"),
-        check_filters,
-        "checked_on DESC, reference DESC",
-        _check_from_row,
-    )
+list_checks = records.list_factory(
+    "SELECT * FROM weather_equipment_checks ",
+    _check_from_row,
+    "checked_on DESC, reference DESC",
+    (
+        records.store_filter(
+            "unit_code",
+            "unit_code",
+            lambda store, code: stock.get_unit(store, code).code if code else None,
+        ),
+        records.choice_filter("kind", "kind", EQUIPMENT_KINDS, field="kind"),
+        records.choice_filter("result", "result", EQUIPMENT_RESULTS, field="result"),
+    ),
+)
 
 
 def _latest_by_kind(checks: list[EquipmentCheck], day: str) -> dict[str, EquipmentCheck]:

@@ -263,26 +263,16 @@ def transition_route(
     return get_route(store, route.reference)
 
 
-def list_routes(
-    store: Store,
-    *,
-    status: str | None = None,
-    on_date: str | None = None,
-    section_from: str | None = None,
-    section_to: str | None = None,
-) -> list[InterlockingRoute]:
-    """Interlocking routes, set ones first, optionally filtered."""
-    filters, section_id = signalling.list_window_filters(
-        store, status, ROUTE_STATUSES, on_date, section_from, section_to
-    )
-    return records.filtered_list(
-        store,
-        _ROUTE_SELECT,
-        ("r.status", "r.route_date", "r.section_id"),
-        (*filters, section_id),
-        "CASE r.status WHEN 'set' THEN 0 ELSE 1 END, r.route_date, r.start_min, r.id",
-        _route_from_row,
-    )
+list_routes = records.list_factory(
+    _ROUTE_SELECT,
+    _route_from_row,
+    "CASE r.status WHEN 'set' THEN 0 ELSE 1 END, r.route_date, r.start_min, r.id",
+    (
+        records.choice_filter("status", "r.status", ROUTE_STATUSES, field="status"),
+        records.date_filter("on_date", "r.route_date"),
+        records.section_filter("r.section_id", network.section_filter_id),
+    ),
+)
 
 
 def route_preview(

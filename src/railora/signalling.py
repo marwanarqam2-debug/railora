@@ -284,49 +284,20 @@ def signal_code_or_none(store: Store, code: str | None) -> str | None:
     return get_signal(store, code).code if code else None
 
 
-def list_window_filters(
-    store: Store,
-    status: str | None,
-    statuses: tuple[str, ...],
-    on_date: str | None,
-    section_from: str | None,
-    section_to: str | None,
-) -> tuple[tuple[str | None, str | None], int | None]:
-    """Status/date/section list filters, shared by routes and degraded."""
-    filters = (
-        values.choice_or_none(status, statuses, field="status"),
-        values.date_or_none(on_date, field="on"),
-    )
-    return filters, section_filter_id(store, section_from, section_to)
-
-
 section_filter_id = network.section_filter_id
 
 
-def list_signals(
-    store: Store,
-    *,
-    kind: str | None = None,
-    status: str | None = None,
-    station_code: str | None = None,
-    section_from: str | None = None,
-    section_to: str | None = None,
-) -> list[Signal]:
-    """The signal register, open failures first, optionally filtered."""
-    filters = (
-        values.choice_or_none(kind, SIGNAL_KINDS, field="signal kind"),
-        values.choice_or_none(status, SIGNAL_STATUSES, field="status"),
-        network.station_code_or_none(store, station_code),
-    )
-    section_id = section_filter_id(store, section_from, section_to)
-    return records.filtered_list(
-        store,
-        _SIGNAL_SELECT,
-        ("s.kind", "s.status", "s.station_code", "s.section_id"),
-        (*filters, section_id),
-        "open_failures DESC, s.code",
-        _signal_from_row,
-    )
+list_signals = records.list_factory(
+    _SIGNAL_SELECT,
+    _signal_from_row,
+    "open_failures DESC, s.code",
+    (
+        records.choice_filter("kind", "s.kind", SIGNAL_KINDS, field="signal kind"),
+        records.choice_filter("status", "s.status", SIGNAL_STATUSES, field="status"),
+        records.store_filter("station_code", "s.station_code", network.station_code_or_none),
+        records.section_filter("s.section_id", section_filter_id),
+    ),
+)
 
 
 def inspect_signal(

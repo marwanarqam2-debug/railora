@@ -169,30 +169,18 @@ def restore_failure(
     return get_failure(store, failure.reference)
 
 
-def list_failures(
-    store: Store,
-    *,
-    signal_code: str | None = None,
-    status: str | None = None,
-    mode: str | None = None,
-) -> list[SignalFailure]:
-    """Signal failures, open and most severe first."""
-    signal = signalling.signal_code_or_none(store, signal_code)
-    filters = (
-        signal,
-        values.choice_or_none(status, ("open", "restored"), field="status"),
-        values.choice_or_none(mode, FAILURE_MODES, field="failure mode"),
-    )
-    return records.filtered_list(
-        store,
-        _FAILURE_SELECT,
-        ("f.signal_code", "f.status", "f.mode"),
-        filters,
-        "CASE f.status WHEN 'open' THEN 0 ELSE 1 END, "
-        "CASE f.severity WHEN 'critical' THEN 0 WHEN 'major' THEN 1 ELSE 2 END, "
-        "f.reported_on DESC, f.id DESC",
-        _failure_from_row,
-    )
+list_failures = records.list_factory(
+    _FAILURE_SELECT,
+    _failure_from_row,
+    "CASE f.status WHEN 'open' THEN 0 ELSE 1 END, "
+    "CASE f.severity WHEN 'critical' THEN 0 WHEN 'major' THEN 1 ELSE 2 END, "
+    "f.reported_on DESC, f.id DESC",
+    (
+        records.store_filter("signal_code", "f.signal_code", signalling.signal_code_or_none),
+        records.choice_filter("status", "f.status", ("open", "restored"), field="status"),
+        records.choice_filter("mode", "f.mode", FAILURE_MODES, field="failure mode"),
+    ),
+)
 
 
 def signal_detail(store: Store, code: str, *, on_date: str | None = None) -> values.Report:

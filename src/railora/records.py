@@ -561,6 +561,105 @@ def station_list_factory(
     )
 
 
+# A store-aware list filter: the keywords it consumes, the column it
+# binds, and how those keywords become the bound value. Most filters
+# consume one keyword; a section filter consumes the from/to pair.
+StoreFilterSpec = tuple[tuple[str, ...], str, Callable[[Any, dict[str, object]], object]]
+
+
+def choice_filter(
+    keyword: str, column: str, choices: tuple[str, ...], *, field: str
+) -> StoreFilterSpec:
+    """A validated-choice list filter, declared in one line."""
+    return (
+        (keyword,),
+        column,
+        lambda _store, kw: values.choice_or_none(
+            cast("str | None", kw.get(keyword)), choices, field=field
+        ),
+    )
+
+
+def date_filter(keyword: str, column: str, *, field: str = "on") -> StoreFilterSpec:
+    """An optional-date list filter, bound as ISO text."""
+    return (
+        (keyword,),
+        column,
+        lambda _store, kw: values.date_or_none(cast("str | None", kw.get(keyword)), field=field),
+    )
+
+
+def code_filter(keyword: str, column: str, *, field: str) -> StoreFilterSpec:
+    """An optional-code list filter, canonicalised but not looked up."""
+    return (
+        (keyword,),
+        column,
+        lambda _store, kw: values.code_or_none(cast("str | None", kw.get(keyword)), field=field),
+    )
+
+
+def value_filter(keyword: str, column: str) -> StoreFilterSpec:
+    """A list filter bound exactly as passed, for integer keys."""
+    return (keyword,), column, lambda _store, kw: kw.get(keyword)
+
+
+def store_filter(
+    keyword: str,
+    column: str,
+    validator: Callable[[Store, str | None], object],
+) -> StoreFilterSpec:
+    """A list filter validated against the register it names."""
+    return (
+        (keyword,),
+        column,
+        lambda store, kw: validator(store, cast("str | None", kw.get(keyword))),
+    )
+
+
+def section_filter(
+    column: str,
+    resolver: Callable[[Store, str | None, str | None], object],
+) -> StoreFilterSpec:
+    """The section from/to pair as one filter over a section column."""
+    return (
+        ("section_from", "section_to"),
+        column,
+        lambda store, kw: resolver(
+            store,
+            cast("str | None", kw.get("section_from")),
+            cast("str | None", kw.get("section_to")),
+        ),
+    )
+
+
+def list_factory(
+    select: str,
+    factory: Callable[[sqlite3.Row], T],
+    order: str,
+    filters: tuple[StoreFilterSpec, ...],
+) -> Callable[..., list[T]]:
+    """A register listing declared as store-aware filter specifications.
+
+    The keyed factories above suit registers listed by one owner key;
+    the older registers filter by any mix of choices, dates, codes
+    and a section pair, some validated against other registers.
+    Declaring each filter once as data replaces the signature,
+    validation tuple and column tuple every such listing restated,
+    and unknown keywords are refused instead of silently ignored.
+    """
+
+    def listing(store: Store, **kwargs: object) -> list[T]:
+        allowed = {name for keywords, _column, _resolve in filters for name in keywords}
+        unknown = sorted(set(kwargs) - allowed)
+        if unknown:
+            raise ValidationError(f"unknown list filter(s): {', '.join(unknown)}")
+        columns = tuple(column for _keywords, column, _resolve in filters)
+        bound = tuple(resolve(store, kwargs) for _keywords, _column, resolve in filters)
+        return filtered_list(store, select, columns, bound, order, factory)
+
+    return listing
+
+
 def clock_presentation(start_min: int, end_min: int, day: str, **extra: object) -> values.Report:
     """A dated clock window plus its date, for route-like records."""
     return {**clock_window(start_min, end_min), "date": day, **extra}

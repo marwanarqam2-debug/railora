@@ -380,20 +380,19 @@ def settle_checklist_item(
     return get_item(store, reference)
 
 
-def list_checklist(
-    store: Store, *, plan_code: values.MaybeStr = None, status: values.MaybeStr = None
-) -> list[ChecklistItem]:
-    """Checklist items by due date, optionally for one plan or state."""
-    seasons_plan = get_plan(store, plan_code).code if plan_code else None
-    item_filters = (seasons_plan, values.choice_or_none(status, CHECKLIST_STATUSES, field="status"))
-    return records.filtered_list(
-        store,
-        "SELECT * FROM seasonal_checklist_items ",
-        ("plan_code", "status"),
-        item_filters,
-        "due_on, reference",
-        _item_from_row,
-    )
+list_checklist = records.list_factory(
+    "SELECT * FROM seasonal_checklist_items ",
+    _item_from_row,
+    "due_on, reference",
+    (
+        records.store_filter(
+            "plan_code",
+            "plan_code",
+            lambda store, code: get_plan(store, code).code if code else None,
+        ),
+        records.choice_filter("status", "status", CHECKLIST_STATUSES, field="status"),
+    ),
+)
 
 
 def checklist_counts(
