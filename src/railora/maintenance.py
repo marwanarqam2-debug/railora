@@ -15,7 +15,6 @@ from railora import records, stock, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
 from railora.values import (
-    choice_or_none,
     date_or_today,
     format_money,
     parse_date,
@@ -242,14 +241,16 @@ def cancel_maintenance(store: Store, actor: str | None, record_id: int) -> Maint
     return _transition_maintenance(store, actor, record_id, "cancelled")
 
 
-def list_maintenance(
-    store: Store, *, unit_code: str | None = None, status: str | None = None
-) -> list[MaintenanceRecord]:
-    wanted = choice_or_none(status, MAINTENANCE_STATUSES, field="status")
-    unit = stock.get_unit(store, unit_code).code if unit_code else None
-    return store.query(
-        _MAINTENANCE_SELECT + "WHERE (? IS NULL OR u.code = ?) AND (? IS NULL OR m.status = ?) "
-        "ORDER BY m.due_date, m.id",
-        records.nullable_params(unit, wanted),
-        _maintenance_from_row,
-    )
+list_maintenance = records.list_factory(
+    _MAINTENANCE_SELECT,
+    _maintenance_from_row,
+    "m.due_date, m.id",
+    (
+        records.store_filter(
+            "unit_code",
+            "u.code",
+            lambda store, code: stock.get_unit(store, code).code if code else None,
+        ),
+        records.choice_filter("status", "m.status", MAINTENANCE_STATUSES, field="status"),
+    ),
+)

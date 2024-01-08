@@ -121,31 +121,25 @@ get_item = records.reference_getter(
 )
 
 
-def list_items(
-    store: Store,
-    *,
-    status: str | None = None,
-    category: str | None = None,
-    station: str | None = None,
-) -> list[FoundItem]:
-    found_status = values.choice_or_none(
-        status, ("stored", "claim_pending", "returned", "disposed"), field="status"
-    )
-    found_category = values.choice_or_none(category, ITEM_CATEGORIES, field="category")
-    found_station = network.require_station_code(store, station) if station else None
-    return store.query(
-        _ITEM_SELECT + "WHERE (? IS NULL OR status = ?) AND (? IS NULL OR category = ?) "
-        "AND (? IS NULL OR found_at_station = ?) ORDER BY found_on, reference",
-        (
-            found_status,
-            found_status,
-            found_category,
-            found_category,
-            found_station,
-            found_station,
+list_items = records.list_factory(
+    _ITEM_SELECT,
+    _item_from_row,
+    "found_on, reference",
+    (
+        records.choice_filter(
+            "status",
+            "status",
+            ("stored", "claim_pending", "returned", "disposed"),
+            field="status",
         ),
-        _item_from_row,
-    )
+        records.choice_filter("category", "category", ITEM_CATEGORIES, field="category"),
+        records.store_filter(
+            "station",
+            "found_at_station",
+            lambda store, code: network.require_station_code(store, code) if code else None,
+        ),
+    ),
+)
 
 
 def _require_stored(item: FoundItem, action: str) -> None:

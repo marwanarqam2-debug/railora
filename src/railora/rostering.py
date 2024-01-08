@@ -148,13 +148,12 @@ def create_period(
     return get_period(store, period_code)
 
 
-def list_periods(store: Store, *, status: str | None = None) -> list[RosterPeriod]:
-    wanted = values.choice_or_none(status, PERIOD_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM roster_periods WHERE (? IS NULL OR status = ?) ORDER BY starts_on, code",
-        (wanted, wanted),
-        _period_from_row,
-    )
+list_periods = records.list_factory(
+    "SELECT * FROM roster_periods ",
+    _period_from_row,
+    "starts_on, code",
+    (records.choice_filter("status", "status", PERIOD_STATUSES, field="status"),),
+)
 
 
 def _advance_period(
@@ -264,13 +263,12 @@ def create_template(
     return get_template(store, template_code)
 
 
-def list_templates(store: Store, *, role: str | None = None) -> list[RosterTemplate]:
-    wanted = values.choice_or_none(role, crew.CREW_ROLES, field="role")
-    return store.query(
-        "SELECT * FROM roster_templates WHERE (? IS NULL OR role = ?) ORDER BY code",
-        (wanted, wanted),
-        _template_from_row,
-    )
+list_templates = records.list_factory(
+    "SELECT * FROM roster_templates ",
+    _template_from_row,
+    "code",
+    (records.choice_filter("role", "role", crew.CREW_ROLES, field="role"),),
+)
 
 
 def assign_template(

@@ -341,16 +341,15 @@ def incident_summary(store: Store, from_date: str, to_date: str) -> values.Repor
     return incident_report
 
 
-def list_incidents(
-    store: Store, *, status: str | None = None, service_code: str | None = None
-) -> list[Incident]:
-    wanted = values.choice_or_none(status, INCIDENT_STATUSES, field="status")
-    return store.query(
-        _INCIDENT_SELECT + "WHERE (? IS NULL OR i.status = ?) AND (? IS NULL OR s.code = ?) "
-        "ORDER BY i.id DESC",
-        records.nullable_params(wanted, service_code),
-        _from_row,
-    )
+list_incidents = records.list_factory(
+    _INCIDENT_SELECT,
+    _from_row,
+    "i.id DESC",
+    (
+        records.choice_filter("status", "i.status", INCIDENT_STATUSES, field="status"),
+        records.value_filter("service_code", "s.code"),
+    ),
+)
 
 
 def delay_propagation(store: Store, incident: Incident) -> list[values.Report]:

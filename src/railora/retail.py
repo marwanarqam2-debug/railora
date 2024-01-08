@@ -132,23 +132,16 @@ def get_unit(store: Store, station_code: str, code: str) -> RetailUnit:
     )
 
 
-def list_units(
-    store: Store,
-    *,
-    station_code: str | None = None,
-    status: str | None = None,
-    kind: str | None = None,
-) -> list[RetailUnit]:
-    station = network.station_code_or_none(store, station_code)
-    wanted_status = values.choice_or_none(status, UNIT_STATUSES, field="status")
-    wanted_kind = values.choice_or_none(kind, UNIT_KINDS, field="kind")
-    return store.query(
-        "SELECT * FROM retail_units WHERE (? IS NULL OR station_code = ?) "
-        "AND (? IS NULL OR status = ?) AND (? IS NULL OR kind = ?) "
-        "ORDER BY station_code, code",
-        records.nullable_params(station, wanted_status, wanted_kind),
-        _unit_from_row,
-    )
+list_units = records.list_factory(
+    "SELECT * FROM retail_units ",
+    _unit_from_row,
+    "station_code, code",
+    (
+        records.store_filter("station_code", "station_code", network.station_code_or_none),
+        records.choice_filter("status", "status", UNIT_STATUSES, field="status"),
+        records.choice_filter("kind", "kind", UNIT_KINDS, field="kind"),
+    ),
+)
 
 
 def _covering_lease(store: Store, unit_id: int, on_date: str | None) -> str | None:
@@ -256,13 +249,12 @@ get_tenant = records.key_getter(
 )
 
 
-def list_tenants(store: Store, *, status: str | None = None) -> list[RetailTenant]:
-    wanted = values.choice_or_none(status, TENANT_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM retail_tenants WHERE (? IS NULL OR status = ?) ORDER BY code",
-        (wanted, wanted),
-        _tenant_from_row,
-    )
+list_tenants = records.list_factory(
+    "SELECT * FROM retail_tenants ",
+    _tenant_from_row,
+    "code",
+    (records.choice_filter("status", "status", TENANT_STATUSES, field="status"),),
+)
 
 
 def set_tenant_status(store: Store, actor: str | None, code: str, status: str) -> RetailTenant:

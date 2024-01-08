@@ -282,14 +282,12 @@ def invoice_detail(store: Store, reference: str) -> values.Report:
     }
 
 
-def list_invoices(
-    store: Store, *, customer_code: str | None = None, status: str | None = None
-) -> list[FreightInvoice]:
-    wanted = values.choice_or_none(status, INVOICE_STATUSES, field="status")
-    return store.query(
-        _INVOICE_SELECT
-        + "WHERE (? IS NULL OR i.customer_code = ?) AND (? IS NULL OR i.status = ?) "
-        "ORDER BY i.id",
-        records.nullable_params(customer_code, wanted),
-        _invoice_from_row,
-    )
+list_invoices = records.list_factory(
+    _INVOICE_SELECT,
+    _invoice_from_row,
+    "i.id",
+    (
+        records.value_filter("customer_code", "i.customer_code"),
+        records.choice_filter("status", "i.status", INVOICE_STATUSES, field="status"),
+    ),
+)

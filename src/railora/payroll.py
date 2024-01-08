@@ -113,13 +113,12 @@ def add_rate(
     )
 
 
-def list_rates(store: Store, *, role: str | None = None) -> list[PayRate]:
-    wanted = values.choice_or_none(role, crew.CREW_ROLES, field="role")
-    return store.query(
-        "SELECT * FROM crew_pay_rates WHERE (? IS NULL OR role = ?) ORDER BY role, effective_from",
-        (wanted, wanted),
-        _rate_from_row,
-    )
+list_rates = records.list_factory(
+    "SELECT * FROM crew_pay_rates ",
+    _rate_from_row,
+    "role, effective_from",
+    (records.choice_filter("role", "role", crew.CREW_ROLES, field="role"),),
+)
 
 
 def rate_on(store: Store, role: str, day: date) -> PayRate:

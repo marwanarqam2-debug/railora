@@ -116,13 +116,12 @@ get_meter = records.key_getter(
 )
 
 
-def list_meters(store: Store, *, status: str | None = None) -> list[EnergyMeter]:
-    wanted = values.choice_or_none(status, METER_STATUSES, field="status")
-    return store.query(
-        _METER_SELECT + "WHERE (? IS NULL OR m.status = ?) ORDER BY m.code",
-        (wanted, wanted),
-        _meter_from_row,
-    )
+list_meters = records.list_factory(
+    _METER_SELECT,
+    _meter_from_row,
+    "m.code",
+    (records.choice_filter("status", "m.status", METER_STATUSES, field="status"),),
+)
 
 
 def retire_meter(store: Store, actor: str | None, code: str) -> EnergyMeter:

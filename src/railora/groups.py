@@ -250,16 +250,15 @@ def confirm_group(
     return get_group(store, reference)
 
 
-def list_groups(
-    store: Store, *, status: str | None = None, service_code: str | None = None
-) -> list[GroupBooking]:
-    wanted = values.choice_or_none(status, GROUP_STATUSES, field="status")
-    return store.query(
-        _GROUP_SELECT
-        + "WHERE (? IS NULL OR g.status = ?) AND (? IS NULL OR s.code = ?) ORDER BY g.id",
-        records.nullable_params(wanted, service_code),
-        _group_from_row,
-    )
+list_groups = records.list_factory(
+    _GROUP_SELECT,
+    _group_from_row,
+    "g.id",
+    (
+        records.choice_filter("status", "g.status", GROUP_STATUSES, field="status"),
+        records.value_filter("service_code", "s.code"),
+    ),
+)
 
 
 def group_report(store: Store, from_date: str, to_date: str) -> values.Report:

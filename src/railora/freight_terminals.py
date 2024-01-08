@@ -121,13 +121,12 @@ def set_terminal_status(store: Store, actor: str | None, code: str, status: str)
     return get_terminal(store, code)
 
 
-def list_terminals(store: Store, *, status: str | None = None) -> list[FreightTerminal]:
-    wanted = values.choice_or_none(status, TERMINAL_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM freight_terminals WHERE (? IS NULL OR status = ?) ORDER BY code",
-        (wanted, wanted),
-        _terminal_from_row,
-    )
+list_terminals = records.list_factory(
+    "SELECT * FROM freight_terminals ",
+    _terminal_from_row,
+    "code",
+    (records.choice_filter("status", "status", TERMINAL_STATUSES, field="status"),),
+)
 
 
 def set_section_capacity(

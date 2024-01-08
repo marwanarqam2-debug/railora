@@ -157,14 +157,12 @@ def repair_fault(
     return get_fault(store, reference)
 
 
-def list_faults(
-    store: Store, *, status: str | None = None, station_code: str | None = None
-) -> list[ValidatorFault]:
-    wanted = values.choice_or_none(status, FAULT_STATUSES, field="status")
-    station = network.station_code_or_none(store, station_code)
-    return store.query(
-        _FAULT_SELECT + "WHERE (? IS NULL OR f.status = ?) AND (? IS NULL OR f.station_code = ?) "
-        "ORDER BY f.status, f.reported_on, f.reference",
-        records.nullable_params(wanted, station),
-        _fault_from_row,
-    )
+list_faults = records.list_factory(
+    _FAULT_SELECT,
+    _fault_from_row,
+    "f.status, f.reported_on, f.reference",
+    (
+        records.choice_filter("status", "f.status", FAULT_STATUSES, field="status"),
+        records.store_filter("station_code", "f.station_code", network.station_code_or_none),
+    ),
+)

@@ -81,17 +81,15 @@ def add_depot(store: Store, actor: str | None, code: str, *, station_code: str, 
     return get_depot(store, depot_code)
 
 
-def list_depots(
-    store: Store, *, status: str | None = None, station_code: str | None = None
-) -> list[Depot]:
-    wanted_depot_status = values.choice_or_none(status, DEPOT_STATUSES, field="status")
-    wanted_station = network.station_code_or_none(store, station_code)
-    return store.query(
-        "SELECT * FROM depots WHERE (? IS NULL OR status = ?) "
-        "AND (? IS NULL OR station_code = ?) ORDER BY code",
-        records.nullable_params(wanted_depot_status, wanted_station),
-        _depot_from_row,
-    )
+list_depots = records.list_factory(
+    "SELECT * FROM depots ",
+    _depot_from_row,
+    "code",
+    (
+        records.choice_filter("status", "status", DEPOT_STATUSES, field="status"),
+        records.store_filter("station_code", "station_code", network.station_code_or_none),
+    ),
+)
 
 
 def close_depot(store: Store, actor: str | None, code: str) -> Depot:

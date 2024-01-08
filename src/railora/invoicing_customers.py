@@ -96,10 +96,9 @@ def set_customer_status(store: Store, actor: str | None, code: str, status: str)
     return get_customer(store, code)
 
 
-def list_customers(store: Store, *, status: str | None = None) -> list[FreightCustomer]:
-    wanted = values.choice_or_none(status, CUSTOMER_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM freight_customers WHERE (? IS NULL OR status = ?) ORDER BY code",
-        (wanted, wanted),
-        _customer_from_row,
-    )
+list_customers = records.list_factory(
+    "SELECT * FROM freight_customers ",
+    _customer_from_row,
+    "code",
+    (records.choice_filter("status", "status", CUSTOMER_STATUSES, field="status"),),
+)

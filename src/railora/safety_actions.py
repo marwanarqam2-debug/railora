@@ -135,21 +135,20 @@ def transition_action(store: Store, actor: str | None, reference: str, target: s
     return get_action(store, action.reference)
 
 
-def list_actions(
-    store: Store,
-    *,
-    status: str | None = None,
-    hazard_reference: str | None = None,
-    owner: str | None = None,
-) -> list[SafetyAction]:
-    wanted = values.choice_or_none(status, ACTION_STATUSES, field="status")
-    hazard_id = safety.get_hazard(store, hazard_reference).id if hazard_reference else None
-    return store.query(
-        _ACTION_SELECT + "WHERE (? IS NULL OR a.status = ?) AND (? IS NULL OR a.hazard_id = ?) "
-        "AND (? IS NULL OR a.owner = ?) ORDER BY a.due_on, a.id",
-        records.nullable_params(wanted, hazard_id, owner),
-        _action_from_row,
-    )
+list_actions = records.list_factory(
+    _ACTION_SELECT,
+    _action_from_row,
+    "a.due_on, a.id",
+    (
+        records.choice_filter("status", "a.status", ACTION_STATUSES, field="status"),
+        records.store_filter(
+            "hazard_reference",
+            "a.hazard_id",
+            lambda store, ref: safety.get_hazard(store, ref).id if ref else None,
+        ),
+        records.value_filter("owner", "a.owner"),
+    ),
+)
 
 
 def escalation(days_overdue: int) -> tuple[int, str]:

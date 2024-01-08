@@ -192,19 +192,20 @@ def decide_review(
     return get_review(store, review_id)
 
 
-def list_reviews(
-    store: Store, *, status: str | None = None, root_cause_category: str | None = None
-) -> list[IncidentReview]:
-    wanted_status = values.choice_or_none(status, REVIEW_STATUSES, field="status")
-    wanted_category = values.choice_or_none(
-        root_cause_category, ROOT_CAUSE_CATEGORIES, field="root cause category"
-    )
-    return store.query(
-        "SELECT * FROM incident_reviews WHERE (? IS NULL OR status = ?) "
-        "AND (? IS NULL OR root_cause_category = ?) ORDER BY id",
-        records.nullable_params(wanted_status, wanted_category),
-        _from_row,
-    )
+list_reviews = records.list_factory(
+    "SELECT * FROM incident_reviews ",
+    _from_row,
+    "id",
+    (
+        records.choice_filter("status", "status", REVIEW_STATUSES, field="status"),
+        records.choice_filter(
+            "root_cause_category",
+            "root_cause_category",
+            ROOT_CAUSE_CATEGORIES,
+            field="root cause category",
+        ),
+    ),
+)
 
 
 def review_queue(store: Store) -> values.Report:
