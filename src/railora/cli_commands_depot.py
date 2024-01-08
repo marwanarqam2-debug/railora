@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 
 from railora import depot_reports, depots, shunt_moves, stabling, stabling_departures, values
-from railora.cli_handlers import Handler, dicts, listed
+from railora.cli_handlers import Handler, call, dicts, listed, listed_kwargs, presented
 from railora.values import parse_clock
 
 
@@ -31,25 +31,23 @@ def _shunt_transition(target: str) -> Handler:
 
 
 DEPOT_COMMANDS: dict[str, Handler] = {
-    "add": lambda a, s: depots.add_depot(
-        s, a.actor, a.code, station_code=a.station, name=a.name
-    ).to_dict(),
-    "list": listed(lambda a, s: depots.list_depots(s, status=a.status, station_code=a.station)),
+    "add": presented(depots.add_depot, "actor", "code", station_code="station", name=None),
+    "list": listed_kwargs(depots.list_depots, status=None, station_code="station"),
     "show": lambda a, s: {
         **depots.get_depot(s, a.code).to_dict(),
         "roads": dicts(depots.list_roads(s, a.code)),
     },
-    "close": lambda a, s: depots.close_depot(s, a.actor, a.code).to_dict(),
-    "road-add": lambda a, s: depots.add_road(
-        s,
-        a.actor,
-        a.depot,
-        a.code,
-        kind=a.kind,
-        length_m=a.length_m,
-        road_electrified=a.electrified,
-    ).to_dict(),
-    "road-list": listed(lambda a, s: depots.list_roads(s, a.depot, status=a.status)),
+    "close": presented(depots.close_depot, "actor", "code"),
+    "road-add": presented(
+        depots.add_road,
+        "actor",
+        "depot",
+        "code",
+        kind=None,
+        length_m=None,
+        road_electrified="electrified",
+    ),
+    "road-list": listed_kwargs(depots.list_roads, "depot", status=None),
     "road-close": lambda a, s: depots.set_road_status(
         s, a.actor, a.depot, a.code, "closed"
     ).to_dict(),
@@ -100,10 +98,8 @@ DEPOT_COMMANDS: dict[str, Handler] = {
             departed_min=parse_clock(a.at, field="at"),
         )
     ),
-    "stabling-list": listed(
-        lambda a, s: stabling.list_stabling(
-            s, depot=a.depot, road=a.road, unit=a.unit, stabling_status=a.status
-        )
+    "stabling-list": listed_kwargs(
+        stabling.list_stabling, depot=None, road=None, unit=None, stabling_status="status"
     ),
     "shunt-plan": lambda a, s: shunt_moves.plan_move(
         s,
@@ -119,13 +115,11 @@ DEPOT_COMMANDS: dict[str, Handler] = {
         shunter_code=a.shunter,
         reason=a.reason or "",
     ).to_dict(),
-    "shunt-list": listed(
-        lambda a, s: shunt_moves.list_moves(
-            s, depot=a.depot, move_status=a.status, move_on=a.on_date, unit=a.unit
-        )
+    "shunt-list": listed_kwargs(
+        shunt_moves.list_moves, depot=None, move_status="status", move_on="on_date", unit=None
     ),
     "shunt-authorise": _shunt_transition("authorised"),
     "shunt-complete": _shunt_transition("completed"),
     "shunt-cancel": _shunt_transition("cancelled"),
-    "report": lambda a, s: depot_reports.stabling_report(s, depot=a.depot, on=a.on_date),
+    "report": call(depot_reports.stabling_report, depot=None, on="on_date"),
 }

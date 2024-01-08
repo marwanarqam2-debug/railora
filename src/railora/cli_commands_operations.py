@@ -38,11 +38,13 @@ from railora.cli_commands_signalling import SIGNAL_COMMANDS
 from railora.cli_commands_weather import WEATHER_COMMANDS
 from railora.cli_handlers import (
     Handler,
+    call,
     category_kwargs,
     clock_window,
     dicts,
-    listed,
+    listed_kwargs,
     parse_weekdays,
+    presented,
     residual_kwargs,
     transitions,
 )
@@ -87,21 +89,19 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
         "activate": _possession_transition("active"),
         "complete": _possession_transition("completed"),
         "cancel": _possession_transition("cancelled"),
-        "show": lambda a, s: possessions.get_possession(s, a.id).to_dict(),
+        "show": presented(possessions.get_possession, "id"),
         "conflicts": lambda a, s: possessions.possession_conflicts(
             s, possessions.get_possession(s, a.id)
         ),
-        "list": listed(
-            lambda a, s: possessions.list_possessions(s, possession_date=a.date, status=a.status)
-        ),
-        "impact": lambda a, s: possession_reports.possession_impact(s, a.id),
+        "list": listed_kwargs(possessions.list_possessions, possession_date="date", status=None),
+        "impact": call(possession_reports.possession_impact, "id"),
         "cost-estimate": lambda a, s: possession_costs.add_estimate(
             s,
             a.actor,
             a.id,
             **_category_amount(a),
         ).to_dict(),
-        "cost-approve": lambda a, s: possession_costs.approve_estimate(s, a.actor, a.id).to_dict(),
+        "cost-approve": presented(possession_costs.approve_estimate, "actor", "id"),
         "cost-record": lambda a, s: possession_costs.record_cost(
             s,
             a.actor,
@@ -114,8 +114,8 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             "estimates": dicts(possession_costs.list_estimates(s, a.id)),
             "entries": dicts(possession_costs.list_entries(s, a.id)),
         },
-        "cost-summary": lambda a, s: possession_costs.cost_summary(s, a.id),
-        "cost-report": lambda a, s: possession_costs.cost_report(s, a.from_date, a.to_date),
+        "cost-summary": call(possession_costs.cost_summary, "id"),
+        "cost-report": call(possession_costs.cost_report, "from_date", "to_date"),
         "propose-series": lambda a, s: possessions.propose_series(
             s,
             a.actor,
@@ -143,30 +143,30 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             lambda a, s, target: incidents.transition_incident(s, a.actor, a.id, target).to_dict(),
             (("investigate", "investigating"), ("resolve", "resolved")),
         ),
-        "show": lambda a, s: incidents.get_incident(s, a.id).to_dict(),
+        "show": presented(incidents.get_incident, "id"),
         "propagation": lambda a, s: incidents.delay_propagation(s, incidents.get_incident(s, a.id)),
-        "action-add": lambda a, s: incidents.add_action(
-            s, a.actor, a.id, title=a.title, owner=a.owner, due_date=a.due
-        ).to_dict(),
+        "action-add": presented(
+            incidents.add_action, "actor", "id", title=None, owner=None, due_date="due"
+        ),
         "actions": lambda a, s: dicts(incidents.list_actions(s, a.id, status=a.status)),
         **transitions(
             lambda a, s, target: incidents.transition_action(s, a.actor, a.id, target).to_dict(),
             (("action-done", "done"), ("action-cancel", "cancelled")),
         ),
-        "overdue": lambda a, s: incidents.overdue_actions(s, a.on_date),
-        "summary": lambda a, s: incidents.incident_summary(s, a.from_date, a.to_date),
-        "review-open": lambda a, s: incident_reviews.open_review(s, a.actor, a.id).to_dict(),
-        "review-findings": lambda a, s: incident_reviews.record_findings(
-            s,
-            a.actor,
-            a.id,
-            root_cause_category=a.root_cause_category,
-            root_cause=a.root_cause,
-            contributing_factors=a.contributing_factors,
-            lessons=a.lessons,
-        ).to_dict(),
-        "review-submit": lambda a, s: incident_reviews.submit_review(s, a.actor, a.id).to_dict(),
-        "review-show": lambda a, s: incident_reviews.get_review(s, a.id).to_dict(),
+        "overdue": call(incidents.overdue_actions, "on_date"),
+        "summary": call(incidents.incident_summary, "from_date", "to_date"),
+        "review-open": presented(incident_reviews.open_review, "actor", "id"),
+        "review-findings": presented(
+            incident_reviews.record_findings,
+            "actor",
+            "id",
+            root_cause_category=None,
+            root_cause=None,
+            contributing_factors=None,
+            lessons=None,
+        ),
+        "review-submit": presented(incident_reviews.submit_review, "actor", "id"),
+        "review-show": presented(incident_reviews.get_review, "id"),
         "review-decide": lambda a, s: incident_reviews.decide_review(
             s, a.actor, a.id, decision=a.decision, note=a.note or ""
         ).to_dict(),
@@ -175,9 +175,9 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
                 s, status=a.status, root_cause_category=a.root_cause_category
             )
         ),
-        "review-queue": lambda _a, s: incident_reviews.review_queue(s),
-        "recurrence": lambda a, s: incident_reviews.recurrence_report(s, a.from_date, a.to_date),
-        "claim-file": lambda a, s: compensation.file_claim(s, a.actor, a.id, a.reference).to_dict(),
+        "review-queue": call(incident_reviews.review_queue),
+        "recurrence": call(incident_reviews.recurrence_report, "from_date", "to_date"),
+        "claim-file": presented(compensation.file_claim, "actor", "id", "reference"),
         "claim-list": lambda a, s: dicts(
             compensation.list_claims(s, incident_id=a.incident, status=a.status)
         ),
@@ -187,10 +187,8 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             ).to_dict(),
             (("claim-approve", "approved"), ("claim-reject", "rejected"), ("claim-pay", "paid")),
         ),
-        "claim-report": lambda a, s: compensation.compensation_report(s, a.from_date, a.to_date),
-        "list": listed(
-            lambda a, s: incidents.list_incidents(s, status=a.status, service_code=a.service)
-        ),
+        "claim-report": call(compensation.compensation_report, "from_date", "to_date"),
+        "list": listed_kwargs(incidents.list_incidents, status=None, service_code="service"),
     },
     "safety": {
         "hazard-add": lambda a, s: safety.register_hazard(
@@ -208,42 +206,40 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             **residual_kwargs(a),
             review_due_on=a.review_due,
         ).to_dict(),
-        "hazard-list": lambda a, s: safety.list_hazards(
-            s,
-            on_date=a.on_date,
-            status=a.status,
-            scope=a.scope,
-            category=a.category,
-            station_code=a.station,
+        "hazard-list": call(
+            safety.list_hazards,
+            on_date=None,
+            status=None,
+            scope=None,
+            category=None,
+            station_code="station",
         ),
-        "hazard-show": lambda a, s: safety.get_hazard(s, a.reference).to_dict(),
+        "hazard-show": presented(safety.get_hazard, "reference"),
         "hazard-mitigate": lambda a, s: safety.mitigate_hazard(
             s,
             a.actor,
             a.reference,
             **residual_kwargs(a),
         ).to_dict(),
-        "hazard-review": lambda a, s: safety.review_hazard(
-            s, a.actor, a.reference, on_date=a.on_date, next_review_on=a.next_review
-        ).to_dict(),
-        "hazard-close": lambda a, s: safety.close_hazard(s, a.actor, a.reference).to_dict(),
-        "hazard-reopen": lambda a, s: safety.reopen_hazard(
-            s, a.actor, a.reference, review_due_on=a.review_due
-        ).to_dict(),
-        "action-add": lambda a, s: safety_actions.add_action(
-            s,
-            a.actor,
-            title=a.title,
-            owner=a.owner,
-            due_on=a.due,
-            hazard_reference=a.hazard,
-            incident_id=a.incident,
-            review_id=a.review,
-        ).to_dict(),
-        "action-list": listed(
-            lambda a, s: safety_actions.list_actions(
-                s, status=a.status, hazard_reference=a.hazard, owner=a.owner
-            )
+        "hazard-review": presented(
+            safety.review_hazard, "actor", "reference", on_date=None, next_review_on="next_review"
+        ),
+        "hazard-close": presented(safety.close_hazard, "actor", "reference"),
+        "hazard-reopen": presented(
+            safety.reopen_hazard, "actor", "reference", review_due_on="review_due"
+        ),
+        "action-add": presented(
+            safety_actions.add_action,
+            "actor",
+            title=None,
+            owner=None,
+            due_on="due",
+            hazard_reference="hazard",
+            incident_id="incident",
+            review_id="review",
+        ),
+        "action-list": listed_kwargs(
+            safety_actions.list_actions, status=None, hazard_reference="hazard", owner=None
         ),
         **transitions(
             lambda a, s, target: safety_actions.transition_action(
@@ -251,7 +247,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             ).to_dict(),
             (("action-done", "done"), ("action-cancel", "cancelled")),
         ),
-        "overdue": lambda a, s: safety_actions.overdue_actions(s, a.on_date),
+        "overdue": call(safety_actions.overdue_actions, "on_date"),
         "assessment-create": lambda a, s: safety_assessments.create_assessment(
             s,
             a.actor,
@@ -262,21 +258,15 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             description=a.description,
             **residual_kwargs(a),
         ).to_dict(),
-        "assessment-submit": lambda a, s: safety_assessments.submit_assessment(
-            s, a.actor, a.reference
-        ).to_dict(),
-        "assessment-show": lambda a, s: safety_assessments.get_assessment(s, a.reference).to_dict(),
+        "assessment-submit": presented(safety_assessments.submit_assessment, "actor", "reference"),
+        "assessment-show": presented(safety_assessments.get_assessment, "reference"),
         "assessment-decide": lambda a, s: safety_assessments.decide_assessment(
             s, a.actor, a.reference, decision=a.decision, note=a.note or ""
         ).to_dict(),
-        "assessment-list": listed(
-            lambda a, s: safety_assessments.list_assessments(
-                s, status=a.status, kind=a.kind, possession_id=a.possession
-            )
+        "assessment-list": listed_kwargs(
+            safety_assessments.list_assessments, status=None, kind=None, possession_id="possession"
         ),
-        "report": lambda a, s: safety_assessments.performance_report(
-            s, a.from_date, a.to_date, on_date=a.on_date
-        ),
+        "report": call(safety_assessments.performance_report, "from_date", "to_date", on_date=None),
     },
     "complaint": COMPLAINT_COMMANDS,
     "energy": ENERGY_COMMANDS,

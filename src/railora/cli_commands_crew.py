@@ -13,15 +13,13 @@ from railora import (
     rostering,
     timetable,
 )
-from railora.cli_handlers import Handler, dicts
+from railora.cli_handlers import Handler, call, dicts, presented
 from railora.values import parse_money_cents
 
 CREW_COMMANDS: dict[str, Handler] = {
-    "add": lambda a, s: crew.add_member(
-        s, a.actor, a.code, a.name, role=a.role, home_station=a.home
-    ).to_dict(),
+    "add": presented(crew.add_member, "actor", "code", "name", role=None, home_station="home"),
     "list": lambda a, s: dicts(crew.list_members(s, role=a.role)),
-    "qualify": lambda a, s: crew.qualify(s, a.actor, a.code, a.station).to_dict(),
+    "qualify": presented(crew.qualify, "actor", "code", "station"),
     "assign": lambda a, s: dicts(crew_roster.assign_crew(s, a.actor, a.service, a.date, a.crew)),
     "readiness": lambda a, s: crew_reports.readiness(
         s, timetable.get_service(s, a.service, a.date)
@@ -32,26 +30,26 @@ CREW_COMMANDS: dict[str, Handler] = {
     "replace": lambda a, s: dicts(
         crew_roster.replace_crew(s, a.actor, a.service, a.date, a.old_crew, a.new_crew)
     ),
-    "duties": lambda a, s: crew_reports.duty_report(s, a.code, a.from_date, a.to_date),
-    "unavailable-add": lambda a, s: crew.add_unavailability(
-        s,
-        a.actor,
-        a.code,
-        kind=a.kind,
-        from_date=a.from_date,
-        to_date=a.to_date,
-        reason=a.reason,
-    ).to_dict(),
+    "duties": call(crew_reports.duty_report, "code", "from_date", "to_date"),
+    "unavailable-add": presented(
+        crew.add_unavailability,
+        "actor",
+        "code",
+        kind=None,
+        from_date=None,
+        to_date=None,
+        reason=None,
+    ),
     "unavailable-list": lambda a, s: dicts(
         crew.list_unavailability(s, crew_code=a.crew, status=a.status)
     ),
-    "unavailable-cancel": lambda a, s: crew.cancel_unavailability(s, a.actor, a.id).to_dict(),
-    "coverage-gaps": lambda a, s: crew_coverage.coverage_gaps(s, a.from_date, a.to_date),
-    "coverage-candidates": lambda a, s: crew_coverage.candidates(s, a.service, a.date, a.role),
-    "coverage-fill": lambda a, s: crew_coverage.fill_gap(
-        s, a.actor, a.service, a.date, a.role, crew_code=a.crew
+    "unavailable-cancel": presented(crew.cancel_unavailability, "actor", "id"),
+    "coverage-gaps": call(crew_coverage.coverage_gaps, "from_date", "to_date"),
+    "coverage-candidates": call(crew_coverage.candidates, "service", "date", "role"),
+    "coverage-fill": call(
+        crew_coverage.fill_gap, "actor", "service", "date", "role", crew_code="crew"
     ),
-    "coverage-auto": lambda a, s: crew_coverage.auto_fill(s, a.actor, a.from_date, a.to_date),
+    "coverage-auto": call(crew_coverage.auto_fill, "actor", "from_date", "to_date"),
     "pay-rate-add": lambda a, s: payroll.add_rate(
         s,
         a.actor,
@@ -61,76 +59,70 @@ CREW_COMMANDS: dict[str, Handler] = {
         effective_from=a.effective_from,
     ).to_dict(),
     "pay-rate-list": lambda a, s: dicts(payroll.list_rates(s, role=a.role)),
-    "payslip-generate": lambda a, s: payroll.generate_payslip(
-        s, a.actor, a.code, a.from_date, a.to_date
-    ).to_dict(),
-    "payslip-show": lambda a, s: payroll.payslip_detail(s, a.id),
+    "payslip-generate": presented(
+        payroll.generate_payslip, "actor", "code", "from_date", "to_date"
+    ),
+    "payslip-show": call(payroll.payslip_detail, "id"),
     "payslip-list": lambda a, s: dicts(payroll.list_payslips(s, crew_code=a.crew, status=a.status)),
-    "payslip-approve": lambda a, s: payroll.approve_payslip(s, a.actor, a.id).to_dict(),
-    "payslip-pay": lambda a, s: payroll.pay_payslip(s, a.actor, a.id).to_dict(),
-    "payslip-void": lambda a, s: payroll.void_payslip(s, a.actor, a.id).to_dict(),
-    "payroll-report": lambda a, s: payroll.payroll_report(s, a.from_date, a.to_date),
-    "cert-grant": lambda a, s: certifications.grant_certification(
-        s,
-        a.actor,
-        a.code,
-        a.kind,
-        issued_on=a.issued_on,
-        valid_days=a.valid_days,
-        issuer=a.issuer,
-    ).to_dict(),
-    "cert-renew": lambda a, s: certifications.renew_certification(
-        s, a.actor, a.id, renewed_on=a.renewed_on, valid_days=a.valid_days
-    ).to_dict(),
-    "cert-revoke": lambda a, s: certifications.revoke_certification(
-        s, a.actor, a.id, reason=a.reason
-    ).to_dict(),
-    "cert-list": lambda a, s: certifications.list_certifications(
-        s, crew_code=a.crew, kind=a.kind, on_date=a.on_date
+    "payslip-approve": presented(payroll.approve_payslip, "actor", "id"),
+    "payslip-pay": presented(payroll.pay_payslip, "actor", "id"),
+    "payslip-void": presented(payroll.void_payslip, "actor", "id"),
+    "payroll-report": call(payroll.payroll_report, "from_date", "to_date"),
+    "cert-grant": presented(
+        certifications.grant_certification,
+        "actor",
+        "code",
+        "kind",
+        issued_on=None,
+        valid_days=None,
+        issuer=None,
     ),
-    "cert-compliance": lambda a, s: certifications.member_compliance(s, a.code, on_date=a.on_date),
-    "cert-gaps": lambda a, s: certifications.compliance_gaps(s, on_date=a.on_date),
-    "cert-horizon": lambda a, s: certifications.expiry_horizon(
-        s, on_date=a.on_date, within_days=a.within_days
+    "cert-renew": presented(
+        certifications.renew_certification, "actor", "id", renewed_on=None, valid_days=None
     ),
-    "cert-report": lambda a, s: certifications.certification_report(s, on_date=a.on_date),
-    "cert-matrix": lambda a, s: certifications.requirement_matrix(s, on_date=a.on_date),
-    "roster-period-create": lambda a, s: rostering.create_period(
-        s,
-        a.actor,
-        a.code,
-        a.name,
-        starts_on=a.starts_on,
-        ends_on=a.ends_on,
-        require_certificates=a.require_certificates,
-        max_duty_min=a.max_duty_min,
-        min_rest_min=a.min_rest_min,
-        weekly_cap_min=a.weekly_cap_min,
-        max_consecutive_days=a.max_consecutive_days,
-        max_night_duties=a.max_night_duties,
-    ).to_dict(),
+    "cert-revoke": presented(certifications.revoke_certification, "actor", "id", reason=None),
+    "cert-list": call(
+        certifications.list_certifications, crew_code="crew", kind=None, on_date=None
+    ),
+    "cert-compliance": call(certifications.member_compliance, "code", on_date=None),
+    "cert-gaps": call(certifications.compliance_gaps, on_date=None),
+    "cert-horizon": call(certifications.expiry_horizon, on_date=None, within_days=None),
+    "cert-report": call(certifications.certification_report, on_date=None),
+    "cert-matrix": call(certifications.requirement_matrix, on_date=None),
+    "roster-period-create": presented(
+        rostering.create_period,
+        "actor",
+        "code",
+        "name",
+        starts_on=None,
+        ends_on=None,
+        require_certificates=None,
+        max_duty_min=None,
+        min_rest_min=None,
+        weekly_cap_min=None,
+        max_consecutive_days=None,
+        max_night_duties=None,
+    ),
     "roster-period-list": lambda a, s: dicts(rostering.list_periods(s, status=a.status)),
-    "roster-period-show": lambda a, s: rostering.period_detail(s, a.code),
-    "roster-period-publish": lambda a, s: rostering.publish_period(s, a.actor, a.code).to_dict(),
-    "roster-period-lock": lambda a, s: rostering.lock_period(s, a.actor, a.code).to_dict(),
-    "roster-template-create": lambda a, s: rostering.create_template(
-        s, a.actor, a.code, a.name, role=a.role, pattern=a.pattern
-    ).to_dict(),
+    "roster-period-show": call(rostering.period_detail, "code"),
+    "roster-period-publish": presented(rostering.publish_period, "actor", "code"),
+    "roster-period-lock": presented(rostering.lock_period, "actor", "code"),
+    "roster-template-create": presented(
+        rostering.create_template, "actor", "code", "name", role=None, pattern=None
+    ),
     "roster-template-list": lambda a, s: dicts(rostering.list_templates(s, role=a.role)),
-    "roster-template-assign": lambda a, s: rostering.assign_template(
-        s, a.actor, a.period, a.template, a.crew
+    "roster-template-assign": call(
+        rostering.assign_template, "actor", "period", "template", "crew"
     ),
-    "roster-template-adherence": lambda a, s: rostering.template_adherence(s, a.code),
-    "roster-check": lambda a, s: roster_swaps.roster_check(s, a.service, a.date, a.crew),
-    "swap-request": lambda a, s: roster_swaps.request_swap(
-        s, a.actor, a.service, a.date, a.from_crew, a.to_crew, reason=a.reason
+    "roster-template-adherence": call(rostering.template_adherence, "code"),
+    "roster-check": call(roster_swaps.roster_check, "service", "date", "crew"),
+    "swap-request": call(
+        roster_swaps.request_swap, "actor", "service", "date", "from_crew", "to_crew", reason=None
     ),
-    "swap-list": lambda a, s: roster_swaps.list_swaps(s, status=a.status, crew_code=a.crew),
-    "swap-approve": lambda a, s: roster_swaps.approve_swap(s, a.actor, a.reference, note=a.note),
-    "swap-reject": lambda a, s: roster_swaps.reject_swap(s, a.actor, a.reference, note=a.note),
-    "swap-cancel": lambda a, s: roster_swaps.cancel_swap(s, a.actor, a.reference),
-    "fatigue-report": lambda a, s: roster_swaps.fatigue_report(s, a.from_date, a.to_date),
-    "escalation-report": lambda a, s: roster_swaps.escalation_report(
-        s, a.from_date, a.to_date, on_date=a.on_date
-    ),
+    "swap-list": call(roster_swaps.list_swaps, status=None, crew_code="crew"),
+    "swap-approve": call(roster_swaps.approve_swap, "actor", "reference", note=None),
+    "swap-reject": call(roster_swaps.reject_swap, "actor", "reference", note=None),
+    "swap-cancel": call(roster_swaps.cancel_swap, "actor", "reference"),
+    "fatigue-report": call(roster_swaps.fatigue_report, "from_date", "to_date"),
+    "escalation-report": call(roster_swaps.escalation_report, "from_date", "to_date", on_date=None),
 }

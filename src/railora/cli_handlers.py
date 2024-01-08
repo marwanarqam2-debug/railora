@@ -37,6 +37,47 @@ def listed(fn: Callable[[argparse.Namespace, Store], list[T]]) -> Handler:
     return lambda a, s: dicts(fn(a, s))
 
 
+def _bound(
+    args: argparse.Namespace, pos: tuple[str, ...], kw: dict[str, str | None]
+) -> tuple[list[object], dict[str, object]]:
+    """Positional and keyword domain arguments from parsed attributes.
+
+    A keyword mapped to None reads the attribute of the same name;
+    a keyword mapped to a string reads that attribute, which is how
+    --station feeds station_code without restating the translation
+    in every dispatch table.
+    """
+    return [getattr(args, name) for name in pos], {
+        name: getattr(args, attr or name) for name, attr in kw.items()
+    }
+
+
+def _invoke(
+    fn: Callable[..., object],
+    args: argparse.Namespace,
+    store: Store,
+    pos: tuple[str, ...],
+    kw: dict[str, str | None],
+) -> object:
+    positional, keywords = _bound(args, pos, kw)
+    return fn(store, *positional, **keywords)
+
+
+def call(fn: Callable[..., object], *pos: str, **kw: str | None) -> Handler:
+    """A handler calling one domain function with mapped attributes."""
+    return lambda a, s: _invoke(fn, a, s, pos, kw)
+
+
+def presented(fn: Callable[..., Presentable], *pos: str, **kw: str | None) -> Handler:
+    """As call, presenting the returned record as a dict."""
+    return lambda a, s: _invoke(fn, a, s, pos, kw).to_dict()  # type: ignore[attr-defined]
+
+
+def listed_kwargs(fn: Callable[..., list[T]], *pos: str, **kw: str | None) -> Handler:
+    """As call, presenting every row of a domain listing."""
+    return lambda a, s: dicts(_invoke(fn, a, s, pos, kw))  # type: ignore[arg-type]
+
+
 def reference_handler(
     search: Callable[[str], object],
     entry: Callable[[str], object],

@@ -14,11 +14,13 @@ import railora.structure_systems as systems
 import railora.structures as structures
 from railora.cli_handlers import (
     Handler,
+    call,
     dated_report,
     dicts,
     glossary_handler,
     handbook_handler,
-    listed,
+    listed_kwargs,
+    presented,
     range_report,
     reference_handler,
 )
@@ -95,7 +97,7 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
     "status": lambda a, s: structures.set_structure_status(
         s, a.actor, a.code, a.status, reason=a.reason or ""
     ).to_dict(),
-    "check-unit": lambda a, s: structures.check_unit(s, a.code, a.unit),
+    "check-unit": call(structures.check_unit, "code", "unit"),
     "inspect": lambda a, s: inspections.record_inspection(
         s,
         a.actor,
@@ -110,24 +112,22 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
         defect_category=a.defect_category,
         defect_grade=a.defect_grade,
     ).to_dict(),
-    "inspections": listed(
-        lambda a, s: inspections.list_inspections(
-            s, structure_code=a.structure, regime=a.regime, severity=a.severity
-        )
+    "inspections": listed_kwargs(
+        inspections.list_inspections, structure_code="structure", regime=None, severity=None
     ),
-    "inspection-show": lambda a, s: inspections.get_inspection(s, a.reference).to_dict(),
+    "inspection-show": presented(inspections.get_inspection, "reference"),
     "inspections-due": dated_report(inspections.inspection_due),
-    "defect-report": lambda a, s: inspections.report_defect(
-        s,
-        a.actor,
-        a.code,
-        category=a.category,
-        grade=a.grade,
-        description=a.description,
-        reported_on=a.date,
-        inspection_reference=a.inspection,
-        possession_id=a.possession,
-    ).to_dict(),
+    "defect-report": presented(
+        inspections.report_defect,
+        "actor",
+        "code",
+        category=None,
+        grade=None,
+        description=None,
+        reported_on="date",
+        inspection_reference="inspection",
+        possession_id="possession",
+    ),
     "defects": lambda a, s: _dated_list(
         inspections.list_defects(
             s,
@@ -138,7 +138,7 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
         ),
         a.on_date,
     ),
-    "defect-show": lambda a, s: inspections.get_defect(s, a.reference).to_dict(),
+    "defect-show": presented(inspections.get_defect, "reference"),
     "defect-monitor": _defect_transition("monitoring"),
     "defect-planned": _defect_transition("remedial_planned"),
     "defect-reopen": _defect_transition("open"),
@@ -155,12 +155,10 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
         estimated_cents=(parse_money_cents(a.estimate, field="estimate") if a.estimate else 0),
         contractor=a.contractor or "",
     ).to_dict(),
-    "works": listed(
-        lambda a, s: inspections.list_works(
-            s, structure_code=a.structure, status=a.status, kind=a.kind
-        )
+    "works": listed_kwargs(
+        inspections.list_works, structure_code="structure", status=None, kind=None
     ),
-    "work-show": lambda a, s: inspections.get_work(s, a.reference).to_dict(),
+    "work-show": presented(inspections.get_work, "reference"),
     "work-approve": _work_transition("approved"),
     "work-start": _work_transition("in_progress"),
     "work-cancel": _work_transition("cancelled"),
@@ -188,7 +186,7 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
         systems.list_systems(s, structure_code=a.structure, system=a.system, status=a.status),
         a.on_date,
     ),
-    "system-show": lambda a, s: systems.get_system(s, a.code, a.system, a.name).to_dict(),
+    "system-show": presented(systems.get_system, "code", "system", "name"),
     "system-status": lambda a, s: systems.set_system_status(
         s, a.actor, a.code, a.system, a.name, a.status, reason=a.reason or ""
     ).to_dict(),
@@ -205,10 +203,8 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
         measured_unit=a.measured_unit or "",
         findings=a.findings or "",
     ).to_dict(),
-    "system-tests": listed(
-        lambda a, s: systems.list_tests(s, structure_code=a.structure, result=a.result)
-    ),
-    "evacuation": lambda a, s: systems.evacuation_readiness(s, a.code, on_date=a.on_date),
+    "system-tests": listed_kwargs(systems.list_tests, structure_code="structure", result=None),
+    "evacuation": call(systems.evacuation_readiness, "code", on_date=None),
     "strike": lambda a, s: events.record_strike(
         s,
         a.actor,
@@ -224,80 +220,70 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
         delay_min=a.delay_min or 0,
         description=a.description or "",
     ).to_dict(),
-    "strikes": listed(
-        lambda a, s: events.list_strikes(
-            s, structure_code=a.structure, status=a.status, damage=a.damage
-        )
+    "strikes": listed_kwargs(
+        events.list_strikes, structure_code="structure", status=None, damage=None
     ),
-    "strike-show": lambda a, s: events.get_strike(s, a.reference).to_dict(),
+    "strike-show": presented(events.get_strike, "reference"),
     "strike-investigate": _strike_transition("investigating"),
     "strike-close": _strike_transition("closed"),
-    "watch": lambda a, s: events.raise_watch(
-        s,
-        a.actor,
-        a.code,
-        kind=a.kind,
-        level=a.level,
-        starts_on=a.starts,
-        ends_on=a.ends,
-        action=a.action,
-        weather_reference=a.weather,
-        river_level_mm=a.river_level_mm,
-        threshold_mm=a.threshold_mm,
-    ).to_dict(),
-    "watches": listed(
-        lambda a, s: events.list_watches(
-            s, structure_code=a.structure, status=a.status, kind=a.kind, on_date=a.on_date
-        )
+    "watch": presented(
+        events.raise_watch,
+        "actor",
+        "code",
+        kind=None,
+        level=None,
+        starts_on="starts",
+        ends_on="ends",
+        action=None,
+        weather_reference="weather",
+        river_level_mm=None,
+        threshold_mm=None,
     ),
-    "watch-show": lambda a, s: events.get_watch(s, a.reference).to_dict(),
-    "watch-stand-down": lambda a, s: events.stand_down_watch(
-        s, a.actor, a.reference, on_date=a.on_date
-    ).to_dict(),
+    "watches": listed_kwargs(
+        events.list_watches, structure_code="structure", status=None, kind=None, on_date=None
+    ),
+    "watch-show": presented(events.get_watch, "reference"),
+    "watch-stand-down": presented(events.stand_down_watch, "actor", "reference", on_date=None),
     "watch-board": dated_report(events.watch_board),
-    "restrict": lambda a, s: restrictions.impose_restriction(
-        s,
-        a.actor,
-        a.code,
-        kind=a.kind,
-        imposed_on=a.imposed,
-        expires_on=a.expires,
-        reason=a.reason,
-        limit_kmh=a.limit_kmh,
-        max_axle_tenths_t=a.max_axle_tenths_t,
-        max_height_mm=a.max_height_mm,
-        defect_reference=a.defect,
-    ).to_dict(),
-    "restrictions": listed(
-        lambda a, s: restrictions.list_restrictions(
-            s,
-            structure_code=a.structure,
-            status=a.status,
-            kind=a.kind,
-            section_from=a.section_from,
-            section_to=a.section_to,
-            on_date=a.on_date,
-        )
+    "restrict": presented(
+        restrictions.impose_restriction,
+        "actor",
+        "code",
+        kind=None,
+        imposed_on="imposed",
+        expires_on="expires",
+        reason=None,
+        limit_kmh=None,
+        max_axle_tenths_t=None,
+        max_height_mm=None,
+        defect_reference="defect",
     ),
-    "restriction-show": lambda a, s: restrictions.get_restriction(s, a.reference).to_dict(),
+    "restrictions": listed_kwargs(
+        restrictions.list_restrictions,
+        structure_code="structure",
+        status=None,
+        kind=None,
+        section_from=None,
+        section_to=None,
+        on_date=None,
+    ),
+    "restriction-show": presented(restrictions.get_restriction, "reference"),
     "restriction-lift": lambda a, s: restrictions.lift_restriction(
         s, a.actor, a.reference, on_date=a.on_date, note=a.note or ""
     ).to_dict(),
-    "limits": lambda a, s: restrictions.effective_limits(
-        s, a.from_code, a.to_code, on_date=a.on_date
-    ),
-    "health-index": lambda a, s: reports.health_index(s, a.code, on_date=a.on_date),
-    "health-register": lambda a, s: reports.health_register(s, on_date=a.on_date),
+    "limits": call(restrictions.effective_limits, "from_code", "to_code", on_date=None),
+    "health-index": call(reports.health_index, "code", on_date=None),
+    "health-register": call(reports.health_register, on_date=None),
     "plan": lambda a, s: reports.structure_plan(
         s, on_date=a.on_date, horizon_days=a.horizon_days or 365
     ),
     "report": range_report(reports.structure_report),
-    "snapshot": lambda a, s: reports.snapshot(s, on_date=a.on_date),
-    "defect-ageing": lambda a, s: analytics.defect_ageing(s, on_date=a.on_date),
-    "examination-compliance": lambda a, s: analytics.examination_compliance(s, on_date=a.on_date),
+    "snapshot": call(reports.snapshot, on_date=None),
+    "defect-ageing": call(analytics.defect_ageing, on_date=None),
+    "examination-compliance": call(analytics.examination_compliance, on_date=None),
     "strike-profile": range_report(analytics.strike_profile),
     "restriction-burden": range_report(analytics.restriction_burden),
-    "readiness-board": lambda a, s: analytics.readiness_board(s, on_date=a.on_date),
+    "readiness-board": call(analytics.readiness_board, on_date=None),
     "watch-history": range_report(analytics.watch_history),
     "handbook": handbook_handler(handbook_module),
     "glossary": glossary_handler(glossary_module),
