@@ -67,18 +67,18 @@ def defect_ageing(store: Store, *, on_date: str) -> values.Report:
         )
     entries.sort(key=lambda entry: (-int(entry["days_overdue"]), -int(entry["grade"])))  # type: ignore[arg-type]
     overdue = sum(1 for entry in entries if int(entry["days_overdue"]) > 0)  # type: ignore[arg-type]
-    return {
-        "on": day.isoformat(),
-        "open_defects": len(open_defects),
-        "overdue_defects": overdue,
-        "grade_4_plus": sum(1 for defect in open_defects if defect.grade >= 4),
-        "by_age_bucket": records.ranked_counter(dict(buckets), key="bucket"),
-        "by_band": records.ranked_counter(dict(bands), key="band"),
-        "by_structure": records.ranked_counter(dict(by_structure), key="structure"),
-        "overdue_by_structure": records.ranked_counter(dict(overdue_by_structure), key="structure"),
-        "defects": entries,
-        "partial": overdue > 0,
-    }
+    return values.dated_entry(
+        day,
+        open_defects=len(open_defects),
+        overdue_defects=overdue,
+        grade_4_plus=sum(1 for defect in open_defects if defect.grade >= 4),
+        by_age_bucket=records.ranked_counter(dict(buckets), key="bucket"),
+        by_band=records.ranked_counter(dict(bands), key="band"),
+        by_structure=records.ranked_counter(dict(by_structure), key="structure"),
+        overdue_by_structure=records.ranked_counter(dict(overdue_by_structure), key="structure"),
+        defects=entries,
+        partial=overdue > 0,
+    )
 
 
 def examination_compliance(store: Store, *, on_date: str) -> values.Report:
@@ -117,13 +117,13 @@ def examination_compliance(store: Store, *, on_date: str) -> values.Report:
                 "compliance_percent": values.ratio_percent(current, len(live)),
             }
         )
-    return {
-        "on": day.isoformat(),
-        "structures": len(live),
-        "regimes": regimes,
-        "examinations_due": total_due,
-        "partial": total_due > 0,
-    }
+    return values.dated_entry(
+        day,
+        structures=len(live),
+        regimes=regimes,
+        examinations_due=total_due,
+        partial=total_due > 0,
+    )
 
 
 def strike_profile(store: Store, from_date: str, to_date: str) -> values.Report:
@@ -216,14 +216,14 @@ def readiness_board(store: Store, *, on_date: str) -> values.Report:
         )
     )
     unready = sum(1 for entry in entries if not entry["ready"])
-    return {
-        "on": day.isoformat(),
-        "tunnels": len(entries),
-        "ready": len(entries) - unready,
-        "unready": unready,
-        "entries": entries,
-        "partial": unready > 0,
-    }
+    return values.dated_entry(
+        day,
+        tunnels=len(entries),
+        ready=len(entries) - unready,
+        unready=unready,
+        entries=entries,
+        partial=unready > 0,
+    )
 
 
 def watch_history(store: Store, from_date: str, to_date: str) -> values.Report:

@@ -188,16 +188,16 @@ def health_register(store: Store, *, on_date: str) -> values.Report:
             str(entry["structure"]),
         )
     )
-    return {
-        "on": day.isoformat(),
-        "structures": entries,
-        "poor_or_worse": sum(
+    return values.dated_entry(
+        day,
+        structures=entries,
+        poor_or_worse=sum(
             1
             for entry in entries
             if isinstance(entry["health_index"], (int, float)) and entry["health_index"] < 60
         ),
-        "partial": any(bool(entry["partial"]) for entry in entries),
-    }
+        partial=any(bool(entry["partial"]) for entry in entries),
+    )
 
 
 def structure_plan(store: Store, *, on_date: str, horizon_days: int = 365) -> values.Report:
@@ -332,23 +332,23 @@ def snapshot(store: Store, *, on_date: str) -> values.Report:
     ]
     systems = structure_systems.list_systems(store)
     present_kinds = [k for k in structures.STRUCTURE_KINDS if any(e.kind == k for e in live)]
-    return {
-        "on": day.isoformat(),
-        "structures": len(live),
-        "by_kind": records.ranked_counter(
+    return values.dated_entry(
+        day,
+        structures=len(live),
+        by_kind=records.ranked_counter(
             {kind: sum(1 for e in live if e.kind == kind) for kind in present_kinds},
             key="kind",
         ),
-        "closed": sum(1 for entry in live if entry.status == "closed"),
-        "restricted": sum(1 for entry in live if entry.status == "restricted"),
-        "open_defects": len(defects),
-        "grade_4_plus_defects": sum(1 for defect in defects if defect.grade >= 4),
-        "overdue_defects": sum(1 for defect in defects if defect.remedial_due_on < str(day)),
-        "live_restrictions": len(restrictions),
-        "closures_in_force": sum(1 for row in restrictions if row.kind == "closure"),
-        "failed_systems": sum(1 for entry in systems if entry.status == "failed"),
-        "open_strikes": sum(
+        closed=sum(1 for entry in live if entry.status == "closed"),
+        restricted=sum(1 for entry in live if entry.status == "restricted"),
+        open_defects=len(defects),
+        grade_4_plus_defects=sum(1 for defect in defects if defect.grade >= 4),
+        overdue_defects=sum(1 for defect in defects if defect.remedial_due_on < str(day)),
+        live_restrictions=len(restrictions),
+        closures_in_force=sum(1 for row in restrictions if row.kind == "closure"),
+        failed_systems=sum(1 for entry in systems if entry.status == "failed"),
+        open_strikes=sum(
             1 for strike in structure_events.list_strikes(store) if strike.status != "closed"
         ),
-        "watches_in_force": len(structure_events.list_watches(store, on_date=day.isoformat())),
-    }
+        watches_in_force=len(structure_events.list_watches(store, on_date=day.isoformat())),
+    )

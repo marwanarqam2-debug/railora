@@ -300,6 +300,11 @@ def inspection_interval(default_days: int, stated_days: int | None) -> int:
     return int_range(days, "inspection_interval_days", 1, 3650)
 
 
+def dated_entry(day: date, **extra: object) -> dict[str, object]:
+    """The ``on`` envelope every dated answer carries, plus its fields."""
+    return {"on": day.isoformat(), **extra}
+
+
 def plan_fields(day: date, horizon: int, **extra: object) -> dict[str, object]:
     """The ``on``/``horizon_days`` envelope a dated plan answer carries."""
     return {"on": day.isoformat(), "horizon_days": horizon, **extra}

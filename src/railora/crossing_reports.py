@@ -204,18 +204,18 @@ def risk_register(store: Store, on_date: str) -> values.Report:
     for entry in entries:
         band = str(entry["risk_band"] or "unassessed")
         bands[band] = bands.get(band, 0) + 1
-    return {
-        "on": day.isoformat(),
-        "register": entries,
-        "bands": bands,
-        "unassessed": unassessed,
-        "review_overdue": review_overdue,
-        "high_or_worse": [
+    return values.dated_entry(
+        day,
+        register=entries,
+        bands=bands,
+        unassessed=unassessed,
+        review_overdue=review_overdue,
+        high_or_worse=[
             str(entry["crossing"])
             for entry in entries
             if entry["risk_band"] in ("high", "intolerable")
         ],
-    }
+    )
 
 
 def lineside_summary(store: Store, on_date: str) -> values.Report:
@@ -240,9 +240,9 @@ def lineside_summary(store: Store, on_date: str) -> values.Report:
     open_trespass = store.scalar_int(
         "SELECT COUNT(*) AS n FROM trespass_reports WHERE status = 'open'", (), "n"
     )
-    return {
-        "on": day.isoformat(),
-        "by_section": by_section,
-        "open_trespass_reports": open_trespass,
-        "remedial_overdue": sum(int(str(row["remedial_overdue"] or 0)) for row in by_section),
-    }
+    return values.dated_entry(
+        day,
+        by_section=by_section,
+        open_trespass_reports=open_trespass,
+        remedial_overdue=sum(int(str(row["remedial_overdue"] or 0)) for row in by_section),
+    )

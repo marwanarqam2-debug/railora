@@ -431,9 +431,9 @@ def watch_board(store: Store, on_date: str) -> values.Report:
     day = values.on_day(on_date)
     live = list_watches(store, on_date=day.isoformat())
     live.sort(key=lambda watch: (-_LEVEL_RANK[watch.effective_level], watch.structure_code))
-    return {
-        "on": day.isoformat(),
-        "watches": [watch.to_dict() for watch in live],
-        "alarms": sum(1 for watch in live if watch.effective_level == "alarm"),
-        "partial": any(watch.effective_level == "alarm" for watch in live),
-    }
+    return values.dated_entry(
+        day,
+        watches=[watch.to_dict() for watch in live],
+        alarms=sum(1 for watch in live if watch.effective_level == "alarm"),
+        partial=any(watch.effective_level == "alarm" for watch in live),
+    )

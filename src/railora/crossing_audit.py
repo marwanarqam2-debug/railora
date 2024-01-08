@@ -163,10 +163,10 @@ def crossing_audit(store: Store, on_date: str) -> values.Report:
     findings.sort(
         key=lambda f: (severity_order[str(f["severity"])], str(f["crossing"]), str(f["rule"]))
     )
-    return {
-        "on": day.isoformat(),
-        "findings": findings,
-        "finding_count": len(findings),
-        "critical": sum(1 for f in findings if f["severity"] == "critical"),
-        "clean": not findings,
-    }
+    return values.dated_entry(
+        day,
+        findings=findings,
+        finding_count=len(findings),
+        critical=sum(1 for f in findings if f["severity"] == "critical"),
+        clean=not findings,
+    )
