@@ -270,12 +270,12 @@ def route_stations(legs: list[values.Report]) -> set[str]:
 
 def load_membership(store: Store, flow_id: int) -> values.Report | None:
     """The load a flow is consolidated into, if any, with its status."""
-    row = store.fetchone(
+    return store.optional(
         "SELECT l.reference AS reference, l.status AS status FROM freight_loads l "
         "JOIN freight_load_flows lf ON lf.load_id = l.id WHERE lf.flow_id = ?",
         (flow_id,),
+        dict,
     )
-    return dict(row) if row is not None else None
 
 
 def dwell_cents(store: Store, flow: FreightFlow) -> int:

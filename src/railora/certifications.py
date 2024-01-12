@@ -63,12 +63,12 @@ _CERT_SELECT = (
 
 
 def _live_cert(store: Store, crew_id: int, kind: str) -> Certification | None:
-    row = store.fetchone(
+    return store.optional(
         _CERT_SELECT + "WHERE c.crew_id = ? AND c.kind = ? AND c.status = 'live' "
         "ORDER BY c.expires_on DESC, c.id DESC LIMIT 1",
         (crew_id, kind),
+        _cert_from_row,
     )
-    return _cert_from_row(row) if row is not None else None
 
 
 get_certification = records.key_getter(

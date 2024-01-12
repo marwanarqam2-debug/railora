@@ -274,13 +274,13 @@ def _check_assignable(store: Store, service: timetable.Service, unit: StockUnit)
 
 
 def _open_maintenance_due(store: Store, unit: StockUnit, service_date: str) -> values.Report | None:
-    row = store.fetchone(
+    return store.optional(
         "SELECT kind, description, due_date FROM maintenance_records "
         "WHERE unit_id = ? AND status IN ('scheduled', 'in_progress') "
         "AND due_date <= ? ORDER BY due_date, id LIMIT 1",
         (unit.id, service_date),
+        dict,
     )
-    return dict(row) if row is not None else None
 
 
 def maintenance_warnings(store: Store, service: timetable.Service) -> list[values.Report]:

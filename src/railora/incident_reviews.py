@@ -63,8 +63,9 @@ get_review = records.key_getter(
 
 def review_for_incident(store: Store, incident_id: int) -> IncidentReview | None:
     incidents.get_incident(store, incident_id)
-    row = store.fetchone("SELECT * FROM incident_reviews WHERE incident_id = ?", (incident_id,))
-    return _from_row(row) if row is not None else None
+    return store.optional(
+        "SELECT * FROM incident_reviews WHERE incident_id = ?", (incident_id,), _from_row
+    )
 
 
 def open_review(store: Store, actor: str | None, incident_id: int) -> IncidentReview:

@@ -168,14 +168,14 @@ def list_filtered(
 
 def profile_for(store: Store, station_code: str) -> AccessibilityProfile | None:
     sql = "SELECT * FROM station_accessibility_profiles WHERE station_code = ?"
-    row = store.fetchone(sql, (network.require_station_code(store, station_code),))
-    return _profile_from_row(row) if row is not None else None
+    return store.optional(
+        sql, (network.require_station_code(store, station_code),), _profile_from_row
+    )
 
 
 def active_audit(store: Store, station_code: str) -> AccessibilityAudit | None:
     sql = "SELECT * FROM accessibility_audits WHERE station_code = ? AND status = 'active'"
-    row = store.fetchone(sql, (station_code,))
-    return _audit_from_row(row) if row is not None else None
+    return store.optional(sql, (station_code,), _audit_from_row)
 
 
 def record_audit(

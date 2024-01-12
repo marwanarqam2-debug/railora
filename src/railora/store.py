@@ -210,6 +210,13 @@ class Store:
         """Fetch rows and map each through ``factory`` in one expression."""
         return [factory(row) for row in self.fetchall(sql, params)]
 
+    def optional(
+        self, sql: str, params: Sequence[object], factory: Callable[[sqlite3.Row], _T]
+    ) -> _T | None:
+        """Fetch at most one row and map it, or None when absent."""
+        row = self.fetchone(sql, params)
+        return factory(row) if row is not None else None
+
     def scalar_int(self, sql: str, params: Sequence[object], column: str) -> int:
         """One aggregate integer, treating a missing aggregate row as zero."""
         row = self.fetchone(sql, params)

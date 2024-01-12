@@ -209,12 +209,12 @@ def list_sections(store: Store, *, station: str | None = None) -> list[Section]:
 
 
 def section_between(store: Store, first: str, second: str) -> Section | None:
-    row = store.fetchone(
+    return store.optional(
         "SELECT * FROM sections WHERE (from_code = ? AND to_code = ?) "
         "OR (from_code = ? AND to_code = ?)",
         (first, second, second, first),
+        _section_from_row,
     )
-    return _section_from_row(row) if row is not None else None
 
 
 def require_section(store: Store, from_code: str, to_code: str) -> Section:
