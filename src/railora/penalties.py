@@ -92,13 +92,12 @@ class PenaltyNotice(records.ReferencedRecord):
 
     presentation_drop_extra = ("fare_cents", "amount_cents", "late_fee_cents")
 
-    def presentation_extra(self) -> values.Report:
-        return records.money_presentation(
-            fare=self.fare_cents,
-            amount=self.amount_cents,
-            late_fee=self.late_fee_cents,
-            total=self.total_cents,
-        )
+    presentation_money = (
+        ("fare", "fare_cents"),
+        ("amount", "amount_cents"),
+        ("late_fee", "late_fee_cents"),
+        ("total", "total_cents"),
+    )
 
 
 _PENALTY_SELECT = (

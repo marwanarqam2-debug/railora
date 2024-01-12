@@ -63,12 +63,11 @@ class RetailLease(records.ReferencedRecord):
         """Last day the tenant holds the unit, termination included."""
         return self.ended_on or self.ends_on
 
-    def presentation_extra(self) -> values.Report:
-        return records.money_presentation(
-            rent_monthly=self.rent_cents_monthly,
-            deposit=self.deposit_cents,
-            deposit_held=self.deposit_held_cents,
-        )
+    presentation_money = (
+        ("rent_monthly", "rent_cents_monthly"),
+        ("deposit", "deposit_cents"),
+        ("deposit_held", "deposit_held_cents"),
+    )
 
 
 _LEASE_SELECT = (

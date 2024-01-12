@@ -39,8 +39,7 @@ class WorkOrder(records.ReferencedRecord):
 
     presentation_drop_extra = ("estimated_cost_cents",)
 
-    def presentation_extra(self) -> values.Report:
-        return records.money_presentation(estimated_cost=self.estimated_cost_cents)
+    presentation_money = (("estimated_cost", "estimated_cost_cents"),)
 
 
 _work_order_from_row = records.row_factory(WorkOrder)

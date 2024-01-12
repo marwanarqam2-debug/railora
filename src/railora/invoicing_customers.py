@@ -30,8 +30,7 @@ class FreightCustomer(records.Record):
 
     presentation_drop = ("credit_limit_cents",)
 
-    def presentation_extra(self) -> values.Report:
-        return records.money_presentation(credit_limit=self.credit_limit_cents)
+    presentation_money = (("credit_limit", "credit_limit_cents"),)
 
 
 _customer_from_row = records.row_factory(FreightCustomer)

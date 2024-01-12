@@ -37,8 +37,7 @@ class WaitlistEntry(records.LegRecord):
 
     presentation_drop_extra = ("price_cents",)
 
-    def presentation_extra(self) -> values.Report:
-        return records.money_presentation(price=self.price_cents)
+    presentation_money = (("price", "price_cents"),)
 
 
 _SELECT = (

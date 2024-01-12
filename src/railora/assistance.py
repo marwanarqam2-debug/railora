@@ -53,8 +53,7 @@ class AssistanceBooking(records.Record):
     compensation_status: str = "none"
     compensation_note: str = ""
 
-    def presentation_extra(self) -> values.Report:
-        return records.money_presentation(compensation=self.compensation_cents)
+    presentation_money = (("compensation", "compensation_cents"),)
 
 
 _booking_from_row = records.row_factory(AssistanceBooking)

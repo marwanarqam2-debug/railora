@@ -36,8 +36,7 @@ class PayRate(records.ReferencedRecord):
 
     presentation_drop_extra = ("hourly_cents",)
 
-    def presentation_extra(self) -> values.Report:
-        return records.money_presentation(hourly=self.hourly_cents)
+    presentation_money = (("hourly", "hourly_cents"),)
 
 
 @dataclass(frozen=True)
@@ -57,8 +56,7 @@ class Payslip(records.ReferencedRecord):
 
     presentation_drop_extra = ("gross_cents",)
 
-    def presentation_extra(self) -> values.Report:
-        return records.money_presentation(gross=self.gross_cents)
+    presentation_money = (("gross", "gross_cents"),)
 
 
 _rate_from_row = records.row_factory(PayRate)

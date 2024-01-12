@@ -126,9 +126,13 @@ class Record:
     # so a subclass adds to the inherited set instead of restating it.
     presentation_drop_extra: ClassVar[tuple[str, ...]] = ()
     presentation_rename: ClassVar[dict[str, str]] = {}
+    # (presented name, cents attribute) pairs formatted as money.
+    presentation_money: ClassVar[tuple[tuple[str, str], ...]] = ()
 
     def presentation_extra(self) -> values.Report:
-        return {}
+        return money_presentation(
+            **{name: getattr(self, attr) for name, attr in self.presentation_money}
+        )
 
     def to_dict(self) -> values.Report:
         return to_dict(
