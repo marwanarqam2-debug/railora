@@ -235,6 +235,19 @@ def _scoped_location(
     )
 
 
+_list_hazards = records.list_factory(
+    _HAZARD_SELECT,
+    _hazard_from_row,
+    "h.residual_likelihood * h.residual_severity DESC, h.review_due_on, h.id",
+    (
+        records.choice_filter("status", "h.status", HAZARD_STATUSES, field="status"),
+        records.choice_filter("scope", "h.scope", HAZARD_SCOPES, field="scope"),
+        records.choice_filter("category", "h.category", HAZARD_CATEGORIES, field="category"),
+        records.store_filter("station_code", "h.station_code", network.station_code_or_none),
+    ),
+)
+
+
 def list_hazards(
     store: Store,
     *,
@@ -245,21 +258,10 @@ def list_hazards(
     station_code: str | None = None,
 ) -> list[values.Report]:
     """The register as of a day, worst residual risk first."""
-    register_day = values.on_day(on_date)
-    filters = (
-        values.choice_or_none(status, HAZARD_STATUSES, field="status"),
-        values.choice_or_none(scope, HAZARD_SCOPES, field="scope"),
-        values.choice_or_none(category, HAZARD_CATEGORIES, field="category"),
-        network.station_code_or_none(store, station_code),
+    hazards = _list_hazards(
+        store, status=status, scope=scope, category=category, station_code=station_code
     )
-    hazards = store.query(
-        _HAZARD_SELECT + "WHERE (? IS NULL OR h.status = ?) AND (? IS NULL OR h.scope = ?) "
-        "AND (? IS NULL OR h.category = ?) AND (? IS NULL OR h.station_code = ?) "
-        "ORDER BY h.residual_likelihood * h.residual_severity DESC, h.review_due_on, h.id",
-        tuple(value for item in filters for value in (item, item)),
-        _hazard_from_row,
-    )
-    return [hazard.dated_dict(register_day) for hazard in hazards]
+    return [hazard.dated_dict(values.on_day(on_date)) for hazard in hazards]
 
 
 def live_hazard(store: Store, reference: str, action: str) -> Hazard:

@@ -190,6 +190,21 @@ def _standing_day(on_date: str | None) -> date:
     return values.parse_date(on_date, field="on date")
 
 
+_list_certifications = records.list_factory(
+    _CERT_SELECT,
+    _cert_from_row,
+    "m.code, c.kind, c.expires_on",
+    (
+        records.store_filter(
+            "crew_code",
+            "c.crew_id",
+            lambda store, code: crew.get_member(store, code).id if code else None,
+        ),
+        records.choice_filter("kind", "c.kind", CERT_KINDS, field="kind"),
+    ),
+)
+
+
 def list_certifications(
     store: Store,
     *,
@@ -198,15 +213,8 @@ def list_certifications(
     on_date: str | None = None,
 ) -> list[values.Report]:
     as_of = _standing_day(on_date)
-    cert_crew_id = crew.get_member(store, crew_code).id if crew_code else None
-    cert_kind = values.choice_or_none(kind, CERT_KINDS, field="kind")
-    listed_certs = store.query(
-        _CERT_SELECT + "WHERE (? IS NULL OR c.crew_id = ?) AND (? IS NULL OR c.kind = ?) "
-        "ORDER BY m.code, c.kind, c.expires_on",
-        records.nullable_params(cert_crew_id, cert_kind),
-        _cert_from_row,
-    )
-    return [cert.view(as_of) for cert in listed_certs]
+    listed = _list_certifications(store, crew_code=crew_code, kind=kind)
+    return [cert.view(as_of) for cert in listed]
 
 
 def member_compliance(store: Store, crew_code: str, *, on_date: str | None = None) -> values.Report:

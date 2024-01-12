@@ -76,13 +76,13 @@ get_load = records.reference_getter(
 )
 
 
-def list_loads(store: Store, *, status: str | None = None) -> list[FreightLoad]:
-    wanted = values.choice_or_none(status, LOAD_STATUSES, field="status")
-    return store.query(
-        _LOAD_SELECT + "WHERE (? IS NULL OR l.status = ?) GROUP BY l.id ORDER BY l.id",
-        (wanted, wanted),
-        _load_from_row,
-    )
+list_loads = records.list_factory(
+    _LOAD_SELECT,
+    _load_from_row,
+    "l.id",
+    (records.choice_filter("status", "l.status", LOAD_STATUSES, field="status"),),
+    group_by="l.id",
+)
 
 
 def _load_of_flow(store: Store, flow_id: int) -> FreightLoad | None:

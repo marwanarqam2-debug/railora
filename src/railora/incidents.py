@@ -242,17 +242,21 @@ def transition_action(
     return get_action(store, action_id)
 
 
+_list_actions = records.list_factory(
+    "SELECT * FROM incident_actions ",
+    _action_from_row,
+    "due_date, id",
+    (
+        records.value_filter("incident_id", "incident_id"),
+        records.choice_filter("status", "status", ACTION_STATUSES, field="status"),
+    ),
+)
+
+
 def list_actions(
     store: Store, incident_id: int, *, status: str | None = None
 ) -> list[IncidentAction]:
-    incident = get_incident(store, incident_id)
-    wanted = values.choice_or_none(status, ACTION_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM incident_actions WHERE incident_id = ? "
-        "AND (? IS NULL OR status = ?) ORDER BY due_date, id",
-        (incident.id, wanted, wanted),
-        _action_from_row,
-    )
+    return _list_actions(store, incident_id=get_incident(store, incident_id).id, status=status)
 
 
 def overdue_actions(store: Store, on_date: str) -> list[values.Report]:

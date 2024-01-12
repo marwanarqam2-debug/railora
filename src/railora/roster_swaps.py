@@ -168,17 +168,25 @@ def request_swap(
     return _swap_view(store, get_swap(store, reference))
 
 
+_list_swaps = records.list_factory(
+    _SWAP_SELECT,
+    _swap_from_row,
+    "s.id",
+    (
+        records.choice_filter("status", "s.status", SWAP_STATUSES, field="status"),
+        records.store_filter(
+            "crew_code",
+            "s.from_crew_id OR s.to_crew_id",
+            lambda store, code: crew.get_member(store, code).id if code else None,
+        ),
+    ),
+)
+
+
 def list_swaps(
     store: Store, *, status: str | None = None, crew_code: str | None = None
 ) -> list[values.Report]:
-    wanted = values.choice_or_none(status, SWAP_STATUSES, field="status")
-    member_id = crew.get_member(store, crew_code).id if crew_code else None
-    swaps = store.query(
-        _SWAP_SELECT + "WHERE (? IS NULL OR s.status = ?) "
-        "AND (? IS NULL OR s.from_crew_id = ? OR s.to_crew_id = ?) ORDER BY s.id",
-        (wanted, wanted, member_id, member_id, member_id),
-        _swap_from_row,
-    )
+    swaps = _list_swaps(store, status=status, crew_code=crew_code)
     return [_swap_view(store, swap) for swap in swaps]
 
 

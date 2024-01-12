@@ -97,15 +97,19 @@ get_notice = records.reference_getter(
 )
 
 
+_list_notices = records.list_factory(
+    _NOTICE_SELECT,
+    _notice_from_row,
+    "n.issued_on, n.issued_min, n.reference",
+    (
+        records.value_filter("disruption_id", "n.disruption_id"),
+        records.choice_filter("status", "n.status", ("issued", "withdrawn"), field="status"),
+    ),
+)
+
+
 def list_notices(store: Store, reference: str, *, status: str | None = None) -> list[Notice]:
-    wanted_notice_status = values.choice_or_none(status, ("issued", "withdrawn"), field="status")
-    parent_for_notices = get_disruption(store, reference)
-    return store.query(
-        _NOTICE_SELECT + "WHERE n.disruption_id = ? AND (? IS NULL OR n.status = ?) "
-        "ORDER BY n.issued_on, n.issued_min, n.reference",
-        (parent_for_notices.id, wanted_notice_status, wanted_notice_status),
-        _notice_from_row,
-    )
+    return _list_notices(store, disruption_id=get_disruption(store, reference).id, status=status)
 
 
 def withdraw_notice(store: Store, actor: str | None, reference: str) -> Notice:

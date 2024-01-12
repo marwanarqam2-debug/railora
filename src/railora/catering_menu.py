@@ -110,13 +110,16 @@ def reprice_item(store: Store, actor: str | None, code: str, *, price_cents: int
     return get_item(store, code)
 
 
+_list_items = records.list_factory(
+    _ITEM_SELECT,
+    _item_from_row,
+    "category, code",
+    (records.choice_filter("category", "category", ITEM_CATEGORIES, field="category"),),
+)
+
+
 def list_items(
     store: Store, *, category: str | None = None, active_only: bool = False
 ) -> list[CateringItem]:
-    menu_category = values.choice_or_none(category, ITEM_CATEGORIES, field="category")
-    return store.query(
-        _ITEM_SELECT + "WHERE (? IS NULL OR category = ?) AND (? = 0 OR active = 1) "
-        "ORDER BY category, code",
-        (menu_category, menu_category, int(active_only)),
-        _item_from_row,
-    )
+    items = _list_items(store, category=category)
+    return [item for item in items if item.active] if active_only else items

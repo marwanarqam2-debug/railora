@@ -440,17 +440,28 @@ def filtered_list(
     filters: tuple[object, ...],
     order: str,
     factory: Callable[[sqlite3.Row], T],
+    group_by: str = "",
 ) -> list[T]:
     """A filtered listing: nullable-parameter clauses over named columns.
 
     Every register list was the same ``(? IS NULL OR col = ?)`` chain
     assembled by hand; the column names are literals from the calling
     module (never caller input) and every filter value stays a bound
-    parameter, bound twice by :func:`nullable_params`.
+    parameter. A column naming several columns joined by ``OR``
+    matches any of them (a booking at either end station, a swap
+    involving either crew member), binding the value once per column.
     """
-    clauses = " AND ".join(f"(? IS NULL OR {column} = ?)" for column in columns)
+    clauses = []
+    params: list[object] = []
+    for column, value in zip(columns, filters, strict=True):
+        alternatives = column.split(" OR ")
+        clauses.append("(? IS NULL OR " + " OR ".join(f"{alt} = ?" for alt in alternatives) + ")")
+        params.extend([value] * (len(alternatives) + 1))
+    grouping = f" GROUP BY {group_by}" if group_by else ""
     return store.query(
-        select + "WHERE " + clauses + " ORDER BY " + order, nullable_params(*filters), factory
+        select + "WHERE " + " AND ".join(clauses) + grouping + " ORDER BY " + order,
+        tuple(params),
+        factory,
     )
 
 
@@ -641,6 +652,8 @@ def list_factory(
     factory: Callable[[sqlite3.Row], T],
     order: str,
     filters: tuple[StoreFilterSpec, ...],
+    *,
+    group_by: str = "",
 ) -> Callable[..., list[T]]:
     """A register listing declared as store-aware filter specifications.
 
@@ -659,7 +672,7 @@ def list_factory(
             raise ValidationError(f"unknown list filter(s): {', '.join(unknown)}")
         columns = tuple(column for _keywords, column, _resolve in filters)
         bound = tuple(resolve(store, kwargs) for _keywords, _column, resolve in filters)
-        return filtered_list(store, select, columns, bound, order, factory)
+        return filtered_list(store, select, columns, bound, order, factory, group_by)
 
     return listing
 

@@ -281,6 +281,18 @@ def replace_component(
     )
 
 
+_list_components = records.list_factory(
+    _COMPONENT_SELECT,
+    _component_from_row,
+    "u.code, c.kind, c.serial",
+    (
+        records.value_filter("unit_code", "u.code"),
+        records.choice_filter("status", "c.status", COMPONENT_STATUSES, field="status"),
+        records.choice_filter("kind", "c.kind", COMPONENT_KINDS, field="kind"),
+    ),
+)
+
+
 def list_components(
     store: Store,
     *,
@@ -289,12 +301,5 @@ def list_components(
     kind: str | None = None,
     on_date: str | None = None,
 ) -> list[values.Report]:
-    wanted_status = values.choice_or_none(status, COMPONENT_STATUSES, field="status")
-    wanted_kind = values.choice_or_none(kind, COMPONENT_KINDS, field="kind")
-    rows = store.query(
-        _COMPONENT_SELECT + "WHERE (? IS NULL OR u.code = ?) AND (? IS NULL OR c.status = ?) "
-        "AND (? IS NULL OR c.kind = ?) ORDER BY u.code, c.kind, c.serial",
-        records.nullable_params(unit_code, wanted_status, wanted_kind),
-        _component_from_row,
-    )
+    rows = _list_components(store, unit_code=unit_code, status=status, kind=kind)
     return [component_view(store, component, on_date=on_date) for component in rows]

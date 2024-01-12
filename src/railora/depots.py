@@ -164,15 +164,19 @@ def get_road(store: Store, depot_code: str, road_code: str) -> DepotRoad:
     )
 
 
+_list_roads = records.list_factory(
+    "SELECT * FROM depot_roads ",
+    _road_from_row,
+    "code",
+    (
+        records.value_filter("depot_code", "depot_code"),
+        records.choice_filter("status", "status", ROAD_STATUSES, field="status"),
+    ),
+)
+
+
 def list_roads(store: Store, depot_code: str, *, status: str | None = None) -> list[DepotRoad]:
-    depot = get_depot(store, depot_code)
-    wanted = values.choice_or_none(status, ROAD_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM depot_roads WHERE depot_code = ? AND (? IS NULL OR status = ?) "
-        "ORDER BY code",
-        (depot.code, wanted, wanted),
-        _road_from_row,
-    )
+    return _list_roads(store, depot_code=get_depot(store, depot_code).code, status=status)
 
 
 def set_road_status(

@@ -206,6 +206,24 @@ def lift_restriction(
     return get_restriction(store, restriction.reference)
 
 
+_list_restrictions = records.list_factory(
+    _RESTRICTION_SELECT,
+    _restriction_from_row,
+    "r.expires_on, r.id",
+    (
+        records.choice_filter("status", "r.status", RESTRICTION_STATUSES, field="status"),
+        records.section_filter(
+            "r.section_id",
+            lambda store, section_from, section_to: (
+                network.require_section(store, section_from or "", section_to or "").id
+                if section_from or section_to
+                else None
+            ),
+        ),
+    ),
+)
+
+
 def list_restrictions(
     store: Store,
     *,
@@ -214,15 +232,8 @@ def list_restrictions(
     section_to: str | None = None,
     on_date: str | None = None,
 ) -> list[SpeedRestriction]:
-    wanted = values.choice_or_none(status, RESTRICTION_STATUSES, field="status")
-    section_id: int | None = None
-    if section_from or section_to:
-        section_id = network.require_section(store, section_from or "", section_to or "").id
-    rows = store.query(
-        _RESTRICTION_SELECT + "WHERE (? IS NULL OR r.status = ?) "
-        "AND (? IS NULL OR r.section_id = ?) ORDER BY r.expires_on, r.id",
-        (*records.nullable_params(wanted), section_id, section_id),
-        _restriction_from_row,
+    rows = _list_restrictions(
+        store, status=status, section_from=section_from, section_to=section_to
     )
     if on_date:
         rows = [row for row in rows if row.in_force_on(values.on_day(on_date))]

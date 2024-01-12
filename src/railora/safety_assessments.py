@@ -232,6 +232,18 @@ def decide_assessment(
     return get_assessment(store, assessment.reference)
 
 
+_list_assessments = records.list_factory(
+    _ASSESSMENT_SELECT,
+    _assessment_from_row,
+    "id",
+    (
+        records.choice_filter("status", "status", ASSESSMENT_STATUSES, field="status"),
+        records.choice_filter("kind", "kind", ASSESSMENT_KINDS, field="kind"),
+        records.value_filter("possession_id", "possession_id"),
+    ),
+)
+
+
 def list_assessments(
     store: Store,
     *,
@@ -239,14 +251,7 @@ def list_assessments(
     kind: str | None = None,
     possession_id: int | None = None,
 ) -> list[RiskAssessment]:
-    wanted_status = values.choice_or_none(status, ASSESSMENT_STATUSES, field="status")
-    wanted_kind = values.choice_or_none(kind, ASSESSMENT_KINDS, field="kind")
-    rows = store.query(
-        _ASSESSMENT_SELECT + "WHERE (? IS NULL OR status = ?) AND (? IS NULL OR kind = ?) "
-        "AND (? IS NULL OR possession_id = ?) ORDER BY id",
-        records.nullable_params(wanted_status, wanted_kind, possession_id),
-        _assessment_from_row,
-    )
+    rows = _list_assessments(store, status=status, kind=kind, possession_id=possession_id)
     return [_with_hazards(store, assessment) for assessment in rows]
 
 
