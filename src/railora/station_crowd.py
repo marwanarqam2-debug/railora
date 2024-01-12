@@ -73,12 +73,11 @@ class CrowdCount(records.ReferencedRecord):
     def level(self) -> str:
         return crowd_level(self.headcount, self.capacity)
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "counted_at": values.format_clock(self.counted_min),
-            "occupancy_percent": self.occupancy_percent,
-            "level": self.level,
-        }
+    presentation_computed = (
+        ("occupancy_percent", "occupancy_percent"),
+        ("level", "level"),
+    )
+    presentation_clocks = (("counted_at", "counted_min"),)
 
 
 @dataclass(frozen=True)

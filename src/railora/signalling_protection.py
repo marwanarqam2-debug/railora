@@ -255,8 +255,7 @@ class SpadEvent(records.ReferencedRecord):
 
     presentation_drop_extra = ("service_id", "occurred_min")
 
-    def presentation_extra(self) -> values.Report:
-        return {"occurred_at": values.format_clock(self.occurred_min)}
+    presentation_clocks = (("occurred_at", "occurred_min"),)
 
 
 _SPAD_SELECT = (

@@ -43,18 +43,11 @@ class Stabling(records.Record):
 
     presentation_drop = ("starts_min", "planned_out_min", "departed_min")
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "starts": values.format_clock(self.starts_min),
-            "planned_out": (
-                values.format_clock(self.planned_out_min)
-                if self.planned_out_min is not None
-                else None
-            ),
-            "departed": (
-                values.format_clock(self.departed_min) if self.departed_min is not None else None
-            ),
-        }
+    presentation_clocks = (
+        ("starts", "starts_min"),
+        ("planned_out", "planned_out_min"),
+        ("departed", "departed_min"),
+    )
 
 
 _stabling_from_row = records.row_factory(Stabling)

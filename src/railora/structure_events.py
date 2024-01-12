@@ -61,11 +61,8 @@ class BridgeStrike(structures.ReferencedStructureRecord):
         """How far the vehicle stood above the available clearance."""
         return self.vehicle_height_mm - self.clearance_mm
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "occurred_at": values.format_clock(self.occurred_min),
-            "over_height_mm": self.over_height_mm,
-        }
+    presentation_computed = (("over_height_mm", "over_height_mm"),)
+    presentation_clocks = (("occurred_at", "occurred_min"),)
 
 
 @dataclass(frozen=True)

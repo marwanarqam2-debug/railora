@@ -65,13 +65,14 @@ class VulnerableCase(records.ReferencedRecord):
             return None
         return self.found_min - self.reported_min
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "reported_at": values.format_clock(self.reported_min),
-            "found_at": values.format_clock(self.found_min) if self.found_min else None,
-            "minutes_to_reunion": self.minutes_to_reunion,
-            "open": self.open,
-        }
+    presentation_computed = (
+        ("minutes_to_reunion", "minutes_to_reunion"),
+        ("open", "open"),
+    )
+    presentation_clocks = (
+        ("reported_at", "reported_min"),
+        ("found_at", "found_min"),
+    )
 
 
 _CASE_SELECT = "SELECT * FROM vulnerable_cases "

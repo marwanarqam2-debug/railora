@@ -133,6 +133,9 @@ class Record:
     presentation_computed: ClassVar[tuple[tuple[str, str], ...]] = ()
     # Date attributes presented as ISO text under their own name.
     presentation_dates: ClassVar[tuple[str, ...]] = ()
+    # (presented name, minutes attribute) pairs as clock text;
+    # an unset minutes attribute presents as None.
+    presentation_clocks: ClassVar[tuple[tuple[str, str], ...]] = ()
 
     def presentation_extra(self) -> values.Report:
         extra = money_presentation(
@@ -140,6 +143,13 @@ class Record:
         )
         extra.update({name: getattr(self, attr) for name, attr in self.presentation_computed})
         extra.update({name: getattr(self, name).isoformat() for name in self.presentation_dates})
+        extra.update(
+            {
+                name: values.format_clock(minutes) if minutes is not None else None
+                for name, attr in self.presentation_clocks
+                for minutes in (getattr(self, attr),)
+            }
+        )
         return extra
 
     def to_dict(self) -> values.Report:

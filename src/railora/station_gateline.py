@@ -102,13 +102,14 @@ class GatelineFailure(records.ReferencedRecord):
             and not self.manual_gate_opened
         )
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "failed_at": values.format_clock(self.failed_min),
-            "repaired_at": values.format_clock(self.repaired_min) if self.repaired_min else None,
-            "downtime_min": self.downtime_min,
-            "crowd_risk": self.crowd_risk,
-        }
+    presentation_computed = (
+        ("downtime_min", "downtime_min"),
+        ("crowd_risk", "crowd_risk"),
+    )
+    presentation_clocks = (
+        ("failed_at", "failed_min"),
+        ("repaired_at", "repaired_min"),
+    )
 
 
 _COUNT_SELECT = "SELECT * FROM gateline_counts "

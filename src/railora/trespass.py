@@ -50,8 +50,7 @@ class TrespassReport(records.Record):
 
     presentation_drop = ("section_id",)
 
-    def presentation_extra(self) -> values.Report:
-        return {"reported_at": values.format_clock(self.reported_min)}
+    presentation_clocks = (("reported_at", "reported_min"),)
 
 
 _TRESPASS_SELECT = (

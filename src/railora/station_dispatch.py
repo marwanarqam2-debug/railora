@@ -70,21 +70,16 @@ class PlatformDispatch(records.ReferencedRecord):
             return None
         return self.dispatched_min - self.booked_departure_min
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "checklist_complete": self.checklist_complete,
-            "missing_steps": self.missing_steps,
-            "ready_at": values.format_clock(self.ready_min) if self.ready_min else None,
-            "dispatched_at": (
-                values.format_clock(self.dispatched_min) if self.dispatched_min else None
-            ),
-            "booked_departure": (
-                values.format_clock(self.booked_departure_min)
-                if self.booked_departure_min is not None
-                else None
-            ),
-            "delay_min": self.delay_min,
-        }
+    presentation_computed = (
+        ("checklist_complete", "checklist_complete"),
+        ("missing_steps", "missing_steps"),
+        ("delay_min", "delay_min"),
+    )
+    presentation_clocks = (
+        ("ready_at", "ready_min"),
+        ("dispatched_at", "dispatched_min"),
+        ("booked_departure", "booked_departure_min"),
+    )
 
 
 _DISPATCH_SELECT = (

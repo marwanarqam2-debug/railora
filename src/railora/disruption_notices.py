@@ -35,8 +35,7 @@ class Notice(records.Record):
 
     presentation_drop = ("issued_min",)
 
-    def presentation_extra(self) -> values.Report:
-        return {"issued_at": values.format_clock(self.issued_min)}
+    presentation_clocks = (("issued_at", "issued_min"),)
 
 
 _notice_from_row = records.row_factory(Notice)

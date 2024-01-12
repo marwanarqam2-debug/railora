@@ -50,19 +50,10 @@ class AccessibilityProfile(records.Record):
 
     presentation_drop = ("staffed_from_min", "staffed_to_min")
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "staffed_from": (
-                values.format_clock(self.staffed_from_min)
-                if self.staffed_from_min is not None
-                else None
-            ),
-            "staffed_to": (
-                values.format_clock(self.staffed_to_min)
-                if self.staffed_to_min is not None
-                else None
-            ),
-        }
+    presentation_clocks = (
+        ("staffed_from", "staffed_from_min"),
+        ("staffed_to", "staffed_to_min"),
+    )
 
 
 @dataclass(frozen=True)
