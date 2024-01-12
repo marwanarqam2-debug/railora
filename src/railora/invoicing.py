@@ -52,13 +52,12 @@ class FreightInvoice(records.ReferencedRecord):
 
     presentation_drop_extra = ("total_cents", "paid_cents", "credited_cents")
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            **records.money_presentation(
-                total=self.total_cents, paid=self.paid_cents, balance=self.balance_cents
-            ),
-            "credited_cents": self.credited_cents,
-        }
+    presentation_money = (
+        ("total", "total_cents"),
+        ("paid", "paid_cents"),
+        ("balance", "balance_cents"),
+    )
+    presentation_computed = (("credited_cents", "credited_cents"),)
 
 
 _INVOICE_SELECT = (

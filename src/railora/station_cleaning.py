@@ -59,8 +59,7 @@ class CleaningInspection(records.ReferencedRecord):
     def grade(self) -> str:
         return cleaning_grade(self.score)
 
-    def presentation_extra(self) -> values.Report:
-        return {"grade": self.grade}
+    presentation_computed = (("grade", "grade"),)
 
 
 _CLEANING_SELECT = "SELECT * FROM cleaning_inspections "

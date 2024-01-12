@@ -57,11 +57,8 @@ class FoundItem(records.Record):
         found = date.fromisoformat(self.found_on)
         return (found + timedelta(days=RETENTION_DAYS)).isoformat()
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "retention_until": self.retention_until,
-            "estimated_value": values.format_money(self.estimated_value_cents),
-        }
+    presentation_money = (("estimated_value", "estimated_value_cents"),)
+    presentation_computed = (("retention_until", "retention_until"),)
 
 
 _item_from_row = records.row_factory(FoundItem)

@@ -86,8 +86,7 @@ class Signal(records.Record):
     def next_inspection_due_on(self) -> date:
         return self.inspected_anchor + timedelta(days=self.inspection_interval_days)
 
-    def presentation_extra(self) -> values.Report:
-        return {"next_inspection_due_on": self.next_inspection_due_on.isoformat()}
+    presentation_dates = ("next_inspection_due_on",)
 
     def dated_dict(self, on_day: date) -> values.Report:
         """Presentation as of a day, with the inspection clock judged."""

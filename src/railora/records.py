@@ -128,11 +128,19 @@ class Record:
     presentation_rename: ClassVar[dict[str, str]] = {}
     # (presented name, cents attribute) pairs formatted as money.
     presentation_money: ClassVar[tuple[tuple[str, str], ...]] = ()
+    # (presented name, attribute) pairs presented exactly as held:
+    # computed properties and joined names a model adds to its row.
+    presentation_computed: ClassVar[tuple[tuple[str, str], ...]] = ()
+    # Date attributes presented as ISO text under their own name.
+    presentation_dates: ClassVar[tuple[str, ...]] = ()
 
     def presentation_extra(self) -> values.Report:
-        return money_presentation(
+        extra = money_presentation(
             **{name: getattr(self, attr) for name, attr in self.presentation_money}
         )
+        extra.update({name: getattr(self, attr) for name, attr in self.presentation_computed})
+        extra.update({name: getattr(self, name).isoformat() for name in self.presentation_dates})
+        return extra
 
     def to_dict(self) -> values.Report:
         return to_dict(

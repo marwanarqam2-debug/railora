@@ -101,11 +101,10 @@ class StructureWatch(structures.ReferencedStructureRecord):
             return "alarm"
         return self.level
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "threshold_breached": self.threshold_breached,
-            "effective_level": self.effective_level,
-        }
+    presentation_computed = (
+        ("threshold_breached", "threshold_breached"),
+        ("effective_level", "effective_level"),
+    )
 
     def in_force_on(self, day: date) -> bool:
         return self.status == "active" and self.starts_on <= str(day) <= self.ends_on

@@ -49,8 +49,7 @@ class IncidentReview(records.Record):
     def findings_complete(self) -> bool:
         return bool(self.root_cause_category and self.root_cause and self.lessons)
 
-    def presentation_extra(self) -> values.Report:
-        return {"findings_complete": self.findings_complete}
+    presentation_computed = (("findings_complete", "findings_complete"),)
 
 
 _from_row = records.row_factory(IncidentReview)

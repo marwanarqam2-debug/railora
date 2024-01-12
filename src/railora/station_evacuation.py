@@ -52,8 +52,7 @@ class EvacuationDrill(records.ReferencedRecord):
     def unaccounted(self) -> int:
         return self.participants - self.evacuated
 
-    def presentation_extra(self) -> values.Report:
-        return {"unaccounted": self.unaccounted}
+    presentation_computed = (("unaccounted", "unaccounted"),)
 
 
 _DRILL_SELECT = "SELECT * FROM evacuation_drills "

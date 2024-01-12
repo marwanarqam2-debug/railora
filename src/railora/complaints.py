@@ -111,8 +111,7 @@ class Complaint(records.ReferencedRecord):
     root_cause_category: str | None
     root_cause: str
 
-    def presentation_extra(self) -> values.Report:
-        return {"outcome_amount": values.format_money(self.outcome_amount_cents)}
+    presentation_money = (("outcome_amount", "outcome_amount_cents"),)
 
 
 _from_row = records.row_factory(Complaint)

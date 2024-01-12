@@ -87,8 +87,7 @@ class StructureInspection(structures.ReferencedStructureRecord):
         anchor = date.fromisoformat(self.inspected_on)
         return (anchor + timedelta(days=REGIME_INTERVAL_DAYS[self.regime])).isoformat()
 
-    def presentation_extra(self) -> values.Report:
-        return {"next_due_on": self.next_due_on}
+    presentation_computed = (("next_due_on", "next_due_on"),)
 
 
 @dataclass(frozen=True)

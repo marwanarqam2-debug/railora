@@ -27,8 +27,7 @@ class CateringItem(records.Record):
     price_cents: int
     active: bool = True
 
-    def presentation_extra(self) -> values.Report:
-        return {"price": values.format_money(self.price_cents)}
+    presentation_money = (("price", "price_cents"),)
 
 
 _item_from_row = records.row_factory(CateringItem)

@@ -40,8 +40,7 @@ class BikeReservation(records.Record):
     status: str
     booked_on: str
 
-    def presentation_extra(self) -> values.Report:
-        return {"fee": values.format_money(self.fee_cents)}
+    presentation_money = (("fee", "fee_cents"),)
 
 
 _reservation_from_row = records.row_factory(BikeReservation)

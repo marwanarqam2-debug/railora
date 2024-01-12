@@ -68,8 +68,7 @@ class TunnelSystem(structures.StructureRecord):
         anchor = date.fromisoformat(self.last_tested_on or self.installed_on)
         return (anchor + timedelta(days=self.test_interval_days)).isoformat()
 
-    def presentation_extra(self) -> values.Report:
-        return {"next_test_due_on": self.next_test_due_on}
+    presentation_computed = (("next_test_due_on", "next_test_due_on"),)
 
     def dated_dict(self, on_day: date) -> values.Report:
         entry = self.to_dict()

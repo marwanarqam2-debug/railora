@@ -103,12 +103,11 @@ class Asset(records.Record):
         anchor = date.fromisoformat(self.last_inspected_on or self.installed_on)
         return anchor + timedelta(days=self.inspection_interval_days)
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            **records.money_presentation(renewal_cost=self.renewal_cost_cents),
-            "life_expires_on": self.life_expires_on.isoformat(),
-            "next_inspection_due_on": self.next_inspection_due_on.isoformat(),
-        }
+    presentation_money = (("renewal_cost", "renewal_cost_cents"),)
+    presentation_dates = (
+        "life_expires_on",
+        "next_inspection_due_on",
+    )
 
     def dated_dict(self, on_day: date) -> values.Report:
         """Presentation as of a day: remaining life and overdue flags."""

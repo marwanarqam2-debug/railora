@@ -54,8 +54,7 @@ class RosterPeriod(records.Record):
         span = date.fromisoformat(self.ends_on) - date.fromisoformat(self.starts_on)
         return span.days + 1
 
-    def presentation_extra(self) -> values.Report:
-        return {"days": self.days}
+    presentation_computed = (("days", "days"),)
 
 
 @dataclass(frozen=True)
