@@ -849,3 +849,46 @@ class AnalyticsTests(StructureTestCase):
         self.assertEqual(board["unready"], 1)
         history = structure_analytics.watch_history(self.store, "2026-12-01", "2026-12-31")
         self.assertEqual(history["watches"], 0)
+
+    def test_recurrence_variance_and_findings(self) -> None:
+        from railora import structure_analytics
+
+        self.bridge()
+        self.examine()
+        structure_inspections.report_defect(
+            self.store,
+            "sam",
+            "BRG1",
+            category="corrosion",
+            grade=3,
+            description="Second corrosion patch on the same bearing shelf",
+            reported_on="2026-12-20",
+        )
+        recurrence = structure_analytics.defect_recurrence(self.store, "2026-12-01", "2026-12-31")
+        self.assertEqual(recurrence["defects"], 2)
+        self.assertEqual(recurrence["repeat_pairs"], 1)
+        self.assertTrue(recurrence["partial"])
+        variance = structure_analytics.works_variance(self.store, "2026-12-01", "2027-06-30")
+        self.assertEqual(variance["completed"], 0)
+        findings = structure_analytics.findings_trend(self.store, "2026-12-01", "2026-12-31")
+        self.assertEqual(findings["inspections"], 1)
+        self.assertEqual(findings["structures_examined"], 1)
+
+    def test_reliability_age_and_restriction_audit(self) -> None:
+        from railora import structure_analytics
+
+        self.bridge()
+        self.tunnel()
+        self.examine()
+        defect = structure_inspections.list_defects(self.store)[0]
+        self.speed_restriction(
+            "Bearing corrosion", expires_on="2026-12-31", defect_reference=defect.reference
+        )
+        reliability = structure_analytics.system_reliability(self.store, "2026-12-01", "2026-12-31")
+        self.assertEqual(reliability["tests"], 0)
+        ages = structure_analytics.age_profile(self.store, on_date=DAY)
+        self.assertEqual(ages["structures"], 2)
+        audit = structure_analytics.restriction_audit(self.store, on_date=DAY)
+        self.assertEqual(audit["active_restrictions"], 1)
+        self.assertEqual(audit["justified_by_defect"], 1)
+        self.assertEqual(len(audit["expiring_within_30_days"]), 1)

@@ -3204,7 +3204,21 @@ Money is USD cents; axle loads are tenths of a tonne.
   `structure strike-profile --from DATE --to DATE`,
   `structure restriction-burden --from DATE --to DATE`,
   `structure readiness-board --on DATE`,
-  `structure watch-history --from DATE --to DATE`.
+  `structure watch-history --from DATE --to DATE` — ageing,
+  compliance, strike delay, restriction-days, tunnel readiness
+  and watch history.
+- `structure defect-recurrence --from DATE --to DATE`,
+  `structure works-variance --from DATE --to DATE`,
+  `structure findings-trend --from DATE --to DATE`,
+  `structure system-reliability --from DATE --to DATE` — repeat
+  defects by structure and category with closure clocks, estimated
+  against actual works spend by kind and contractor, examination
+  severity and inspector concentration, and tunnel system pass
+  rates with overdue test clocks.
+- `structure age-profile --on DATE`,
+  `structure restriction-audit --on DATE` — the estate by age band
+  (unknown build dates counted, not dropped) and live restrictions
+  by remaining life, expired-but-active named.
 - `structure handbook [--topic TOPIC] [--search WORD]`,
   `structure glossary [--term TERM] [--search WORD]`,
   `structure standards [--standard NAME] [--search WORD]` — the

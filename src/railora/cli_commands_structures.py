@@ -285,6 +285,12 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
     "restriction-burden": range_report(analytics.restriction_burden),
     "readiness-board": call(analytics.readiness_board, on_date=None),
     "watch-history": range_report(analytics.watch_history),
+    "defect-recurrence": range_report(analytics.defect_recurrence),
+    "works-variance": range_report(analytics.works_variance),
+    "findings-trend": range_report(analytics.findings_trend),
+    "system-reliability": range_report(analytics.system_reliability),
+    "age-profile": call(analytics.age_profile, on_date=None),
+    "restriction-audit": call(analytics.restriction_audit, on_date=None),
     "handbook": handbook_handler(handbook_module),
     "glossary": glossary_handler(glossary_module),
     "standards": reference_handler(
