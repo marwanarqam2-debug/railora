@@ -322,6 +322,149 @@ HANDBOOK: dict[str, values.Report] = {
             "structure watch CODE --kind flood --level watch",
         ],
     },
+    "recurrence": {
+        "title": "When the same defect keeps coming back",
+        "guidance": (
+            "One corrosion defect is maintenance; the same "
+            "category returning to the same structure inside a "
+            "year is a design, drainage or coating failure that "
+            "patching will not break. Read recurrence before "
+            "renewing a remedial plan, and judge closures "
+            "against their remedial clocks in the same report, "
+            "because a defect closed late and then repeated "
+            "has cost the railway twice."
+        ),
+        "commands": [
+            "structure defect-recurrence --from DATE --to DATE",
+            "structure defects --structure CODE",
+            "structure defect-ageing --on DATE",
+        ],
+    },
+    "works_variance": {
+        "title": "Estimated against actual remedial spend",
+        "guidance": (
+            "Every remedial work carries an estimate before "
+            "approval and an actual before completion, approved "
+            "by a second person. Variance by kind shows which "
+            "work the estate prices badly; variance by "
+            "contractor shows who prices it badly. Committed "
+            "spend counts planned, approved and in-progress "
+            "works, so a range never looks cheap merely "
+            "because its bills have not landed yet."
+        ),
+        "commands": [
+            "structure works-variance --from DATE --to DATE",
+            "structure works --structure CODE",
+            "structure work-complete REF --actual-cents N",
+        ],
+    },
+    "findings_trend": {
+        "title": "Compliance on dates is not condition",
+        "guidance": (
+            "An examination regime can be fully in date while "
+            "its findings worsen every cycle. The findings "
+            "trend separates the calendar question from the "
+            "condition question: severity mix, condition mix "
+            "and how concentrated signing is among inspectors. "
+            "A rising serious-findings share with perfect "
+            "compliance means the estate is being examined "
+            "into decline, not out of it."
+        ),
+        "commands": [
+            "structure findings-trend --from DATE --to DATE",
+            "structure examination-compliance --on DATE",
+            "structure inspections --structure CODE",
+        ],
+    },
+    "system_reliability": {
+        "title": "Tunnel system test reliability",
+        "guidance": (
+            "Pass rates are kept per system kind because a "
+            "ventilation failure and a drainage failure do not "
+            "carry the same weight in an evacuation. Systems "
+            "whose test interval has lapsed are named even "
+            "when they produced no test in the range: silence "
+            "from a fire detection loop is not a pass. "
+            "Degraded results restate the system status at "
+            "once, so readiness never waits for a report."
+        ),
+        "commands": [
+            "structure system-reliability --from DATE --to DATE",
+            "structure readiness-board --on DATE",
+            "structure system-tests --structure CODE",
+        ],
+    },
+    "age_profile": {
+        "title": "The age of the estate",
+        "guidance": (
+            "Age bands show where renewal liability "
+            "concentrates, but the unknown band matters most: "
+            "a structure without a build date cannot be "
+            "judged for remaining life, fatigue or heritage "
+            "constraint. The mean age covers only the dated "
+            "estate and says so, because averaging in a "
+            "guessed Victorian date would flatter the number "
+            "and mislead the plan."
+        ),
+        "commands": [
+            "structure age-profile --on DATE",
+            "structure list --kind bridge",
+            "structure plan --on DATE --horizon-days 1825",
+        ],
+    },
+    "restriction_audit": {
+        "title": "Restrictions are promises with expiry dates",
+        "guidance": (
+            "A speed, axle or closure restriction is imposed "
+            "against a justification and an expiry, and lifted "
+            "by a second person. The audit names restrictions "
+            "expiring inside a month, so renewal is a decision "
+            "rather than a surprise, and any still marked "
+            "active after expiry, which must be lifted or "
+            "re-imposed instead of drifting into custom."
+        ),
+        "commands": [
+            "structure restriction-audit --on DATE",
+            "structure restrictions --status active",
+            "structure restriction-lift REF --on DATE",
+        ],
+    },
+    "possession_planning": {
+        "title": "Planning remedial works into possessions",
+        "guidance": (
+            "Remedial works that need the line must name a "
+            "possession closing the structure's section, and "
+            "a completed or cancelled possession cannot be "
+            "planned into. Planning moves the defect to "
+            "remedial-planned, so the ageing report stops "
+            "counting it as untouched. If the possession "
+            "slips, replan openly; a defect quietly returning "
+            "to open is how clocks get missed."
+        ),
+        "commands": [
+            "structure work-plan CODE --kind remedial --title TEXT",
+            "structure plan --on DATE",
+            "structure works --status approved",
+        ],
+    },
+    "contractor_works": {
+        "title": "Contractor and in-house works",
+        "guidance": (
+            "Name the contractor on every work they deliver, "
+            "or leave it blank for in-house gangs, so variance "
+            "and completion discipline can be read per "
+            "deliverer. Emergency works skip none of the "
+            "records: estimate, approval and actual still "
+            "land, because the emergency explains the speed, "
+            "not a missing paper trail when the invoice is "
+            "challenged a year later."
+        ),
+        "commands": [
+            "structure work-plan CODE --kind emergency --title TEXT",
+            "structure work-approve REF",
+            "structure works-variance --from DATE --to DATE",
+        ],
+    },
 }
 
 

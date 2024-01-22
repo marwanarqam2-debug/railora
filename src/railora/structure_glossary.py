@@ -258,6 +258,87 @@ GLOSSARY: dict[str, values.Report] = {
         "register": "tunnel_systems",
         "command": "structure evacuation CODE --on DATE",
     },
+    "defect_recurrence": {
+        "term": "defect recurrence",
+        "definition": (
+            "The same defect category returning to the same "
+            "structure inside a reporting range, read as a "
+            "pattern the remedial plan is not breaking rather "
+            "than as separate maintenance events."
+        ),
+        "register": "structure_defects",
+        "command": "structure defect-recurrence --from DATE --to DATE",
+    },
+    "works_variance": {
+        "term": "works variance",
+        "definition": (
+            "Actual remedial spend minus the approved "
+            "estimate, in cents, grouped by work kind and "
+            "contractor so pricing weakness has an owner."
+        ),
+        "register": "structure_works",
+        "command": "structure works-variance --from DATE --to DATE",
+    },
+    "committed_spend": {
+        "term": "committed spend",
+        "definition": (
+            "The estimated cost of planned, approved and "
+            "in-progress works: money the estate has promised "
+            "before the completed actuals land."
+        ),
+        "register": "structure_works",
+        "command": "structure works --status approved",
+    },
+    "findings_severity": {
+        "term": "findings severity",
+        "definition": (
+            "The examination verdict scale from none through "
+            "minor and major to critical; non-none severity "
+            "requires findings text and may raise a defect."
+        ),
+        "register": "structure_inspections",
+        "command": "structure findings-trend --from DATE --to DATE",
+    },
+    "test_reliability": {
+        "term": "test reliability",
+        "definition": (
+            "Pass, degraded and fail shares of tunnel system "
+            "tests per system kind, with lapsed test intervals "
+            "named alongside the outcomes."
+        ),
+        "register": "tunnel_system_tests",
+        "command": "structure system-reliability --from DATE --to DATE",
+    },
+    "age_band": {
+        "term": "age band",
+        "definition": (
+            "The build-date cohort a structure falls into, "
+            "from under twenty-five years to a century and a "
+            "half, with unknown build dates counted openly."
+        ),
+        "register": "structures",
+        "command": "structure age-profile --on DATE",
+    },
+    "expired_restriction": {
+        "term": "expired restriction",
+        "definition": (
+            "A restriction still marked active after its "
+            "expiry date, needing a second-person lift or a "
+            "fresh imposition rather than silent continuation."
+        ),
+        "register": "structure_restrictions",
+        "command": "structure restriction-audit --on DATE",
+    },
+    "defect_clock": {
+        "term": "defect clock",
+        "definition": (
+            "The due date a defect grade sets: seven days at "
+            "grade five lengthening to two years at grade one, "
+            "judged in ageing and recurrence reports."
+        ),
+        "register": "structure_defects",
+        "command": "structure defect-ageing --on DATE",
+    },
 }
 
 
