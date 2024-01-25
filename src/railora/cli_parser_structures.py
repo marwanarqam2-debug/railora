@@ -203,39 +203,36 @@ def add_structure_commands(commands: SubParsers) -> None:
 
     health = leaf(structure, "health-index", "one structure's health index", "code")
     on(health, required=True)
-    register = leaf(structure, "health-register", "structures ranked by health")
-    on(register, required=True)
     plan = leaf(structure, "plan", "forward examination and works plan")
     on(plan, required=True)
     int_flags(plan, "--horizon-days")
-    report = leaf(structure, "report", "structure activity over a range")
-    range_args(report)
-    snapshot = leaf(structure, "snapshot", "register counts and open risk")
-    on(snapshot, required=True)
-    ageing = leaf(structure, "defect-ageing", "open defects by age and band")
-    on(ageing, required=True)
-    compliance = leaf(structure, "examination-compliance", "regime compliance")
-    on(compliance, required=True)
-    strikes = leaf(structure, "strike-profile", "bridge strikes over a range")
-    range_args(strikes)
-    burden = leaf(structure, "restriction-burden", "restriction-days over a range")
-    range_args(burden)
-    board = leaf(structure, "readiness-board", "tunnels by evacuation readiness")
-    on(board, required=True)
-    history = leaf(structure, "watch-history", "watches over a range")
-    range_args(history)
-    recurrence = leaf(structure, "defect-recurrence", "repeat defects over a range")
-    range_args(recurrence)
-    variance = leaf(structure, "works-variance", "estimated against actual works spend")
-    range_args(variance)
-    findings = leaf(structure, "findings-trend", "examination findings over a range")
-    range_args(findings)
-    reliability = leaf(structure, "system-reliability", "tunnel system test outcomes")
-    range_args(reliability)
-    ages = leaf(structure, "age-profile", "the estate by age band and kind")
-    on(ages, required=True)
-    audit = leaf(structure, "restriction-audit", "live restrictions by remaining life")
-    on(audit, required=True)
+    leaf_table(
+        structure,
+        (
+            ("health-register", "structures ranked by health"),
+            ("snapshot", "register counts and open risk"),
+            ("defect-ageing", "open defects by age and band"),
+            ("examination-compliance", "regime compliance"),
+            ("readiness-board", "tunnels by evacuation readiness"),
+            ("age-profile", "the estate by age band and kind"),
+            ("restriction-audit", "live restrictions by remaining life"),
+        ),
+        lambda parser: on(parser, required=True),
+    )
+    leaf_table(
+        structure,
+        (
+            ("report", "structure activity over a range"),
+            ("strike-profile", "bridge strikes over a range"),
+            ("restriction-burden", "restriction-days over a range"),
+            ("watch-history", "watches over a range"),
+            ("defect-recurrence", "repeat defects over a range"),
+            ("works-variance", "estimated against actual works spend"),
+            ("findings-trend", "examination findings over a range"),
+            ("system-reliability", "tunnel system test outcomes"),
+        ),
+        range_args,
+    )
     handbook = leaf(structure, "handbook", "operator handbook by topic")
     _options(handbook, "--topic", "--search")
     glossary = leaf(structure, "glossary", "structure terms as enforced")
