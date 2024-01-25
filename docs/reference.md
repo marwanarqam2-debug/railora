@@ -3219,6 +3219,11 @@ Money is USD cents; axle loads are tenths of a tonne.
   `structure restriction-audit --on DATE` — the estate by age band
   (unknown build dates counted, not dropped) and live restrictions
   by remaining life, expired-but-active named.
+- `structure export-csv KIND --path FILE`,
+  `structure export-snapshot` — one register (structures,
+  inspections, defects, works, systems, tests, strikes, watches,
+  restrictions) as formula-safe CSV, or the whole estate as one
+  JSON snapshot with register counts.
 - `structure handbook [--topic TOPIC] [--search WORD]`,
   `structure glossary [--term TERM] [--search WORD]`,
   `structure standards [--standard NAME] [--search WORD]` — the

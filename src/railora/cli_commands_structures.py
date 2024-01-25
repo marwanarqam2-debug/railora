@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import railora.structure_analytics as analytics
 import railora.structure_events as events
+import railora.structure_export as exporter
 import railora.structure_glossary as glossary_module
 import railora.structure_handbook as handbook_module
 import railora.structure_inspections as inspections
@@ -291,6 +292,8 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
     "system-reliability": range_report(analytics.system_reliability),
     "age-profile": call(analytics.age_profile, on_date=None),
     "restriction-audit": call(analytics.restriction_audit, on_date=None),
+    "export-csv": lambda a, s: exporter.write_structure_csv(s, a.kind, a.path),
+    "export-snapshot": lambda _a, s: exporter.structure_snapshot(s),
     "handbook": handbook_handler(handbook_module),
     "glossary": glossary_handler(glossary_module),
     "standards": reference_handler(

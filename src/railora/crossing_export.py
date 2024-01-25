@@ -12,34 +12,13 @@ six command outputs.
 
 from __future__ import annotations
 
-import csv
-import io
-import pathlib
-
 from railora import crossing_events as event_register
 from railora import crossing_proposals as proposal_register
 from railora import crossing_risk as risk_register
-from railora import crossings, lineside, values
-from railora.errors import ValidationError
+from railora import crossings, lineside, register_export, values
 from railora.store import Store
 
 CSV_KINDS = ("crossings", "events", "assessments", "proposals", "lineside", "trespass")
-
-
-def _formula_safe(cell: object) -> object:
-    """Neutralise spreadsheet formula injection in text cells."""
-    if isinstance(cell, str) and cell[:1] in ("=", "+", "-", "@"):
-        return "'" + cell
-    return cell
-
-
-def _render_csv(columns: tuple[str, ...], rows: list[values.Report]) -> str:
-    buffer = io.StringIO()
-    writer = csv.writer(buffer)
-    writer.writerow(columns)
-    for row in rows:
-        writer.writerow([_formula_safe(row.get(column, "")) for column in columns])
-    return buffer.getvalue()
 
 
 def _crossing_rows(store: Store) -> list[values.Report]:
@@ -181,35 +160,14 @@ _REGISTERS = {
 
 def export_crossing_csv(store: Store, kind: str) -> str:
     """One crossing register as CSV, columns in register order."""
-    chosen = values.require_choice(kind, CSV_KINDS, field="csv kind")
-    columns, loader = _REGISTERS[chosen]
-    return _render_csv(columns, loader(store))
+    return register_export.export_csv(store, _REGISTERS, kind)
 
 
 def crossing_snapshot(store: Store) -> values.Report:
     """The whole crossing domain as one JSON-ready report."""
-    snapshot: values.Report = {"format": "railora-crossings", "version": 1}
-    counts: dict[str, int] = {}
-    for kind in CSV_KINDS:
-        _columns, loader = _REGISTERS[kind]
-        rows = loader(store)
-        snapshot[kind] = rows
-        counts[kind] = len(rows)
-    snapshot["counts"] = counts
-    snapshot["schema_version"] = store.schema_version
-    return snapshot
+    return register_export.snapshot(store, "railora-crossings", _REGISTERS)
 
 
 def write_crossing_csv(store: Store, kind: str, path: str) -> values.Report:
     """Write one register CSV to a path, refusing an unknown kind first."""
-    text = export_crossing_csv(store, kind)
-    if not path.strip():
-        raise ValidationError("export path must not be empty", code="export_path")
-    with pathlib.Path(path).open("w", encoding="utf-8", newline="") as handle:
-        handle.write(text)
-    return {
-        "path": path,
-        "kind": kind,
-        "bytes": len(text.encode("utf-8")),
-        "rows": max(0, text.count("\n") - 1),
-    }
+    return register_export.write_csv(store, _REGISTERS, kind, path)

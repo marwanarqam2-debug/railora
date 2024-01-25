@@ -892,3 +892,21 @@ class AnalyticsTests(StructureTestCase):
         self.assertEqual(audit["active_restrictions"], 1)
         self.assertEqual(audit["justified_by_defect"], 1)
         self.assertEqual(len(audit["expiring_within_30_days"]), 1)
+
+    def test_export_csv_and_snapshot(self) -> None:
+        from railora import structure_export
+
+        self.bridge()
+        self.examine()
+        csv_text = structure_export.export_structure_csv(self.store, "structures")
+        lines = csv_text.splitlines()
+        self.assertTrue(lines[0].startswith("code,kind,name,section"))
+        self.assertIn("BRG1", lines[1])
+        defects_csv = structure_export.export_structure_csv(self.store, "defects")
+        self.assertIn("corrosion", defects_csv)
+        snapshot = structure_export.structure_snapshot(self.store)
+        self.assertEqual(snapshot["format"], "railora-structures")
+        self.assertEqual(snapshot["counts"]["structures"], 1)
+        self.assertEqual(snapshot["counts"]["defects"], 1)
+        with self.assert_error("validation_error"):
+            structure_export.export_structure_csv(self.store, "bogus")

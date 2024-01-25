@@ -233,6 +233,9 @@ def add_structure_commands(commands: SubParsers) -> None:
         ),
         range_args,
     )
+    export = leaf(structure, "export-csv", "export one register as CSV", "kind")
+    _options(export, "--path", required=True)
+    leaf(structure, "export-snapshot", "whole structure estate as JSON")
     handbook = leaf(structure, "handbook", "operator handbook by topic")
     _options(handbook, "--topic", "--search")
     glossary = leaf(structure, "glossary", "structure terms as enforced")
