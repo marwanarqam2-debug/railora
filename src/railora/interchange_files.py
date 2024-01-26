@@ -20,6 +20,7 @@ from typing import Any
 
 from railora import (
     network,
+    structures,
     tickets,
     values,
     weather,
@@ -101,6 +102,29 @@ def export_network(store: Store) -> values.Report:
                 "adhesion_risk": reading.adhesion_risk,
             }
             for reading in weather.list_readings(store, status="active")
+        ],
+        "structures": [
+            {
+                "code": structure.code,
+                "kind": structure.kind,
+                "name": structure.name,
+                "section_from": structure.section.split("-")[0],
+                "section_to": structure.section.split("-")[1],
+                "chainage_m": structure.chainage_m,
+                "length_m": structure.length_m,
+                "max_axle_tenths_t": structure.max_axle_tenths_t,
+                "span_m": structure.span_m,
+                "height_m": structure.height_m,
+                "clearance_mm": structure.clearance_mm,
+                "width_mm": structure.width_mm,
+                "gauge_mm": structure.gauge_mm,
+                "built_on": structure.built_on,
+                "condition_grade": structure.condition_grade,
+                "asset_code": structure.asset_code,
+                "watercourse": structure.watercourse,
+            }
+            for structure in structures.list_structures(store)
+            if structure.status != "retired"
         ],
         "seasonal_plans": [
             {

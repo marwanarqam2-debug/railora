@@ -15,6 +15,7 @@ from typing import Any
 
 from railora import (
     network,
+    structures,
     values,
     weather,
     weather_seasons,
@@ -51,6 +52,25 @@ _READING_FIELDS = {
     "gust_kmh",
     "wind_kmh",
     "temp_tenths_c",
+}
+_STRUCTURE_FIELDS = {
+    "code",
+    "kind",
+    "name",
+    "section_from",
+    "section_to",
+    "chainage_m",
+    "length_m",
+    "max_axle_tenths_t",
+    "span_m",
+    "height_m",
+    "clearance_mm",
+    "width_mm",
+    "gauge_mm",
+    "built_on",
+    "condition_grade",
+    "asset_code",
+    "watercourse",
 }
 _PLAN_FIELDS = {
     "code",
@@ -128,11 +148,20 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
     sections = payload.get("sections", [])
     readings = payload.get("weather_readings", [])
     plans = payload.get("seasonal_plans", [])
-    if not all(isinstance(rows, list) for rows in (stations, sections, readings, plans)):
+    structure_rows = payload.get("structures", [])
+    if not all(
+        isinstance(rows, list) for rows in (stations, sections, readings, plans, structure_rows)
+    ):
         raise ValidationError(
-            "stations, sections, weather_readings and seasonal_plans must be arrays"
+            "stations, sections, weather_readings, seasonal_plans and structures must be arrays"
         )
-    imported = {"stations": 0, "sections": 0, "weather_readings": 0, "seasonal_plans": 0}
+    imported = {
+        "stations": 0,
+        "sections": 0,
+        "weather_readings": 0,
+        "seasonal_plans": 0,
+        "structures": 0,
+    }
     errors: list[values.Report] = []
 
     def add_station(row: dict[str, Any]) -> None:
@@ -205,12 +234,36 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
             treatment_interval_days=row.get("treatment_interval_days"),
         )
 
+    def add_structure(row: dict[str, Any]) -> None:
+        structures.register_structure(
+            store,
+            who,
+            str(row["code"]),
+            kind=str(row["kind"]),
+            name=str(row["name"]),
+            section_from=str(row["section_from"]),
+            section_to=str(row["section_to"]),
+            chainage_m=int(row["chainage_m"]),
+            length_m=int(row["length_m"]),
+            max_axle_tenths_t=int(row["max_axle_tenths_t"]),
+            span_m=row.get("span_m"),
+            height_m=row.get("height_m"),
+            clearance_mm=row.get("clearance_mm"),
+            width_mm=row.get("width_mm"),
+            gauge_mm=int(row.get("gauge_mm", 1435)),
+            built_on=row.get("built_on"),
+            condition_grade=str(row.get("condition_grade", "fair")),
+            asset_code=row.get("asset_code"),
+            watercourse=str(row.get("watercourse", "")),
+        )
+
     with store.transaction():
         for kind, rows, fields, add in (
             ("station", stations, _STATION_FIELDS, add_station),
             ("section", sections, _SECTION_FIELDS, add_section),
             ("weather_reading", readings, _READING_FIELDS, add_reading),
             ("seasonal_plan", plans, _PLAN_FIELDS, add_plan),
+            ("structure", structure_rows, _STRUCTURE_FIELDS, add_structure),
         ):
             imported[f"{kind}s"], kind_errors = _import_rows(store, kind, rows, fields, add)
             errors.extend(kind_errors)

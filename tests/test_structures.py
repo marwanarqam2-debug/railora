@@ -910,3 +910,21 @@ class AnalyticsTests(StructureTestCase):
         self.assertEqual(snapshot["counts"]["defects"], 1)
         with self.assert_error("validation_error"):
             structure_export.export_structure_csv(self.store, "bogus")
+
+    def test_interchange_round_trip_carries_structures(self) -> None:
+        from railora import interchange
+        from railora.store import Store
+
+        self.bridge()
+        payload = interchange.export_network(self.store)
+        self.assertEqual(len(payload["structures"]), 1)
+        other = Store(":memory:")
+        try:
+            result = interchange.import_network(other, "pat", payload)
+            self.assertFalse(result["partial"], result["errors"])
+            self.assertEqual(result["imported"]["structures"], 1)
+            imported = structures.list_structures(other)
+            self.assertEqual(imported[0].code, "BRG1")
+            self.assertEqual(imported[0].section, "ALP-BRK")
+        finally:
+            other.close()
