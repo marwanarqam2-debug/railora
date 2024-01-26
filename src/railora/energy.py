@@ -240,10 +240,6 @@ list_consumption = records.list_factory(
     "s.service_date, s.code, u.code",
     (
         records.code_filter("service_code", "s.code", field="service code"),
-        records.store_filter(
-            "unit_code",
-            "u.code",
-            lambda store, code: stock.get_unit(store, code).code if code else None,
-        ),
+        stock.unit_filter("u.code"),
     ),
 )

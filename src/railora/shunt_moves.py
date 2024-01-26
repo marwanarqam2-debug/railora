@@ -237,15 +237,7 @@ list_moves = records.list_factory(
     _move_from_row,
     "m.move_date, m.starts_min, m.reference",
     (
-        records.store_filter(
-            "depot",
-            "m.depot_code",
-            lambda store, code: (
-                depots.get_depot(store, values.code_or_none(code, field="depot code")).code
-                if code
-                else None
-            ),
-        ),
+        depots.depot_filter("m.depot_code"),
         records.choice_filter("move_status", "m.status", MOVE_STATUSES, field="status"),
         records.date_filter("move_on", "m.move_date", field="date"),
         records.code_filter("unit", "u.code", field="unit code"),

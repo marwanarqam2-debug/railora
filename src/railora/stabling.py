@@ -287,15 +287,7 @@ list_stabling = records.list_factory(
     _stabling_from_row,
     "r.depot_code, r.code, a.starts_on, a.starts_min, u.code",
     (
-        records.store_filter(
-            "depot",
-            "r.depot_code",
-            lambda store, code: (
-                depots.get_depot(store, values.code_or_none(code, field="depot code")).code
-                if code
-                else None
-            ),
-        ),
+        depots.depot_filter("r.depot_code"),
         records.code_filter("road", "r.code", field="road code"),
         records.code_filter("unit", "u.code", field="unit code"),
         records.choice_filter("stabling_status", "a.status", STABLING_STATUSES, field="status"),

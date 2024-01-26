@@ -246,11 +246,7 @@ list_maintenance = records.list_factory(
     _maintenance_from_row,
     "m.due_date, m.id",
     (
-        records.store_filter(
-            "unit_code",
-            "u.code",
-            lambda store, code: stock.get_unit(store, code).code if code else None,
-        ),
+        stock.unit_filter("u.code"),
         records.choice_filter("status", "m.status", MAINTENANCE_STATUSES, field="status"),
     ),
 )

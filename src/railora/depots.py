@@ -81,6 +81,17 @@ def add_depot(store: Store, actor: str | None, code: str, *, station_code: str, 
     return get_depot(store, depot_code)
 
 
+def depot_filter(column: str, keyword: str = "depot") -> records.StoreFilterSpec:
+    """A list filter naming a depot, validated against the register."""
+    return records.store_filter(
+        keyword,
+        column,
+        lambda store, code: (
+            get_depot(store, values.code_or_none(code, field="depot code")).code if code else None
+        ),
+    )
+
+
 list_depots = records.list_factory(
     "SELECT * FROM depots ",
     _depot_from_row,

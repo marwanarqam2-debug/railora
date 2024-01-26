@@ -97,11 +97,7 @@ list_defects = records.list_factory(
     _defect_from_row,
     "d.id DESC",
     (
-        records.store_filter(
-            "unit_code",
-            "u.code",
-            lambda store, code: stock.get_unit(store, code).code if code else None,
-        ),
+        stock.unit_filter("u.code"),
         records.choice_filter("status", "d.status", DEFECT_STATUSES, field="status"),
         records.choice_filter("severity", "d.severity", SEVERITIES, field="severity"),
     ),

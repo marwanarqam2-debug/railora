@@ -147,6 +147,13 @@ get_unit = records.key_getter(
 )
 
 
+def unit_filter(column: str, keyword: str = "unit_code") -> records.StoreFilterSpec:
+    """A list filter naming a stock unit, validated against the register."""
+    return records.store_filter(
+        keyword, column, lambda store, code: get_unit(store, code).code if code else None
+    )
+
+
 list_units = records.list_factory(
     "SELECT * FROM stock_units ",
     _unit_from_row,

@@ -122,11 +122,7 @@ list_checks = records.list_factory(
     _check_from_row,
     "checked_on DESC, reference DESC",
     (
-        records.store_filter(
-            "unit_code",
-            "unit_code",
-            lambda store, code: stock.get_unit(store, code).code if code else None,
-        ),
+        stock.unit_filter("unit_code"),
         records.choice_filter("kind", "kind", EQUIPMENT_KINDS, field="kind"),
         records.choice_filter("result", "result", EQUIPMENT_RESULTS, field="result"),
     ),

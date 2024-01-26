@@ -7,12 +7,17 @@ expression each -- translation only.
 
 from __future__ import annotations
 
-from railora import asset_inspections, asset_reports, asset_restrictions, asset_work_orders, assets
+from railora import (
+    asset_inspections,
+    asset_reports,
+    asset_restrictions,
+    asset_work_orders,
+    assets,
+    cli_handlers,
+)
 from railora.cli_handlers import (
     Handler,
     call,
-    horizon_plan,
-    inspection_kwargs,
     listed,
     listed_kwargs,
     presented,
@@ -64,7 +69,7 @@ ASSET_COMMANDS: dict[str, Handler] = {
         owner=a.owner,
         restrict_kmh=a.restrict_kmh,
         restrict_days=a.restrict_days or 30,
-        **inspection_kwargs(a),
+        **cli_handlers.inspection_kwargs(a),
         **section_pair(a),
     ),
     "inspections": listed_kwargs(
@@ -120,6 +125,6 @@ ASSET_COMMANDS: dict[str, Handler] = {
         s, a.actor, a.reference, on_date=a.on_date, note=a.note or ""
     ).to_dict(),
     "speed": call(asset_restrictions.effective_speed_limit, "from_code", "to_code", on_date=None),
-    "inspection-plan": horizon_plan(asset_reports.inspection_plan, default_days=30),
-    "renewal-plan": horizon_plan(asset_reports.renewal_plan, default_days=1825),
+    "inspection-plan": cli_handlers.horizon_plan(asset_reports.inspection_plan, default_days=30),
+    "renewal-plan": cli_handlers.horizon_plan(asset_reports.renewal_plan, default_days=1825),
 }
