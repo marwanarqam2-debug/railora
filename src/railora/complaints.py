@@ -262,7 +262,7 @@ list_complaints = records.list_factory(
     (
         records.choice_filter("status", "status", STATUSES, field="status"),
         records.choice_filter("category", "category", CATEGORIES, field="category"),
-        records.store_filter("station_code", "station_code", network.station_code_or_none),
+        records.station_filter("station_code"),
         records.value_filter("assigned_to", "assigned_to"),
         records.choice_filter("severity", "severity", SEVERITIES, field="severity"),
     ),

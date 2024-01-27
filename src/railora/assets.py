@@ -252,7 +252,7 @@ list_assets = records.list_factory(
         records.choice_filter(
             "condition_grade", "a.condition_grade", CONDITION_GRADES, field="condition"
         ),
-        records.store_filter("station_code", "a.station_code", network.station_code_or_none),
+        records.station_filter("a.station_code"),
         records.section_filter(
             "a.section_id",
             lambda store, frm, to: _asset_location(store, None, frm, to)[0] if frm or to else None,

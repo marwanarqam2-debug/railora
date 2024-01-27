@@ -665,6 +665,11 @@ def section_filter(
     )
 
 
+def station_filter(column: str, keyword: str = "station_code") -> StoreFilterSpec:
+    """A list filter naming a station, validated when given."""
+    return store_filter(keyword, column, station_code_or_none)
+
+
 def list_factory(
     select: str,
     factory: Callable[[sqlite3.Row], T],

@@ -243,7 +243,7 @@ _list_hazards = records.list_factory(
         records.choice_filter("status", "h.status", HAZARD_STATUSES, field="status"),
         records.choice_filter("scope", "h.scope", HAZARD_SCOPES, field="scope"),
         records.choice_filter("category", "h.category", HAZARD_CATEGORIES, field="category"),
-        records.store_filter("station_code", "h.station_code", network.station_code_or_none),
+        records.station_filter("h.station_code"),
     ),
 )
 

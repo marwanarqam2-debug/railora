@@ -469,7 +469,7 @@ list_readings = records.list_factory(
         records.choice_filter("severity", "w.severity", WEATHER_SEVERITIES, field="severity"),
         records.choice_filter("status", "w.status", READING_STATUSES, field="status"),
         records.date_filter("on_date", "w.valid_on"),
-        records.store_filter("station_code", "w.station_code", network.station_code_or_none),
+        records.station_filter("w.station_code"),
         records.section_filter("w.section_id", network.section_filter_id),
     ),
 )

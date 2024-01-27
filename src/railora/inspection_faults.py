@@ -163,6 +163,6 @@ list_faults = records.list_factory(
     "f.status, f.reported_on, f.reference",
     (
         records.choice_filter("status", "f.status", FAULT_STATUSES, field="status"),
-        records.store_filter("station_code", "f.station_code", network.station_code_or_none),
+        records.station_filter("f.station_code"),
     ),
 )

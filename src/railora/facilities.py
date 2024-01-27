@@ -184,7 +184,7 @@ list_facilities = records.list_factory(
     _from_row,
     "station_code, kind, code",
     (
-        records.store_filter("station_code", "station_code", network.station_code_or_none),
+        records.station_filter("station_code"),
         records.choice_filter("status", "status", FACILITY_STATUSES, field="status"),
         records.choice_filter("kind", "kind", FACILITY_KINDS, field="kind"),
     ),

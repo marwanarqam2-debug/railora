@@ -213,7 +213,7 @@ list_shifts = records.list_factory(
         records.choice_filter("status", "h.status", SHIFT_STATUSES, field="status"),
         records.code_filter("inspector_code", "h.inspector_code", field="inspector code"),
         records.date_filter("on_date", "h.shift_date", field="date"),
-        records.store_filter("station_code", "h.station_code", network.station_code_or_none),
+        records.station_filter("h.station_code"),
         records.code_filter("service_code", "s.code", field="service code"),
     ),
 )

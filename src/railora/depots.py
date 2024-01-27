@@ -98,7 +98,7 @@ list_depots = records.list_factory(
     "code",
     (
         records.choice_filter("status", "status", DEPOT_STATUSES, field="status"),
-        records.store_filter("station_code", "station_code", network.station_code_or_none),
+        records.station_filter("station_code"),
     ),
 )
 

@@ -293,7 +293,7 @@ list_signals = records.list_factory(
     (
         records.choice_filter("kind", "s.kind", SIGNAL_KINDS, field="signal kind"),
         records.choice_filter("status", "s.status", SIGNAL_STATUSES, field="status"),
-        records.store_filter("station_code", "s.station_code", network.station_code_or_none),
+        records.station_filter("s.station_code"),
         records.section_filter("s.section_id", section_filter_id),
     ),
 )

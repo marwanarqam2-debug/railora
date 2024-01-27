@@ -96,7 +96,7 @@ list_leases = records.list_factory(
     _lease_from_row,
     "l.starts_on, l.id",
     (
-        records.store_filter("station_code", "u.station_code", network.station_code_or_none),
+        records.station_filter("u.station_code"),
         records.code_filter("tenant_code", "l.tenant_code", field="tenant code"),
         records.choice_filter("status", "l.status", LEASE_STATUSES, field="status"),
     ),

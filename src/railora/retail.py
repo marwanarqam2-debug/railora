@@ -137,7 +137,7 @@ list_units = records.list_factory(
     _unit_from_row,
     "station_code, code",
     (
-        records.store_filter("station_code", "station_code", network.station_code_or_none),
+        records.station_filter("station_code"),
         records.choice_filter("status", "status", UNIT_STATUSES, field="status"),
         records.choice_filter("kind", "kind", UNIT_KINDS, field="kind"),
     ),
