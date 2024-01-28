@@ -53,7 +53,7 @@ _OUTAGE_SELECT = (
 def _affected_bookings(store: Store, outage: AccessibilityOutage) -> list[values.Report]:
     """Live assistance at the outage station inside its window."""
     window_end = outage.restored_on or outage.expected_restore_on
-    rows = store.fetchall(
+    booking_rows = store.fetchall(
         "SELECT reference, passenger_name, kind, service_date, status, "
         "from_station, to_station FROM assistance_bookings "
         "WHERE status IN ('requested', 'confirmed') AND service_date >= ? "
@@ -62,7 +62,7 @@ def _affected_bookings(store: Store, outage: AccessibilityOutage) -> list[values
         "ORDER BY service_date, reference",
         (outage.started_on, window_end, window_end, outage.station_code, outage.station_code),
     )
-    return [dict(row) for row in rows]
+    return [dict(row) for row in booking_rows]
 
 
 def _outage_entry(store: Store, outage: AccessibilityOutage) -> values.Report:

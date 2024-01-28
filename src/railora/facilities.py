@@ -169,12 +169,14 @@ def add_facility(
 def get_facility(store: Store, station_code: str, code: str) -> Facility:
     station_code = network.require_station_code(store, station_code)
     wanted = require_code(code, field="facility code")
-    row = store.fetchone(
+    facility_row = store.fetchone(
         _FACILITY_SELECT + "WHERE station_code = ? AND code = ?", (station_code, wanted)
     )
     return _from_row(
         records.require_found(
-            row, f"facility {wanted} at {station_code} does not exist", "facility_not_found"
+            facility_row,
+            f"facility {wanted} at {station_code} does not exist",
+            "facility_not_found",
         )
     )
 
@@ -313,13 +315,13 @@ def inspect_facility(
 def overdue_inspections(store: Store, on_date: str) -> list[values.Report]:
     """Facilities whose inspection due date has passed, oldest first."""
     day = parse_date(on_date, field="date")
-    rows = store.fetchall(
+    facility_rows = store.fetchall(
         "SELECT * FROM station_facilities WHERE next_inspection_due IS NOT NULL "
         "AND next_inspection_due < ? AND status <> 'closed' "
         "ORDER BY next_inspection_due, station_code, code",
         (day.isoformat(),),
     )
-    facilities = [_from_row(row) for row in rows]
+    facilities = [_from_row(row) for row in facility_rows]
     return records.overdue_entries(
         facilities, day, lambda facility: str(facility.next_inspection_due)
     )

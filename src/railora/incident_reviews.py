@@ -210,7 +210,7 @@ list_reviews = records.list_factory(
 
 def review_queue(store: Store) -> values.Report:
     """Major/critical incidents without an approved review, worst first."""
-    rows = store.fetchall(
+    queue_rows = store.fetchall(
         "SELECT i.id AS incident_id, i.category AS category, i.severity AS severity, "
         "i.delay_min AS delay_min, i.status AS incident_status, "
         "s.code AS service, s.service_date AS date, r.id AS review_id, "
@@ -222,7 +222,7 @@ def review_queue(store: Store) -> values.Report:
         "ORDER BY CASE i.severity WHEN 'critical' THEN 0 ELSE 1 END, "
         "i.delay_min DESC, i.id"
     )
-    entries = [dict(row) for row in rows]
+    entries = [dict(row) for row in queue_rows]
     return {
         "entries": entries,
         "queued": len(entries),

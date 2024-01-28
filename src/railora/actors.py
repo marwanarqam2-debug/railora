@@ -30,8 +30,8 @@ _from_row = records.row_factory(Actor)
 
 
 def _require_admin(store: Store, who: str) -> None:
-    row = store.fetchone("SELECT role FROM actors WHERE name = ?", (who,))
-    if row is None or row["role"] != "admin":
+    actor_row = store.fetchone("SELECT role FROM actors WHERE name = ?", (who,))
+    if actor_row is None or actor_row["role"] != "admin":
         raise ValidationError(
             f"actor {who!r} is not an admin; registry changes need an admin",
             code="admin_required",
@@ -68,9 +68,11 @@ def register_actor(store: Store, actor: str | None, name: str, *, role: str = "o
 
 
 def get_actor(store: Store, name: str) -> Actor:
-    row = store.fetchone("SELECT name, role FROM actors WHERE name = ?", (name.strip(),))
-    row = records.require_found(row, f"actor {name!r} is not registered", "actor_not_found")
-    return _from_row(row)
+    actor_row = store.fetchone("SELECT name, role FROM actors WHERE name = ?", (name.strip(),))
+    actor_row = records.require_found(
+        actor_row, f"actor {name!r} is not registered", "actor_not_found"
+    )
+    return _from_row(actor_row)
 
 
 def list_actors(store: Store) -> list[Actor]:

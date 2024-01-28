@@ -150,12 +150,12 @@ def list_entries(
     status: str | None = None,
 ) -> list[WaitlistEntry]:
     wanted = values.choice_or_none(status, WAITLIST_STATUSES, field="status")
-    rows = store.fetchall(
+    entry_rows = store.fetchall(
         _SELECT + "WHERE (? IS NULL OR s.code = ?) AND (? IS NULL OR s.service_date = ?) "
         "AND (? IS NULL OR w.status = ?) ORDER BY w.id",
         records.nullable_params(service_code, service_date, wanted),
     )
-    return [_with_position(store, _from_row(row)) for row in rows]
+    return [_with_position(store, _from_row(row)) for row in entry_rows]
 
 
 def cancel_entry(store: Store, actor: str | None, reference: str) -> WaitlistEntry:
@@ -175,12 +175,12 @@ def expire_entries(store: Store, actor: str | None, *, on_date: str) -> values.R
     """Expire waiting entries whose expiry date has passed."""
     expire_day = values.parse_date(on_date, field="date")
     with store.mutation(actor) as who:
-        rows = store.fetchall(
+        expiring_rows = store.fetchall(
             "SELECT reference FROM waitlist_entries "
             "WHERE status = 'waiting' AND expires_on < ? ORDER BY id",
             (expire_day.isoformat(),),
         )
-        references = [str(row["reference"]) for row in rows]
+        references = [str(row["reference"]) for row in expiring_rows]
         store.execute(
             "UPDATE waitlist_entries SET status = 'expired' "
             "WHERE status = 'waiting' AND expires_on < ?",

@@ -166,11 +166,11 @@ def register_system(
     note = values.note_text(capacity_note)
     with store.mutation(actor) as who:
         tunnel = _tunnel(store, structure_code, "fitted with systems")
-        clash = store.fetchone(
+        existing_system = store.fetchone(
             "SELECT id FROM tunnel_systems WHERE structure_code = ? AND system = ? AND name = ?",
             (tunnel.code, chosen, heading),
         )
-        if clash is not None:
+        if existing_system is not None:
             raise ConflictError(
                 f"{chosen} system {heading} already exists in {tunnel.code}",
                 code="tunnel_system_exists",

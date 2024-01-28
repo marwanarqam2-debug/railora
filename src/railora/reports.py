@@ -130,7 +130,7 @@ def revenue_by_fare(store: Store, *, service_date: str | None = None) -> list[va
 
 
 def network_overview(store: Store) -> values.Report:
-    row = store.fetchone(
+    overview_row = store.fetchone(
         "SELECT (SELECT COUNT(*) FROM stations) AS stations, "
         "(SELECT COUNT(*) FROM sections) AS sections, "
         "(SELECT COALESCE(SUM(length_m), 0) FROM sections) AS length_m, "
@@ -139,15 +139,15 @@ def network_overview(store: Store) -> values.Report:
         "(SELECT COUNT(*) FROM crew_members) AS crew, "
         "(SELECT COUNT(*) FROM services) AS services"
     )
-    row = records.require_row(row, "network overview aggregate")
+    overview_row = records.require_row(overview_row, "network overview aggregate")
     return {
-        "stations": int(row["stations"]),
-        "sections": int(row["sections"]),
-        "route_length_km": round(int(row["length_m"]) / 1000, 1),
-        "units_available": int(row["units_available"]),
-        "units_total": int(row["units_total"]),
-        "crew": int(row["crew"]),
-        "services": int(row["services"]),
+        "stations": int(overview_row["stations"]),
+        "sections": int(overview_row["sections"]),
+        "route_length_km": round(int(overview_row["length_m"]) / 1000, 1),
+        "units_available": int(overview_row["units_available"]),
+        "units_total": int(overview_row["units_total"]),
+        "crew": int(overview_row["crew"]),
+        "services": int(overview_row["services"]),
         "schema_version": store.schema_version,
     }
 
@@ -155,14 +155,14 @@ def network_overview(store: Store) -> values.Report:
 def service_load(store: Store, service: timetable.Service) -> values.Report:
     """Seats sold against formation capacity for one service."""
     seats = stock.formation_seats(store, service)
-    row = store.fetchone(
+    load_row = store.fetchone(
         "SELECT COUNT(*) AS sold, "
         "COALESCE(SUM(status = 'used'), 0) AS checked_in FROM tickets "
         "WHERE service_id = ? AND status IN ('sold', 'used')",
         (service.id,),
     )
-    sold = int(row["sold"]) if row else 0
-    checked_in = int(row["checked_in"]) if row else 0
+    sold = int(load_row["sold"]) if load_row else 0
+    checked_in = int(load_row["checked_in"]) if load_row else 0
     return service.entry(
         seats=seats,
         sold=sold,

@@ -80,11 +80,11 @@ def add_rate(
     )
     effective = values.parse_date(effective_from, field="effective date")
     with store.mutation(actor) as who:
-        clash = store.fetchone(
+        existing_rate = store.fetchone(
             "SELECT id FROM crew_pay_rates WHERE role = ? AND effective_from = ?",
             (chosen_role, effective.isoformat()),
         )
-        if clash is not None:
+        if existing_rate is not None:
             raise ConflictError(
                 f"a {chosen_role} rate already takes effect on {effective}",
                 code="pay_rate_exists",
@@ -121,14 +121,14 @@ list_rates = records.list_factory(
 
 def rate_on(store: Store, role: str, day: date) -> PayRate:
     """The rate in force for a role on a date, or a typed refusal."""
-    row = store.fetchone(
+    rate_row = store.fetchone(
         "SELECT * FROM crew_pay_rates WHERE role = ? AND effective_from <= ? "
         "ORDER BY effective_from DESC LIMIT 1",
         (role, day.isoformat()),
     )
-    if row is None:
+    if rate_row is None:
         raise ConflictError(f"no {role} pay rate is in force on {day}", code="pay_rate_missing")
-    return _rate_from_row(row)
+    return _rate_from_row(rate_row)
 
 
 get_payslip = records.key_getter(
@@ -303,13 +303,13 @@ def void_payslip(store: Store, actor: str | None, payslip_id: int) -> Payslip:
 
 def payslip_detail(store: Store, payslip_id: int) -> values.Report:
     slip = get_payslip(store, payslip_id)
-    rows = store.fetchall(
+    duty_rows = store.fetchall(
         "SELECT service_code AS service, service_date AS date, minutes, base_minutes, "
         "overtime_minutes, hourly_cents, overtime_percent, amount_cents "
         "FROM crew_payslip_lines WHERE payslip_id = ? ORDER BY service_date, service_code",
         (slip.id,),
     )
-    return {**slip.to_dict(), "lines": [dict(row) for row in rows]}
+    return {**slip.to_dict(), "lines": [dict(row) for row in duty_rows]}
 
 
 list_payslips = records.list_factory(

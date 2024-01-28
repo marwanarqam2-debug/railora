@@ -73,13 +73,13 @@ _assessment_from_row = records.row_factory(RiskAssessment)
 
 
 def _with_hazards(store: Store, assessment: RiskAssessment) -> RiskAssessment:
-    rows = store.fetchall(
+    hazard_rows = store.fetchall(
         "SELECT h.reference AS reference FROM safety_assessment_hazards link "
         "JOIN safety_hazards h ON h.id = link.hazard_id "
         "WHERE link.assessment_id = ? ORDER BY h.reference",
         (assessment.id,),
     )
-    refs = tuple(str(row["reference"]) for row in rows)
+    refs = tuple(str(row["reference"]) for row in hazard_rows)
     return RiskAssessment(**{**assessment.__dict__, "hazard_references": refs})
 
 

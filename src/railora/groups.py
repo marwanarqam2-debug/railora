@@ -138,12 +138,12 @@ def create_group(
 
 
 def members(store: Store, group_id: int) -> list[values.Report]:
-    rows = store.fetchall(
+    member_rows = store.fetchall(
         "SELECT id, passenger_name, ticket_reference FROM group_members "
         "WHERE group_id = ? ORDER BY id",
         (group_id,),
     )
-    return [dict(row) for row in rows]
+    return [dict(row) for row in member_rows]
 
 
 def group_detail(store: Store, reference: str) -> values.Report:
@@ -294,13 +294,13 @@ def group_occupancy(store: Store, service_code: str, service_date: str) -> value
         store, service_code, service_date, "group bookings"
     )
     availability = tickets.seat_availability(store, service)
-    rows = store.fetchall(
+    occupancy_rows = store.fetchall(
         "SELECT status, COUNT(*) AS groups, COALESCE(SUM(seats_requested), 0) AS seats "
         "FROM group_bookings WHERE service_id = ? AND status IN ('confirmed', 'paid') "
         "GROUP BY status",
         (service.id,),
     )
-    by_status = {str(row["status"]): row for row in rows}
+    by_status = {str(row["status"]): row for row in occupancy_rows}
     confirmed = by_status.get("confirmed")
     paid = by_status.get("paid")
     seats = records.as_int(availability["seats"])

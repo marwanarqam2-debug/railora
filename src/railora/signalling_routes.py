@@ -129,14 +129,14 @@ def _route_window(route_date: str, start_min: int, end_min: int) -> tuple[str, i
 
 def _open_failures(store: Store, section_id: int) -> list[values.Report]:
     """Open signal failures anywhere on a section, oldest first."""
-    rows = store.fetchall(
+    failure_rows = store.fetchall(
         "SELECT f.reference AS reference, f.signal_code AS signal_code, "
         "f.mode AS mode, f.severity AS severity FROM signal_failures f "
         "JOIN signals s ON s.code = f.signal_code "
         "WHERE s.section_id = ? AND f.status = 'open' ORDER BY f.id",
         (section_id,),
     )
-    return [dict(row) for row in rows]
+    return [dict(row) for row in failure_rows]
 
 
 def _section_conflicts(

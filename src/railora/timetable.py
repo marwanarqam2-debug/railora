@@ -185,13 +185,13 @@ def service_of(store: Store, record: ServiceRecord) -> Service:
 def get_service(store: Store, code: str, service_date: str) -> Service:
     wanted = require_code(code, field="service code")
     day = parse_date(service_date, field="service date").isoformat()
-    row = store.fetchone(
+    service_row = store.fetchone(
         "SELECT * FROM services WHERE code = ? AND service_date = ?", (wanted, day)
     )
-    row = records.require_found(
-        row, f"service {wanted} on {day} does not exist", "service_not_found"
+    service_row = records.require_found(
+        service_row, f"service {wanted} on {day} does not exist", "service_not_found"
     )
-    return _service_from_row(row, _stops_for(store, row["id"]))
+    return _service_from_row(service_row, _stops_for(store, service_row["id"]))
 
 
 def list_services(

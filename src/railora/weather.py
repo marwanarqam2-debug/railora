@@ -364,7 +364,7 @@ def record_reading(
                     "a superseding forecast keeps the phenomenon and place it replaces",
                     code="weather_supersede",
                 )
-        clash = store.fetchone(
+        existing_reading = store.fetchone(
             "SELECT reference FROM weather_readings WHERE kind = ? AND phenomenon = ? "
             "AND status = 'active' AND valid_on = ? AND section_id IS ? "
             "AND station_code IS ? AND start_min < ? AND ? < end_min AND id <> ?",
@@ -379,9 +379,9 @@ def record_reading(
                 replaced.id if replaced else -1,
             ),
         )
-        if clash is not None:
+        if existing_reading is not None:
             raise ConflictError(
-                f"active {reading_kind} {clash['reference']} already covers {weather} "
+                f"active {reading_kind} {existing_reading['reference']} already covers {weather} "
                 "there then; supersede or withdraw it first",
                 code="weather_duplicate",
             )

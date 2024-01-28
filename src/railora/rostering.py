@@ -84,8 +84,10 @@ def _period_code(code: str) -> str:
 
 def get_period(store: Store, code: str) -> RosterPeriod:
     wanted = _period_code(code)
-    row = store.fetchone("SELECT * FROM roster_periods WHERE code = ?", (wanted,))
-    found = records.require_found(row, f"roster period {wanted} does not exist", "period_not_found")
+    period_row = store.fetchone("SELECT * FROM roster_periods WHERE code = ?", (wanted,))
+    found = records.require_found(
+        period_row, f"roster period {wanted} does not exist", "period_not_found"
+    )
     return _period_from_row(found)
 
 
@@ -220,9 +222,9 @@ def period_detail(store: Store, code: str) -> values.Report:
 
 def get_template(store: Store, code: str) -> RosterTemplate:
     wanted = values.require_code(code, field="template code")
-    row = store.fetchone("SELECT * FROM roster_templates WHERE code = ?", (wanted,))
+    template_row = store.fetchone("SELECT * FROM roster_templates WHERE code = ?", (wanted,))
     found = records.require_found(
-        row, f"roster template {wanted} does not exist", "template_not_found"
+        template_row, f"roster template {wanted} does not exist", "template_not_found"
     )
     return _template_from_row(found)
 

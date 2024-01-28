@@ -132,14 +132,14 @@ def plan_dispatch(
                 f"{dispatcher.code} is not qualified for {station.code}, so cannot dispatch there",
                 code="dispatch_unqualified",
             )
-        clash = store.fetchone(
+        existing_dispatch = store.fetchone(
             "SELECT reference FROM platform_dispatches WHERE service_id = ? "
             "AND station_code = ? AND status IN ('planned', 'ready', 'held')",
             (service.id, station.code),
         )
-        if clash is not None:
+        if existing_dispatch is not None:
             raise ConflictError(
-                f"dispatch {clash['reference']} already covers this departure",
+                f"dispatch {existing_dispatch['reference']} already covers this departure",
                 code="dispatch_exists",
             )
         reference = records.new_reference(store, "platform_dispatches", "PD")

@@ -246,8 +246,8 @@ def day_or_today(value: str | None, field: str) -> date:
 def _invoice_rows(
     store: Store, select: str, invoice_id: int, *, order_by: str = "id"
 ) -> list[values.Report]:
-    rows = store.fetchall(select + f" WHERE invoice_id = ? ORDER BY {order_by}", (invoice_id,))
-    return [dict(row) for row in rows]
+    line_rows = store.fetchall(select + f" WHERE invoice_id = ? ORDER BY {order_by}", (invoice_id,))
+    return [dict(row) for row in line_rows]
 
 
 def invoice_detail(store: Store, reference: str) -> values.Report:

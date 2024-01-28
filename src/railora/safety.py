@@ -380,7 +380,7 @@ def blocking_hazards(
     Network hazards warn through the performance report instead of
     gating every possession on the railway.
     """
-    rows = store.fetchall(
+    hazard_rows = store.fetchall(
         "SELECT h.reference AS reference, h.title AS title, h.scope AS scope, "
         "h.residual_likelihood * h.residual_severity AS residual_score "
         "FROM safety_hazards h WHERE h.status <> 'closed' "
@@ -392,4 +392,6 @@ def blocking_hazards(
         "ORDER BY residual_score DESC, h.reference",
         (BLOCKING_RESIDUAL_SCORE, section_id, from_code, to_code, possession_id),
     )
-    return [{**dict(row), "residual_band": risk_band(int(row["residual_score"]))} for row in rows]
+    return [
+        {**dict(row), "residual_band": risk_band(int(row["residual_score"]))} for row in hazard_rows
+    ]

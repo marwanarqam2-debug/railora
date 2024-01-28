@@ -135,9 +135,11 @@ def add_member(
 
 def get_member(store: Store, code: str) -> CrewMember:
     wanted = require_code(code, field="crew code")
-    row = store.fetchone("SELECT * FROM crew_members WHERE code = ?", (wanted,))
-    row = records.require_found(row, f"crew member {wanted} does not exist", "crew_not_found")
-    return _member_from_row(store, row)
+    member_row = store.fetchone("SELECT * FROM crew_members WHERE code = ?", (wanted,))
+    member_row = records.require_found(
+        member_row, f"crew member {wanted} does not exist", "crew_not_found"
+    )
+    return _member_from_row(store, member_row)
 
 
 def list_members(store: Store, *, role: str | None = None) -> list[CrewMember]:

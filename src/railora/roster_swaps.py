@@ -73,8 +73,8 @@ def roster_check(
 
 def get_swap(store: Store, reference: str) -> DutySwap:
     wanted = values.normalise_reference(reference)
-    row = store.fetchone(_SWAP_SELECT + "WHERE s.reference = ?", (wanted,))
-    found = records.require_found(row, f"duty swap {wanted} does not exist", "swap_not_found")
+    swap_row = store.fetchone(_SWAP_SELECT + "WHERE s.reference = ?", (wanted,))
+    found = records.require_found(swap_row, f"duty swap {wanted} does not exist", "swap_not_found")
     return _swap_from_row(found)
 
 

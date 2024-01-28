@@ -271,15 +271,16 @@ def propose_series(
     with store.mutation(actor) as who:
         section = _section_for(store, from_code, to_code)
         for day in occurrences:
-            clash = store.fetchone(
+            existing_possession = store.fetchone(
                 "SELECT id, status FROM possessions WHERE section_id = ? "
                 "AND possession_date = ? AND status IN ('proposed', 'approved', 'active') "
                 "AND start_min < ? AND ? < end_min ORDER BY id LIMIT 1",
                 (section.id, day.isoformat(), end, start),
             )
-            if clash is not None:
+            if existing_possession is not None:
                 raise ConflictError(
-                    f"possession {clash['id']} ({clash['status']}) already closes "
+                    f"possession {existing_possession['id']} "
+                    f"({existing_possession['status']}) already closes "
                     f"this section on {day.isoformat()} in that window; "
                     "no part of the series was created",
                     code="possession_series_conflict",

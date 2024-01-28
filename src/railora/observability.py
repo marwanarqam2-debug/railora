@@ -374,8 +374,8 @@ def health(store: Store, *, on_date: str | None = None) -> values.Report:
     # One query for every warning count in the table above.
     query = "SELECT " + ", ".join(f"{fragment} AS {alias}" for alias, fragment in _WARNING_COUNTS)
     placeholders = sum(fragment.count("?") for _alias, fragment in _WARNING_COUNTS)
-    row = store.fetchone(query, (day.isoformat(),) * placeholders)
-    warnings = dict(row) if row is not None else {}
+    warning_row = store.fetchone(query, (day.isoformat(),) * placeholders)
+    warnings = dict(warning_row) if warning_row is not None else {}
     return {
         "status": "ok" if integrity == "ok" else "degraded",
         "integrity": integrity,

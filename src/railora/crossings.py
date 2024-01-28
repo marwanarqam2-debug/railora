@@ -254,14 +254,15 @@ def register_crossing(
                 f"position {position}m is past the {section.length_m}m section",
                 code="crossing_position",
             )
-        clash = store.fetchone(
+        existing_crossing = store.fetchone(
             "SELECT code FROM level_crossings WHERE section_id = ? "
             "AND position_m = ? AND status != 'closed'",
             (section.id, position),
         )
-        if clash is not None:
+        if existing_crossing is not None:
             raise ConflictError(
-                f"crossing {clash['code']} already stands at {position}m on {section.label}",
+                f"crossing {existing_crossing['code']} already stands "
+                f"at {position}m on {section.label}",
                 code="crossing_position_taken",
             )
         asset = _check_asset_link(store, asset_code, section.id)

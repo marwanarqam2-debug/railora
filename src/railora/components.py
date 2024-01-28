@@ -53,7 +53,7 @@ get_component = records.key_getter(
 
 def _unit_distance_m(store: Store, unit_code: str, start: str, end: str | None) -> int:
     """Metres worked by a unit in formations over a date window."""
-    rows = store.fetchall(
+    service_rows = store.fetchall(
         "SELECT s.id AS service_id, s.service_date AS service_date FROM formations f "
         "JOIN stock_units u ON u.id = f.unit_id JOIN services s ON s.id = f.service_id "
         "WHERE u.code = ? AND s.status IN ('published', 'completed') "
@@ -63,7 +63,7 @@ def _unit_distance_m(store: Store, unit_code: str, start: str, end: str | None) 
     # Batched: services with stops in two queries, sections in one,
     # however many formations the window holds -- no query per service
     # or per leg.
-    worked_services = timetable.services_by_ids(store, [row["service_id"] for row in rows])
+    worked_services = timetable.services_by_ids(store, [row["service_id"] for row in service_rows])
     mileage_sections = network.sections_by_pair(store)
     total = 0
     for worked in worked_services:
@@ -167,11 +167,11 @@ def install_component(
                 f"unit {install_unit.code} is withdrawn; no component installs",
                 code="unit_withdrawn",
             )
-        clash = store.fetchone(
+        existing_serial = store.fetchone(
             "SELECT id FROM unit_components WHERE serial = ? AND status = 'installed'",
             (serial_text,),
         )
-        if clash is not None:
+        if existing_serial is not None:
             raise ConflictError(
                 f"component serial {serial_text} is already installed",
                 code="component_serial_installed",

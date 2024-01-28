@@ -48,8 +48,8 @@ def add_item(
     chosen = values.require_choice(category, ITEM_CATEGORIES, field="category")
     price = values.require_int_range(price_cents, field="price_cents", minimum=1, maximum=10**7)
     with store.mutation(actor) as who:
-        clash = store.fetchone("SELECT id FROM catering_items WHERE code = ?", (item_code,))
-        if clash is not None:
+        existing_item = store.fetchone("SELECT id FROM catering_items WHERE code = ?", (item_code,))
+        if existing_item is not None:
             raise ConflictError(
                 f"catering item {item_code} already exists", code="catering_item_exists"
             )

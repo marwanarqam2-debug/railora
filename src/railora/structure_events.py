@@ -335,14 +335,15 @@ def raise_watch(
                     "the linked weather reading covers another section",
                     code="watch_weather_section",
                 )
-        clash = store.fetchone(
+        existing_watch = store.fetchone(
             "SELECT reference FROM structure_watches WHERE structure_code = ? "
             "AND kind = ? AND status = 'active' AND starts_on <= ? AND ? <= ends_on",
             (structure.code, chosen_kind, ends.isoformat(), starts.isoformat()),
         )
-        if clash is not None:
+        if existing_watch is not None:
             raise ConflictError(
-                f"{chosen_kind} watch {clash['reference']} already covers {structure.code} then",
+                f"{chosen_kind} watch {existing_watch['reference']} "
+                f"already covers {structure.code} then",
                 code="watch_overlap",
             )
         reference = records.new_reference(store, "structure_watches", "WA")
