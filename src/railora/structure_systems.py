@@ -339,7 +339,7 @@ def evacuation_readiness(store: Store, structure_code: str, *, on_date: str) -> 
     passage within half the spacing, and overdue tests are named.
     The verdict is partial while any blocker stands.
     """
-    day = values.on_day(on_date)
+    readiness_day = values.on_day(on_date)
     tunnel = _tunnel(store, structure_code, "judged for evacuation")
     systems = list_systems(store, structure_code=tunnel.code)
     present = {entry.system for entry in systems}
@@ -353,7 +353,7 @@ def evacuation_readiness(store: Store, structure_code: str, *, on_date: str) -> 
             blockers.append(f"{entry.system} {entry.name} is {entry.status}")
         elif entry.status == "degraded":
             warnings.append(f"{entry.system} {entry.name} is degraded")
-        if entry.next_test_due_on < str(day):
+        if entry.next_test_due_on < str(readiness_day):
             warnings.append(
                 f"{entry.system} {entry.name} test overdue since {entry.next_test_due_on}"
             )
@@ -365,9 +365,9 @@ def evacuation_readiness(store: Store, structure_code: str, *, on_date: str) -> 
     return {
         "structure": tunnel.code,
         "section": tunnel.section,
-        "on": day.isoformat(),
+        "on": readiness_day.isoformat(),
         "length_m": tunnel.length_m,
-        "systems": [entry.dated_dict(day) for entry in systems],
+        "systems": [entry.dated_dict(readiness_day) for entry in systems],
         "required_present": [kind for kind in _REQUIRED_SYSTEMS if kind in present],
         "required_missing": [kind for kind in _REQUIRED_SYSTEMS if kind not in present],
         "longest_walk_m": longest_walk_m,

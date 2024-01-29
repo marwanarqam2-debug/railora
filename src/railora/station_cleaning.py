@@ -108,11 +108,17 @@ def record_cleaning(
         remedial_due = (day + timedelta(days=days)).isoformat()
         remedial_status = "open"
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
+        cleaning_station = network.require_station_code(store, station_code)
         facility = (
-            facilities.get_facility(store, station, facility_code).code if facility_code else None
+            facilities.get_facility(store, cleaning_station, facility_code).code
+            if facility_code
+            else None
         )
-        unit = retail.get_unit(store, station, retail_unit_code).code if retail_unit_code else None
+        unit = (
+            retail.get_unit(store, cleaning_station, retail_unit_code).code
+            if retail_unit_code
+            else None
+        )
         reference = records.new_reference(store, "cleaning_inspections", "CL")
         store.execute(
             "INSERT INTO cleaning_inspections(reference, station_code, area, "
@@ -121,7 +127,7 @@ def record_cleaning(
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                station,
+                cleaning_station,
                 chosen_area,
                 facility,
                 unit,

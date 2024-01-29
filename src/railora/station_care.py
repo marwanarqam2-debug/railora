@@ -96,7 +96,7 @@ def report_case(
     assistance_reference: str | None = None,
     lost_property_reference: str | None = None,
 ) -> VulnerableCase:
-    """Open a lost-child / vulnerable-passenger case at a station."""
+    """Open a lost-child / vulnerable-passenger case at a case_station."""
     chosen_kind = require_choice(kind, CASE_KINDS, field="kind")
     day = parse_date(reported_on, field="reported_on").isoformat()
     minute = require_int_range(reported_min, field="reported_at", minimum=0, maximum=1439)
@@ -108,7 +108,7 @@ def report_case(
             "a lost child case cannot carry an adult age band", code="case_age_band"
         )
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
+        case_station = network.require_station_code(store, station_code)
         assistance = records.linked_reference(
             store,
             "assistance_bookings",
@@ -132,7 +132,7 @@ def report_case(
             "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                station,
+                case_station,
                 chosen_kind,
                 day,
                 minute,

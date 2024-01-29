@@ -22,7 +22,7 @@ def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> v
     duty_member = crew.get_member(store, crew_code)
     start, end = parse_date_range(from_date, to_date)
     duties = sorted(crew.duties_for(store, duty_member), key=lambda item: item[1][0])
-    entries: list[values.Report] = []
+    duty_entries: list[values.Report] = []
     weekly: dict[str, int] = {}
     previous_end: int | None = None
     total = 0
@@ -39,7 +39,7 @@ def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> v
         iso_year, iso_week = crew.week_key(day)
         week = f"{iso_year}-W{iso_week:02d}"
         weekly[week] = weekly.get(week, 0) + minutes
-        entries.append(
+        duty_entries.append(
             service.entry(
                 starts=format_clock(service.stops[0].start_min),
                 ends=format_clock(service.stops[-1].end_min),
@@ -53,8 +53,8 @@ def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> v
         end,
         crew=duty_member.code,
         role=duty_member.role,
-        duties=entries,
-        duty_count=len(entries),
+        duties=duty_entries,
+        duty_count=len(duty_entries),
         total_minutes=total,
         longest_duty_min=longest,
         weekly_minutes=weekly,

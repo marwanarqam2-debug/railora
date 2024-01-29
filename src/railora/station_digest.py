@@ -72,32 +72,35 @@ def _attention(
 
 
 def station_day_digest(store: Store, station_code: str, on_date: str) -> values.Report:
-    """Everything the registers know about one station on one day."""
-    station = network.require_station_code(store, station_code)
+    """Everything the registers know about one digest_station on one day."""
+    digest_station = network.require_station_code(store, station_code)
     day = parse_date(on_date, field="date").isoformat()
-    coverage = staffing.station_day_coverage(store, station, day)
-    dispatches = dispatching.list_dispatches(store, station_code=station, service_date=day)
-    counts = crowd.list_counts(store, station_code=station, counted_on=day)
-    controls = crowd.list_controls(store, station_code=station, starts_on=day)
+    coverage = staffing.station_day_coverage(store, digest_station, day)
+    dispatches = dispatching.list_dispatches(store, station_code=digest_station, service_date=day)
+    counts = crowd.list_counts(store, station_code=digest_station, counted_on=day)
+    controls = crowd.list_controls(store, station_code=digest_station, starts_on=day)
     cases = [
-        case for case in care.list_cases(store, station_code=station) if case.reported_on == day
+        case
+        for case in care.list_cases(store, station_code=digest_station)
+        if case.reported_on == day
     ]
-    gate_counts = gateline.list_gateline_counts(store, station_code=station, counted_on=day)
+    gate_counts = gateline.list_gateline_counts(store, station_code=digest_station, counted_on=day)
     failures = [
         failure
-        for failure in gateline.list_failures(store, station_code=station)
+        for failure in gateline.list_failures(store, station_code=digest_station)
         if failure.failed_on == day
     ]
-    checks = information.list_information_checks(store, station_code=station, checked_on=day)
+    checks = information.list_information_checks(store, station_code=digest_station, checked_on=day)
     inspections = [
         inspection
-        for inspection in cleaning.list_cleaning(store, station_code=station)
+        for inspection in cleaning.list_cleaning(store, station_code=digest_station)
         if inspection.inspected_on == day
     ]
     due = evacuation.drills_due(store, day)
     due_entries = due["due"] if isinstance(due["due"], list) else []
     drill_overdue = any(
-        isinstance(entry, dict) and entry.get("station") == station for entry in due_entries
+        isinstance(entry, dict) and entry.get("digest_station") == digest_station
+        for entry in due_entries
     )
     dispatched = [dispatch for dispatch in dispatches if dispatch.status == "dispatched"]
     passengers = sum(count.passengers for count in gate_counts)
@@ -105,7 +108,7 @@ def station_day_digest(store: Store, station_code: str, on_date: str) -> values.
         coverage, dispatches, counts, controls, cases, failures, checks, drill_overdue=drill_overdue
     )
     return {
-        "station": station,
+        "digest_station": digest_station,
         "date": day,
         "attention": attention,
         "partial": bool(attention),

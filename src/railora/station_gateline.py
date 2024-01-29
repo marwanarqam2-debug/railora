@@ -146,13 +146,13 @@ def record_gateline_count(
         for name, amount in (("entries", entries), ("exits", exits), ("rejected", rejected))
     ]
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
+        gateline_station = network.require_station_code(store, station_code)
         clash = records.overlap_clash(
             store,
             "gateline_counts",
             "reference",
             "station_code = ? AND gate_code = ? AND counted_on = ?",
-            (station, gate, day),
+            (gateline_station, gate, day),
             starts,
             ends,
         )
@@ -170,7 +170,7 @@ def record_gateline_count(
             "recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                station,
+                gateline_station,
                 gate,
                 day,
                 starts,
@@ -221,7 +221,7 @@ def report_failure(
         passengers_affected, field="passengers_affected", minimum=0, maximum=1000000
     )
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
+        failure_station = network.require_station_code(store, station_code)
         fault_ref: str | None = None
         if validator_fault_reference:
             fault_ref = values.normalise_reference(validator_fault_reference)
@@ -232,9 +232,10 @@ def report_failure(
                 raise ConflictError(
                     f"validator fault {fault_ref} does not exist", code="gateline_fault_link"
                 )
-            if fault["station_code"] != station:
+            if fault["station_code"] != failure_station:
                 raise ConflictError(
-                    f"validator fault {fault_ref} is at {fault['station_code']}, not {station}",
+                    f"validator fault {fault_ref} is at {fault['station_code']}, "
+                    f"not {failure_station}",
                     code="gateline_fault_station",
                 )
         shift_id = records.linked_reference_id(
@@ -254,7 +255,7 @@ def report_failure(
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                station,
+                failure_station,
                 gate,
                 chosen_kind,
                 day,

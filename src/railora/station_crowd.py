@@ -161,8 +161,8 @@ def record_count(
     heads = require_int_range(headcount, field="headcount", minimum=0, maximum=1000000)
     room = require_int_range(capacity, field="capacity", minimum=1, maximum=1000000)
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
-        platform_no = _platform_for_area(store, station, chosen_area, platform)
+        count_station = network.require_station_code(store, station_code)
+        platform_no = _platform_for_area(store, count_station, chosen_area, platform)
         disruption = records.linked_reference_id(
             store, "disruptions", disruption_reference, "disruption", "disruption_not_found"
         )
@@ -173,7 +173,7 @@ def record_count(
             "counted_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                station,
+                count_station,
                 chosen_area,
                 platform_no,
                 day,
@@ -224,7 +224,7 @@ def plan_control(
     why = values.require_text(reason, field="reason", max_length=500)
     note = values.note_text(assistance_note)
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
+        control_station = network.require_station_code(store, station_code)
         disruption = records.linked_reference_id(
             store, "disruptions", disruption_reference, "disruption", "disruption_not_found"
         )
@@ -233,7 +233,7 @@ def plan_control(
             "crowd_controls",
             "reference, kind",
             "station_code = ? AND area = ? AND starts_on = ? AND status IN ('planned', 'active')",
-            (station, chosen_area, day),
+            (control_station, chosen_area, day),
             starts,
             ends,
         )
@@ -252,7 +252,7 @@ def plan_control(
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                station,
+                control_station,
                 chosen_kind,
                 chosen_area,
                 day,

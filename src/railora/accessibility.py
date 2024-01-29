@@ -89,13 +89,13 @@ def set_profile(
     assistance_point: str = "",
     notes: str = "",
 ) -> AccessibilityProfile:
-    """Record or replace a station's accessibility profile."""
+    """Record or replace a profile_station's accessibility profile."""
     route = values.require_choice(step_free_route, STEP_FREE_ROUTES, field="step_free_route")
     staffed_from, staffed_to = facilities.validated_hours(staffed_from_min, staffed_to_min)
     point = values.optional_text(assistance_point, field="assistance_point")
     note_text = values.optional_text(notes, field="notes", max_length=500)
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
+        profile_station = network.require_station_code(store, station_code)
         store.insert_audited(
             who,
             "INSERT INTO station_accessibility_profiles(station_code, "
@@ -111,7 +111,7 @@ def set_profile(
             "assistance_point = excluded.assistance_point, notes = excluded.notes, "
             "updated_by = excluded.updated_by, updated_at = excluded.updated_at",
             (
-                station,
+                profile_station,
                 route,
                 int(tactile_paving),
                 int(hearing_loops),
@@ -121,11 +121,11 @@ def set_profile(
                 point,
                 note_text,
             ),
-            ("accessibility.profile", "station", station, route),
+            ("accessibility.profile", "profile_station", profile_station, route),
         )
-    profile = profile_for(store, station)
+    profile = profile_for(store, profile_station)
     if profile is None:  # pragma: no cover - just written above
-        raise StateError(f"profile for {station} was not stored", code="profile_missing")
+        raise StateError(f"profile for {profile_station} was not stored", code="profile_missing")
     return profile
 
 
@@ -181,7 +181,7 @@ def record_audit(
     findings: str = "",
     validity_days: int = 365,
 ) -> AccessibilityAudit:
-    """Record an audit, superseding the station's previous active audit."""
+    """Record an audit, superseding the audit_station's previous active audit."""
     day = values.parse_date(audited_on, field="audited_on")
     who_audited = values.require_text(auditor, field="auditor", max_length=120)
     result = values.require_choice(outcome, AUDIT_OUTCOMES, field="outcome")
@@ -198,12 +198,12 @@ def record_audit(
     finding_text = values.optional_text(findings, field="findings", max_length=1000)
     expires = day + timedelta(days=validity)
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
-        previous = active_audit(store, station)
+        audit_station = network.require_station_code(store, station_code)
+        previous = active_audit(store, audit_station)
         if previous is not None and day.isoformat() < previous.audited_on:
             raise ConflictError(
                 f"audit date {day} is before the active audit {previous.audited_on} "
-                f"for {station}; audits are not backdated",
+                f"for {audit_station}; audits are not backdated",
                 code="audit_before_latest",
             )
         if previous is not None:
@@ -219,7 +219,7 @@ def record_audit(
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                station,
+                audit_station,
                 day.isoformat(),
                 who_audited,
                 result,
@@ -227,7 +227,12 @@ def record_audit(
                 finding_text,
                 expires.isoformat(),
             ),
-            ("accessibility.audit", "station", station, f"{result} {points} until {expires}"),
+            (
+                "accessibility.audit",
+                "audit_station",
+                audit_station,
+                f"{result} {points} until {expires}",
+            ),
         )
     return get_audit(store, reference)
 

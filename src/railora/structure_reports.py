@@ -124,12 +124,12 @@ def _event_score(store: Store, code: str, day: date) -> tuple[float, values.Repo
 
 def health_index(store: Store, structure_code: str, *, on_date: str) -> values.Report:
     """One structure's health index with every component stated."""
-    day = values.on_day(on_date)
+    index_day = values.on_day(on_date)
     structure = structures.get_structure(store, structure_code)
     live = [
         row
         for row in structure_restrictions.list_restrictions(store, structure_code=structure.code)
-        if row.in_force_on(day)
+        if row.in_force_on(index_day)
     ]
     restriction_score = 100.0
     for row in live:
@@ -139,14 +139,14 @@ def health_index(store: Store, structure_code: str, *, on_date: str) -> values.R
             float(_CONDITION_SCORE[structure.condition_grade]),
             {"condition_grade": structure.condition_grade, "status": structure.status},
         ),
-        "defects": _defect_score(store, structure.code, day),
-        "inspections": _inspection_score(store, structure.code, day),
+        "defects": _defect_score(store, structure.code, index_day),
+        "inspections": _inspection_score(store, structure.code, index_day),
         "restrictions": (
             max(0.0, restriction_score),
             {"live_restrictions": [row.reference for row in live]},
         ),
-        "systems": _system_score(store, structure, day),
-        "events": _event_score(store, structure.code, day),
+        "systems": _system_score(store, structure, index_day),
+        "events": _event_score(store, structure.code, index_day),
     }
     judged_weight = sum(
         _WEIGHTS[name] for name, (score, _detail) in components.items() if score is not None
@@ -161,7 +161,7 @@ def health_index(store: Store, structure_code: str, *, on_date: str) -> values.R
         "structure": structure.code,
         "kind": structure.kind,
         "section": structure.section,
-        "on": day.isoformat(),
+        "on": index_day.isoformat(),
         "health_index": index,
         "grade": values.score_grade(index) if index is not None else None,
         "judged_weight": judged_weight,
@@ -175,9 +175,9 @@ def health_index(store: Store, structure_code: str, *, on_date: str) -> values.R
 
 def health_register(store: Store, *, on_date: str) -> values.Report:
     """Every live structure ranked by health, worst first."""
-    day = values.on_day(on_date)
+    register_day = values.on_day(on_date)
     entries = [
-        health_index(store, structure.code, on_date=day.isoformat())
+        health_index(store, structure.code, on_date=register_day.isoformat())
         for structure in structures.list_structures(store)
         if structure.status != "retired"
     ]
@@ -189,7 +189,7 @@ def health_register(store: Store, *, on_date: str) -> values.Report:
         )
     )
     return values.dated_entry(
-        day,
+        register_day,
         structures=entries,
         poor_or_worse=sum(
             1
@@ -320,20 +320,22 @@ def structure_report(store: Store, from_date: str, to_date: str) -> values.Repor
 
 
 def snapshot(store: Store, *, on_date: str) -> values.Report:
-    """Register counts and open risk across structures, as of a day."""
-    day = values.on_day(on_date)
+    """Register counts and open risk across structures, as of a snapshot_day."""
+    snapshot_day = values.on_day(on_date)
     register = structures.list_structures(store)
     live = [entry for entry in register if entry.status != "retired"]
     defects = [
         defect for defect in structure_inspections.list_defects(store) if defect.status != "closed"
     ]
     restrictions = [
-        row for row in structure_restrictions.list_restrictions(store) if row.in_force_on(day)
+        row
+        for row in structure_restrictions.list_restrictions(store)
+        if row.in_force_on(snapshot_day)
     ]
     systems = structure_systems.list_systems(store)
     present_kinds = [k for k in structures.STRUCTURE_KINDS if any(e.kind == k for e in live)]
     return values.dated_entry(
-        day,
+        snapshot_day,
         structures=len(live),
         by_kind=records.ranked_counter(
             {kind: sum(1 for e in live if e.kind == kind) for kind in present_kinds},
@@ -343,12 +345,14 @@ def snapshot(store: Store, *, on_date: str) -> values.Report:
         restricted=sum(1 for entry in live if entry.status == "restricted"),
         open_defects=len(defects),
         grade_4_plus_defects=sum(1 for defect in defects if defect.grade >= 4),
-        overdue_defects=sum(1 for defect in defects if defect.remedial_due_on < str(day)),
+        overdue_defects=sum(1 for defect in defects if defect.remedial_due_on < str(snapshot_day)),
         live_restrictions=len(restrictions),
         closures_in_force=sum(1 for row in restrictions if row.kind == "closure"),
         failed_systems=sum(1 for entry in systems if entry.status == "failed"),
         open_strikes=sum(
             1 for strike in structure_events.list_strikes(store) if strike.status != "closed"
         ),
-        watches_in_force=len(structure_events.list_watches(store, on_date=day.isoformat())),
+        watches_in_force=len(
+            structure_events.list_watches(store, on_date=snapshot_day.isoformat())
+        ),
     )

@@ -133,11 +133,11 @@ def plan_shift(
     required_cert: str | None = None,
     note: str = "",
 ) -> StationShift:
-    """Roster one member to one station duty, enforcing the three rules."""
+    """Roster one member to one shift_station duty, enforcing the three rules."""
     chosen_duty = require_choice(duty, STATION_DUTIES, field="duty")
     day = parse_date(shift_date, field="shift_date").isoformat()
     starts, ends = values.validated_window(
-        starts_min, ends_min, field="station shift", minimum=30, maximum=960
+        starts_min, ends_min, field="shift_station shift", minimum=30, maximum=960
     )
     cert = (
         require_choice(required_cert, certifications.CERT_KINDS, field="required_cert")
@@ -146,11 +146,12 @@ def plan_shift(
     )
     note_text = values.note_text(note)
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
+        shift_station = network.require_station_code(store, station_code)
         member = crew.get_member(store, crew_code)
-        if chosen_duty in QUALIFIED_DUTIES and station not in member.qualifications:
+        if chosen_duty in QUALIFIED_DUTIES and shift_station not in member.qualifications:
             raise ConflictError(
-                f"{member.code} is not qualified for {station}, so cannot work {chosen_duty} there",
+                f"{member.code} is not qualified for {shift_station}, "
+                f"so cannot work {chosen_duty} there",
                 code="station_shift_unqualified",
             )
         if cert is not None:
@@ -164,7 +165,7 @@ def plan_shift(
             "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                station,
+                shift_station,
                 member.code,
                 chosen_duty,
                 day,
@@ -211,18 +212,18 @@ list_shifts = records.station_list_factory(
 
 
 def station_day_coverage(store: Store, station_code: str, on_date: str) -> values.Report:
-    """Staffing truth for one station-day, derived from the roster.
+    """Staffing truth for one coverage_station-day, derived from the roster.
 
     Absent and cancelled shifts do not count toward coverage; the
     answer names which minimum duties are missing and the unstaffed
     gaps inside the staffed span, so a thin roster cannot hide behind
     a headcount.
     """
-    station = network.require_station_code(store, station_code)
+    coverage_station = network.require_station_code(store, station_code)
     day = parse_date(on_date, field="date").isoformat()
     shifts = [
         shift
-        for shift in list_shifts(store, station_code=station, shift_date=day)
+        for shift in list_shifts(store, station_code=coverage_station, shift_date=day)
         if shift.status in ("planned", "active", "completed")
     ]
     duties_present = sorted({shift.duty for shift in shifts})
@@ -239,7 +240,7 @@ def station_day_coverage(store: Store, station_code: str, on_date: str) -> value
             )
         cursor = max(cursor or 0, shift.ends_min)
     return {
-        "station": station,
+        "coverage_station": coverage_station,
         "date": day,
         "shifts": [shift.to_dict() for shift in shifts],
         "staff": sorted({shift.crew_code for shift in shifts}),

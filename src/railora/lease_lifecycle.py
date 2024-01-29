@@ -143,10 +143,10 @@ def expire_lease(
     store: Store, actor: str | None, reference: str, *, on_date: str
 ) -> leases.RetailLease:
     """Mark a lease ended once its term has run out."""
-    day = values.on_day(on_date)
+    expiry_day = values.on_day(on_date)
     with store.mutation(actor) as who:
         lease = _active_lease(store, reference, "expired")
-        if day.isoformat() <= lease.ends_on:
+        if expiry_day.isoformat() <= lease.ends_on:
             raise ConflictError(
                 f"lease {lease.reference} runs to {lease.ends_on}; it has not expired",
                 code="lease_not_expired",

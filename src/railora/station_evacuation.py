@@ -78,7 +78,7 @@ def schedule_drill(
     muster = values.require_text(muster_point, field="muster_point")
     people = require_int_range(participants, field="participants", minimum=0, maximum=100000)
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
+        drill_station = network.require_station_code(store, station_code)
         reference = records.new_reference(store, "evacuation_drills", "EV")
         store.insert_audited(
             who,
@@ -87,7 +87,7 @@ def schedule_drill(
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                station,
+                drill_station,
                 chosen_kind,
                 day,
                 muster,
@@ -176,7 +176,7 @@ def drills_due(store: Store, on_date: str) -> values.Report:
     """Stations whose last completed drill is past its due date, or never."""
     day = parse_date(on_date, field="date")
     stations = network.list_stations(store)
-    entries: list[values.Report] = []
+    due_entries: list[values.Report] = []
     for station in stations:
         row = store.fetchone(
             "SELECT MAX(next_due_on) AS due, MAX(scheduled_on) AS last_on "
@@ -186,7 +186,7 @@ def drills_due(store: Store, on_date: str) -> values.Report:
         )
         due = row["due"] if row is not None else None
         if due is None or str(due) < day.isoformat():
-            entries.append(
+            due_entries.append(
                 {
                     "station": station.code,
                     "last_drill_on": row["last_on"] if row is not None else None,
@@ -198,6 +198,6 @@ def drills_due(store: Store, on_date: str) -> values.Report:
             )
     return values.dated_entry(
         day,
-        due=entries,
-        partial=bool(entries),
+        due=due_entries,
+        partial=bool(due_entries),
     )

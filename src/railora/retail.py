@@ -86,14 +86,14 @@ def add_unit(
     unit_name = values.require_text(name, field="unit name", max_length=120)
     area = values.int_range(area_sqm, "area_sqm", 1, 100000)
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
+        unit_station = network.require_station_code(store, station_code)
         existing_unit = store.fetchone(
             "SELECT id FROM retail_units WHERE station_code = ? AND code = ?",
-            (station, unit_code),
+            (unit_station, unit_code),
         )
         if existing_unit is not None:
             raise ConflictError(
-                f"retail unit {unit_code} already exists at {station}",
+                f"retail unit {unit_code} already exists at {unit_station}",
                 code="retail_unit_exists",
             )
         store.insert_audited(
@@ -102,7 +102,7 @@ def add_unit(
             "status, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, 'available', ?, ?)",
             (
-                station,
+                unit_station,
                 unit_code,
                 chosen_kind,
                 unit_name,
@@ -111,23 +111,25 @@ def add_unit(
             (
                 "retail.unit_add",
                 "retail_unit",
-                f"{station}/{unit_code}",
+                f"{unit_station}/{unit_code}",
                 f"{chosen_kind} {area}sqm",
             ),
         )
-    return get_unit(store, station, unit_code)
+    return get_unit(store, unit_station, unit_code)
 
 
 def get_unit(store: Store, station_code: str, code: str) -> RetailUnit:
-    station = network.require_station_code(store, station_code)
+    unit_station = network.require_station_code(store, station_code)
     wanted = values.require_code(code, field="unit code")
     unit_row = store.fetchone(
         "SELECT * FROM retail_units WHERE station_code = ? AND code = ?",
-        (station, wanted),
+        (unit_station, wanted),
     )
     return _unit_from_row(
         records.require_found(
-            unit_row, f"retail unit {wanted} at {station} does not exist", "retail_unit_not_found"
+            unit_row,
+            f"retail unit {wanted} at {unit_station} does not exist",
+            "retail_unit_not_found",
         )
     )
 

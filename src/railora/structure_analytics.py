@@ -36,7 +36,7 @@ def _age_bucket(days: int) -> str:
 
 def defect_ageing(store: Store, *, on_date: str) -> values.Report:
     """Open defects by age, band and structure, overdue first."""
-    day = values.on_day(on_date)
+    ageing_day = values.on_day(on_date)
     open_defects = [
         defect for defect in structure_inspections.list_defects(store) if defect.status != "closed"
     ]
@@ -44,16 +44,16 @@ def defect_ageing(store: Store, *, on_date: str) -> values.Report:
     bands: Counter[str] = Counter()
     by_structure: Counter[str] = Counter()
     overdue_by_structure: Counter[str] = Counter()
-    entries: list[values.Report] = []
+    ageing_entries: list[values.Report] = []
     for defect in open_defects:
-        age_days = (day - date.fromisoformat(defect.reported_on)).days
-        overdue_days = max(0, (day - date.fromisoformat(defect.remedial_due_on)).days)
+        age_days = (ageing_day - date.fromisoformat(defect.reported_on)).days
+        overdue_days = max(0, (ageing_day - date.fromisoformat(defect.remedial_due_on)).days)
         buckets[_age_bucket(age_days)] += 1
         bands[structure_inspections.defect_band(defect.grade)] += 1
         by_structure[defect.structure_code] += 1
         if overdue_days:
             overdue_by_structure[defect.structure_code] += 1
-        entries.append(
+        ageing_entries.append(
             {
                 "reference": defect.reference,
                 "structure": defect.structure_code,
@@ -65,10 +65,10 @@ def defect_ageing(store: Store, *, on_date: str) -> values.Report:
                 "days_overdue": overdue_days,
             }
         )
-    entries.sort(key=lambda entry: (-int(entry["days_overdue"]), -int(entry["grade"])))  # type: ignore[arg-type]
-    overdue = sum(1 for entry in entries if int(entry["days_overdue"]) > 0)  # type: ignore[arg-type]
+    ageing_entries.sort(key=lambda entry: (-int(entry["days_overdue"]), -int(entry["grade"])))  # type: ignore[arg-type]
+    overdue = sum(1 for entry in ageing_entries if int(entry["days_overdue"]) > 0)  # type: ignore[arg-type]
     return values.dated_entry(
-        day,
+        ageing_day,
         open_defects=len(open_defects),
         overdue_defects=overdue,
         grade_4_plus=sum(1 for defect in open_defects if defect.grade >= 4),
@@ -76,14 +76,14 @@ def defect_ageing(store: Store, *, on_date: str) -> values.Report:
         by_band=records.ranked_counter(dict(bands), key="band"),
         by_structure=records.ranked_counter(dict(by_structure), key="structure"),
         overdue_by_structure=records.ranked_counter(dict(overdue_by_structure), key="structure"),
-        defects=entries,
+        defects=ageing_entries,
         partial=overdue > 0,
     )
 
 
 def examination_compliance(store: Store, *, on_date: str) -> values.Report:
     """Per-regime examination compliance across the live register."""
-    day = values.on_day(on_date)
+    compliance_day = values.on_day(on_date)
     live = [row for row in structures.list_structures(store) if row.status != "retired"]
     regimes: list[values.Report] = []
     total_due = 0
@@ -98,9 +98,9 @@ def examination_compliance(store: Store, *, on_date: str) -> values.Report:
                 never += 1
                 continue
             due = structure_inspections.regime_due_on(latest, regime)
-            if due is not None and due < day:
+            if due is not None and due < compliance_day:
                 overdue += 1
-                worst_overdue_days = max(worst_overdue_days, (day - due).days)
+                worst_overdue_days = max(worst_overdue_days, (compliance_day - due).days)
             else:
                 current += 1
         due_count = never + overdue
@@ -118,7 +118,7 @@ def examination_compliance(store: Store, *, on_date: str) -> values.Report:
             }
         )
     return values.dated_entry(
-        day,
+        compliance_day,
         structures=len(live),
         regimes=regimes,
         examinations_due=total_due,
@@ -188,16 +188,16 @@ def restriction_burden(store: Store, from_date: str, to_date: str) -> values.Rep
 
 def readiness_board(store: Store, *, on_date: str) -> values.Report:
     """Every tunnel ranked by evacuation readiness, unready first."""
-    day = values.on_day(on_date)
+    board_day = values.on_day(on_date)
     tunnels = [
         row for row in structures.list_structures(store, kind="tunnel") if row.status != "retired"
     ]
-    entries: list[values.Report] = []
+    board_entries: list[values.Report] = []
     for tunnel in tunnels:
         verdict = structure_systems.evacuation_readiness(
-            store, tunnel.code, on_date=day.isoformat()
+            store, tunnel.code, on_date=board_day.isoformat()
         )
-        entries.append(
+        board_entries.append(
             {
                 "structure": tunnel.code,
                 "section": tunnel.section,
@@ -208,20 +208,20 @@ def readiness_board(store: Store, *, on_date: str) -> values.Report:
                 "longest_walk_m": verdict["longest_walk_m"],
             }
         )
-    entries.sort(
+    board_entries.sort(
         key=lambda entry: (
             bool(entry["ready"]),
             -len(entry["blockers"]),  # type: ignore[arg-type]
             str(entry["structure"]),
         )
     )
-    unready = sum(1 for entry in entries if not entry["ready"])
+    unready = sum(1 for entry in board_entries if not entry["ready"])
     return values.dated_entry(
-        day,
-        tunnels=len(entries),
-        ready=len(entries) - unready,
+        board_day,
+        tunnels=len(board_entries),
+        ready=len(board_entries) - unready,
         unready=unready,
-        entries=entries,
+        entries=board_entries,
         partial=unready > 0,
     )
 
@@ -465,7 +465,7 @@ def age_profile(store: Store, *, on_date: str) -> values.Report:
     dropped, because an unknown age is itself an asset-data gap;
     the mean age is judged only over the dated part of the estate.
     """
-    day = values.on_day(on_date)
+    profile_day = values.on_day(on_date)
     live = [row for row in structures.list_structures(store) if row.status != "retired"]
     bands: Counter[str] = Counter()
     by_kind: Counter[str] = Counter()
@@ -475,7 +475,7 @@ def age_profile(store: Store, *, on_date: str) -> values.Report:
         if not row.built_on:
             bands["unknown"] += 1
             continue
-        age_years = (day - date.fromisoformat(row.built_on)).days // 365
+        age_years = (profile_day - date.fromisoformat(row.built_on)).days // 365
         dated.append((age_years, row.code, row.kind))
         for limit, label in _AGE_BANDS:
             if age_years < limit:
@@ -486,7 +486,7 @@ def age_profile(store: Store, *, on_date: str) -> values.Report:
     dated.sort(reverse=True)
     oldest = [{"structure": code, "kind": kind, "age_years": age} for age, code, kind in dated[:10]]
     return values.dated_entry(
-        day,
+        profile_day,
         structures=len(live),
         dated=len(dated),
         unknown_age=bands.get("unknown", 0),
@@ -508,7 +508,7 @@ def restriction_audit(store: Store, *, on_date: str) -> values.Report:
     their expiry has passed, which need lifting or re-imposing
     rather than drifting.
     """
-    day = values.on_day(on_date)
+    audit_day = values.on_day(on_date)
     rows = structure_restrictions.list_restrictions(store, status="active")
     expiring_soon = []
     expired_active = []
@@ -518,7 +518,7 @@ def restriction_audit(store: Store, *, on_date: str) -> values.Report:
         by_kind[row.kind] += 1
         if row.defect_reference:
             justified_by_defect += 1
-        remaining = (date.fromisoformat(row.expires_on) - day).days
+        remaining = (date.fromisoformat(row.expires_on) - audit_day).days
         entry = {
             "reference": row.reference,
             "structure": row.structure_code,
@@ -532,9 +532,9 @@ def restriction_audit(store: Store, *, on_date: str) -> values.Report:
             expiring_soon.append(entry)
     expiring_soon.sort(key=lambda entry: int(entry["days_remaining"]))
     return values.dated_entry(
-        day,
+        audit_day,
         active_restrictions=len(rows),
-        in_force=sum(1 for row in rows if row.in_force_on(day)),
+        in_force=sum(1 for row in rows if row.in_force_on(audit_day)),
         justified_by_defect=justified_by_defect,
         closures=by_kind.get("closure", 0),
         expiring_within_30_days=expiring_soon,

@@ -399,19 +399,19 @@ def stand_down_watch(
     store: Store, actor: str | None, reference: str, *, on_date: str
 ) -> StructureWatch:
     """Stand a watch down by name, on a stated date."""
-    day = values.on_day(on_date)
+    stand_down_day = values.on_day(on_date)
     with store.mutation(actor) as who:
         watch = get_watch(store, reference)
         if watch.status != "active":
             raise ConflictError(
                 f"watch {watch.reference} is already stood down", code="watch_state"
             )
-        if day.isoformat() < watch.starts_on:
+        if stand_down_day.isoformat() < watch.starts_on:
             raise ConflictError("a watch cannot stand down before it starts", code="watch_order")
         store.execute(
             "UPDATE structure_watches SET status = 'stood_down', "
             "stood_down_on = ?, stood_down_by = ? WHERE id = ?",
-            (day.isoformat(), who, watch.id),
+            (stand_down_day.isoformat(), who, watch.id),
         )
         store.audit(
             who,
@@ -424,12 +424,12 @@ def stand_down_watch(
 
 
 def watch_board(store: Store, on_date: str) -> values.Report:
-    """Every watch in force on a day, worst effective level first."""
-    day = values.on_day(on_date)
-    live = list_watches(store, on_date=day.isoformat())
+    """Every watch in force on a board_day, worst effective level first."""
+    board_day = values.on_day(on_date)
+    live = list_watches(store, on_date=board_day.isoformat())
     live.sort(key=lambda watch: (-_LEVEL_RANK[watch.effective_level], watch.structure_code))
     return values.dated_entry(
-        day,
+        board_day,
         watches=[watch.to_dict() for watch in live],
         alarms=sum(1 for watch in live if watch.effective_level == "alarm"),
         partial=any(watch.effective_level == "alarm" for watch in live),

@@ -79,11 +79,11 @@ def possession_crossing_impact(store: Store, on_date: str) -> values.Report:
     for crossing in crossings.list_crossings(store):
         if crossing.status != "closed":
             by_section.setdefault(crossing.section_id, []).append(crossing)
-    entries: list[values.Report] = []
+    impact_entries: list[values.Report] = []
     for possession in todays:
         for crossing in by_section.get(possession.section_id, []):
-            entries.append(_possession_entry(possession, crossing))
-    entries.sort(
+            impact_entries.append(_possession_entry(possession, crossing))
+    impact_entries.sort(
         key=lambda entry: (
             -int(str(entry["vehicles_affected_estimate"])),
             str(entry["crossing"]),
@@ -92,16 +92,16 @@ def possession_crossing_impact(store: Store, on_date: str) -> values.Report:
     return {
         "on": possession_day,
         "possessions": len(todays),
-        "entries": entries,
-        "crossings_affected": len({str(e["crossing"]) for e in entries}),
+        "impact_entries": impact_entries,
+        "crossings_affected": len({str(e["crossing"]) for e in impact_entries}),
         "diversion_signing_expected": sorted(
-            {str(e["crossing"]) for e in entries if e["diversion_signing_expected"]}
+            {str(e["crossing"]) for e in impact_entries if e["diversion_signing_expected"]}
         ),
         "degraded_under_possession": sorted(
-            {str(e["crossing"]) for e in entries if e["crossing_status"] == "degraded"}
+            {str(e["crossing"]) for e in impact_entries if e["crossing_status"] == "degraded"}
         ),
         "total_vehicles_affected_estimate": sum(
-            int(str(e["vehicles_affected_estimate"])) for e in entries
+            int(str(e["vehicles_affected_estimate"])) for e in impact_entries
         ),
     }
 

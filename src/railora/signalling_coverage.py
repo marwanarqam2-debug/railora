@@ -291,7 +291,7 @@ def service_coverage(store: Store, *, on_date: str) -> values.Report:
     """
     service_day = values.on_day(on_date)
     services = timetable.list_services(store, service_date=service_day.isoformat())
-    entries: list[values.Report] = []
+    coverage_entries: list[values.Report] = []
     covered_services = 0
     uncovered_services = 0
     unformed_services = 0
@@ -321,7 +321,7 @@ def service_coverage(store: Store, *, on_date: str) -> values.Report:
         else:
             standing = "covered"
             covered_services += 1
-        entries.append(
+        coverage_entries.append(
             {
                 **service.summary_fields(),
                 "required_level": needed,
@@ -335,13 +335,13 @@ def service_coverage(store: Store, *, on_date: str) -> values.Report:
     judged = covered_services + uncovered_services
     return {
         "on": service_day.isoformat(),
-        "services": len(entries),
+        "services": len(coverage_entries),
         "covered_services": covered_services,
         "uncovered_services": uncovered_services,
         "unformed_services": unformed_services,
         "coverage_percent": values.ratio_percent(covered_services, judged),
         "highest_required_level": highest_demand,
-        "entries": entries,
+        "coverage_entries": coverage_entries,
         "partial": bool(uncovered_services),
     }
 

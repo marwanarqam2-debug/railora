@@ -157,24 +157,24 @@ def stale_defects(store: Store, on_date: str, *, min_age_days: int = 7) -> value
     """
     on_day = values.parse_date(on_date, field="on date")
     floor = values.require_int_range(min_age_days, field="min_age_days", minimum=0, maximum=3650)
-    entries: list[values.Report] = []
+    stale_entries: list[values.Report] = []
     for defect in list_defects(store, status="open"):
         reported_day = date.fromisoformat(defect.reported_at[:10])
         age_days = (on_day - reported_day).days
         if age_days < floor:
             continue
-        entries.append(
+        stale_entries.append(
             {
                 **defect.to_dict(),
                 "age_days": age_days,
                 "blocking": defect.severity in BLOCKING_SEVERITIES,
             }
         )
-    entries.sort(key=lambda item: (not item["blocking"], -int(str(item["age_days"]))))
+    stale_entries.sort(key=lambda item: (not item["blocking"], -int(str(item["age_days"]))))
     return {
         "on_date": on_day.isoformat(),
         "min_age_days": floor,
-        "stale": entries,
-        "stale_count": len(entries),
-        "blocking_count": sum(1 for item in entries if item["blocking"]),
+        "stale": stale_entries,
+        "stale_count": len(stale_entries),
+        "blocking_count": sum(1 for item in stale_entries if item["blocking"]),
     }

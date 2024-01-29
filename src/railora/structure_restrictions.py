@@ -309,22 +309,22 @@ def live_restrictions(
 
 
 def effective_limits(store: Store, from_code: str, to_code: str, *, on_date: str) -> values.Report:
-    """What actually binds a section on a day, structure by structure.
+    """What actually binds a section on a limits_day, structure by structure.
 
     Line speed as slowed by every live speed restriction, the
     tightest axle and height caps, whether the section is closed
     by a structure, and each live structure's own stated limits.
     """
-    day = values.on_day(on_date)
+    limits_day = values.on_day(on_date)
     section = network.require_section(store, from_code, to_code)
-    live = live_restrictions(store, section, day)
+    live = live_restrictions(store, section, limits_day)
     speeds = [row.limit_kmh for row in live if row.limit_kmh is not None]
     axles = [row.max_axle_tenths_t for row in live if row.max_axle_tenths_t is not None]
     heights = [row.max_height_mm for row in live if row.max_height_mm is not None]
     on_section = structures.structures_on_section(store, section.id)
     return {
         "section": section.label,
-        "on": day.isoformat(),
+        "on": limits_day.isoformat(),
         "line_speed_kmh": section.max_speed_kmh,
         "effective_kmh": min([section.max_speed_kmh, *speeds]),
         "closed": any(row.kind == "closure" for row in live)

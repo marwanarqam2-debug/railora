@@ -225,18 +225,18 @@ def _information(store: Store, station: str, first: str, last: str) -> values.Re
 def station_scorecard(
     store: Store, station_code: str, from_date: str, to_date: str
 ) -> values.Report:
-    """One station's judged components and weighted overall for a period."""
-    station = network.require_station_code(store, station_code)
+    """One scorecard_station's judged components and weighted overall for a period."""
+    scorecard_station = network.require_station_code(store, station_code)
     first, last = values.year_range_text(from_date, to_date)
     components = {
-        "staffing": _staffing(store, station, first, last),
-        "dispatch": _dispatch(store, station, first, last),
-        "crowd": _crowd(store, station, first, last),
-        "evacuation": _evacuation(store, station, last),
-        "care": _care(store, station, first, last),
-        "presentation": _presentation(store, station, first, last),
-        "gateline": _gateline(store, station, first, last),
-        "information": _information(store, station, first, last),
+        "staffing": _staffing(store, scorecard_station, first, last),
+        "dispatch": _dispatch(store, scorecard_station, first, last),
+        "crowd": _crowd(store, scorecard_station, first, last),
+        "evacuation": _evacuation(store, scorecard_station, last),
+        "care": _care(store, scorecard_station, first, last),
+        "presentation": _presentation(store, scorecard_station, first, last),
+        "gateline": _gateline(store, scorecard_station, first, last),
+        "information": _information(store, scorecard_station, first, last),
     }
     judged_weight = sum(
         COMPONENT_WEIGHTS[name]
@@ -255,7 +255,7 @@ def station_scorecard(
             1,
         )
     return {
-        "station": station,
+        "scorecard_station": scorecard_station,
         **values.range_fields(first, last),
         "overall_score": overall,
         "overall_grade": scorecard_grade(overall),

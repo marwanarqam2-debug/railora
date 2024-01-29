@@ -365,16 +365,16 @@ def regime_due_on(latest: str | None, regime: str) -> date | None:
 
 def inspection_due(store: Store, on_date: str) -> values.Report:
     """Structures past a regime's due date, or never examined under it."""
-    day = values.on_day(on_date)
-    entries: list[values.Report] = []
+    due_day = values.on_day(on_date)
+    due_entries: list[values.Report] = []
     for structure in structures.list_structures(store):
         if structure.status == "retired":
             continue
         for regime in REGIMES:
             latest = latest_inspection_on(store, structure.code, regime)
             due = regime_due_on(latest, regime)
-            if due is None or due < day:
-                entries.append(
+            if due is None or due < due_day:
+                due_entries.append(
                     {
                         "structure": structure.code,
                         "kind": structure.kind,
@@ -382,10 +382,10 @@ def inspection_due(store: Store, on_date: str) -> values.Report:
                         "regime": regime,
                         "last_inspected_on": latest,
                         "due_on": due.isoformat() if due else None,
-                        "days_overdue": (day - due).days if due else None,
+                        "days_overdue": (due_day - due).days if due else None,
                     }
                 )
-    entries.sort(
+    due_entries.sort(
         key=lambda entry: (
             entry["days_overdue"] is not None,
             -(entry["days_overdue"] or 0),  # type: ignore[operator]
@@ -393,9 +393,9 @@ def inspection_due(store: Store, on_date: str) -> values.Report:
         )
     )
     return values.dated_entry(
-        day,
-        due=entries,
-        partial=bool(entries),
+        due_day,
+        due=due_entries,
+        partial=bool(due_entries),
     )
 
 
