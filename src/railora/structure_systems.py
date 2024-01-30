@@ -353,6 +353,8 @@ def evacuation_readiness(store: Store, structure_code: str, *, on_date: str) -> 
             blockers.append(f"{entry.system} {entry.name} is {entry.status}")
         elif entry.status == "degraded":
             warnings.append(f"{entry.system} {entry.name} is degraded")
+        if entry.last_tested_on is None:
+            warnings.append(f"{entry.system} {entry.name} has never been tested")
         if entry.next_test_due_on < str(readiness_day):
             warnings.append(
                 f"{entry.system} {entry.name} test overdue since {entry.next_test_due_on}"
