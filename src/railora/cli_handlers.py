@@ -8,7 +8,7 @@ handlers present every row through the one mapping here.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date
 from typing import Protocol, TypedDict, TypeVar
 
@@ -28,7 +28,7 @@ class Presentable(Protocol):
 T = TypeVar("T", bound=Presentable)
 
 
-def dicts(items: list[T]) -> list[values.Report]:
+def dicts(items: Sequence[T]) -> list[values.Report]:
     return [item.to_dict() for item in items]
 
 
@@ -99,24 +99,36 @@ def reference_handler(
     )
 
 
-def handbook_handler(module: object) -> Handler:
+class HandbookModule(Protocol):
+    """A domain module serving one operator handbook."""
+
+    def handbook_search(self, word: str) -> object: ...
+
+    def handbook_entry(self, topic: str) -> object: ...
+
+    def handbook(self) -> object: ...
+
+
+class GlossaryModule(Protocol):
+    """A domain module serving one glossary."""
+
+    def glossary_search(self, word: str) -> object: ...
+
+    def glossary_entry(self, term: str) -> object: ...
+
+    def glossary(self) -> object: ...
+
+
+def handbook_handler(module: HandbookModule) -> Handler:
     """The handbook leaf for a domain module serving one handbook."""
     return reference_handler(
-        module.handbook_search,
-        module.handbook_entry,
-        module.handbook,
-        "topic",  # type: ignore[attr-defined]
+        module.handbook_search, module.handbook_entry, module.handbook, "topic"
     )
 
 
-def glossary_handler(module: object) -> Handler:
+def glossary_handler(module: GlossaryModule) -> Handler:
     """The glossary leaf for a domain module serving one glossary."""
-    return reference_handler(
-        module.glossary_search,
-        module.glossary_entry,
-        module.glossary,
-        "term",  # type: ignore[attr-defined]
-    )
+    return reference_handler(module.glossary_search, module.glossary_entry, module.glossary, "term")
 
 
 def parse_weekdays(text: str) -> tuple[int, ...]:

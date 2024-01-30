@@ -183,7 +183,7 @@ list_unavailability = records.list_factory(
             "crew_code",
             "c.code",
             lambda store, code: (
-                get_member(store, code_or_none(code, field="crew code")).code if code else None
+                get_member(store, str(code_or_none(code, field="crew code"))).code if code else None
             ),
         ),
         records.choice_filter("status", "u.status", UNAVAILABILITY_STATUSES, field="status"),

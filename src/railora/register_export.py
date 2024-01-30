@@ -15,13 +15,13 @@ from __future__ import annotations
 import csv
 import io
 import pathlib
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from railora import values
 from railora.errors import ValidationError
 from railora.store import Store
 
-RegisterTable = dict[str, tuple[tuple[str, ...], Callable[[Store], list[values.Report]]]]
+RegisterTable = Mapping[str, tuple[tuple[str, ...], Callable[[Store], list[values.Report]]]]
 
 
 def formula_safe(cell: object) -> object:

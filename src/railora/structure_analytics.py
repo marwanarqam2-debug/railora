@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import date
+from typing import cast
 
 import railora.structure_events as structure_events
 import railora.structure_inspections as structure_inspections
@@ -65,8 +66,10 @@ def defect_ageing(store: Store, *, on_date: str) -> values.Report:
                 "days_overdue": overdue_days,
             }
         )
-    ageing_entries.sort(key=lambda entry: (-int(entry["days_overdue"]), -int(entry["grade"])))  # type: ignore[arg-type]
-    overdue = sum(1 for entry in ageing_entries if int(entry["days_overdue"]) > 0)  # type: ignore[arg-type]
+    ageing_entries.sort(
+        key=lambda entry: (-records.as_int(entry["days_overdue"]), -records.as_int(entry["grade"]))
+    )
+    overdue = sum(1 for entry in ageing_entries if records.as_int(entry["days_overdue"]) > 0)
     return values.dated_entry(
         ageing_day,
         open_defects=len(open_defects),
@@ -211,7 +214,7 @@ def readiness_board(store: Store, *, on_date: str) -> values.Report:
     board_entries.sort(
         key=lambda entry: (
             bool(entry["ready"]),
-            -len(entry["blockers"]),  # type: ignore[arg-type]
+            -len(cast("list[object]", entry["blockers"])),
             str(entry["structure"]),
         )
     )
@@ -274,7 +277,7 @@ def defect_recurrence(store: Store, from_date: str, to_date: str) -> values.Repo
         for (structure, category), count in sorted(pair_counts.items())
         if count >= 2
     ]
-    repeats.sort(key=lambda entry: (-int(entry["defects"]), str(entry["structure"])))
+    repeats.sort(key=lambda entry: (-records.as_int(entry["defects"]), str(entry["structure"])))
     closed = [defect for defect in defects if defect.status == "closed" and defect.closed_on]
     closed_on_time = sum(1 for defect in closed if str(defect.closed_on) <= defect.remedial_due_on)
     closure_days = [
@@ -287,7 +290,7 @@ def defect_recurrence(store: Store, from_date: str, to_date: str) -> values.Repo
         defects=len(defects),
         structures_affected=len(by_structure),
         repeat_pairs=len(repeats),
-        repeat_defects=sum(int(entry["defects"]) for entry in repeats),
+        repeat_defects=sum(records.as_int(entry["defects"]) for entry in repeats),
         mean_grade=values.mean_or_none(sum(d.grade for d in defects), len(defects)),
         grade_4_plus=sum(1 for defect in defects if defect.grade >= 4),
         closed=len(closed),
@@ -437,7 +440,7 @@ def system_reliability(store: Store, from_date: str, to_date: str) -> values.Rep
                         "days_overdue": end_day.toordinal() - due,
                     }
                 )
-    overdue.sort(key=lambda entry: -int(entry["days_overdue"]))
+    overdue.sort(key=lambda entry: -records.as_int(entry["days_overdue"]))
     failures = sum(1 for test in tests if test.result == "fail")
     return values.range_entry(
         start,
@@ -530,7 +533,7 @@ def restriction_audit(store: Store, *, on_date: str) -> values.Report:
             expired_active.append(entry)
         elif remaining <= 30:
             expiring_soon.append(entry)
-    expiring_soon.sort(key=lambda entry: int(entry["days_remaining"]))
+    expiring_soon.sort(key=lambda entry: records.as_int(entry["days_remaining"]))
     return values.dated_entry(
         audit_day,
         active_restrictions=len(rows),

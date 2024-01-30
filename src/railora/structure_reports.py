@@ -184,7 +184,7 @@ def health_register(store: Store, *, on_date: str) -> values.Report:
     entries.sort(
         key=lambda entry: (
             entry["health_index"] is None,
-            entry["health_index"] or 0.0,  # type: ignore[operator]
+            entry["health_index"] or 0.0,
             str(entry["structure"]),
         )
     )
@@ -254,10 +254,7 @@ def structure_plan(store: Store, *, on_date: str, horizon_days: int = 365) -> va
         defects=defects,
         works=works,
         system_tests=tests,
-        estimated_works_cents=sum(
-            int(work["estimated_cents"])  # type: ignore[arg-type]
-            for work in works
-        ),
+        estimated_works_cents=sum(records.as_int(work["estimated_cents"]) for work in works),
         partial=overdue_any,
     )
 

@@ -26,6 +26,12 @@ def _structure_option(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--structure", default=None)
 
 
+def _defect_leaf_options(parser: argparse.ArgumentParser) -> None:
+    on(parser)
+    _options(parser, "--note")
+    int_flags(parser, "--possession")
+
+
 def _reference_leaves(structure: SubParsers, *leaves: tuple[str, str]) -> None:
     leaf_table(structure, leaves, None, "reference")
 
@@ -87,11 +93,7 @@ def add_structure_commands(commands: SubParsers) -> None:
             ("defect-reopen", "reopen a defect"),
             ("defect-close", "close a defect"),
         ),
-        lambda leaf_parser: (
-            on(leaf_parser),
-            _options(leaf_parser, "--note"),
-            int_flags(leaf_parser, "--possession"),
-        ),
+        _defect_leaf_options,
         "reference",
     )
 

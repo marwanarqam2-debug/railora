@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from datetime import date
+from typing import Protocol
+
 import railora.structure_analytics as analytics
 import railora.structure_events as events
 import railora.structure_export as exporter
@@ -28,12 +32,20 @@ from railora.cli_handlers import (
 from railora.values import date_or_today, parse_clock, parse_money_cents
 
 
-def _dated_list(items: list[object], on_date: str | None) -> object:
+class _Dated(Protocol):
+    """A register record presenting itself as of a day."""
+
+    def to_dict(self) -> dict[str, object]: ...
+
+    def dated_dict(self, day: date) -> dict[str, object]: ...
+
+
+def _dated_list(items: Sequence[_Dated], on_date: str | None) -> object:
     """Present a register as of a day when one is stated."""
     if not on_date:
-        return dicts(items)  # type: ignore[arg-type]
+        return dicts(items)
     day = date_or_today(on_date, field="on")
-    return [item.dated_dict(day) for item in items]  # type: ignore[attr-defined]
+    return [item.dated_dict(day) for item in items]
 
 
 def _defect_transition(target: str) -> Handler:

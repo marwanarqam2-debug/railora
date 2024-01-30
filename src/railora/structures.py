@@ -390,7 +390,7 @@ def unit_fit_problems(structure: Structure, unit: values.Report) -> list[str]:
     """
     problems: list[str] = []
     code = str(unit["code"])
-    axle = int(unit["axle_load_tenths_t"])  # type: ignore[arg-type]
+    axle = records.as_int(unit["axle_load_tenths_t"])
     if axle == 0:
         problems.append(
             f"unit {code} states no axle load; {structure.code} "
@@ -401,12 +401,12 @@ def unit_fit_problems(structure: Structure, unit: values.Report) -> list[str]:
             f"unit {code} axle load {axle_tonnes(axle)}t exceeds "
             f"{structure.code} limit {axle_tonnes(structure.max_axle_tenths_t)}t"
         )
-    if int(unit["gauge_mm"]) != structure.gauge_mm:  # type: ignore[arg-type]
+    if records.as_int(unit["gauge_mm"]) != structure.gauge_mm:
         problems.append(
             f"unit {code} gauge {unit['gauge_mm']}mm does not match "
             f"{structure.code} gauge {structure.gauge_mm}mm"
         )
-    height = int(unit["height_mm"])  # type: ignore[arg-type]
+    height = records.as_int(unit["height_mm"])
     if structure.clearance_mm is not None:
         if height == 0:
             problems.append(
