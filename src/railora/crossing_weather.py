@@ -125,7 +125,7 @@ def weather_crossing_watch(store: Store, on_date: str) -> values.Report:
         "readings": len(readings),
         "sections_touched": len(section_ids),
         "stations_touched": len(station_codes),
-        "watch_entries": watch_entries,
+        "entries": watch_entries,
         "blind_crossings": blind,
         "attendant_advised": sorted(
             {str(entry["crossing"]) for entry in watch_entries if entry["attendant_advised"]}

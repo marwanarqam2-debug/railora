@@ -108,7 +108,7 @@ def station_day_digest(store: Store, station_code: str, on_date: str) -> values.
         coverage, dispatches, counts, controls, cases, failures, checks, drill_overdue=drill_overdue
     )
     return {
-        "digest_station": digest_station,
+        "station": digest_station,
         "date": day,
         "attention": attention,
         "partial": bool(attention),

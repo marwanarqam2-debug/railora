@@ -92,7 +92,7 @@ def possession_crossing_impact(store: Store, on_date: str) -> values.Report:
     return {
         "on": possession_day,
         "possessions": len(todays),
-        "impact_entries": impact_entries,
+        "entries": impact_entries,
         "crossings_affected": len({str(e["crossing"]) for e in impact_entries}),
         "diversion_signing_expected": sorted(
             {str(e["crossing"]) for e in impact_entries if e["diversion_signing_expected"]}

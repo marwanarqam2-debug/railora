@@ -240,7 +240,7 @@ def station_day_coverage(store: Store, station_code: str, on_date: str) -> value
             )
         cursor = max(cursor or 0, shift.ends_min)
     return {
-        "coverage_station": coverage_station,
+        "station": coverage_station,
         "date": day,
         "shifts": [shift.to_dict() for shift in shifts],
         "staff": sorted({shift.crew_code for shift in shifts}),

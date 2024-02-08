@@ -341,7 +341,7 @@ def service_coverage(store: Store, *, on_date: str) -> values.Report:
         "unformed_services": unformed_services,
         "coverage_percent": values.ratio_percent(covered_services, judged),
         "highest_required_level": highest_demand,
-        "coverage_entries": coverage_entries,
+        "entries": coverage_entries,
         "partial": bool(uncovered_services),
     }
 

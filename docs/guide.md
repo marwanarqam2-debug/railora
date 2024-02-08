@@ -126,7 +126,7 @@ sections, crew must be qualified for every station on the route, and
 rostering enforces twelve hours of rest between duties.
 
 ```bash
-railora --db network.db --actor sam stock add DMU1 --kind dmu --power diesel --home ALP --seats 120
+railora --db network.db --actor sam stock add DMU1 --kind dmu --power diesel --home ALP --seats 120 --axle-load-tenths-t 180 --height-mm 3900
 railora --db network.db --actor sam stock assign IC1 2022-12-24 DMU1
 railora --db network.db --actor sam crew add DRV1 "Dana Driver" --role driver --home ALP
 railora --db network.db --actor sam crew qualify DRV1 ALP

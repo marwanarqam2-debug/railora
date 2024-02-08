@@ -255,7 +255,7 @@ def station_scorecard(
             1,
         )
     return {
-        "scorecard_station": scorecard_station,
+        "station": scorecard_station,
         **values.range_fields(first, last),
         "overall_score": overall,
         "overall_grade": scorecard_grade(overall),
