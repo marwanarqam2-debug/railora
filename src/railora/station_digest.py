@@ -72,7 +72,7 @@ def _attention(
 
 
 def station_day_digest(store: Store, station_code: str, on_date: str) -> values.Report:
-    """Everything the registers know about one digest_station on one day."""
+    """Everything the registers know about one station on one day."""
     digest_station = network.require_station_code(store, station_code)
     day = parse_date(on_date, field="date").isoformat()
     coverage = staffing.station_day_coverage(store, digest_station, day)
@@ -99,7 +99,7 @@ def station_day_digest(store: Store, station_code: str, on_date: str) -> values.
     due = evacuation.drills_due(store, day)
     due_entries = due["due"] if isinstance(due["due"], list) else []
     drill_overdue = any(
-        isinstance(entry, dict) and entry.get("digest_station") == digest_station
+        isinstance(entry, dict) and entry.get("station") == digest_station
         for entry in due_entries
     )
     dispatched = [dispatch for dispatch in dispatches if dispatch.status == "dispatched"]

@@ -225,7 +225,7 @@ def _information(store: Store, station: str, first: str, last: str) -> values.Re
 def station_scorecard(
     store: Store, station_code: str, from_date: str, to_date: str
 ) -> values.Report:
-    """One scorecard_station's judged components and weighted overall for a period."""
+    """One station's judged components and weighted overall for a period."""
     scorecard_station = network.require_station_code(store, station_code)
     first, last = values.year_range_text(from_date, to_date)
     components = {

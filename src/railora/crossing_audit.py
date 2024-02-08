@@ -24,7 +24,7 @@ def _finding(rule: str, severity: str, crossing: str, detail: str) -> values.Rep
 
 
 def crossing_audit(store: Store, on_date: str) -> values.Report:
-    """Every cross-register disagreement, worst first, as of a audit_day."""
+    """Every cross-register disagreement, worst first, as of a day."""
     audit_day = values.on_day(on_date)
     findings: list[values.Report] = []
     live_proposals = {

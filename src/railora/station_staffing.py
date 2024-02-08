@@ -133,11 +133,11 @@ def plan_shift(
     required_cert: str | None = None,
     note: str = "",
 ) -> StationShift:
-    """Roster one member to one shift_station duty, enforcing the three rules."""
+    """Roster one member to one station duty, enforcing the three rules."""
     chosen_duty = require_choice(duty, STATION_DUTIES, field="duty")
     day = parse_date(shift_date, field="shift_date").isoformat()
     starts, ends = values.validated_window(
-        starts_min, ends_min, field="shift_station shift", minimum=30, maximum=960
+        starts_min, ends_min, field="station shift", minimum=30, maximum=960
     )
     cert = (
         require_choice(required_cert, certifications.CERT_KINDS, field="required_cert")
@@ -212,7 +212,7 @@ list_shifts = records.station_list_factory(
 
 
 def station_day_coverage(store: Store, station_code: str, on_date: str) -> values.Report:
-    """Staffing truth for one coverage_station-day, derived from the roster.
+    """Staffing truth for one station-day, derived from the roster.
 
     Absent and cancelled shifts do not count toward coverage; the
     answer names which minimum duties are missing and the unstaffed

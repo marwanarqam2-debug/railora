@@ -89,7 +89,7 @@ def set_profile(
     assistance_point: str = "",
     notes: str = "",
 ) -> AccessibilityProfile:
-    """Record or replace a profile_station's accessibility profile."""
+    """Record or replace a station's accessibility profile."""
     route = values.require_choice(step_free_route, STEP_FREE_ROUTES, field="step_free_route")
     staffed_from, staffed_to = facilities.validated_hours(staffed_from_min, staffed_to_min)
     point = values.optional_text(assistance_point, field="assistance_point")
@@ -121,7 +121,7 @@ def set_profile(
                 point,
                 note_text,
             ),
-            ("accessibility.profile", "profile_station", profile_station, route),
+            ("accessibility.profile", "station", profile_station, route),
         )
     profile = profile_for(store, profile_station)
     if profile is None:  # pragma: no cover - just written above
@@ -181,7 +181,7 @@ def record_audit(
     findings: str = "",
     validity_days: int = 365,
 ) -> AccessibilityAudit:
-    """Record an audit, superseding the audit_station's previous active audit."""
+    """Record an audit, superseding the station's previous active audit."""
     day = values.parse_date(audited_on, field="audited_on")
     who_audited = values.require_text(auditor, field="auditor", max_length=120)
     result = values.require_choice(outcome, AUDIT_OUTCOMES, field="outcome")
@@ -229,7 +229,7 @@ def record_audit(
             ),
             (
                 "accessibility.audit",
-                "audit_station",
+                "station",
                 audit_station,
                 f"{result} {points} until {expires}",
             ),

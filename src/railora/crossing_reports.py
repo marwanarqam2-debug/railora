@@ -219,7 +219,7 @@ def risk_register(store: Store, on_date: str) -> values.Report:
 
 
 def lineside_summary(store: Store, on_date: str) -> values.Report:
-    """Boundary condition by section and kind, as of a summary_day."""
+    """Boundary condition by section and kind, as of a day."""
     summary_day = values.on_day(on_date)
     by_section = records.dict_rows(
         store,

@@ -96,7 +96,7 @@ def report_case(
     assistance_reference: str | None = None,
     lost_property_reference: str | None = None,
 ) -> VulnerableCase:
-    """Open a lost-child / vulnerable-passenger case at a case_station."""
+    """Open a lost-child / vulnerable-passenger case at a station."""
     chosen_kind = require_choice(kind, CASE_KINDS, field="kind")
     day = parse_date(reported_on, field="reported_on").isoformat()
     minute = require_int_range(reported_min, field="reported_at", minimum=0, maximum=1439)
