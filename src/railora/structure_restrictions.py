@@ -298,13 +298,16 @@ def list_restrictions(
 def live_restrictions(
     store: Store, section: network.Section, day: date
 ) -> list[StructureRestriction]:
-    """Restrictions in force on one section on one day."""
+    """Restrictions in force on one section on one day.
+
+    Filtered by section id directly: callers judging every leg of a
+    service already hold the section, and resolving it again per
+    leg would break the batched-scan rule.
+    """
     return [
         row
-        for row in list_restrictions(
-            store, section_from=section.from_code, section_to=section.to_code
-        )
-        if row.in_force_on(day)
+        for row in _list_restrictions(store)
+        if row.section_id == section.id and row.in_force_on(day)
     ]
 
 
@@ -373,12 +376,22 @@ def service_problems(
     unit_rows = [dict(row) for row in units]
     if extra_unit is not None:
         unit_rows.append(extra_unit)
+    # Structures and restrictions are loaded once and grouped by
+    # section, so judging a service never queries per leg.
+    structures_by_section: dict[int, list[structures.Structure]] = {}
+    for structure in structures.list_structures(store):
+        if structure.status != "retired":
+            structures_by_section.setdefault(structure.section_id, []).append(structure)
+    restrictions_by_section: dict[int, list[StructureRestriction]] = {}
+    for restriction in _list_restrictions(store):
+        if restriction.in_force_on(day):
+            restrictions_by_section.setdefault(restriction.section_id, []).append(restriction)
     problems: list[str] = []
     for origin, destination, minutes in _leg_minutes(service):
         section = sections.get((origin, destination))
         if section is None:
             continue
-        for structure in structures.structures_on_section(store, section.id):
+        for structure in structures_by_section.get(section.id, []):
             if structure.status == "closed":
                 problems.append(
                     f"structure {structure.code} ({structure.kind}) on {section.label} is closed"
@@ -386,8 +399,7 @@ def service_problems(
                 continue
             for unit in unit_rows:
                 problems.extend(structures.unit_fit_problems(structure, unit))
-        live = live_restrictions(store, section, day)
-        for restriction in live:
+        for restriction in restrictions_by_section.get(section.id, []):
             label = f"restriction {restriction.reference} on {section.label}"
             if restriction.kind == "closure":
                 problems.append(f"{label} closes the section")
