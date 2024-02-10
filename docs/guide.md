@@ -3360,6 +3360,7 @@ traffic.
 
 ```bash
 railora --db network.db --actor sam structure add BRG1 --kind bridge --name "River Bridge" --section-from ALP --section-to BRK --chainage-m 3000 --length-m 120 --span-m 90 --clearance-mm 4800 --max-axle-tenths-t 225 --watercourse "River Test"
+railora --db network.db --actor sam structure add TUN1 --kind tunnel --name "Hill Tunnel" --section-from ALP --section-to BRK --chainage-m 8000 --length-m 800 --clearance-mm 5200 --width-mm 6000 --max-axle-tenths-t 225
 railora --db network.db structure check-unit BRG1 DMU1
 railora --db network.db structure limits ALP BRK --on 2022-12-24
 ```
@@ -3374,6 +3375,11 @@ that closes the section, need a second person's approval, and
 complete with actual cost so variance is derived.
 
 ```bash
+railora --db network.db --actor sam structure inspect BRG1 --regime principal --date 2024-06-01 --inspector "Ivy Engineer" --condition good
+railora --db network.db --actor sam structure inspect BRG1 --regime general --date 2022-11-01 --inspector "Ivy Engineer" --condition fair
+railora --db network.db --actor sam structure inspect TUN1 --regime principal --date 2024-06-01 --inspector "Ivy Engineer" --condition good
+railora --db network.db --actor sam structure inspect TUN1 --regime detailed --date 2022-06-01 --inspector "Ivy Engineer" --condition good
+railora --db network.db --actor sam structure inspect TUN1 --regime general --date 2022-11-01 --inspector "Ivy Engineer" --condition good
 railora --db network.db --actor sam structure inspect BRG1 --regime detailed --date 2022-12-01 --inspector "Ivy Engineer" --condition poor --severity major --findings "Bearing corrosion" --defect-category corrosion --defect-grade 4
 railora --db network.db structure inspections-due --on 2022-12-24
 railora --db network.db structure defect-ageing --on 2022-12-24
@@ -3390,7 +3396,14 @@ damage; scour and flood watches state the river level and the
 threshold that escalates them to alarm.
 
 ```bash
+railora --db network.db --actor sam structure system-add TUN1 --system ventilation --name "Main fans" --installed 2020-01-01
+railora --db network.db --actor sam structure system-add TUN1 --system lighting --name "Walkway lights" --installed 2020-01-01
+railora --db network.db --actor sam structure system-add TUN1 --system fire_detection --name "Heat detectors" --installed 2020-01-01
+railora --db network.db --actor sam structure system-add TUN1 --system cross_passage --name "Passage A" --installed 2020-01-01 --spacing-m 500
 railora --db network.db --actor sam structure system-test TUN1 --system ventilation --name "Main fans" --date 2022-12-20 --tester Pat --result pass --measured-value 42 --measured-unit m3s
+railora --db network.db --actor sam structure system-test TUN1 --system lighting --name "Walkway lights" --date 2022-12-20 --tester Pat --result pass
+railora --db network.db --actor sam structure system-test TUN1 --system fire_detection --name "Heat detectors" --date 2022-12-20 --tester Pat --result pass
+railora --db network.db --actor sam structure system-test TUN1 --system cross_passage --name "Passage A" --date 2022-12-20 --tester Pat --result pass
 railora --db network.db structure evacuation TUN1 --on 2022-12-24
 railora --db network.db structure readiness-board --on 2022-12-24
 railora --db network.db structure watch-board --on 2022-12-24
@@ -3407,7 +3420,7 @@ restriction never reopens a closed structure by accident.
 
 ```bash
 railora --db network.db --actor sam structure restrict BRG1 --kind speed --limit-kmh 40 --imposed 2022-12-20 --expires 2027-01-20 --reason "Bearing corrosion"
-railora --db network.db structure health-register --on 2022-12-24
+railora --db network.db structure health-index TUN1 --on 2022-12-24
 railora --db network.db structure plan --on 2022-12-24 --horizon-days 365
 railora --db network.db structure handbook --topic bridge_strike
 railora --db network.db structure standards --standard defects
