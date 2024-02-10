@@ -18,9 +18,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from railora import assets, errors, records, structures, values
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora import assets, records, structures, values
+from railora.errors import ConflictError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
+from railora.structure_works import WORK_KINDS as WORK_KINDS
+from railora.structure_works import WORK_STATUSES as WORK_STATUSES
+from railora.structure_works import StructureWork as StructureWork
+from railora.structure_works import get_work as get_work
+from railora.structure_works import list_works as list_works
+from railora.structure_works import plan_work as plan_work
+from railora.structure_works import transition_work as transition_work
+from railora.structures import linked_defect_id as linked_defect_id
 
 REGIMES = ("principal", "detailed", "general")
 # Examination cycles in days: principal every six years, detailed
@@ -42,20 +50,11 @@ DEFECT_STATUSES = ("open", "monitoring", "remedial_planned", "closed")
 # Days a defect of each grade may wait for remedy: grade 5 is a
 # failed element and gets a week, grade 1 is recorded for the file.
 DEFECT_DUE_DAYS = {1: 730, 2: 365, 3: 180, 4: 30, 5: 7}
-WORK_KINDS = ("remedial", "preventive", "renewal", "emergency")
-WORK_STATUSES = ("planned", "approved", "in_progress", "completed", "cancelled")
 _DEFECT_TRANSITIONS: Transitions = {
     "open": ("monitoring", "remedial_planned", "closed"),
     "monitoring": ("open", "remedial_planned", "closed"),
     "remedial_planned": ("open", "closed"),
     "closed": (),
-}
-_WORK_TRANSITIONS: Transitions = {
-    "planned": ("approved", "cancelled"),
-    "approved": ("in_progress", "cancelled"),
-    "in_progress": ("completed", "cancelled"),
-    "completed": (),
-    "cancelled": (),
 }
 
 
@@ -115,74 +114,16 @@ class StructureDefect(structures.ReferencedStructureRecord):
         return entry
 
 
-@dataclass(frozen=True)
-class StructureWork(structures.ReferencedStructureRecord):
-    defect_id: int | None
-    defect_reference: str | None
-    kind: str
-    title: str
-    planned_on: str
-    possession_id: int | None
-    estimated_cents: int
-    actual_cents: int | None
-    contractor: str
-    status: str
-    completed_on: str | None
-    approved_by: str | None
-    created_by: str
-
-    presentation_drop_extra = ("defect_id", "estimated_cents", "actual_cents")
-
-    def presentation_extra(self) -> values.Report:
-        presented = records.money_presentation(estimated=self.estimated_cents)
-        presented["actual"] = (
-            values.format_money(self.actual_cents) if self.actual_cents is not None else None
-        )
-        presented["actual_cents"] = self.actual_cents
-        if self.actual_cents is not None:
-            presented.update(records.variance_fields(self.estimated_cents, self.actual_cents))
-        return presented
-
-
 _INSPECTION_SELECT = "SELECT * FROM structure_inspections "
 _DEFECT_SELECT = "SELECT * FROM structure_defects "
-_WORK_SELECT = (
-    "SELECT w.*, d.reference AS defect_reference FROM structure_works w "
-    "LEFT JOIN structure_defects d ON d.id = w.defect_id "
-)
 _inspection_from_row = records.row_factory(StructureInspection)
 _defect_from_row = records.row_factory(StructureDefect)
-_work_from_row = records.row_factory(StructureWork)
 get_inspection = records.reference_getter(
     _INSPECTION_SELECT + "WHERE reference = ?", _inspection_from_row, "structure inspection"
 )
 get_defect = records.reference_getter(
     _DEFECT_SELECT + "WHERE reference = ?", _defect_from_row, "structure defect"
 )
-get_work = records.reference_getter(
-    _WORK_SELECT + "WHERE w.reference = ?", _work_from_row, "structure work"
-)
-
-
-def _possession_id(store: Store, possession_id: int | None, section_id: int) -> int | None:
-    """A linked possession must exist and close the structure's section."""
-    if possession_id is None:
-        return None
-    wanted = values.int_range(possession_id, "possession_id", 1, 10**9)
-    row = store.fetchone("SELECT section_id, status FROM possessions WHERE id = ?", (wanted,))
-    if row is None:
-        raise ConflictError(f"possession {wanted} does not exist", code="possession_not_found")
-    if int(row["section_id"]) != section_id:
-        raise ConflictError(
-            f"possession {wanted} does not close the structure's section",
-            code="structure_possession_section",
-        )
-    if row["status"] in ("completed", "cancelled"):
-        raise ConflictError(
-            f"possession {wanted} is {row['status']} and cannot carry work",
-            code="structure_possession_state",
-        )
-    return wanted
 
 
 def insert_defect(
@@ -435,7 +376,7 @@ def report_defect(
                     "the linked inspection examined another structure",
                     code="structure_defect_inspection",
                 )
-        possession = _possession_id(store, possession_id, structure.section_id)
+        possession = structures.possession_for_section(store, possession_id, structure.section_id)
         return insert_defect(
             store,
             who,
@@ -504,7 +445,9 @@ def transition_defect(
             )
         elif wanted == "remedial_planned":
             structure = structures.get_structure(store, defect.structure_code)
-            possession = _possession_id(store, possession_id, structure.section_id)
+            possession = structures.possession_for_section(
+                store, possession_id, structure.section_id
+            )
             store.execute(
                 "UPDATE structure_defects SET status = ?, "
                 "possession_id = COALESCE(?, possession_id) WHERE id = ?",
@@ -523,165 +466,3 @@ def transition_defect(
             defect.reference,
         )
     return get_defect(store, reference)
-
-
-def linked_defect_id(store: Store, defect_reference: str | None, structure_code: str) -> int | None:
-    """Resolve a defect link, refusing another structure's defect."""
-    defect_id = records.linked_reference_id(
-        store,
-        "structure_defects",
-        defect_reference,
-        "structure defect",
-        "structure_defect_not_found",
-    )
-    if defect_id is not None:
-        row = store.fetchone(
-            "SELECT structure_code FROM structure_defects WHERE id = ?", (defect_id,)
-        )
-        if row is None or row["structure_code"] != structure_code:
-            raise ConflictError(
-                "the linked defect belongs to another structure",
-                code="structure_work_defect",
-            )
-    return defect_id
-
-
-def plan_work(
-    store: Store,
-    actor: str | None,
-    structure_code: str,
-    *,
-    kind: str,
-    title: str,
-    planned_on: str,
-    defect_reference: str | None = None,
-    possession_id: int | None = None,
-    estimated_cents: int = 0,
-    contractor: str = "",
-) -> StructureWork:
-    """Plan remedial or preventive work, priced and possession-linked."""
-    chosen = values.require_choice(kind, WORK_KINDS, field="kind")
-    heading = values.require_text(title, field="title", max_length=200)
-    day = values.parse_date(planned_on, field="planned_on")
-    estimate = values.int_range(estimated_cents, "estimated_cents", 0, 10**11)
-    firm = values.optional_text(contractor, field="contractor", max_length=120)
-    with store.mutation(actor) as who:
-        structure = structures.live_structure(store, structure_code, "worked on")
-        defect_id = linked_defect_id(store, defect_reference, structure.code)
-        if defect_id is not None and get_defect(store, defect_reference or "").status == "closed":
-            raise StateError(
-                f"defect {defect_reference} is already closed",
-                code="structure_work_defect_closed",
-            )
-        if chosen == "remedial" and defect_id is None:
-            raise ConflictError(
-                "remedial work must name the defect it remedies",
-                code="structure_work_unjustified",
-            )
-        possession = _possession_id(store, possession_id, structure.section_id)
-        reference = records.new_reference(store, "structure_works", "SW")
-        store.execute(
-            "INSERT INTO structure_works(reference, structure_code, defect_id, "
-            "kind, title, planned_on, possession_id, estimated_cents, "
-            "contractor, status, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?)",
-            (
-                reference,
-                structure.code,
-                defect_id,
-                chosen,
-                heading,
-                day.isoformat(),
-                possession,
-                estimate,
-                firm,
-                who,
-                utc_now_iso(),
-            ),
-        )
-        if defect_id is not None:
-            store.execute(
-                "UPDATE structure_defects SET status = 'remedial_planned' "
-                "WHERE id = ? AND status IN ('open', 'monitoring')",
-                (defect_id,),
-            )
-        store.audit(who, "structure.work_plan", "structure", structure.code, reference)
-    return get_work(store, reference)
-
-
-list_works = structures.structure_list_factory(
-    _WORK_SELECT,
-    _work_from_row,
-    "w.planned_on, w.reference",
-    (
-        ("status", "w.status", values.choice_validator(WORK_STATUSES, field="status")),
-        ("kind", "w.kind", values.choice_validator(WORK_KINDS, field="kind")),
-    ),
-    structure_column="w.structure_code",
-)
-
-
-def transition_work(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    target: str,
-    *,
-    on_date: str | None = None,
-    actual_cents: int | None = None,
-    close_defect: bool = False,
-) -> StructureWork:
-    """Approve, start, complete or cancel a work.
-
-    Approval is a second person's decision. Completion states its
-    date and actual cost, and closes the linked defect only when
-    the completer explicitly says the remedy held.
-    """
-    wanted = values.require_choice(target, WORK_STATUSES, field="status")
-    day = values.parse_date(on_date, field="on") if on_date else None
-    actual = (
-        values.int_range(actual_cents, "actual_cents", 0, 10**11)
-        if actual_cents is not None
-        else None
-    )
-    with store.mutation(actor) as who:
-        work = get_work(store, reference)
-        require_transition(f"work {work.reference}", work.status, wanted, _WORK_TRANSITIONS)
-        if wanted == "approved":
-            errors.require_second_person(
-                who,
-                work.created_by,
-                "structure work must be approved by someone other than its planner",
-            )
-            store.execute(
-                "UPDATE structure_works SET status = 'approved', approved_by = ? WHERE id = ?",
-                (who, work.id),
-            )
-        elif wanted == "completed":
-            if day is None or actual is None:
-                raise ConflictError(
-                    "completing work needs its date and actual cost",
-                    code="structure_work_completion",
-                )
-            if day.isoformat() < work.planned_on:
-                raise ConflictError(
-                    "work cannot complete before its planned date",
-                    code="structure_work_order",
-                )
-            store.execute(
-                "UPDATE structure_works SET status = 'completed', "
-                "completed_on = ?, actual_cents = ? WHERE id = ?",
-                (day.isoformat(), actual, work.id),
-            )
-            if close_defect and work.defect_id is not None:
-                store.execute(
-                    "UPDATE structure_defects SET status = 'closed', "
-                    "closed_on = ?, closed_by = ?, close_note = ? WHERE id = ?",
-                    (day.isoformat(), who, f"remedied by {work.reference}", work.defect_id),
-                )
-        else:
-            store.execute("UPDATE structure_works SET status = ? WHERE id = ?", (wanted, work.id))
-        store.audit(
-            who, f"structure.work_{wanted}", "structure", work.structure_code, work.reference
-        )
-    return get_work(store, reference)

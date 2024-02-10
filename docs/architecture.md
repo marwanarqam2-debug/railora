@@ -8,7 +8,8 @@ cli_parser_*.py   command/option declaration, one module per group
 cli_commands_*.py dispatch tables: parsed args -> one domain call
 cli_handlers.py   shared handler plumbing (listed, dated, reference)
 <domain>.py       domain rules and registers (see below)
-records.py        dataclass <-> row/dict mapping, listing factories
+records.py        dataclass <-> row/dict mapping, presentation
+record_lists.py   listing factories, filters declared as data
 reference_table.py handbook/glossary serving over entry tables
 store.py          SQLite, migrations, transactions, audit choke point
 values.py         exact money/clock/date/code parsing and envelopes
@@ -21,7 +22,8 @@ timetable; stock, crew and rostering; tickets, freight and
 invoicing; possessions, incidents, safety and disruptions; assets
 and signalling; weather; crossings and lineside; station
 operations; and structures (`structures.py` register and fit,
-`structure_inspections.py` examinations/defects/works,
+`structure_inspections.py` examinations/defects,
+`structure_works.py` remedial works,
 `structure_systems.py` tunnel life safety,
 `structure_events.py` strikes and watches,
 `structure_restrictions.py` enforceable limits,

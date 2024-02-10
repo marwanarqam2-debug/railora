@@ -476,3 +476,45 @@ def structure_list_factory(
         key_column=structure_column,
         key_validator=structure_code_or_none,
     )
+
+
+def possession_for_section(store: Store, possession_id: int | None, section_id: int) -> int | None:
+    """A linked possession must exist and close the structure's section."""
+    if possession_id is None:
+        return None
+    wanted = values.int_range(possession_id, "possession_id", 1, 10**9)
+    row = store.fetchone("SELECT section_id, status FROM possessions WHERE id = ?", (wanted,))
+    if row is None:
+        raise ConflictError(f"possession {wanted} does not exist", code="possession_not_found")
+    if int(row["section_id"]) != section_id:
+        raise ConflictError(
+            f"possession {wanted} does not close the structure's section",
+            code="structure_possession_section",
+        )
+    if row["status"] in ("completed", "cancelled"):
+        raise ConflictError(
+            f"possession {wanted} is {row['status']} and cannot carry work",
+            code="structure_possession_state",
+        )
+    return wanted
+
+
+def linked_defect_id(store: Store, defect_reference: str | None, structure_code: str) -> int | None:
+    """Resolve a defect link, refusing another structure's defect."""
+    defect_id = records.linked_reference_id(
+        store,
+        "structure_defects",
+        defect_reference,
+        "structure defect",
+        "structure_defect_not_found",
+    )
+    if defect_id is not None:
+        row = store.fetchone(
+            "SELECT structure_code FROM structure_defects WHERE id = ?", (defect_id,)
+        )
+        if row is None or row["structure_code"] != structure_code:
+            raise ConflictError(
+                "the linked defect belongs to another structure",
+                code="structure_work_defect",
+            )
+    return defect_id
