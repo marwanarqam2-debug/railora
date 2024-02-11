@@ -99,8 +99,7 @@ def station_day_digest(store: Store, station_code: str, on_date: str) -> values.
     due = evacuation.drills_due(store, day)
     due_entries = due["due"] if isinstance(due["due"], list) else []
     drill_overdue = any(
-        isinstance(entry, dict) and entry.get("station") == digest_station
-        for entry in due_entries
+        isinstance(entry, dict) and entry.get("station") == digest_station for entry in due_entries
     )
     dispatched = [dispatch for dispatch in dispatches if dispatch.status == "dispatched"]
     passengers = sum(count.passengers for count in gate_counts)
