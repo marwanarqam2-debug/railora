@@ -29,6 +29,7 @@ from railora.values import require_choice, require_code, require_int_range
 
 UNIT_KINDS = ("locomotive", "dmu", "emu", "coach", "wagon")
 POWER_TYPES = ("diesel", "electric", "none")
+COLLECTOR_KINDS = ("none", "pantograph", "third_rail_shoe", "dual")
 UNIT_STATUSES = ("available", "maintenance", "failed", "withdrawn")
 _UNIT_TRANSITIONS: Transitions = {
     "available": ("maintenance", "failed", "withdrawn"),
@@ -55,6 +56,10 @@ class StockUnit(records.Record):
     axle_load_tenths_t: int = 0
     gauge_mm: int = 1435
     height_mm: int = 0
+    collector_kind: str = "none"
+    supply_voltage_v: int = 0
+    max_current_a: int = 0
+    rated_power_kw: int = 0
 
     presentation_drop = ("axle_load_tenths_t",)
 
@@ -87,6 +92,10 @@ def add_unit(
     axle_load_tenths_t: int = 0,
     gauge_mm: int = 1435,
     height_mm: int = 0,
+    collector_kind: str = "none",
+    supply_voltage_v: int = 0,
+    max_current_a: int = 0,
+    rated_power_kw: int = 0,
 ) -> StockUnit:
     unit_code = require_code(code, field="unit code")
     unit_kind = require_choice(kind, UNIT_KINDS, field="kind")
@@ -106,6 +115,21 @@ def add_unit(
     axle = require_int_range(axle_load_tenths_t, field="axle_load_tenths_t", minimum=0, maximum=400)
     gauge = require_int_range(gauge_mm, field="gauge_mm", minimum=600, maximum=3000)
     height = require_int_range(height_mm, field="height_mm", minimum=0, maximum=6000)
+    collector = require_choice(collector_kind, COLLECTOR_KINDS, field="collector_kind")
+    voltage = require_int_range(
+        supply_voltage_v, field="supply_voltage_v", minimum=0, maximum=50000
+    )
+    current = require_int_range(max_current_a, field="max_current_a", minimum=0, maximum=10000)
+    rated = require_int_range(rated_power_kw, field="rated_power_kw", minimum=0, maximum=20000)
+    if collector != "none" and unit_power != "electric":
+        raise ConflictError(
+            "only an electric unit collects traction current", code="collector_not_electric"
+        )
+    if unit_power == "electric" and collector == "none" and (voltage or current or rated):
+        raise ConflictError(
+            "traction figures need a collector kind to judge them against",
+            code="traction_without_collector",
+        )
     if regenerative and unit_power != "electric":
         raise ConflictError(
             "only an electric unit can brake regeneratively", code="regen_not_electric"
@@ -118,8 +142,9 @@ def add_unit(
             who,
             "INSERT INTO stock_units(code, kind, power, seats, capacity_kg, max_speed_kmh, "
             "home_station, status, regenerative, length_m, axle_load_tenths_t, "
-            "gauge_mm, height_mm, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, 'available', ?, ?, ?, ?, ?, ?, ?)",
+            "gauge_mm, height_mm, collector_kind, supply_voltage_v, max_current_a, "
+            "rated_power_kw, created_by, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 'available', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 unit_code,
                 unit_kind,
@@ -133,6 +158,10 @@ def add_unit(
                 axle,
                 gauge,
                 height,
+                collector,
+                voltage,
+                current,
+                rated,
             ),
             ("stock.add", "stock_unit", unit_code, unit_kind),
         )
