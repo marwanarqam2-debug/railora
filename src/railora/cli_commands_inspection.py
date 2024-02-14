@@ -9,7 +9,7 @@ Handlers remain one expression each -- translation only.
 from __future__ import annotations
 
 from railora import inspection_checks, inspection_faults, inspection_reports, inspections
-from railora.cli_handlers import Handler, listed
+from railora.cli_handlers import Handler, call, listed_kwargs, presented
 from railora.values import parse_clock
 
 
@@ -31,17 +31,15 @@ INSPECTION_COMMANDS: dict[str, Handler] = {
         kind=a.kind,
         note=a.note or "",
     ).to_dict(),
-    "shift-list": listed(
-        lambda a, s: inspections.list_shifts(
-            s,
-            status=a.status,
-            inspector_code=a.inspector,
-            on_date=a.on_date,
-            station_code=a.station,
-            service_code=a.service,
-        )
+    "shift-list": listed_kwargs(
+        inspections.list_shifts,
+        status=None,
+        inspector_code="inspector",
+        on_date=None,
+        station_code="station",
+        service_code="service",
     ),
-    "shift-show": lambda a, s: inspection_checks.shift_detail(s, a.reference),
+    "shift-show": call(inspection_checks.shift_detail, "reference"),
     "shift-start": _shift_transition("active"),
     "shift-complete": _shift_transition("completed"),
     "shift-cancel": _shift_transition("cancelled"),
@@ -64,35 +62,29 @@ INSPECTION_COMMANDS: dict[str, Handler] = {
         service_date=a.date,
         detail=a.detail or "",
     ).to_dict(),
-    "check-list": listed(
-        lambda a, s: inspection_checks.list_checks(
-            s,
-            shift_reference=a.shift,
-            passenger_name=a.passenger,
-            result=a.result,
-            outcome=a.outcome,
-        )
+    "check-list": listed_kwargs(
+        inspection_checks.list_checks,
+        shift_reference="shift",
+        passenger_name="passenger",
+        result=None,
+        outcome=None,
     ),
-    "check-show": lambda a, s: inspection_checks.get_check(s, a.reference).to_dict(),
-    "repeat": lambda a, s: inspection_reports.repeat_offenders(
-        s, a.from_date, a.to_date, min_offences=a.min_offences
+    "check-show": presented(inspection_checks.get_check, "reference"),
+    "repeat": call(inspection_reports.repeat_offenders, "from_date", "to_date", min_offences=None),
+    "fault-report": presented(
+        inspection_faults.report_fault,
+        "actor",
+        "station",
+        "device",
+        kind=None,
+        fault=None,
+        reported_on="on_date",
+        shift_reference="shift",
     ),
-    "fault-report": lambda a, s: inspection_faults.report_fault(
-        s,
-        a.actor,
-        a.station,
-        a.device,
-        kind=a.kind,
-        fault=a.fault,
-        reported_on=a.on_date,
-        shift_reference=a.shift,
-    ).to_dict(),
-    "fault-list": listed(
-        lambda a, s: inspection_faults.list_faults(s, status=a.status, station_code=a.station)
-    ),
+    "fault-list": listed_kwargs(inspection_faults.list_faults, status=None, station_code="station"),
     "fault-repair": lambda a, s: inspection_faults.repair_fault(
         s, a.actor, a.reference, on_date=a.on_date, note=a.note or ""
     ).to_dict(),
-    "report": lambda a, s: inspection_reports.coverage_report(s, a.from_date, a.to_date),
-    "board": lambda a, s: inspection_reports.daily_board(s, a.on_date),
+    "report": call(inspection_reports.coverage_report, "from_date", "to_date"),
+    "board": call(inspection_reports.daily_board, "on_date"),
 }

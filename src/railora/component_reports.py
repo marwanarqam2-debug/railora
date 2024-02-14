@@ -34,12 +34,12 @@ def components_due(store: Store, on_date: str) -> values.Report:
             records.as_int(view["remaining_days"]) if view["remaining_days"] is not None else 10**9,
         )
     )
-    return {
-        "on": day.isoformat(),
-        "entries": views,
-        "due_soon": sum(1 for view in views if view["health"] == "due_soon"),
+    return values.dated_entry(
+        day,
+        entries=views,
+        due_soon=sum(1 for view in views if view["health"] == "due_soon"),
         **components.health_counts(views),
-    }
+    )
 
 
 def component_report(store: Store, on_date: str) -> values.Report:
@@ -54,12 +54,12 @@ def component_report(store: Store, on_date: str) -> values.Report:
         )
         group["components"] = records.as_int(group["components"]) + 1
         group["worked_km"] = records.as_int(group["worked_km"]) + records.as_int(view["worked_km"])
-    return {
-        "on": day.isoformat(),
-        "groups": [groups[key] for key in sorted(groups)],
-        "installed": len(views),
+    return values.dated_entry(
+        day,
+        groups=[groups[key] for key in sorted(groups)],
+        installed=len(views),
         **components.health_counts(views),
-    }
+    )
 
 
 def expiry_horizon(store: Store, on_date: str, *, within_days: int = 90) -> values.Report:
@@ -73,13 +73,13 @@ def expiry_horizon(store: Store, on_date: str, *, within_days: int = 90) -> valu
             expiry = day + timedelta(days=records.as_int(remaining))
             entries.append({**view, "expires_on": expiry.isoformat()})
     entries.sort(key=lambda entry: str(entry["expires_on"]))
-    return {
-        "on": day.isoformat(),
-        "within_days": horizon,
-        "entries": entries,
-        "expiring": len(entries),
-        "partial": bool(entries),
-    }
+    return values.dated_entry(
+        day,
+        within_days=horizon,
+        entries=entries,
+        expiring=len(entries),
+        partial=bool(entries),
+    )
 
 
 def unit_component_summary(

@@ -8,7 +8,7 @@ and compute nothing themselves.
 from __future__ import annotations
 
 from railora import disruption_alterations, disruption_notices, disruption_reports, disruptions
-from railora.cli_handlers import Handler, dicts
+from railora.cli_handlers import Handler, call, dicts, presented
 from railora.values import parse_clock
 
 
@@ -48,15 +48,15 @@ DISRUPTION_COMMANDS: dict[str, Handler] = {
         on_date=a.on_date,
         at_min=parse_clock(a.at_time, field="resolved time"),
     ).to_dict(),
-    "show": lambda a, s: disruption_reports.disruption_detail(s, a.reference),
+    "show": call(disruption_reports.disruption_detail, "reference"),
     "list": lambda a, s: dicts(
         disruptions.list_disruptions(
             s, status=a.status, cause=a.cause, severity=a.severity, on_date=a.date
         )
     ),
-    "summary": lambda a, s: disruption_reports.disruption_summary(s, a.reference),
-    "affected": lambda a, s: disruption_reports.affected_services(s, a.reference, on_date=a.date),
-    "eligibility": lambda a, s: disruption_reports.compensation_eligibility(s, a.reference),
+    "summary": call(disruption_reports.disruption_summary, "reference"),
+    "affected": call(disruption_reports.affected_services, "reference", on_date="date"),
+    "eligibility": call(disruption_reports.compensation_eligibility, "reference"),
     "alter": lambda a, s: disruption_alterations.add_alteration(
         s,
         a.actor,
@@ -76,7 +76,7 @@ DISRUPTION_COMMANDS: dict[str, Handler] = {
     ),
     "alteration-apply": _alteration_transition("applied"),
     "alteration-withdraw": _alteration_transition("withdrawn"),
-    "alteration-show": lambda a, s: disruption_alterations.get_alteration(s, a.reference).to_dict(),
+    "alteration-show": presented(disruption_alterations.get_alteration, "reference"),
     "notice": lambda a, s: disruption_notices.issue_notice(
         s,
         a.actor,
@@ -88,9 +88,7 @@ DISRUPTION_COMMANDS: dict[str, Handler] = {
         station=a.station,
     ).to_dict(),
     "notices": lambda a, s: dicts(disruption_notices.list_notices(s, a.reference, status=a.status)),
-    "notice-withdraw": lambda a, s: disruption_notices.withdraw_notice(
-        s, a.actor, a.reference
-    ).to_dict(),
-    "board": lambda a, s: disruption_reports.station_notices(s, a.station, on_date=a.on_date),
-    "report": lambda a, s: disruption_reports.disruption_report(s, a.from_date, a.to_date),
+    "notice-withdraw": presented(disruption_notices.withdraw_notice, "actor", "reference"),
+    "board": call(disruption_reports.station_notices, "station", on_date=None),
+    "report": call(disruption_reports.disruption_report, "from_date", "to_date"),
 }

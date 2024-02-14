@@ -102,7 +102,7 @@ def weather_crossing_watch(store: Store, on_date: str) -> values.Report:
         if reading.phenomenon in _SIGHTING_PHENOMENA
     ]
     section_ids, station_codes = weather.touched_places(store, readings)
-    entries: list[values.Report] = []
+    watch_entries: list[values.Report] = []
     for crossing in crossings.list_crossings(store):
         if crossing.status == "closed":
             continue
@@ -112,23 +112,23 @@ def weather_crossing_watch(store: Store, on_date: str) -> values.Report:
                 or reading.station_code in crossing.section.split("-")
             )
             if touches:
-                entries.append(_crossing_weather_entry(crossing, reading))
-    entries.sort(
+                watch_entries.append(_crossing_weather_entry(crossing, reading))
+    watch_entries.sort(
         key=lambda entry: (
             -int(str(entry["effective_shortfall_m"])),
             str(entry["crossing"]),
         )
     )
-    blind = sorted({str(entry["crossing"]) for entry in entries if entry["treat_as_blind"]})
+    blind = sorted({str(entry["crossing"]) for entry in watch_entries if entry["treat_as_blind"]})
     return {
         "on": weather_day,
         "readings": len(readings),
         "sections_touched": len(section_ids),
         "stations_touched": len(station_codes),
-        "entries": entries,
+        "entries": watch_entries,
         "blind_crossings": blind,
         "attendant_advised": sorted(
-            {str(entry["crossing"]) for entry in entries if entry["attendant_advised"]}
+            {str(entry["crossing"]) for entry in watch_entries if entry["attendant_advised"]}
         ),
     }
 

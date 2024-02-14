@@ -232,24 +232,14 @@ def transition_move(store: Store, actor: str | None, reference: str, target: str
     return get_move(store, reference)
 
 
-def list_moves(
-    store: Store,
-    *,
-    depot: str | None = None,
-    move_status: str | None = None,
-    move_on: str | None = None,
-    unit: str | None = None,
-) -> list[ShuntMove]:
-    depot = values.code_or_none(depot, field="depot code")
-    if depot:
-        depots.get_depot(store, depot)
-    wanted = values.choice_or_none(move_status, MOVE_STATUSES, field="status")
-    day = values.date_or_none(move_on, field="date")
-    unit = values.code_or_none(unit, field="unit code")
-    return store.query(
-        _MOVE_SELECT + "WHERE (? IS NULL OR m.depot_code = ?) AND (? IS NULL OR m.status = ?) "
-        "AND (? IS NULL OR m.move_date = ?) AND (? IS NULL OR u.code = ?) "
-        "ORDER BY m.move_date, m.starts_min, m.reference",
-        records.nullable_params(depot, wanted, day, unit),
-        _move_from_row,
-    )
+list_moves = records.list_factory(
+    _MOVE_SELECT,
+    _move_from_row,
+    "m.move_date, m.starts_min, m.reference",
+    (
+        depots.depot_filter("m.depot_code"),
+        records.choice_filter("move_status", "m.status", MOVE_STATUSES, field="status"),
+        records.date_filter("move_on", "m.move_date", field="date"),
+        records.code_filter("unit", "u.code", field="unit code"),
+    ),
+)

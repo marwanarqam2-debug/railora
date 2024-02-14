@@ -92,29 +92,16 @@ def resolve_defect(
     return get_defect(store, defect_id)
 
 
-def list_defects(
-    store: Store,
-    *,
-    unit_code: str | None = None,
-    status: str | None = None,
-    severity: str | None = None,
-) -> list[UnitDefect]:
-    wanted_status = values.choice_or_none(status, DEFECT_STATUSES, field="status")
-    wanted_severity = values.choice_or_none(severity, SEVERITIES, field="severity")
-    unit = stock.get_unit(store, unit_code) if unit_code else None
-    return store.query(
-        _DEFECT_SELECT + "WHERE (? IS NULL OR u.code = ?) AND (? IS NULL OR d.status = ?) "
-        "AND (? IS NULL OR d.severity = ?) ORDER BY d.id DESC",
-        (
-            unit.code if unit else None,
-            unit.code if unit else None,
-            wanted_status,
-            wanted_status,
-            wanted_severity,
-            wanted_severity,
-        ),
-        _defect_from_row,
-    )
+list_defects = records.list_factory(
+    _DEFECT_SELECT,
+    _defect_from_row,
+    "d.id DESC",
+    (
+        stock.unit_filter("u.code"),
+        records.choice_filter("status", "d.status", DEFECT_STATUSES, field="status"),
+        records.choice_filter("severity", "d.severity", SEVERITIES, field="severity"),
+    ),
+)
 
 
 def open_defects_for_service(store: Store, service: timetable.Service) -> list[values.Report]:
@@ -170,24 +157,24 @@ def stale_defects(store: Store, on_date: str, *, min_age_days: int = 7) -> value
     """
     on_day = values.parse_date(on_date, field="on date")
     floor = values.require_int_range(min_age_days, field="min_age_days", minimum=0, maximum=3650)
-    entries: list[values.Report] = []
+    stale_entries: list[values.Report] = []
     for defect in list_defects(store, status="open"):
         reported_day = date.fromisoformat(defect.reported_at[:10])
         age_days = (on_day - reported_day).days
         if age_days < floor:
             continue
-        entries.append(
+        stale_entries.append(
             {
                 **defect.to_dict(),
                 "age_days": age_days,
                 "blocking": defect.severity in BLOCKING_SEVERITIES,
             }
         )
-    entries.sort(key=lambda item: (not item["blocking"], -int(str(item["age_days"]))))
+    stale_entries.sort(key=lambda item: (not item["blocking"], -int(str(item["age_days"]))))
     return {
         "on_date": on_day.isoformat(),
         "min_age_days": floor,
-        "stale": entries,
-        "stale_count": len(entries),
-        "blocking_count": sum(1 for item in entries if item["blocking"]),
+        "stale": stale_entries,
+        "stale_count": len(stale_entries),
+        "blocking_count": sum(1 for item in stale_entries if item["blocking"]),
     }

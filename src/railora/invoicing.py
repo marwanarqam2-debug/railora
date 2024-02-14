@@ -34,7 +34,7 @@ OPEN_INVOICES = ("issued", "part_paid")
 
 
 @dataclass(frozen=True)
-class FreightInvoice(records.Record):
+class FreightInvoice(records.ReferencedRecord):
     id: int
     reference: str
     customer_code: str
@@ -50,15 +50,14 @@ class FreightInvoice(records.Record):
     def balance_cents(self) -> int:
         return self.total_cents - self.paid_cents - self.credited_cents
 
-    presentation_drop = ("id", "total_cents", "paid_cents", "credited_cents")
+    presentation_drop_extra = ("total_cents", "paid_cents", "credited_cents")
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            **records.money_presentation(
-                total=self.total_cents, paid=self.paid_cents, balance=self.balance_cents
-            ),
-            "credited_cents": self.credited_cents,
-        }
+    presentation_money = (
+        ("total", "total_cents"),
+        ("paid", "paid_cents"),
+        ("balance", "balance_cents"),
+    )
+    presentation_computed = (("credited_cents", "credited_cents"),)
 
 
 _INVOICE_SELECT = (
@@ -247,8 +246,8 @@ def day_or_today(value: str | None, field: str) -> date:
 def _invoice_rows(
     store: Store, select: str, invoice_id: int, *, order_by: str = "id"
 ) -> list[values.Report]:
-    rows = store.fetchall(select + f" WHERE invoice_id = ? ORDER BY {order_by}", (invoice_id,))
-    return [dict(row) for row in rows]
+    line_rows = store.fetchall(select + f" WHERE invoice_id = ? ORDER BY {order_by}", (invoice_id,))
+    return [dict(row) for row in line_rows]
 
 
 def invoice_detail(store: Store, reference: str) -> values.Report:
@@ -282,14 +281,12 @@ def invoice_detail(store: Store, reference: str) -> values.Report:
     }
 
 
-def list_invoices(
-    store: Store, *, customer_code: str | None = None, status: str | None = None
-) -> list[FreightInvoice]:
-    wanted = values.choice_or_none(status, INVOICE_STATUSES, field="status")
-    return store.query(
-        _INVOICE_SELECT
-        + "WHERE (? IS NULL OR i.customer_code = ?) AND (? IS NULL OR i.status = ?) "
-        "ORDER BY i.id",
-        records.nullable_params(customer_code, wanted),
-        _invoice_from_row,
-    )
+list_invoices = records.list_factory(
+    _INVOICE_SELECT,
+    _invoice_from_row,
+    "i.id",
+    (
+        records.value_filter("customer_code", "i.customer_code"),
+        records.choice_filter("status", "i.status", INVOICE_STATUSES, field="status"),
+    ),
+)

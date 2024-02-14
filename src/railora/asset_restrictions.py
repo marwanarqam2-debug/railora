@@ -16,14 +16,14 @@ from datetime import date
 
 from railora import assets, network, records, values
 from railora.errors import ConflictError, StateError, ValidationError, require_second_person
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 RESTRICTION_STATUSES = ("active", "lifted")
 SERIOUS_FINDINGS = ("major", "critical")
 
 
 @dataclass(frozen=True)
-class SpeedRestriction(records.Record):
+class SpeedRestriction(records.ReferencedRecord):
     id: int
     reference: str
     asset_code: str
@@ -40,7 +40,7 @@ class SpeedRestriction(records.Record):
     lifted_on: str | None
     lift_note: str
 
-    presentation_drop = ("id", "section_id")
+    presentation_drop_extra = ("section_id",)
 
     def in_force_on(self, day: date) -> bool:
         return self.status == "active" and self.imposed_on <= str(day) <= self.expires_on
@@ -105,7 +105,8 @@ def impose_on_section(
     if expires <= imposed:
         raise ValidationError("a restriction must expire after it is imposed", code="expiry_order")
     reference = records.new_reference(store, "speed_restrictions", "SR")
-    store.execute(
+    store.insert_audited(
+        who,
         "INSERT INTO speed_restrictions(reference, asset_code, inspection_id, section_id, "
         "limit_kmh, reason, imposed_on, expires_on, status, imposed_by, created_at) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)",
@@ -118,12 +119,14 @@ def impose_on_section(
             reason,
             imposed.isoformat(),
             expires.isoformat(),
-            who,
-            utc_now_iso(),
+        ),
+        (
+            "asset.restriction_impose",
+            "asset",
+            asset.code,
+            f"{reference} {limit} km/h until {expires}",
         ),
     )
-    detail = f"{reference} {limit} km/h until {expires}"
-    store.audit(who, "asset.restriction_impose", "asset", asset.code, detail)
     return get_restriction(store, reference)
 
 
@@ -203,6 +206,24 @@ def lift_restriction(
     return get_restriction(store, restriction.reference)
 
 
+_list_restrictions = records.list_factory(
+    _RESTRICTION_SELECT,
+    _restriction_from_row,
+    "r.expires_on, r.id",
+    (
+        records.choice_filter("status", "r.status", RESTRICTION_STATUSES, field="status"),
+        records.section_filter(
+            "r.section_id",
+            lambda store, section_from, section_to: (
+                network.require_section(store, section_from or "", section_to or "").id
+                if section_from or section_to
+                else None
+            ),
+        ),
+    ),
+)
+
+
 def list_restrictions(
     store: Store,
     *,
@@ -211,15 +232,8 @@ def list_restrictions(
     section_to: str | None = None,
     on_date: str | None = None,
 ) -> list[SpeedRestriction]:
-    wanted = values.choice_or_none(status, RESTRICTION_STATUSES, field="status")
-    section_id: int | None = None
-    if section_from or section_to:
-        section_id = network.require_section(store, section_from or "", section_to or "").id
-    rows = store.query(
-        _RESTRICTION_SELECT + "WHERE (? IS NULL OR r.status = ?) "
-        "AND (? IS NULL OR r.section_id = ?) ORDER BY r.expires_on, r.id",
-        (*records.nullable_params(wanted), section_id, section_id),
-        _restriction_from_row,
+    rows = _list_restrictions(
+        store, status=status, section_from=section_from, section_to=section_to
     )
     if on_date:
         rows = [row for row in rows if row.in_force_on(values.on_day(on_date))]

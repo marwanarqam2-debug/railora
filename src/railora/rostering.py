@@ -54,8 +54,7 @@ class RosterPeriod(records.Record):
         span = date.fromisoformat(self.ends_on) - date.fromisoformat(self.starts_on)
         return span.days + 1
 
-    def presentation_extra(self) -> values.Report:
-        return {"days": self.days}
+    presentation_computed = (("days", "days"),)
 
 
 @dataclass(frozen=True)
@@ -85,8 +84,10 @@ def _period_code(code: str) -> str:
 
 def get_period(store: Store, code: str) -> RosterPeriod:
     wanted = _period_code(code)
-    row = store.fetchone("SELECT * FROM roster_periods WHERE code = ?", (wanted,))
-    found = records.require_found(row, f"roster period {wanted} does not exist", "period_not_found")
+    period_row = store.fetchone("SELECT * FROM roster_periods WHERE code = ?", (wanted,))
+    found = records.require_found(
+        period_row, f"roster period {wanted} does not exist", "period_not_found"
+    )
     return _period_from_row(found)
 
 
@@ -125,7 +126,8 @@ def create_period(
     with store.mutation(actor) as who:
         if store.fetchone("SELECT id FROM roster_periods WHERE code = ?", (period_code,)):
             raise ConflictError(f"roster period {period_code} already exists", code="period_exists")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO roster_periods(code, name, starts_on, ends_on, max_duty_min, "
             "min_rest_min, weekly_cap_min, max_consecutive_days, max_night_duties, "
             "require_certificates, created_by, created_at) "
@@ -141,21 +143,18 @@ def create_period(
                 chosen["max_consecutive_days"],
                 chosen["max_night_duties"],
                 int(require_certificates),
-                who,
-                utc_now_iso(),
             ),
+            ("roster.period_create", "roster_period", period_code, period_name),
         )
-        store.audit(who, "roster.period_create", "roster_period", period_code, period_name)
     return get_period(store, period_code)
 
 
-def list_periods(store: Store, *, status: str | None = None) -> list[RosterPeriod]:
-    wanted = values.choice_or_none(status, PERIOD_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM roster_periods WHERE (? IS NULL OR status = ?) ORDER BY starts_on, code",
-        (wanted, wanted),
-        _period_from_row,
-    )
+list_periods = records.list_factory(
+    "SELECT * FROM roster_periods ",
+    _period_from_row,
+    "starts_on, code",
+    (records.choice_filter("status", "status", PERIOD_STATUSES, field="status"),),
+)
 
 
 def _advance_period(
@@ -223,9 +222,9 @@ def period_detail(store: Store, code: str) -> values.Report:
 
 def get_template(store: Store, code: str) -> RosterTemplate:
     wanted = values.require_code(code, field="template code")
-    row = store.fetchone("SELECT * FROM roster_templates WHERE code = ?", (wanted,))
+    template_row = store.fetchone("SELECT * FROM roster_templates WHERE code = ?", (wanted,))
     found = records.require_found(
-        row, f"roster template {wanted} does not exist", "template_not_found"
+        template_row, f"roster template {wanted} does not exist", "template_not_found"
     )
     return _template_from_row(found)
 
@@ -250,22 +249,27 @@ def create_template(
             raise ConflictError(
                 f"roster template {template_code} already exists", code="template_exists"
             )
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO roster_templates(code, name, role, pattern, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?)",
-            (template_code, template_name, template_role, marks, who, utc_now_iso()),
+            (
+                template_code,
+                template_name,
+                template_role,
+                marks,
+            ),
+            ("roster.template_create", "roster_template", template_code, marks),
         )
-        store.audit(who, "roster.template_create", "roster_template", template_code, marks)
     return get_template(store, template_code)
 
 
-def list_templates(store: Store, *, role: str | None = None) -> list[RosterTemplate]:
-    wanted = values.choice_or_none(role, crew.CREW_ROLES, field="role")
-    return store.query(
-        "SELECT * FROM roster_templates WHERE (? IS NULL OR role = ?) ORDER BY code",
-        (wanted, wanted),
-        _template_from_row,
-    )
+list_templates = records.list_factory(
+    "SELECT * FROM roster_templates ",
+    _template_from_row,
+    "code",
+    (records.choice_filter("role", "role", crew.CREW_ROLES, field="role"),),
+)
 
 
 def assign_template(

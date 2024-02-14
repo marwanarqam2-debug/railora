@@ -30,7 +30,7 @@ ASSESSMENT_DECISIONS = ("approved", "refused")
 
 
 @dataclass(frozen=True)
-class RiskAssessment(records.Record):
+class RiskAssessment(records.ReferencedRecord):
     id: int
     reference: str
     kind: str
@@ -47,7 +47,7 @@ class RiskAssessment(records.Record):
     decision_note: str | None
     hazard_references: tuple[str, ...] = ()
 
-    presentation_drop = ("id", "hazard_references")
+    presentation_drop_extra = ("hazard_references",)
 
     @property
     def residual_score(self) -> int:
@@ -73,13 +73,13 @@ _assessment_from_row = records.row_factory(RiskAssessment)
 
 
 def _with_hazards(store: Store, assessment: RiskAssessment) -> RiskAssessment:
-    rows = store.fetchall(
+    hazard_rows = store.fetchall(
         "SELECT h.reference AS reference FROM safety_assessment_hazards link "
         "JOIN safety_hazards h ON h.id = link.hazard_id "
         "WHERE link.assessment_id = ? ORDER BY h.reference",
         (assessment.id,),
     )
-    refs = tuple(str(row["reference"]) for row in rows)
+    refs = tuple(str(row["reference"]) for row in hazard_rows)
     return RiskAssessment(**{**assessment.__dict__, "hazard_references": refs})
 
 
@@ -232,6 +232,18 @@ def decide_assessment(
     return get_assessment(store, assessment.reference)
 
 
+_list_assessments = records.list_factory(
+    _ASSESSMENT_SELECT,
+    _assessment_from_row,
+    "id",
+    (
+        records.choice_filter("status", "status", ASSESSMENT_STATUSES, field="status"),
+        records.choice_filter("kind", "kind", ASSESSMENT_KINDS, field="kind"),
+        records.value_filter("possession_id", "possession_id"),
+    ),
+)
+
+
 def list_assessments(
     store: Store,
     *,
@@ -239,14 +251,7 @@ def list_assessments(
     kind: str | None = None,
     possession_id: int | None = None,
 ) -> list[RiskAssessment]:
-    wanted_status = values.choice_or_none(status, ASSESSMENT_STATUSES, field="status")
-    wanted_kind = values.choice_or_none(kind, ASSESSMENT_KINDS, field="kind")
-    rows = store.query(
-        _ASSESSMENT_SELECT + "WHERE (? IS NULL OR status = ?) AND (? IS NULL OR kind = ?) "
-        "AND (? IS NULL OR possession_id = ?) ORDER BY id",
-        records.nullable_params(wanted_status, wanted_kind, possession_id),
-        _assessment_from_row,
-    )
+    rows = _list_assessments(store, status=status, kind=kind, possession_id=possession_id)
     return [_with_hazards(store, assessment) for assessment in rows]
 
 

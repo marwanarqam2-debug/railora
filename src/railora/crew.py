@@ -16,7 +16,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date
 
-from railora import duty_rules, network, records, stock, timetable, values
+from railora import duty_rules, network, records, stock, timetable
 from railora.errors import ConflictError, StateError
 from railora.store import Store, utc_now_iso
 from railora.values import (
@@ -76,8 +76,7 @@ class Unavailability(records.Record):
         start = date.fromisoformat(self.from_date)
         return (date.fromisoformat(self.to_date) - start).days + 1
 
-    def presentation_extra(self) -> values.Report:
-        return {"days": self.days}
+    presentation_computed = (("days", "days"),)
 
 
 _UNAVAILABILITY_SELECT = (
@@ -119,20 +118,28 @@ def add_member(
         home = network.get_station(store, home_station)
         if store.fetchone("SELECT id FROM crew_members WHERE code = ?", (member_code,)):
             raise ConflictError(f"crew member {member_code} already exists", code="crew_exists")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO crew_members(code, name, role, home_station, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?)",
-            (member_code, member_name, member_role, home.code, who, utc_now_iso()),
+            (
+                member_code,
+                member_name,
+                member_role,
+                home.code,
+            ),
+            ("crew.add", "crew_member", member_code, member_role),
         )
-        store.audit(who, "crew.add", "crew_member", member_code, member_role)
     return get_member(store, member_code)
 
 
 def get_member(store: Store, code: str) -> CrewMember:
     wanted = require_code(code, field="crew code")
-    row = store.fetchone("SELECT * FROM crew_members WHERE code = ?", (wanted,))
-    row = records.require_found(row, f"crew member {wanted} does not exist", "crew_not_found")
-    return _member_from_row(store, row)
+    member_row = store.fetchone("SELECT * FROM crew_members WHERE code = ?", (wanted,))
+    member_row = records.require_found(
+        member_row, f"crew member {wanted} does not exist", "crew_not_found"
+    )
+    return _member_from_row(store, member_row)
 
 
 def list_members(store: Store, *, role: str | None = None) -> list[CrewMember]:
@@ -167,19 +174,21 @@ get_unavailability = records.key_getter(
 )
 
 
-def list_unavailability(
-    store: Store, *, crew_code: str | None = None, status: str | None = None
-) -> list[Unavailability]:
-    wanted = choice_or_none(status, UNAVAILABILITY_STATUSES, field="status")
-    code = code_or_none(crew_code, field="crew code")
-    if code is not None:
-        get_member(store, code)
-    return store.query(
-        _UNAVAILABILITY_SELECT + "WHERE (? IS NULL OR c.code = ?) AND (? IS NULL OR u.status = ?) "
-        "ORDER BY u.from_date, c.code, u.id",
-        records.nullable_params(code, wanted),
-        _unavailability_from_row,
-    )
+list_unavailability = records.list_factory(
+    _UNAVAILABILITY_SELECT,
+    _unavailability_from_row,
+    "u.from_date, c.code, u.id",
+    (
+        records.store_filter(
+            "crew_code",
+            "c.code",
+            lambda store, code: (
+                get_member(store, str(code_or_none(code, field="crew code"))).code if code else None
+            ),
+        ),
+        records.choice_filter("status", "u.status", UNAVAILABILITY_STATUSES, field="status"),
+    ),
+)
 
 
 def active_unavailability(store: Store, member: CrewMember) -> list[Unavailability]:
@@ -221,13 +230,20 @@ def add_unavailability(
                     f"on {service.service_date} inside that absence",
                     code="crew_rostered_during_absence",
                 )
-        record_id = store.insert_id(
+        record_id = store.insert_audited(
+            who,
             "INSERT INTO crew_unavailability(crew_id, kind, from_date, to_date, "
             "reason, status, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
-            (member.id, chosen, start.isoformat(), end.isoformat(), why, who, utc_now_iso()),
+            (
+                member.id,
+                chosen,
+                start.isoformat(),
+                end.isoformat(),
+                why,
+            ),
+            ("crew.unavailable", "crew_member", member.code, chosen),
         )
-        store.audit(who, "crew.unavailable", "crew_member", member.code, chosen)
     return get_unavailability(store, record_id)
 
 

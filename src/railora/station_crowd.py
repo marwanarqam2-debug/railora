@@ -49,7 +49,7 @@ def crowd_level(headcount: int, capacity: int) -> str:
 
 
 @dataclass(frozen=True)
-class CrowdCount(records.Record):
+class CrowdCount(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -63,7 +63,7 @@ class CrowdCount(records.Record):
     disruption_id: int | None
     counted_by: str
 
-    presentation_drop = ("id", "counted_min")
+    presentation_drop_extra = ("counted_min",)
 
     @property
     def occupancy_percent(self) -> float:
@@ -73,16 +73,15 @@ class CrowdCount(records.Record):
     def level(self) -> str:
         return crowd_level(self.headcount, self.capacity)
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "counted_at": values.format_clock(self.counted_min),
-            "occupancy_percent": self.occupancy_percent,
-            "level": self.level,
-        }
+    presentation_computed = (
+        ("occupancy_percent", "occupancy_percent"),
+        ("level", "level"),
+    )
+    presentation_clocks = (("counted_at", "counted_min"),)
 
 
 @dataclass(frozen=True)
-class CrowdControl(records.Record):
+class CrowdControl(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -98,7 +97,7 @@ class CrowdControl(records.Record):
     lifted_min: int | None
     created_by: str
 
-    presentation_drop = ("id", "starts_min", "ends_min", "starts_on", "lifted_min")
+    presentation_drop_extra = ("starts_min", "ends_min", "starts_on", "lifted_min")
 
     def presentation_extra(self) -> values.Report:
         return {
@@ -117,19 +116,6 @@ get_count = records.reference_getter(
 get_control = records.reference_getter(
     _CONTROL_SELECT + "WHERE reference = ?", _control_from_row, "crowd control"
 )
-
-
-def _disruption_id(store: Store, reference: str | None) -> int | None:
-    """Resolve an optional disruption reference, refusing unknown ones."""
-    if not reference:
-        return None
-    row = store.fetchone(
-        "SELECT id FROM disruptions WHERE reference = ?",
-        (values.normalise_reference(reference),),
-    )
-    if row is None:
-        raise ConflictError(f"disruption {reference} does not exist", code="disruption_not_found")
-    return int(row["id"])
 
 
 def _platform_for_area(
@@ -175,9 +161,11 @@ def record_count(
     heads = require_int_range(headcount, field="headcount", minimum=0, maximum=1000000)
     room = require_int_range(capacity, field="capacity", minimum=1, maximum=1000000)
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
-        platform_no = _platform_for_area(store, station, chosen_area, platform)
-        disruption = _disruption_id(store, disruption_reference)
+        count_station = network.require_station_code(store, station_code)
+        platform_no = _platform_for_area(store, count_station, chosen_area, platform)
+        disruption = records.linked_reference_id(
+            store, "disruptions", disruption_reference, "disruption", "disruption_not_found"
+        )
         reference = records.new_reference(store, "crowd_counts", "CC")
         store.execute(
             "INSERT INTO crowd_counts(reference, station_code, area, platform, "
@@ -185,7 +173,7 @@ def record_count(
             "counted_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                station,
+                count_station,
                 chosen_area,
                 platform_no,
                 day,
@@ -236,14 +224,16 @@ def plan_control(
     why = values.require_text(reason, field="reason", max_length=500)
     note = values.note_text(assistance_note)
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
-        disruption = _disruption_id(store, disruption_reference)
+        control_station = network.require_station_code(store, station_code)
+        disruption = records.linked_reference_id(
+            store, "disruptions", disruption_reference, "disruption", "disruption_not_found"
+        )
         clash = records.overlap_clash(
             store,
             "crowd_controls",
             "reference, kind",
             "station_code = ? AND area = ? AND starts_on = ? AND status IN ('planned', 'active')",
-            (station, chosen_area, day),
+            (control_station, chosen_area, day),
             starts,
             ends,
         )
@@ -254,14 +244,15 @@ def plan_control(
                 code="crowd_control_overlap",
             )
         reference = records.new_reference(store, "crowd_controls", "CT")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO crowd_controls(reference, station_code, kind, area, "
             "starts_on, starts_min, ends_min, reason, disruption_id, "
             "assistance_note, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                station,
+                control_station,
                 chosen_kind,
                 chosen_area,
                 day,
@@ -270,11 +261,9 @@ def plan_control(
                 why,
                 disruption,
                 note,
-                who,
-                utc_now_iso(),
             ),
+            ("crowd.control.plan", "crowd_control", reference, chosen_kind),
         )
-        store.audit(who, "crowd.control.plan", "crowd_control", reference, chosen_kind)
     return get_control(store, reference)
 
 

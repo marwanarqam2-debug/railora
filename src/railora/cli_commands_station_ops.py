@@ -20,10 +20,12 @@ import railora.station_snapshot as station_snapshot
 import railora.station_staffing as station_staffing
 from railora.cli_handlers import (
     Handler,
+    call,
     clock_or_none,
     dated_report,
     dicts,
-    listed,
+    listed_kwargs,
+    presented,
     range_report,
     transitions,
 )
@@ -80,41 +82,37 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         required_cert=a.required_cert,
         note=a.note or "",
     ).to_dict(),
-    "ops-shift-list": listed(
-        lambda a, s: station_staffing.list_shifts(
-            s,
-            station_code=a.station,
-            crew_code=a.crew,
-            shift_date=a.date,
-            status=a.status,
-            duty=a.duty,
-        )
+    "ops-shift-list": listed_kwargs(
+        station_staffing.list_shifts,
+        station_code="station",
+        crew_code="crew",
+        shift_date="date",
+        status=None,
+        duty=None,
     ),
-    "ops-shift-show": lambda a, s: station_staffing.get_shift(s, a.reference).to_dict(),
-    "ops-coverage": lambda a, s: station_staffing.station_day_coverage(s, a.station, a.date),
+    "ops-shift-show": presented(station_staffing.get_shift, "reference"),
+    "ops-coverage": call(station_staffing.station_day_coverage, "station", "date"),
     "ops-staffing-report": range_report(station_staffing.staffing_report),
-    "ops-dispatch-plan": lambda a, s: station_dispatch.plan_dispatch(
-        s,
-        a.actor,
-        a.station,
-        a.service,
-        a.date,
-        platform=a.platform,
-        dispatcher_code=a.dispatcher,
-    ).to_dict(),
-    "ops-dispatch-checklist": lambda a, s: station_dispatch.record_checklist(
-        s,
-        a.actor,
-        a.reference,
-        doors_checked=a.doors_checked,
-        platform_clear=a.platform_clear,
-        signal_observed=a.signal_observed,
-    ).to_dict(),
-    "ops-dispatch-show": lambda a, s: station_dispatch.get_dispatch(s, a.reference).to_dict(),
-    "ops-dispatch-list": listed(
-        lambda a, s: station_dispatch.list_dispatches(
-            s, station_code=a.station, status=a.status, service_date=a.date
-        )
+    "ops-dispatch-plan": presented(
+        station_dispatch.plan_dispatch,
+        "actor",
+        "station",
+        "service",
+        "date",
+        platform=None,
+        dispatcher_code="dispatcher",
+    ),
+    "ops-dispatch-checklist": presented(
+        station_dispatch.record_checklist,
+        "actor",
+        "reference",
+        doors_checked=None,
+        platform_clear=None,
+        signal_observed=None,
+    ),
+    "ops-dispatch-show": presented(station_dispatch.get_dispatch, "reference"),
+    "ops-dispatch-list": listed_kwargs(
+        station_dispatch.list_dispatches, station_code="station", status=None, service_date="date"
     ),
     "ops-dispatch-report": range_report(station_dispatch.dispatch_report),
     "ops-crowd-count": lambda a, s: station_crowd.record_count(
@@ -130,10 +128,8 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         platform=a.platform,
         disruption_reference=a.disruption,
     ).to_dict(),
-    "ops-crowd-counts": listed(
-        lambda a, s: station_crowd.list_counts(
-            s, station_code=a.station, counted_on=a.date, area=a.area
-        )
+    "ops-crowd-counts": listed_kwargs(
+        station_crowd.list_counts, station_code="station", counted_on="date", area=None
     ),
     "ops-crowd-control-plan": lambda a, s: station_crowd.plan_control(
         s,
@@ -147,14 +143,12 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         disruption_reference=a.disruption,
         assistance_note=a.assistance_note or "",
     ).to_dict(),
-    "ops-crowd-control-show": lambda a, s: station_crowd.get_control(s, a.reference).to_dict(),
+    "ops-crowd-control-show": presented(station_crowd.get_control, "reference"),
     "ops-crowd-control-lift": lambda a, s: station_crowd.transition_control(
         s, a.actor, a.reference, "lifted", at_min=parse_clock(a.at, field="at")
     ).to_dict(),
-    "ops-crowd-controls": listed(
-        lambda a, s: station_crowd.list_controls(
-            s, station_code=a.station, status=a.status, starts_on=a.date
-        )
+    "ops-crowd-controls": listed_kwargs(
+        station_crowd.list_controls, station_code="station", status=None, starts_on="date"
     ),
     "ops-crowd-report": range_report(station_crowd.crowd_report),
     "ops-drill-schedule": lambda a, s: station_evacuation.schedule_drill(
@@ -176,14 +170,10 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         outcome=a.outcome,
         findings=a.findings or "",
     ).to_dict(),
-    "ops-drill-show": lambda a, s: station_evacuation.get_drill(s, a.reference).to_dict(),
-    "ops-drill-cancel": lambda a, s: station_evacuation.cancel_drill(
-        s, a.actor, a.reference
-    ).to_dict(),
-    "ops-drills": listed(
-        lambda a, s: station_evacuation.list_drills(
-            s, station_code=a.station, status=a.status, kind=a.kind
-        )
+    "ops-drill-show": presented(station_evacuation.get_drill, "reference"),
+    "ops-drill-cancel": presented(station_evacuation.cancel_drill, "actor", "reference"),
+    "ops-drills": listed_kwargs(
+        station_evacuation.list_drills, station_code="station", status=None, kind=None
     ),
     "ops-drills-due": dated_report(station_evacuation.drills_due),
     "ops-case-report": lambda a, s: station_care.report_case(
@@ -199,11 +189,9 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         assistance_reference=a.assistance,
         lost_property_reference=a.lost_property,
     ).to_dict(),
-    "ops-case-show": lambda a, s: station_care.get_case(s, a.reference).to_dict(),
-    "ops-cases": listed(
-        lambda a, s: station_care.list_cases(
-            s, station_code=a.station, status=a.status, kind=a.kind
-        )
+    "ops-case-show": presented(station_care.get_case, "reference"),
+    "ops-cases": listed_kwargs(
+        station_care.list_cases, station_code="station", status=None, kind=None
     ),
     "ops-cases-open": lambda a, s: dicts(station_care.open_cases(s, a.station)),
     "ops-care-report": range_report(station_care.care_report),
@@ -220,14 +208,12 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         defects=a.defects or "",
         remedial_days=a.remedial_days,
     ).to_dict(),
-    "ops-cleaning-remedial-done": lambda a, s: station_cleaning.complete_remedial(
-        s, a.actor, a.reference, done_on=a.on_date
-    ).to_dict(),
-    "ops-cleaning-show": lambda a, s: station_cleaning.get_cleaning(s, a.reference).to_dict(),
-    "ops-cleaning-list": listed(
-        lambda a, s: station_cleaning.list_cleaning(
-            s, station_code=a.station, area=a.area, remedial_status=a.remedial_status
-        )
+    "ops-cleaning-remedial-done": presented(
+        station_cleaning.complete_remedial, "actor", "reference", done_on="on_date"
+    ),
+    "ops-cleaning-show": presented(station_cleaning.get_cleaning, "reference"),
+    "ops-cleaning-list": listed_kwargs(
+        station_cleaning.list_cleaning, station_code="station", area=None, remedial_status=None
     ),
     "ops-cleaning-report": range_report(station_cleaning.cleaning_report),
     "ops-gateline-count": lambda a, s: station_gateline.record_gateline_count(
@@ -241,10 +227,11 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         exits=a.exits,
         rejected=a.rejected,
     ).to_dict(),
-    "ops-gateline-counts": listed(
-        lambda a, s: station_gateline.list_gateline_counts(
-            s, station_code=a.station, counted_on=a.date, gate_code=a.gate
-        )
+    "ops-gateline-counts": listed_kwargs(
+        station_gateline.list_gateline_counts,
+        station_code="station",
+        counted_on="date",
+        gate_code="gate",
     ),
     "ops-gate-failure": lambda a, s: station_gateline.report_failure(
         s,
@@ -266,11 +253,9 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         repaired_min=parse_clock(a.at, field="at"),
         note=a.note or "",
     ).to_dict(),
-    "ops-gate-failure-show": lambda a, s: station_gateline.get_failure(s, a.reference).to_dict(),
-    "ops-gate-failures": listed(
-        lambda a, s: station_gateline.list_failures(
-            s, station_code=a.station, status=a.status, kind=a.kind
-        )
+    "ops-gate-failure-show": presented(station_gateline.get_failure, "reference"),
+    "ops-gate-failures": listed_kwargs(
+        station_gateline.list_failures, station_code="station", status=None, kind=None
     ),
     "ops-gateline-report": range_report(station_gateline.gateline_report),
     "ops-info-check": lambda a, s: station_information.record_information_check(
@@ -289,22 +274,19 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
     "ops-info-correct": lambda a, s: station_information.correct_information(
         s, a.actor, a.reference, corrected_min=parse_clock(a.at, field="at")
     ).to_dict(),
-    "ops-info-show": lambda a, s: station_information.get_information_check(
-        s, a.reference
-    ).to_dict(),
-    "ops-info-checks": listed(
-        lambda a, s: station_information.list_information_checks(
-            s, station_code=a.station, channel=a.channel, checked_on=a.date
-        )
+    "ops-info-show": presented(station_information.get_information_check, "reference"),
+    "ops-info-checks": listed_kwargs(
+        station_information.list_information_checks,
+        station_code="station",
+        channel=None,
+        checked_on="date",
     ),
     "ops-info-report": range_report(station_information.information_report),
-    "ops-scorecard": lambda a, s: station_scorecard.station_scorecard(
-        s, a.station, a.from_date, a.to_date
-    ),
+    "ops-scorecard": call(station_scorecard.station_scorecard, "station", "from_date", "to_date"),
     "ops-scorecards": range_report(station_scorecard.scorecard_report),
-    "ops-digest": lambda a, s: station_digest.station_day_digest(s, a.station, a.on_date),
-    "ops-snapshot": lambda a, s: station_snapshot.station_ops_snapshot(s, a.station),
-    "ops-readiness": lambda a, s: station_readiness.station_readiness(s, a.on_date),
+    "ops-digest": call(station_digest.station_day_digest, "station", "on_date"),
+    "ops-snapshot": call(station_snapshot.station_ops_snapshot, "station"),
+    "ops-readiness": call(station_readiness.station_readiness, "on_date"),
     "ops-handbook": lambda _a, _s: station_handbook.handbook_index(),
     "ops-handbook-show": lambda a, _s: station_handbook.get_topic(a.code).to_dict(),
     "ops-handbook-search": lambda a, _s: dicts(station_handbook.search_topics(a.word)),

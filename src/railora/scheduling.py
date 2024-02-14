@@ -5,14 +5,15 @@ Conflict detection -- platform clashes, single-track occupation,
 same-direction headway and approved possessions closing a traversed
 section -- lives in :mod:`railora.scheduling_conflicts` and is
 re-exported here, so callers keep one import surface. Publishing is
-refused while any conflict stands; the same checks back
+refused while any conflict stands, or while train protection or a
+structural limit bars the formation; the same checks back
 ``validate_service``, which reports every problem at once instead of
 failing on the first.
 """
 
 from __future__ import annotations
 
-from railora import signalling_protection, timetable, values
+from railora import signalling_protection, structure_restrictions, timetable, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.scheduling_conflicts import (
     HEADWAY_MIN,
@@ -70,12 +71,25 @@ def structural_problems(service: timetable.Service) -> list[str]:
     return problems
 
 
+def _formation_bars(store: Store, service: timetable.Service) -> list[str]:
+    """Protection and structural bars on the formation, one list.
+
+    Validation and publication judge the same bars; gathering them
+    here keeps a new bar (structure limits joined protection in
+    v0.63.0) from being enforced in one path and forgotten in the
+    other.
+    """
+    bars = signalling_protection.formation_problems(store, service)
+    bars.extend(structure_restrictions.service_problems(store, service))
+    return bars
+
+
 def validate_service(store: Store, service: timetable.Service) -> values.Report:
     """Every structural and conflict problem with a service, at once."""
     conflicts = find_conflicts(store, service)
     problems = structural_problems(service)
     problems.extend(str(conflict["detail"]) for conflict in conflicts)
-    problems.extend(signalling_protection.formation_problems(store, service))
+    problems.extend(_formation_bars(store, service))
     return {
         **service.summary_fields(),
         "stops": len(service.stops),
@@ -106,10 +120,10 @@ def transition_service(
                     f"publishing {service.code} would conflict: {conflicts[0]['detail']}",
                     code="timetable_conflict",
                 )
-            protection = signalling_protection.formation_problems(store, service)
-            if protection:
+            bars = _formation_bars(store, service)
+            if bars:
                 raise ConflictError(
-                    f"publishing {service.code} is blocked: {protection[0]}",
+                    f"publishing {service.code} is blocked: {bars[0]}",
                     code="protection_insufficient",
                 )
         store.execute("UPDATE services SET status = ? WHERE id = ?", (wanted, service.id))

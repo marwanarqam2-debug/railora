@@ -107,7 +107,7 @@ class Ticket(records.LegRecord):
         """What the passenger actually paid: price plus class adjustment."""
         return self.price_cents + self.class_change_cents
 
-    presentation_drop = ("id", "refund_cents", "class_change_cents", "exchange_fee_cents")
+    presentation_drop_extra = ("refund_cents", "class_change_cents", "exchange_fee_cents")
 
     def presentation_extra(self) -> values.Report:
         return {
@@ -144,7 +144,8 @@ def add_fare(
     with store.mutation(actor) as who:
         if store.fetchone("SELECT id FROM fare_products WHERE code = ?", (fare_code,)):
             raise ConflictError(f"fare {fare_code} already exists", code="fare_exists")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO fare_products(code, name, base_cents, per_zone_cents, "
             "first_class_percent, refundable, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -155,11 +156,9 @@ def add_fare(
                 per_zone,
                 percent,
                 int(bool(refundable)),
-                who,
-                utc_now_iso(),
             ),
+            ("fare.add", "fare_product", fare_code, fare_name),
         )
-        store.audit(who, "fare.add", "fare_product", fare_code, fare_name)
     return get_fare(store, fare_code)
 
 
@@ -252,6 +251,25 @@ def priced_leg(
     return fare, start, end, price
 
 
+def leg_params(
+    reference: str,
+    service: timetable.Service,
+    fare: FareProduct,
+    start: network.Station,
+    end: network.Station,
+    travel_class: str,
+    price_cents: int | None = None,
+) -> tuple[object, ...]:
+    """The shared leg columns every ticket-shaped insert binds first.
+
+    Tickets, waitlist entries and group bookings all open with the
+    same reference/service/fare/leg/class/price tuple; stating it
+    once keeps the three inserts from drifting column by column.
+    """
+    leg = (reference, service.id, fare.id, start.code, end.code, travel_class)
+    return leg if price_cents is None else (*leg, price_cents)
+
+
 def seat_availability(store: Store, service: timetable.Service) -> values.Report:
     """Formation seats, sold/used tickets and the seats still sellable."""
     seats = stock.formation_seats(store, service)
@@ -311,13 +329,7 @@ def sell_ticket(
             "destination_code, travel_class, price_cents, status, sold_by, sold_at, "
             "bucket_code) VALUES (?, ?, ?, ?, ?, ?, ?, 'sold', ?, ?, ?)",
             (
-                reference,
-                service.id,
-                fare.id,
-                start.code,
-                end.code,
-                chosen,
-                price,
+                *leg_params(reference, service, fare, start, end, chosen, price),
                 who,
                 utc_now_iso(),
                 bucket_code.strip().upper() if bucket_code else None,

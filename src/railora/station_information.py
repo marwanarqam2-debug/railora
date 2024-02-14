@@ -21,7 +21,7 @@ INFO_CHANNELS = ("pa", "display", "help_point", "poster")
 
 
 @dataclass(frozen=True)
-class InformationCheck(records.Record):
+class InformationCheck(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -35,7 +35,7 @@ class InformationCheck(records.Record):
     corrected_min: int | None
     checker: str
 
-    presentation_drop = ("id", "checked_min", "corrected_min")
+    presentation_drop_extra = ("checked_min", "corrected_min")
 
     @property
     def wrong_for_min(self) -> int | None:
@@ -47,15 +47,14 @@ class InformationCheck(records.Record):
     def uncorrected(self) -> bool:
         return not self.accurate and self.corrected_min is None
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "checked_at": values.format_clock(self.checked_min),
-            "corrected_at": (
-                values.format_clock(self.corrected_min) if self.corrected_min else None
-            ),
-            "wrong_for_min": self.wrong_for_min,
-            "uncorrected": self.uncorrected,
-        }
+    presentation_computed = (
+        ("wrong_for_min", "wrong_for_min"),
+        ("uncorrected", "uncorrected"),
+    )
+    presentation_clocks = (
+        ("checked_at", "checked_min"),
+        ("corrected_at", "corrected_min"),
+    )
 
 
 _INFO_SELECT = "SELECT * FROM information_checks "

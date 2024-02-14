@@ -49,8 +49,7 @@ class IncidentReview(records.Record):
     def findings_complete(self) -> bool:
         return bool(self.root_cause_category and self.root_cause and self.lessons)
 
-    def presentation_extra(self) -> values.Report:
-        return {"findings_complete": self.findings_complete}
+    presentation_computed = (("findings_complete", "findings_complete"),)
 
 
 _from_row = records.row_factory(IncidentReview)
@@ -63,8 +62,9 @@ get_review = records.key_getter(
 
 def review_for_incident(store: Store, incident_id: int) -> IncidentReview | None:
     incidents.get_incident(store, incident_id)
-    row = store.fetchone("SELECT * FROM incident_reviews WHERE incident_id = ?", (incident_id,))
-    return _from_row(row) if row is not None else None
+    return store.optional(
+        "SELECT * FROM incident_reviews WHERE incident_id = ?", (incident_id,), _from_row
+    )
 
 
 def open_review(store: Store, actor: str | None, incident_id: int) -> IncidentReview:
@@ -84,12 +84,13 @@ def open_review(store: Store, actor: str | None, incident_id: int) -> IncidentRe
                 f"incident {incident.id} already has review {existing['id']}",
                 code="review_exists",
             )
-        review_id = store.insert_id(
+        review_id = store.insert_audited(
+            who,
             "INSERT INTO incident_reviews(incident_id, status, opened_by, opened_at) "
             "VALUES (?, 'draft', ?, ?)",
-            (incident.id, who, utc_now_iso()),
+            (incident.id,),
+            ("incident.review_open", "incident", str(incident.id), incident.severity),
         )
-        store.audit(who, "incident.review_open", "incident", str(incident.id), incident.severity)
     return get_review(store, review_id)
 
 
@@ -191,24 +192,25 @@ def decide_review(
     return get_review(store, review_id)
 
 
-def list_reviews(
-    store: Store, *, status: str | None = None, root_cause_category: str | None = None
-) -> list[IncidentReview]:
-    wanted_status = values.choice_or_none(status, REVIEW_STATUSES, field="status")
-    wanted_category = values.choice_or_none(
-        root_cause_category, ROOT_CAUSE_CATEGORIES, field="root cause category"
-    )
-    return store.query(
-        "SELECT * FROM incident_reviews WHERE (? IS NULL OR status = ?) "
-        "AND (? IS NULL OR root_cause_category = ?) ORDER BY id",
-        records.nullable_params(wanted_status, wanted_category),
-        _from_row,
-    )
+list_reviews = records.list_factory(
+    "SELECT * FROM incident_reviews ",
+    _from_row,
+    "id",
+    (
+        records.choice_filter("status", "status", REVIEW_STATUSES, field="status"),
+        records.choice_filter(
+            "root_cause_category",
+            "root_cause_category",
+            ROOT_CAUSE_CATEGORIES,
+            field="root cause category",
+        ),
+    ),
+)
 
 
 def review_queue(store: Store) -> values.Report:
     """Major/critical incidents without an approved review, worst first."""
-    rows = store.fetchall(
+    queue_rows = store.fetchall(
         "SELECT i.id AS incident_id, i.category AS category, i.severity AS severity, "
         "i.delay_min AS delay_min, i.status AS incident_status, "
         "s.code AS service, s.service_date AS date, r.id AS review_id, "
@@ -220,7 +222,7 @@ def review_queue(store: Store) -> values.Report:
         "ORDER BY CASE i.severity WHEN 'critical' THEN 0 ELSE 1 END, "
         "i.delay_min DESC, i.id"
     )
-    entries = [dict(row) for row in rows]
+    entries = [dict(row) for row in queue_rows]
     return {
         "entries": entries,
         "queued": len(entries),

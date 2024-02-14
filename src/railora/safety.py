@@ -67,7 +67,7 @@ def score_pair(likelihood: int, severity: int, *, prefix: str = "") -> tuple[int
 
 
 @dataclass(frozen=True)
-class Hazard(records.Record):
+class Hazard(records.ReferencedRecord):
     id: int
     reference: str
     title: str
@@ -88,7 +88,7 @@ class Hazard(records.Record):
     created_by: str
     open_actions: int = 0
 
-    presentation_drop = ("id", "section_id")
+    presentation_drop_extra = ("section_id",)
 
     @property
     def risk_score(self) -> int:
@@ -235,6 +235,19 @@ def _scoped_location(
     )
 
 
+_list_hazards = records.list_factory(
+    _HAZARD_SELECT,
+    _hazard_from_row,
+    "h.residual_likelihood * h.residual_severity DESC, h.review_due_on, h.id",
+    (
+        records.choice_filter("status", "h.status", HAZARD_STATUSES, field="status"),
+        records.choice_filter("scope", "h.scope", HAZARD_SCOPES, field="scope"),
+        records.choice_filter("category", "h.category", HAZARD_CATEGORIES, field="category"),
+        records.station_filter("h.station_code"),
+    ),
+)
+
+
 def list_hazards(
     store: Store,
     *,
@@ -245,21 +258,10 @@ def list_hazards(
     station_code: str | None = None,
 ) -> list[values.Report]:
     """The register as of a day, worst residual risk first."""
-    register_day = values.on_day(on_date)
-    filters = (
-        values.choice_or_none(status, HAZARD_STATUSES, field="status"),
-        values.choice_or_none(scope, HAZARD_SCOPES, field="scope"),
-        values.choice_or_none(category, HAZARD_CATEGORIES, field="category"),
-        network.station_code_or_none(store, station_code),
+    hazards = _list_hazards(
+        store, status=status, scope=scope, category=category, station_code=station_code
     )
-    hazards = store.query(
-        _HAZARD_SELECT + "WHERE (? IS NULL OR h.status = ?) AND (? IS NULL OR h.scope = ?) "
-        "AND (? IS NULL OR h.category = ?) AND (? IS NULL OR h.station_code = ?) "
-        "ORDER BY h.residual_likelihood * h.residual_severity DESC, h.review_due_on, h.id",
-        tuple(value for item in filters for value in (item, item)),
-        _hazard_from_row,
-    )
-    return [hazard.dated_dict(register_day) for hazard in hazards]
+    return [hazard.dated_dict(values.on_day(on_date)) for hazard in hazards]
 
 
 def live_hazard(store: Store, reference: str, action: str) -> Hazard:
@@ -378,7 +380,7 @@ def blocking_hazards(
     Network hazards warn through the performance report instead of
     gating every possession on the railway.
     """
-    rows = store.fetchall(
+    hazard_rows = store.fetchall(
         "SELECT h.reference AS reference, h.title AS title, h.scope AS scope, "
         "h.residual_likelihood * h.residual_severity AS residual_score "
         "FROM safety_hazards h WHERE h.status <> 'closed' "
@@ -390,4 +392,6 @@ def blocking_hazards(
         "ORDER BY residual_score DESC, h.reference",
         (BLOCKING_RESIDUAL_SCORE, section_id, from_code, to_code, possession_id),
     )
-    return [{**dict(row), "residual_band": risk_band(int(row["residual_score"]))} for row in rows]
+    return [
+        {**dict(row), "residual_band": risk_band(int(row["residual_score"]))} for row in hazard_rows
+    ]

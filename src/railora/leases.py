@@ -29,7 +29,7 @@ LEASE_STATUSES = ("active", "ended", "terminated")
 
 
 @dataclass(frozen=True)
-class RetailLease(records.Record):
+class RetailLease(records.ReferencedRecord):
     id: int
     reference: str
     unit_id: int
@@ -50,8 +50,7 @@ class RetailLease(records.Record):
     created_by: str
     deposit_held_cents: int = 0
 
-    presentation_drop = (
-        "id",
+    presentation_drop_extra = (
         "unit_id",
         "rent_cents_monthly",
         "deposit_cents",
@@ -64,12 +63,11 @@ class RetailLease(records.Record):
         """Last day the tenant holds the unit, termination included."""
         return self.ended_on or self.ends_on
 
-    def presentation_extra(self) -> values.Report:
-        return records.money_presentation(
-            rent_monthly=self.rent_cents_monthly,
-            deposit=self.deposit_cents,
-            deposit_held=self.deposit_held_cents,
-        )
+    presentation_money = (
+        ("rent_monthly", "rent_cents_monthly"),
+        ("deposit", "deposit_cents"),
+        ("deposit_held", "deposit_held_cents"),
+    )
 
 
 _LEASE_SELECT = (
@@ -93,23 +91,16 @@ def get_lease(store: Store, reference: str) -> RetailLease:
     )
 
 
-def list_leases(
-    store: Store,
-    *,
-    station_code: str | None = None,
-    tenant_code: str | None = None,
-    status: str | None = None,
-) -> list[RetailLease]:
-    station = network.station_code_or_none(store, station_code)
-    tenant = values.code_or_none(tenant_code, field="tenant code")
-    wanted = values.choice_or_none(status, LEASE_STATUSES, field="status")
-    return store.query(
-        _LEASE_SELECT
-        + "WHERE (? IS NULL OR u.station_code = ?) AND (? IS NULL OR l.tenant_code = ?) "
-        "AND (? IS NULL OR l.status = ?) ORDER BY l.starts_on, l.id",
-        records.nullable_params(station, tenant, wanted),
-        _lease_from_row,
-    )
+list_leases = records.list_factory(
+    _LEASE_SELECT,
+    _lease_from_row,
+    "l.starts_on, l.id",
+    (
+        records.station_filter("u.station_code"),
+        records.code_filter("tenant_code", "l.tenant_code", field="tenant code"),
+        records.choice_filter("status", "l.status", LEASE_STATUSES, field="status"),
+    ),
+)
 
 
 def escalated_rent_cents(lease: RetailLease, on_day: date) -> int:

@@ -145,8 +145,8 @@ def inspection_plan(store: Store, on_date: str, horizon_days: int = 30) -> value
 
 def risk_register(store: Store, on_date: str) -> values.Report:
     """Latest risk band of every live register_crossing, unassessed named."""
-    day = values.on_day(on_date)
-    entries: list[values.Report] = []
+    register_day = values.on_day(on_date)
+    register_entries: list[values.Report] = []
     unassessed: list[str] = []
     review_overdue: list[str] = []
     for register_crossing in crossings.list_crossings(store):
@@ -168,7 +168,7 @@ def risk_register(store: Store, on_date: str) -> values.Report:
         }
         if latest is None:
             unassessed.append(register_crossing.code)
-            entries.append(
+            register_entries.append(
                 {
                     **base,
                     "risk_band": None,
@@ -179,10 +179,10 @@ def risk_register(store: Store, on_date: str) -> values.Report:
                 }
             )
             continue
-        overdue = str(latest["next_review_on"]) < day.isoformat()
+        overdue = str(latest["next_review_on"]) < register_day.isoformat()
         if overdue:
             review_overdue.append(register_crossing.code)
-        entries.append(
+        register_entries.append(
             {
                 **base,
                 "risk_band": latest["risk_band"],
@@ -193,7 +193,7 @@ def risk_register(store: Store, on_date: str) -> values.Report:
                 "review_overdue": overdue,
             }
         )
-    entries.sort(
+    register_entries.sort(
         key=lambda entry: (
             entry["risk_score"] is None,
             -(int(str(entry["risk_score"])) if entry["risk_score"] is not None else 0),
@@ -201,26 +201,26 @@ def risk_register(store: Store, on_date: str) -> values.Report:
         )
     )
     bands: dict[str, int] = {}
-    for entry in entries:
+    for entry in register_entries:
         band = str(entry["risk_band"] or "unassessed")
         bands[band] = bands.get(band, 0) + 1
-    return {
-        "on": day.isoformat(),
-        "register": entries,
-        "bands": bands,
-        "unassessed": unassessed,
-        "review_overdue": review_overdue,
-        "high_or_worse": [
+    return values.dated_entry(
+        register_day,
+        register=register_entries,
+        bands=bands,
+        unassessed=unassessed,
+        review_overdue=review_overdue,
+        high_or_worse=[
             str(entry["crossing"])
-            for entry in entries
+            for entry in register_entries
             if entry["risk_band"] in ("high", "intolerable")
         ],
-    }
+    )
 
 
 def lineside_summary(store: Store, on_date: str) -> values.Report:
     """Boundary condition by section and kind, as of a day."""
-    day = values.on_day(on_date)
+    summary_day = values.on_day(on_date)
     by_section = records.dict_rows(
         store,
         "SELECT sec.from_code || '-' || sec.to_code AS section, li.kind AS kind, "
@@ -235,14 +235,14 @@ def lineside_summary(store: Store, on_date: str) -> values.Report:
         "FROM lineside_inspections li "
         "JOIN sections sec ON sec.id = li.section_id "
         "GROUP BY li.section_id, li.kind ORDER BY section, li.kind",
-        (day.isoformat(),),
+        (summary_day.isoformat(),),
     )
     open_trespass = store.scalar_int(
         "SELECT COUNT(*) AS n FROM trespass_reports WHERE status = 'open'", (), "n"
     )
-    return {
-        "on": day.isoformat(),
-        "by_section": by_section,
-        "open_trespass_reports": open_trespass,
-        "remedial_overdue": sum(int(str(row["remedial_overdue"] or 0)) for row in by_section),
-    }
+    return values.dated_entry(
+        summary_day,
+        by_section=by_section,
+        open_trespass_reports=open_trespass,
+        remedial_overdue=sum(int(str(row["remedial_overdue"] or 0)) for row in by_section),
+    )

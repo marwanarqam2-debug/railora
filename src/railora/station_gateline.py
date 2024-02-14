@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from railora import network, records, values
 from railora.errors import ConflictError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 from railora.values import parse_date, require_choice, require_int_range
 
 FAILURE_KINDS = (
@@ -31,7 +31,7 @@ FAILURE_STATUSES = ("open", "repaired")
 
 
 @dataclass(frozen=True)
-class GatelineCount(records.Record):
+class GatelineCount(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -44,7 +44,7 @@ class GatelineCount(records.Record):
     rejected: int
     recorded_by: str
 
-    presentation_drop = ("id", "starts_min", "ends_min", "counted_on")
+    presentation_drop_extra = ("starts_min", "ends_min", "counted_on")
 
     @property
     def passengers(self) -> int:
@@ -68,7 +68,7 @@ class GatelineCount(records.Record):
 
 
 @dataclass(frozen=True)
-class GatelineFailure(records.Record):
+class GatelineFailure(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -85,7 +85,7 @@ class GatelineFailure(records.Record):
     repair_note: str
     reported_by: str
 
-    presentation_drop = ("id", "failed_min", "repaired_min")
+    presentation_drop_extra = ("failed_min", "repaired_min")
 
     @property
     def downtime_min(self) -> int | None:
@@ -102,13 +102,14 @@ class GatelineFailure(records.Record):
             and not self.manual_gate_opened
         )
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "failed_at": values.format_clock(self.failed_min),
-            "repaired_at": values.format_clock(self.repaired_min) if self.repaired_min else None,
-            "downtime_min": self.downtime_min,
-            "crowd_risk": self.crowd_risk,
-        }
+    presentation_computed = (
+        ("downtime_min", "downtime_min"),
+        ("crowd_risk", "crowd_risk"),
+    )
+    presentation_clocks = (
+        ("failed_at", "failed_min"),
+        ("repaired_at", "repaired_min"),
+    )
 
 
 _COUNT_SELECT = "SELECT * FROM gateline_counts "
@@ -145,13 +146,13 @@ def record_gateline_count(
         for name, amount in (("entries", entries), ("exits", exits), ("rejected", rejected))
     ]
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
+        gateline_station = network.require_station_code(store, station_code)
         clash = records.overlap_clash(
             store,
             "gateline_counts",
             "reference",
             "station_code = ? AND gate_code = ? AND counted_on = ?",
-            (station, gate, day),
+            (gateline_station, gate, day),
             starts,
             ends,
         )
@@ -162,18 +163,26 @@ def record_gateline_count(
                 code="gateline_count_overlap",
             )
         reference = records.new_reference(store, "gateline_counts", "GC")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO gateline_counts(reference, station_code, gate_code, "
             "counted_on, starts_min, ends_min, entries, exits, rejected, "
             "recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (reference, station, gate, day, starts, ends, *counted, who, utc_now_iso()),
-        )
-        store.audit(
-            who,
-            "gateline.count",
-            "gateline_count",
-            reference,
-            f"{gate} {counted[0] + counted[1]} passengers, {counted[2]} rejected",
+            (
+                reference,
+                gateline_station,
+                gate,
+                day,
+                starts,
+                ends,
+                *counted,
+            ),
+            (
+                "gateline.count",
+                "gateline_count",
+                reference,
+                f"{gate} {counted[0] + counted[1]} passengers, {counted[2]} rejected",
+            ),
         )
     return get_gateline_count(store, reference)
 
@@ -212,7 +221,7 @@ def report_failure(
         passengers_affected, field="passengers_affected", minimum=0, maximum=1000000
     )
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
+        failure_station = network.require_station_code(store, station_code)
         fault_ref: str | None = None
         if validator_fault_reference:
             fault_ref = values.normalise_reference(validator_fault_reference)
@@ -223,24 +232,22 @@ def report_failure(
                 raise ConflictError(
                     f"validator fault {fault_ref} does not exist", code="gateline_fault_link"
                 )
-            if fault["station_code"] != station:
+            if fault["station_code"] != failure_station:
                 raise ConflictError(
-                    f"validator fault {fault_ref} is at {fault['station_code']}, not {station}",
+                    f"validator fault {fault_ref} is at {fault['station_code']}, "
+                    f"not {failure_station}",
                     code="gateline_fault_station",
                 )
-        shift_id: int | None = None
-        if inspection_shift_reference:
-            shift_ref = values.normalise_reference(inspection_shift_reference)
-            shift = store.fetchone(
-                "SELECT id FROM inspection_shifts WHERE reference = ?", (shift_ref,)
-            )
-            if shift is None:
-                raise ConflictError(
-                    f"inspection shift {shift_ref} does not exist", code="gateline_shift_link"
-                )
-            shift_id = int(shift["id"])
+        shift_id = records.linked_reference_id(
+            store,
+            "inspection_shifts",
+            inspection_shift_reference,
+            "inspection shift",
+            "gateline_shift_link",
+        )
         reference = records.new_reference(store, "gateline_failures", "GF")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO gateline_failures(reference, station_code, gate_code, "
             "kind, failed_on, failed_min, passengers_affected, "
             "manual_gate_opened, validator_fault_reference, "
@@ -248,7 +255,7 @@ def report_failure(
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                station,
+                failure_station,
                 gate,
                 chosen_kind,
                 day,
@@ -257,11 +264,9 @@ def report_failure(
                 int(manual_gate_opened),
                 fault_ref,
                 shift_id,
-                who,
-                utc_now_iso(),
             ),
+            ("gateline.failure", "gateline_failure", reference, chosen_kind),
         )
-        store.audit(who, "gateline.failure", "gateline_failure", reference, chosen_kind)
     return get_failure(store, reference)
 
 

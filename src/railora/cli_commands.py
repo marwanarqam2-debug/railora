@@ -36,6 +36,7 @@ from railora.cli_commands_crew import CREW_COMMANDS
 from railora.cli_commands_disruption import DISRUPTION_COMMANDS
 from railora.cli_commands_operations import OPERATIONS_COMMANDS
 from railora.cli_commands_station import STATION_COMMANDS
+from railora.cli_commands_structures import STRUCTURE_COMMANDS
 from railora.cli_handlers import Handler, dicts, parse_weekdays
 from railora.store import Store
 from railora.values import parse_clock, parse_money_cents
@@ -186,6 +187,9 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             max_speed_kmh=a.max_speed_kmh,
             regenerative=a.regenerative,
             length_m=a.length_m,
+            axle_load_tenths_t=a.axle_load_tenths_t,
+            gauge_mm=a.gauge_mm,
+            height_mm=a.height_mm,
         ).to_dict(),
         "list": lambda a, s: dicts(stock.list_units(s, status=a.status)),
         "status": lambda a, s: stock.set_unit_status(s, a.actor, a.code, a.status).to_dict(),
@@ -311,4 +315,5 @@ COMMANDS: dict[str, dict[str, Handler]] = {
     "audit": {
         "list": lambda a, s: s.audit_entries(entity=a.entity, limit=a.limit),
     },
+    "structure": STRUCTURE_COMMANDS,
 }

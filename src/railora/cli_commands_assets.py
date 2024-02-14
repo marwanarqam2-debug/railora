@@ -7,12 +7,20 @@ expression each -- translation only.
 
 from __future__ import annotations
 
-from railora import asset_inspections, asset_reports, asset_restrictions, asset_work_orders, assets
+from railora import (
+    asset_inspections,
+    asset_reports,
+    asset_restrictions,
+    asset_work_orders,
+    assets,
+    cli_handlers,
+)
 from railora.cli_handlers import (
     Handler,
-    horizon_plan,
-    inspection_kwargs,
+    call,
     listed,
+    listed_kwargs,
+    presented,
     register_kwargs,
     section_pair,
 )
@@ -53,7 +61,7 @@ ASSET_COMMANDS: dict[str, Handler] = {
             parse_money_cents(a.renewal_cost, field="renewal-cost") if a.renewal_cost else None
         ),
     ).to_dict(),
-    "retire": lambda a, s: assets.retire_asset(s, a.actor, a.code).to_dict(),
+    "retire": presented(assets.retire_asset, "actor", "code"),
     "inspect": lambda a, s: asset_inspections.record_inspection(
         s,
         a.actor,
@@ -61,11 +69,11 @@ ASSET_COMMANDS: dict[str, Handler] = {
         owner=a.owner,
         restrict_kmh=a.restrict_kmh,
         restrict_days=a.restrict_days or 30,
-        **inspection_kwargs(a),
+        **cli_handlers.inspection_kwargs(a),
         **section_pair(a),
     ),
-    "inspections": listed(
-        lambda a, s: asset_inspections.list_inspections(s, asset_code=a.asset, severity=a.severity)
+    "inspections": listed_kwargs(
+        asset_inspections.list_inspections, asset_code="asset", severity=None
     ),
     "work-add": lambda a, s: asset_work_orders.create_work_order(
         s,
@@ -77,14 +85,15 @@ ASSET_COMMANDS: dict[str, Handler] = {
         estimated_cost_cents=parse_money_cents(a.estimate, field="estimate"),
         hazard_reference=a.hazard,
     ).to_dict(),
-    "work-list": listed(
-        lambda a, s: asset_work_orders.list_work_orders(
-            s, asset_code=a.asset, status=a.status, possession_id=a.possession
-        )
+    "work-list": listed_kwargs(
+        asset_work_orders.list_work_orders,
+        asset_code="asset",
+        status=None,
+        possession_id="possession",
     ),
-    "work-plan": lambda a, s: asset_work_orders.plan_work_order(
-        s, a.actor, a.reference, possession_id=a.possession
-    ).to_dict(),
+    "work-plan": presented(
+        asset_work_orders.plan_work_order, "actor", "reference", possession_id="possession"
+    ),
     "work-complete": lambda a, s: asset_work_orders.complete_work_order(
         s,
         a.actor,
@@ -115,9 +124,7 @@ ASSET_COMMANDS: dict[str, Handler] = {
     "restriction-lift": lambda a, s: asset_restrictions.lift_restriction(
         s, a.actor, a.reference, on_date=a.on_date, note=a.note or ""
     ).to_dict(),
-    "speed": lambda a, s: asset_restrictions.effective_speed_limit(
-        s, a.from_code, a.to_code, on_date=a.on_date
-    ),
-    "inspection-plan": horizon_plan(asset_reports.inspection_plan, default_days=30),
-    "renewal-plan": horizon_plan(asset_reports.renewal_plan, default_days=1825),
+    "speed": call(asset_restrictions.effective_speed_limit, "from_code", "to_code", on_date=None),
+    "inspection-plan": cli_handlers.horizon_plan(asset_reports.inspection_plan, default_days=30),
+    "renewal-plan": cli_handlers.horizon_plan(asset_reports.renewal_plan, default_days=1825),
 }

@@ -18,7 +18,7 @@ from railora.store import Store
 
 
 def _failures_by_place(store: Store, start: str, end: str) -> list[values.Report]:
-    rows = store.fetchall(
+    place_rows = store.fetchall(
         "SELECT COALESCE(sec.from_code || '-' || sec.to_code, s.station_code) "
         "AS place, COUNT(*) AS failures, "
         "SUM(CASE WHEN f.status = 'open' THEN 1 ELSE 0 END) AS open_failures, "
@@ -36,12 +36,12 @@ def _failures_by_place(store: Store, start: str, end: str) -> list[values.Report
             "open": int(row["open_failures"]),
             "critical": int(row["critical"]),
         }
-        for row in rows
+        for row in place_rows
     ]
 
 
 def _degraded_minutes(store: Store, start: str, end: str) -> values.Report:
-    rows = store.fetchall(
+    degraded_rows = store.fetchall(
         "SELECT d.kind AS kind, sec.from_code || '-' || sec.to_code AS section, "
         "d.status AS status, d.start_min AS start_min, d.end_min AS end_min, "
         "d.completed_end_min AS completed_end_min "
@@ -51,20 +51,20 @@ def _degraded_minutes(store: Store, start: str, end: str) -> values.Report:
     )
     by_kind: dict[str, int] = {}
     by_section: dict[str, int] = {}
-    for row in rows:
+    for row in degraded_rows:
         minutes = int(row["completed_end_min"] or row["end_min"]) - int(row["start_min"])
         by_kind[str(row["kind"])] = by_kind.get(str(row["kind"]), 0) + minutes
         by_section[str(row["section"])] = by_section.get(str(row["section"]), 0) + minutes
     return {
         "minutes": sum(by_kind.values()),
-        "authorisations": len(rows),
+        "authorisations": len(degraded_rows),
         "by_kind": by_kind,
         "by_section": by_section,
     }
 
 
 def _spad_summary(store: Store, start: str, end: str) -> values.Report:
-    rows = store.fetchall(
+    spad_rows = store.fetchall(
         "SELECT signal_code, COUNT(*) AS events, "
         "COALESCE(MAX(overshoot_m), 0) AS worst_overshoot_m "
         "FROM spad_events WHERE occurred_on BETWEEN ? AND ? "
@@ -77,7 +77,7 @@ def _spad_summary(store: Store, start: str, end: str) -> values.Report:
             "events": int(row["events"]),
             "worst_overshoot_m": int(row["worst_overshoot_m"]),
         }
-        for row in rows
+        for row in spad_rows
     ]
     return {
         "count": sum(cast(int, entry["events"]) for entry in by_signal),

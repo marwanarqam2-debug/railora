@@ -20,7 +20,7 @@ from datetime import date, timedelta
 
 from railora import records, timetable, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 PATTERN_STATUSES = ("active", "inactive")
 
@@ -71,10 +71,10 @@ def _pattern_from_row(store: Store, row: sqlite3.Row) -> ServicePattern:
 
 def get_pattern(store: Store, code: str) -> ServicePattern:
     wanted = values.require_code(code, field="pattern code")
-    row = store.fetchone("SELECT * FROM service_patterns WHERE code = ?", (wanted,))
-    if row is None:
+    pattern_row = store.fetchone("SELECT * FROM service_patterns WHERE code = ?", (wanted,))
+    if pattern_row is None:
         raise ConflictError(f"service pattern {wanted} not found", code="pattern_not_found")
-    return _pattern_from_row(store, row)
+    return _pattern_from_row(store, pattern_row)
 
 
 def _normalise_weekdays(weekdays: list[int] | tuple[int, ...]) -> str:
@@ -106,7 +106,8 @@ def create_pattern(
             raise ConflictError(
                 f"service pattern {pattern_code} already exists", code="pattern_exists"
             )
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO service_patterns(code, kind, weekdays, valid_from, valid_to, "
             "status, created_by, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
             (
@@ -115,11 +116,9 @@ def create_pattern(
                 days,
                 start.isoformat(),
                 end.isoformat(),
-                who,
-                utc_now_iso(),
             ),
+            ("service.pattern_create", "service_pattern", pattern_code, days),
         )
-        store.audit(who, "service.pattern_create", "service_pattern", pattern_code, days)
     return get_pattern(store, pattern_code)
 
 
@@ -177,11 +176,11 @@ def set_pattern_status(store: Store, actor: str | None, code: str, status: str) 
 
 def list_patterns(store: Store, *, status: str | None = None) -> list[ServicePattern]:
     wanted = values.choice_or_none(status, PATTERN_STATUSES, field="status")
-    rows = store.fetchall(
+    pattern_rows = store.fetchall(
         "SELECT * FROM service_patterns WHERE (? IS NULL OR status = ?) ORDER BY code",
         (wanted, wanted),
     )
-    return [_pattern_from_row(store, row) for row in rows]
+    return [_pattern_from_row(store, row) for row in pattern_rows]
 
 
 def _matching_dates(pattern: ServicePattern, start: date, end: date) -> list[date]:
@@ -246,12 +245,12 @@ def generate_services(
 def pattern_coverage(store: Store, code: str) -> values.Report:
     """Generated services for a pattern inside its validity, by status."""
     covered = get_pattern(store, code)
-    rows = store.fetchall(
+    coverage_rows = store.fetchall(
         "SELECT status, COUNT(*) AS services FROM services WHERE code = ? "
         "AND service_date BETWEEN ? AND ? GROUP BY status ORDER BY status",
         (covered.code, covered.valid_from, covered.valid_to),
     )
-    by_status = {str(row["status"]): int(row["services"]) for row in rows}
+    by_status = {str(row["status"]): int(row["services"]) for row in coverage_rows}
     expected = len(
         _matching_dates(
             covered, date.fromisoformat(covered.valid_from), date.fromisoformat(covered.valid_to)

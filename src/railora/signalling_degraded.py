@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import network, records, signalling, signalling_routes, values
+from railora import network, records, signalling_routes, values
 from railora.errors import ConflictError, ValidationError, require_second_person, require_transition
 from railora.errors import Transitions as StateMap
 from railora.store import Store, utc_now_iso
@@ -30,7 +30,7 @@ _DEGRADED_TRANSITIONS: StateMap = {
 
 
 @dataclass(frozen=True)
-class DegradedAuthorisation(records.Record):
+class DegradedAuthorisation(records.ReferencedRecord):
     id: int
     reference: str
     section_id: int
@@ -47,7 +47,7 @@ class DegradedAuthorisation(records.Record):
     completed_end_min: int | None
     section: str | None = None
 
-    presentation_drop = ("id", "section_id", "start_min", "end_min", "completed_end_min")
+    presentation_drop_extra = ("section_id", "start_min", "end_min", "completed_end_min")
 
     @property
     def minutes(self) -> int:
@@ -248,23 +248,13 @@ def transition_degraded(
     return get_degraded(store, authorisation.reference)
 
 
-def list_degraded(
-    store: Store,
-    *,
-    on_date: str | None = None,
-    status: str | None = None,
-    section_from: str | None = None,
-    section_to: str | None = None,
-) -> list[DegradedAuthorisation]:
-    """Degraded-working authorisations, active first, optionally filtered."""
-    filters, section_id = signalling.list_window_filters(
-        store, status, DEGRADED_STATUSES, on_date, section_from, section_to
-    )
-    return records.filtered_list(
-        store,
-        _DEGRADED_SELECT,
-        ("d.status", "d.auth_date", "d.section_id"),
-        (*filters, section_id),
-        "CASE d.status WHEN 'active' THEN 0 ELSE 1 END, d.auth_date, d.start_min, d.id",
-        _degraded_from_row,
-    )
+list_degraded = records.list_factory(
+    _DEGRADED_SELECT,
+    _degraded_from_row,
+    "CASE d.status WHEN 'active' THEN 0 ELSE 1 END, d.auth_date, d.start_min, d.id",
+    (
+        records.choice_filter("status", "d.status", DEGRADED_STATUSES, field="status"),
+        records.date_filter("on_date", "d.auth_date"),
+        records.section_filter("d.section_id", network.section_filter_id),
+    ),
+)

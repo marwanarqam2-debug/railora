@@ -27,8 +27,7 @@ class CateringItem(records.Record):
     price_cents: int
     active: bool = True
 
-    def presentation_extra(self) -> values.Report:
-        return {"price": values.format_money(self.price_cents)}
+    presentation_money = (("price", "price_cents"),)
 
 
 _item_from_row = records.row_factory(CateringItem)
@@ -49,8 +48,8 @@ def add_item(
     chosen = values.require_choice(category, ITEM_CATEGORIES, field="category")
     price = values.require_int_range(price_cents, field="price_cents", minimum=1, maximum=10**7)
     with store.mutation(actor) as who:
-        clash = store.fetchone("SELECT id FROM catering_items WHERE code = ?", (item_code,))
-        if clash is not None:
+        existing_item = store.fetchone("SELECT id FROM catering_items WHERE code = ?", (item_code,))
+        if existing_item is not None:
             raise ConflictError(
                 f"catering item {item_code} already exists", code="catering_item_exists"
             )
@@ -110,13 +109,16 @@ def reprice_item(store: Store, actor: str | None, code: str, *, price_cents: int
     return get_item(store, code)
 
 
+_list_items = records.list_factory(
+    _ITEM_SELECT,
+    _item_from_row,
+    "category, code",
+    (records.choice_filter("category", "category", ITEM_CATEGORIES, field="category"),),
+)
+
+
 def list_items(
     store: Store, *, category: str | None = None, active_only: bool = False
 ) -> list[CateringItem]:
-    menu_category = values.choice_or_none(category, ITEM_CATEGORIES, field="category")
-    return store.query(
-        _ITEM_SELECT + "WHERE (? IS NULL OR category = ?) AND (? = 0 OR active = 1) "
-        "ORDER BY category, code",
-        (menu_category, menu_category, int(active_only)),
-        _item_from_row,
-    )
+    items = _list_items(store, category=category)
+    return [item for item in items if item.active] if active_only else items

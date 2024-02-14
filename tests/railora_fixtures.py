@@ -16,6 +16,7 @@ from railora import (
     crew,
     crew_reports,
     crew_roster,
+    crossings,
     defects,
     freight,
     incidents,
@@ -48,6 +49,20 @@ def build_network(store: Store) -> None:
         store, "sam", "ALP", "BRK", length_m=18400, tracks=2, max_speed_kmh=120, electrified=True
     )
     network.add_section(store, "sam", "BRK", "CRD", length_m=12000, tracks=1, max_speed_kmh=100)
+
+
+def build_crossing(store: Store, code: str = "LC1", position_m: int = 3000) -> None:
+    """Mill Lane passive crossing on ALP-BRK, shared by crossing suites."""
+    crossings.register_crossing(
+        store,
+        "sam",
+        code,
+        name="Mill Lane",
+        section_from="ALP",
+        section_to="BRK",
+        position_m=position_m,
+        installed_on="2020-01-01",
+    )
 
 
 def build_service(

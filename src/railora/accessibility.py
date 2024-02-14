@@ -27,7 +27,7 @@ from typing import TypeVar
 
 from railora import facilities, network, records, values
 from railora.errors import ConflictError, StateError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 STEP_FREE_ROUTES = ("full", "partial", "none")
 AUDIT_OUTCOMES = ("pass", "conditional", "fail")
@@ -50,23 +50,14 @@ class AccessibilityProfile(records.Record):
 
     presentation_drop = ("staffed_from_min", "staffed_to_min")
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "staffed_from": (
-                values.format_clock(self.staffed_from_min)
-                if self.staffed_from_min is not None
-                else None
-            ),
-            "staffed_to": (
-                values.format_clock(self.staffed_to_min)
-                if self.staffed_to_min is not None
-                else None
-            ),
-        }
+    presentation_clocks = (
+        ("staffed_from", "staffed_from_min"),
+        ("staffed_to", "staffed_to_min"),
+    )
 
 
 @dataclass(frozen=True)
-class AccessibilityAudit(records.Record):
+class AccessibilityAudit(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -78,8 +69,6 @@ class AccessibilityAudit(records.Record):
     expires_on: str
     status: str
     recorded_by: str
-
-    presentation_drop = ("id",)
 
 
 _profile_from_row = records.row_factory(AccessibilityProfile)
@@ -106,8 +95,9 @@ def set_profile(
     point = values.optional_text(assistance_point, field="assistance_point")
     note_text = values.optional_text(notes, field="notes", max_length=500)
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
-        store.execute(
+        profile_station = network.require_station_code(store, station_code)
+        store.insert_audited(
+            who,
             "INSERT INTO station_accessibility_profiles(station_code, "
             "step_free_route, tactile_paving, hearing_loops, accessible_toilets, "
             "staffed_from_min, staffed_to_min, assistance_point, notes, "
@@ -121,7 +111,7 @@ def set_profile(
             "assistance_point = excluded.assistance_point, notes = excluded.notes, "
             "updated_by = excluded.updated_by, updated_at = excluded.updated_at",
             (
-                station,
+                profile_station,
                 route,
                 int(tactile_paving),
                 int(hearing_loops),
@@ -130,14 +120,12 @@ def set_profile(
                 staffed_to,
                 point,
                 note_text,
-                who,
-                utc_now_iso(),
             ),
+            ("accessibility.profile", "station", profile_station, route),
         )
-        store.audit(who, "accessibility.profile", "station", station, route)
-    profile = profile_for(store, station)
+    profile = profile_for(store, profile_station)
     if profile is None:  # pragma: no cover - just written above
-        raise StateError(f"profile for {station} was not stored", code="profile_missing")
+        raise StateError(f"profile for {profile_station} was not stored", code="profile_missing")
     return profile
 
 
@@ -171,14 +159,14 @@ def list_filtered(
 
 def profile_for(store: Store, station_code: str) -> AccessibilityProfile | None:
     sql = "SELECT * FROM station_accessibility_profiles WHERE station_code = ?"
-    row = store.fetchone(sql, (network.require_station_code(store, station_code),))
-    return _profile_from_row(row) if row is not None else None
+    return store.optional(
+        sql, (network.require_station_code(store, station_code),), _profile_from_row
+    )
 
 
 def active_audit(store: Store, station_code: str) -> AccessibilityAudit | None:
     sql = "SELECT * FROM accessibility_audits WHERE station_code = ? AND status = 'active'"
-    row = store.fetchone(sql, (station_code,))
-    return _audit_from_row(row) if row is not None else None
+    return store.optional(sql, (station_code,), _audit_from_row)
 
 
 def record_audit(
@@ -210,12 +198,12 @@ def record_audit(
     finding_text = values.optional_text(findings, field="findings", max_length=1000)
     expires = day + timedelta(days=validity)
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
-        previous = active_audit(store, station)
+        audit_station = network.require_station_code(store, station_code)
+        previous = active_audit(store, audit_station)
         if previous is not None and day.isoformat() < previous.audited_on:
             raise ConflictError(
                 f"audit date {day} is before the active audit {previous.audited_on} "
-                f"for {station}; audits are not backdated",
+                f"for {audit_station}; audits are not backdated",
                 code="audit_before_latest",
             )
         if previous is not None:
@@ -224,25 +212,27 @@ def record_audit(
                 (previous.id,),
             )
         reference = records.new_reference(store, "accessibility_audits", "AA")
-        store.insert_id(
+        store.insert_audited(
+            who,
             "INSERT INTO accessibility_audits(reference, station_code, audited_on, "
             "auditor, outcome, score, findings, expires_on, recorded_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                station,
+                audit_station,
                 day.isoformat(),
                 who_audited,
                 result,
                 points,
                 finding_text,
                 expires.isoformat(),
-                who,
-                utc_now_iso(),
             ),
-        )
-        store.audit(
-            who, "accessibility.audit", "station", station, f"{result} {points} until {expires}"
+            (
+                "accessibility.audit",
+                "station",
+                audit_station,
+                f"{result} {points} until {expires}",
+            ),
         )
     return get_audit(store, reference)
 

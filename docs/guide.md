@@ -126,7 +126,7 @@ sections, crew must be qualified for every station on the route, and
 rostering enforces twelve hours of rest between duties.
 
 ```bash
-railora --db network.db --actor sam stock add DMU1 --kind dmu --power diesel --home ALP --seats 120
+railora --db network.db --actor sam stock add DMU1 --kind dmu --power diesel --home ALP --seats 120 --axle-load-tenths-t 180 --height-mm 3900
 railora --db network.db --actor sam stock assign IC1 2022-12-24 DMU1
 railora --db network.db --actor sam crew add DRV1 "Dana Driver" --role driver --home ALP
 railora --db network.db --actor sam crew qualify DRV1 ALP
@@ -3347,3 +3347,88 @@ railora --db network.db station ops-gateline-report --from 2022-12-01 --to 2022-
 railora --db network.db station ops-info-report --from 2022-12-01 --to 2022-12-31
 railora --db network.db station ops-cleaning-report --from 2022-12-01 --to 2022-12-31
 ```
+
+## Tunnels, bridges and the structures between
+
+Structures are where the timetable meets the physical railway: a
+bridge carries an axle load, a tunnel carries a clearance, and a
+unit that never stated its height does not fit by silence.
+Register each structure on its section at a measured chainage,
+link the matching asset where one exists, and check stock against
+the register before diagramming it over a route built for lighter
+traffic.
+
+```bash
+railora --db network.db --actor sam structure add BRG1 --kind bridge --name "River Bridge" --section-from ALP --section-to BRK --chainage-m 3000 --length-m 120 --span-m 90 --clearance-mm 4800 --max-axle-tenths-t 225 --watercourse "River Test"
+railora --db network.db --actor sam structure add TUN1 --kind tunnel --name "Hill Tunnel" --section-from ALP --section-to BRK --chainage-m 8000 --length-m 800 --clearance-mm 5200 --width-mm 6000 --max-axle-tenths-t 225
+railora --db network.db structure check-unit BRG1 DMU1
+railora --db network.db structure limits ALP BRK --on 2022-12-24
+```
+
+Three examination regimes run on separate clocks — principal
+every six years, detailed every two, general twice a year — and a
+regime never examined is due now. Examinations restate condition
+and raise graded defects in the same transaction; the grade sets
+the remedial clock, from a week at grade five to two years at
+grade one. Remedial works name their defect, link the possession
+that closes the section, need a second person's approval, and
+complete with actual cost so variance is derived.
+
+```bash
+railora --db network.db --actor sam structure inspect BRG1 --regime principal --date 2024-06-01 --inspector "Ivy Engineer" --condition good
+railora --db network.db --actor sam structure inspect BRG1 --regime general --date 2022-11-01 --inspector "Ivy Engineer" --condition fair
+railora --db network.db --actor sam structure inspect TUN1 --regime principal --date 2024-06-01 --inspector "Ivy Engineer" --condition good
+railora --db network.db --actor sam structure inspect TUN1 --regime detailed --date 2022-06-01 --inspector "Ivy Engineer" --condition good
+railora --db network.db --actor sam structure inspect TUN1 --regime general --date 2022-11-01 --inspector "Ivy Engineer" --condition good
+railora --db network.db --actor sam structure inspect BRG1 --regime detailed --date 2022-12-01 --inspector "Ivy Engineer" --condition poor --severity major --findings "Bearing corrosion" --defect-category corrosion --defect-grade 4
+railora --db network.db structure inspections-due --on 2022-12-24
+railora --db network.db structure defect-ageing --on 2022-12-24
+railora --db network.db structure examination-compliance --on 2022-12-24
+```
+
+Tunnel life-safety systems each carry a test clock, and a
+system's status is earned by its last test, never asserted.
+Evacuation readiness needs ventilation, lighting, fire detection
+and cross-passages present and unfailed, with the longest walk
+derived from cross-passage spacing. Bridge strikes freeze the
+clearance as it stood that day and raise graded defects by
+damage; scour and flood watches state the river level and the
+threshold that escalates them to alarm.
+
+```bash
+railora --db network.db --actor sam structure system-add TUN1 --system ventilation --name "Main fans" --installed 2020-01-01
+railora --db network.db --actor sam structure system-add TUN1 --system lighting --name "Walkway lights" --installed 2020-01-01
+railora --db network.db --actor sam structure system-add TUN1 --system fire_detection --name "Heat detectors" --installed 2020-01-01
+railora --db network.db --actor sam structure system-add TUN1 --system cross_passage --name "Passage A" --installed 2020-01-01 --spacing-m 500
+railora --db network.db --actor sam structure system-test TUN1 --system ventilation --name "Main fans" --date 2022-12-20 --tester Pat --result pass --measured-value 42 --measured-unit m3s
+railora --db network.db --actor sam structure system-test TUN1 --system lighting --name "Walkway lights" --date 2022-12-20 --tester Pat --result pass
+railora --db network.db --actor sam structure system-test TUN1 --system fire_detection --name "Heat detectors" --date 2022-12-20 --tester Pat --result pass
+railora --db network.db --actor sam structure system-test TUN1 --system cross_passage --name "Passage A" --date 2022-12-20 --tester Pat --result pass
+railora --db network.db structure evacuation TUN1 --on 2022-12-24
+railora --db network.db structure readiness-board --on 2022-12-24
+railora --db network.db structure watch-board --on 2022-12-24
+```
+
+A restriction is the enforceable consequence of a finding: speed,
+axle-load, gauge or closure on the section for a stated window,
+justified by evidence in the register and tightening the limit it
+replaces. Scheduling enforces it — publishing a service or
+assigning a unit is barred by closed structures, closures, speed
+limits a leg is timetabled faster than, and axle or height caps.
+Lifting early is a second person's act, and lifting the last
+restriction never reopens a closed structure by accident.
+
+```bash
+railora --db network.db --actor sam structure restrict BRG1 --kind speed --limit-kmh 40 --imposed 2022-12-20 --expires 2027-01-20 --reason "Bearing corrosion"
+railora --db network.db structure health-index TUN1 --on 2022-12-24
+railora --db network.db structure plan --on 2022-12-24 --horizon-days 365
+railora --db network.db structure handbook --topic bridge_strike
+railora --db network.db structure standards --standard defects
+```
+
+The health index ranks the estate worst-first with unjudged
+components stated, the forward plan gathers examinations,
+remedies, works and system tests due in the horizon with overdue
+items first, and analytics price the trend: defect ageing,
+examination compliance, strike delay, restriction-days bound,
+tunnel readiness and watch history.

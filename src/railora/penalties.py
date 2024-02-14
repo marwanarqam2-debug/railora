@@ -58,7 +58,7 @@ def penalty_amount_cents(reason: str, fare_cents: int) -> int:
 
 
 @dataclass(frozen=True)
-class PenaltyNotice(records.Record):
+class PenaltyNotice(records.ReferencedRecord):
     id: int
     reference: str
     service_code: str
@@ -90,15 +90,14 @@ class PenaltyNotice(records.Record):
         """Amount payable: frozen penalty plus any frozen late fee."""
         return self.amount_cents + self.late_fee_cents
 
-    presentation_drop = ("id", "fare_cents", "amount_cents", "late_fee_cents")
+    presentation_drop_extra = ("fare_cents", "amount_cents", "late_fee_cents")
 
-    def presentation_extra(self) -> values.Report:
-        return records.money_presentation(
-            fare=self.fare_cents,
-            amount=self.amount_cents,
-            late_fee=self.late_fee_cents,
-            total=self.total_cents,
-        )
+    presentation_money = (
+        ("fare", "fare_cents"),
+        ("amount", "amount_cents"),
+        ("late_fee", "late_fee_cents"),
+        ("total", "total_cents"),
+    )
 
 
 _PENALTY_SELECT = (
@@ -304,22 +303,15 @@ def pay_notice(store: Store, actor: str | None, reference: str, *, on_date: str)
     return get_notice(store, reference)
 
 
-def list_notices(
-    store: Store, *, status: str | None = None, service_code: str | None = None
-) -> list[PenaltyNotice]:
-    wanted = values.choice_or_none(status, PENALTY_STATUSES, field="status")
-    wanted_service = service_code.upper() if service_code else None
-    return store.query(
-        _PENALTY_SELECT
-        + "WHERE (? IS NULL OR p.status = ?) AND (? IS NULL OR s.code = ?) ORDER BY p.id",
-        (
-            wanted,
-            wanted,
-            wanted_service,
-            wanted_service,
-        ),
-        _from_row,
-    )
+list_notices = records.list_factory(
+    _PENALTY_SELECT,
+    _from_row,
+    "p.id",
+    (
+        records.choice_filter("status", "p.status", PENALTY_STATUSES, field="status"),
+        records.code_filter("service_code", "s.code", field="service code"),
+    ),
+)
 
 
 def overdue_notices(store: Store, on_date: str) -> list[values.Report]:

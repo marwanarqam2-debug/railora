@@ -8,7 +8,14 @@ Handlers remain one expression each -- translation only.
 from __future__ import annotations
 
 from railora import complaint_notes, complaint_recovery, complaint_reports, complaints
-from railora.cli_handlers import Handler, category_kwargs, dicts, listed
+from railora.cli_handlers import (
+    Handler,
+    call,
+    category_kwargs,
+    dicts,
+    listed_kwargs,
+    presented,
+)
 from railora.values import parse_money_cents
 
 
@@ -35,25 +42,28 @@ COMPLAINT_COMMANDS: dict[str, Handler] = {
         incident_id=a.incident,
         loyalty_member_code=a.member,
     ).to_dict(),
-    "show": lambda a, s: complaint_notes.complaint_detail(s, a.reference),
+    "show": call(complaint_notes.complaint_detail, "reference"),
     "notes": lambda a, s: dicts(complaint_notes.list_notes(s, a.reference)),
-    "list": listed(
-        lambda a, s: complaints.list_complaints(
-            s,
-            status=a.status,
-            category=a.category,
-            station_code=a.station,
-            assigned_to=a.assignee,
-            severity=a.severity,
-        )
+    "list": listed_kwargs(
+        complaints.list_complaints,
+        status=None,
+        category=None,
+        station_code="station",
+        assigned_to="assignee",
+        severity=None,
     ),
-    "triage": lambda a, s: complaints.triage_complaint(
-        s, a.actor, a.reference, assigned_to=a.assign, on_date=a.on_date, severity=a.severity
-    ).to_dict(),
+    "triage": presented(
+        complaints.triage_complaint,
+        "actor",
+        "reference",
+        assigned_to="assign",
+        on_date=None,
+        severity=None,
+    ),
     "investigate": _dated_reference(complaints.investigate_complaint),
-    "note": lambda a, s: complaint_notes.add_note(
-        s, a.actor, a.reference, note=a.note, on_date=a.on_date, kind=a.kind
-    ).to_dict(),
+    "note": presented(
+        complaint_notes.add_note, "actor", "reference", note=None, on_date=None, kind=None
+    ),
     "resolve": lambda a, s: complaint_recovery.resolve_complaint(
         s,
         a.actor,
@@ -66,10 +76,10 @@ COMPLAINT_COMMANDS: dict[str, Handler] = {
         root_cause=a.root_cause or "",
     ).to_dict(),
     "close": _dated_reference(complaint_recovery.close_complaint),
-    "reopen": lambda a, s: complaint_recovery.reopen_complaint(
-        s, a.actor, a.reference, on_date=a.on_date, reason=a.reason
-    ).to_dict(),
-    "escalate": lambda a, s: complaint_recovery.escalate_overdue(s, a.actor, on_date=a.on_date),
-    "sla": lambda a, s: complaint_recovery.sla_board(s, on_date=a.on_date),
-    "report": lambda a, s: complaint_reports.complaints_report(s, a.from_date, a.to_date),
+    "reopen": presented(
+        complaint_recovery.reopen_complaint, "actor", "reference", on_date=None, reason=None
+    ),
+    "escalate": call(complaint_recovery.escalate_overdue, "actor", on_date=None),
+    "sla": call(complaint_recovery.sla_board, on_date=None),
+    "report": call(complaint_reports.complaints_report, "from_date", "to_date"),
 }

@@ -43,7 +43,7 @@ DEMURRAGE_CENTS_PER_TONNE_DAY = 150
 
 
 @dataclass(frozen=True)
-class Consignment(records.Record):
+class Consignment(records.ReferencedRecord):
     id: int
     reference: str
     service_code: str
@@ -65,7 +65,7 @@ class Consignment(records.Record):
         """Freight price plus any demurrage charged at delivery."""
         return self.price_cents + self.demurrage_cents
 
-    presentation_drop = ("id", "rate_cents_per_kg", "demurrage_cents")
+    presentation_drop_extra = ("rate_cents_per_kg", "demurrage_cents")
 
     def presentation_extra(self) -> values.Report:
         return {

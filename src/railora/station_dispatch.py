@@ -34,7 +34,7 @@ _DISPATCH_TRANSITIONS: Transitions = {
 
 
 @dataclass(frozen=True)
-class PlatformDispatch(records.Record):
+class PlatformDispatch(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -53,13 +53,7 @@ class PlatformDispatch(records.Record):
     hold_reason: str
     created_by: str
 
-    presentation_drop = (
-        "id",
-        "service_id",
-        "ready_min",
-        "dispatched_min",
-        "booked_departure_min",
-    )
+    presentation_drop_extra = ("service_id", "ready_min", "dispatched_min", "booked_departure_min")
 
     @property
     def checklist_complete(self) -> bool:
@@ -76,21 +70,16 @@ class PlatformDispatch(records.Record):
             return None
         return self.dispatched_min - self.booked_departure_min
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "checklist_complete": self.checklist_complete,
-            "missing_steps": self.missing_steps,
-            "ready_at": values.format_clock(self.ready_min) if self.ready_min else None,
-            "dispatched_at": (
-                values.format_clock(self.dispatched_min) if self.dispatched_min else None
-            ),
-            "booked_departure": (
-                values.format_clock(self.booked_departure_min)
-                if self.booked_departure_min is not None
-                else None
-            ),
-            "delay_min": self.delay_min,
-        }
+    presentation_computed = (
+        ("checklist_complete", "checklist_complete"),
+        ("missing_steps", "missing_steps"),
+        ("delay_min", "delay_min"),
+    )
+    presentation_clocks = (
+        ("ready_at", "ready_min"),
+        ("dispatched_at", "dispatched_min"),
+        ("booked_departure", "booked_departure_min"),
+    )
 
 
 _DISPATCH_SELECT = (
@@ -143,14 +132,14 @@ def plan_dispatch(
                 f"{dispatcher.code} is not qualified for {station.code}, so cannot dispatch there",
                 code="dispatch_unqualified",
             )
-        clash = store.fetchone(
+        existing_dispatch = store.fetchone(
             "SELECT reference FROM platform_dispatches WHERE service_id = ? "
             "AND station_code = ? AND status IN ('planned', 'ready', 'held')",
             (service.id, station.code),
         )
-        if clash is not None:
+        if existing_dispatch is not None:
             raise ConflictError(
-                f"dispatch {clash['reference']} already covers this departure",
+                f"dispatch {existing_dispatch['reference']} already covers this departure",
                 code="dispatch_exists",
             )
         reference = records.new_reference(store, "platform_dispatches", "PD")

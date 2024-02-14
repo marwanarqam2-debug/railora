@@ -81,17 +81,26 @@ def add_depot(store: Store, actor: str | None, code: str, *, station_code: str, 
     return get_depot(store, depot_code)
 
 
-def list_depots(
-    store: Store, *, status: str | None = None, station_code: str | None = None
-) -> list[Depot]:
-    wanted_depot_status = values.choice_or_none(status, DEPOT_STATUSES, field="status")
-    wanted_station = network.station_code_or_none(store, station_code)
-    return store.query(
-        "SELECT * FROM depots WHERE (? IS NULL OR status = ?) "
-        "AND (? IS NULL OR station_code = ?) ORDER BY code",
-        records.nullable_params(wanted_depot_status, wanted_station),
-        _depot_from_row,
+def depot_filter(column: str, keyword: str = "depot") -> records.StoreFilterSpec:
+    """A list filter naming a depot, validated against the register."""
+    return records.store_filter(
+        keyword,
+        column,
+        lambda store, code: (
+            get_depot(store, values.code_or_none(code, field="depot code")).code if code else None
+        ),
     )
+
+
+list_depots = records.list_factory(
+    "SELECT * FROM depots ",
+    _depot_from_row,
+    "code",
+    (
+        records.choice_filter("status", "status", DEPOT_STATUSES, field="status"),
+        records.station_filter("station_code"),
+    ),
+)
 
 
 def close_depot(store: Store, actor: str | None, code: str) -> Depot:
@@ -166,15 +175,19 @@ def get_road(store: Store, depot_code: str, road_code: str) -> DepotRoad:
     )
 
 
+_list_roads = records.list_factory(
+    "SELECT * FROM depot_roads ",
+    _road_from_row,
+    "code",
+    (
+        records.value_filter("depot_code", "depot_code"),
+        records.choice_filter("status", "status", ROAD_STATUSES, field="status"),
+    ),
+)
+
+
 def list_roads(store: Store, depot_code: str, *, status: str | None = None) -> list[DepotRoad]:
-    depot = get_depot(store, depot_code)
-    wanted = values.choice_or_none(status, ROAD_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM depot_roads WHERE depot_code = ? AND (? IS NULL OR status = ?) "
-        "ORDER BY code",
-        (depot.code, wanted, wanted),
-        _road_from_row,
-    )
+    return _list_roads(store, depot_code=get_depot(store, depot_code).code, status=status)
 
 
 def set_road_status(

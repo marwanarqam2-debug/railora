@@ -24,7 +24,7 @@ from railora.catering_menu import list_items as list_items
 from railora.catering_menu import reprice_item as reprice_item
 from railora.catering_menu import set_item_active as set_item_active
 from railora.errors import StateError, ValidationError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 ORDER_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "placed": ("prepared", "cancelled"),
@@ -117,7 +117,8 @@ def place_order(
         if placed.isoformat() > ticket.service_date:
             raise ValidationError("an order cannot be placed after the service date")
         reference = records.new_reference(store, "catering_orders", "C")
-        store.insert_id(
+        store.insert_audited(
+            who,
             "INSERT INTO catering_orders(reference, ticket_reference, service_code, "
             "service_date, placed_on, placed_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -127,11 +128,9 @@ def place_order(
                 ticket.service_code,
                 ticket.service_date,
                 placed.isoformat(),
-                who,
-                utc_now_iso(),
             ),
+            ("catering.order_place", "catering_order", reference, ticket.reference),
         )
-        store.audit(who, "catering.order_place", "catering_order", reference, ticket.reference)
     return get_order(store, reference)
 
 
@@ -241,6 +240,18 @@ def transition_order(
     return get_order(store, reference)
 
 
+_list_orders = records.list_factory(
+    _ORDER_SELECT,
+    _order_from_row,
+    "service_date, reference",
+    (
+        records.code_filter("service_code", "service_code", field="service code"),
+        records.date_filter("service_date", "service_date", field="service date"),
+        records.choice_filter("status", "status", tuple(ORDER_TRANSITIONS), field="status"),
+    ),
+)
+
+
 def list_orders(
     store: Store,
     *,
@@ -248,14 +259,8 @@ def list_orders(
     service_date: values.MaybeStr = None,
     status: values.MaybeStr = None,
 ) -> list[values.Report]:
-    order_service = values.code_or_none(service_code, field="service code")
-    order_day = values.date_or_none(service_date, field="service date")
-    order_status = values.choice_or_none(status, tuple(ORDER_TRANSITIONS), field="status")
-    orders = store.query(
-        _ORDER_SELECT + "WHERE (? IS NULL OR service_code = ?) AND (? IS NULL OR service_date = ?) "
-        "AND (? IS NULL OR status = ?) ORDER BY service_date, reference",
-        records.nullable_params(order_service, order_day, order_status),
-        _order_from_row,
+    orders = _list_orders(
+        store, service_code=service_code, service_date=service_date, status=status
     )
     lines_by_order = _lines_by_order(store, orders)
     return [_detail_for(order, lines_by_order[order.id]) for order in orders]

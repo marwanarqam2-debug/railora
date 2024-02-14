@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from railora import network, records, values
 from railora.errors import ConflictError, Transitions, require_transition
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 from railora.values import parse_date, require_choice, require_int_range
 
 CASE_KINDS = ("lost_child", "vulnerable_adult", "separated_group")
@@ -34,7 +34,7 @@ _CASE_TRANSITIONS: Transitions = {
 
 
 @dataclass(frozen=True)
-class VulnerableCase(records.Record):
+class VulnerableCase(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -53,7 +53,7 @@ class VulnerableCase(records.Record):
     escalation_reason: str
     created_by: str
 
-    presentation_drop = ("id", "reported_min", "found_min")
+    presentation_drop_extra = ("reported_min", "found_min")
 
     @property
     def open(self) -> bool:
@@ -65,13 +65,14 @@ class VulnerableCase(records.Record):
             return None
         return self.found_min - self.reported_min
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "reported_at": values.format_clock(self.reported_min),
-            "found_at": values.format_clock(self.found_min) if self.found_min else None,
-            "minutes_to_reunion": self.minutes_to_reunion,
-            "open": self.open,
-        }
+    presentation_computed = (
+        ("minutes_to_reunion", "minutes_to_reunion"),
+        ("open", "open"),
+    )
+    presentation_clocks = (
+        ("reported_at", "reported_min"),
+        ("found_at", "found_min"),
+    )
 
 
 _CASE_SELECT = "SELECT * FROM vulnerable_cases "
@@ -79,17 +80,6 @@ _case_from_row = records.row_factory(VulnerableCase)
 get_case = records.reference_getter(
     _CASE_SELECT + "WHERE reference = ?", _case_from_row, "vulnerable case"
 )
-
-
-def _linked_reference(
-    store: Store, table_query: str, reference: str | None, what: str
-) -> str | None:
-    if not reference:
-        return None
-    wanted = values.normalise_reference(reference)
-    if store.fetchone(table_query, (wanted,)) is None:
-        raise ConflictError(f"{what} {wanted} does not exist", code="station_care_link")
-    return wanted
 
 
 def report_case(
@@ -118,28 +108,31 @@ def report_case(
             "a lost child case cannot carry an adult age band", code="case_age_band"
         )
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
-        assistance = _linked_reference(
+        case_station = network.require_station_code(store, station_code)
+        assistance = records.linked_reference(
             store,
-            "SELECT id FROM assistance_bookings WHERE reference = ?",
+            "assistance_bookings",
             assistance_reference,
             "assistance booking",
+            "station_care_link",
         )
-        lost = _linked_reference(
+        lost = records.linked_reference(
             store,
-            "SELECT id FROM lost_property WHERE reference = ?",
+            "lost_property",
             lost_property_reference,
             "lost property item",
+            "station_care_link",
         )
         reference = records.new_reference(store, "vulnerable_cases", "VC")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO vulnerable_cases(reference, station_code, kind, "
             "reported_on, reported_min, description, last_seen, age_band, "
             "assistance_reference, lost_property_reference, created_by, "
             "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                station,
+                case_station,
                 chosen_kind,
                 day,
                 minute,
@@ -148,11 +141,9 @@ def report_case(
                 band,
                 assistance,
                 lost,
-                who,
-                utc_now_iso(),
             ),
+            ("vulnerable.report", "vulnerable_case", reference, chosen_kind),
         )
-        store.audit(who, "vulnerable.report", "vulnerable_case", reference, chosen_kind)
     return get_case(store, reference)
 
 

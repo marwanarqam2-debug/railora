@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 
 from railora import energy, energy_meters, energy_reports, fuel
-from railora.cli_handlers import Handler, listed
+from railora.cli_handlers import Handler, call, listed_kwargs, presented
 from railora.values import parse_milli
 
 
@@ -20,7 +20,7 @@ def _milli(args: argparse.Namespace, attr: str, field: str) -> int:
 
 
 ENERGY_COMMANDS: dict[str, Handler] = {
-    "rate-list": listed(lambda _a, s: energy.list_rates(s)),
+    "rate-list": listed_kwargs(energy.list_rates),
     "rate-set": lambda a, s: energy.set_rate(
         s,
         a.actor,
@@ -29,18 +29,18 @@ ENERGY_COMMANDS: dict[str, Handler] = {
         price_cents_per_unit=int(a.price_cents),
         carbon_grams_per_unit=int(a.carbon_grams),
     ).to_dict(),
-    "meter-add": lambda a, s: energy_meters.add_meter(
-        s,
-        a.actor,
-        a.code,
-        kind=a.kind,
-        installed_on=a.installed,
-        section_from=a.section_from,
-        section_to=a.section_to,
-        unit_code=a.unit,
-    ).to_dict(),
-    "meter-list": listed(lambda a, s: energy_meters.list_meters(s, status=a.status)),
-    "meter-retire": lambda a, s: energy_meters.retire_meter(s, a.actor, a.code).to_dict(),
+    "meter-add": presented(
+        energy_meters.add_meter,
+        "actor",
+        "code",
+        kind=None,
+        installed_on="installed",
+        section_from=None,
+        section_to=None,
+        unit_code="unit",
+    ),
+    "meter-list": listed_kwargs(energy_meters.list_meters, status=None),
+    "meter-retire": presented(energy_meters.retire_meter, "actor", "code"),
     "reading-add": lambda a, s: energy_meters.record_reading(
         s,
         a.actor,
@@ -49,8 +49,8 @@ ENERGY_COMMANDS: dict[str, Handler] = {
         cumulative_milli_kwh=_milli(a, "kwh", "kwh"),
         regenerated_milli_kwh=_milli(a, "regenerated_kwh", "regenerated-kwh"),
     ),
-    "reading-list": lambda a, s: energy_meters.list_readings(s, a.code),
-    "meter-usage": lambda a, s: energy_meters.meter_usage(s, a.code, a.from_date, a.to_date),
+    "reading-list": call(energy_meters.list_readings, "code"),
+    "meter-usage": call(energy_meters.meter_usage, "code", "from_date", "to_date"),
     "consumption-record": lambda a, s: energy.record_consumption(
         s,
         a.actor,
@@ -60,10 +60,10 @@ ENERGY_COMMANDS: dict[str, Handler] = {
         quantity_milli=_milli(a, "quantity", "quantity"),
         regenerated_milli=_milli(a, "regenerated", "regenerated"),
     ).to_dict(),
-    "consumption-list": listed(
-        lambda a, s: energy.list_consumption(s, service_code=a.service, unit_code=a.unit)
+    "consumption-list": listed_kwargs(
+        energy.list_consumption, service_code="service", unit_code="unit"
     ),
-    "report": lambda a, s: energy_reports.energy_report(s, a.from_date, a.to_date),
+    "report": call(energy_reports.energy_report, "from_date", "to_date"),
     "depot-add": lambda a, s: fuel.add_depot(
         s,
         a.actor,
@@ -73,8 +73,8 @@ ENERGY_COMMANDS: dict[str, Handler] = {
         capacity_milli_litres=_milli(a, "capacity_litres", "capacity-litres"),
         reorder_milli_litres=_milli(a, "reorder_litres", "reorder-litres"),
     ).to_dict(),
-    "depot-list": listed(lambda a, s: fuel.list_depots(s, status=a.status)),
-    "depot-close": lambda a, s: fuel.close_depot(s, a.actor, a.code).to_dict(),
+    "depot-list": listed_kwargs(fuel.list_depots, status=None),
+    "depot-close": presented(fuel.close_depot, "actor", "code"),
     "fuel-deliver": lambda a, s: fuel.deliver_fuel(
         s,
         a.actor,
@@ -91,6 +91,6 @@ ENERGY_COMMANDS: dict[str, Handler] = {
         quantity_milli_litres=_milli(a, "litres", "litres"),
         moved_on=a.on_date,
     ).to_dict(),
-    "fuel-stock": lambda _a, s: fuel.stock_report(s),
-    "fuel-movements": listed(lambda a, s: fuel.list_movements(s, depot_code=a.depot, kind=a.kind)),
+    "fuel-stock": call(fuel.stock_report),
+    "fuel-movements": listed_kwargs(fuel.list_movements, depot_code="depot", kind=None),
 }

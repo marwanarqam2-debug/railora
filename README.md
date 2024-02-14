@@ -174,6 +174,20 @@ MIT. Copyright (c) 2022 Marwan Othman.
   failures linked to revenue protection, passenger-information
   accuracy checks with a wrong-for clock, and per-station scorecards
   whose unjudged components are stated, never scored as perfect.
+- **Tunnels, bridges and structures** — a structure register on
+  sections with span, clearance, axle-load and gauge limits judged
+  against stock (unstated dimensions never fit), principal,
+  detailed and general examination regimes restating condition,
+  defects graded one to five with remedial clocks and works under
+  possessions, tunnel ventilation, lighting, fire and
+  cross-passage systems whose status is earned by tests and
+  judged for evacuation readiness, bridge strikes freezing the
+  day's clearance and raising graded defects, scour and flood
+  watches escalating at stated river thresholds, and speed,
+  axle-load, gauge and closure restrictions enforced when
+  services publish and units are assigned, with a health index,
+  forward plan, ageing/compliance/burden analytics, handbook,
+  glossary and standards read from the enforced constants.
 - **Data** — JSON export/import with per-row error reporting, CSV export
   with formula escaping, owner-only backup and integrity-checked restore,
   and an audit trail written in the same transaction as every change.

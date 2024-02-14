@@ -29,11 +29,11 @@ def _readiness_band(attention_count: int) -> str:
 def station_readiness(store: Store, on_date: str) -> values.Report:
     """All stations ranked by attention items on one day, worst first."""
     day = parse_date(on_date, field="date").isoformat()
-    entries: list[values.Report] = []
+    readiness_entries: list[values.Report] = []
     for station in network.list_stations(store):
         digest = station_digest.station_day_digest(store, station.code, day)
         attention = digest["attention"] if isinstance(digest["attention"], list) else []
-        entries.append(
+        readiness_entries.append(
             {
                 "station": station.code,
                 "name": station.name,
@@ -45,14 +45,18 @@ def station_readiness(store: Store, on_date: str) -> values.Report:
                 "peak_occupancy_percent": digest["crowd"]["peak_occupancy_percent"],  # type: ignore[index]
             }
         )
-    entries.sort(key=lambda entry: (-int(str(entry["attention_count"])), str(entry["station"])))
-    bands = {band: sum(1 for entry in entries if entry["band"] == band) for band in _BANDS}
+    readiness_entries.sort(
+        key=lambda entry: (-int(str(entry["attention_count"])), str(entry["station"]))
+    )
+    bands = {
+        band: sum(1 for entry in readiness_entries if entry["band"] == band) for band in _BANDS
+    }
     return {
         "date": day,
-        "stations": entries,
+        "stations": readiness_entries,
         "bands": bands,
         "ready": bands["ready"],
-        "partial": any(entry["band"] in ("strained", "critical") for entry in entries),
+        "partial": any(entry["band"] in ("strained", "critical") for entry in readiness_entries),
     }
 
 

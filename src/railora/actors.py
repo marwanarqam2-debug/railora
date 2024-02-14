@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from railora import records, values
 from railora.errors import ConflictError, ValidationError, require_actor
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 from railora.values import require_choice, require_text
 
 ACTOR_ROLES = ("admin", "operator", "viewer")
@@ -30,8 +30,8 @@ _from_row = records.row_factory(Actor)
 
 
 def _require_admin(store: Store, who: str) -> None:
-    row = store.fetchone("SELECT role FROM actors WHERE name = ?", (who,))
-    if row is None or row["role"] != "admin":
+    actor_row = store.fetchone("SELECT role FROM actors WHERE name = ?", (who,))
+    if actor_row is None or actor_row["role"] != "admin":
         raise ValidationError(
             f"actor {who!r} is not an admin; registry changes need an admin",
             code="admin_required",
@@ -55,18 +55,24 @@ def register_actor(store: Store, actor: str | None, name: str, *, role: str = "o
             _require_admin(store, who)
         if store.fetchone("SELECT name FROM actors WHERE name = ?", (actor_name,)):
             raise ConflictError(f"actor {actor_name!r} already exists", code="actor_exists")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO actors(name, role, created_by, created_at) VALUES (?, ?, ?, ?)",
-            (actor_name, actor_role, who, utc_now_iso()),
+            (
+                actor_name,
+                actor_role,
+            ),
+            ("actor.register", "actor", actor_name, actor_role),
         )
-        store.audit(who, "actor.register", "actor", actor_name, actor_role)
     return get_actor(store, actor_name)
 
 
 def get_actor(store: Store, name: str) -> Actor:
-    row = store.fetchone("SELECT name, role FROM actors WHERE name = ?", (name.strip(),))
-    row = records.require_found(row, f"actor {name!r} is not registered", "actor_not_found")
-    return _from_row(row)
+    actor_row = store.fetchone("SELECT name, role FROM actors WHERE name = ?", (name.strip(),))
+    actor_row = records.require_found(
+        actor_row, f"actor {name!r} is not registered", "actor_not_found"
+    )
+    return _from_row(actor_row)
 
 
 def list_actors(store: Store) -> list[Actor]:

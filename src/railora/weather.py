@@ -125,7 +125,7 @@ def assess(phenomenon: str, severity: str, measures: Mapping[str, int | None]) -
 
 
 @dataclass(frozen=True)
-class WeatherReading(records.Record):
+class WeatherReading(records.ReferencedRecord):
     id: int
     reference: str
     kind: str
@@ -151,7 +151,7 @@ class WeatherReading(records.Record):
     withdrawn_by: str | None
     withdraw_note: str
 
-    presentation_drop = ("id", "section_id", "start_min", "end_min", "supersedes_id")
+    presentation_drop_extra = ("section_id", "start_min", "end_min", "supersedes_id")
 
     @property
     def place(self) -> str:
@@ -364,7 +364,7 @@ def record_reading(
                     "a superseding forecast keeps the phenomenon and place it replaces",
                     code="weather_supersede",
                 )
-        clash = store.fetchone(
+        existing_reading = store.fetchone(
             "SELECT reference FROM weather_readings WHERE kind = ? AND phenomenon = ? "
             "AND status = 'active' AND valid_on = ? AND section_id IS ? "
             "AND station_code IS ? AND start_min < ? AND ? < end_min AND id <> ?",
@@ -379,9 +379,9 @@ def record_reading(
                 replaced.id if replaced else -1,
             ),
         )
-        if clash is not None:
+        if existing_reading is not None:
             raise ConflictError(
-                f"active {reading_kind} {clash['reference']} already covers {weather} "
+                f"active {reading_kind} {existing_reading['reference']} already covers {weather} "
                 "there then; supersede or withdraw it first",
                 code="weather_duplicate",
             )
@@ -459,45 +459,20 @@ def withdraw_reading(
     return get_reading(store, reference)
 
 
-def list_readings(
-    store: Store,
-    *,
-    kind: values.MaybeStr = None,
-    phenomenon: values.MaybeStr = None,
-    severity: values.MaybeStr = None,
-    status: values.MaybeStr = None,
-    on_date: values.MaybeStr = None,
-    station_code: values.MaybeStr = None,
-    section_from: values.MaybeStr = None,
-    section_to: values.MaybeStr = None,
-) -> list[WeatherReading]:
-    """The reading register, severest first within a day, optionally filtered."""
-    reading_section_id = network.section_filter_id(store, section_from, section_to)
-    reading_filters = (
-        values.choice_or_none(kind, READING_KINDS, field="reading kind"),
-        values.choice_or_none(phenomenon, PHENOMENA, field="phenomenon"),
-        values.choice_or_none(severity, WEATHER_SEVERITIES, field="severity"),
-        values.choice_or_none(status, READING_STATUSES, field="status"),
-        values.date_or_none(on_date, field="on"),
-        network.station_code_or_none(store, station_code),
-        reading_section_id,
-    )
-    return records.filtered_list(
-        store,
-        _READING_SELECT,
-        (
-            "w.kind",
-            "w.phenomenon",
-            "w.severity",
-            "w.status",
-            "w.valid_on",
-            "w.station_code",
-            "w.section_id",
-        ),
-        reading_filters,
-        "w.valid_on, w.start_min, w.reference",
-        _reading_from_row,
-    )
+list_readings = records.list_factory(
+    _READING_SELECT,
+    _reading_from_row,
+    "w.valid_on, w.start_min, w.reference",
+    (
+        records.choice_filter("kind", "w.kind", READING_KINDS, field="reading kind"),
+        records.choice_filter("phenomenon", "w.phenomenon", PHENOMENA, field="phenomenon"),
+        records.choice_filter("severity", "w.severity", WEATHER_SEVERITIES, field="severity"),
+        records.choice_filter("status", "w.status", READING_STATUSES, field="status"),
+        records.date_filter("on_date", "w.valid_on"),
+        records.station_filter("w.station_code"),
+        records.section_filter("w.section_id", network.section_filter_id),
+    ),
+)
 
 
 def active_reading(store: Store, reference: str, action: str) -> WeatherReading:

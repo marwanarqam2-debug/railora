@@ -41,7 +41,7 @@ FLOW_TRANSITIONS: errors.Transitions = {
 
 
 @dataclass(frozen=True)
-class FreightFlow(records.Record):
+class FreightFlow(records.ReferencedRecord):
     id: int
     reference: str
     customer_code: str | None
@@ -63,7 +63,7 @@ class FreightFlow(records.Record):
         """Distance price plus terminal handling, before dwell."""
         return self.price_cents + self.handling_cents
 
-    presentation_drop = ("id", "rate_cents_per_tonne_km", "price_cents", "handling_cents")
+    presentation_drop_extra = ("rate_cents_per_tonne_km", "price_cents", "handling_cents")
 
     def presentation_extra(self) -> values.Report:
         return {
@@ -88,17 +88,15 @@ get_flow = records.reference_getter(
 )
 
 
-def list_flows(
-    store: Store, *, status: str | None = None, planned_on: str | None = None
-) -> list[FreightFlow]:
-    wanted = values.choice_or_none(status, FLOW_STATUSES, field="status")
-    day = values.date_or_none(planned_on, field="planned_on")
-    return store.query(
-        "SELECT * FROM freight_flows WHERE (? IS NULL OR status = ?) "
-        "AND (? IS NULL OR planned_on = ?) ORDER BY id",
-        records.nullable_params(wanted, day),
-        _flow_from_row,
-    )
+list_flows = records.list_factory(
+    "SELECT * FROM freight_flows ",
+    _flow_from_row,
+    "id",
+    (
+        records.choice_filter("status", "status", FLOW_STATUSES, field="status"),
+        records.date_filter("planned_on", "planned_on", field="planned_on"),
+    ),
+)
 
 
 def record_flow_event(
@@ -272,12 +270,12 @@ def route_stations(legs: list[values.Report]) -> set[str]:
 
 def load_membership(store: Store, flow_id: int) -> values.Report | None:
     """The load a flow is consolidated into, if any, with its status."""
-    row = store.fetchone(
+    return store.optional(
         "SELECT l.reference AS reference, l.status AS status FROM freight_loads l "
         "JOIN freight_load_flows lf ON lf.load_id = l.id WHERE lf.flow_id = ?",
         (flow_id,),
+        dict,
     )
-    return dict(row) if row is not None else None
 
 
 def dwell_cents(store: Store, flow: FreightFlow) -> int:

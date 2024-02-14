@@ -32,7 +32,7 @@ from railora.errors import (
     StateError,
     ValidationError,
 )
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 from railora.values import (
     choice_or_none,
     format_clock,
@@ -185,13 +185,13 @@ def service_of(store: Store, record: ServiceRecord) -> Service:
 def get_service(store: Store, code: str, service_date: str) -> Service:
     wanted = require_code(code, field="service code")
     day = parse_date(service_date, field="service date").isoformat()
-    row = store.fetchone(
+    service_row = store.fetchone(
         "SELECT * FROM services WHERE code = ? AND service_date = ?", (wanted, day)
     )
-    row = records.require_found(
-        row, f"service {wanted} on {day} does not exist", "service_not_found"
+    service_row = records.require_found(
+        service_row, f"service {wanted} on {day} does not exist", "service_not_found"
     )
-    return _service_from_row(row, _stops_for(store, row["id"]))
+    return _service_from_row(service_row, _stops_for(store, service_row["id"]))
 
 
 def list_services(
@@ -235,12 +235,17 @@ def create_service(
             "SELECT id FROM services WHERE code = ? AND service_date = ?", (wanted, day)
         ):
             raise ConflictError(f"service {wanted} already exists on {day}", code="service_exists")
-        service_id = store.insert_id(
+        service_id = store.insert_audited(
+            who,
             "INSERT INTO services(code, service_date, kind, status, created_by, created_at) "
             "VALUES (?, ?, ?, 'draft', ?, ?)",
-            (wanted, day, service_kind, who, utc_now_iso()),
+            (
+                wanted,
+                day,
+                service_kind,
+            ),
+            ("service.create", "service", f"{wanted}@{day}", service_kind),
         )
-        store.audit(who, "service.create", "service", f"{wanted}@{day}", service_kind)
     row = store.fetchone("SELECT * FROM services WHERE id = ?", (service_id,))
     row = records.require_row(row, "service")
     return _service_from_row(row)

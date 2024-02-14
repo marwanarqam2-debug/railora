@@ -103,12 +103,11 @@ class Asset(records.Record):
         anchor = date.fromisoformat(self.last_inspected_on or self.installed_on)
         return anchor + timedelta(days=self.inspection_interval_days)
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            **records.money_presentation(renewal_cost=self.renewal_cost_cents),
-            "life_expires_on": self.life_expires_on.isoformat(),
-            "next_inspection_due_on": self.next_inspection_due_on.isoformat(),
-        }
+    presentation_money = (("renewal_cost", "renewal_cost_cents"),)
+    presentation_dates = (
+        "life_expires_on",
+        "next_inspection_due_on",
+    )
 
     def dated_dict(self, on_day: date) -> values.Report:
         """Presentation as of a day: remaining life and overdue flags."""
@@ -242,35 +241,24 @@ def register_asset(
     return get_asset(store, asset_code)
 
 
-def list_assets(
-    store: Store,
-    *,
-    kind: str | None = None,
-    status: str | None = None,
-    condition_grade: str | None = None,
-    station_code: str | None = None,
-    section_from: str | None = None,
-    section_to: str | None = None,
-) -> list[Asset]:
-    """The register, worst condition first, optionally filtered."""
-    filters = (
-        values.choice_or_none(kind, ASSET_KINDS, field="asset kind"),
-        values.choice_or_none(status, ASSET_STATUSES, field="status"),
-        values.choice_or_none(condition_grade, CONDITION_GRADES, field="condition"),
-        network.station_code_or_none(store, station_code),
-    )
-    section_id: int | None = None
-    if section_from or section_to:
-        section_id, _station = _asset_location(store, None, section_from, section_to)
-    return records.filtered_list(
-        store,
-        _ASSET_SELECT,
-        ("a.kind", "a.status", "a.condition_grade", "a.station_code", "a.section_id"),
-        (*filters, section_id),
-        "CASE a.condition_grade WHEN 'critical' THEN 0 WHEN 'poor' THEN 1 "
-        "WHEN 'fair' THEN 2 ELSE 3 END, a.code",
-        _asset_from_row,
-    )
+list_assets = records.list_factory(
+    _ASSET_SELECT,
+    _asset_from_row,
+    "CASE a.condition_grade WHEN 'critical' THEN 0 WHEN 'poor' THEN 1 "
+    "WHEN 'fair' THEN 2 ELSE 3 END, a.code",
+    (
+        records.choice_filter("kind", "a.kind", ASSET_KINDS, field="asset kind"),
+        records.choice_filter("status", "a.status", ASSET_STATUSES, field="status"),
+        records.choice_filter(
+            "condition_grade", "a.condition_grade", CONDITION_GRADES, field="condition"
+        ),
+        records.station_filter("a.station_code"),
+        records.section_filter(
+            "a.section_id",
+            lambda store, frm, to: _asset_location(store, None, frm, to)[0] if frm or to else None,
+        ),
+    ),
+)
 
 
 def set_condition(store: Store, code: str, grade: str) -> None:

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from railora import records, values
 from railora.errors import ConflictError, StateError
 from railora.records import key_getter
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 CUSTOMER_STATUSES = ("active", "suspended")
 
@@ -30,8 +30,7 @@ class FreightCustomer(records.Record):
 
     presentation_drop = ("credit_limit_cents",)
 
-    def presentation_extra(self) -> values.Report:
-        return records.money_presentation(credit_limit=self.credit_limit_cents)
+    presentation_money = (("credit_limit", "credit_limit_cents"),)
 
 
 _customer_from_row = records.row_factory(FreightCustomer)
@@ -66,12 +65,18 @@ def add_customer(
             raise ConflictError(
                 f"freight customer {customer_code} already exists", code="customer_exists"
             )
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO freight_customers(code, name, credit_limit_cents, terms_days, "
             "status, created_by, created_at) VALUES (?, ?, ?, ?, 'active', ?, ?)",
-            (customer_code, customer_name, limit, terms, who, utc_now_iso()),
+            (
+                customer_code,
+                customer_name,
+                limit,
+                terms,
+            ),
+            ("freight.customer_add", "freight_customer", customer_code, customer_name),
         )
-        store.audit(who, "freight.customer_add", "freight_customer", customer_code, customer_name)
     return get_customer(store, customer_code)
 
 
@@ -90,10 +95,9 @@ def set_customer_status(store: Store, actor: str | None, code: str, status: str)
     return get_customer(store, code)
 
 
-def list_customers(store: Store, *, status: str | None = None) -> list[FreightCustomer]:
-    wanted = values.choice_or_none(status, CUSTOMER_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM freight_customers WHERE (? IS NULL OR status = ?) ORDER BY code",
-        (wanted, wanted),
-        _customer_from_row,
-    )
+list_customers = records.list_factory(
+    "SELECT * FROM freight_customers ",
+    _customer_from_row,
+    "code",
+    (records.choice_filter("status", "status", CUSTOMER_STATUSES, field="status"),),
+)

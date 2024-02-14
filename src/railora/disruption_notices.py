@@ -15,7 +15,7 @@ from railora import disruptions, network, records, values
 from railora.disruption_alterations import require_live_disruption
 from railora.disruptions import get_disruption
 from railora.errors import StateError, ValidationError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 NOTICE_CHANNELS = ("station", "onboard", "online")
 
@@ -35,8 +35,7 @@ class Notice(records.Record):
 
     presentation_drop = ("issued_min",)
 
-    def presentation_extra(self) -> values.Report:
-        return {"issued_at": values.format_clock(self.issued_min)}
+    presentation_clocks = (("issued_at", "issued_min"),)
 
 
 _notice_from_row = records.row_factory(Notice)
@@ -73,7 +72,8 @@ def issue_notice(
             raise ValidationError("a notice cannot predate its disruption")
         notice_station = network.require_station_code(store, station) if station else None
         notice_reference = records.new_reference(store, "disruption_notices", "N")
-        store.insert_id(
+        store.insert_audited(
+            who,
             "INSERT INTO disruption_notices(reference, disruption_id, channel, "
             "station_code, message, issued_on, issued_min, issued_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -85,11 +85,9 @@ def issue_notice(
                 notice_message,
                 notice_day.isoformat(),
                 notice_clock,
-                who,
-                utc_now_iso(),
             ),
+            ("disruption.notice", "disruption", parent_notice.reference, notice_channel),
         )
-        store.audit(who, "disruption.notice", "disruption", parent_notice.reference, notice_channel)
     return get_notice(store, notice_reference)
 
 
@@ -98,15 +96,19 @@ get_notice = records.reference_getter(
 )
 
 
+_list_notices = records.list_factory(
+    _NOTICE_SELECT,
+    _notice_from_row,
+    "n.issued_on, n.issued_min, n.reference",
+    (
+        records.value_filter("disruption_id", "n.disruption_id"),
+        records.choice_filter("status", "n.status", ("issued", "withdrawn"), field="status"),
+    ),
+)
+
+
 def list_notices(store: Store, reference: str, *, status: str | None = None) -> list[Notice]:
-    wanted_notice_status = values.choice_or_none(status, ("issued", "withdrawn"), field="status")
-    parent_for_notices = get_disruption(store, reference)
-    return store.query(
-        _NOTICE_SELECT + "WHERE n.disruption_id = ? AND (? IS NULL OR n.status = ?) "
-        "ORDER BY n.issued_on, n.issued_min, n.reference",
-        (parent_for_notices.id, wanted_notice_status, wanted_notice_status),
-        _notice_from_row,
-    )
+    return _list_notices(store, disruption_id=get_disruption(store, reference).id, status=status)
 
 
 def withdraw_notice(store: Store, actor: str | None, reference: str) -> Notice:

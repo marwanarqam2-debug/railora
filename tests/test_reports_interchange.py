@@ -54,7 +54,13 @@ class ReportInterchangeTests(TicketingTestCase):
                 self.assertFalse(result["partial"])
                 self.assertEqual(
                     result["imported"],
-                    {"stations": 3, "sections": 2, "weather_readings": 0, "seasonal_plans": 0},
+                    {
+                        "stations": 3,
+                        "sections": 2,
+                        "weather_readings": 0,
+                        "seasonal_plans": 0,
+                        "structures": 0,
+                    },
                 )
                 self.assertEqual(
                     [s.code for s in network.list_stations(other)], ["ALP", "BRK", "CRD"]
@@ -80,7 +86,13 @@ class ReportInterchangeTests(TicketingTestCase):
         self.assertTrue(result["partial"])
         self.assertEqual(
             result["imported"],
-            {"stations": 1, "sections": 1, "weather_readings": 0, "seasonal_plans": 0},
+            {
+                "stations": 1,
+                "sections": 1,
+                "weather_readings": 0,
+                "seasonal_plans": 0,
+                "structures": 0,
+            },
         )
         self.assertEqual(len(result["errors"]), 3)
         self.assertEqual(network.get_station(self.store, "EAST").name, "Eastfield")

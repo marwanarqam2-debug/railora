@@ -158,7 +158,7 @@ def arrears_report(store: Store, on_date: str) -> values.Report:
         "ORDER BY i.due_on, i.id",
         (day.isoformat(),),
     )
-    entries: list[values.Report] = []
+    arrears_entries: list[values.Report] = []
     by_tenant: dict[str, int] = {}
     for row in rent_rows:
         balance = int(row["balance_cents"])
@@ -166,7 +166,7 @@ def arrears_report(store: Store, on_date: str) -> values.Report:
             continue
         tenant = str(row["tenant"])
         by_tenant[tenant] = by_tenant.get(tenant, 0) + balance
-        entries.append(
+        arrears_entries.append(
             {
                 "invoice": row["invoice"],
                 "lease": row["lease"],
@@ -183,11 +183,11 @@ def arrears_report(store: Store, on_date: str) -> values.Report:
     total = sum(by_tenant.values())
     return {
         "on_date": day.isoformat(),
-        "overdue": entries,
+        "overdue": arrears_entries,
         "tenants": [
             {"tenant": code, **records.money_presentation(owed=cents)}
             for code, cents in sorted(by_tenant.items(), key=lambda item: -item[1])
         ],
         **records.money_presentation(total_overdue=total),
-        "partial": bool(entries),
+        "partial": bool(arrears_entries),
     }

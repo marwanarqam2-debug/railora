@@ -26,9 +26,14 @@ from railora import crossing_weather as weather_context
 from railora import crossings, lineside
 from railora.cli_handlers import (
     Handler,
+    call,
     dated,
+    glossary_handler,
+    handbook_handler,
     horizon_plan,
     listed,
+    listed_kwargs,
+    presented,
     section_pair,
 )
 from railora.values import parse_clock, parse_money_cents
@@ -61,7 +66,7 @@ CROSSING_COMMANDS: dict[str, Handler] = {
             s, crossing_kind=a.kind, crossing_status=a.status, **section_pair(a)
         )
     ],
-    "show": lambda a, s: events.crossing_history(s, a.code),
+    "show": call(events.crossing_history, "code"),
     "inspect": lambda a, s: crossings.inspect_crossing(
         s,
         a.actor,
@@ -72,11 +77,9 @@ CROSSING_COMMANDS: dict[str, Handler] = {
         finding_severity=a.severity or "none",
         notes=a.findings or "",
     ),
-    "degrade": lambda a, s: crossings.degrade_crossing(
-        s, a.actor, a.code, reason=a.reason
-    ).to_dict(),
-    "restore": lambda a, s: crossings.restore_crossing(s, a.actor, a.code).to_dict(),
-    "close": lambda a, s: crossings.close_crossing(s, a.actor, a.code, reason=a.reason).to_dict(),
+    "degrade": presented(crossings.degrade_crossing, "actor", "code", reason=None),
+    "restore": presented(crossings.restore_crossing, "actor", "code"),
+    "close": presented(crossings.close_crossing, "actor", "code", reason=None),
     "event-record": lambda a, s: events.record_event(
         s,
         a.actor,
@@ -97,14 +100,12 @@ CROSSING_COMMANDS: dict[str, Handler] = {
         cleared_min=parse_clock(a.at, field="at"),
         note=a.note or "",
     ).to_dict(),
-    "events": listed(
-        lambda a, s: events.list_events(
-            s,
-            event_crossing=a.crossing,
-            event_kind=a.kind,
-            event_status=a.status,
-            event_severity=a.severity,
-        )
+    "events": listed_kwargs(
+        events.list_events,
+        event_crossing="crossing",
+        event_kind="kind",
+        event_status="status",
+        event_severity="severity",
     ),
     "assess": lambda a, s: risk.assess_crossing(
         s,
@@ -120,16 +121,14 @@ CROSSING_COMMANDS: dict[str, Handler] = {
         recommendation=a.recommendation or "",
         next_review_on=a.next_review,
     ).to_dict(),
-    "assessments": listed(
-        lambda a, s: risk.list_assessments(s, assessed_crossing=a.crossing, band=a.band)
-    ),
-    "assess-preview": lambda a, s: risk.preview_assessment(
-        s,
-        a.code,
-        sight_distance_m=a.sight_distance_m,
-        trains_per_day=a.trains_per_day,
-        road_vehicles_per_day=a.road_vehicles_per_day,
-        protection=a.protection,
+    "assessments": listed_kwargs(risk.list_assessments, assessed_crossing="crossing", band=None),
+    "assess-preview": call(
+        risk.preview_assessment,
+        "code",
+        sight_distance_m=None,
+        trains_per_day=None,
+        road_vehicles_per_day=None,
+        protection=None,
     ),
     "propose": lambda a, s: proposals.propose_crossing_change(
         s,
@@ -149,13 +148,14 @@ CROSSING_COMMANDS: dict[str, Handler] = {
         decided_on=a.on_date,
         note=a.note or "",
     ).to_dict(),
-    "proposal-complete": lambda a, s: proposals.complete_proposal(
-        s, a.actor, a.reference, barriers=a.barriers, lights=a.lights, bells=a.bells
-    ).to_dict(),
-    "proposals": listed(
-        lambda a, s: proposals.list_proposals(
-            s, proposal_crossing=a.crossing, proposal_kind=a.kind, proposal_status=a.status
-        )
+    "proposal-complete": presented(
+        proposals.complete_proposal, "actor", "reference", barriers=None, lights=None, bells=None
+    ),
+    "proposals": listed_kwargs(
+        proposals.list_proposals,
+        proposal_crossing="crossing",
+        proposal_kind="kind",
+        proposal_status="status",
     ),
     "lineside-inspect": lambda a, s: lineside.record_inspection(
         s,
@@ -216,20 +216,20 @@ CROSSING_COMMANDS: dict[str, Handler] = {
     "trespass-hotspots": lambda a, s: lineside.trespass_hotspots(
         s, a.from_date, a.to_date, bucket_m=a.bucket_m or 1000
     ),
-    "report": lambda a, s: reports.crossing_report(s, a.from_date, a.to_date),
+    "report": call(reports.crossing_report, "from_date", "to_date"),
     "inspection-plan": horizon_plan(reports.inspection_plan, default_days=30),
-    "risk-register": lambda a, s: reports.risk_register(s, a.on_date),
-    "lineside-summary": lambda a, s: reports.lineside_summary(s, a.on_date),
+    "risk-register": call(reports.risk_register, "on_date"),
+    "lineside-summary": call(reports.lineside_summary, "on_date"),
 }
 
 CROSSING_ANALYTICS_COMMANDS: dict[str, Handler] = {
-    "monthly-trend": lambda a, s: analytics.monthly_trend(s, a.from_date, a.to_date),
-    "misuse-profile": lambda a, s: analytics.misuse_profile(s, a.from_date, a.to_date),
-    "kit-reliability": lambda a, s: analytics.kit_reliability(s, a.from_date, a.to_date),
-    "proposal-pipeline": lambda a, s: analytics.proposal_pipeline(s, a.on_date),
-    "band-movement": lambda _a, s: analytics.band_movement(s),
-    "remedial-ageing": lambda a, s: analytics.remedial_ageing(s, a.on_date),
-    "audit": lambda a, s: audit_module.crossing_audit(s, a.on_date),
+    "monthly-trend": call(analytics.monthly_trend, "from_date", "to_date"),
+    "misuse-profile": call(analytics.misuse_profile, "from_date", "to_date"),
+    "kit-reliability": call(analytics.kit_reliability, "from_date", "to_date"),
+    "proposal-pipeline": call(analytics.proposal_pipeline, "on_date"),
+    "band-movement": call(analytics.band_movement),
+    "remedial-ageing": call(analytics.remedial_ageing, "on_date"),
+    "audit": call(audit_module.crossing_audit, "on_date"),
 }
 
 
@@ -237,13 +237,13 @@ CROSSING_COMMANDS["export-csv"] = lambda a, s: exporter.write_crossing_csv(s, a.
 CROSSING_COMMANDS["snapshot"] = lambda _a, s: exporter.crossing_snapshot(s)
 
 CROSSING_CONTEXT_COMMANDS: dict[str, Handler] = {
-    "weather-watch": lambda a, s: weather_context.weather_crossing_watch(s, a.on_date),
-    "weather-history": lambda a, s: weather_context.crossing_weather_history(
-        s, a.code, a.from_date, a.to_date
+    "weather-watch": call(weather_context.weather_crossing_watch, "on_date"),
+    "weather-history": call(
+        weather_context.crossing_weather_history, "code", "from_date", "to_date"
     ),
-    "possession-impact": lambda a, s: possession_context.possession_crossing_impact(s, a.on_date),
-    "possession-history": lambda a, s: possession_context.crossing_possession_history(
-        s, a.code, a.from_date, a.to_date
+    "possession-impact": call(possession_context.possession_crossing_impact, "on_date"),
+    "possession-history": call(
+        possession_context.crossing_possession_history, "code", "from_date", "to_date"
     ),
 }
 
@@ -259,20 +259,8 @@ CROSSING_REFERENCE_COMMANDS: dict[str, Handler] = {
     "signage-standard": lambda a, _s: standards.signage_standard(a.protection),
     "pedestrian-standard": lambda a, _s: standards.pedestrian_standard(a.route_kind),
     "standards": lambda _a, _s: standards.standards_summary(),
-    "handbook": lambda a, _s: (
-        handbook_module.handbook_search(a.search)
-        if a.search
-        else handbook_module.handbook_entry(a.topic)
-        if a.topic
-        else handbook_module.handbook()
-    ),
-    "glossary": lambda a, _s: (
-        glossary_module.glossary_search(a.search)
-        if a.search
-        else glossary_module.glossary_entry(a.term)
-        if a.term
-        else glossary_module.glossary()
-    ),
+    "handbook": handbook_handler(handbook_module),
+    "glossary": glossary_handler(glossary_module),
     "training": lambda a, _s: (
         training_module.role_standard(a.role)
         if a.role
@@ -286,9 +274,9 @@ CROSSING_REFERENCE_COMMANDS: dict[str, Handler] = {
 }
 
 CROSSING_SIGNAL_COMMANDS: dict[str, Handler] = {
-    "route-watch": lambda a, s: signal_context.route_crossing_watch(s, a.on_date),
-    "protecting-signals": lambda a, s: signal_context.protecting_signals(s, a.code),
-    "degraded-cover": lambda a, s: signal_context.degraded_crossing_cover(s, a.on_date),
+    "route-watch": call(signal_context.route_crossing_watch, "on_date"),
+    "protecting-signals": call(signal_context.protecting_signals, "code"),
+    "degraded-cover": call(signal_context.degraded_crossing_cover, "on_date"),
 }
 
 CROSSING_FINANCE_COMMANDS: dict[str, Handler] = {

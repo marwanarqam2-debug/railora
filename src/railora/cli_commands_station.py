@@ -22,7 +22,15 @@ from railora import (
 )
 from railora import accessibility_outages as access_outages
 from railora.cli_commands_station_ops import STATION_OPS_COMMANDS
-from railora.cli_handlers import Handler, amount_cents, clock_or_none, dicts, listed
+from railora.cli_handlers import (
+    Handler,
+    amount_cents,
+    call,
+    clock_or_none,
+    dicts,
+    listed_kwargs,
+    presented,
+)
 from railora.values import parse_money_cents
 
 
@@ -55,18 +63,18 @@ def _tenant_status(status: str) -> Handler:
 
 
 STATION_COMMANDS: dict[str, Handler] = {
-    "add": lambda a, s: network.add_station(
-        s,
-        a.actor,
-        a.code,
-        a.name,
-        platforms=a.platforms,
-        zone=a.zone,
-        step_free=a.step_free,
-        opened_on=a.opened_on,
-    ).to_dict(),
+    "add": presented(
+        network.add_station,
+        "actor",
+        "code",
+        "name",
+        platforms=None,
+        zone=None,
+        step_free=None,
+        opened_on=None,
+    ),
     "list": lambda a, s: dicts(network.list_stations(s, zone=a.zone)),
-    "show": lambda a, s: network.get_station(s, a.code).to_dict(),
+    "show": presented(network.get_station, "code"),
     "facility-add": lambda a, s: facilities.add_facility(
         s,
         a.actor,
@@ -84,25 +92,25 @@ STATION_COMMANDS: dict[str, Handler] = {
     "facility-list": lambda a, s: dicts(
         facilities.list_facilities(s, station_code=a.station, status=a.status, kind=a.kind)
     ),
-    "facility-show": lambda a, s: facilities.get_facility(s, a.station, a.code).to_dict(),
-    "facility-close": lambda a, s: facilities.transition_facility(
-        s, a.actor, a.station, a.code, a.status, reason=a.reason
-    ).to_dict(),
+    "facility-show": presented(facilities.get_facility, "station", "code"),
+    "facility-close": presented(
+        facilities.transition_facility, "actor", "station", "code", "status", reason=None
+    ),
     "facility-reopen": lambda a, s: facilities.transition_facility(
         s, a.actor, a.station, a.code, "open"
     ).to_dict(),
-    "facility-inspect": lambda a, s: facilities.inspect_facility(
-        s,
-        a.actor,
-        a.station,
-        a.code,
-        on_date=a.on_date,
-        outcome=a.outcome,
-        interval_days=a.interval_days,
-    ).to_dict(),
-    "facility-overdue": lambda a, s: facilities.overdue_inspections(s, a.on_date),
-    "facility-access": lambda a, s: facilities.station_accessibility(s, a.station),
-    "facility-report": lambda _a, s: facilities.facility_report(s),
+    "facility-inspect": presented(
+        facilities.inspect_facility,
+        "actor",
+        "station",
+        "code",
+        on_date=None,
+        outcome=None,
+        interval_days=None,
+    ),
+    "facility-overdue": call(facilities.overdue_inspections, "on_date"),
+    "facility-access": call(facilities.station_accessibility, "station"),
+    "facility-report": call(facilities.facility_report),
     "lost-register": lambda a, s: lost_property.register_item(
         s,
         a.actor,
@@ -116,49 +124,42 @@ STATION_COMMANDS: dict[str, Handler] = {
     "lost-list": lambda a, s: dicts(
         lost_property.list_items(s, status=a.status, category=a.category, station=a.station)
     ),
-    "lost-show": lambda a, s: lost_property.get_item(s, a.reference).to_dict(),
-    "lost-claim": lambda a, s: lost_property.lodge_claim(
-        s,
-        a.actor,
-        a.reference,
-        claimant=a.claimant,
-        proof=a.proof,
-        claimed_on=a.claimed_on,
-    ).to_dict(),
-    "lost-decide": lambda a, s: lost_property.decide_claim(
-        s,
-        a.actor,
-        a.reference,
-        approve=a.approve,
-        decided_on=a.decided_on,
-        identification=a.identification,
-        reason=a.reason,
-    ).to_dict(),
-    "lost-dispose": lambda a, s: lost_property.dispose_item(
-        s,
-        a.actor,
-        a.reference,
-        disposed_on=a.disposed_on,
-        method=a.method,
-        witness=a.witness,
-    ).to_dict(),
-    "lost-due": lambda a, s: lost_property.retention_due(s, on_date=a.on_date),
-    "lost-search": lambda a, s: lost_property.search_items(
-        s, category=a.category, station=a.station
+    "lost-show": presented(lost_property.get_item, "reference"),
+    "lost-claim": presented(
+        lost_property.lodge_claim, "actor", "reference", claimant=None, proof=None, claimed_on=None
     ),
-    "lost-report": lambda a, s: lost_property.lost_property_report(s, a.from_date, a.to_date),
-    "assist-request": lambda a, s: assistance.request_assistance(
-        s,
-        a.actor,
-        a.reference,
-        a.kind,
-        passenger_name=a.passenger,
-        from_station=a.from_station,
-        to_station=a.to_station,
-        requested_on=a.requested_on,
-        notes=a.notes,
-    ).to_dict(),
-    "assist-show": lambda a, s: assistance.get_booking(s, a.reference).to_dict(),
+    "lost-decide": presented(
+        lost_property.decide_claim,
+        "actor",
+        "reference",
+        approve=None,
+        decided_on=None,
+        identification=None,
+        reason=None,
+    ),
+    "lost-dispose": presented(
+        lost_property.dispose_item,
+        "actor",
+        "reference",
+        disposed_on=None,
+        method=None,
+        witness=None,
+    ),
+    "lost-due": call(lost_property.retention_due, on_date=None),
+    "lost-search": call(lost_property.search_items, category=None, station=None),
+    "lost-report": call(lost_property.lost_property_report, "from_date", "to_date"),
+    "assist-request": presented(
+        assistance.request_assistance,
+        "actor",
+        "reference",
+        "kind",
+        passenger_name="passenger",
+        from_station=None,
+        to_station=None,
+        requested_on=None,
+        notes=None,
+    ),
+    "assist-show": presented(assistance.get_booking, "reference"),
     "assist-confirm": lambda a, s: assistance.transition_booking(
         s, a.actor, a.reference, status="confirmed", staff=a.staff
     ).to_dict(),
@@ -168,18 +169,16 @@ STATION_COMMANDS: dict[str, Handler] = {
     "assist-missed": lambda a, s: assistance.transition_booking(
         s, a.actor, a.reference, status="missed", reason=a.reason
     ).to_dict(),
-    "assist-compensation": lambda a, s: assistance.settle_compensation(
-        s, a.actor, a.reference, outcome=a.outcome, note=a.note
-    ).to_dict(),
-    "assist-sla": lambda a, s: accessibility_reports.assistance_sla(s, a.from_date, a.to_date),
+    "assist-compensation": presented(
+        assistance.settle_compensation, "actor", "reference", outcome=None, note=None
+    ),
+    "assist-sla": call(accessibility_reports.assistance_sla, "from_date", "to_date"),
     "assist-list": lambda a, s: dicts(
         assistance.list_bookings(s, service_date=a.date, station=a.station, status=a.status)
     ),
-    "assist-day": lambda a, s: assistance.station_day_list(s, a.station, a.date),
-    "assist-report": lambda a, s: assistance_reports.assistance_report(s, a.from_date, a.to_date),
-    "assist-pending": lambda a, s: assistance_reports.upcoming_unconfirmed(
-        s, on_date=a.on_date, within_days=a.within_days
-    ),
+    "assist-day": call(assistance.station_day_list, "station", "date"),
+    "assist-report": call(assistance_reports.assistance_report, "from_date", "to_date"),
+    "assist-pending": call(assistance_reports.upcoming_unconfirmed, on_date=None, within_days=None),
     "access-profile-set": lambda a, s: accessibility.set_profile(
         s,
         a.actor,
@@ -193,42 +192,38 @@ STATION_COMMANDS: dict[str, Handler] = {
         assistance_point=a.assistance_point,
         notes=a.notes,
     ).to_dict(),
-    "access-profile": lambda a, s: accessibility_reports.station_profile(
-        s, a.station, on_date=a.on_date
+    "access-profile": call(accessibility_reports.station_profile, "station", on_date=None),
+    "access-audit-record": presented(
+        accessibility.record_audit,
+        "actor",
+        "station",
+        audited_on="on_date",
+        auditor=None,
+        outcome=None,
+        score=None,
+        findings=None,
+        validity_days=None,
     ),
-    "access-audit-record": lambda a, s: accessibility.record_audit(
-        s,
-        a.actor,
-        a.station,
-        audited_on=a.on_date,
-        auditor=a.auditor,
-        outcome=a.outcome,
-        score=a.score,
-        findings=a.findings,
-        validity_days=a.validity_days,
-    ).to_dict(),
-    "access-audit-list": listed(
-        lambda a, s: accessibility.list_audits(s, station_code=a.station, status=a.status)
+    "access-audit-list": listed_kwargs(
+        accessibility.list_audits, station_code="station", status=None
     ),
-    "access-audits-due": lambda a, s: accessibility.audits_due(
-        s, a.on_date, within_days=a.within_days
+    "access-audits-due": call(accessibility.audits_due, "on_date", within_days=None),
+    "access-outage-open": call(
+        access_outages.open_outage,
+        "actor",
+        "station",
+        "code",
+        cause=None,
+        started_on="on_date",
+        expected_restore_on="expected_restore",
+        note=None,
     ),
-    "access-outage-open": lambda a, s: access_outages.open_outage(
-        s,
-        a.actor,
-        a.station,
-        a.code,
-        cause=a.cause,
-        started_on=a.on_date,
-        expected_restore_on=a.expected_restore,
-        note=a.note,
+    "access-outage-restore": call(
+        access_outages.restore_outage, "actor", "reference", restored_on="on_date"
     ),
-    "access-outage-restore": lambda a, s: access_outages.restore_outage(
-        s, a.actor, a.reference, restored_on=a.on_date
-    ),
-    "access-outage-show": lambda a, s: access_outages.outage_detail(s, a.reference),
-    "access-outage-list": listed(
-        lambda a, s: access_outages.list_outages(s, station_code=a.station, status=a.status)
+    "access-outage-show": call(access_outages.outage_detail, "reference"),
+    "access-outage-list": listed_kwargs(
+        access_outages.list_outages, station_code="station", status=None
     ),
     "access-journey": lambda a, s: accessibility_reports.step_free_journey(
         s,
@@ -238,19 +233,23 @@ STATION_COMMANDS: dict[str, Handler] = {
         earliest_min=clock_or_none(a.earliest, field="earliest") or 0,
         min_connection_min=a.min_connection,
     ),
-    "access-compliance": lambda a, s: accessibility_reports.compliance_report(
-        s, a.on_date, station_code=a.station, service_code=a.service, service_date=a.date
+    "access-compliance": call(
+        accessibility_reports.compliance_report,
+        "on_date",
+        station_code="station",
+        service_code="service",
+        service_date="date",
     ),
-    "retail-unit-add": lambda a, s: retail.add_unit(
-        s, a.actor, a.station, a.code, a.kind, a.name, area_sqm=a.area_sqm
-    ).to_dict(),
-    "retail-unit-list": listed(
-        lambda a, s: retail.list_units(s, station_code=a.station, status=a.status, kind=a.kind)
+    "retail-unit-add": presented(
+        retail.add_unit, "actor", "station", "code", "kind", "name", area_sqm=None
     ),
-    "retail-unit-show": lambda a, s: retail.get_unit(s, a.station, a.code).to_dict(),
-    "retail-unit-status": lambda a, s: retail.transition_unit(
-        s, a.actor, a.station, a.code, a.status, reason=a.reason, on_date=a.on_date
-    ).to_dict(),
+    "retail-unit-list": listed_kwargs(
+        retail.list_units, station_code="station", status=None, kind=None
+    ),
+    "retail-unit-show": presented(retail.get_unit, "station", "code"),
+    "retail-unit-status": presented(
+        retail.transition_unit, "actor", "station", "code", "status", reason=None, on_date=None
+    ),
     "retail-tenant-add": lambda a, s: retail.add_tenant(
         s,
         a.actor,
@@ -264,8 +263,8 @@ STATION_COMMANDS: dict[str, Handler] = {
         ),
         terms_days=a.terms_days,
     ).to_dict(),
-    "retail-tenant-list": listed(lambda a, s: retail.list_tenants(s, status=a.status)),
-    "retail-tenant-show": lambda a, s: retail.tenant_billing(s, a.code),
+    "retail-tenant-list": listed_kwargs(retail.list_tenants, status=None),
+    "retail-tenant-show": call(retail.tenant_billing, "code"),
     "retail-tenant-suspend": _tenant_status("suspended"),
     "retail-tenant-reactivate": _tenant_status("active"),
     "retail-lease-create": lambda a, s: leases.create_lease(
@@ -279,12 +278,10 @@ STATION_COMMANDS: dict[str, Handler] = {
         rent_cents_monthly=parse_money_cents(a.rent, field="rent"),
         **_lease_terms(a),
     ).to_dict(),
-    "retail-lease-list": listed(
-        lambda a, s: leases.list_leases(
-            s, station_code=a.station, tenant_code=a.tenant, status=a.status
-        )
+    "retail-lease-list": listed_kwargs(
+        leases.list_leases, station_code="station", tenant_code="tenant", status=None
     ),
-    "retail-lease-show": lambda a, s: lease_billing.lease_detail(s, a.reference),
+    "retail-lease-show": call(lease_billing.lease_detail, "reference"),
     "retail-lease-renew": lambda a, s: lease_lifecycle.renew_lease(
         s,
         a.actor,
@@ -294,15 +291,20 @@ STATION_COMMANDS: dict[str, Handler] = {
         rent_cents_monthly=parse_money_cents(a.rent, field="rent") if a.rent else None,
         **_lease_terms(a),
     ).to_dict(),
-    "retail-lease-terminate": lambda a, s: lease_lifecycle.terminate_lease(
-        s, a.actor, a.reference, on_date=a.on_date, notice_on=a.notice_on, reason=a.reason
-    ).to_dict(),
-    "retail-lease-expire": lambda a, s: lease_lifecycle.expire_lease(
-        s, a.actor, a.reference, on_date=a.on_date
-    ).to_dict(),
-    "retail-rent-invoice": lambda a, s: lease_billing.invoice_rent(
-        s, a.actor, a.reference, period=a.period, issued_on=a.on_date
-    ).to_dict(),
+    "retail-lease-terminate": presented(
+        lease_lifecycle.terminate_lease,
+        "actor",
+        "reference",
+        on_date=None,
+        notice_on=None,
+        reason=None,
+    ),
+    "retail-lease-expire": presented(
+        lease_lifecycle.expire_lease, "actor", "reference", on_date=None
+    ),
+    "retail-rent-invoice": presented(
+        lease_billing.invoice_rent, "actor", "reference", period=None, issued_on="on_date"
+    ),
     "retail-deposit-apply": lambda a, s: lease_billing.apply_deposit(
         s,
         a.actor,
@@ -319,12 +321,8 @@ STATION_COMMANDS: dict[str, Handler] = {
         **amount_cents(a),
         on_date=a.on_date,
     ).to_dict(),
-    "retail-occupancy": lambda a, s: retail_reports.occupancy_report(
-        s, a.on_date, station_code=a.station
-    ),
-    "retail-rent-roll": lambda a, s: retail_reports.rent_roll(
-        s, a.on_date, expiring_within_days=a.expiring_within_days
-    ),
-    "retail-arrears": lambda a, s: retail_reports.arrears_report(s, a.on_date),
+    "retail-occupancy": call(retail_reports.occupancy_report, "on_date", station_code="station"),
+    "retail-rent-roll": call(retail_reports.rent_roll, "on_date", expiring_within_days=None),
+    "retail-arrears": call(retail_reports.arrears_report, "on_date"),
     **STATION_OPS_COMMANDS,
 }

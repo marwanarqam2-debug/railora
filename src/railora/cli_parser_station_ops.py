@@ -6,27 +6,21 @@ from typing import TYPE_CHECKING
 
 from railora.cli_parser_helpers import (
     args,
+    int_flags,
     leaf_table,
     on,
     range_args,
     station_option,
     status,
 )
+from railora.cli_parser_helpers import option_flags as _options
+
+_ints = int_flags
 
 if TYPE_CHECKING:
     import argparse
 
     from railora.cli_parser_helpers import SubParsers
-
-
-def _options(parser: argparse.ArgumentParser, *flags: str, required: bool = False) -> None:
-    for flag in flags:
-        parser.add_argument(flag, required=required, default=None)
-
-
-def _ints(parser: argparse.ArgumentParser, *flags: str, required: bool = False) -> None:
-    for flag in flags:
-        parser.add_argument(flag, type=int, required=required, default=None)
 
 
 def _window(parser: argparse.ArgumentParser) -> None:

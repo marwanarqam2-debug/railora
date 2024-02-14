@@ -25,7 +25,7 @@ def _finding(rule: str, severity: str, crossing: str, detail: str) -> values.Rep
 
 def crossing_audit(store: Store, on_date: str) -> values.Report:
     """Every cross-register disagreement, worst first, as of a day."""
-    day = values.on_day(on_date)
+    audit_day = values.on_day(on_date)
     findings: list[values.Report] = []
     live_proposals = {
         str(row["crossing_code"])
@@ -112,7 +112,7 @@ def crossing_audit(store: Store, on_date: str) -> values.Report:
         "FROM lineside_inspections WHERE sighting_obstructed = 1 "
         "AND remedial_status = 'open' AND remedial_due_on < ? "
         "ORDER BY remedial_due_on",
-        (day.isoformat(),),
+        (audit_day.isoformat(),),
     )
     for row in obstructed:
         findings.append(
@@ -130,7 +130,7 @@ def crossing_audit(store: Store, on_date: str) -> values.Report:
         "FROM crossing_events WHERE status = 'open' "
         "AND severity = 'critical' AND occurred_on < date(?, '-30 days') "
         "ORDER BY occurred_on",
-        (day.isoformat(),),
+        (audit_day.isoformat(),),
     )
     for row in stale_critical:
         findings.append(
@@ -148,7 +148,7 @@ def crossing_audit(store: Store, on_date: str) -> values.Report:
         "AND a.id = (SELECT MAX(later.id) FROM crossing_assessments later "
         "WHERE later.crossing_code = a.crossing_code) "
         "ORDER BY a.next_review_on",
-        (day.isoformat(),),
+        (audit_day.isoformat(),),
     )
     for row in overdue_reviews:
         findings.append(
@@ -163,10 +163,10 @@ def crossing_audit(store: Store, on_date: str) -> values.Report:
     findings.sort(
         key=lambda f: (severity_order[str(f["severity"])], str(f["crossing"]), str(f["rule"]))
     )
-    return {
-        "on": day.isoformat(),
-        "findings": findings,
-        "finding_count": len(findings),
-        "critical": sum(1 for f in findings if f["severity"] == "critical"),
-        "clean": not findings,
-    }
+    return values.dated_entry(
+        audit_day,
+        findings=findings,
+        finding_count=len(findings),
+        critical=sum(1 for f in findings if f["severity"] == "critical"),
+        clean=not findings,
+    )

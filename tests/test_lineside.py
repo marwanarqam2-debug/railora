@@ -8,7 +8,7 @@ from datetime import date
 from railora import crossing_reports as reports
 from railora import crossings, lineside
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
+from railora_fixtures import DAY, ServiceTestCase, build_crossing, table_names, upgraded_store
 from test_crossings import CrossingTestCase
 
 
@@ -344,10 +344,10 @@ class CrossingCliTests(ServiceTestCase):
 
 
 class MigrationTests(ServiceTestCase):
-    def test_v53_database_upgrades_to_v54(self) -> None:
+    def test_v53_database_upgrades_to_current(self) -> None:
         upgraded = upgraded_store(self.tmp.name, upto=53)
         try:
-            self.assertEqual(upgraded.schema_version, 54)
+            self.assertEqual(upgraded.schema_version, 55)
             names = table_names(upgraded)
             for table in (
                 "cleaning_inspections",
@@ -372,17 +372,8 @@ class MigrationTests(ServiceTestCase):
             upgraded.close()
 
     def test_crossing_register_survives_reopen(self) -> None:
-        crossings.register_crossing(
-            self.store,
-            "sam",
-            "LC1",
-            name="Mill Lane",
-            section_from="ALP",
-            section_to="BRK",
-            position_m=3000,
-            installed_on="2020-01-01",
-        )
-        self.assertEqual(self.store.schema_version, 54)
+        build_crossing(self.store)
+        self.assertEqual(self.store.schema_version, 55)
         self.assertEqual(crossings.get_crossing(self.store, "LC1").kind, "passive")
 
 

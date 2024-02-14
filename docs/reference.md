@@ -3040,6 +3040,197 @@ drills due, a scorecard with unjudged components) exit 1.
 - `station ops-scorecards --from DATE --to DATE` — every station
   ranked, unjudged stations last.
 
+## structure
+
+Tunnels, bridges, viaducts, culverts and retaining walls on their
+sections, with examination regimes, graded defects, remedial
+works, tunnel life-safety systems, bridge strikes, scour and
+flood watches, and structural restrictions enforced in
+scheduling. References are minted per register (`SI…`
+examinations, `SD…` defects, `SW…` works, `ST…` system tests,
+`BS…` strikes, `WA…` watches, `XR…` restrictions). Partial
+answers (examinations due, an unready tunnel, a health index with
+unjudged components, live restrictions, watch alarms) exit 1.
+Money is USD cents; axle loads are tenths of a tonne.
+
+### Register and fit
+
+- `structure add CODE --kind KIND --name NAME --section-from FROM
+  --section-to TO --chainage-m N --length-m N
+  --max-axle-tenths-t N [--span-m N] [--height-m N]
+  [--clearance-mm N] [--width-mm N] [--gauge-mm N] [--built DATE]
+  [--condition GRADE] [--asset CODE] [--watercourse NAME]` —
+  kinds: `tunnel`, `bridge`, `viaduct`, `culvert`,
+  `retaining_wall`. Bridges and viaducts state a span, retaining
+  walls a height, tunnels a width, and anything a train passes
+  through or under a clearance. Chainage plus length may not
+  overrun the section; a linked asset must suit the kind and
+  share the section.
+- `structure list [--kind KIND] [--condition GRADE]
+  [--status STATUS] [--section-from FROM --section-to TO]
+  [--on DATE]`, `structure show CODE [--on DATE]` — worst
+  condition first; a dated answer adds age and inspection
+  staleness.
+- `structure status CODE STATUS [--reason TEXT]` — `active`,
+  `restricted`, `closed`, `retired`. Restricting or closing
+  needs a reason; closing or retiring is refused while
+  restrictions bind the section, retiring while defects stand
+  open.
+- `structure check-unit CODE UNIT` — axle load, gauge and height
+  judged against the structure. A unit that never stated a
+  dimension does not fit by silence. Stock states the dimensions
+  with `stock add UNIT --axle-load-tenths-t N --gauge-mm N
+  --height-mm N`.
+
+### Examinations, defects and works
+
+- `structure inspect CODE --regime REGIME --date DATE
+  --inspector NAME --condition GRADE [--severity SEVERITY]
+  [--findings TEXT] [--asset-inspection REF]
+  [--defect-category KIND --defect-grade N]` — regimes:
+  `principal` (2190 days), `detailed` (730), `general` (182).
+  Recording restates structure and linked-asset condition; a
+  defect found is raised in the same transaction.
+- `structure inspections [--structure CODE] [--regime REGIME]
+  [--severity SEVERITY]`, `structure inspection-show REF`,
+  `structure inspections-due --on DATE` — a regime never examined
+  is due now.
+- `structure defect-report CODE --category KIND --grade N
+  --description TEXT --date DATE [--inspection REF]
+  [--possession ID]` — categories: `cracking`,
+  `corrosion`, `scour`, `deformation`, `leakage`, `spalling`,
+  `vegetation`, `drainage`, `other`. The grade sets the remedial
+  clock: 730/365/180/30/7 days for grades 1–5.
+- `structure defects [--structure CODE] [--status STATUS]
+  [--category KIND] [--on DATE]`, `structure defect-show REF`,
+  `structure defect-monitor|defect-planned|defect-reopen REF`,
+  `structure defect-close REF --on DATE [--note TEXT]`.
+- `structure work-plan CODE --kind KIND --title TEXT --date
+  DATE [--defect REF] [--possession ID] [--estimate MONEY]
+  [--contractor NAME]` — remedial work names its defect and
+  moves it to remedial-planned; a linked possession must close
+  the structure's section.
+- `structure works [--structure CODE] [--status STATUS]
+  [--kind KIND]`,
+  `structure work-show REF`, `structure work-approve REF`
+  (second person), `structure work-start|work-cancel REF`,
+  `structure work-complete REF --on DATE --actual MONEY
+  [--close-defect]` — estimate variance is derived.
+
+### Tunnel systems and evacuation
+
+- `structure system-add CODE --system KIND --name NAME
+  --installed DATE [--interval-days N] [--spacing-m N]
+  [--capacity-note TEXT]` — tunnels only; systems:
+  `ventilation`, `lighting`, `fire_detection`,
+  `fire_suppression`, `cross_passage`, `communications`,
+  `drainage`. Cross-passages state spacing, nothing else may.
+  Default test cycles: fire detection 30 days, ventilation,
+  lighting and communications 90, the rest 180.
+- `structure systems [--structure CODE] [--system KIND]
+  [--status STATUS] [--on DATE]`, `structure system-show CODE
+  SYSTEM NAME`, `structure system-status CODE SYSTEM NAME STATUS
+  [--reason TEXT]` — `operational` cannot be
+  asserted; it is earned by a passing test.
+- `structure system-test CODE --system KIND --name NAME --date
+  DATE --tester NAME --result pass|degraded|fail
+  [--measured-value N --measured-unit TEXT] [--findings TEXT]` —
+  the result restates the system status.
+- `structure system-tests [--structure CODE] [--result RESULT]`,
+  `structure evacuation CODE --on DATE` — ready only when
+  ventilation, lighting, fire detection and cross-passages are
+  present and none failed or offline; longest walk is half the
+  widest cross-passage spacing.
+
+### Strikes and watches
+
+- `structure strike CODE --date DATE --at HH:MM --vehicle
+  KIND --vehicle-height-mm N --damage none|minor|major|critical
+  [--incident ID] [--crossing CODE] [--road-closed]
+  [--delay-min N] [--description TEXT]` — bridges and viaducts;
+  clearance is frozen as it stood that day, damage raises a
+  graded defect, critical damage restates condition.
+- `structure strikes [--structure CODE] [--status STATUS]
+  [--damage DAMAGE]`, `structure strike-show REF`,
+  `structure strike-investigate|strike-close REF` — a major or
+  critical strike cannot close over open grade-4+ defects.
+- `structure watch CODE --kind scour|flood|ice|wind|heat
+  --level normal|watch|warning|alarm --starts DATE --ends DATE
+  --action TEXT [--weather REF] [--river-level-mm N]
+  [--threshold-mm N]` — scour and flood need a structure over
+  water and both river figures; one live watch per kind.
+- `structure watches [--structure CODE] [--kind KIND]
+  [--status STATUS] [--on DATE]`, `structure watch-show REF`,
+  `structure watch-stand-down REF --on DATE`,
+  `structure watch-board --on DATE` — a watch whose river reaches
+  its threshold escalates itself to alarm.
+
+### Restrictions and scheduling
+
+- `structure restrict CODE --kind speed|axle_load|gauge|closure
+  --imposed DATE --expires DATE --reason TEXT [--limit-kmh N]
+  [--max-axle-tenths-t N] [--max-height-mm N] [--defect REF]` —
+  needs justification the register can see (linked defect,
+  restricted or closed structure, poor or critical condition,
+  grade-4+ defect) and must tighten the limit it replaces.
+  Imposing restricts the structure, or closes it for a closure.
+- `structure restrictions [--structure CODE] [--kind KIND]
+  [--status STATUS] [--section-from FROM --section-to TO]
+  [--on DATE]`, `structure restriction-show REF`,
+  `structure restriction-lift REF --on DATE [--note TEXT]` —
+  lifting is a second person's act; lifting the last live
+  restriction reactivates a restricted structure, never a
+  closed one.
+- `structure limits FROM TO --on DATE` — effective speed, tightest
+  axle and height caps, and closure state for a section.
+  Publishing a service and assigning a unit enforce all of it:
+  closed structures, closures, speed limits a leg is timetabled
+  faster than, and axle/height caps bar the service or unit.
+
+### Health, plan, analytics and reference
+
+- `structure health-index CODE --on DATE`,
+  `structure health-register --on DATE` — condition 25, defects
+  25, inspections 20, restrictions 10, systems 10 (tunnels),
+  events 10; unjudged components are excluded with the judged
+  weight stated.
+- `structure plan --on DATE [--horizon-days N]` — examinations,
+  remedies, works and system tests due in the horizon, overdue
+  first, estimated works cost totalled.
+- `structure report --from DATE --to DATE`,
+  `structure snapshot --on DATE`.
+- `structure defect-ageing --on DATE`,
+  `structure examination-compliance --on DATE`,
+  `structure strike-profile --from DATE --to DATE`,
+  `structure restriction-burden --from DATE --to DATE`,
+  `structure readiness-board --on DATE`,
+  `structure watch-history --from DATE --to DATE` — ageing,
+  compliance, strike delay, restriction-days, tunnel readiness
+  and watch history.
+- `structure defect-recurrence --from DATE --to DATE`,
+  `structure works-variance --from DATE --to DATE`,
+  `structure findings-trend --from DATE --to DATE`,
+  `structure system-reliability --from DATE --to DATE` — repeat
+  defects by structure and category with closure clocks, estimated
+  against actual works spend by kind and contractor, examination
+  severity and inspector concentration, and tunnel system pass
+  rates with overdue test clocks.
+- `structure age-profile --on DATE`,
+  `structure restriction-audit --on DATE` — the estate by age band
+  (unknown build dates counted, not dropped) and live restrictions
+  by remaining life, expired-but-active named.
+- `structure export-csv KIND --path FILE`,
+  `structure export-snapshot` — one register (structures,
+  inspections, defects, works, systems, tests, strikes, watches,
+  restrictions) as formula-safe CSV, or the whole estate as one
+  JSON snapshot with register counts.
+- `structure handbook [--topic TOPIC] [--search WORD]`,
+  `structure glossary [--term TERM] [--search WORD]`,
+  `structure standards [--standard NAME] [--search WORD]` — the
+  procedures, vocabulary and enforced cycles/clocks/weights,
+  read from the same constants the domain enforces.
+
+
 ## report
 
 - `report daily DATE`

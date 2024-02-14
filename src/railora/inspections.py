@@ -205,27 +205,18 @@ def plan_shift(
     return get_shift(store, reference)
 
 
-def list_shifts(
-    store: Store,
-    *,
-    status: str | None = None,
-    inspector_code: str | None = None,
-    on_date: str | None = None,
-    station_code: str | None = None,
-    service_code: str | None = None,
-) -> list[InspectionShift]:
-    wanted = values.choice_or_none(status, SHIFT_STATUSES, field="status")
-    inspector = values.code_or_none(inspector_code, field="inspector code")
-    day = values.date_or_none(on_date, field="date")
-    station = network.station_code_or_none(store, station_code)
-    service = values.code_or_none(service_code, field="service code")
-    return store.query(
-        _SHIFT_SELECT + "WHERE (? IS NULL OR h.status = ?) AND (? IS NULL OR h.inspector_code = ?) "
-        "AND (? IS NULL OR h.shift_date = ?) AND (? IS NULL OR h.station_code = ?) "
-        "AND (? IS NULL OR s.code = ?) ORDER BY h.shift_date, h.starts_min, h.reference",
-        records.nullable_params(wanted, inspector, day, station, service),
-        _shift_from_row,
-    )
+list_shifts = records.list_factory(
+    _SHIFT_SELECT,
+    _shift_from_row,
+    "h.shift_date, h.starts_min, h.reference",
+    (
+        records.choice_filter("status", "h.status", SHIFT_STATUSES, field="status"),
+        records.code_filter("inspector_code", "h.inspector_code", field="inspector code"),
+        records.date_filter("on_date", "h.shift_date", field="date"),
+        records.station_filter("h.station_code"),
+        records.code_filter("service_code", "s.code", field="service code"),
+    ),
+)
 
 
 def transition_shift(

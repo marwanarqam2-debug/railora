@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from railora import records, tickets, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 GROUP_STATUSES = ("enquiry", "confirmed", "paid", "cancelled")
 _DISCOUNT_TIERS = ((50, 30), (20, 20), (10, 10))
@@ -51,7 +51,7 @@ class GroupBooking(records.LegRecord):
     def total_cents(self) -> int:
         return values.percent_of(self.gross_cents, 100 - self.discount_percent)
 
-    presentation_drop = ("id", "price_cents", "paid_cents")
+    presentation_drop_extra = ("price_cents", "paid_cents")
 
     def presentation_extra(self) -> values.Report:
         return records.money_presentation(
@@ -111,46 +111,39 @@ def create_group(
         if expiry is not None and expiry > service.service_date:
             raise ValidationError("hold expiry must not be after the service date")
         reference = records.new_reference(store, "group_bookings", "G")
-        group_id = store.insert_id(
+        group_id = store.insert_audited(
+            who,
             "INSERT INTO group_bookings(reference, service_id, fare_id, origin_code, "
             "destination_code, travel_class, organiser, group_name, seats_requested, "
             "price_cents, discount_percent, status, hold_expires_on, created_by, "
             "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'enquiry', ?, ?, ?)",
             (
-                reference,
-                service.id,
-                fare.id,
-                start.code,
-                end.code,
-                travel_class,
+                *tickets.leg_params(reference, service, fare, start, end, travel_class),
                 organiser_name,
                 name,
                 block,
                 unit_price,
                 discount_percent(block),
                 expiry,
-                who,
-                utc_now_iso(),
             ),
-        )
-        store.audit(
-            who,
-            "ticket.group_create",
-            "group_booking",
-            reference,
-            f"{name} {block} seats {service.ref}",
+            (
+                "ticket.group_create",
+                "group_booking",
+                reference,
+                f"{name} {block} seats {service.ref}",
+            ),
         )
         del group_id
     return get_group(store, reference)
 
 
 def members(store: Store, group_id: int) -> list[values.Report]:
-    rows = store.fetchall(
+    member_rows = store.fetchall(
         "SELECT id, passenger_name, ticket_reference FROM group_members "
         "WHERE group_id = ? ORDER BY id",
         (group_id,),
     )
-    return [dict(row) for row in rows]
+    return [dict(row) for row in member_rows]
 
 
 def group_detail(store: Store, reference: str) -> values.Report:
@@ -185,12 +178,16 @@ def add_member(store: Store, actor: str | None, reference: str, traveller: str) 
                 f"{name} is already named in group {group.reference}",
                 code="group_member_duplicate",
             )
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO group_members(group_id, passenger_name, created_by, created_at) "
             "VALUES (?, ?, ?, ?)",
-            (group.id, name, who, utc_now_iso()),
+            (
+                group.id,
+                name,
+            ),
+            ("ticket.group_member_add", "group_booking", group.reference, name),
         )
-        store.audit(who, "ticket.group_member_add", "group_booking", group.reference, name)
     return group_detail(store, reference)
 
 
@@ -253,16 +250,15 @@ def confirm_group(
     return get_group(store, reference)
 
 
-def list_groups(
-    store: Store, *, status: str | None = None, service_code: str | None = None
-) -> list[GroupBooking]:
-    wanted = values.choice_or_none(status, GROUP_STATUSES, field="status")
-    return store.query(
-        _GROUP_SELECT
-        + "WHERE (? IS NULL OR g.status = ?) AND (? IS NULL OR s.code = ?) ORDER BY g.id",
-        records.nullable_params(wanted, service_code),
-        _group_from_row,
-    )
+list_groups = records.list_factory(
+    _GROUP_SELECT,
+    _group_from_row,
+    "g.id",
+    (
+        records.choice_filter("status", "g.status", GROUP_STATUSES, field="status"),
+        records.value_filter("service_code", "s.code"),
+    ),
+)
 
 
 def group_report(store: Store, from_date: str, to_date: str) -> values.Report:
@@ -298,13 +294,13 @@ def group_occupancy(store: Store, service_code: str, service_date: str) -> value
         store, service_code, service_date, "group bookings"
     )
     availability = tickets.seat_availability(store, service)
-    rows = store.fetchall(
+    occupancy_rows = store.fetchall(
         "SELECT status, COUNT(*) AS groups, COALESCE(SUM(seats_requested), 0) AS seats "
         "FROM group_bookings WHERE service_id = ? AND status IN ('confirmed', 'paid') "
         "GROUP BY status",
         (service.id,),
     )
-    by_status = {str(row["status"]): row for row in rows}
+    by_status = {str(row["status"]): row for row in occupancy_rows}
     confirmed = by_status.get("confirmed")
     paid = by_status.get("paid")
     seats = records.as_int(availability["seats"])

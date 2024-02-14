@@ -238,7 +238,7 @@ def require_unit_protection(store: Store, service: timetable.Service, unit_code:
 
 
 @dataclass(frozen=True)
-class SpadEvent(records.Record):
+class SpadEvent(records.ReferencedRecord):
     id: int
     reference: str
     signal_code: str
@@ -253,10 +253,9 @@ class SpadEvent(records.Record):
     service: str | None = None
     section: str | None = None
 
-    presentation_drop = ("id", "service_id", "occurred_min")
+    presentation_drop_extra = ("service_id", "occurred_min")
 
-    def presentation_extra(self) -> values.Report:
-        return {"occurred_at": values.format_clock(self.occurred_min)}
+    presentation_clocks = (("occurred_at", "occurred_min"),)
 
 
 _SPAD_SELECT = (

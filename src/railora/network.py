@@ -16,7 +16,7 @@ from typing import ClassVar
 
 from railora import records, values
 from railora.errors import ConflictError, NotFoundError, ValidationError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 from railora.values import (
     parse_date,
     require_code,
@@ -98,7 +98,8 @@ def add_station(
     with store.mutation(actor) as who:
         if store.fetchone("SELECT code FROM stations WHERE code = ?", (station.code,)):
             raise ConflictError(f"station {station.code} already exists", code="station_exists")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO stations(code, name, platforms, zone, step_free, opened_on, "
             "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (
@@ -108,11 +109,9 @@ def add_station(
                 station.zone,
                 int(station.step_free),
                 station.opened_on,
-                who,
-                utc_now_iso(),
             ),
+            ("station.add", "station", station.code, station.name),
         )
-        store.audit(who, "station.add", "station", station.code, station.name)
     return station
 
 
@@ -174,12 +173,20 @@ def add_section(
             raise ConflictError(
                 f"a section already connects {start} and {end}", code="section_exists"
             )
-        section_id = store.insert_id(
+        section_id = store.insert_audited(
+            who,
             "INSERT INTO sections(from_code, to_code, length_m, tracks, max_speed_kmh, "
             "electrified, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (start, end, length, track_count, speed, int(bool(electrified)), who, utc_now_iso()),
+            (
+                start,
+                end,
+                length,
+                track_count,
+                speed,
+                int(bool(electrified)),
+            ),
+            ("section.add", "section", lambda row_id: str(row_id), f"{start}-{end}"),
         )
-        store.audit(who, "section.add", "section", str(section_id), f"{start}-{end}")
     return get_section(store, section_id)
 
 
@@ -202,12 +209,12 @@ def list_sections(store: Store, *, station: str | None = None) -> list[Section]:
 
 
 def section_between(store: Store, first: str, second: str) -> Section | None:
-    row = store.fetchone(
+    return store.optional(
         "SELECT * FROM sections WHERE (from_code = ? AND to_code = ?) "
         "OR (from_code = ? AND to_code = ?)",
         (first, second, second, first),
+        _section_from_row,
     )
-    return _section_from_row(row) if row is not None else None
 
 
 def require_section(store: Store, from_code: str, to_code: str) -> Section:

@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 from railora import certifications, crew, network, records, values
 from railora.errors import ConflictError, Transitions, require_transition
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 from railora.values import parse_date, require_choice
 
 STATION_DUTIES = (
@@ -47,7 +47,7 @@ _SHIFT_TRANSITIONS: Transitions = {
 
 
 @dataclass(frozen=True)
-class StationShift(records.Record):
+class StationShift(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -61,7 +61,7 @@ class StationShift(records.Record):
     note: str
     planned_by: str
 
-    presentation_drop = ("id", "starts_min", "ends_min", "shift_date")
+    presentation_drop_extra = ("starts_min", "ends_min", "shift_date")
 
     @property
     def minutes(self) -> int:
@@ -146,24 +146,26 @@ def plan_shift(
     )
     note_text = values.note_text(note)
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
+        shift_station = network.require_station_code(store, station_code)
         member = crew.get_member(store, crew_code)
-        if chosen_duty in QUALIFIED_DUTIES and station not in member.qualifications:
+        if chosen_duty in QUALIFIED_DUTIES and shift_station not in member.qualifications:
             raise ConflictError(
-                f"{member.code} is not qualified for {station}, so cannot work {chosen_duty} there",
+                f"{member.code} is not qualified for {shift_station}, "
+                f"so cannot work {chosen_duty} there",
                 code="station_shift_unqualified",
             )
         if cert is not None:
             _require_certificate(store, member, cert, day)
         _require_no_overlap(store, member.code, day, starts, ends)
         reference = records.new_reference(store, "station_shifts", "SS")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO station_shifts(reference, station_code, crew_code, duty, "
             "shift_date, starts_min, ends_min, required_cert, note, planned_by, "
             "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                station,
+                shift_station,
                 member.code,
                 chosen_duty,
                 day,
@@ -171,11 +173,9 @@ def plan_shift(
                 ends,
                 cert,
                 note_text,
-                who,
-                utc_now_iso(),
             ),
+            ("station_shift.plan", "station_shift", reference, chosen_duty),
         )
-        store.audit(who, "station_shift.plan", "station_shift", reference, chosen_duty)
     return get_shift(store, reference)
 
 
@@ -219,11 +219,11 @@ def station_day_coverage(store: Store, station_code: str, on_date: str) -> value
     gaps inside the staffed span, so a thin roster cannot hide behind
     a headcount.
     """
-    station = network.require_station_code(store, station_code)
+    coverage_station = network.require_station_code(store, station_code)
     day = parse_date(on_date, field="date").isoformat()
     shifts = [
         shift
-        for shift in list_shifts(store, station_code=station, shift_date=day)
+        for shift in list_shifts(store, station_code=coverage_station, shift_date=day)
         if shift.status in ("planned", "active", "completed")
     ]
     duties_present = sorted({shift.duty for shift in shifts})
@@ -240,7 +240,7 @@ def station_day_coverage(store: Store, station_code: str, on_date: str) -> value
             )
         cursor = max(cursor or 0, shift.ends_min)
     return {
-        "station": station,
+        "station": coverage_station,
         "date": day,
         "shifts": [shift.to_dict() for shift in shifts],
         "staff": sorted({shift.crew_code for shift in shifts}),

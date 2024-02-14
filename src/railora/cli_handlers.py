@@ -8,7 +8,7 @@ handlers present every row through the one mapping here.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date
 from typing import Protocol, TypedDict, TypeVar
 
@@ -28,13 +28,107 @@ class Presentable(Protocol):
 T = TypeVar("T", bound=Presentable)
 
 
-def dicts(items: list[T]) -> list[values.Report]:
+def dicts(items: Sequence[T]) -> list[values.Report]:
     return [item.to_dict() for item in items]
 
 
 def listed(fn: Callable[[argparse.Namespace, Store], list[T]]) -> Handler:
     """A list handler: run the domain listing, present every row."""
     return lambda a, s: dicts(fn(a, s))
+
+
+def _bound(
+    args: argparse.Namespace, pos: tuple[str, ...], kw: dict[str, str | None]
+) -> tuple[list[object], dict[str, object]]:
+    """Positional and keyword domain arguments from parsed attributes.
+
+    A keyword mapped to None reads the attribute of the same name;
+    a keyword mapped to a string reads that attribute, which is how
+    --station feeds station_code without restating the translation
+    in every dispatch table.
+    """
+    return [getattr(args, name) for name in pos], {
+        name: getattr(args, attr or name) for name, attr in kw.items()
+    }
+
+
+def _invoke(
+    fn: Callable[..., object],
+    args: argparse.Namespace,
+    store: Store,
+    pos: tuple[str, ...],
+    kw: dict[str, str | None],
+) -> object:
+    positional, keywords = _bound(args, pos, kw)
+    return fn(store, *positional, **keywords)
+
+
+def call(fn: Callable[..., object], *pos: str, **kw: str | None) -> Handler:
+    """A handler calling one domain function with mapped attributes."""
+    return lambda a, s: _invoke(fn, a, s, pos, kw)
+
+
+def presented(fn: Callable[..., Presentable], *pos: str, **kw: str | None) -> Handler:
+    """As call, presenting the returned record as a dict."""
+    return lambda a, s: _invoke(fn, a, s, pos, kw).to_dict()  # type: ignore[attr-defined]
+
+
+def listed_kwargs(fn: Callable[..., list[T]], *pos: str, **kw: str | None) -> Handler:
+    """As call, presenting every row of a domain listing."""
+    return lambda a, s: dicts(_invoke(fn, a, s, pos, kw))  # type: ignore[arg-type]
+
+
+def reference_handler(
+    search: Callable[[str], object],
+    entry: Callable[[str], object],
+    whole: Callable[[], object],
+    key_attr: str,
+) -> Handler:
+    """A handbook/glossary leaf: search, one entry, or the whole table.
+
+    Every reference leaf takes the same --search/--topic style pair;
+    stating the precedence once keeps domains from restating the
+    nested conditional per handbook, glossary and standards leaf.
+    """
+    return lambda a, _s: (
+        search(a.search)
+        if a.search
+        else entry(getattr(a, key_attr))
+        if getattr(a, key_attr)
+        else whole()
+    )
+
+
+class HandbookModule(Protocol):
+    """A domain module serving one operator handbook."""
+
+    def handbook_search(self, word: str) -> object: ...
+
+    def handbook_entry(self, topic: str) -> object: ...
+
+    def handbook(self) -> object: ...
+
+
+class GlossaryModule(Protocol):
+    """A domain module serving one glossary."""
+
+    def glossary_search(self, word: str) -> object: ...
+
+    def glossary_entry(self, term: str) -> object: ...
+
+    def glossary(self) -> object: ...
+
+
+def handbook_handler(module: HandbookModule) -> Handler:
+    """The handbook leaf for a domain module serving one handbook."""
+    return reference_handler(
+        module.handbook_search, module.handbook_entry, module.handbook, "topic"
+    )
+
+
+def glossary_handler(module: GlossaryModule) -> Handler:
+    """The glossary leaf for a domain module serving one glossary."""
+    return reference_handler(module.glossary_search, module.glossary_entry, module.glossary, "term")
 
 
 def parse_weekdays(text: str) -> tuple[int, ...]:

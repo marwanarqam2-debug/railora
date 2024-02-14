@@ -76,12 +76,12 @@ def _require_estimable(possession: possessions.Possession) -> None:
 
 
 def _draft_estimate(store: Store, possession_id: int, category: str) -> CostEstimate | None:
-    row = store.fetchone(
+    return store.optional(
         "SELECT * FROM possession_estimates WHERE possession_id = ? "
         "AND category = ? AND status = 'draft'",
         (possession_id, category),
+        _estimate_from_row,
     )
-    return _estimate_from_row(row) if row is not None else None
 
 
 def _audit_cost(
@@ -105,12 +105,12 @@ get_estimate = records.key_getter(
 
 
 def _approved_estimate(store: Store, possession_id: int, category: str) -> CostEstimate | None:
-    row = store.fetchone(
+    return store.optional(
         "SELECT * FROM possession_estimates WHERE possession_id = ? "
         "AND category = ? AND status = 'approved'",
         (possession_id, category),
+        _estimate_from_row,
     )
-    return _estimate_from_row(row) if row is not None else None
 
 
 def add_estimate(

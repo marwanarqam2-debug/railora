@@ -18,11 +18,14 @@ from railora import signalling_reports as reports
 from railora import signalling_routes as routes
 from railora.cli_handlers import (
     Handler,
+    call,
     clock_window,
     dated,
     horizon_plan,
     inspection_kwargs,
     listed,
+    listed_kwargs,
+    presented,
     register_kwargs,
     section_pair,
     transitions,
@@ -50,11 +53,11 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
             s, kind=a.kind, status=a.status, station_code=a.station, **section_pair(a)
         )
     ],
-    "show": lambda a, s: failures.signal_detail(s, a.code, on_date=a.on_date),
+    "show": call(failures.signal_detail, "code", on_date=None),
     "inspect": lambda a, s: signalling.inspect_signal(
         s, a.actor, a.code, **inspection_kwargs(a, condition_default="good")
     ),
-    "retire": lambda a, s: signalling.retire_signal(s, a.actor, a.code).to_dict(),
+    "retire": presented(signalling.retire_signal, "actor", "code"),
     "failure-report": lambda a, s: failures.report_failure(
         s,
         a.actor,
@@ -73,9 +76,7 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
         restored_min=parse_clock(a.at, field="at"),
         note=a.note or "",
     ).to_dict(),
-    "failures": listed(
-        lambda a, s: failures.list_failures(s, signal_code=a.signal, status=a.status, mode=a.mode)
-    ),
+    "failures": listed_kwargs(failures.list_failures, signal_code="signal", status=None, mode=None),
     "route-set": lambda a, s: routes.set_route(
         s,
         a.actor,
@@ -121,16 +122,11 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
             s, status=a.status, on_date=a.on_date, **section_pair(a)
         )
     ),
-    "protection-fit": lambda a, s: protection.fit_unit(
-        s,
-        a.actor,
-        a.unit,
-        system=a.system,
-        fitted_on=a.fitted,
-        expires_on=a.expires,
-    ).to_dict(),
-    "protection-list": listed(lambda a, s: protection.list_fitments(s, system=a.system)),
-    "protection-show": lambda a, s: protection.get_fitment(s, a.unit).to_dict(),
+    "protection-fit": presented(
+        protection.fit_unit, "actor", "unit", system=None, fitted_on="fitted", expires_on="expires"
+    ),
+    "protection-list": listed_kwargs(protection.list_fitments, system=None),
+    "protection-show": presented(protection.get_fitment, "unit"),
     "protection-check": lambda a, s: protection.check_unit(
         s, timetable.get_service(s, a.service, a.date), a.unit
     ),
@@ -146,33 +142,31 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
         driver_code=a.driver,
         incident_id=a.incident,
     ).to_dict(),
-    "spad-list": listed(
-        lambda a, s: protection.list_spads(
-            s, signal_code=a.signal, from_date=a.from_date, to_date=a.to_date
-        )
+    "spad-list": listed_kwargs(
+        protection.list_spads, signal_code="signal", from_date=None, to_date=None
     ),
-    "report": lambda a, s: reports.signalling_report(s, a.from_date, a.to_date),
+    "report": call(reports.signalling_report, "from_date", "to_date"),
     "inspection-plan": horizon_plan(reports.inspection_plan, default_days=30),
     "route-conflicts": lambda a, s: routes.route_preview(
         s, a.from_signal, a.to_signal, route_date=a.on_date, **clock_window(a)
     ),
     "protection-expiry": horizon_plan(protection.expiry_plan, default_days=90),
-    "failure-history": lambda a, s: failures.failure_history(s, a.code),
-    "reliability": lambda a, s: reliability.reliability_report(s, a.from_date, a.to_date),
-    "mode-pareto": lambda a, s: reliability.mode_pareto(s, a.from_date, a.to_date),
-    "place-reliability": lambda a, s: reliability.place_reliability(s, a.from_date, a.to_date),
-    "degraded-summary": lambda a, s: reliability.degraded_summary(s, a.from_date, a.to_date),
-    "spad-summary": lambda a, s: reliability.spad_summary(s, a.from_date, a.to_date),
-    "monthly-trend": lambda a, s: reliability.monthly_trend(s, a.from_date, a.to_date),
-    "inventory": lambda a, s: coverage.signal_inventory(s, on_date=a.on_date),
+    "failure-history": call(failures.failure_history, "code"),
+    "reliability": call(reliability.reliability_report, "from_date", "to_date"),
+    "mode-pareto": call(reliability.mode_pareto, "from_date", "to_date"),
+    "place-reliability": call(reliability.place_reliability, "from_date", "to_date"),
+    "degraded-summary": call(reliability.degraded_summary, "from_date", "to_date"),
+    "spad-summary": call(reliability.spad_summary, "from_date", "to_date"),
+    "monthly-trend": call(reliability.monthly_trend, "from_date", "to_date"),
+    "inventory": call(coverage.signal_inventory, on_date=None),
     "inspection-forecast": horizon_plan(coverage.inspection_forecast, default_days=90),
-    "protection-coverage": lambda a, s: coverage.protection_coverage(s, on_date=a.on_date),
-    "expiry-forecast": lambda a, s: coverage.expiry_forecast(s, on_date=a.on_date),
-    "service-coverage": lambda a, s: coverage.service_coverage(s, on_date=a.on_date),
-    "route-utilisation": lambda a, s: coverage.route_utilisation(s, a.from_date, a.to_date),
-    "coverage-report": lambda a, s: coverage.coverage_report(s, on_date=a.on_date),
-    "severity-summary": lambda a, s: analytics.severity_summary(s, a.from_date, a.to_date),
-    "restoration-summary": lambda a, s: analytics.restoration_summary(s, a.from_date, a.to_date),
-    "demand-map": lambda a, s: analytics.demand_map(s, on_date=a.on_date),
-    "level-matrix": lambda a, s: analytics.level_matrix(s, on_date=a.on_date),
+    "protection-coverage": call(coverage.protection_coverage, on_date=None),
+    "expiry-forecast": call(coverage.expiry_forecast, on_date=None),
+    "service-coverage": call(coverage.service_coverage, on_date=None),
+    "route-utilisation": call(coverage.route_utilisation, "from_date", "to_date"),
+    "coverage-report": call(coverage.coverage_report, on_date=None),
+    "severity-summary": call(analytics.severity_summary, "from_date", "to_date"),
+    "restoration-summary": call(analytics.restoration_summary, "from_date", "to_date"),
+    "demand-map": call(analytics.demand_map, on_date=None),
+    "level-matrix": call(analytics.level_matrix, on_date=None),
 }

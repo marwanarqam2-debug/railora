@@ -26,7 +26,7 @@ BASE_WEEKLY_MIN = 40 * 60
 
 
 @dataclass(frozen=True)
-class PayRate(records.Record):
+class PayRate(records.ReferencedRecord):
     id: int
     role: str
     hourly_cents: int
@@ -34,14 +34,13 @@ class PayRate(records.Record):
     effective_from: str
     created_by: str
 
-    presentation_drop = ("id", "hourly_cents")
+    presentation_drop_extra = ("hourly_cents",)
 
-    def presentation_extra(self) -> values.Report:
-        return records.money_presentation(hourly=self.hourly_cents)
+    presentation_money = (("hourly", "hourly_cents"),)
 
 
 @dataclass(frozen=True)
-class Payslip(records.Record):
+class Payslip(records.ReferencedRecord):
     id: int
     crew_code: str
     role: str
@@ -55,10 +54,9 @@ class Payslip(records.Record):
     approved_by: str | None
     paid_by: str | None
 
-    presentation_drop = ("id", "gross_cents")
+    presentation_drop_extra = ("gross_cents",)
 
-    def presentation_extra(self) -> values.Report:
-        return records.money_presentation(gross=self.gross_cents)
+    presentation_money = (("gross", "gross_cents"),)
 
 
 _rate_from_row = records.row_factory(PayRate)
@@ -82,51 +80,55 @@ def add_rate(
     )
     effective = values.parse_date(effective_from, field="effective date")
     with store.mutation(actor) as who:
-        clash = store.fetchone(
+        existing_rate = store.fetchone(
             "SELECT id FROM crew_pay_rates WHERE role = ? AND effective_from = ?",
             (chosen_role, effective.isoformat()),
         )
-        if clash is not None:
+        if existing_rate is not None:
             raise ConflictError(
                 f"a {chosen_role} rate already takes effect on {effective}",
                 code="pay_rate_exists",
             )
-        rate_id = store.insert_id(
+        rate_id = store.insert_audited(
+            who,
             "INSERT INTO crew_pay_rates(role, hourly_cents, overtime_percent, "
             "effective_from, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (chosen_role, hourly, overtime, effective.isoformat(), who, utc_now_iso()),
-        )
-        store.audit(
-            who,
-            "crew.pay_rate_add",
-            "crew_role",
-            chosen_role,
-            f"{values.format_money(hourly)}/h from {effective}",
+            (
+                chosen_role,
+                hourly,
+                overtime,
+                effective.isoformat(),
+            ),
+            (
+                "crew.pay_rate_add",
+                "crew_role",
+                chosen_role,
+                f"{values.format_money(hourly)}/h from {effective}",
+            ),
         )
     return get_one(
         store, "SELECT * FROM crew_pay_rates WHERE id = ?", rate_id, _rate_from_row, "pay rate"
     )
 
 
-def list_rates(store: Store, *, role: str | None = None) -> list[PayRate]:
-    wanted = values.choice_or_none(role, crew.CREW_ROLES, field="role")
-    return store.query(
-        "SELECT * FROM crew_pay_rates WHERE (? IS NULL OR role = ?) ORDER BY role, effective_from",
-        (wanted, wanted),
-        _rate_from_row,
-    )
+list_rates = records.list_factory(
+    "SELECT * FROM crew_pay_rates ",
+    _rate_from_row,
+    "role, effective_from",
+    (records.choice_filter("role", "role", crew.CREW_ROLES, field="role"),),
+)
 
 
 def rate_on(store: Store, role: str, day: date) -> PayRate:
     """The rate in force for a role on a date, or a typed refusal."""
-    row = store.fetchone(
+    rate_row = store.fetchone(
         "SELECT * FROM crew_pay_rates WHERE role = ? AND effective_from <= ? "
         "ORDER BY effective_from DESC LIMIT 1",
         (role, day.isoformat()),
     )
-    if row is None:
+    if rate_row is None:
         raise ConflictError(f"no {role} pay rate is in force on {day}", code="pay_rate_missing")
-    return _rate_from_row(row)
+    return _rate_from_row(rate_row)
 
 
 get_payslip = records.key_getter(
@@ -301,25 +303,24 @@ def void_payslip(store: Store, actor: str | None, payslip_id: int) -> Payslip:
 
 def payslip_detail(store: Store, payslip_id: int) -> values.Report:
     slip = get_payslip(store, payslip_id)
-    rows = store.fetchall(
+    duty_rows = store.fetchall(
         "SELECT service_code AS service, service_date AS date, minutes, base_minutes, "
         "overtime_minutes, hourly_cents, overtime_percent, amount_cents "
         "FROM crew_payslip_lines WHERE payslip_id = ? ORDER BY service_date, service_code",
         (slip.id,),
     )
-    return {**slip.to_dict(), "lines": [dict(row) for row in rows]}
+    return {**slip.to_dict(), "lines": [dict(row) for row in duty_rows]}
 
 
-def list_payslips(
-    store: Store, *, crew_code: str | None = None, status: str | None = None
-) -> list[Payslip]:
-    wanted = values.choice_or_none(status, PAYSLIP_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM crew_payslips WHERE (? IS NULL OR crew_code = ?) "
-        "AND (? IS NULL OR status = ?) ORDER BY period_start, crew_code",
-        records.nullable_params(crew_code, wanted),
-        _payslip_from_row,
-    )
+list_payslips = records.list_factory(
+    "SELECT * FROM crew_payslips ",
+    _payslip_from_row,
+    "period_start, crew_code",
+    (
+        records.value_filter("crew_code", "crew_code"),
+        records.choice_filter("status", "status", PAYSLIP_STATUSES, field="status"),
+    ),
+)
 
 
 def payroll_report(store: Store, from_date: str, to_date: str) -> values.Report:

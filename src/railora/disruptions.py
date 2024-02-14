@@ -29,7 +29,7 @@ from railora.errors import (
     ValidationError,
     require_transition,
 )
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 DISRUPTION_CAUSES = (
     "signal_failure",
@@ -178,7 +178,8 @@ def declare_disruption(
                 code="disruption_duplicate",
             )
         declared_reference = records.new_reference(store, "disruptions", "D")
-        store.insert_id(
+        store.insert_audited(
+            who,
             "INSERT INTO disruptions(reference, cause, severity, title, station_code, "
             "section_id, declared_on, declared_min, expected_end_min, declared_by, "
             "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -192,11 +193,9 @@ def declare_disruption(
                 declared_day.isoformat(),
                 declared_clock,
                 expected_clock,
-                who,
-                utc_now_iso(),
             ),
+            ("disruption.declare", "disruption", declared_reference, declared_title),
         )
-        store.audit(who, "disruption.declare", "disruption", declared_reference, declared_title)
     return get_disruption(store, declared_reference)
 
 
@@ -205,34 +204,17 @@ get_disruption = records.reference_getter(
 )
 
 
-def list_disruptions(
-    store: Store,
-    *,
-    status: str | None = None,
-    cause: str | None = None,
-    severity: str | None = None,
-    on_date: str | None = None,
-) -> list[Disruption]:
-    wanted_status = values.choice_or_none(status, DISRUPTION_STATUSES, field="status")
-    wanted_cause = values.choice_or_none(cause, DISRUPTION_CAUSES, field="cause")
-    wanted_severity = values.choice_or_none(severity, DISRUPTION_SEVERITIES, field="severity")
-    wanted_day = values.date_or_none(on_date, field="on date")
-    return store.query(
-        _DISRUPTION_SELECT + "WHERE (? IS NULL OR d.status = ?) AND (? IS NULL OR d.cause = ?) "
-        "AND (? IS NULL OR d.severity = ?) AND (? IS NULL OR d.declared_on = ?) "
-        "ORDER BY d.declared_on, d.declared_min, d.reference",
-        (
-            wanted_status,
-            wanted_status,
-            wanted_cause,
-            wanted_cause,
-            wanted_severity,
-            wanted_severity,
-            wanted_day,
-            wanted_day,
-        ),
-        _disruption_from_row,
-    )
+list_disruptions = records.list_factory(
+    _DISRUPTION_SELECT,
+    _disruption_from_row,
+    "d.declared_on, d.declared_min, d.reference",
+    (
+        records.choice_filter("status", "d.status", DISRUPTION_STATUSES, field="status"),
+        records.choice_filter("cause", "d.cause", DISRUPTION_CAUSES, field="cause"),
+        records.choice_filter("severity", "d.severity", DISRUPTION_SEVERITIES, field="severity"),
+        records.date_filter("on_date", "d.declared_on", field="on date"),
+    ),
+)
 
 
 def transition_disruption(

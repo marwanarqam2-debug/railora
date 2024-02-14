@@ -68,8 +68,8 @@ def add_note(
                 (noted.isoformat(), noted_complaint.id),
             )
         complaints.audit_complaint(store, who, "note", noted_complaint, note_kind)
-    row = store.fetchone(_NOTE_SELECT + "WHERE n.id = ?", (note_id,))
-    return _note_from_row(records.require_row(row, "noted_complaint note"))
+    note_row = store.fetchone(_NOTE_SELECT + "WHERE n.id = ?", (note_id,))
+    return _note_from_row(records.require_row(note_row, "noted_complaint note"))
 
 
 def list_notes(store: Store, reference: str) -> list[ComplaintNote]:

@@ -36,7 +36,7 @@ class SandStore(records.Record):
 
 
 @dataclass(frozen=True)
-class SandMovement(records.Record):
+class SandMovement(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -46,8 +46,6 @@ class SandMovement(records.Record):
     moved_on: str
     note: str
     created_by: str
-
-    presentation_drop = ("id",)
 
 
 _store_from_row = records.row_factory(SandStore)

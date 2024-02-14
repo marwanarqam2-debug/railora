@@ -53,8 +53,7 @@ class AssistanceBooking(records.Record):
     compensation_status: str = "none"
     compensation_note: str = ""
 
-    def presentation_extra(self) -> values.Report:
-        return records.money_presentation(compensation=self.compensation_cents)
+    presentation_money = (("compensation", "compensation_cents"),)
 
 
 _booking_from_row = records.row_factory(AssistanceBooking)
@@ -252,31 +251,20 @@ def settle_compensation(
     return get_booking(store, reference)
 
 
-def list_bookings(
-    store: Store,
-    *,
-    service_date: str | None = None,
-    station: str | None = None,
-    status: str | None = None,
-) -> list[AssistanceBooking]:
-    booking_day = values.date_or_none(service_date, field="service date")
-    booking_station = network.require_station_code(store, station) if station else None
-    booking_status = values.choice_or_none(status, tuple(ASSISTANCE_TRANSITIONS), field="status")
-    return store.query(
-        _BOOKING_SELECT + "WHERE (? IS NULL OR service_date = ?) "
-        "AND (? IS NULL OR from_station = ? OR to_station = ?) "
-        "AND (? IS NULL OR status = ?) ORDER BY service_date, reference",
-        (
-            booking_day,
-            booking_day,
-            booking_station,
-            booking_station,
-            booking_station,
-            booking_status,
-            booking_status,
+list_bookings = records.list_factory(
+    _BOOKING_SELECT,
+    _booking_from_row,
+    "service_date, reference",
+    (
+        records.date_filter("service_date", "service_date", field="service date"),
+        records.store_filter(
+            "station",
+            "from_station OR to_station",
+            lambda store, code: network.require_station_code(store, code) if code else None,
         ),
-        _booking_from_row,
-    )
+        records.choice_filter("status", "status", tuple(ASSISTANCE_TRANSITIONS), field="status"),
+    ),
+)
 
 
 def station_day_list(store: Store, station: str, service_date: str) -> values.Report:

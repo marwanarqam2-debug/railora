@@ -17,7 +17,7 @@ from datetime import timedelta
 
 from railora import records, stock, values
 from railora.errors import ValidationError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 EQUIPMENT_KINDS = ("sander", "wiper", "demister", "heating", "cooling", "de_icer")
 EQUIPMENT_RESULTS = ("pass", "conditional", "fail")
@@ -26,7 +26,7 @@ MAX_VALID_DAYS = 365
 
 
 @dataclass(frozen=True)
-class EquipmentCheck(records.Record):
+class EquipmentCheck(records.ReferencedRecord):
     id: int
     reference: str
     unit_code: str
@@ -37,8 +37,6 @@ class EquipmentCheck(records.Record):
     defect: str
     checked_by: str
     created_by: str
-
-    presentation_drop = ("id",)
 
     def current_on(self, day: str) -> bool:
         """Whether this check still speaks for its unit on ``day``."""
@@ -99,7 +97,8 @@ def record_check(
         expires_day = checked_day + timedelta(days=valid_days)
         reference = records.new_reference(store, "weather_equipment_checks", "WE")
         audit_detail = f"{equipment_unit.code} {equipment_kind} {equipment_result}"
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO weather_equipment_checks(reference, unit_code, kind, "
             "result, defect, checked_on, expires_on, checked_by, created_by, "
             "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -112,42 +111,22 @@ def record_check(
                 checked_day.isoformat(),
                 expires_day.isoformat(),
                 who,
-                who,
-                utc_now_iso(),
             ),
-        )
-        store.audit(
-            who,
-            "weather.equipment_check",
-            "weather_equipment_check",
-            reference,
-            audit_detail,
+            ("weather.equipment_check", "weather_equipment_check", reference, audit_detail),
         )
         return get_check(store, reference)
 
 
-def list_checks(
-    store: Store,
-    *,
-    unit_code: values.MaybeStr = None,
-    kind: values.MaybeStr = None,
-    result: values.MaybeStr = None,
-) -> list[EquipmentCheck]:
-    """Equipment checks newest first, optionally filtered."""
-    equipment_unit = stock.get_unit(store, unit_code).code if unit_code else None
-    check_filters = (
-        equipment_unit,
-        values.choice_or_none(kind, EQUIPMENT_KINDS, field="kind"),
-        values.choice_or_none(result, EQUIPMENT_RESULTS, field="result"),
-    )
-    return records.filtered_list(
-        store,
-        "SELECT * FROM weather_equipment_checks ",
-        ("unit_code", "kind", "result"),
-        check_filters,
-        "checked_on DESC, reference DESC",
-        _check_from_row,
-    )
+list_checks = records.list_factory(
+    "SELECT * FROM weather_equipment_checks ",
+    _check_from_row,
+    "checked_on DESC, reference DESC",
+    (
+        stock.unit_filter("unit_code"),
+        records.choice_filter("kind", "kind", EQUIPMENT_KINDS, field="kind"),
+        records.choice_filter("result", "result", EQUIPMENT_RESULTS, field="result"),
+    ),
+)
 
 
 def _latest_by_kind(checks: list[EquipmentCheck], day: str) -> dict[str, EquipmentCheck]:

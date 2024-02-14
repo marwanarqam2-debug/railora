@@ -13,14 +13,14 @@ from datetime import date
 
 from railora import assets, possessions, records, safety, values
 from railora.errors import ConflictError, StateError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 WORK_ORDER_SEVERITIES = ("minor", "major", "critical")
 WORK_ORDER_STATUSES = ("open", "planned", "completed", "cancelled")
 
 
 @dataclass(frozen=True)
-class WorkOrder(records.Record):
+class WorkOrder(records.ReferencedRecord):
     id: int
     reference: str
     asset_code: str
@@ -37,10 +37,9 @@ class WorkOrder(records.Record):
     completed_by: str | None
     completion_note: str
 
-    presentation_drop = ("id", "estimated_cost_cents")
+    presentation_drop_extra = ("estimated_cost_cents",)
 
-    def presentation_extra(self) -> values.Report:
-        return records.money_presentation(estimated_cost=self.estimated_cost_cents)
+    presentation_money = (("estimated_cost", "estimated_cost_cents"),)
 
 
 _work_order_from_row = records.row_factory(WorkOrder)
@@ -63,7 +62,8 @@ def raise_work_order(
     hazard_reference: str | None,
 ) -> WorkOrder:
     reference = records.new_reference(store, "asset_work_orders", "WO")
-    store.execute(
+    store.insert_audited(
+        who,
         "INSERT INTO asset_work_orders(reference, asset_code, inspection_id, title, "
         "severity, status, hazard_reference, due_on, estimated_cost_cents, "
         "created_by, created_at) VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)",
@@ -76,11 +76,9 @@ def raise_work_order(
             hazard_reference,
             due_on.isoformat(),
             estimated_cost_cents,
-            who,
-            utc_now_iso(),
         ),
+        ("asset.work_order_raise", "asset", asset.code, f"{reference} {severity}"),
     )
-    store.audit(who, "asset.work_order_raise", "asset", asset.code, f"{reference} {severity}")
     return get_work_order(store, reference)
 
 
@@ -221,20 +219,13 @@ def cancel_work_order(
     return get_work_order(store, cancelling.reference)
 
 
-def list_work_orders(
-    store: Store,
-    *,
-    asset_code: str | None = None,
-    status: str | None = None,
-    possession_id: int | None = None,
-) -> list[WorkOrder]:
-    asset_code = assets.asset_code_or_none(store, asset_code)
-    wanted = values.choice_or_none(status, WORK_ORDER_STATUSES, field="status")
-    return records.filtered_list(
-        store,
-        "SELECT * FROM asset_work_orders ",
-        ("asset_code", "status", "possession_id"),
-        (asset_code, wanted, possession_id),
-        "due_on, id",
-        _work_order_from_row,
-    )
+list_work_orders = records.list_factory(
+    "SELECT * FROM asset_work_orders ",
+    _work_order_from_row,
+    "due_on, id",
+    (
+        records.store_filter("asset_code", "asset_code", assets.asset_code_or_none),
+        records.choice_filter("status", "status", WORK_ORDER_STATUSES, field="status"),
+        records.value_filter("possession_id", "possession_id"),
+    ),
+)

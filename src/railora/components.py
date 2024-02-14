@@ -18,7 +18,7 @@ from datetime import date
 
 from railora import network, records, stock, timetable, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 COMPONENT_KINDS = ("engine", "bogie", "brake", "wheelset", "door", "hvac", "battery")
 COMPONENT_STATUSES = ("installed", "removed")
@@ -53,7 +53,7 @@ get_component = records.key_getter(
 
 def _unit_distance_m(store: Store, unit_code: str, start: str, end: str | None) -> int:
     """Metres worked by a unit in formations over a date window."""
-    rows = store.fetchall(
+    service_rows = store.fetchall(
         "SELECT s.id AS service_id, s.service_date AS service_date FROM formations f "
         "JOIN stock_units u ON u.id = f.unit_id JOIN services s ON s.id = f.service_id "
         "WHERE u.code = ? AND s.status IN ('published', 'completed') "
@@ -63,7 +63,7 @@ def _unit_distance_m(store: Store, unit_code: str, start: str, end: str | None) 
     # Batched: services with stops in two queries, sections in one,
     # however many formations the window holds -- no query per service
     # or per leg.
-    worked_services = timetable.services_by_ids(store, [row["service_id"] for row in rows])
+    worked_services = timetable.services_by_ids(store, [row["service_id"] for row in service_rows])
     mileage_sections = network.sections_by_pair(store)
     total = 0
     for worked in worked_services:
@@ -167,16 +167,17 @@ def install_component(
                 f"unit {install_unit.code} is withdrawn; no component installs",
                 code="unit_withdrawn",
             )
-        clash = store.fetchone(
+        existing_serial = store.fetchone(
             "SELECT id FROM unit_components WHERE serial = ? AND status = 'installed'",
             (serial_text,),
         )
-        if clash is not None:
+        if existing_serial is not None:
             raise ConflictError(
                 f"component serial {serial_text} is already installed",
                 code="component_serial_installed",
             )
-        component_id = store.insert_id(
+        component_id = store.insert_audited(
+            who,
             "INSERT INTO unit_components(unit_id, kind, serial, status, installed_on, "
             "life_km, life_days, installed_by, installed_at) "
             "VALUES (?, ?, ?, 'installed', ?, ?, ?, ?, ?)",
@@ -187,16 +188,13 @@ def install_component(
                 installed.isoformat(),
                 km_limit,
                 day_limit,
-                who,
-                utc_now_iso(),
             ),
-        )
-        store.audit(
-            who,
-            "stock.component_install",
-            "stock_unit",
-            install_unit.code,
-            f"{chosen_kind} {serial_text}",
+            (
+                "stock.component_install",
+                "stock_unit",
+                install_unit.code,
+                f"{chosen_kind} {serial_text}",
+            ),
         )
     return component_view(store, get_component(store, component_id))
 
@@ -283,6 +281,18 @@ def replace_component(
     )
 
 
+_list_components = records.list_factory(
+    _COMPONENT_SELECT,
+    _component_from_row,
+    "u.code, c.kind, c.serial",
+    (
+        records.value_filter("unit_code", "u.code"),
+        records.choice_filter("status", "c.status", COMPONENT_STATUSES, field="status"),
+        records.choice_filter("kind", "c.kind", COMPONENT_KINDS, field="kind"),
+    ),
+)
+
+
 def list_components(
     store: Store,
     *,
@@ -291,12 +301,5 @@ def list_components(
     kind: str | None = None,
     on_date: str | None = None,
 ) -> list[values.Report]:
-    wanted_status = values.choice_or_none(status, COMPONENT_STATUSES, field="status")
-    wanted_kind = values.choice_or_none(kind, COMPONENT_KINDS, field="kind")
-    rows = store.query(
-        _COMPONENT_SELECT + "WHERE (? IS NULL OR u.code = ?) AND (? IS NULL OR c.status = ?) "
-        "AND (? IS NULL OR c.kind = ?) ORDER BY u.code, c.kind, c.serial",
-        records.nullable_params(unit_code, wanted_status, wanted_kind),
-        _component_from_row,
-    )
+    rows = _list_components(store, unit_code=unit_code, status=status, kind=kind)
     return [component_view(store, component, on_date=on_date) for component in rows]

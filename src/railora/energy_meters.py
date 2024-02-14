@@ -116,13 +116,12 @@ get_meter = records.key_getter(
 )
 
 
-def list_meters(store: Store, *, status: str | None = None) -> list[EnergyMeter]:
-    wanted = values.choice_or_none(status, METER_STATUSES, field="status")
-    return store.query(
-        _METER_SELECT + "WHERE (? IS NULL OR m.status = ?) ORDER BY m.code",
-        (wanted, wanted),
-        _meter_from_row,
-    )
+list_meters = records.list_factory(
+    _METER_SELECT,
+    _meter_from_row,
+    "m.code",
+    (records.choice_filter("status", "m.status", METER_STATUSES, field="status"),),
+)
 
 
 def retire_meter(store: Store, actor: str | None, code: str) -> EnergyMeter:
@@ -196,12 +195,12 @@ def record_reading(
 
 
 def reading_entry(store: Store, meter_code: str, read_on: str) -> values.Report:
-    row = store.fetchone(
+    reading_row = store.fetchone(
         "SELECT meter_code, read_on, cumulative_milli_kwh, regenerated_milli_kwh, created_by "
         "FROM energy_readings WHERE meter_code = ? AND read_on = ?",
         (meter_code, read_on),
     )
-    entry = dict(records.require_row(row, "reading"))
+    entry = dict(records.require_row(reading_row, "reading"))
     entry["cumulative_kwh"] = values.format_milli(int(entry["cumulative_milli_kwh"]))
     entry["regenerated_kwh"] = values.format_milli(int(entry["regenerated_milli_kwh"]))
     return entry
@@ -209,11 +208,11 @@ def reading_entry(store: Store, meter_code: str, read_on: str) -> values.Report:
 
 def list_readings(store: Store, meter_code: str) -> list[values.Report]:
     meter = get_meter(store, meter_code)
-    rows = store.fetchall(
+    reading_rows = store.fetchall(
         "SELECT read_on FROM energy_readings WHERE meter_code = ? ORDER BY read_on",
         (meter.code,),
     )
-    return [reading_entry(store, meter.code, str(row["read_on"])) for row in rows]
+    return [reading_entry(store, meter.code, str(row["read_on"])) for row in reading_rows]
 
 
 def meter_usage(store: Store, meter_code: str, from_date: str, to_date: str) -> values.Report:
@@ -227,17 +226,17 @@ def meter_usage(store: Store, meter_code: str, from_date: str, to_date: str) -> 
     meter = get_meter(store, meter_code)
     brackets = []
     for bound in (start, end):
-        row = store.fetchone(
+        bracket_row = store.fetchone(
             "SELECT read_on, cumulative_milli_kwh, regenerated_milli_kwh FROM energy_readings "
             "WHERE meter_code = ? AND read_on <= ? ORDER BY read_on DESC LIMIT 1",
             (meter.code, bound.isoformat()),
         )
-        if row is None:
+        if bracket_row is None:
             raise ConflictError(
                 f"meter {meter.code} has no reading on or before {bound.isoformat()}",
                 code="reading_missing",
             )
-        brackets.append(row)
+        brackets.append(bracket_row)
     gross = int(brackets[1]["cumulative_milli_kwh"]) - int(brackets[0]["cumulative_milli_kwh"])
     regen = int(brackets[1]["regenerated_milli_kwh"]) - int(brackets[0]["regenerated_milli_kwh"])
     rate = energy.get_rate(store, "electric")

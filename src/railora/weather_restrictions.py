@@ -29,7 +29,7 @@ _DISRUPTION_SEVERITY = {"minor": "minor", "major": "major", "critical": "severe"
 
 
 @dataclass(frozen=True)
-class WeatherRestriction(records.Record):
+class WeatherRestriction(records.ReferencedRecord):
     id: int
     reference: str
     reading_id: int
@@ -54,8 +54,7 @@ class WeatherRestriction(records.Record):
     disruption_reference: str | None
     possession_id: int | None
 
-    presentation_drop = (
-        "id",
+    presentation_drop_extra = (
         "reading_id",
         "section_id",
         "imposed_min",

@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from railora import incidents, records, ticket_changes, tickets, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.store import Store, utc_now_iso
-from railora.values import choice_or_none, format_money, percent_of, require_choice
+from railora.values import format_money, percent_of, require_choice
 
 # (minimum delay minutes, percent of net paid), checked in order.
 COMPENSATION_LADDER: tuple[tuple[int, int], ...] = (
@@ -179,18 +179,19 @@ def transition_claim(
     return get_claim(store, claim_id)
 
 
-def list_claims(
-    store: Store, *, incident_id: int | None = None, status: str | None = None
-) -> list[CompensationClaim]:
-    wanted = choice_or_none(status, CLAIM_STATUSES, field="status")
-    if incident_id is not None:
-        incidents.get_incident(store, incident_id)
-    return store.query(
-        _CLAIM_SELECT + "WHERE (? IS NULL OR c.incident_id = ?) "
-        "AND (? IS NULL OR c.status = ?) ORDER BY c.id",
-        records.nullable_params(incident_id, wanted),
-        _from_row,
-    )
+list_claims = records.list_factory(
+    _CLAIM_SELECT,
+    _from_row,
+    "c.id",
+    (
+        records.store_filter(
+            "incident_id",
+            "c.incident_id",
+            lambda store, ref: incidents.get_incident(store, int(ref)).id if ref else None,
+        ),
+        records.choice_filter("status", "c.status", CLAIM_STATUSES, field="status"),
+    ),
+)
 
 
 def compensation_report(store: Store, from_date: str, to_date: str) -> values.Report:

@@ -43,7 +43,7 @@ _TREATMENT_EFFECT_MIN = 12 * 60
 
 
 @dataclass(frozen=True)
-class TreatmentRun(records.Record):
+class TreatmentRun(records.ReferencedRecord):
     id: int
     reference: str
     kind: str
@@ -64,7 +64,7 @@ class TreatmentRun(records.Record):
     sand_kg: int
     note: str
 
-    presentation_drop = ("id", "section_id", "reading_id", "start_min", "end_min")
+    presentation_drop_extra = ("section_id", "reading_id", "start_min", "end_min")
 
     @property
     def starts_at(self) -> int:
@@ -388,35 +388,19 @@ def transition_run(
     return get_run(store, run_reference)
 
 
-def list_runs(
-    store: Store,
-    *,
-    status: values.MaybeStr = None,
-    kind: values.MaybeStr = None,
-    on_date: values.MaybeStr = None,
-    unit_code: values.MaybeStr = None,
-    driver_code: values.MaybeStr = None,
-    section_from: values.MaybeStr = None,
-    section_to: values.MaybeStr = None,
-) -> list[TreatmentRun]:
-    """Treatment runs in running order, optionally filtered."""
-    run_section_id = network.section_filter_id(store, section_from, section_to)
-    run_filters = (
-        values.choice_or_none(status, TREATMENT_STATUSES, field="status"),
-        values.choice_or_none(kind, TREATMENT_KINDS, field="treatment kind"),
-        values.date_or_none(on_date, field="on"),
-        values.code_or_none(unit_code, field="unit code"),
-        values.code_or_none(driver_code, field="driver code"),
-        run_section_id,
-    )
-    return records.filtered_list(
-        store,
-        _RUN_SELECT,
-        ("t.status", "t.kind", "t.run_on", "t.unit_code", "t.driver_code", "t.section_id"),
-        run_filters,
-        "t.run_on, t.start_min, t.reference",
-        _run_from_row,
-    )
+list_runs = records.list_factory(
+    _RUN_SELECT,
+    _run_from_row,
+    "t.run_on, t.start_min, t.reference",
+    (
+        records.choice_filter("status", "t.status", TREATMENT_STATUSES, field="status"),
+        records.choice_filter("kind", "t.kind", TREATMENT_KINDS, field="treatment kind"),
+        records.date_filter("on_date", "t.run_on"),
+        records.code_filter("unit_code", "t.unit_code", field="unit code"),
+        records.code_filter("driver_code", "t.driver_code", field="driver code"),
+        records.section_filter("t.section_id", network.section_filter_id),
+    ),
+)
 
 
 def adhesion_state(

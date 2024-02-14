@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from railora import network, records, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 TERMINAL_STATUSES = ("active", "closed")
 
@@ -88,7 +88,8 @@ def add_terminal(
                 f"station {host.code} already hosts terminal {host_clash['code']}",
                 code="station_has_terminal",
             )
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO freight_terminals(code, station_code, name, handling_capacity_kg, "
             "handling_fee_cents_per_tonne, dwell_fee_cents_per_tonne_day, status, created_by, "
             "created_at) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?)",
@@ -99,11 +100,9 @@ def add_terminal(
                 capacity,
                 handling_fee,
                 dwell_fee,
-                who,
-                utc_now_iso(),
             ),
+            ("freight.terminal_add", "freight_terminal", terminal_code, host.code),
         )
-        store.audit(who, "freight.terminal_add", "freight_terminal", terminal_code, host.code)
     return get_terminal(store, terminal_code)
 
 
@@ -122,13 +121,12 @@ def set_terminal_status(store: Store, actor: str | None, code: str, status: str)
     return get_terminal(store, code)
 
 
-def list_terminals(store: Store, *, status: str | None = None) -> list[FreightTerminal]:
-    wanted = values.choice_or_none(status, TERMINAL_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM freight_terminals WHERE (? IS NULL OR status = ?) ORDER BY code",
-        (wanted, wanted),
-        _terminal_from_row,
-    )
+list_terminals = records.list_factory(
+    "SELECT * FROM freight_terminals ",
+    _terminal_from_row,
+    "code",
+    (records.choice_filter("status", "status", TERMINAL_STATUSES, field="status"),),
+)
 
 
 def set_section_capacity(

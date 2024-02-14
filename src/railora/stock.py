@@ -14,10 +14,18 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date
 
-from railora import network, records, scheduling, signalling_protection, timetable, values
+from railora import (
+    network,
+    records,
+    scheduling,
+    signalling_protection,
+    structure_restrictions,
+    timetable,
+    values,
+)
 from railora.errors import ConflictError, NotFoundError, StateError, Transitions, require_transition
-from railora.store import Store, utc_now_iso
-from railora.values import choice_or_none, require_choice, require_code, require_int_range
+from railora.store import Store
+from railora.values import require_choice, require_code, require_int_range
 
 UNIT_KINDS = ("locomotive", "dmu", "emu", "coach", "wagon")
 POWER_TYPES = ("diesel", "electric", "none")
@@ -44,6 +52,20 @@ class StockUnit(records.Record):
     status: str
     regenerative: bool = False
     length_m: int = 20
+    axle_load_tenths_t: int = 0
+    gauge_mm: int = 1435
+    height_mm: int = 0
+
+    presentation_drop = ("axle_load_tenths_t",)
+
+    def presentation_extra(self) -> values.Report:
+        # Axle load in tonnes; zero is unstated, presented as null
+        # rather than a fictional nought-tonne axle.
+        return {
+            "axle_load_t": round(self.axle_load_tenths_t / 10, 1)
+            if self.axle_load_tenths_t
+            else None
+        }
 
 
 _unit_from_row = records.row_factory(StockUnit)
@@ -62,6 +84,9 @@ def add_unit(
     max_speed_kmh: int = 100,
     regenerative: bool = False,
     length_m: int = 20,
+    axle_load_tenths_t: int = 0,
+    gauge_mm: int = 1435,
+    height_mm: int = 0,
 ) -> StockUnit:
     unit_code = require_code(code, field="unit code")
     unit_kind = require_choice(kind, UNIT_KINDS, field="kind")
@@ -78,6 +103,9 @@ def add_unit(
         raise ConflictError("only wagons carry freight capacity", code="capacity_not_wagon")
     speed = require_int_range(max_speed_kmh, field="max_speed_kmh", minimum=10, maximum=350)
     length = require_int_range(length_m, field="length_m", minimum=5, maximum=400)
+    axle = require_int_range(axle_load_tenths_t, field="axle_load_tenths_t", minimum=0, maximum=400)
+    gauge = require_int_range(gauge_mm, field="gauge_mm", minimum=600, maximum=3000)
+    height = require_int_range(height_mm, field="height_mm", minimum=0, maximum=6000)
     if regenerative and unit_power != "electric":
         raise ConflictError(
             "only an electric unit can brake regeneratively", code="regen_not_electric"
@@ -86,10 +114,12 @@ def add_unit(
         home = network.get_station(store, home_station)
         if store.fetchone("SELECT id FROM stock_units WHERE code = ?", (unit_code,)):
             raise ConflictError(f"unit {unit_code} already exists", code="unit_exists")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO stock_units(code, kind, power, seats, capacity_kg, max_speed_kmh, "
-            "home_station, status, regenerative, length_m, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, 'available', ?, ?, ?, ?)",
+            "home_station, status, regenerative, length_m, axle_load_tenths_t, "
+            "gauge_mm, height_mm, created_by, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 'available', ?, ?, ?, ?, ?, ?, ?)",
             (
                 unit_code,
                 unit_kind,
@@ -100,11 +130,12 @@ def add_unit(
                 home.code,
                 int(regenerative),
                 length,
-                who,
-                utc_now_iso(),
+                axle,
+                gauge,
+                height,
             ),
+            ("stock.add", "stock_unit", unit_code, unit_kind),
         )
-        store.audit(who, "stock.add", "stock_unit", unit_code, unit_kind)
     return get_unit(store, unit_code)
 
 
@@ -116,13 +147,19 @@ get_unit = records.key_getter(
 )
 
 
-def list_units(store: Store, *, status: str | None = None) -> list[StockUnit]:
-    wanted = choice_or_none(status, UNIT_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM stock_units WHERE (? IS NULL OR status = ?) ORDER BY code",
-        (wanted, wanted),
-        _unit_from_row,
+def unit_filter(column: str, keyword: str = "unit_code") -> records.StoreFilterSpec:
+    """A list filter naming a stock unit, validated against the register."""
+    return records.store_filter(
+        keyword, column, lambda store, code: get_unit(store, code).code if code else None
     )
+
+
+list_units = records.list_factory(
+    "SELECT * FROM stock_units ",
+    _unit_from_row,
+    "code",
+    (records.choice_filter("status", "status", UNIT_STATUSES, field="status"),),
+)
 
 
 def apply_status_change(store: Store, who: str, unit: StockUnit, wanted: str) -> None:
@@ -178,7 +215,7 @@ def _formation_after(store: Store, service_code: str, service_date: str) -> list
 
 
 def _check_assignable(store: Store, service: timetable.Service, unit: StockUnit) -> None:
-    """Availability, protection, electrification, overlap, maintenance."""
+    """Availability, protection, structure fit, electrification, overlap."""
     if unit.status != "available":
         raise StateError(
             f"unit {unit.code} is {unit.status}, not available", code="unit_unavailable"
@@ -205,6 +242,16 @@ def _check_assignable(store: Store, service: timetable.Service, unit: StockUnit)
         )
     if unit.kind in _POWERED:
         signalling_protection.require_unit_protection(store, service, unit.code)
+    structure_restrictions.require_unit_fit(
+        store,
+        service,
+        {
+            "code": unit.code,
+            "axle_load_tenths_t": unit.axle_load_tenths_t,
+            "gauge_mm": unit.gauge_mm,
+            "height_mm": unit.height_mm,
+        },
+    )
     if unit.power == "electric":
         for traversal in scheduling.traversals(store, service):
             if not traversal.electrified:
@@ -234,13 +281,13 @@ def _check_assignable(store: Store, service: timetable.Service, unit: StockUnit)
 
 
 def _open_maintenance_due(store: Store, unit: StockUnit, service_date: str) -> values.Report | None:
-    row = store.fetchone(
+    return store.optional(
         "SELECT kind, description, due_date FROM maintenance_records "
         "WHERE unit_id = ? AND status IN ('scheduled', 'in_progress') "
         "AND due_date <= ? ORDER BY due_date, id LIMIT 1",
         (unit.id, service_date),
+        dict,
     )
-    return dict(row) if row is not None else None
 
 
 def maintenance_warnings(store: Store, service: timetable.Service) -> list[values.Report]:

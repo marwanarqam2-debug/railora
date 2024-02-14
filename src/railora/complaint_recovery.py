@@ -290,7 +290,7 @@ def escalate_overdue(store: Store, actor: str | None, *, on_date: str) -> values
 def sla_board(store: Store, *, on_date: str) -> values.Report:
     """Open complaints against their clocks, worst breach first."""
     on = values.parse_date(on_date, field="board date")
-    entries: list[values.Report] = []
+    board_entries: list[values.Report] = []
     for complaint in complaints.list_complaints(store):
         if complaint.status not in complaints.OPEN_STATUSES:
             continue
@@ -304,15 +304,19 @@ def sla_board(store: Store, *, on_date: str) -> values.Report:
             days_overdue=max(0, (on - date.fromisoformat(complaint.resolution_due_on)).days),
             escalation_level=complaint.escalation_level,
         )
-        entries.append(board_entry)
-    entries.sort(key=lambda entry: (-int(str(entry["days_overdue"])), str(entry["reference"])))
+        board_entries.append(board_entry)
+    board_entries.sort(
+        key=lambda entry: (-int(str(entry["days_overdue"])), str(entry["reference"]))
+    )
     breached = sum(
-        1 for entry in entries if entry["first_response_breached"] or entry["resolution_breached"]
+        1
+        for entry in board_entries
+        if entry["first_response_breached"] or entry["resolution_breached"]
     )
     return {
         "on_date": on.isoformat(),
-        "open": len(entries),
+        "open": len(board_entries),
         "breached": breached,
-        "complaints": entries,
+        "complaints": board_entries,
         "partial": bool(breached),
     }

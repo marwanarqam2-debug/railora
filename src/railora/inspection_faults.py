@@ -81,14 +81,14 @@ def report_fault(
     description = values.require_text(fault, field="fault", max_length=500)
     day = values.parse_date(reported_on, field="reported date")
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
+        fault_station = network.require_station_code(store, station_code)
         shift_id: int | None = None
         if shift_reference:
             shift = inspections.get_shift(store, shift_reference)
             shift_id = shift.id
-            if shift.station_code and shift.station_code != station:
+            if shift.station_code and shift.station_code != fault_station:
                 raise ConflictError(
-                    f"shift {shift.reference} works {shift.station_code}, not {station}",
+                    f"shift {shift.reference} works {shift.station_code}, not {fault_station}",
                     code="inspection_fault_station",
                 )
             if day.isoformat() != shift.shift_date:
@@ -99,12 +99,12 @@ def report_fault(
         open_already = store.scalar_int(
             "SELECT COUNT(*) AS n FROM validator_faults WHERE station_code = ? "
             "AND device_code = ? AND status = 'open'",
-            (station, device),
+            (fault_station, device),
             "n",
         )
         if open_already:
             raise ConflictError(
-                f"{device} at {station} already has an open fault",
+                f"{device} at {fault_station} already has an open fault",
                 code="inspection_fault_open",
             )
         reference = records.new_reference(store, "validator_faults", "FLT")
@@ -113,7 +113,7 @@ def report_fault(
             "reported_on, reported_by, shift_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 reference,
-                station,
+                fault_station,
                 device,
                 device_kind,
                 description,
@@ -124,7 +124,7 @@ def report_fault(
             ),
         )
         inspections.audit_inspection(
-            store, who, "fault_report", "validator_fault", reference, f"{station} {device}"
+            store, who, "fault_report", "validator_fault", reference, f"{fault_station} {device}"
         )
     return get_fault(store, reference)
 
@@ -157,14 +157,12 @@ def repair_fault(
     return get_fault(store, reference)
 
 
-def list_faults(
-    store: Store, *, status: str | None = None, station_code: str | None = None
-) -> list[ValidatorFault]:
-    wanted = values.choice_or_none(status, FAULT_STATUSES, field="status")
-    station = network.station_code_or_none(store, station_code)
-    return store.query(
-        _FAULT_SELECT + "WHERE (? IS NULL OR f.status = ?) AND (? IS NULL OR f.station_code = ?) "
-        "ORDER BY f.status, f.reported_on, f.reference",
-        records.nullable_params(wanted, station),
-        _fault_from_row,
-    )
+list_faults = records.list_factory(
+    _FAULT_SELECT,
+    _fault_from_row,
+    "f.status, f.reported_on, f.reference",
+    (
+        records.choice_filter("status", "f.status", FAULT_STATUSES, field="status"),
+        records.station_filter("f.station_code"),
+    ),
+)

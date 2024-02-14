@@ -234,14 +234,12 @@ get_consumption = records.key_getter(
 )
 
 
-def list_consumption(
-    store: Store, *, service_code: str | None = None, unit_code: str | None = None
-) -> list[Consumption]:
-    service = values.code_or_none(service_code, field="service code")
-    unit = stock.get_unit(store, unit_code).code if unit_code else None
-    return store.query(
-        _CONSUMPTION_SELECT + "WHERE (? IS NULL OR s.code = ?) AND (? IS NULL OR u.code = ?) "
-        "ORDER BY s.service_date, s.code, u.code",
-        records.nullable_params(service, unit),
-        _consumption_from_row,
-    )
+list_consumption = records.list_factory(
+    _CONSUMPTION_SELECT,
+    _consumption_from_row,
+    "s.service_date, s.code, u.code",
+    (
+        records.code_filter("service_code", "s.code", field="service code"),
+        stock.unit_filter("u.code"),
+    ),
+)

@@ -17,7 +17,7 @@ from datetime import date, timedelta
 
 from railora import network, records, values
 from railora.errors import ConflictError, StateError, ValidationError, require_second_person
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 ITEM_CATEGORIES = (
     "bag",
@@ -57,11 +57,8 @@ class FoundItem(records.Record):
         found = date.fromisoformat(self.found_on)
         return (found + timedelta(days=RETENTION_DAYS)).isoformat()
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "retention_until": self.retention_until,
-            "estimated_value": values.format_money(self.estimated_value_cents),
-        }
+    presentation_money = (("estimated_value", "estimated_value_cents"),)
+    presentation_computed = (("retention_until", "retention_until"),)
 
 
 _item_from_row = records.row_factory(FoundItem)
@@ -97,7 +94,8 @@ def register_item(
     with store.mutation(actor) as who:
         station = network.require_station_code(store, found_at_station)
         reference = records.new_reference(store, "lost_property", "LP")
-        store.insert_id(
+        store.insert_audited(
+            who,
             "INSERT INTO lost_property(reference, category, description, "
             "found_at_station, found_on, service_code, estimated_value_cents, "
             "registered_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -109,11 +107,9 @@ def register_item(
                 found_day.isoformat(),
                 service,
                 value,
-                who,
-                utc_now_iso(),
             ),
+            ("lost_property.register", "lost_property", reference, chosen_category),
         )
-        store.audit(who, "lost_property.register", "lost_property", reference, chosen_category)
     return get_item(store, reference)
 
 
@@ -122,31 +118,25 @@ get_item = records.reference_getter(
 )
 
 
-def list_items(
-    store: Store,
-    *,
-    status: str | None = None,
-    category: str | None = None,
-    station: str | None = None,
-) -> list[FoundItem]:
-    found_status = values.choice_or_none(
-        status, ("stored", "claim_pending", "returned", "disposed"), field="status"
-    )
-    found_category = values.choice_or_none(category, ITEM_CATEGORIES, field="category")
-    found_station = network.require_station_code(store, station) if station else None
-    return store.query(
-        _ITEM_SELECT + "WHERE (? IS NULL OR status = ?) AND (? IS NULL OR category = ?) "
-        "AND (? IS NULL OR found_at_station = ?) ORDER BY found_on, reference",
-        (
-            found_status,
-            found_status,
-            found_category,
-            found_category,
-            found_station,
-            found_station,
+list_items = records.list_factory(
+    _ITEM_SELECT,
+    _item_from_row,
+    "found_on, reference",
+    (
+        records.choice_filter(
+            "status",
+            "status",
+            ("stored", "claim_pending", "returned", "disposed"),
+            field="status",
         ),
-        _item_from_row,
-    )
+        records.choice_filter("category", "category", ITEM_CATEGORIES, field="category"),
+        records.store_filter(
+            "station",
+            "found_at_station",
+            lambda store, code: network.require_station_code(store, code) if code else None,
+        ),
+    ),
+)
 
 
 def _require_stored(item: FoundItem, action: str) -> None:

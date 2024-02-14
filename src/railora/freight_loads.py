@@ -40,7 +40,7 @@ WAGON_CAPACITY_KG = 60000
 
 
 @dataclass(frozen=True)
-class FreightLoad(records.Record):
+class FreightLoad(records.ReferencedRecord):
     id: int
     reference: str
     origin_terminal: str
@@ -55,8 +55,6 @@ class FreightLoad(records.Record):
     @property
     def wagons(self) -> int:
         return math.ceil(self.weight_kg / WAGON_CAPACITY_KG) if self.weight_kg else 0
-
-    presentation_drop = ("id",)
 
     def presentation_extra(self) -> values.Report:
         return {"wagons": self.wagons, "free_kg": self.capacity_kg - self.weight_kg}
@@ -78,13 +76,13 @@ get_load = records.reference_getter(
 )
 
 
-def list_loads(store: Store, *, status: str | None = None) -> list[FreightLoad]:
-    wanted = values.choice_or_none(status, LOAD_STATUSES, field="status")
-    return store.query(
-        _LOAD_SELECT + "WHERE (? IS NULL OR l.status = ?) GROUP BY l.id ORDER BY l.id",
-        (wanted, wanted),
-        _load_from_row,
-    )
+list_loads = records.list_factory(
+    _LOAD_SELECT,
+    _load_from_row,
+    "l.id",
+    (records.choice_filter("status", "l.status", LOAD_STATUSES, field="status"),),
+    group_by="l.id",
+)
 
 
 def _load_of_flow(store: Store, flow_id: int) -> FreightLoad | None:
@@ -107,18 +105,24 @@ def create_load(
     with store.mutation(actor) as who:
         origin, destination = terminal_corridor(store, origin_terminal, destination_terminal)
         reference = records.new_reference(store, "freight_loads", "LD")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO freight_loads(reference, origin_terminal, destination_terminal, "
             "planned_on, capacity_kg, status, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, 'open', ?, ?)",
-            (reference, origin.code, destination.code, day, capacity, who, utc_now_iso()),
-        )
-        store.audit(
-            who,
-            "freight.load_create",
-            "freight_load",
-            reference,
-            f"{origin.code}->{destination.code}",
+            (
+                reference,
+                origin.code,
+                destination.code,
+                day,
+                capacity,
+            ),
+            (
+                "freight.load_create",
+                "freight_load",
+                reference,
+                f"{origin.code}->{destination.code}",
+            ),
         )
     return get_load(store, reference)
 

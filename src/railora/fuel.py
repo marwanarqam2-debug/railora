@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from railora import network, records, stock, values
 from railora.errors import ConflictError, StateError
 from railora.records import get_one
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 DEPOT_STATUSES = ("active", "closed")
 MOVEMENT_KINDS = ("delivery", "issue")
@@ -88,13 +88,20 @@ def add_depot(
         add_station = network.get_station(store, station_code)
         if store.fetchone("SELECT code FROM fuel_depots WHERE code = ?", (depot_code,)):
             raise ConflictError(f"fuel depot {depot_code} already exists", code="depot_exists")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO fuel_depots(code, station_code, name, capacity_milli_litres, "
             "reorder_milli_litres, status, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
-            (depot_code, add_station.code, depot_name, capacity, reorder, who, utc_now_iso()),
+            (
+                depot_code,
+                add_station.code,
+                depot_name,
+                capacity,
+                reorder,
+            ),
+            ("fuel.depot_add", "fuel_depot", depot_code, add_station.code),
         )
-        store.audit(who, "fuel.depot_add", "fuel_depot", depot_code, add_station.code)
     return get_depot(store, depot_code)
 
 
@@ -107,13 +114,12 @@ get_depot = records.key_getter(
 )
 
 
-def list_depots(store: Store, *, status: str | None = None) -> list[FuelDepot]:
-    wanted = values.choice_or_none(status, DEPOT_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM fuel_depots WHERE (? IS NULL OR status = ?) ORDER BY code",
-        (wanted, wanted),
-        _depot_from_row,
-    )
+list_depots = records.list_factory(
+    "SELECT * FROM fuel_depots ",
+    _depot_from_row,
+    "code",
+    (records.choice_filter("status", "status", DEPOT_STATUSES, field="status"),),
+)
 
 
 def close_depot(store: Store, actor: str | None, code: str) -> FuelDepot:
@@ -179,13 +185,22 @@ def _record(
     unit_id: int | None = None,
     unit_price: int | None = None,
 ) -> FuelMovement:
-    movement_id = store.insert_id(
+    movement_id = store.insert_audited(
+        who,
         "INSERT INTO fuel_movements(depot_code, kind, unit_id, quantity_milli_litres, "
         "unit_price_cents_per_litre, cost_cents, moved_on, created_by, created_at) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (depot.code, kind, unit_id, quantity, unit_price, cost_cents, moved_on, who, utc_now_iso()),
+        (
+            depot.code,
+            kind,
+            unit_id,
+            quantity,
+            unit_price,
+            cost_cents,
+            moved_on,
+        ),
+        (f"fuel.{kind}", "fuel_depot", depot.code, values.format_milli(quantity)),
     )
-    store.audit(who, f"fuel.{kind}", "fuel_depot", depot.code, values.format_milli(quantity))
     return get_one(
         store, _MOVEMENT_SELECT + "WHERE m.id = ?", movement_id, _movement_from_row, "fuel movement"
     )
@@ -277,17 +292,19 @@ def issue_fuel(
         )
 
 
-def list_movements(
-    store: Store, *, depot_code: str | None = None, kind: str | None = None
-) -> list[FuelMovement]:
-    depot = get_depot(store, depot_code).code if depot_code else None
-    wanted = values.choice_or_none(kind, MOVEMENT_KINDS, field="kind")
-    return store.query(
-        _MOVEMENT_SELECT + "WHERE (? IS NULL OR m.depot_code = ?) AND (? IS NULL OR m.kind = ?) "
-        "ORDER BY m.moved_on, m.id",
-        records.nullable_params(depot, wanted),
-        _movement_from_row,
-    )
+list_movements = records.list_factory(
+    _MOVEMENT_SELECT,
+    _movement_from_row,
+    "m.moved_on, m.id",
+    (
+        records.store_filter(
+            "depot_code",
+            "m.depot_code",
+            lambda store, code: get_depot(store, code).code if code else None,
+        ),
+        records.choice_filter("kind", "m.kind", MOVEMENT_KINDS, field="kind"),
+    ),
+)
 
 
 def stock_report(store: Store) -> values.Report:

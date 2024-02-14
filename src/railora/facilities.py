@@ -18,7 +18,7 @@ from datetime import timedelta
 
 from railora import network, records, values
 from railora.errors import ConflictError, Transitions, ValidationError, require_transition
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 from railora.values import (
     format_clock,
     parse_date,
@@ -53,7 +53,7 @@ _FACILITY_TRANSITIONS: Transitions = {
 
 
 @dataclass(frozen=True)
-class Facility(records.Record):
+class Facility(records.ReferencedRecord):
     id: int
     station_code: str
     code: str
@@ -69,7 +69,7 @@ class Facility(records.Record):
     next_inspection_due: str | None
     closure_reason: str | None
 
-    presentation_drop = ("id", "opens_min", "closes_min")
+    presentation_drop_extra = ("opens_min", "closes_min")
 
     @property
     def ref(self) -> str:
@@ -142,7 +142,8 @@ def add_facility(
                 f"facility {facility_code} already exists at {station_code}",
                 code="facility_exists",
             )
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO station_facilities(station_code, code, kind, name, status, "
             "capacity, step_free, opens_min, closes_min, inspection_interval_days, "
             "last_inspected_on, next_inspection_due, created_by, created_at) "
@@ -159,43 +160,37 @@ def add_facility(
                 interval,
                 inspected.isoformat() if inspected else None,
                 due.isoformat() if due else None,
-                who,
-                utc_now_iso(),
             ),
+            ("facility.add", "facility", f"{station_code}/{facility_code}", chosen_kind),
         )
-        store.audit(who, "facility.add", "facility", f"{station_code}/{facility_code}", chosen_kind)
     return get_facility(store, station_code, facility_code)
 
 
 def get_facility(store: Store, station_code: str, code: str) -> Facility:
     station_code = network.require_station_code(store, station_code)
     wanted = require_code(code, field="facility code")
-    row = store.fetchone(
+    facility_row = store.fetchone(
         _FACILITY_SELECT + "WHERE station_code = ? AND code = ?", (station_code, wanted)
     )
     return _from_row(
         records.require_found(
-            row, f"facility {wanted} at {station_code} does not exist", "facility_not_found"
+            facility_row,
+            f"facility {wanted} at {station_code} does not exist",
+            "facility_not_found",
         )
     )
 
 
-def list_facilities(
-    store: Store,
-    *,
-    station_code: str | None = None,
-    status: str | None = None,
-    kind: str | None = None,
-) -> list[Facility]:
-    station = network.station_code_or_none(store, station_code)
-    wanted_status = values.choice_or_none(status, FACILITY_STATUSES, field="status")
-    wanted_kind = values.choice_or_none(kind, FACILITY_KINDS, field="kind")
-    return store.query(
-        _FACILITY_SELECT + "WHERE (? IS NULL OR station_code = ?) AND (? IS NULL OR status = ?) "
-        "AND (? IS NULL OR kind = ?) ORDER BY station_code, kind, code",
-        records.nullable_params(station, wanted_status, wanted_kind),
-        _from_row,
-    )
+list_facilities = records.list_factory(
+    _FACILITY_SELECT,
+    _from_row,
+    "station_code, kind, code",
+    (
+        records.station_filter("station_code"),
+        records.choice_filter("status", "status", FACILITY_STATUSES, field="status"),
+        records.choice_filter("kind", "kind", FACILITY_KINDS, field="kind"),
+    ),
+)
 
 
 def _open_step_free_count(store: Store, station_code: str, *, excluding_id: int) -> int:
@@ -320,13 +315,13 @@ def inspect_facility(
 def overdue_inspections(store: Store, on_date: str) -> list[values.Report]:
     """Facilities whose inspection due date has passed, oldest first."""
     day = parse_date(on_date, field="date")
-    rows = store.fetchall(
+    facility_rows = store.fetchall(
         "SELECT * FROM station_facilities WHERE next_inspection_due IS NOT NULL "
         "AND next_inspection_due < ? AND status <> 'closed' "
         "ORDER BY next_inspection_due, station_code, code",
         (day.isoformat(),),
     )
-    facilities = [_from_row(row) for row in rows]
+    facilities = [_from_row(row) for row in facility_rows]
     return records.overdue_entries(
         facilities, day, lambda facility: str(facility.next_inspection_due)
     )

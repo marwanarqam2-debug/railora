@@ -24,7 +24,7 @@ from datetime import date, timedelta
 
 from railora import records, values, weather
 from railora.errors import ConflictError, StateError, ValidationError, require_second_person
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 PLAN_KINDS = ("leaf_fall", "winter", "heat", "flood")
 PLAN_STATUSES = ("draft", "active", "retired")
@@ -174,7 +174,8 @@ def create_plan(
     with store.mutation(actor) as who:
         if store.fetchone("SELECT code FROM seasonal_plans WHERE code = ?", (plan_code,)):
             raise ConflictError(f"seasonal plan {plan_code} already exists", code="season_exists")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO seasonal_plans(code, kind, name, valid_from, valid_to, status, "
             "trigger_phenomenon, trigger_severity, adhesion_risk_at_least, "
             "temp_at_least_tenths, temp_at_most_tenths, gust_at_least_kmh, "
@@ -197,11 +198,9 @@ def create_plan(
                 cap,
                 extra,
                 interval,
-                who,
-                utc_now_iso(),
             ),
+            ("weather.season_draft", "seasonal_plan", plan_code, plan_kind),
         )
-        store.audit(who, "weather.season_draft", "seasonal_plan", plan_code, plan_kind)
     return get_plan(store, plan_code)
 
 
@@ -267,7 +266,7 @@ def list_plans(
 
 
 @dataclass(frozen=True)
-class ChecklistItem(records.Record):
+class ChecklistItem(records.ReferencedRecord):
     id: int
     reference: str
     plan_code: str
@@ -279,8 +278,6 @@ class ChecklistItem(records.Record):
     completed_on: str | None
     note: str
     created_by: str
-
-    presentation_drop = ("id",)
 
     def dated_dict(self, on_day: date) -> values.Report:
         seasons_entry = self.to_dict()
@@ -327,7 +324,8 @@ def add_checklist_item(
                 code="season_checklist_duplicate",
             )
         reference = records.new_reference(store, "seasonal_checklist_items", "SC")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO seasonal_checklist_items(reference, plan_code, title, owner, "
             "due_on, status, created_by, created_at) VALUES (?, ?, ?, ?, ?, 'open', ?, ?)",
             (
@@ -336,11 +334,9 @@ def add_checklist_item(
                 heading,
                 responsible,
                 due.isoformat(),
-                who,
-                utc_now_iso(),
             ),
+            ("weather.checklist_add", "seasonal_plan", seasons_plan.code, heading),
         )
-        store.audit(who, "weather.checklist_add", "seasonal_plan", seasons_plan.code, heading)
     return get_item(store, reference)
 
 
@@ -384,20 +380,19 @@ def settle_checklist_item(
     return get_item(store, reference)
 
 
-def list_checklist(
-    store: Store, *, plan_code: values.MaybeStr = None, status: values.MaybeStr = None
-) -> list[ChecklistItem]:
-    """Checklist items by due date, optionally for one plan or state."""
-    seasons_plan = get_plan(store, plan_code).code if plan_code else None
-    item_filters = (seasons_plan, values.choice_or_none(status, CHECKLIST_STATUSES, field="status"))
-    return records.filtered_list(
-        store,
-        "SELECT * FROM seasonal_checklist_items ",
-        ("plan_code", "status"),
-        item_filters,
-        "due_on, reference",
-        _item_from_row,
-    )
+list_checklist = records.list_factory(
+    "SELECT * FROM seasonal_checklist_items ",
+    _item_from_row,
+    "due_on, reference",
+    (
+        records.store_filter(
+            "plan_code",
+            "plan_code",
+            lambda store, code: get_plan(store, code).code if code else None,
+        ),
+        records.choice_filter("status", "status", CHECKLIST_STATUSES, field="status"),
+    ),
+)
 
 
 def checklist_counts(

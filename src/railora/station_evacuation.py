@@ -18,7 +18,7 @@ from datetime import timedelta
 
 from railora import network, records, values
 from railora.errors import ConflictError, Transitions, require_transition
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 from railora.values import parse_date, require_choice, require_int_range
 
 DRILL_KINDS = ("drill", "real")
@@ -32,7 +32,7 @@ _DRILL_TRANSITIONS: Transitions = {
 
 
 @dataclass(frozen=True)
-class EvacuationDrill(records.Record):
+class EvacuationDrill(records.ReferencedRecord):
     id: int
     reference: str
     station_code: str
@@ -48,14 +48,11 @@ class EvacuationDrill(records.Record):
     next_due_on: str | None
     created_by: str
 
-    presentation_drop = ("id",)
-
     @property
     def unaccounted(self) -> int:
         return self.participants - self.evacuated
 
-    def presentation_extra(self) -> values.Report:
-        return {"unaccounted": self.unaccounted}
+    presentation_computed = (("unaccounted", "unaccounted"),)
 
 
 _DRILL_SELECT = "SELECT * FROM evacuation_drills "
@@ -81,15 +78,23 @@ def schedule_drill(
     muster = values.require_text(muster_point, field="muster_point")
     people = require_int_range(participants, field="participants", minimum=0, maximum=100000)
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
+        drill_station = network.require_station_code(store, station_code)
         reference = records.new_reference(store, "evacuation_drills", "EV")
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO evacuation_drills(reference, station_code, kind, "
             "scheduled_on, muster_point, participants, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (reference, station, chosen_kind, day, muster, people, who, utc_now_iso()),
+            (
+                reference,
+                drill_station,
+                chosen_kind,
+                day,
+                muster,
+                people,
+            ),
+            ("evacuation.schedule", "evacuation_drill", reference, chosen_kind),
         )
-        store.audit(who, "evacuation.schedule", "evacuation_drill", reference, chosen_kind)
     return get_drill(store, reference)
 
 
@@ -171,7 +176,7 @@ def drills_due(store: Store, on_date: str) -> values.Report:
     """Stations whose last completed drill is past its due date, or never."""
     day = parse_date(on_date, field="date")
     stations = network.list_stations(store)
-    entries: list[values.Report] = []
+    due_entries: list[values.Report] = []
     for station in stations:
         row = store.fetchone(
             "SELECT MAX(next_due_on) AS due, MAX(scheduled_on) AS last_on "
@@ -181,7 +186,7 @@ def drills_due(store: Store, on_date: str) -> values.Report:
         )
         due = row["due"] if row is not None else None
         if due is None or str(due) < day.isoformat():
-            entries.append(
+            due_entries.append(
                 {
                     "station": station.code,
                     "last_drill_on": row["last_on"] if row is not None else None,
@@ -191,4 +196,8 @@ def drills_due(store: Store, on_date: str) -> values.Report:
                     ),
                 }
             )
-    return {"on": day.isoformat(), "due": entries, "partial": bool(entries)}
+    return values.dated_entry(
+        day,
+        due=due_entries,
+        partial=bool(due_entries),
+    )

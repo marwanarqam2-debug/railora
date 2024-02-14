@@ -6,6 +6,34 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.63.0] - 2023-12-25
+
+### Added
+- Structure register for tunnels, bridges, viaducts, culverts and retaining
+  walls on sections, with dimensions, clearance, gauge and axle-load limits
+  checked against stock units (unstated dimensions do not fit).
+- Principal/detailed/general examination regimes with separate clocks,
+  graded defects with remedial deadlines, and remedial works linked to
+  possessions with second-person approval and cost variance.
+- Tunnel life-safety systems (ventilation, lighting, fire detection and
+  suppression, cross-passages, communications, drainage) whose status is
+  earned by tests, plus evacuation readiness from cross-passage spacing.
+- Bridge strikes with frozen clearance snapshots and damage-graded defects,
+  and scour/flood/ice/wind/heat watches linked to weather readings.
+- Structural restrictions (speed, axle-load, gauge, closure) justified by
+  register evidence and enforced in scheduling validation, publishing and
+  unit assignment; lifting is a second person's act.
+- Structure health index and register, forward plan, twelve analytics
+  reports, CSV/JSON export, handbook, glossary and standards reference, and
+  structures in network interchange import/export.
+- Schema v55; health warnings and Prometheus gauges for structure registers.
+
+### Changed
+- Shared listing factories, reference-table serving, audited inserts and
+  register export rendering factored out across the codebase; records and
+  structure-inspection modules split to respect the module-size guard.
+
+
 ## [0.62.0] - 2023-12-25
 
 Station operations and crowd management: staffing rosters with

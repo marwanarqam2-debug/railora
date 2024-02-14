@@ -96,7 +96,8 @@ def report_incident(
         station_code = None
         if at_station is not None:
             station_code = network.get_station(store, at_station).code
-        incident_id = store.insert_id(
+        incident_id = store.insert_audited(
+            who,
             "INSERT INTO incidents(service_id, category, severity, delay_min, at_station, "
             "description, status, reported_by, reported_at) "
             "VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)",
@@ -107,16 +108,13 @@ def report_incident(
                 delay,
                 station_code,
                 text,
-                who,
-                utc_now_iso(),
             ),
-        )
-        store.audit(
-            who,
-            "incident.report",
-            "incident",
-            str(incident_id),
-            f"{report_service.ref} +{delay}m",
+            (
+                "incident.report",
+                "incident",
+                lambda row_id: str(row_id),
+                f"{report_service.ref} +{delay}m",
+            ),
         )
     return get_incident(store, incident_id)
 
@@ -203,13 +201,19 @@ def add_action(
                 "report a new incident instead",
                 code="incident_resolved",
             )
-        action_id = store.insert_id(
+        action_id = store.insert_audited(
+            who,
             "INSERT INTO incident_actions"
             "(incident_id, title, owner, due_date, status, created_by, created_at) "
             "VALUES (?, ?, ?, ?, 'open', ?, ?)",
-            (incident.id, action_title, action_owner, due, who, utc_now_iso()),
+            (
+                incident.id,
+                action_title,
+                action_owner,
+                due,
+            ),
+            ("incident.action_add", "incident_action", lambda row_id: str(row_id), action_title),
         )
-        store.audit(who, "incident.action_add", "incident_action", str(action_id), action_title)
     return get_action(store, action_id)
 
 
@@ -238,17 +242,21 @@ def transition_action(
     return get_action(store, action_id)
 
 
+_list_actions = records.list_factory(
+    "SELECT * FROM incident_actions ",
+    _action_from_row,
+    "due_date, id",
+    (
+        records.value_filter("incident_id", "incident_id"),
+        records.choice_filter("status", "status", ACTION_STATUSES, field="status"),
+    ),
+)
+
+
 def list_actions(
     store: Store, incident_id: int, *, status: str | None = None
 ) -> list[IncidentAction]:
-    incident = get_incident(store, incident_id)
-    wanted = values.choice_or_none(status, ACTION_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM incident_actions WHERE incident_id = ? "
-        "AND (? IS NULL OR status = ?) ORDER BY due_date, id",
-        (incident.id, wanted, wanted),
-        _action_from_row,
-    )
+    return _list_actions(store, incident_id=get_incident(store, incident_id).id, status=status)
 
 
 def overdue_actions(store: Store, on_date: str) -> list[values.Report]:
@@ -337,16 +345,15 @@ def incident_summary(store: Store, from_date: str, to_date: str) -> values.Repor
     return incident_report
 
 
-def list_incidents(
-    store: Store, *, status: str | None = None, service_code: str | None = None
-) -> list[Incident]:
-    wanted = values.choice_or_none(status, INCIDENT_STATUSES, field="status")
-    return store.query(
-        _INCIDENT_SELECT + "WHERE (? IS NULL OR i.status = ?) AND (? IS NULL OR s.code = ?) "
-        "ORDER BY i.id DESC",
-        records.nullable_params(wanted, service_code),
-        _from_row,
-    )
+list_incidents = records.list_factory(
+    _INCIDENT_SELECT,
+    _from_row,
+    "i.id DESC",
+    (
+        records.choice_filter("status", "i.status", INCIDENT_STATUSES, field="status"),
+        records.value_filter("service_code", "s.code"),
+    ),
+)
 
 
 def delay_propagation(store: Store, incident: Incident) -> list[values.Report]:

@@ -41,7 +41,7 @@ REFUND_FEE_PERCENT = 10
 
 
 @dataclass(frozen=True)
-class SeasonPass(records.Record):
+class SeasonPass(records.ReferencedRecord):
     id: int
     reference: str
     fare_code: str
@@ -90,7 +90,7 @@ class SeasonPass(records.Record):
             )
         return reasons
 
-    presentation_drop = ("id", "refund_cents", "extension_cents")
+    presentation_drop_extra = ("refund_cents", "extension_cents")
 
     def presentation_extra(self) -> values.Report:
         return {

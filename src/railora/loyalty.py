@@ -80,11 +80,11 @@ def enrol_member(
         raise ValidationError("email must contain an @ with text on both sides")
     joined = values.parse_date(joined_on, field="joined date")
     with store.mutation(actor) as who:
-        clash = store.fetchone(
+        existing_member = store.fetchone(
             "SELECT id FROM loyalty_members WHERE code = ? OR lower(email) = lower(?)",
             (member_code, contact),
         )
-        if clash is not None:
+        if existing_member is not None:
             raise ConflictError(
                 f"loyalty member {member_code} or that email is already enrolled",
                 code="loyalty_member_exists",

@@ -18,12 +18,28 @@ from datetime import date
 from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast
 
 from railora import values
-from railora.errors import NotFoundError, StorageError, ValidationError
+from railora.errors import ConflictError, NotFoundError, StorageError, ValidationError
 from railora.range_reports import as_int as as_int
 from railora.range_reports import dict_factory as dict_factory
 from railora.range_reports import grouped_range_report as grouped_range_report
 from railora.range_reports import range_groups as range_groups
 from railora.range_reports import range_report as range_report
+from railora.record_lists import FilterSpec as FilterSpec
+from railora.record_lists import StoreFilterSpec as StoreFilterSpec
+from railora.record_lists import choice_filter as choice_filter
+from railora.record_lists import code_filter as code_filter
+from railora.record_lists import date_filter as date_filter
+from railora.record_lists import filtered_list as filtered_list
+from railora.record_lists import int_dict_factory as int_dict_factory
+from railora.record_lists import list_factory as list_factory
+from railora.record_lists import register_list_factory as register_list_factory
+from railora.record_lists import section_filter as section_filter
+from railora.record_lists import station_code_or_none as station_code_or_none
+from railora.record_lists import station_filter as station_filter
+from railora.record_lists import station_filtered_list as station_filtered_list
+from railora.record_lists import station_list_factory as station_list_factory
+from railora.record_lists import store_filter as store_filter
+from railora.record_lists import value_filter as value_filter
 from railora.values import clock_window, format_money, normalise_reference
 
 if TYPE_CHECKING:
@@ -122,22 +138,58 @@ class Record:
     """
 
     presentation_drop: ClassVar[tuple[str, ...]] = ()
+    # Fields dropped on top of a base class's own presentation_drop,
+    # so a subclass adds to the inherited set instead of restating it.
+    presentation_drop_extra: ClassVar[tuple[str, ...]] = ()
     presentation_rename: ClassVar[dict[str, str]] = {}
+    # (presented name, cents attribute) pairs formatted as money.
+    presentation_money: ClassVar[tuple[tuple[str, str], ...]] = ()
+    # (presented name, attribute) pairs presented exactly as held:
+    # computed properties and joined names a model adds to its row.
+    presentation_computed: ClassVar[tuple[tuple[str, str], ...]] = ()
+    # Date attributes presented as ISO text under their own name.
+    presentation_dates: ClassVar[tuple[str, ...]] = ()
+    # (presented name, minutes attribute) pairs as clock text;
+    # an unset minutes attribute presents as None.
+    presentation_clocks: ClassVar[tuple[tuple[str, str], ...]] = ()
 
     def presentation_extra(self) -> values.Report:
-        return {}
+        extra = money_presentation(
+            **{name: getattr(self, attr) for name, attr in self.presentation_money}
+        )
+        extra.update({name: getattr(self, attr) for name, attr in self.presentation_computed})
+        extra.update({name: getattr(self, name).isoformat() for name in self.presentation_dates})
+        extra.update(
+            {
+                name: values.format_clock(minutes) if minutes is not None else None
+                for name, attr in self.presentation_clocks
+                for minutes in (getattr(self, attr),)
+            }
+        )
+        return extra
 
     def to_dict(self) -> values.Report:
         return to_dict(
             self,
-            drop=self.presentation_drop,
+            drop=self.presentation_drop + self.presentation_drop_extra,
             rename=self.presentation_rename,
             extra=self.presentation_extra(),
         )
 
 
+class ReferencedRecord(Record):
+    """A record addressed by a minted human reference, not its row id.
+
+    The surrogate ``id`` stays in the database and out of every
+    presentation; subclasses drop further fields via
+    ``presentation_drop_extra`` instead of restating ``id``.
+    """
+
+    presentation_drop = ("id",)
+
+
 @dataclass(frozen=True)
-class LegRecord(Record):
+class LegRecord(ReferencedRecord):
     """A priced leg on one service: the shape tickets and waitlist share."""
 
     id: int
@@ -335,6 +387,13 @@ _REFERENCE_TABLES = (
     "gateline_counts",
     "gateline_failures",
     "information_checks",
+    "structure_inspections",
+    "structure_defects",
+    "structure_works",
+    "tunnel_system_tests",
+    "bridge_strikes",
+    "structure_watches",
+    "structure_restrictions",
 )
 _REFERENCE_QUERIES = {
     table: "SELECT id FROM TABLE WHERE reference = ?".replace("TABLE", table)
@@ -358,6 +417,38 @@ def new_reference(store: Store, table: str, prefix: str) -> str:
             return reference
 
 
+def linked_reference_id(
+    store: Store, table: str, reference: str | None, what: str, code: str
+) -> int | None:
+    """Resolve an optional cross-register reference to its row id.
+
+    Strikes link incidents, watches link weather readings, crowd
+    controls link disruptions: the refusal shape is one, and the
+    lookup query comes from the same closed table tuple references
+    are minted from, so no caller identifier reaches SQL text.
+    """
+    if not reference:
+        return None
+    query = _REFERENCE_QUERIES.get(table)
+    if query is None:
+        raise ValidationError(f"no references are linked for {table!r}")
+    wanted = normalise_reference(reference)
+    row = store.fetchone(query, (wanted,))
+    if row is None:
+        raise ConflictError(f"{what} {wanted} does not exist", code=code)
+    return int(row["id"])
+
+
+def linked_reference(
+    store: Store, table: str, reference: str | None, what: str, code: str
+) -> str | None:
+    """As linked_reference_id, keeping the canonical reference text."""
+    if not reference:
+        return None
+    linked_reference_id(store, table, reference, what, code)
+    return normalise_reference(reference)
+
+
 def dict_rows(store: Store, sql: str, params: tuple[object, ...]) -> list[values.Report]:
     """Query rows as plain dicts, for detail views assembled from joins."""
     return [dict(row) for row in store.fetchall(sql, params)]
@@ -374,115 +465,6 @@ def inspection_dated(
     entry["inspection_overdue"] = status == "active" and due_on < on_day
     entry["inspection_overdue_days"] = max(0, (on_day - due_on).days)
     return entry
-
-
-def filtered_list(
-    store: Store,
-    select: str,
-    columns: tuple[str, ...],
-    filters: tuple[object, ...],
-    order: str,
-    factory: Callable[[sqlite3.Row], T],
-) -> list[T]:
-    """A filtered listing: nullable-parameter clauses over named columns.
-
-    Every register list was the same ``(? IS NULL OR col = ?)`` chain
-    assembled by hand; the column names are literals from the calling
-    module (never caller input) and every filter value stays a bound
-    parameter, bound twice by :func:`nullable_params`.
-    """
-    clauses = " AND ".join(f"(? IS NULL OR {column} = ?)" for column in columns)
-    return store.query(
-        select + "WHERE " + clauses + " ORDER BY " + order, nullable_params(*filters), factory
-    )
-
-
-def int_dict_factory(
-    *fields: str, text_fields: tuple[str, ...] = ()
-) -> Callable[[sqlite3.Row], values.Report]:
-    """dict_factory where every field but the named text ones is an int.
-
-    Aggregate report queries alias counts and sums that SQLite may
-    hand back as floats; naming only the text columns keeps the
-    field list stated once instead of twice.
-    """
-    return dict_factory(
-        *fields, int_fields=tuple(field for field in fields if field not in text_fields)
-    )
-
-
-def station_filtered_list(
-    store: Store,
-    select: str,
-    factory: Callable[[sqlite3.Row], T],
-    order: str,
-    station: str | None,
-    *filters: tuple[str, object],
-    station_column: str = "station_code",
-) -> list[T]:
-    """A station register listing: station filter plus named filters.
-
-    Every station-operations register lists by station and a handful
-    of validated choices or dates; stating the column/value pairs at
-    the call site keeps each listing one expression instead of a
-    restated nullable-parameter chain. Column names are literals
-    from the calling module, values stay bound parameters.
-    """
-    columns = (station_column, *(column for column, _value in filters))
-    bound = (station, *(value for _column, value in filters))
-    return filtered_list(store, select, columns, bound, order, factory)
-
-
-def station_code_or_none(store: Store, code: str | None) -> str | None:
-    """An optional station filter, validated when given, None when absent.
-
-    Lives here, below the network module that re-exports it, so the
-    listing factory can validate station filters without a cycle.
-    """
-    if not code:
-        return None
-    wanted = values.require_code(code, field="station code")
-    row = require_found(
-        store.fetchone("SELECT code FROM stations WHERE code = ?", (wanted,)),
-        f"station {wanted} does not exist",
-        "station_not_found",
-    )
-    return str(row["code"])
-
-
-FilterSpec = tuple[str, str, Callable[[str | None], object]]
-
-
-def station_list_factory(
-    select: str,
-    factory: Callable[[sqlite3.Row], T],
-    order: str,
-    filters: tuple[FilterSpec, ...],
-    *,
-    station_column: str = "station_code",
-) -> Callable[..., list[T]]:
-    """A station register listing declared as filter specifications.
-
-    Each spec is (keyword, column, validator): the keyword callers
-    pass, the column it filters, and how the value is validated
-    before binding. ``station_code`` is validated against the
-    register itself. Declaring the specs as data keeps ten register
-    listings from restating one signature-and-clause shape; unknown
-    keywords are refused loudly instead of silently ignored.
-    """
-
-    def listing(store: Store, **kwargs: str | None) -> list[T]:
-        allowed = {"station_code", *(name for name, _column, _validate in filters)}
-        unknown = sorted(set(kwargs) - allowed)
-        if unknown:
-            raise ValidationError(f"unknown list filter(s): {', '.join(unknown)}")
-        station = station_code_or_none(store, kwargs.get("station_code"))
-        bound = tuple((column, validate(kwargs.get(name))) for name, column, validate in filters)
-        return station_filtered_list(
-            store, select, factory, order, station, *bound, station_column=station_column
-        )
-
-    return listing
 
 
 def clock_presentation(start_min: int, end_min: int, day: str, **extra: object) -> values.Report:

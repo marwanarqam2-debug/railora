@@ -87,7 +87,7 @@ def reliability_report(store: Store, from_date: str, to_date: str) -> values.Rep
     grouped: dict[str, list[sqlite3.Row]] = {}
     for row in _failure_rows(store, range_start, range_end):
         grouped.setdefault(str(row["signal_code"]), []).append(row)
-    entries: list[values.Report] = []
+    reliability_entries: list[values.Report] = []
     for code, rows in grouped.items():
         outage = sum(_outage_minutes(row, range_end) for row in rows)
         modes = Counter(str(row["mode"]) for row in rows)
@@ -95,7 +95,7 @@ def reliability_report(store: Store, from_date: str, to_date: str) -> values.Rep
         open_count = sum(1 for row in rows if row["status"] == "open")
         critical_count = severities.get("critical", 0)
         weighted = sum(values.severity_weight(name) * count for name, count in severities.items())
-        entries.append(
+        reliability_entries.append(
             {
                 "signal": code,
                 "kind": rows[0]["kind"],
@@ -116,29 +116,33 @@ def reliability_report(store: Store, from_date: str, to_date: str) -> values.Rep
                 "worst_mode": records.ranked_counter(modes)[0]["name"],
             }
         )
-    entries.sort(
+    reliability_entries.sort(
         key=lambda entry: (
             -cast(int, entry["weighted_score"]),
             -cast(int, entry["outage_minutes"]),
             str(entry["signal"]),
         )
     )
-    total_failures = sum(cast(int, entry["failures"]) for entry in entries)
-    total_outage = sum(cast(int, entry["outage_minutes"]) for entry in entries)
+    total_failures = sum(cast(int, entry["failures"]) for entry in reliability_entries)
+    total_outage = sum(cast(int, entry["outage_minutes"]) for entry in reliability_entries)
     open_critical = sum(
-        cast(int, entry["critical"]) for entry in entries if cast(int, entry["open"]) > 0
+        cast(int, entry["critical"])
+        for entry in reliability_entries
+        if cast(int, entry["open"]) > 0
     )
     return values.range_entry(
         range_start,
         range_end,
         days=range_days,
-        signals_affected=len(entries),
+        signals_affected=len(reliability_entries),
         failures=total_failures,
         outage_minutes=total_outage,
         mean_outage_minutes=values.mean_or_none(total_outage, total_failures),
-        worst_signal=entries[0]["signal"] if entries else None,
-        repeat_offenders=[entry["signal"] for entry in entries if cast(int, entry["failures"]) > 1],
-        signals=entries,
+        worst_signal=reliability_entries[0]["signal"] if reliability_entries else None,
+        repeat_offenders=[
+            entry["signal"] for entry in reliability_entries if cast(int, entry["failures"]) > 1
+        ],
+        signals=reliability_entries,
         partial=bool(open_critical),
     )
 

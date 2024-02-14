@@ -44,7 +44,7 @@ DEFAULT_CREDIT_LIMIT_CENTS = 10_000_000
 
 
 @dataclass(frozen=True)
-class RetailUnit(records.Record):
+class RetailUnit(records.ReferencedRecord):
     id: int
     station_code: str
     code: str
@@ -52,8 +52,6 @@ class RetailUnit(records.Record):
     name: str
     area_sqm: int
     status: str
-
-    presentation_drop = ("id",)
 
     @property
     def ref(self) -> str:
@@ -88,63 +86,64 @@ def add_unit(
     unit_name = values.require_text(name, field="unit name", max_length=120)
     area = values.int_range(area_sqm, "area_sqm", 1, 100000)
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code)
+        unit_station = network.require_station_code(store, station_code)
         existing_unit = store.fetchone(
             "SELECT id FROM retail_units WHERE station_code = ? AND code = ?",
-            (station, unit_code),
+            (unit_station, unit_code),
         )
         if existing_unit is not None:
             raise ConflictError(
-                f"retail unit {unit_code} already exists at {station}",
+                f"retail unit {unit_code} already exists at {unit_station}",
                 code="retail_unit_exists",
             )
-        store.execute(
+        store.insert_audited(
+            who,
             "INSERT INTO retail_units(station_code, code, kind, name, area_sqm, "
             "status, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, 'available', ?, ?)",
-            (station, unit_code, chosen_kind, unit_name, area, who, utc_now_iso()),
+            (
+                unit_station,
+                unit_code,
+                chosen_kind,
+                unit_name,
+                area,
+            ),
+            (
+                "retail.unit_add",
+                "retail_unit",
+                f"{unit_station}/{unit_code}",
+                f"{chosen_kind} {area}sqm",
+            ),
         )
-        store.audit(
-            who,
-            "retail.unit_add",
-            "retail_unit",
-            f"{station}/{unit_code}",
-            f"{chosen_kind} {area}sqm",
-        )
-    return get_unit(store, station, unit_code)
+    return get_unit(store, unit_station, unit_code)
 
 
 def get_unit(store: Store, station_code: str, code: str) -> RetailUnit:
-    station = network.require_station_code(store, station_code)
+    unit_station = network.require_station_code(store, station_code)
     wanted = values.require_code(code, field="unit code")
     unit_row = store.fetchone(
         "SELECT * FROM retail_units WHERE station_code = ? AND code = ?",
-        (station, wanted),
+        (unit_station, wanted),
     )
     return _unit_from_row(
         records.require_found(
-            unit_row, f"retail unit {wanted} at {station} does not exist", "retail_unit_not_found"
+            unit_row,
+            f"retail unit {wanted} at {unit_station} does not exist",
+            "retail_unit_not_found",
         )
     )
 
 
-def list_units(
-    store: Store,
-    *,
-    station_code: str | None = None,
-    status: str | None = None,
-    kind: str | None = None,
-) -> list[RetailUnit]:
-    station = network.station_code_or_none(store, station_code)
-    wanted_status = values.choice_or_none(status, UNIT_STATUSES, field="status")
-    wanted_kind = values.choice_or_none(kind, UNIT_KINDS, field="kind")
-    return store.query(
-        "SELECT * FROM retail_units WHERE (? IS NULL OR station_code = ?) "
-        "AND (? IS NULL OR status = ?) AND (? IS NULL OR kind = ?) "
-        "ORDER BY station_code, code",
-        records.nullable_params(station, wanted_status, wanted_kind),
-        _unit_from_row,
-    )
+list_units = records.list_factory(
+    "SELECT * FROM retail_units ",
+    _unit_from_row,
+    "station_code, code",
+    (
+        records.station_filter("station_code"),
+        records.choice_filter("status", "status", UNIT_STATUSES, field="status"),
+        records.choice_filter("kind", "kind", UNIT_KINDS, field="kind"),
+    ),
+)
 
 
 def _covering_lease(store: Store, unit_id: int, on_date: str | None) -> str | None:
@@ -252,13 +251,12 @@ get_tenant = records.key_getter(
 )
 
 
-def list_tenants(store: Store, *, status: str | None = None) -> list[RetailTenant]:
-    wanted = values.choice_or_none(status, TENANT_STATUSES, field="status")
-    return store.query(
-        "SELECT * FROM retail_tenants WHERE (? IS NULL OR status = ?) ORDER BY code",
-        (wanted, wanted),
-        _tenant_from_row,
-    )
+list_tenants = records.list_factory(
+    "SELECT * FROM retail_tenants ",
+    _tenant_from_row,
+    "code",
+    (records.choice_filter("status", "status", TENANT_STATUSES, field="status"),),
+)
 
 
 def set_tenant_status(store: Store, actor: str | None, code: str, status: str) -> RetailTenant:
