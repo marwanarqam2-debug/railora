@@ -34,11 +34,11 @@ from railora.store import Store
 
 PANTOGRAPH_RESULTS = ("pass", "monitor", "fail")
 # Carbon strip limits in tenths of a millimetre, uplift in newtons.
-_CARBON_FAIL_TENTHS = 30
-_CARBON_MONITOR_TENTHS = 60
-_UPLIFT_MIN_N = 60
-_UPLIFT_MAX_N = 140
-_RESULT_INTERVAL_DAYS = {"pass": 90, "monitor": 30, "fail": 0}
+CARBON_FAIL_TENTHS = 30
+CARBON_MONITOR_TENTHS = 60
+UPLIFT_MIN_N = 60
+UPLIFT_MAX_N = 140
+RESULT_INTERVAL_DAYS = {"pass": 90, "monitor": 30, "fail": 0}
 
 
 @dataclass(frozen=True)
@@ -65,7 +65,7 @@ class PantographInspection(records.ReferencedRecord):
     @property
     def next_due_on(self) -> str:
         day = values.parse_date(self.inspected_on, field="inspected_on")
-        return (day + timedelta(days=_RESULT_INTERVAL_DAYS[self.result])).isoformat()
+        return (day + timedelta(days=RESULT_INTERVAL_DAYS[self.result])).isoformat()
 
     def presentation_extra(self) -> values.Report:
         extra = super().presentation_extra()
@@ -95,10 +95,10 @@ list_pantographs = records.list_factory(
 
 def _judged_result(carbon_tenths_mm: int, uplift_force_n: int) -> str:
     """The worst result the measurements allow."""
-    if carbon_tenths_mm < _CARBON_FAIL_TENTHS:
+    if carbon_tenths_mm < CARBON_FAIL_TENTHS:
         return "fail"
-    if carbon_tenths_mm < _CARBON_MONITOR_TENTHS or not (
-        _UPLIFT_MIN_N <= uplift_force_n <= _UPLIFT_MAX_N
+    if carbon_tenths_mm < CARBON_MONITOR_TENTHS or not (
+        UPLIFT_MIN_N <= uplift_force_n <= UPLIFT_MAX_N
     ):
         return "monitor"
     return "pass"
