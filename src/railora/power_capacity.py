@@ -177,7 +177,7 @@ def record_pantograph(
     return get_pantograph(store, reference)
 
 
-def pantograph_due(store: Store, *, on_date: str) -> values.Report:
+def pantograph_due(store: Store, on_date: str) -> values.Report:
     """Electric pantograph units due or overdue for inspection.
 
     A unit never inspected is due now; a failed unit is due now

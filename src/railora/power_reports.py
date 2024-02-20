@@ -119,7 +119,7 @@ def power_plan(store: Store, *, on_date: str, horizon_days: int = 90) -> values.
     """What falls due inside the horizon: inspections, permits, feeders."""
     day, horizon = values.plan_window(on_date, horizon_days)
     until = day + timedelta(days=horizon)
-    due = power_capacity.pantograph_due(store, on_date=day.isoformat())
+    due = power_capacity.pantograph_due(store, day.isoformat())
     permits = [
         permit.to_dict()
         for permit in power_permits.list_permits(store)
