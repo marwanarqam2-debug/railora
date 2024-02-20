@@ -1,0 +1,115 @@
+"""Prometheus metrics exposition, split from health and logging.
+
+Headline gauges plus one by-status gauge per register, all derived
+from the operational tables in two queries. Split from
+:mod:`railora.observability` at the seam between answering "is it
+well" and answering "how much of each", so neither file grows into
+a god file; the name is re-exported there for existing callers.
+"""
+
+from __future__ import annotations
+
+from railora import reports
+from railora.store import Store
+
+
+def metrics_text(store: Store) -> str:
+    """Prometheus text exposition of headline operational gauges."""
+    overview = reports.network_overview(store)
+    lines: list[str] = []
+    gauges = {
+        "railora_stations": overview["stations"],
+        "railora_sections": overview["sections"],
+        "railora_route_length_km": overview["route_length_km"],
+        "railora_units_available": overview["units_available"],
+        "railora_units_total": overview["units_total"],
+        "railora_crew_members": overview["crew"],
+        "railora_services": overview["services"],
+        "railora_schema_version": overview["schema_version"],
+    }
+    for name, value in gauges.items():
+        lines.append(f"# TYPE {name} gauge")
+        lines.append(f"{name} {value}")
+    # Every by-status gauge in one query.
+    # (metric, table, status column); names are literals from this
+    # closed tuple and metric names travel as bound values.
+    status_tables = (
+        ("railora_services_by_status", "services", "status"),
+        ("railora_incidents_by_status", "incidents", "status"),
+        ("railora_incident_actions_by_status", "incident_actions", "status"),
+        ("railora_maintenance_by_status", "maintenance_records", "status"),
+        ("railora_consignments_by_status", "consignments", "status"),
+        ("railora_freight_flows_by_status", "freight_flows", "status"),
+        ("railora_tickets_by_status", "tickets", "status"),
+        ("railora_possessions_by_status", "possessions", "status"),
+        ("railora_retail_leases_by_status", "retail_leases", "status"),
+        ("railora_retail_units_by_status", "retail_units", "status"),
+        ("railora_units_by_status", "stock_units", "status"),
+        ("railora_accessibility_outages_by_status", "accessibility_outages", "status"),
+        ("railora_accessibility_audits_by_status", "accessibility_audits", "status"),
+        ("railora_assistance_by_status", "assistance_bookings", "status"),
+        ("railora_safety_hazards_by_status", "safety_hazards", "status"),
+        ("railora_safety_actions_by_status", "safety_actions", "status"),
+        ("railora_complaints_by_status", "complaints", "status"),
+        ("railora_asset_work_orders_by_status", "asset_work_orders", "status"),
+        ("railora_speed_restrictions_by_status", "speed_restrictions", "status"),
+        ("railora_signals_by_status", "signals", "status"),
+        ("railora_signal_failures_by_status", "signal_failures", "status"),
+        ("railora_interlocking_routes_by_status", "interlocking_routes", "status"),
+        ("railora_degraded_authorisations_by_status", "degraded_authorisations", "status"),
+        ("railora_weather_readings_by_status", "weather_readings", "status"),
+        ("railora_weather_restrictions_by_status", "weather_restrictions", "status"),
+        ("railora_treatment_runs_by_status", "treatment_runs", "status"),
+        ("railora_seasonal_plans_by_status", "seasonal_plans", "status"),
+        ("railora_seasonal_activations_by_status", "seasonal_activations", "status"),
+        ("railora_seasonal_checklist_by_status", "seasonal_checklist_items", "status"),
+        ("railora_sand_movements_by_kind", "sand_movements", "kind"),
+        ("railora_weather_notices_by_status", "weather_notices", "status"),
+        ("railora_weather_drills_by_status", "weather_drills", "status"),
+        ("railora_weather_equipment_by_result", "weather_equipment_checks", "result"),
+        ("railora_crossings_by_status", "level_crossings", "status"),
+        ("railora_crossing_events_by_status", "crossing_events", "status"),
+        ("railora_crossing_proposals_by_status", "crossing_proposals", "status"),
+        ("railora_lineside_remedial_by_status", "lineside_inspections", "remedial_status"),
+        ("railora_trespass_reports_by_status", "trespass_reports", "status"),
+        ("railora_safety_assessments_by_status", "safety_assessments", "status"),
+        ("railora_station_shifts_by_status", "station_shifts", "status"),
+        ("railora_dispatches_by_status", "platform_dispatches", "status"),
+        ("railora_crowd_controls_by_status", "crowd_controls", "status"),
+        ("railora_evacuation_drills_by_status", "evacuation_drills", "status"),
+        ("railora_vulnerable_cases_by_status", "vulnerable_cases", "status"),
+        ("railora_cleaning_remedial_by_status", "cleaning_inspections", "remedial_status"),
+        ("railora_gateline_failures_by_status", "gateline_failures", "status"),
+        ("railora_information_checks_by_accuracy", "information_checks", "accurate"),
+        ("railora_structures_by_status", "structures", "status"),
+        ("railora_structures_by_kind", "structures", "kind"),
+        ("railora_structure_defects_by_status", "structure_defects", "status"),
+        ("railora_structure_works_by_status", "structure_works", "status"),
+        ("railora_tunnel_systems_by_status", "tunnel_systems", "status"),
+        ("railora_bridge_strikes_by_status", "bridge_strikes", "status"),
+        ("railora_structure_watches_by_status", "structure_watches", "status"),
+        ("railora_structure_restrictions_by_status", "structure_restrictions", "status"),
+        ("railora_feeders_by_status", "feeder_stations", "status"),
+        ("railora_electrical_sections_by_status", "electrical_sections", "status"),
+        ("railora_electrical_sections_by_kind", "electrical_sections", "kind"),
+        ("railora_isolation_permits_by_status", "isolation_permits", "status"),
+        ("railora_power_events_by_status", "power_events", "status"),
+        ("railora_power_events_by_kind", "power_events", "kind"),
+        ("railora_pantograph_inspections_by_result", "pantograph_inspections", "result"),
+    )
+    template = "SELECT ? AS metric, COLUMN AS status, COUNT(*) AS n FROM TABLE GROUP BY COLUMN"
+    status_rows = store.fetchall(
+        " UNION ALL ".join(
+            template.replace("TABLE", table).replace("COLUMN", column)
+            for _metric, table, column in status_tables
+        )
+        + " ORDER BY metric, status",
+        tuple(metric for metric, _table, _column in status_tables),
+    )
+    current = ""
+    for row in status_rows:
+        if row["metric"] != current:
+            current = str(row["metric"])
+            lines.append(f"# TYPE {current} gauge")
+        lines.append(f'{current}{{status="{row["status"]}"}} {row["n"]}')
+    return "\n".join(lines) + "\n"
