@@ -188,9 +188,24 @@ MIT. Copyright (c) 2022 Marwan Othman.
   services publish and units are assigned, with a health index,
   forward plan, ageing/compliance/burden analytics, handbook,
   glossary and standards read from the enforced constants.
-- **Data** — JSON export/import with per-row error reporting, CSV export
-  with formula escaping, owner-only backup and integrity-checked restore,
-  and an audit trail written in the same transaction as every change.
+- **Electrification and traction power** — feeder stations with
+  total and firm (N-1) capacity supplying overhead, third-rail and
+  neutral electrical sections over electrified track, compatibility
+  of collector, voltage and current judged against stock (unstated
+  traction figures never fit), electrical clearance against
+  structures, second-person isolation and earthing permits under
+  possessions, dewirement/trip/outage events linked to incidents
+  and disruptions with a degraded-working board, peak demand from
+  the published timetable judged against firm capacity,
+  regenerative-braking credit accounting, and pantograph carbon
+  inspections whose result must agree with the measurements, with
+  a health index, forward plan, handbook, glossary and standards.
+- **Data** — JSON export/import with per-row error reporting and a
+  dry-run data-contract check (`validate-import`) that reports
+  unknown fields, wrong types, duplicates and disagreeing rows by
+  field before anything is written, CSV export with formula
+  escaping, owner-only backup and integrity-checked restore, and
+  an audit trail written in the same transaction as every change.
 
 ## Observability
 
