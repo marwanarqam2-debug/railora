@@ -84,45 +84,48 @@ def register_feeder(
     commissioned_on: str | None = None,
 ) -> FeederStation:
     """Register one feeder station at its station."""
-    feeder_code = values.require_code(code, field="feeder code")
-    heading = values.require_text(name, field="feeder name", max_length=200)
-    voltage = values.int_range(supply_voltage_v, "supply_voltage_v", 100, 50000)
-    capacity = values.int_range(capacity_kw, "capacity_kw", 1, 500000)
-    firm = values.int_range(firm_capacity_kw, "firm_capacity_kw", 0, 500000)
-    if firm > capacity:
+    new_feeder_code = values.require_code(code, field="feeder code")
+    feeder_name = values.require_text(name, field="feeder name", max_length=200)
+    feeder_voltage_v = values.int_range(supply_voltage_v, "supply_voltage_v", 100, 50000)
+    feeder_capacity_kw = values.int_range(capacity_kw, "capacity_kw", 1, 500000)
+    feeder_firm_kw = values.int_range(firm_capacity_kw, "firm_capacity_kw", 0, 500000)
+    if feeder_firm_kw > feeder_capacity_kw:
         raise ValidationError(
             "firm capacity cannot exceed total capacity", code="feeder_firm_capacity"
         )
-    grade = assets.require_condition(condition_grade)
-    commissioned = (
+    feeder_condition = assets.require_condition(condition_grade)
+    commissioned_date = (
         values.parse_date(commissioned_on, field="commissioned_on") if commissioned_on else None
     )
     with store.mutation(actor) as who:
-        station = network.get_station(store, station_code)
-        if store.fetchone("SELECT code FROM feeder_stations WHERE code = ?", (feeder_code,)):
+        feeder_station = network.get_station(store, station_code)
+        if store.fetchone("SELECT code FROM feeder_stations WHERE code = ?", (new_feeder_code,)):
             raise ConflictError(
-                f"feeder station {feeder_code} already exists", code="feeder_exists"
+                f"feeder station {new_feeder_code} already exists", code="feeder_exists"
             )
         store.execute(
             "INSERT INTO feeder_stations(code, name, station_code, supply_voltage_v, "
             "capacity_kw, firm_capacity_kw, condition_grade, status, commissioned_on, "
             "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)",
             (
-                feeder_code,
-                heading,
-                station.code,
-                voltage,
-                capacity,
-                firm,
-                grade,
-                commissioned.isoformat() if commissioned else None,
+                new_feeder_code,
+                feeder_name,
+                feeder_station.code,
+                feeder_voltage_v,
+                feeder_capacity_kw,
+                feeder_firm_kw,
+                feeder_condition,
+                commissioned_date.isoformat() if commissioned_date else None,
                 who,
                 utc_now_iso(),
             ),
         )
-        detail = f"{voltage}V {capacity}kW firm {firm}kW at {station.code}"
-        store.audit(who, "power.feeder_register", "feeder_station", feeder_code, detail)
-    return get_feeder(store, feeder_code)
+        feeder_detail = (
+            f"{feeder_voltage_v}V {feeder_capacity_kw}kW "
+            f"firm {feeder_firm_kw}kW at {feeder_station.code}"
+        )
+        store.audit(who, "power.feeder_register", "feeder_station", new_feeder_code, feeder_detail)
+    return get_feeder(store, new_feeder_code)
 
 
 list_feeders = records.list_factory(
@@ -148,21 +151,32 @@ def set_feeder_status(
     refused: those sections would claim a supply that no longer
     exists, so they must be retired or re-fed first.
     """
-    wanted = values.require_choice(status, FEEDER_STATUSES, field="status")
-    why = values.note_text(reason, max_length=500)
-    if wanted in ("degraded", "offline") and not why:
-        raise ValidationError(f"marking a feeder {wanted} needs a reason", code="feeder_reason")
+    target_status = values.require_choice(status, FEEDER_STATUSES, field="status")
+    status_reason = values.note_text(reason, max_length=500)
+    if target_status in ("degraded", "offline") and not status_reason:
+        raise ValidationError(
+            f"marking a feeder {target_status} needs a reason", code="feeder_reason"
+        )
     with store.mutation(actor) as who:
-        feeder = get_feeder(store, code)
-        require_transition(f"feeder {feeder.code}", feeder.status, wanted, _FEEDER_TRANSITIONS)
-        if wanted == "retired" and feeder.electrical_sections:
+        moving_feeder = get_feeder(store, code)
+        require_transition(
+            f"feeder {moving_feeder.code}", moving_feeder.status, target_status, _FEEDER_TRANSITIONS
+        )
+        if target_status == "retired" and moving_feeder.electrical_sections:
             raise ConflictError(
-                f"feeder {feeder.code} still feeds {feeder.electrical_sections} "
+                f"feeder {moving_feeder.code} still feeds {moving_feeder.electrical_sections} "
                 "electrical section(s); retire or re-feed them first",
                 code="feeder_in_use",
             )
-        store.execute("UPDATE feeder_stations SET status = ? WHERE code = ?", (wanted, feeder.code))
+        store.execute(
+            "UPDATE feeder_stations SET status = ? WHERE code = ?",
+            (target_status, moving_feeder.code),
+        )
         store.audit(
-            who, f"power.feeder_{wanted}", "feeder_station", feeder.code, why or feeder.status
+            who,
+            f"power.feeder_{target_status}",
+            "feeder_station",
+            moving_feeder.code,
+            status_reason or moving_feeder.status,
         )
     return get_feeder(store, code)

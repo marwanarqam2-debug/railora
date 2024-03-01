@@ -94,7 +94,6 @@ _ELECTRICAL_SELECT = (
 )
 _electrical_from_row = records.row_factory(ElectricalSection)
 
-_electrical_from_row = records.row_factory(ElectricalSection)
 
 get_electrical = records.key_getter(
     _ELECTRICAL_SELECT + "WHERE e.code = ?",
@@ -129,15 +128,15 @@ def _checked_electrical_shape(
     contact_height_mm: int | None,
 ) -> tuple[int, int, int | None]:
     """Kind-specific supply figures, refused rather than dropped."""
-    voltage = values.int_range(voltage_v, "voltage_v", 0, 50000)
-    current = values.int_range(max_current_a, "max_current_a", 0, 20000)
-    contact = (
+    stated_voltage_v = values.int_range(voltage_v, "voltage_v", 0, 50000)
+    stated_current_a = values.int_range(max_current_a, "max_current_a", 0, 20000)
+    stated_contact_mm = (
         values.int_range(contact_height_mm, "contact_height_mm", 3000, 8000)
         if contact_height_mm is not None
         else None
     )
     if kind == "neutral":
-        if feeder_code or voltage or current or contact is not None:
+        if feeder_code or stated_voltage_v or stated_current_a or stated_contact_mm is not None:
             raise ValidationError(
                 "a neutral section is dead: no feeder, voltage, current or contact height",
                 code="neutral_supply",
@@ -145,19 +144,19 @@ def _checked_electrical_shape(
         return 0, 0, None
     if not feeder_code:
         raise ValidationError(f"a {kind} section must name its feeder", code="electrical_feeder")
-    if not voltage or not current:
+    if not stated_voltage_v or not stated_current_a:
         raise ValidationError(
             f"a {kind} section must state voltage and current limit", code="electrical_supply"
         )
-    if kind == "overhead" and contact is None:
+    if kind == "overhead" and stated_contact_mm is None:
         raise ValidationError(
             "an overhead section must state its contact height", code="electrical_contact"
         )
-    if kind == "third_rail" and contact is not None:
+    if kind == "third_rail" and stated_contact_mm is not None:
         raise ValidationError(
             "a third-rail section has no contact height to state", code="electrical_contact"
         )
-    return voltage, current, contact
+    return stated_voltage_v, stated_current_a, stated_contact_mm
 
 
 def register_electrical(
@@ -165,8 +164,8 @@ def register_electrical(
     actor: str | None,
     code: str,
     *,
-    kind: str,
     name: str,
+    kind: str,
     section_from: str,
     section_to: str,
     start_chainage_m: int,
@@ -187,73 +186,77 @@ def register_electrical(
     bridges two feeders. A linked asset must be overhead line
     equipment on the same section.
     """
-    electrical_code = values.require_code(code, field="electrical code")
-    chosen_kind = values.require_choice(kind, ELECTRICAL_KINDS, field="kind")
-    heading = values.require_text(name, field="electrical name", max_length=200)
-    start = values.int_range(start_chainage_m, "start_chainage_m", 0, 500000)
-    end = values.int_range(end_chainage_m, "end_chainage_m", 1, 500000)
-    if end <= start:
+    new_electrical_code = values.require_code(code, field="electrical code")
+    section_kind = values.require_choice(kind, ELECTRICAL_KINDS, field="kind")
+    section_name = values.require_text(name, field="electrical name", max_length=200)
+    start_chainage = values.int_range(start_chainage_m, "start_chainage_m", 0, 500000)
+    end_chainage = values.int_range(end_chainage_m, "end_chainage_m", 1, 500000)
+    if end_chainage <= start_chainage:
         raise ValidationError(
             "end chainage must be after start chainage", code="electrical_chainage"
         )
-    grade = assets.require_condition(condition_grade)
-    voltage, current, contact = _checked_electrical_shape(
-        chosen_kind,
+    section_condition = assets.require_condition(condition_grade)
+    section_voltage_v, section_current_a, contact_height = _checked_electrical_shape(
+        section_kind,
         feeder_code=feeder_code,
         voltage_v=voltage_v,
         max_current_a=max_current_a,
         contact_height_mm=contact_height_mm,
     )
     with store.mutation(actor) as who:
-        section = network.require_section(store, section_from, section_to)
-        if not section.electrified:
+        track_section = network.require_section(store, section_from, section_to)
+        if not track_section.electrified:
             raise ConflictError(
-                f"section {section.label} is not electrified; "
+                f"section {track_section.label} is not electrified; "
                 "an electrical section cannot be laid over it",
                 code="section_not_electrified",
             )
-        if end > section.length_m:
+        if end_chainage > track_section.length_m:
             raise ConflictError(
-                f"{electrical_code} ends at {end}m beyond section "
-                f"{section.label} ({section.length_m}m)",
+                f"{new_electrical_code} ends at {end_chainage}m beyond section "
+                f"{track_section.label} ({track_section.length_m}m)",
                 code="electrical_chainage",
             )
-        feeder = None
+        supplying_feeder = None
         if feeder_code:
-            feeder = get_feeder(store, feeder_code)
-            if feeder.status == "retired":
-                raise StateError(f"feeder {feeder.code} is retired", code="feeder_retired")
-            if feeder.supply_voltage_v != voltage:
+            supplying_feeder = get_feeder(store, feeder_code)
+            if supplying_feeder.status == "retired":
+                raise StateError(
+                    f"feeder {supplying_feeder.code} is retired", code="feeder_retired"
+                )
+            if supplying_feeder.supply_voltage_v != section_voltage_v:
                 raise ConflictError(
-                    f"feeder {feeder.code} supplies {feeder.supply_voltage_v}V, "
-                    f"not the stated {voltage}V",
+                    f"feeder {supplying_feeder.code} supplies "
+                    f"{supplying_feeder.supply_voltage_v}V, "
+                    f"not the stated {section_voltage_v}V",
                     code="feeder_voltage",
                 )
-        linked = None
+        linked_asset_code = None
         if asset_code:
-            asset = assets.get_asset(store, asset_code)
-            if asset.kind != "overhead_line" or asset.section_id != section.id:
+            linked_asset = assets.get_asset(store, asset_code)
+            if linked_asset.kind != "overhead_line" or linked_asset.section_id != track_section.id:
                 raise ConflictError(
-                    f"asset {asset.code} is not overhead line equipment on {section.label}",
+                    f"asset {linked_asset.code} is not overhead line "
+                    f"equipment on {track_section.label}",
                     code="electrical_asset",
                 )
-            linked = asset.code
-        overlap = store.fetchone(
+            linked_asset_code = linked_asset.code
+        overlapping_section = store.fetchone(
             "SELECT code FROM electrical_sections WHERE section_id = ? AND kind = ? "
             "AND status <> 'retired' AND start_chainage_m < ? AND ? < end_chainage_m",
-            (section.id, chosen_kind, end, start),
+            (track_section.id, section_kind, end_chainage, start_chainage),
         )
-        if overlap is not None:
+        if overlapping_section is not None:
             raise ConflictError(
-                f"{chosen_kind} section {overlap['code']} already covers part of "
-                f"{start}-{end}m on {section.label}",
+                f"{section_kind} section {overlapping_section['code']} already covers part of "
+                f"{start_chainage}-{end_chainage}m on {track_section.label}",
                 code="electrical_overlap",
             )
         if store.fetchone(
-            "SELECT code FROM electrical_sections WHERE code = ?", (electrical_code,)
+            "SELECT code FROM electrical_sections WHERE code = ?", (new_electrical_code,)
         ):
             raise ConflictError(
-                f"electrical section {electrical_code} already exists", code="electrical_exists"
+                f"electrical section {new_electrical_code} already exists", code="electrical_exists"
             )
         store.execute(
             "INSERT INTO electrical_sections(code, name, kind, section_id, feeder_code, "
@@ -261,25 +264,34 @@ def register_electrical(
             "contact_height_mm, condition_grade, status, created_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'energised', ?, ?)",
             (
-                electrical_code,
-                heading,
-                chosen_kind,
-                section.id,
-                feeder.code if feeder else None,
-                linked,
-                start,
-                end,
-                voltage,
-                current,
-                contact,
-                grade,
+                new_electrical_code,
+                section_name,
+                section_kind,
+                track_section.id,
+                supplying_feeder.code if supplying_feeder else None,
+                linked_asset_code,
+                start_chainage,
+                end_chainage,
+                section_voltage_v,
+                section_current_a,
+                contact_height,
+                section_condition,
                 who,
                 utc_now_iso(),
             ),
         )
-        detail = f"{chosen_kind} on {section.label} {start}-{end}m {voltage}V"
-        store.audit(who, "power.electrical_register", "electrical_section", electrical_code, detail)
-    return get_electrical(store, electrical_code)
+        register_detail = (
+            f"{section_kind} on {track_section.label} "
+            f"{start_chainage}-{end_chainage}m {section_voltage_v}V"
+        )
+        store.audit(
+            who,
+            "power.electrical_register",
+            "electrical_section",
+            new_electrical_code,
+            register_detail,
+        )
+    return get_electrical(store, new_electrical_code)
 
 
 def list_electrical(
@@ -293,8 +305,8 @@ def list_electrical(
     on_date: str | None = None,
 ) -> list[ElectricalSection]:
     """The register, worst condition first, optionally dated."""
-    section_id = network.section_filter_id(store, section_from, section_to)
-    rows = records.filtered_list(
+    filter_section_id = network.section_filter_id(store, section_from, section_to)
+    electrical_rows = records.filtered_list(
         store,
         _ELECTRICAL_SELECT,
         ("e.kind", "e.status", "e.feeder_code", "e.section_id"),
@@ -302,7 +314,7 @@ def list_electrical(
             values.choice_or_none(kind, ELECTRICAL_KINDS, field="kind"),
             values.choice_or_none(status, ELECTRICAL_STATUSES, field="status"),
             feeder_code_or_none(store, feeder_code),
-            section_id,
+            filter_section_id,
         ),
         "CASE e.condition_grade WHEN 'critical' THEN 0 WHEN 'poor' THEN 1 "
         "WHEN 'fair' THEN 2 ELSE 3 END, e.code",
@@ -310,7 +322,18 @@ def list_electrical(
     )
     if on_date:
         values.on_day(on_date)
-    return rows
+    return electrical_rows
+
+
+def apply_electrical_status(store: Store, code: str, status: str) -> None:
+    """Restate an electrical section's status inside a transaction.
+
+    Permits, events and the register itself all move a section
+    between energised, degraded and isolated as a consequence of
+    their own records; the write lives here so no other register
+    updates this table directly.
+    """
+    store.execute("UPDATE electrical_sections SET status = ? WHERE code = ?", (status, code))
 
 
 def set_electrical_status(
@@ -323,41 +346,42 @@ def set_electrical_status(
     under it, and it must be surrendered first. Retiring with open
     power events is refused for the same reason.
     """
-    wanted = values.require_choice(status, ELECTRICAL_STATUSES, field="status")
-    why = values.note_text(reason, max_length=500)
-    if wanted in ("degraded", "isolated") and not why:
+    target_status = values.require_choice(status, ELECTRICAL_STATUSES, field="status")
+    status_reason = values.note_text(reason, max_length=500)
+    if target_status in ("degraded", "isolated") and not status_reason:
         raise ValidationError(
-            f"marking an electrical section {wanted} needs a reason", code="electrical_reason"
+            f"marking an electrical section {target_status} needs a reason",
+            code="electrical_reason",
         )
     with store.mutation(actor) as who:
-        electrical = get_electrical(store, code)
+        moving_section = get_electrical(store, code)
         require_transition(
-            f"electrical section {electrical.code}",
-            electrical.status,
-            wanted,
+            f"electrical section {moving_section.code}",
+            moving_section.status,
+            target_status,
             _ELECTRICAL_TRANSITIONS,
         )
-        if wanted == "energised" and electrical.active_permits:
+        if target_status == "energised" and moving_section.active_permits:
             raise ConflictError(
-                f"{electrical.code} has {electrical.active_permits} active isolation "
+                f"{moving_section.code} has {moving_section.active_permits} active isolation "
                 "permit(s); surrender them before re-energising",
                 code="electrical_permit_live",
             )
-        if wanted == "retired" and (electrical.open_events or electrical.active_permits):
+        if target_status == "retired" and (
+            moving_section.open_events or moving_section.active_permits
+        ):
             raise ConflictError(
-                f"{electrical.code} has open power events or active permits; "
+                f"{moving_section.code} has open power events or active permits; "
                 "close them before retiring it",
                 code="electrical_live_records",
             )
-        store.execute(
-            "UPDATE electrical_sections SET status = ? WHERE code = ?", (wanted, electrical.code)
-        )
+        apply_electrical_status(store, moving_section.code, target_status)
         store.audit(
             who,
-            f"power.electrical_{wanted}",
+            f"power.electrical_{target_status}",
             "electrical_section",
-            electrical.code,
-            why or f"{electrical.status}->{wanted}",
+            moving_section.code,
+            status_reason or f"{moving_section.status}->{target_status}",
         )
     return get_electrical(store, code)
 

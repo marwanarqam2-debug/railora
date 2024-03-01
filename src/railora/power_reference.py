@@ -259,44 +259,14 @@ GLOSSARY: dict[str, values.Report] = {
 }
 
 
-def handbook_topics() -> list[str]:
-    """Power handbook topic keys in teaching order."""
-    return list(HANDBOOK)
+handbook_topics, handbook_entry, handbook, handbook_search = reference_table.handbook_serving(
+    HANDBOOK
+)
 
 
-def handbook_entry(topic: str) -> values.Report:
-    """One power handbook entry by key."""
-    return reference_table.entry(HANDBOOK, topic, field="topic", key_name="topic")
-
-
-def handbook() -> values.Report:
-    """The whole power handbook, topics and entries together."""
-    return reference_table.whole(HANDBOOK, field="topic", key_name="topic", list_name="topics")
-
-
-def handbook_search(word: str) -> values.Report:
-    """Power handbook entries mentioning a word."""
-    return reference_table.handbook_search(HANDBOOK, word)
-
-
-def glossary_terms() -> list[str]:
-    """Power glossary term keys in teaching order."""
-    return list(GLOSSARY)
-
-
-def glossary_entry(term: str) -> values.Report:
-    """One power glossary entry by key."""
-    return reference_table.entry(GLOSSARY, term, field="term", key_name="key")
-
-
-def glossary() -> values.Report:
-    """The whole power glossary, terms and entries together."""
-    return reference_table.whole(GLOSSARY, field="term", key_name="key", list_name="terms")
-
-
-def glossary_search(word: str) -> values.Report:
-    """Power glossary entries mentioning a word."""
-    return reference_table.glossary_search(GLOSSARY, word)
+glossary_terms, glossary_entry, glossary, glossary_search = reference_table.glossary_serving(
+    GLOSSARY
+)
 
 
 def _standards_table() -> dict[str, values.Report]:

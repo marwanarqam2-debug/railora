@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from datetime import date
-from typing import Protocol
-
 import railora.structure_analytics as analytics
 import railora.structure_events as events
 import railora.structure_export as exporter
@@ -20,8 +16,8 @@ import railora.structures as structures
 from railora.cli_handlers import (
     Handler,
     call,
+    dated_list,
     dated_report,
-    dicts,
     glossary_handler,
     handbook_handler,
     listed_kwargs,
@@ -30,22 +26,6 @@ from railora.cli_handlers import (
     reference_handler,
 )
 from railora.values import date_or_today, parse_clock, parse_money_cents
-
-
-class _Dated(Protocol):
-    """A register record presenting itself as of a day."""
-
-    def to_dict(self) -> dict[str, object]: ...
-
-    def dated_dict(self, day: date) -> dict[str, object]: ...
-
-
-def _dated_list(items: Sequence[_Dated], on_date: str | None) -> object:
-    """Present a register as of a day when one is stated."""
-    if not on_date:
-        return dicts(items)
-    day = date_or_today(on_date, field="on")
-    return [item.dated_dict(day) for item in items]
 
 
 def _defect_transition(target: str) -> Handler:
@@ -90,7 +70,7 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
         asset_code=a.asset,
         watercourse=a.watercourse or "",
     ).to_dict(),
-    "list": lambda a, s: _dated_list(
+    "list": lambda a, s: dated_list(
         structures.list_structures(
             s,
             kind=a.kind,
@@ -141,7 +121,7 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
         inspection_reference="inspection",
         possession_id="possession",
     ),
-    "defects": lambda a, s: _dated_list(
+    "defects": lambda a, s: dated_list(
         inspections.list_defects(
             s,
             structure_code=a.structure,
@@ -195,7 +175,7 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
         spacing_m=a.spacing_m,
         capacity_note=a.capacity_note or "",
     ).to_dict(),
-    "systems": lambda a, s: _dated_list(
+    "systems": lambda a, s: dated_list(
         systems.list_systems(s, structure_code=a.structure, system=a.system, status=a.status),
         a.on_date,
     ),

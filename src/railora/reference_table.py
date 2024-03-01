@@ -10,6 +10,8 @@ it being restated per domain.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from railora import values
 from railora.errors import ValidationError
 
@@ -72,4 +74,37 @@ def glossary_search(table: Table, word: str) -> values.Report:
         key_name="key",
         search_fields=("term", "definition"),
         noun="glossary",
+    )
+
+
+Serving = tuple[
+    Callable[[], list[str]],
+    Callable[[str], values.Report],
+    Callable[[], values.Report],
+    Callable[[str], values.Report],
+]
+
+
+def handbook_serving(table: Table) -> Serving:
+    """The four handbook leaves for one table: topics, entry, whole, search.
+
+    Every domain handbook was restating the same four wrappers over
+    its table; stating the serving once here keeps each domain to
+    its guidance text.
+    """
+    return (
+        lambda: list(table),
+        lambda topic: entry(table, topic, field="topic", key_name="topic"),
+        lambda: whole(table, field="topic", key_name="topic", list_name="topics"),
+        lambda word: handbook_search(table, word),
+    )
+
+
+def glossary_serving(table: Table) -> Serving:
+    """The four glossary leaves for one table: terms, entry, whole, search."""
+    return (
+        lambda: list(table),
+        lambda term: entry(table, term, field="term", key_name="key"),
+        lambda: whole(table, field="term", key_name="key", list_name="terms"),
+        lambda word: glossary_search(table, word),
     )

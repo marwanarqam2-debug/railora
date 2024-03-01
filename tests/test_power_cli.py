@@ -83,51 +83,62 @@ class PowerCliTests(PowerTestCase):
 
     def test_register_leaves(self) -> None:
         self.add_feeder_and_ole()
-        feeders = self.cli_ok("power", "feeders", "--status", "active")
-        self.assertEqual(len(feeders), 1)  # type: ignore[arg-type]
-        shown = self.cli_ok("power", "feeder-show", "FDR1")
-        self.assertEqual(shown["electrical_sections"], 1)
-        sections = self.cli_ok("power", "sections", "--kind", "overhead", "--on", DAY)
-        self.assertEqual(len(sections), 1)  # type: ignore[arg-type]
-        section = self.cli_ok("power", "section-show", "OLE1", "--on", DAY)
-        self.assertEqual(section["length_m"], 9000)
-        degraded = self.cli_ok(
+        register_leaves_feeders = self.cli_ok("power", "feeders", "--status", "active")
+        self.assertEqual(len(register_leaves_feeders), 1)  # type: ignore[arg-type]
+        register_leaves_shown = self.cli_ok("power", "feeder-show", "FDR1")
+        self.assertEqual(register_leaves_shown["electrical_sections"], 1)
+        register_leaves_sections = self.cli_ok(
+            "power", "sections", "--kind", "overhead", "--on", DAY
+        )
+        self.assertEqual(len(register_leaves_sections), 1)  # type: ignore[arg-type]
+        register_leaves_section = self.cli_ok("power", "section-show", "OLE1", "--on", DAY)
+        self.assertEqual(register_leaves_section["length_m"], 9000)
+        register_leaves_degraded = self.cli_ok(
             "power", "feeder-status", "FDR1", "degraded", "--reason", "one transformer out"
         )
-        self.assertEqual(degraded["status"], "degraded")
+        self.assertEqual(register_leaves_degraded["status"], "degraded")
         self.cli_ok("power", "feeder-status", "FDR1", "active")
-        isolated = self.cli_ok(
+        register_leaves_isolated = self.cli_ok(
             "power", "section-status", "OLE1", "isolated", "--reason", "planned work"
         )
-        self.assertEqual(isolated["status"], "isolated")
+        self.assertEqual(register_leaves_isolated["status"], "isolated")
         self.cli_ok("power", "section-status", "OLE1", "energised")
 
     def test_check_unit_and_clearance_leaves(self) -> None:
         self.add_feeder_and_ole()
         self.emu()
-        answer = self.cli_ok("power", "check-unit", "OLE1", "EMU1")
-        self.assertTrue(answer["ok"])
+        check_unit_answer = self.cli_ok("power", "check-unit", "OLE1", "EMU1")
+        self.assertTrue(check_unit_answer["ok"])
         code, payload = self.run_cli("power", "check-unit", "NEU1", "EMU1")
         self.assertEqual(code, 1)
         self.assertTrue(payload["partial"])
-        clearance = self.cli_ok("power", "clearance", "OLE1")
-        self.assertTrue(clearance["ok"])
+        check_unit_clearance = self.cli_ok("power", "clearance", "OLE1")
+        self.assertTrue(check_unit_clearance["ok"])
 
     def test_permit_leaves(self) -> None:
         self.add_feeder_and_ole()
-        possession = self.approved_possession()
-        permit = self.cli_ok(
-            "power", "permit-request", "OLE1", str(possession.id), "--reason", "wire renewal"
+        permit_leaves_possession = self.approved_possession()
+        permit_leaves_permit = self.cli_ok(
+            "power",
+            "permit-request",
+            "OLE1",
+            str(permit_leaves_possession.id),
+            "--reason",
+            "wire renewal",
         )
-        reference = str(permit["reference"])
-        code, _payload = self.run_cli("power", "permit-approve", reference)
+        permit_leaves_reference = str(permit_leaves_permit["reference"])
+        code, _permit_leaves_payload = self.run_cli(
+            "power", "permit-approve", permit_leaves_reference
+        )
         self.assertEqual(code, 1)
-        approved = self.cli_ok_as("pat", "power", "permit-approve", reference)
-        self.assertEqual(approved["status"], "approved")
-        active = self.cli_ok(
+        permit_leaves_approved = self.cli_ok_as(
+            "pat", "power", "permit-approve", permit_leaves_reference
+        )
+        self.assertEqual(permit_leaves_approved["status"], "approved")
+        permit_leaves_active = self.cli_ok(
             "power",
             "permit-activate",
-            reference,
+            permit_leaves_reference,
             "--earth-points",
             "3",
             "--on",
@@ -135,24 +146,40 @@ class PowerCliTests(PowerTestCase):
             "--at",
             "22:05",
         )
-        self.assertEqual(active["earth_points"], 3)
-        permits = self.cli_ok("power", "permits", "--electrical", "OLE1", "--status", "active")
-        self.assertEqual(len(permits), 1)  # type: ignore[arg-type]
-        shown = self.cli_ok("power", "permit-show", reference)
-        self.assertEqual(shown["isolated_at"], "22:05")
-        surrendered = self.cli_ok_as(
-            "pat", "power", "permit-surrender", reference, "--on", DAY, "--at", "23:00"
+        self.assertEqual(permit_leaves_active["earth_points"], 3)
+        permit_leaves_permits = self.cli_ok(
+            "power", "permits", "--electrical", "OLE1", "--status", "active"
         )
-        self.assertEqual(surrendered["status"], "surrendered")
-        second = self.cli_ok(
-            "power", "permit-request", "OLE1", str(possession.id), "--reason", "more work"
+        self.assertEqual(len(permit_leaves_permits), 1)  # type: ignore[arg-type]
+        permit_leaves_shown = self.cli_ok("power", "permit-show", permit_leaves_reference)
+        self.assertEqual(permit_leaves_shown["isolated_at"], "22:05")
+        permit_leaves_surrendered = self.cli_ok_as(
+            "pat",
+            "power",
+            "permit-surrender",
+            permit_leaves_reference,
+            "--on",
+            DAY,
+            "--at",
+            "23:00",
         )
-        cancelled = self.cli_ok("power", "permit-cancel", str(second["reference"]))
-        self.assertEqual(cancelled["status"], "cancelled")
+        self.assertEqual(permit_leaves_surrendered["status"], "surrendered")
+        permit_leaves_second = self.cli_ok(
+            "power",
+            "permit-request",
+            "OLE1",
+            str(permit_leaves_possession.id),
+            "--reason",
+            "more work",
+        )
+        permit_leaves_cancelled = self.cli_ok(
+            "power", "permit-cancel", str(permit_leaves_second["reference"])
+        )
+        self.assertEqual(permit_leaves_cancelled["status"], "cancelled")
 
     def test_event_and_degraded_leaves(self) -> None:
         self.add_feeder_and_ole()
-        event = self.cli_ok(
+        event_and_event = self.cli_ok(
             "power",
             "event",
             "OLE1",
@@ -169,49 +196,43 @@ class PowerCliTests(PowerTestCase):
             "--description",
             "Contact wire down",
         )
-        reference = str(event["reference"])
-        board = self.cli_partial("power", "degraded", "--on", DAY)
-        self.assertEqual(board["count"], 1)
-        events = self.cli_ok("power", "events", "--kind", "dewirement")
-        self.assertEqual(len(events), 1)  # type: ignore[arg-type]
-        shown = self.cli_ok("power", "event-show", reference)
-        self.assertEqual(shown["occurred_at"], "09:05")
-        self.cli_ok("power", "event-investigate", reference)
-        restored = self.cli_ok("power", "event-restore", reference, "--on", DAY, "--at", "11:05")
-        self.assertEqual(restored["outage_minutes"], 120)
-        closed = self.cli_ok("power", "event-close", reference)
-        self.assertEqual(closed["status"], "closed")
+        event_and_reference = str(event_and_event["reference"])
+        event_and_board = self.cli_partial("power", "degraded", "--on", DAY)
+        self.assertEqual(event_and_board["count"], 1)
+        event_and_events = self.cli_ok("power", "events", "--kind", "dewirement")
+        self.assertEqual(len(event_and_events), 1)  # type: ignore[arg-type]
+        event_and_shown = self.cli_ok("power", "event-show", event_and_reference)
+        self.assertEqual(event_and_shown["occurred_at"], "09:05")
+        self.cli_ok("power", "event-investigate", event_and_reference)
+        event_and_restored = self.cli_ok(
+            "power", "event-restore", event_and_reference, "--on", DAY, "--at", "11:05"
+        )
+        self.assertEqual(event_and_restored["outage_minutes"], 120)
+        event_and_closed = self.cli_ok("power", "event-close", event_and_reference)
+        self.assertEqual(event_and_closed["status"], "closed")
 
     def test_capacity_and_regen_leaves(self) -> None:
         self.add_feeder_and_ole()
         self.emu()
         self.electric_service()
-        from railora import energy, stock
+        from railora import stock
 
         stock.assign_unit(self.store, "sam", "IC1", DAY, "EMU1")
-        energy.record_consumption(
-            self.store,
-            "sam",
-            "IC1",
-            DAY,
-            "EMU1",
-            quantity_milli=500_000,
-            regenerated_milli=100_000,
-        )
-        demand = self.cli_ok("power", "feeder-demand", "FDR1", "--on", DAY)
-        self.assertEqual(demand["peak_demand_kw"], 3000)
-        section_demand = self.cli_ok("power", "section-demand", "OLE1", "--on", DAY)
-        self.assertEqual(section_demand["peak_current_a"], 120)
-        board = self.cli_ok("power", "capacity-board", "--on", DAY)
-        self.assertEqual(board["count"], 1)
-        regen = self.cli_ok("power", "regen", "--from", DAY, "--to", DAY)
-        self.assertEqual(regen["regen_share_percent"], 20.0)
+        self.record_regen(250_000, 50_000)
+        capacity_and_demand = self.cli_ok("power", "feeder-demand", "FDR1", "--on", DAY)
+        self.assertEqual(capacity_and_demand["peak_demand_kw"], 3000)
+        capacity_and_section_demand = self.cli_ok("power", "section-demand", "OLE1", "--on", DAY)
+        self.assertEqual(capacity_and_section_demand["peak_current_a"], 120)
+        capacity_and_board = self.cli_ok("power", "capacity-board", "--on", DAY)
+        self.assertEqual(capacity_and_board["count"], 1)
+        capacity_and_regen = self.cli_ok("power", "regen", "--from", DAY, "--to", DAY)
+        self.assertEqual(capacity_and_regen["regen_share_percent"], 20.0)
 
     def test_pantograph_leaves(self) -> None:
         self.emu()
-        due = self.cli_partial("power", "pantograph-due", "--on", DAY)
-        self.assertEqual(due["count"], 1)
-        inspection = self.cli_ok(
+        pantograph_leaves_due = self.cli_partial("power", "pantograph-due", "--on", DAY)
+        self.assertEqual(pantograph_leaves_due["count"], 1)
+        pantograph_leaves_inspection = self.cli_ok(
             "power",
             "pantograph",
             "EMU1",
@@ -228,44 +249,46 @@ class PowerCliTests(PowerTestCase):
             "--result",
             "pass",
         )
-        self.assertEqual(inspection["carbon_mm"], 8.5)
-        listed = self.cli_ok("power", "pantographs", "--unit", "EMU1")
-        self.assertEqual(len(listed), 1)  # type: ignore[arg-type]
-        shown = self.cli_ok("power", "pantograph-show", str(inspection["reference"]))
-        self.assertEqual(shown["result"], "pass")
-        due = self.cli_ok("power", "pantograph-due", "--on", DAY)
-        self.assertEqual(due["count"], 0)
+        self.assertEqual(pantograph_leaves_inspection["carbon_mm"], 8.5)
+        pantograph_leaves_listed = self.cli_ok("power", "pantographs", "--unit", "EMU1")
+        self.assertEqual(len(pantograph_leaves_listed), 1)  # type: ignore[arg-type]
+        pantograph_leaves_shown = self.cli_ok(
+            "power", "pantograph-show", str(pantograph_leaves_inspection["reference"])
+        )
+        self.assertEqual(pantograph_leaves_shown["result"], "pass")
+        pantograph_leaves_due = self.cli_ok("power", "pantograph-due", "--on", DAY)
+        self.assertEqual(pantograph_leaves_due["count"], 0)
 
     def test_report_and_reference_leaves(self) -> None:
         self.add_feeder_and_ole()
-        health = self.cli_ok("power", "health-index", "OLE1", "--on", DAY)
-        self.assertIn("health_index", health)
-        register = self.cli_ok("power", "health-register", "--on", DAY)
-        self.assertEqual(register["count"], 2)
-        snapshot = self.cli_ok("power", "snapshot", "--on", DAY)
-        self.assertEqual(snapshot["feeders"], 1)
-        condition = self.cli_ok("power", "condition-profile", "--on", DAY)
-        self.assertIn("by_condition", condition)
-        plan = self.cli_ok("power", "plan", "--on", DAY, "--horizon-days", "30")
-        self.assertEqual(plan["horizon_days"], 30)
-        report = self.cli_ok("power", "report", "--from", DAY, "--to", DAY)
-        self.assertEqual(report["events"], 0)
-        profile = self.cli_ok("power", "event-profile", "--from", DAY, "--to", DAY)
-        self.assertEqual(profile["count"], 0)
-        handbook = self.cli_ok("power", "handbook")
-        self.assertIn("isolation_permits", handbook["topics"])  # type: ignore[operator]
-        topic = self.cli_ok("power", "handbook", "--topic", "isolation_permits")
-        self.assertIn("guidance", topic)
-        found = self.cli_ok("power", "handbook", "--search", "earth")
-        self.assertGreaterEqual(int(found["match_count"]), 1)
-        glossary = self.cli_ok("power", "glossary", "--term", "firm_capacity")
-        self.assertIn("definition", glossary)
-        searched = self.cli_ok("power", "glossary", "--search", "neutral")
-        self.assertGreaterEqual(int(searched["match_count"]), 1)
-        standards = self.cli_ok("power", "standards", "--standard", "pantograph_carbon")
-        self.assertEqual(standards["fail_below_tenths_mm"], 30)
-        all_standards = self.cli_ok("power", "standards")
-        self.assertIn("standards", all_standards)
+        report_and_health = self.cli_ok("power", "health-index", "OLE1", "--on", DAY)
+        self.assertIn("health_index", report_and_health)
+        report_and_register = self.cli_ok("power", "health-register", "--on", DAY)
+        self.assertEqual(report_and_register["count"], 2)
+        report_and_snapshot = self.cli_ok("power", "snapshot", "--on", DAY)
+        self.assertEqual(report_and_snapshot["feeders"], 1)
+        report_and_condition = self.cli_ok("power", "condition-profile", "--on", DAY)
+        self.assertIn("by_condition", report_and_condition)
+        report_and_plan = self.cli_ok("power", "plan", "--on", DAY, "--horizon-days", "30")
+        self.assertEqual(report_and_plan["horizon_days"], 30)
+        report_and_report = self.cli_ok("power", "report", "--from", DAY, "--to", DAY)
+        self.assertEqual(report_and_report["events"], 0)
+        report_and_profile = self.cli_ok("power", "event-profile", "--from", DAY, "--to", DAY)
+        self.assertEqual(report_and_profile["count"], 0)
+        report_and_handbook = self.cli_ok("power", "handbook")
+        self.assertIn("isolation_permits", report_and_handbook["topics"])  # type: ignore[operator]
+        report_and_topic = self.cli_ok("power", "handbook", "--topic", "isolation_permits")
+        self.assertIn("guidance", report_and_topic)
+        report_and_found = self.cli_ok("power", "handbook", "--search", "earth")
+        self.assertGreaterEqual(int(report_and_found["match_count"]), 1)
+        report_and_glossary = self.cli_ok("power", "glossary", "--term", "firm_capacity")
+        self.assertIn("definition", report_and_glossary)
+        report_and_searched = self.cli_ok("power", "glossary", "--search", "neutral")
+        self.assertGreaterEqual(int(report_and_searched["match_count"]), 1)
+        report_and_standards = self.cli_ok("power", "standards", "--standard", "pantograph_carbon")
+        self.assertEqual(report_and_standards["fail_below_tenths_mm"], 30)
+        report_and_all_standards = self.cli_ok("power", "standards")
+        self.assertIn("standards", report_and_all_standards)
 
 
 class InterchangePowerTests(PowerTestCase):
@@ -278,44 +301,49 @@ class InterchangePowerTests(PowerTestCase):
         payload = self.payload()
         self.assertEqual(len(payload["feeder_stations"]), 1)
         self.assertEqual(len(payload["electrical_sections"]), 2)
-        answer = interchange.validate_import(payload)
-        self.assertTrue(answer["valid"], answer["problems"])
-        self.assertFalse(answer["partial"])
+        export_carries_answer = interchange.validate_import(payload)
+        self.assertTrue(export_carries_answer["valid"], export_carries_answer["problems"])
+        self.assertFalse(export_carries_answer["partial"])
 
     def test_import_round_trip_into_fresh_network(self) -> None:
         payload = self.payload()
         payload["stations"] = []
         payload["sections"] = []
-        fresh = PowerTestCase(methodName="run")
-        fresh.setUp()
+        import_round_fresh = PowerTestCase(methodName="run")
+        import_round_fresh.setUp()
         try:
-            result = interchange.import_network(fresh.store, "sam", payload)
-            self.assertFalse(result["partial"], result["errors"])
-            imported = result["imported"]
-            self.assertEqual(imported["feeder_stations"], 1)  # type: ignore[index]
-            self.assertEqual(imported["electrical_sections"], 2)  # type: ignore[index]
+            import_round_result = interchange.import_network(
+                import_round_fresh.store, "sam", payload
+            )
+            self.assertFalse(import_round_result["partial"], import_round_result["errors"])
+            import_round_imported = import_round_result["imported"]
+            self.assertEqual(import_round_imported["feeder_stations"], 1)  # type: ignore[index]
+            self.assertEqual(import_round_imported["electrical_sections"], 2)  # type: ignore[index]
         finally:
-            fresh.tearDown()
+            import_round_fresh.tearDown()
 
     def test_contract_rejects_bad_rows_by_field(self) -> None:
         payload = self.payload()
         payload["feeder_stations"][0]["commissioned_on"] = 20200101
         payload["feeder_stations"][0]["firm_capacity_kw"] = 99999
-        by_code = {row["code"]: row for row in payload["electrical_sections"]}
-        by_code["OLE1"]["voltage_v"] = 15000
-        by_code["NEU1"]["feeder_code"] = "FDR1"
-        payload["electrical_sections"].append(dict(by_code["OLE1"]))
+        contract_rejects_by_code = {
+            contract_rejects_row["code"]: contract_rejects_row
+            for contract_rejects_row in payload["electrical_sections"]
+        }
+        contract_rejects_by_code["OLE1"]["voltage_v"] = 15000
+        contract_rejects_by_code["NEU1"]["feeder_code"] = "FDR1"
+        payload["electrical_sections"].append(dict(contract_rejects_by_code["OLE1"]))
         payload["mystery"] = []
-        answer = interchange.validate_import(payload)
-        self.assertFalse(answer["valid"])
-        self.assertTrue(answer["partial"])
-        problems = str(answer["problems"])
-        self.assertIn("must be a JSON text", problems)
-        self.assertIn("firm capacity exceeds", problems)
-        self.assertIn("does not match feeder", problems)
-        self.assertIn("neutral section is dead", problems)
-        self.assertIn("duplicate code", problems)
-        self.assertIn("unknown top-level field", problems)
+        contract_rejects_answer = interchange.validate_import(payload)
+        self.assertFalse(contract_rejects_answer["valid"])
+        self.assertTrue(contract_rejects_answer["partial"])
+        contract_rejects_problems = str(contract_rejects_answer["problems"])
+        self.assertIn("must be a JSON text", contract_rejects_problems)
+        self.assertIn("firm capacity exceeds", contract_rejects_problems)
+        self.assertIn("does not match feeder", contract_rejects_problems)
+        self.assertIn("neutral section is dead", contract_rejects_problems)
+        self.assertIn("duplicate code", contract_rejects_problems)
+        self.assertIn("unknown top-level field", contract_rejects_problems)
 
     def test_contract_rejects_wrong_types_and_missing(self) -> None:
         payload: dict[str, Any] = {
@@ -324,26 +352,26 @@ class InterchangePowerTests(PowerTestCase):
             "stations": [{"code": "ALP", "platforms": True, "bogus": 1}],
             "sections": "not-an-array",
         }
-        answer = interchange.validate_import(payload)
-        problems = str(answer["problems"])
-        self.assertIn("required field is missing", problems)
-        self.assertIn("must be a JSON int, got bool", problems)
-        self.assertIn("unknown field", problems)
-        self.assertIn("must be an array", problems)
+        contract_rejects_answer = interchange.validate_import(payload)
+        contract_rejects_problems = str(contract_rejects_answer["problems"])
+        self.assertIn("required field is missing", contract_rejects_problems)
+        self.assertIn("must be a JSON int, got bool", contract_rejects_problems)
+        self.assertIn("unknown field", contract_rejects_problems)
+        self.assertIn("must be an array", contract_rejects_problems)
 
     def test_validate_import_cli_leaf(self) -> None:
         payload = self.payload()
         path = Path(self.tmp.name) / "export.json"
         path.write_text(json.dumps(payload), encoding="utf-8")
-        answer = self.cli_ok("validate-import", str(path))
-        self.assertTrue(answer["valid"])
-        for row in payload["electrical_sections"]:
-            if row["code"] == "OLE1":
-                row["end_chainage_m"] = 0
+        validate_import_answer = self.cli_ok("validate-import", str(path))
+        self.assertTrue(validate_import_answer["valid"])
+        for validate_import_row in payload["electrical_sections"]:
+            if validate_import_row["code"] == "OLE1":
+                validate_import_row["end_chainage_m"] = 0
         path.write_text(json.dumps(payload), encoding="utf-8")
-        code, bad = self.run_cli("validate-import", str(path))
+        code, validate_import_bad = self.run_cli("validate-import", str(path))
         self.assertEqual(code, 1)
-        self.assertTrue(bad["partial"])
+        self.assertTrue(validate_import_bad["partial"])
 
 
 if __name__ == "__main__":

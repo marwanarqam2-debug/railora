@@ -89,7 +89,6 @@ _EVENT_SELECT = (
 )
 _event_from_row = records.row_factory(PowerEvent)
 
-_event_from_row = records.row_factory(PowerEvent)
 
 get_event = records.reference_getter(
     _EVENT_SELECT + "WHERE p.reference = ?", _event_from_row, "power event"
@@ -113,6 +112,17 @@ list_events = records.list_factory(
 )
 
 
+def open_darkening_events(store: Store, electrical_code: str) -> int:
+    """Open events still holding a section dark, for permit/event logic."""
+    return store.scalar_int(
+        "SELECT COUNT(*) AS n FROM power_events WHERE electrical_code = ? "
+        "AND status IN ('open', 'investigating') AND kind IN "
+        "('dewirement', 'outage', 'arc_flash')",
+        (electrical_code,),
+        "n",
+    )
+
+
 def record_event(
     store: Store,
     actor: str | None,
@@ -134,36 +144,38 @@ def record_event(
     the section dark; lesser kinds degrade it. A critical event
     must say what happened.
     """
-    chosen_kind = values.require_choice(kind, EVENT_KINDS, field="kind")
-    day = values.parse_date(occurred_on, field="occurred_on")
-    minute = values.int_range(occurred_min, "occurred_min", 0, 1439)
-    level = values.require_choice(severity, EVENT_SEVERITIES, field="severity")
-    delay = values.int_range(delay_min, "delay_min", 0, 10000)
-    detail = values.optional_text(description, field="description", max_length=1000)
-    if level == "critical" and not detail:
+    event_kind = values.require_choice(kind, EVENT_KINDS, field="kind")
+    event_day = values.parse_date(occurred_on, field="occurred_on")
+    event_minute = values.int_range(occurred_min, "occurred_min", 0, 1439)
+    event_severity = values.require_choice(severity, EVENT_SEVERITIES, field="severity")
+    event_delay_min = values.int_range(delay_min, "delay_min", 0, 10000)
+    event_description = values.optional_text(description, field="description", max_length=1000)
+    if event_severity == "critical" and not event_description:
         raise ValidationError(
             "a critical power event must state what happened", code="event_description"
         )
     with store.mutation(actor) as who:
-        electrical = electrification.live_electrical(store, electrical_code, "reported on")
-        if chosen_kind not in _EVENT_KINDS_BY_SECTION[electrical.kind]:
+        event_section = electrification.live_electrical(store, electrical_code, "reported on")
+        if event_kind not in _EVENT_KINDS_BY_SECTION[event_section.kind]:
             raise ConflictError(
-                f"a {electrical.kind} section cannot suffer a {chosen_kind}",
+                f"a {event_section.kind} section cannot suffer a {event_kind}",
                 code="event_kind_section",
             )
-        incident = None
+        linked_incident_id = None
         if incident_id is not None:
-            wanted_incident = values.int_range(incident_id, "incident_id", 1, 10**9)
-            row = store.fetchone("SELECT id FROM incidents WHERE id = ?", (wanted_incident,))
-            if row is None:
+            stated_incident_id = values.int_range(incident_id, "incident_id", 1, 10**9)
+            incident_row = store.fetchone(
+                "SELECT id FROM incidents WHERE id = ?", (stated_incident_id,)
+            )
+            if incident_row is None:
                 raise ConflictError(
-                    f"incident {wanted_incident} does not exist", code="incident_not_found"
+                    f"incident {stated_incident_id} does not exist", code="incident_not_found"
                 )
-            incident = wanted_incident
-        disruption = records.linked_reference_id(
+            linked_incident_id = stated_incident_id
+        linked_disruption_id = records.linked_reference_id(
             store, "disruptions", disruption_reference, "disruption", "disruption_not_found"
         )
-        reference = records.new_reference(store, "power_events", "PE")
+        event_reference = records.new_reference(store, "power_events", "PE")
         store.insert_audited(
             who,
             "INSERT INTO power_events(reference, electrical_code, kind, occurred_on, "
@@ -171,36 +183,33 @@ def record_event(
             "status, reported_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)",
             (
-                reference,
-                electrical.code,
-                chosen_kind,
-                day.isoformat(),
-                minute,
-                level,
-                delay,
-                incident,
-                disruption,
-                detail,
+                event_reference,
+                event_section.code,
+                event_kind,
+                event_day.isoformat(),
+                event_minute,
+                event_severity,
+                event_delay_min,
+                linked_incident_id,
+                linked_disruption_id,
+                event_description,
             ),
-            ("power.event", "power_event", reference, f"{chosen_kind} {electrical.code}"),
+            ("power.event", "power_event", event_reference, f"{event_kind} {event_section.code}"),
         )
-        darkened = "isolated" if chosen_kind in _DARKENING else "degraded"
-        if electrical.status == "energised" or darkened == "isolated":
-            store.execute(
-                "UPDATE electrical_sections SET status = ? WHERE code = ?",
-                (darkened, electrical.code),
-            )
-    return get_event(store, reference)
+        darkened_status = "isolated" if event_kind in _DARKENING else "degraded"
+        if event_section.status == "energised" or darkened_status == "isolated":
+            electrification.apply_electrical_status(store, event_section.code, darkened_status)
+    return get_event(store, event_reference)
 
 
 def transition_event(
     store: Store,
     actor: str | None,
-    reference: str,
-    target: str,
+    event_reference: str,
+    target_status: str,
     *,
-    on_date: str | None = None,
     at_min: int | None = None,
+    on_date: str | None = None,
 ) -> PowerEvent:
     """Investigate, restore or close a power event.
 
@@ -209,61 +218,68 @@ def transition_event(
     degrading event returns a degraded section to energised on the
     same condition.
     """
-    wanted = values.require_choice(target, EVENT_STATUSES, field="status")
-    day = values.parse_date(on_date, field="on") if on_date else None
-    minute = values.int_range(at_min, "at_min", 0, 1439) if at_min is not None else None
-    if wanted == "restored" and (day is None or minute is None):
+    target_status = values.require_choice(target_status, EVENT_STATUSES, field="status")
+    restore_day = values.parse_date(on_date, field="on") if on_date else None
+    restore_minute = values.int_range(at_min, "at_min", 0, 1439) if at_min is not None else None
+    if target_status == "restored" and (restore_day is None or restore_minute is None):
         raise ValidationError("restoring a power event needs a date and time", code="event_moment")
     with store.mutation(actor) as who:
-        event = get_event(store, reference)
+        moving_event = get_event(store, event_reference)
         require_transition(
-            f"power event {event.reference}", event.status, wanted, _EVENT_TRANSITIONS
+            f"power event {moving_event.reference}",
+            moving_event.status,
+            target_status,
+            _EVENT_TRANSITIONS,
         )
-        if wanted == "restored":
-            if day is not None and day.isoformat() < event.occurred_on:
+        if target_status == "restored":
+            if restore_day is not None and restore_day.isoformat() < moving_event.occurred_on:
                 raise ValidationError(
                     "a power event cannot be restored before it occurred", code="event_moment"
                 )
             store.execute(
                 "UPDATE power_events SET status = 'restored', restored_on = ?, "
                 "restored_min = ? WHERE reference = ?",
-                (day.isoformat() if day else None, minute, event.reference),
+                (
+                    restore_day.isoformat() if restore_day else None,
+                    restore_minute,
+                    moving_event.reference,
+                ),
             )
-            electrical = electrification.get_electrical(store, event.electrical_code)
-            if not electrical.active_permits and electrical.status in ("isolated", "degraded"):
-                still_dark = store.scalar_int(
-                    "SELECT COUNT(*) AS n FROM power_events WHERE electrical_code = ? "
-                    "AND status IN ('open', 'investigating') AND kind IN "
-                    "('dewirement', 'outage', 'arc_flash')",
-                    (electrical.code,),
-                    "n",
-                )
-                still_degraded = store.scalar_int(
+            event_electrical = electrification.get_electrical(store, moving_event.electrical_code)
+            if not event_electrical.active_permits and event_electrical.status in (
+                "isolated",
+                "degraded",
+            ):
+                still_dark_count = open_darkening_events(store, event_electrical.code)
+                still_open_count = store.scalar_int(
                     "SELECT COUNT(*) AS n FROM power_events WHERE electrical_code = ? "
                     "AND status IN ('open', 'investigating')",
-                    (electrical.code,),
+                    (event_electrical.code,),
                     "n",
                 )
-                settled = (
-                    "isolated" if still_dark else "degraded" if still_degraded else "energised"
+                settled_status = (
+                    "isolated"
+                    if still_dark_count
+                    else "degraded"
+                    if still_open_count
+                    else "energised"
                 )
-                store.execute(
-                    "UPDATE electrical_sections SET status = ? WHERE code = ?",
-                    (settled, electrical.code),
+                electrification.apply_electrical_status(
+                    store, event_electrical.code, settled_status
                 )
         else:
             store.execute(
                 "UPDATE power_events SET status = ? WHERE reference = ?",
-                (wanted, event.reference),
+                (target_status, moving_event.reference),
             )
         store.audit(
             who,
-            f"power.event_{wanted}",
+            f"power.event_{target_status}",
             "power_event",
-            event.reference,
-            f"{event.status}->{wanted} {event.electrical_code}",
+            moving_event.reference,
+            f"{moving_event.status}->{target_status} {moving_event.electrical_code}",
         )
-    return get_event(store, reference)
+    return get_event(store, event_reference)
 
 
 def degraded_working(store: Store, *, on_date: str | None = None) -> values.Report:
@@ -274,33 +290,35 @@ def degraded_working(store: Store, *, on_date: str | None = None) -> values.Repo
     events holding it there and the working rule that follows:
     no electric trains, reduced current, or diesel substitution.
     """
-    day = values.date_or_today(on_date, field="on")
-    entries: list[values.Report] = []
-    for electrical in electrification.list_electrical(store):
-        if electrical.status == "retired" or (electrical.live and electrical.status == "energised"):
+    degraded_day = values.date_or_today(on_date, field="on")
+    degraded_entries: list[values.Report] = []
+    for degraded_section in electrification.list_electrical(store):
+        if degraded_section.status == "retired" or (
+            degraded_section.live and degraded_section.status == "energised"
+        ):
             continue
-        if electrical.kind == "neutral":
+        if degraded_section.kind == "neutral":
             continue
-        if electrical.status == "isolated" or electrical.feeder_status == "offline":
-            rule = "no electric trains; diesel substitution or bustitution"
+        if degraded_section.status == "isolated" or degraded_section.feeder_status == "offline":
+            working_rule_text = "no electric trains; diesel substitution or bustitution"
         else:
-            rule = "reduced current; stagger departures and cap formation power"
-        entries.append(
+            working_rule_text = "reduced current; stagger departures and cap formation power"
+        degraded_entries.append(
             {
-                "electrical": electrical.code,
-                "kind": electrical.kind,
-                "section": electrical.section,
-                "status": electrical.status,
-                "feeder": electrical.feeder_code,
-                "feeder_status": electrical.feeder_status,
-                "active_permits": electrical.active_permits,
-                "open_events": electrical.open_events,
-                "working_rule": rule,
+                "electrical": degraded_section.code,
+                "kind": degraded_section.kind,
+                "section": degraded_section.section,
+                "status": degraded_section.status,
+                "feeder": degraded_section.feeder_code,
+                "feeder_status": degraded_section.feeder_status,
+                "active_permits": degraded_section.active_permits,
+                "open_events": degraded_section.open_events,
+                "working_rule": working_rule_text,
             }
         )
     return {
-        "as_of": day.isoformat(),
-        "degraded_sections": entries,
-        "count": len(entries),
-        "partial": bool(entries),
+        "as_of": degraded_day.isoformat(),
+        "degraded_sections": degraded_entries,
+        "count": len(degraded_entries),
+        "partial": bool(degraded_entries),
     }

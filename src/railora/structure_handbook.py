@@ -468,21 +468,6 @@ HANDBOOK: dict[str, values.Report] = {
 }
 
 
-def handbook_topics() -> list[str]:
-    """structure handbook topics in operator order."""
-    return list(HANDBOOK)
-
-
-def handbook_entry(topic: str) -> values.Report:
-    """One structure handbook entry by topic."""
-    return reference_table.entry(HANDBOOK, topic, field="topic", key_name="topic")
-
-
-def handbook() -> values.Report:
-    """The whole structure handbook, topics and entries together."""
-    return reference_table.whole(HANDBOOK, field="topic", key_name="topic", list_name="topics")
-
-
-def handbook_search(word: str) -> values.Report:
-    """Structure handbook entries mentioning a word."""
-    return reference_table.handbook_search(HANDBOOK, word)
+handbook_topics, handbook_entry, handbook, handbook_search = reference_table.handbook_serving(
+    HANDBOOK
+)

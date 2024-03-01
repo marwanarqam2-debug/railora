@@ -20,231 +20,134 @@ from typing import Any
 
 from railora import values
 
-STATION_FIELDS = {"code", "name", "platforms", "zone", "step_free", "opened_on"}
-SECTION_FIELDS = {"from", "to", "length_m", "tracks", "max_speed_kmh", "electrified"}
-READING_FIELDS = {
-    "kind",
-    "phenomenon",
-    "severity",
-    "source",
-    "valid_on",
-    "start_min",
-    "end_min",
-    "station_code",
-    "section_from",
-    "section_to",
-    "adhesion_risk",
-    "visibility_m",
-    "snow_cm",
-    "precip_tenths_mm",
-    "gust_kmh",
-    "wind_kmh",
-    "temp_tenths_c",
-}
-STRUCTURE_FIELDS = {
-    "code",
-    "kind",
-    "name",
-    "section_from",
-    "section_to",
-    "chainage_m",
-    "length_m",
-    "max_axle_tenths_t",
-    "span_m",
-    "height_m",
-    "clearance_mm",
-    "width_mm",
-    "gauge_mm",
-    "built_on",
-    "condition_grade",
-    "asset_code",
-    "watercourse",
-}
-PLAN_FIELDS = {
-    "code",
-    "kind",
-    "name",
-    "valid_from",
-    "valid_to",
-    "status",
-    "trigger_phenomenon",
-    "trigger_severity",
-    "adhesion_risk_at_least",
-    "temp_at_least_tenths",
-    "temp_at_most_tenths",
-    "gust_at_least_kmh",
-    "precip_at_least_tenths_mm",
-    "speed_cap_kmh",
-    "extra_minutes_per_leg",
-    "treatment_interval_days",
-}
-FEEDER_FIELDS = {
-    "code",
-    "name",
-    "station_code",
-    "supply_voltage_v",
-    "capacity_kw",
-    "firm_capacity_kw",
-    "condition_grade",
-    "commissioned_on",
-}
-ELECTRICAL_FIELDS = {
-    "code",
-    "kind",
-    "name",
-    "section_from",
-    "section_to",
-    "start_chainage_m",
-    "end_chainage_m",
-    "feeder_code",
-    "voltage_v",
-    "max_current_a",
-    "contact_height_mm",
-    "condition_grade",
-    "asset_code",
+# Per array, field -> JSON type, "!" marking required fields. The
+# allowed field set is exactly the keys stated here, derived below,
+# so the contract is stated once and cannot restate itself.
+_FIELD_TYPES: dict[str, dict[str, str]] = {
+    "stations": {
+        "code": "text!",
+        "name": "text!",
+        "platforms": "int!",
+        "zone": "int",
+        "step_free": "bool",
+        "opened_on": "text",
+    },
+    "sections": {
+        "from": "text!",
+        "to": "text!",
+        "length_m": "int!",
+        "tracks": "int",
+        "max_speed_kmh": "int",
+        "electrified": "bool",
+    },
+    "weather_readings": {
+        "kind": "text!",
+        "phenomenon": "text!",
+        "severity": "text!",
+        "source": "text",
+        "valid_on": "text!",
+        "start_min": "int!",
+        "end_min": "int!",
+        "station_code": "text",
+        "section_from": "text",
+        "section_to": "text",
+        "adhesion_risk": "text",
+        "visibility_m": "int",
+        "snow_cm": "int",
+        "precip_tenths_mm": "int",
+        "gust_kmh": "int",
+        "wind_kmh": "int",
+        "temp_tenths_c": "int",
+    },
+    "seasonal_plans": {
+        "code": "text!",
+        "kind": "text!",
+        "name": "text!",
+        "valid_from": "text!",
+        "valid_to": "text!",
+        "status": "text",
+        "trigger_phenomenon": "text!",
+        "trigger_severity": "text",
+        "adhesion_risk_at_least": "text",
+        "temp_at_least_tenths": "int",
+        "temp_at_most_tenths": "int",
+        "gust_at_least_kmh": "int",
+        "precip_at_least_tenths_mm": "int",
+        "speed_cap_kmh": "int",
+        "extra_minutes_per_leg": "int",
+        "treatment_interval_days": "int",
+    },
+    "structures": {
+        "code": "text!",
+        "kind": "text!",
+        "name": "text!",
+        "section_from": "text!",
+        "section_to": "text!",
+        "chainage_m": "int!",
+        "length_m": "int!",
+        "max_axle_tenths_t": "int!",
+        "span_m": "int",
+        "height_m": "int",
+        "clearance_mm": "int",
+        "width_mm": "int",
+        "gauge_mm": "int",
+        "built_on": "text",
+        "condition_grade": "text",
+        "asset_code": "text",
+        "watercourse": "text",
+    },
+    "feeder_stations": {
+        "code": "text!",
+        "name": "text!",
+        "station_code": "text!",
+        "supply_voltage_v": "int!",
+        "capacity_kw": "int!",
+        "firm_capacity_kw": "int!",
+        "condition_grade": "text",
+        "commissioned_on": "text",
+    },
+    "electrical_sections": {
+        "code": "text!",
+        "kind": "text!",
+        "name": "text!",
+        "section_from": "text!",
+        "section_to": "text!",
+        "start_chainage_m": "int!",
+        "end_chainage_m": "int!",
+        "feeder_code": "text",
+        "voltage_v": "int",
+        "max_current_a": "int",
+        "contact_height_mm": "int",
+        "condition_grade": "text",
+        "asset_code": "text",
+    },
 }
 
-# array name -> (allowed fields, required fields, integer fields,
-# text fields, boolean fields). Optional fields may be null where
-# the domain accepts absence; required fields may not.
+
+def _fields(array: str) -> set[str]:
+    return set(_FIELD_TYPES[array])
+
+
+STATION_FIELDS = _fields("stations")
+SECTION_FIELDS = _fields("sections")
+READING_FIELDS = _fields("weather_readings")
+STRUCTURE_FIELDS = _fields("structures")
+PLAN_FIELDS = _fields("seasonal_plans")
+FEEDER_FIELDS = _fields("feeder_stations")
+ELECTRICAL_FIELDS = _fields("electrical_sections")
+
+# array name -> (allowed, required, integer, text, boolean) field
+# sets, all derived from the one table above. Optional fields may
+# be null where the domain accepts absence; required may not.
 _SPECS: dict[str, tuple[set[str], set[str], set[str], set[str], set[str]]] = {
-    "stations": (
-        STATION_FIELDS,
-        {"code", "name", "platforms"},
-        {"platforms", "zone"},
-        {"code", "name", "opened_on"},
-        {"step_free"},
-    ),
-    "sections": (
-        SECTION_FIELDS,
-        {"from", "to", "length_m"},
-        {"length_m", "tracks", "max_speed_kmh"},
-        {"from", "to"},
-        {"electrified"},
-    ),
-    "weather_readings": (
-        READING_FIELDS,
-        {"kind", "phenomenon", "severity", "valid_on", "start_min", "end_min"},
-        {
-            "start_min",
-            "end_min",
-            "visibility_m",
-            "snow_cm",
-            "precip_tenths_mm",
-            "gust_kmh",
-            "wind_kmh",
-            "temp_tenths_c",
-        },
-        {
-            "kind",
-            "phenomenon",
-            "severity",
-            "source",
-            "valid_on",
-            "station_code",
-            "section_from",
-            "section_to",
-            "adhesion_risk",
-        },
-        set(),
-    ),
-    "seasonal_plans": (
-        PLAN_FIELDS,
-        {"code", "kind", "name", "valid_from", "valid_to", "trigger_phenomenon"},
-        {
-            "temp_at_least_tenths",
-            "temp_at_most_tenths",
-            "gust_at_least_kmh",
-            "precip_at_least_tenths_mm",
-            "speed_cap_kmh",
-            "extra_minutes_per_leg",
-            "treatment_interval_days",
-        },
-        {
-            "code",
-            "kind",
-            "name",
-            "valid_from",
-            "valid_to",
-            "status",
-            "trigger_phenomenon",
-            "trigger_severity",
-            "adhesion_risk_at_least",
-        },
-        set(),
-    ),
-    "structures": (
-        STRUCTURE_FIELDS,
-        {
-            "code",
-            "kind",
-            "name",
-            "section_from",
-            "section_to",
-            "chainage_m",
-            "length_m",
-            "max_axle_tenths_t",
-        },
-        {
-            "chainage_m",
-            "length_m",
-            "max_axle_tenths_t",
-            "span_m",
-            "height_m",
-            "clearance_mm",
-            "width_mm",
-            "gauge_mm",
-        },
-        {
-            "code",
-            "kind",
-            "name",
-            "section_from",
-            "section_to",
-            "built_on",
-            "condition_grade",
-            "asset_code",
-            "watercourse",
-        },
-        set(),
-    ),
-    "feeder_stations": (
-        FEEDER_FIELDS,
-        {"code", "name", "station_code", "supply_voltage_v", "capacity_kw", "firm_capacity_kw"},
-        {"supply_voltage_v", "capacity_kw", "firm_capacity_kw"},
-        {"code", "name", "station_code", "condition_grade", "commissioned_on"},
-        set(),
-    ),
-    "electrical_sections": (
-        ELECTRICAL_FIELDS,
-        {
-            "code",
-            "kind",
-            "name",
-            "section_from",
-            "section_to",
-            "start_chainage_m",
-            "end_chainage_m",
-        },
-        {
-            "start_chainage_m",
-            "end_chainage_m",
-            "voltage_v",
-            "max_current_a",
-            "contact_height_mm",
-        },
-        {
-            "code",
-            "kind",
-            "name",
-            "section_from",
-            "section_to",
-            "feeder_code",
-            "condition_grade",
-            "asset_code",
-        },
-        set(),
-    ),
+    array: (
+        set(types),
+        {field for field, kind in types.items() if kind.endswith("!")},
+        {field for field, kind in types.items() if kind.startswith("int")},
+        {field for field, kind in types.items() if kind.startswith("text")},
+        {field for field, kind in types.items() if kind.startswith("bool")},
+    )
+    for array, types in _FIELD_TYPES.items()
 }
 
 _TOP_LEVEL = {"format", "version", "fares", *_SPECS}
@@ -255,6 +158,11 @@ _CODED_ARRAYS = (
     "feeder_stations",
     "electrical_sections",
 )
+
+
+def _problem(array: str, row: int, field: str, problem: str) -> values.Report:
+    """One contract problem, addressed by array, row and field."""
+    return {"array": array, "row": row, "field": field, "problem": problem}
 
 
 def _type_problem(value: Any, kind: str) -> bool:
@@ -268,30 +176,30 @@ def _type_problem(value: Any, kind: str) -> bool:
     return not isinstance(value, str)
 
 
-def _row_problems(array: str, index: int, row: Any) -> list[values.Report]:
+def _row_problems(array: str, index: int, checked_row: Any) -> list[values.Report]:
     allowed, required, int_fields, text_fields, bool_fields = _SPECS[array]
-    problems: list[values.Report] = []
+    row_problems: list[values.Report] = []
 
     def add(field: str, problem: str) -> None:
-        problems.append({"array": array, "row": index, "field": field, "problem": problem})
+        row_problems.append(_problem(array, index, field, problem))
 
-    if not isinstance(row, dict):
+    if not isinstance(checked_row, dict):
         add("", "row must be an object")
-        return problems
-    for field in sorted(set(row) - allowed):
+        return row_problems
+    for field in sorted(set(checked_row) - allowed):
         add(field, "unknown field")
     for field in sorted(required):
-        if row.get(field) is None:
+        if checked_row.get(field) is None:
             add(field, "required field is missing or null")
     for kind, fields in (("int", int_fields), ("text", text_fields), ("bool", bool_fields)):
-        for field in sorted(fields & set(row)):
-            if _type_problem(row[field], kind):
-                add(field, f"must be a JSON {kind}, got {type(row[field]).__name__}")
-    return problems
+        for field in sorted(fields & set(checked_row)):
+            if _type_problem(checked_row[field], kind):
+                add(field, f"must be a JSON {kind}, got {type(checked_row[field]).__name__}")
+    return row_problems
 
 
 def _duplicate_problems(payload: dict[str, Any]) -> list[values.Report]:
-    problems: list[values.Report] = []
+    duplicate_problems: list[values.Report] = []
     for array in _CODED_ARRAYS:
         seen: dict[str, int] = {}
         for index, row in enumerate(payload.get(array) or [], 1):
@@ -299,13 +207,10 @@ def _duplicate_problems(payload: dict[str, Any]) -> list[values.Report]:
                 continue
             code = str(row["code"])
             if code in seen:
-                problems.append(
-                    {
-                        "array": array,
-                        "row": index,
-                        "field": "code",
-                        "problem": f"duplicate code {code}, first at row {seen[code]}",
-                    }
+                duplicate_problems.append(
+                    _problem(
+                        array, index, "code", f"duplicate code {code}, first at row {seen[code]}"
+                    )
                 )
             seen.setdefault(code, index)
     seen_pairs: dict[tuple[str, str], int] = {}
@@ -314,22 +219,21 @@ def _duplicate_problems(payload: dict[str, Any]) -> list[values.Report]:
             continue
         pair = tuple(sorted((str(row.get("from")), str(row.get("to")))))
         if pair in seen_pairs:
-            problems.append(
-                {
-                    "array": "sections",
-                    "row": index,
-                    "field": "from",
-                    "problem": f"duplicate section {pair[0]}-{pair[1]}, "
-                    f"first at row {seen_pairs[pair]}",
-                }
+            duplicate_problems.append(
+                _problem(
+                    "sections",
+                    index,
+                    "from",
+                    f"duplicate section {pair[0]}-{pair[1]}, first at row {seen_pairs[pair]}",
+                )
             )
         seen_pairs.setdefault(pair, index)  # type: ignore[arg-type]
-    return problems
+    return duplicate_problems
 
 
 def _power_problems(payload: dict[str, Any]) -> list[values.Report]:
     """Feeder/electrical rows judged against each other in the file."""
-    problems: list[values.Report] = []
+    power_problems: list[values.Report] = []
     feeders = {
         str(row["code"]): row
         for row in payload.get("feeder_stations") or []
@@ -340,22 +244,20 @@ def _power_problems(payload: dict[str, Any]) -> list[values.Report]:
             continue
         capacity, firm = row.get("capacity_kw"), row.get("firm_capacity_kw")
         if isinstance(capacity, int) and isinstance(firm, int) and firm > capacity:
-            problems.append(
-                {
-                    "array": "feeder_stations",
-                    "row": index,
-                    "field": "firm_capacity_kw",
-                    "problem": "firm capacity exceeds total capacity",
-                }
+            power_problems.append(
+                _problem(
+                    "feeder_stations",
+                    index,
+                    "firm_capacity_kw",
+                    "firm capacity exceeds total capacity",
+                )
             )
     for index, row in enumerate(payload.get("electrical_sections") or [], 1):
         if not isinstance(row, dict):
             continue
 
         def add(field: str, problem: str, at: int = index) -> None:
-            problems.append(
-                {"array": "electrical_sections", "row": at, "field": field, "problem": problem}
-            )
+            power_problems.append(_problem("electrical_sections", at, field, problem))
 
         start, end = row.get("start_chainage_m"), row.get("end_chainage_m")
         if isinstance(start, int) and isinstance(end, int) and end <= start:
@@ -381,7 +283,7 @@ def _power_problems(payload: dict[str, Any]) -> list[values.Report]:
                 add("contact_height_mm", "an overhead section must state contact height")
             if kind == "third_rail" and row.get("contact_height_mm") is not None:
                 add("contact_height_mm", "a third-rail section has no contact height")
-    return problems
+    return power_problems
 
 
 def validate_payload(payload: Any, *, export_format: str, export_version: int) -> values.Report:
@@ -393,54 +295,38 @@ def validate_payload(payload: Any, *, export_format: str, export_version: int) -
     References into the receiving database (a feeder already
     registered there) are not judged here; import reports those.
     """
-    problems: list[values.Report] = []
+    contract_problems: list[values.Report] = []
     if not isinstance(payload, dict):
         return {
             "valid": False,
-            "problems": [
-                {"array": "", "row": 0, "field": "", "problem": "payload must be an object"}
-            ],
+            "problems": [_problem("", 0, "", "payload must be an object")],
             "problem_count": 1,
             "partial": True,
         }
     if payload.get("format") != export_format:
-        problems.append(
-            {
-                "array": "",
-                "row": 0,
-                "field": "format",
-                "problem": f"format must be {export_format!r}",
-            }
-        )
+        contract_problems.append(_problem("", 0, "format", f"format must be {export_format!r}"))
     if payload.get("version") != export_version:
-        problems.append(
-            {
-                "array": "",
-                "row": 0,
-                "field": "version",
-                "problem": f"unsupported export version {payload.get('version')!r}",
-            }
+        contract_problems.append(
+            _problem("", 0, "version", f"unsupported export version {payload.get('version')!r}")
         )
     for field in sorted(set(payload) - _TOP_LEVEL):
-        problems.append(
-            {"array": "", "row": 0, "field": field, "problem": "unknown top-level field"}
-        )
-    counts: dict[str, int] = {}
+        contract_problems.append(_problem("", 0, field, "unknown top-level field"))
+    array_counts: dict[str, int] = {}
     for array in _SPECS:
         rows = payload.get(array, [])
         if not isinstance(rows, list):
-            problems.append({"array": array, "row": 0, "field": "", "problem": "must be an array"})
-            counts[array] = 0
+            contract_problems.append(_problem(array, 0, "", "must be an array"))
+            array_counts[array] = 0
             continue
-        counts[array] = len(rows)
+        array_counts[array] = len(rows)
         for index, row in enumerate(rows, 1):
-            problems.extend(_row_problems(array, index, row))
-    problems.extend(_duplicate_problems(payload))
-    problems.extend(_power_problems(payload))
+            contract_problems.extend(_row_problems(array, index, row))
+    contract_problems.extend(_duplicate_problems(payload))
+    contract_problems.extend(_power_problems(payload))
     return {
-        "valid": not problems,
-        "counts": counts,
-        "problems": problems,
-        "problem_count": len(problems),
-        "partial": bool(problems),
+        "valid": not contract_problems,
+        "counts": array_counts,
+        "problems": contract_problems,
+        "problem_count": len(contract_problems),
+        "partial": bool(contract_problems),
     }

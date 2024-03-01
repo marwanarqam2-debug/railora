@@ -342,21 +342,6 @@ GLOSSARY: dict[str, values.Report] = {
 }
 
 
-def glossary_terms() -> list[str]:
-    """Structure glossary term keys in teaching order."""
-    return list(GLOSSARY)
-
-
-def glossary_entry(term: str) -> values.Report:
-    """One structure glossary entry by key."""
-    return reference_table.entry(GLOSSARY, term, field="term", key_name="key")
-
-
-def glossary() -> values.Report:
-    """The whole structure glossary, terms and entries together."""
-    return reference_table.whole(GLOSSARY, field="term", key_name="key", list_name="terms")
-
-
-def glossary_search(word: str) -> values.Report:
-    """Structure glossary entries mentioning a word."""
-    return reference_table.glossary_search(GLOSSARY, word)
+glossary_terms, glossary_entry, glossary, glossary_search = reference_table.glossary_serving(
+    GLOSSARY
+)

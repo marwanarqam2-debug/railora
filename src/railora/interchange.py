@@ -132,6 +132,25 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
     }
     errors: list[values.Report] = []
 
+    def row_kwargs(row: dict[str, Any], spec: dict[str, tuple[str, Any]]) -> dict[str, Any]:
+        """Coerce import row fields to domain kwargs from one spec table.
+
+        Each spec entry is (kind, default): kind text/int/bool/raw,
+        default the sentinel ``...`` for a required field. Stating
+        the coercion once keeps every adder to its field list.
+        """
+        kwargs: dict[str, Any] = {}
+        for field, (kind, default) in spec.items():
+            value = row[field] if default is ... else row.get(field, default)
+            if kind == "text":
+                value = str(value)
+            elif kind == "int":
+                value = int(value)
+            elif kind == "bool":
+                value = bool(value)
+            kwargs[field] = value
+        return kwargs
+
     def add_station(row: dict[str, Any]) -> None:
         network.add_station(
             store,
@@ -202,27 +221,36 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
             treatment_interval_days=row.get("treatment_interval_days"),
         )
 
+    section_pair_spec: dict[str, tuple[str, Any]] = {
+        "kind": ("text", ...),
+        "name": ("text", ...),
+        "section_from": ("text", ...),
+        "section_to": ("text", ...),
+    }
+
     def add_structure(row: dict[str, Any]) -> None:
         structures.register_structure(
             store,
             who,
             str(row["code"]),
-            kind=str(row["kind"]),
-            name=str(row["name"]),
-            section_from=str(row["section_from"]),
-            section_to=str(row["section_to"]),
-            chainage_m=int(row["chainage_m"]),
-            length_m=int(row["length_m"]),
-            max_axle_tenths_t=int(row["max_axle_tenths_t"]),
-            span_m=row.get("span_m"),
-            height_m=row.get("height_m"),
-            clearance_mm=row.get("clearance_mm"),
-            width_mm=row.get("width_mm"),
-            gauge_mm=int(row.get("gauge_mm", 1435)),
-            built_on=row.get("built_on"),
-            condition_grade=str(row.get("condition_grade", "fair")),
-            asset_code=row.get("asset_code"),
-            watercourse=str(row.get("watercourse", "")),
+            **row_kwargs(
+                row,
+                {
+                    **section_pair_spec,
+                    "chainage_m": ("int", ...),
+                    "length_m": ("int", ...),
+                    "max_axle_tenths_t": ("int", ...),
+                    "span_m": ("raw", None),
+                    "height_m": ("raw", None),
+                    "clearance_mm": ("raw", None),
+                    "width_mm": ("raw", None),
+                    "gauge_mm": ("int", 1435),
+                    "built_on": ("raw", None),
+                    "condition_grade": ("text", "fair"),
+                    "asset_code": ("raw", None),
+                    "watercourse": ("text", ""),
+                },
+            ),
         )
 
     def add_feeder(row: dict[str, Any]) -> None:
@@ -240,23 +268,21 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
         )
 
     def add_electrical(row: dict[str, Any]) -> None:
-        electrification.register_electrical(
-            store,
-            who,
-            str(row["code"]),
-            kind=str(row["kind"]),
-            name=str(row["name"]),
-            section_from=str(row["section_from"]),
-            section_to=str(row["section_to"]),
-            start_chainage_m=int(row["start_chainage_m"]),
-            end_chainage_m=int(row["end_chainage_m"]),
-            feeder_code=row.get("feeder_code"),
-            voltage_v=int(row.get("voltage_v") or 0),
-            max_current_a=int(row.get("max_current_a") or 0),
-            contact_height_mm=row.get("contact_height_mm"),
-            condition_grade=str(row.get("condition_grade", "fair")),
-            asset_code=row.get("asset_code"),
+        electrical_kwargs = row_kwargs(
+            row,
+            {
+                **section_pair_spec,
+                "start_chainage_m": ("int", ...),
+                "end_chainage_m": ("int", ...),
+                "feeder_code": ("raw", None),
+                "contact_height_mm": ("raw", None),
+                "condition_grade": ("text", "fair"),
+                "asset_code": ("raw", None),
+            },
         )
+        electrical_kwargs["voltage_v"] = int(row.get("voltage_v") or 0)
+        electrical_kwargs["max_current_a"] = int(row.get("max_current_a") or 0)
+        electrification.register_electrical(store, who, str(row["code"]), **electrical_kwargs)
 
     with store.transaction():
         for kind, rows, fields, add in (

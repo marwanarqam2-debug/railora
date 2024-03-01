@@ -52,16 +52,10 @@ class ReportInterchangeTests(TicketingTestCase):
             try:
                 result = interchange.import_network(other, "pat", payload)
                 self.assertFalse(result["partial"])
-                self.assertEqual(
-                    result["imported"],
-                    {
-                        "stations": 3,
-                        "sections": 2,
-                        "weather_readings": 0,
-                        "seasonal_plans": 0,
-                        "structures": 0,
-                    },
-                )
+                expected_counts = {"stations": 3, "sections": 2, "weather_readings": 0}
+                expected_counts |= {"seasonal_plans": 0, "structures": 0}
+                expected_counts |= {"feeder_stations": 0, "electrical_sections": 0}
+                self.assertEqual(result["imported"], expected_counts)
                 self.assertEqual(
                     [s.code for s in network.list_stations(other)], ["ALP", "BRK", "CRD"]
                 )
@@ -84,16 +78,10 @@ class ReportInterchangeTests(TicketingTestCase):
         }
         result = interchange.import_network(self.store, "pat", payload)
         self.assertTrue(result["partial"])
-        self.assertEqual(
-            result["imported"],
-            {
-                "stations": 1,
-                "sections": 1,
-                "weather_readings": 0,
-                "seasonal_plans": 0,
-                "structures": 0,
-            },
-        )
+        partial_counts = {"stations": 1, "sections": 1, "weather_readings": 0}
+        partial_counts |= {"seasonal_plans": 0, "structures": 0}
+        partial_counts |= {"feeder_stations": 0, "electrical_sections": 0}
+        self.assertEqual(result["imported"], partial_counts)
         self.assertEqual(len(result["errors"]), 3)
         self.assertEqual(network.get_station(self.store, "EAST").name, "Eastfield")
 

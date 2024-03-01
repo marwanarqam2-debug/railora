@@ -40,12 +40,9 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE feeder_stations (
                 code TEXT PRIMARY KEY, name TEXT NOT NULL,
                 station_code TEXT NOT NULL REFERENCES stations(code),
-                supply_voltage_v INTEGER NOT NULL
-                    CHECK (supply_voltage_v BETWEEN 100 AND 50000),
-                capacity_kw INTEGER NOT NULL
-                    CHECK (capacity_kw BETWEEN 1 AND 500000),
-                firm_capacity_kw INTEGER NOT NULL
-                    CHECK (firm_capacity_kw BETWEEN 0 AND 500000),
+                supply_voltage_v INTEGER NOT NULL CHECK (supply_voltage_v BETWEEN 100 AND 50000),
+                capacity_kw INTEGER NOT NULL CHECK (capacity_kw BETWEEN 1 AND 500000),
+                firm_capacity_kw INTEGER NOT NULL CHECK (firm_capacity_kw BETWEEN 0 AND 500000),
                 condition_grade TEXT NOT NULL DEFAULT 'fair' CHECK (
                     condition_grade IN ('good', 'fair', 'poor', 'critical')),
                 status TEXT NOT NULL DEFAULT 'active' CHECK (status IN (
@@ -68,15 +65,11 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 section_id INTEGER NOT NULL REFERENCES sections(id),
                 feeder_code TEXT REFERENCES feeder_stations(code),
                 asset_code TEXT REFERENCES infrastructure_assets(code),
-                start_chainage_m INTEGER NOT NULL
-                    CHECK (start_chainage_m BETWEEN 0 AND 500000),
-                end_chainage_m INTEGER NOT NULL
-                    CHECK (end_chainage_m BETWEEN 1 AND 500000),
+                start_chainage_m INTEGER NOT NULL CHECK (start_chainage_m BETWEEN 0 AND 500000),
+                end_chainage_m INTEGER NOT NULL CHECK (end_chainage_m BETWEEN 1 AND 500000),
                 voltage_v INTEGER NOT NULL CHECK (voltage_v BETWEEN 0 AND 50000),
-                max_current_a INTEGER NOT NULL
-                    CHECK (max_current_a BETWEEN 0 AND 20000),
-                contact_height_mm INTEGER
-                    CHECK (contact_height_mm BETWEEN 3000 AND 8000),
+                max_current_a INTEGER NOT NULL CHECK (max_current_a BETWEEN 0 AND 20000),
+                contact_height_mm INTEGER CHECK (contact_height_mm BETWEEN 3000 AND 8000),
                 condition_grade TEXT NOT NULL DEFAULT 'fair' CHECK (
                     condition_grade IN ('good', 'fair', 'poor', 'critical')),
                 status TEXT NOT NULL DEFAULT 'energised' CHECK (status IN (
@@ -97,8 +90,7 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """
             CREATE TABLE isolation_permits (
                 id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                electrical_code TEXT NOT NULL
-                    REFERENCES electrical_sections(code),
+                electrical_code TEXT NOT NULL REFERENCES electrical_sections(code),
                 possession_id INTEGER NOT NULL REFERENCES possessions(id),
                 reason TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN (
@@ -106,8 +98,7 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     'cancelled')),
                 requested_by TEXT NOT NULL, approved_by TEXT,
                 activated_by TEXT, surrendered_by TEXT,
-                earth_points INTEGER NOT NULL DEFAULT 0
-                    CHECK (earth_points BETWEEN 0 AND 100),
+                earth_points INTEGER NOT NULL DEFAULT 0 CHECK (earth_points BETWEEN 0 AND 100),
                 isolated_on TEXT, isolated_min INTEGER
                     CHECK (isolated_min BETWEEN 0 AND 1439),
                 surrendered_on TEXT, surrendered_min INTEGER
@@ -128,18 +119,15 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """
             CREATE TABLE power_events (
                 id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                electrical_code TEXT NOT NULL
-                    REFERENCES electrical_sections(code),
+                electrical_code TEXT NOT NULL REFERENCES electrical_sections(code),
                 kind TEXT NOT NULL CHECK (kind IN (
                     'dewirement', 'trip', 'outage', 'arc_flash',
                     'insulator_failure', 'shoe_damage')),
                 occurred_on TEXT NOT NULL,
-                occurred_min INTEGER NOT NULL
-                    CHECK (occurred_min BETWEEN 0 AND 1439),
+                occurred_min INTEGER NOT NULL CHECK (occurred_min BETWEEN 0 AND 1439),
                 severity TEXT NOT NULL CHECK (severity IN (
                     'minor', 'major', 'critical')),
-                delay_min INTEGER NOT NULL DEFAULT 0
-                    CHECK (delay_min BETWEEN 0 AND 10000),
+                delay_min INTEGER NOT NULL DEFAULT 0 CHECK (delay_min BETWEEN 0 AND 10000),
                 incident_id INTEGER REFERENCES incidents(id),
                 disruption_id INTEGER REFERENCES disruptions(id),
                 description TEXT NOT NULL DEFAULT '',
@@ -163,10 +151,8 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
                 unit_id INTEGER NOT NULL REFERENCES stock_units(id),
                 inspected_on TEXT NOT NULL, inspector TEXT NOT NULL,
-                carbon_tenths_mm INTEGER NOT NULL
-                    CHECK (carbon_tenths_mm BETWEEN 0 AND 1000),
-                uplift_force_n INTEGER NOT NULL
-                    CHECK (uplift_force_n BETWEEN 0 AND 1000),
+                carbon_tenths_mm INTEGER NOT NULL CHECK (carbon_tenths_mm BETWEEN 0 AND 1000),
+                uplift_force_n INTEGER NOT NULL CHECK (uplift_force_n BETWEEN 0 AND 1000),
                 condition_grade TEXT NOT NULL CHECK (condition_grade IN (
                     'good', 'fair', 'poor', 'critical')),
                 result TEXT NOT NULL CHECK (result IN (

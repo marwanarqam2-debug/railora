@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import electrification, possessions, records, values
+from railora import electrification, possessions, power_events, records, values
 from railora.errors import (
     ConflictError,
     StateError,
@@ -102,39 +102,39 @@ def request_permit(
     section and still be live; a neutral section is already dead
     and needs no permit to be safe.
     """
-    why = values.require_text(reason, field="reason", max_length=500)
-    wanted_possession = values.int_range(possession_id, "possession_id", 1, 10**9)
+    permit_reason = values.require_text(reason, field="reason", max_length=500)
+    stated_possession_id = values.int_range(possession_id, "possession_id", 1, 10**9)
     with store.mutation(actor) as who:
-        electrical = electrification.live_electrical(store, electrical_code, "isolated")
-        if electrical.kind == "neutral":
+        permit_section = electrification.live_electrical(store, electrical_code, "isolated")
+        if permit_section.kind == "neutral":
             raise ConflictError(
-                f"{electrical.code} is a neutral section and already dead; "
+                f"{permit_section.code} is a neutral section and already dead; "
                 "no isolation permit applies",
                 code="permit_neutral",
             )
-        possession = possessions.get_possession(store, wanted_possession)
-        if possession.section_id != electrical.section_id:
+        permit_possession = possessions.get_possession(store, stated_possession_id)
+        if permit_possession.section_id != permit_section.section_id:
             raise ConflictError(
-                f"possession {possession.id} does not close {electrical.section}, "
-                f"where {electrical.code} lies",
+                f"possession {permit_possession.id} does not close {permit_section.section}, "
+                f"where {permit_section.code} lies",
                 code="permit_possession_section",
             )
-        if possession.status in ("completed", "cancelled"):
+        if permit_possession.status in ("completed", "cancelled"):
             raise ConflictError(
-                f"possession {possession.id} is {possession.status} and cannot "
+                f"possession {permit_possession.id} is {permit_possession.status} and cannot "
                 "carry an isolation permit",
                 code="permit_possession_state",
             )
-        reference = records.new_reference(store, "isolation_permits", "IP")
+        permit_reference = records.new_reference(store, "isolation_permits", "IP")
         store.insert_audited(
             who,
             "INSERT INTO isolation_permits(reference, electrical_code, possession_id, "
             "reason, status, requested_by, created_at) "
             "VALUES (?, ?, ?, ?, 'requested', ?, ?)",
-            (reference, electrical.code, possession.id, why),
-            ("power.permit_request", "isolation_permit", reference, electrical.code),
+            (permit_reference, permit_section.code, permit_possession.id, permit_reason),
+            ("power.permit_request", "isolation_permit", permit_reference, permit_section.code),
         )
-    return get_permit(store, reference)
+    return get_permit(store, permit_reference)
 
 
 def transition_permit(
@@ -155,60 +155,70 @@ def transition_permit(
     than who activated it; surrendering the last active permit
     re-energises the section unless a power event still darkens it.
     """
-    wanted = values.require_choice(target, PERMIT_STATUSES, field="status")
-    earths = values.int_range(earth_points, "earth_points", 0, 100)
-    day = values.parse_date(on_date, field="on") if on_date else None
-    minute = values.int_range(at_min, "at_min", 0, 1439) if at_min is not None else None
-    if wanted in ("active", "surrendered") and (day is None or minute is None):
+    target_status = values.require_choice(target, PERMIT_STATUSES, field="status")
+    earth_point_count = values.int_range(earth_points, "earth_points", 0, 100)
+    permit_day = values.parse_date(on_date, field="on") if on_date else None
+    permit_minute = values.int_range(at_min, "at_min", 0, 1439) if at_min is not None else None
+    if target_status in ("active", "surrendered") and (permit_day is None or permit_minute is None):
         raise ValidationError(
-            f"marking a permit {wanted} needs a date and time", code="permit_moment"
+            f"marking a permit {target_status} needs a date and time", code="permit_moment"
         )
     with store.mutation(actor) as who:
-        permit = get_permit(store, reference)
+        moving_permit = get_permit(store, reference)
         require_transition(
-            f"isolation permit {permit.reference}", permit.status, wanted, _PERMIT_TRANSITIONS
+            f"isolation permit {moving_permit.reference}",
+            moving_permit.status,
+            target_status,
+            _PERMIT_TRANSITIONS,
         )
-        electrical = electrification.get_electrical(store, permit.electrical_code)
-        if wanted == "approved":
+        permit_electrical = electrification.get_electrical(store, moving_permit.electrical_code)
+        if target_status == "approved":
             require_second_person(
                 who,
-                permit.requested_by,
+                moving_permit.requested_by,
                 "an isolation permit must be approved by someone other than its requester",
             )
             store.execute(
                 "UPDATE isolation_permits SET status = 'approved', approved_by = ? "
                 "WHERE reference = ?",
-                (who, permit.reference),
+                (who, moving_permit.reference),
             )
-        elif wanted == "active":
-            if earths < 1:
+        elif target_status == "active":
+            if earth_point_count < 1:
                 raise ConflictError(
                     "a permit cannot go active without earth points applied",
                     code="permit_unearthed",
                 )
-            possession = possessions.get_possession(store, permit.possession_id)
-            if possession.status not in ("approved", "active"):
+            permit_possession = possessions.get_possession(store, moving_permit.possession_id)
+            if permit_possession.status not in ("approved", "active"):
                 raise StateError(
-                    f"possession {possession.id} is {possession.status}; a permit "
+                    f"possession {permit_possession.id} is {permit_possession.status}; a permit "
                     "can only go active under an approved or active possession",
                     code="permit_possession_state",
                 )
             store.execute(
                 "UPDATE isolation_permits SET status = 'active', activated_by = ?, "
                 "earth_points = ?, isolated_on = ?, isolated_min = ? WHERE reference = ?",
-                (who, earths, day.isoformat() if day else None, minute, permit.reference),
+                (
+                    who,
+                    earth_point_count,
+                    permit_day.isoformat() if permit_day else None,
+                    permit_minute,
+                    moving_permit.reference,
+                ),
             )
-            store.execute(
-                "UPDATE electrical_sections SET status = 'isolated' WHERE code = ?",
-                (electrical.code,),
-            )
-        elif wanted == "surrendered":
+            electrification.apply_electrical_status(store, permit_electrical.code, "isolated")
+        elif target_status == "surrendered":
             require_second_person(
                 who,
-                permit.activated_by,
+                moving_permit.activated_by,
                 "an isolation permit must be surrendered by someone other than who activated it",
             )
-            if day is not None and permit.isolated_on and day.isoformat() < permit.isolated_on:
+            if (
+                permit_day is not None
+                and moving_permit.isolated_on
+                and permit_day.isoformat() < moving_permit.isolated_on
+            ):
                 raise ValidationError(
                     "a permit cannot be surrendered before it was isolated",
                     code="permit_moment",
@@ -216,37 +226,35 @@ def transition_permit(
             store.execute(
                 "UPDATE isolation_permits SET status = 'surrendered', surrendered_by = ?, "
                 "surrendered_on = ?, surrendered_min = ? WHERE reference = ?",
-                (who, day.isoformat() if day else None, minute, permit.reference),
+                (
+                    who,
+                    permit_day.isoformat() if permit_day else None,
+                    permit_minute,
+                    moving_permit.reference,
+                ),
             )
-            remaining = store.scalar_int(
+            remaining_permits = store.scalar_int(
                 "SELECT COUNT(*) AS n FROM isolation_permits WHERE electrical_code = ? "
                 "AND status = 'active'",
-                (electrical.code,),
+                (permit_electrical.code,),
                 "n",
             )
-            darkening = store.scalar_int(
-                "SELECT COUNT(*) AS n FROM power_events WHERE electrical_code = ? "
-                "AND status IN ('open', 'investigating') AND kind IN "
-                "('dewirement', 'outage', 'arc_flash')",
-                (electrical.code,),
-                "n",
-            )
-            if not remaining and electrical.status == "isolated":
-                restored = "isolated" if darkening else "energised"
-                store.execute(
-                    "UPDATE electrical_sections SET status = ? WHERE code = ?",
-                    (restored, electrical.code),
+            darkening_events = power_events.open_darkening_events(store, permit_electrical.code)
+            if not remaining_permits and permit_electrical.status == "isolated":
+                restored_status = "isolated" if darkening_events else "energised"
+                electrification.apply_electrical_status(
+                    store, permit_electrical.code, restored_status
                 )
         else:
             store.execute(
                 "UPDATE isolation_permits SET status = 'cancelled' WHERE reference = ?",
-                (permit.reference,),
+                (moving_permit.reference,),
             )
         store.audit(
             who,
-            f"power.permit_{wanted}",
+            f"power.permit_{target_status}",
             "isolation_permit",
-            permit.reference,
-            f"{permit.status}->{wanted} {electrical.code}",
+            moving_permit.reference,
+            f"{moving_permit.status}->{target_status} {permit_electrical.code}",
         )
     return get_permit(store, reference)
