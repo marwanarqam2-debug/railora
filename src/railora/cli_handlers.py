@@ -32,6 +32,27 @@ def dicts(items: Sequence[T]) -> list[values.Report]:
     return [item.to_dict() for item in items]
 
 
+class DatedRecord(Protocol):
+    """A register record presenting itself as of a day."""
+
+    def to_dict(self) -> values.Report: ...
+
+    def dated_dict(self, day: date) -> values.Report: ...
+
+
+def dated_list(items: Sequence[DatedRecord], on_date: str | None) -> object:
+    """Present a register as of a day when one is stated.
+
+    Structure and power registers both date their listings; the
+    presentation shape lives here so neither dispatch table
+    restates it.
+    """
+    if not on_date:
+        return [item.to_dict() for item in items]
+    judged_day = date_or_today(on_date, field="on")
+    return [item.dated_dict(judged_day) for item in items]
+
+
 def listed(fn: Callable[[argparse.Namespace, Store], list[T]]) -> Handler:
     """A list handler: run the domain listing, present every row."""
     return lambda a, s: dicts(fn(a, s))

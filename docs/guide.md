@@ -3432,3 +3432,64 @@ remedies, works and system tests due in the horizon with overdue
 items first, and analytics price the trend: defect ageing,
 examination compliance, strike delay, restriction-days bound,
 tunnel readiness and watch history.
+
+## Electrification and traction power
+
+A feeder station is the grid connection: register it at its
+station with supply voltage, total capacity and firm (N-1)
+capacity, then lay electrical sections over electrified track
+sections between measured chainages. Overhead sections state
+contact height, third-rail sections do not, and a neutral section
+states no supply at all because it is dead by construction. A live
+section's voltage must match its feeder, and two live sections of
+one kind may not overlap.
+
+```bash
+railora --db network.db --actor sam power feeder-add FDR1 --name "Alpine feeder" --station ALP --voltage-v 25000 --capacity-kw 20000 --firm-kw 12000 --commissioned 2020-01-01
+railora --db network.db --actor sam power section-add OLE1 --kind overhead --name "Alpine OLE" --section-from ALP --section-to BRK --start-m 0 --end-m 9000 --feeder FDR1 --voltage-v 25000 --max-current-a 2000 --contact-height-mm 4500
+railora --db network.db --actor sam power section-add NEU1 --kind neutral --name "Neutral gap" --section-from ALP --section-to BRK --start-m 9000 --end-m 9200
+railora --db network.db power sections --kind overhead --on 2022-12-24
+railora --db network.db power clearance OLE1
+```
+
+Stock states how it collects current, and compatibility is judged
+once: collector, voltage, current limit and whether the section
+is live. An unstated figure never fits by silence. Demand is the
+published timetable's rated power summed simultaneously, judged
+against firm capacity first; regenerative credit is accounted
+from frozen consumption records at the current electric rate.
+
+```bash
+railora --db network.db --actor sam stock add EMU1 --kind emu --power electric --home ALP --seats 200 --collector pantograph --supply-voltage-v 25000 --max-current-a 800 --rated-power-kw 3000 --height-mm 3900 --regenerative
+railora --db network.db power check-unit OLE1 EMU1
+railora --db network.db power feeder-demand FDR1 --on 2022-12-24
+railora --db network.db power section-demand OLE1 --on 2022-12-24
+railora --db network.db power capacity-board --on 2022-12-24
+railora --db network.db power regen --from 2022-12-01 --to 2022-12-24
+```
+
+Isolation permits make a section safe under a possession:
+requested against the section and the possession closing its
+track, approved by a second person, activated only with earth
+points applied, and surrendered by someone other than who
+activated it. Dewirement, trips and outages are power events
+linked to the incident or disruption they caused; the degraded
+board states the working rule for every section that cannot take
+full electric service. Pantograph carbon under 3.0mm fails and
+takes the unit out of service in the same transaction.
+
+```bash
+railora --db network.db --actor sam power pantograph EMU1 --date 2022-12-24 --inspector "Ivy Engineer" --carbon-tenths-mm 85 --uplift-n 90 --condition good --result pass
+railora --db network.db power pantograph-due --on 2022-12-24
+railora --db network.db power degraded --on 2022-12-24
+railora --db network.db power health-index OLE1 --on 2022-12-24
+railora --db network.db power snapshot --on 2022-12-24
+railora --db network.db power plan --on 2022-12-24 --horizon-days 90
+railora --db network.db power handbook --topic isolation_permits
+railora --db network.db power standards --standard pantograph_carbon
+```
+
+Import files can be contract-checked before anything is written:
+unknown fields, wrong JSON types, duplicate codes and
+feeder/electrical rows that disagree are reported by array, row
+and field in one pass.

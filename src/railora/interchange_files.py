@@ -19,7 +19,9 @@ from pathlib import Path
 from typing import Any
 
 from railora import (
+    electrification,
     network,
+    power_feeders,
     structures,
     tickets,
     values,
@@ -125,6 +127,39 @@ def export_network(store: Store) -> values.Report:
             }
             for structure in structures.list_structures(store)
             if structure.status != "retired"
+        ],
+        "feeder_stations": [
+            {
+                "code": feeder.code,
+                "name": feeder.name,
+                "station_code": feeder.station_code,
+                "supply_voltage_v": feeder.supply_voltage_v,
+                "capacity_kw": feeder.capacity_kw,
+                "firm_capacity_kw": feeder.firm_capacity_kw,
+                "condition_grade": feeder.condition_grade,
+                "commissioned_on": feeder.commissioned_on,
+            }
+            for feeder in power_feeders.list_feeders(store)
+            if feeder.status != "retired"
+        ],
+        "electrical_sections": [
+            {
+                "code": electrical.code,
+                "kind": electrical.kind,
+                "name": electrical.name,
+                "section_from": electrical.section.split("-")[0],
+                "section_to": electrical.section.split("-")[1],
+                "start_chainage_m": electrical.start_chainage_m,
+                "end_chainage_m": electrical.end_chainage_m,
+                "feeder_code": electrical.feeder_code,
+                "voltage_v": electrical.voltage_v,
+                "max_current_a": electrical.max_current_a,
+                "contact_height_mm": electrical.contact_height_mm,
+                "condition_grade": electrical.condition_grade,
+                "asset_code": electrical.asset_code,
+            }
+            for electrical in electrification.list_electrical(store)
+            if electrical.status != "retired"
         ],
         "seasonal_plans": [
             {

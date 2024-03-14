@@ -6,8 +6,9 @@ Splitting this declaration out of the store keeps the store focused on
 connection, transaction and audit behaviour. Later migrations live in
 sibling modules by version range -- late (10-24), middle (25-28),
 latest (29-37), recent (38-41), current (42-44), newest (45-48)
-fresh (49-53), station (54, station operations) and structures
-(55, tunnels/bridges/structures) -- so no file grows
+fresh (49-53), station (54, station operations), structures
+(55, tunnels/bridges/structures) and power (56, electrification
+and traction power) -- so no file grows
 into a god file; the combined tuple is still applied in version order.
 """
 
@@ -19,6 +20,7 @@ from railora.migrations_late import LATE_MIGRATIONS
 from railora.migrations_latest import LATEST_MIGRATIONS
 from railora.migrations_middle import MIDDLE_MIGRATIONS
 from railora.migrations_newest import NEWEST_MIGRATIONS
+from railora.migrations_power import POWER_MIGRATIONS
 from railora.migrations_recent import RECENT_MIGRATIONS
 from railora.migrations_station import STATION_MIGRATIONS
 from railora.migrations_structures import STRUCTURE_MIGRATIONS
@@ -373,4 +375,5 @@ MIGRATIONS = (
     + FRESH_MIGRATIONS
     + STATION_MIGRATIONS
     + STRUCTURE_MIGRATIONS
+    + POWER_MIGRATIONS
 )

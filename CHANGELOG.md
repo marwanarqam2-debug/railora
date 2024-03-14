@@ -6,6 +6,17 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.64.0] - 2023-12-25
+
+### Added
+- Electrification and traction power register (schema v56): feeder stations with firm (N-1) capacity, overhead/third-rail/neutral electrical sections over track sections, and stock collector kind, supply voltage, current limit and rated power.
+- Unit compatibility and electrical clearance checks against structures, with unstated traction figures judged explicitly.
+- Isolation and earthing permits under possessions with second-person approval and surrender, and power events (dewirement, trip, outage, arc flash, insulator failure, shoe damage) linked to incidents and disruptions, with degraded-working rules.
+- Feeder and electrical-section demand versus capacity from published services, regenerative-braking energy accounting, and pantograph carbon/uplift inspections with due board.
+- Power health index/register, snapshot, forward plan, range and condition reports, handbook, glossary and enforced standards; health warnings and Prometheus gauges.
+- Interchange export/import for feeder stations and electrical sections, plus a documented data contract and `validate-import` dry-run validation of import payloads.
+
+
 ## [0.63.0] - 2023-12-25
 
 ### Added

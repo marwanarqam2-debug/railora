@@ -216,8 +216,14 @@ running time implied by section speed limits.
 ## stock
 
 - `stock add CODE --kind locomotive|dmu|emu|coach|wagon --power diesel|electric|none --home STATION [--seats N] [--capacity-kg N] [--max-speed-kmh N]
-  [--regenerative] [--length-m N]` — regenerative braking is electric-only;
-  length (default 20 m) is what depot road capacity charges.
+  [--regenerative] [--length-m N] [--axle-load-tenths-t N]
+  [--gauge-mm N] [--height-mm N] [--collector KIND]
+  [--supply-voltage-v N] [--max-current-a N] [--rated-power-kw N]` —
+  regenerative braking is electric-only; length (default 20 m) is
+  what depot road capacity charges. Traction figures (collector
+  `pantograph|third_rail_shoe|dual`, supply voltage, current limit,
+  rated power) are electric-only and judged by `power check-unit`
+  and the capacity board; unstated figures never fit by silence.
 - `stock list [--status STATUS]`
 - `stock status CODE available|maintenance|failed|withdrawn`
 - `stock assign|unassign SERVICE DATE UNIT` — assignment is refused
@@ -3244,10 +3250,142 @@ Money is USD cents; axle loads are tenths of a tonne.
   tickets, freight, season passes and paid penalty notices.
 - `report metrics` — Prometheus text gauges.
 
+## power
+
+Electrification and traction power: feeder stations supply
+electrical sections (overhead line, third rail, neutral gaps) laid
+over electrified track sections. Isolation permits make sections
+safe under possessions, power events record dewirement, trips and
+outages, demand is judged against firm (N-1) capacity, and
+pantograph carbon is inspected against stated limits. References
+are minted per register (`IP…` permits, `PE…` events, `PA…`
+pantograph inspections). Partial answers (a unit that cannot draw
+current, a degraded board with sections on it, demand over firm
+capacity, inspections due, an unhealthy section) exit 1. Money is
+USD cents; carbon thickness is tenths of a millimetre.
+
+### Feeders and electrical sections
+
+- `power feeder-add CODE --name NAME --station STATION
+  --voltage-v N --capacity-kw N --firm-kw N [--condition GRADE]
+  [--commissioned DATE]` — firm capacity may not exceed total.
+- `power feeders [--status STATUS] [--condition GRADE]
+  [--station STATION]`, `power feeder-show CODE` — firm share and
+  live section counts are derived.
+- `power feeder-status CODE STATUS [--reason TEXT]` — `active`,
+  `degraded`, `offline`, `retired`. Degrading or taking offline
+  needs a reason; retiring while sections still name the feeder
+  is refused.
+- `power section-add CODE --kind KIND --name NAME --section-from
+  FROM --section-to TO --start-m N --end-m N [--feeder CODE]
+  [--voltage-v N] [--max-current-a N] [--contact-height-mm N]
+  [--condition GRADE] [--asset CODE]` — kinds: `overhead`,
+  `third_rail`, `neutral`. The track section must be electrified,
+  chainages must lie inside it, a live section's voltage must
+  match its feeder, overhead sections state contact height,
+  third-rail sections do not, and a neutral section states no
+  supply at all. Two live sections of one kind may not overlap.
+  A linked asset must be overhead line equipment on the section.
+- `power sections [--kind KIND] [--status STATUS] [--feeder CODE]
+  [--section-from FROM --section-to TO] [--on DATE]`,
+  `power section-show CODE [--on DATE]` — worst condition first.
+- `power section-status CODE STATUS [--reason TEXT]` —
+  `energised`, `degraded`, `isolated`, `retired`. Re-energising
+  under an active isolation permit is refused; retiring with
+  open events or active permits is refused.
+- `power check-unit CODE UNIT` — collector, voltage, current
+  limit and liveness judged for one unit.
+- `power clearance CODE` — contact wire against every overlapping
+  structure, 200mm margin required; a structure stating no
+  clearance does not clear by silence.
+
+### Isolation permits and power events
+
+- `power permit-request CODE POSSESSION --reason TEXT` — the
+  possession must close the electrical section's track section;
+  a neutral section needs no permit.
+- `power permits [--electrical CODE] [--status STATUS]`,
+  `power permit-show REF`.
+- `power permit-approve REF` (second person),
+  `power permit-activate REF --earth-points N --on DATE --at
+  HH:MM` — earth points mandatory, possession approved or active;
+  activating isolates the section.
+- `power permit-surrender REF --on DATE --at HH:MM` (second
+  person, not who activated it) — surrendering the last active
+  permit re-energises unless a power event still darkens it.
+  `power permit-cancel REF`.
+- `power event CODE --kind KIND --date DATE --at HH:MM --severity
+  SEVERITY [--delay-min N] [--incident ID] [--disruption REF]
+  [--description TEXT]` — kinds: `dewirement`, `trip`, `outage`,
+  `arc_flash`, `insulator_failure`, `shoe_damage`, each only on a
+  section that can suffer it. Dewirement, outage and arc flash
+  take the section dark; lesser kinds degrade it. A critical
+  event must state what happened.
+- `power events [--electrical CODE] [--status STATUS] [--kind
+  KIND] [--severity SEVERITY]`, `power event-show REF`,
+  `power event-investigate REF`,
+  `power event-restore REF --on DATE --at HH:MM` — outage minutes
+  derived; restoring the last darkening event re-energises
+  unless a permit holds the section earthed.
+  `power event-close REF`.
+- `power degraded [--on DATE]` — every section that cannot take
+  full electric service, with the working rule that follows.
+
+### Capacity, regen and pantographs
+
+- `power feeder-demand CODE --on DATE` — peak simultaneous rated
+  demand of published services on the feeder's sections, against
+  total and firm capacity; units stating no rated power count as
+  unknown demand, never zero.
+- `power section-demand CODE --on DATE` — peak demand in kW and
+  amps against the section's current limit; neutral sections
+  carry no demand.
+- `power capacity-board --on DATE` — every feeder, tightest firm
+  headroom first.
+- `power regen --from DATE --to DATE` — regenerative-braking
+  credit by unit from frozen consumption records, priced at the
+  current electric rate with the rate stated.
+- `power pantograph UNIT --date DATE --inspector NAME
+  --carbon-tenths-mm N --uplift-n N --condition GRADE --result
+  RESULT [--findings TEXT]` — under 3.0mm carbon fails and takes
+  the unit out of service; under 6.0mm or uplift outside 60-140N
+  monitors at best. The result may be stricter than the
+  measurements, never laxer.
+- `power pantographs [--unit UNIT] [--result RESULT]`,
+  `power pantograph-show REF`, `power pantograph-due --on DATE` —
+  pass earns 90 days, monitor 30, fail is due now; never
+  inspected is due now.
+
+### Health, plan and reference
+
+- `power health-index CODE --on DATE` — condition, status, feeder,
+  open events and active permits, components stated.
+- `power health-register --on DATE`, `power snapshot --on DATE`,
+  `power condition-profile --on DATE`.
+- `power plan --on DATE [--horizon-days N]` — pantograph
+  inspections due, open permits, feeders and sections needing
+  attention.
+- `power report --from DATE --to DATE`,
+  `power event-profile --from DATE --to DATE` — events, delay,
+  outage minutes and mean restore time.
+- `power handbook [--topic TOPIC] [--search WORD]`,
+  `power glossary [--term TERM] [--search WORD]`,
+  `power standards [--standard NAME] [--search WORD]` — standards
+  read the enforced constants.
+
 ## export / import / backup / restore
 
-- `export PATH [--csv]`
+- `export PATH [--csv]` — JSON carries stations, sections, fares,
+  weather readings, structures, feeder stations, electrical
+  sections and seasonal plans.
 - `import PATH` — partial imports exit 1 with per-row errors.
+- `validate-import PATH` — contract-check an import file without
+  importing: unknown fields, wrong JSON types, missing required
+  fields, duplicate codes or section pairs, and feeder/electrical
+  rows that disagree are reported by array, row and field;
+  partial (exit 1) when any problem stands. The contract is
+  stated in `railora.interchange_contract` and the importer reads
+  its field sets from the same module.
 - `backup PATH` — refuses to overwrite an existing file.
 - `restore PATH [--force]`
 

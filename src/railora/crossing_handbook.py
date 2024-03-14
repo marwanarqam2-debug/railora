@@ -408,21 +408,6 @@ HANDBOOK: dict[str, values.Report] = {
 HANDBOOK.update(EXTRA_TOPICS)
 
 
-def handbook_topics() -> list[str]:
-    """crossing handbook topics in operator order."""
-    return list(HANDBOOK)
-
-
-def handbook_entry(topic: str) -> values.Report:
-    """One crossing handbook entry by topic."""
-    return reference_table.entry(HANDBOOK, topic, field="topic", key_name="topic")
-
-
-def handbook() -> values.Report:
-    """The whole crossing handbook, topics and entries together."""
-    return reference_table.whole(HANDBOOK, field="topic", key_name="topic", list_name="topics")
-
-
-def handbook_search(word: str) -> values.Report:
-    """Crossing handbook entries mentioning a word."""
-    return reference_table.handbook_search(HANDBOOK, word)
+handbook_topics, handbook_entry, handbook, handbook_search = reference_table.handbook_serving(
+    HANDBOOK
+)

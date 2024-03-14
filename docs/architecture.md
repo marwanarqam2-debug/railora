@@ -14,14 +14,15 @@ reference_table.py handbook/glossary serving over entry tables
 store.py          SQLite, migrations, transactions, audit choke point
 values.py         exact money/clock/date/code parsing and envelopes
 errors.py         typed errors, stable codes, exit-status contract
-observability.py  health warnings and Prometheus gauges over registers
+observability.py  health warnings over registers
+observability_metrics.py  Prometheus gauges over registers
 ```
 
 Domain modules group by register family, not by table: network and
 timetable; stock, crew and rostering; tickets, freight and
 invoicing; possessions, incidents, safety and disruptions; assets
 and signalling; weather; crossings and lineside; station
-operations; and structures (`structures.py` register and fit,
+operations; structures (`structures.py` register and fit,
 `structure_inspections.py` examinations/defects,
 `structure_works.py` remedial works,
 `structure_systems.py` tunnel life safety,
@@ -29,7 +30,16 @@ operations; and structures (`structures.py` register and fit,
 `structure_restrictions.py` enforceable limits,
 `structure_reports.py` health/plan/report,
 `structure_analytics.py` ageing/compliance/burden, plus handbook,
-glossary and standards as data). A domain module owns its tables'
+glossary and standards as data); and power (`power_feeders.py`
+grid connections, `electrification.py` electrical sections,
+`power_compatibility.py` unit fit and clearance,
+`power_permits.py` isolation permits, `power_events.py` events
+and degraded working, `power_capacity.py` demand, regen credit
+and pantographs, `power_reports.py` health/plan/report,
+`power_reference.py` handbook/glossary/standards). Interchange
+splits the same way: `interchange_contract.py` states the import
+data contract and validates payloads dry, `interchange.py` maps
+rows to domain calls, `interchange_files.py` touches paths. A domain module owns its tables'
 rules, its presentation dataclasses and its reports; cross-domain
 consequences go through the owning module's functions, never by
 writing another register's tables directly.
@@ -48,7 +58,8 @@ Rules that hold across the codebase:
   is the choke point: it validates the actor, opens the transaction
   and hands back the name every audit row is written under.
 - **Migrations are append-only** and contiguity-checked, one module
-  per domain family (`migrations_structures.py` is schema v55). A
+  per domain family (`migrations_structures.py` is schema v55,
+  `migrations_power.py` schema v56). A
   database newer than the build is refused, never guessed at.
   Shipped migration text is never edited; a correction is a new
   version.
