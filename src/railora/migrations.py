@@ -7,14 +7,16 @@ connection, transaction and audit behaviour. Later migrations live in
 sibling modules by version range -- late (10-24), middle (25-28),
 latest (29-37), recent (38-41), current (42-44), newest (45-48)
 fresh (49-53), station (54, station operations), structures
-(55, tunnels/bridges/structures) and power (56, electrification
-and traction power) -- so no file grows
+(55, tunnels/bridges/structures), power (56, electrification
+and traction power) and diagrams (57, train planning and unit
+diagramming) -- so no file grows
 into a god file; the combined tuple is still applied in version order.
 """
 
 from __future__ import annotations
 
 from railora.migrations_current import CURRENT_MIGRATIONS
+from railora.migrations_diagrams import DIAGRAM_MIGRATIONS
 from railora.migrations_fresh import FRESH_MIGRATIONS
 from railora.migrations_late import LATE_MIGRATIONS
 from railora.migrations_latest import LATEST_MIGRATIONS
@@ -376,4 +378,5 @@ MIGRATIONS = (
     + STATION_MIGRATIONS
     + STRUCTURE_MIGRATIONS
     + POWER_MIGRATIONS
+    + DIAGRAM_MIGRATIONS
 )
