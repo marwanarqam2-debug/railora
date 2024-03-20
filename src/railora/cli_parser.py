@@ -11,6 +11,7 @@ import argparse
 
 from railora import __version__
 from railora.cli_parser_commercial import add_commercial_commands
+from railora.cli_parser_diagrams import add_diagram_commands
 from railora.cli_parser_disruption import add_disruption_commands
 from railora.cli_parser_helpers import args as _args
 from railora.cli_parser_helpers import group as _group
@@ -156,4 +157,5 @@ def build_parser() -> argparse.ArgumentParser:
     add_operations_commands(commands)
     add_structure_commands(commands)
     add_power_commands(commands)
+    add_diagram_commands(commands)
     return parser
