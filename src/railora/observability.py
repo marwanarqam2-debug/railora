@@ -15,8 +15,9 @@ import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime, timezone
 
-from railora import reports, values
+from railora import __version__, reports, values
 from railora.observability_metrics import metrics_text as metrics_text
 from railora.store import Store
 from railora.values import date_or_today
@@ -29,11 +30,14 @@ class JsonFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         payload: values.Report = {
+            "timestamp": datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat(),
             "level": record.levelname.lower(),
             "logger": record.name,
+            "service": "railora",
+            "version": __version__,
             "message": record.getMessage(),
         }
-        for field in ("command", "exit_status", "duration_ms", "error_code"):
+        for field in ("command", "actor", "exit_status", "duration_ms", "error_code"):
             value = getattr(record, field, None)
             if value is not None:
                 payload[field] = value
@@ -53,7 +57,9 @@ def configure_logging(level: str = "warning") -> logging.Logger:
 
 
 @contextmanager
-def log_command(logger: logging.Logger, command: str) -> Iterator[dict[str, int | str]]:
+def log_command(
+    logger: logging.Logger, command: str, actor: str | None = None
+) -> Iterator[dict[str, int | str]]:
     """Log one structured line when a command finishes, success or failure."""
     started = time.monotonic()
     outcome: dict[str, int | str] = {"exit_status": 0}
@@ -68,6 +74,7 @@ def log_command(logger: logging.Logger, command: str) -> Iterator[dict[str, int 
             "command finished",
             extra={
                 "command": command,
+                "actor": actor,
                 "exit_status": exit_status,
                 "duration_ms": duration_ms,
                 "error_code": outcome.get("error_code"),
@@ -393,6 +400,33 @@ _WARNING_COUNTS: tuple[tuple[str, str], ...] = (
         "AND e.kind <> 'neutral' AND e.status IN ('energised', 'degraded'))) ",
     ),
     (
+        "draft_diagrams_on_day",
+        "(SELECT COUNT(*) FROM unit_diagrams WHERE status = 'draft' AND diagram_date = ?) ",
+    ),
+    (
+        "contingency_diagrams_on_day",
+        "(SELECT COUNT(*) FROM unit_diagrams WHERE kind = 'contingency' "
+        "AND status IN ('draft', 'published') AND diagram_date = ?) ",
+    ),
+    (
+        "open_short_formations",
+        "(SELECT COUNT(*) FROM short_formations WHERE status = 'open') ",
+    ),
+    (
+        "short_formations_without_notice",
+        "(SELECT COUNT(*) FROM short_formations WHERE status <> 'closed' AND notice_issued = 0) ",
+    ),
+    (
+        "planned_swaps_on_day",
+        "(SELECT COUNT(*) FROM diagram_swaps w JOIN services s ON s.id = w.service_id "
+        "WHERE w.status = 'planned' AND s.service_date = ?) ",
+    ),
+    (
+        "maintenance_windows_covering_day",
+        "(SELECT COUNT(*) FROM maintenance_windows WHERE status IN "
+        "('planned', 'booked', 'in_progress') AND starts_on <= ? AND ends_on >= ?) ",
+    ),
+    (
         "pantograph_units_failed",
         "(SELECT COUNT(*) FROM stock_units u WHERE u.collector_kind IN "
         "('pantograph', 'dual') AND EXISTS (SELECT 1 FROM pantograph_inspections p "
@@ -428,4 +462,42 @@ def health(store: Store, *, on_date: str | None = None) -> values.Report:
         "units_available": overview["units_available"],
         "as_of": day.isoformat(),
         "warnings": warnings,
+    }
+
+
+def healthcheck(store: Store, *, on_date: str | None = None) -> values.Report:
+    """Probe verdict for automation: ok only when integrity holds.
+
+    ``health`` reports; ``healthcheck`` decides. It answers the
+    same counts plus a checks list and ``partial: true`` whenever
+    the database is degraded, so container and scheduler probes
+    (the Docker HEALTHCHECK among them) exit non-zero on a bad
+    database instead of parsing prose. Warning counts alone do
+    not fail the probe: open work is operations, not ill health.
+    """
+    probe = health(store, on_date=on_date)
+    warnings = probe["warnings"]
+    warning_total = (
+        sum(value for value in warnings.values() if isinstance(value, int))
+        if isinstance(warnings, dict)
+        else 0
+    )
+    checks = [
+        {"check": "integrity", "ok": probe["integrity"] == "ok", "detail": probe["integrity"]},
+        {
+            "check": "schema",
+            "ok": True,
+            "detail": f"schema version {probe['schema_version']}",
+        },
+        {
+            "check": "warnings",
+            "ok": True,
+            "detail": f"{warning_total} operational warnings as of {probe['as_of']}",
+        },
+    ]
+    return {
+        **probe,
+        "checks": checks,
+        "warning_total": warning_total,
+        "partial": probe["status"] != "ok",
     }

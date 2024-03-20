@@ -16,7 +16,7 @@ VOLUME ["/data"]
 ENV PATH="/app/.venv/bin:$PATH"
 
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-    CMD railora --db /data/railora.db health || exit 1
+    CMD railora --db /data/railora.db healthcheck || exit 1
 
 ENTRYPOINT ["railora", "--db", "/data/railora.db"]
 CMD ["--help"]
