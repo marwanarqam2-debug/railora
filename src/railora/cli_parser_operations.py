@@ -239,6 +239,7 @@ def add_operations_commands(commands: SubParsers) -> None:
     export.add_argument("--csv", action="store_true", help="stations as CSV")
     _leaf(commands, "import", "import a network JSON export", "path")
     _leaf(commands, "validate-import", "contract-check an import file, importing nothing", "path")
+    _leaf(commands, "import-schema", "print the import contract as JSON Schema")
     _leaf(commands, "backup", "back up the database to a new file", "path")
     restore = _leaf(commands, "restore", "restore a backup over the database", "path")
     restore.add_argument("--force", action="store_true")

@@ -426,3 +426,58 @@ def validate_payload(payload: Any, *, export_format: str, export_version: int) -
         "problem_count": len(contract_problems),
         "partial": bool(contract_problems),
     }
+
+
+_JSON_TYPES = {"int": "integer", "text": "string", "bool": "boolean"}
+
+
+def json_schema(*, export_format: str, export_version: int) -> values.Report:
+    """The contract as a JSON Schema other systems can validate with.
+
+    Generated from the same field table the importer and the dry
+    validator read, so the published schema, the checked contract
+    and the imported contract are one statement in three forms.
+    ``schemas/railora-export.schema.json`` in the repository is
+    this output, guarded against drift by test. Cross-row rules
+    JSON Schema cannot state (duplicates, feeder/voltage agreement,
+    diagram leg shape) stay in :func:`validate_payload`.
+    """
+    array_schemas: dict[str, values.Report] = {}
+    for array, types in _FIELD_TYPES.items():
+        properties: dict[str, values.Report] = {}
+        required: list[str] = []
+        for field, kind in types.items():
+            base_kind = kind.rstrip("!")
+            json_type = _JSON_TYPES[base_kind]
+            if kind.endswith("!"):
+                required.append(field)
+                properties[field] = {"type": json_type}
+            else:
+                properties[field] = {"type": [json_type, "null"]}
+        array_schemas[array] = {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": required,
+                "properties": properties,
+            },
+        }
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "https://railora.example/schemas/railora-export.schema.json",
+        "title": "Railora network export",
+        "description": (
+            "Import contract for railora-export files. Cross-row rules "
+            "are checked by `railora validate-import`."
+        ),
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["format", "version"],
+        "properties": {
+            "format": {"const": export_format},
+            "version": {"const": export_version},
+            "fares": {"type": "array", "items": {"type": "object"}},
+            **array_schemas,
+        },
+    }

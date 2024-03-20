@@ -368,6 +368,13 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
     return {"imported": imported, "errors": errors, "partial": bool(errors)}
 
 
+def import_schema() -> values.Report:
+    """The import contract as JSON Schema, generated from the field table."""
+    return interchange_contract.json_schema(
+        export_format=EXPORT_FORMAT, export_version=EXPORT_VERSION
+    )
+
+
 def validate_import(payload: Any) -> values.Report:
     """Contract-check an import payload without importing anything."""
     return interchange_contract.validate_payload(

@@ -1,0 +1,683 @@
+{
+  "$id": "https://railora.example/schemas/railora-export.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Import contract for railora-export files. Cross-row rules are checked by `railora validate-import`.",
+  "properties": {
+    "diagram_legs": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "depot_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "diagram_date": {
+            "type": "string"
+          },
+          "diagram_kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "distance_m": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ends_min": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "from_station": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "leg_kind": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "planned_seats": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "planned_units": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "road_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "starts_min": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "to_station": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit_code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit_code",
+          "diagram_date",
+          "leg_kind"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "electrical_sections": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "condition_grade": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contact_height_mm": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "end_chainage_m": {
+            "type": "integer"
+          },
+          "feeder_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "max_current_a": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "section_from": {
+            "type": "string"
+          },
+          "section_to": {
+            "type": "string"
+          },
+          "start_chainage_m": {
+            "type": "integer"
+          },
+          "voltage_v": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "kind",
+          "name",
+          "section_from",
+          "section_to",
+          "start_chainage_m",
+          "end_chainage_m"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "fares": {
+      "items": {
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "feeder_stations": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity_kw": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "commissioned_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "condition_grade": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "firm_capacity_kw": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "station_code": {
+            "type": "string"
+          },
+          "supply_voltage_v": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "station_code",
+          "supply_voltage_v",
+          "capacity_kw",
+          "firm_capacity_kw"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "format": {
+      "const": "railora-export"
+    },
+    "seasonal_plans": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "adhesion_risk_at_least": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "extra_minutes_per_leg": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "gust_at_least_kmh": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "precip_at_least_tenths_mm": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "speed_cap_kmh": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "temp_at_least_tenths": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "temp_at_most_tenths": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "treatment_interval_days": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "trigger_phenomenon": {
+            "type": "string"
+          },
+          "trigger_severity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "valid_from": {
+            "type": "string"
+          },
+          "valid_to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "kind",
+          "name",
+          "valid_from",
+          "valid_to",
+          "trigger_phenomenon"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "sections": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "electrified": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "from": {
+            "type": "string"
+          },
+          "length_m": {
+            "type": "integer"
+          },
+          "max_speed_kmh": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "to": {
+            "type": "string"
+          },
+          "tracks": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "length_m"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "stations": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "opened_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platforms": {
+            "type": "integer"
+          },
+          "step_free": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "zone": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "platforms"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "structures": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "built_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chainage_m": {
+            "type": "integer"
+          },
+          "clearance_mm": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "condition_grade": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gauge_mm": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "height_m": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "length_m": {
+            "type": "integer"
+          },
+          "max_axle_tenths_t": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "section_from": {
+            "type": "string"
+          },
+          "section_to": {
+            "type": "string"
+          },
+          "span_m": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "watercourse": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "width_mm": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "kind",
+          "name",
+          "section_from",
+          "section_to",
+          "chainage_m",
+          "length_m",
+          "max_axle_tenths_t"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "unit_diagrams": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "depot_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "diagram_date": {
+            "type": "string"
+          },
+          "disruption_reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end_station": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "min_turnaround_min": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "required_seats": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "start_station": {
+            "type": "string"
+          },
+          "unit_code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit_code",
+          "diagram_date",
+          "start_station"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "version": {
+      "const": 1
+    },
+    "weather_readings": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "adhesion_risk": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end_min": {
+            "type": "integer"
+          },
+          "gust_kmh": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "phenomenon": {
+            "type": "string"
+          },
+          "precip_tenths_mm": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "section_from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "section_to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "severity": {
+            "type": "string"
+          },
+          "snow_cm": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "start_min": {
+            "type": "integer"
+          },
+          "station_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "temp_tenths_c": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "valid_on": {
+            "type": "string"
+          },
+          "visibility_m": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "wind_kmh": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "phenomenon",
+          "severity",
+          "valid_on",
+          "start_min",
+          "end_min"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "format",
+    "version"
+  ],
+  "title": "Railora network export",
+  "type": "object"
+}
