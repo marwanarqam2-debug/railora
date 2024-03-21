@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from railora import depots, network, records, stock, values
-from railora.errors import ConflictError
+from railora.errors import ConflictError, NotFoundError
 from railora.store import Store
 
 DIAGRAM_KINDS = ("base", "contingency")
@@ -112,9 +112,33 @@ _DIAGRAM_SELECT = (
 )
 _diagram_from_row = records.row_factory(UnitDiagram)
 
-get_diagram = records.reference_getter(
+_diagram_by_reference = records.reference_getter(
     _DIAGRAM_SELECT + "WHERE d.reference = ?", _diagram_from_row, "unit diagram"
 )
+
+
+def get_diagram(store: Store, reference: str) -> UnitDiagram:
+    """One diagram by minted reference or ``UNIT@DATE`` shorthand.
+
+    The shorthand names the unit's live base diagram that day --
+    the form a planner types from a printed diagram -- while the
+    minted reference stays the canonical identity in audit rows.
+    """
+    if "@" not in reference:
+        return _diagram_by_reference(store, reference)
+    unit_code, _, diagram_date = reference.partition("@")
+    diagram_day = values.parse_date(diagram_date, field="date")
+    shorthand_row = store.fetchone(
+        _DIAGRAM_SELECT + "WHERE u.code = ? AND d.diagram_date = ? AND d.kind = 'base' "
+        "AND d.status <> 'cancelled'",
+        (values.require_code(unit_code, field="unit code"), diagram_day.isoformat()),
+    )
+    if shorthand_row is None:
+        raise NotFoundError(
+            f"unit {unit_code} has no base diagram on {diagram_day.isoformat()}",
+            code="diagram_not_found",
+        )
+    return _diagram_from_row(shorthand_row)
 
 
 def diagram_or_none(store: Store, reference: str | None) -> UnitDiagram | None:
