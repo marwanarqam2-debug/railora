@@ -200,6 +200,14 @@ MIT. Copyright (c) 2022 Marwan Othman.
   regenerative-braking credit accounting, and pantograph carbon
   inspections whose result must agree with the measurements, with
   a health index, forward plan, handbook, glossary and standards.
+- **Train planning and unit diagramming** — unit diagrams chaining
+  services with turnarounds, empty-stock moves, stabling and
+  maintenance, feasibility judged whole against power, structures,
+  maintenance windows and depot roads, set swaps applied to
+  formations transactionally, short-formation recording and
+  detection, contingency diagrams for disruption, crew-diagram
+  linkage against the roster, and efficiency/utilisation reporting
+  with handbook, glossary and standards.
 - **Data** — JSON export/import with per-row error reporting and a
   dry-run data-contract check (`validate-import`) that reports
   unknown fields, wrong types, duplicates and disagreeing rows by
@@ -210,12 +218,16 @@ MIT. Copyright (c) 2022 Marwan Othman.
 ## Observability
 
 `railora health` verifies database integrity and reports headline counts
-and safety warnings (overdue safety actions, expired hazard reviews,
-high-residual hazards).
+and operational warnings; `railora healthcheck` is the probe verdict
+over the same counts, exiting non-zero when degraded (the Docker
+image health-checks with it).
 `railora report metrics` emits Prometheus text gauges. `--log-level info`
-adds one structured JSON log line per command on stderr (command, exit
-status, duration, error code) for automation to collect. No telemetry
-leaves the machine.
+adds one structured JSON log line per command on stderr (timestamp,
+service, version, command, actor, exit status, duration, error code)
+for automation to collect. No telemetry leaves the machine. The
+import data contract is also published as JSON Schema
+(`railora import-schema`, `schemas/railora-export.schema.json`),
+generated from the same field table the importer reads.
 
 ## Running in Docker
 

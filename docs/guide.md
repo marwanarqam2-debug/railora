@@ -3493,3 +3493,49 @@ Import files can be contract-checked before anything is written:
 unknown fields, wrong JSON types, duplicate codes and
 feeder/electrical rows that disagree are reported by array, row
 and field in one pass.
+
+## Train planning and unit diagramming
+
+A unit diagram is one unit's planned day: revenue services
+chained with the turnarounds, empty-stock moves, stabling and
+maintenance that join them. Each leg departs where the previous
+leg arrived, service legs take their window and distance from
+the timetable, and publishing is refused while the legs do not
+chain or the turnaround is below the diagram's minimum. A
+diagram answers to its minted reference or to `UNIT@DATE`
+shorthand for the unit's live base plan.
+
+```bash
+railora --db network.db --actor sam diagram create DMU1 2022-12-24 --start ALP --depot ALPD --required-seats 100
+railora --db network.db --actor sam diagram leg DMU1@2026-12-24 service --service IC1 --planned-seats 100
+railora --db network.db --actor sam diagram leg DMU1@2026-12-24 turnaround --from BRK --starts 09:15 --ends 09:35
+railora --db network.db diagram show DMU1@2026-12-24
+railora --db network.db --actor sam diagram publish DMU1@2026-12-24
+railora --db network.db diagram feasibility DMU1@2026-12-24
+railora --db network.db diagram efficiency DMU1@2026-12-24
+```
+
+Feasibility judges the whole day at once: collector and voltage
+against every electrical section on the route, gauge, axle load
+and height against every structure, maintenance windows the day
+would work through, and depot roads too short or unelectrified
+for the unit. Set swaps plan one unit stepping up for another
+with seat figures frozen, then apply to the formation in one
+transaction. A service fielding fewer seats than its diagram
+leg planned is a short formation, recorded with cause,
+mitigation and whether passengers were told; detection lists
+candidates from published diagrams. Contingency diagrams are
+declared against a disruption and paired with the base plan
+they replace, and crew links tie crew to a span of legs judged
+against the roster and station qualifications.
+
+```bash
+railora --db network.db diagram list --on 2022-12-24
+railora --db network.db diagram board --on 2022-12-24
+railora --db network.db diagram efficiency-day --on 2022-12-24
+railora --db network.db diagram snapshot --on 2022-12-24
+railora --db network.db diagram handbook --topic building_a_diagram
+railora --db network.db diagram standards --standard turnaround
+railora --db network.db healthcheck --on 2022-12-24
+railora --db network.db import-schema
+```

@@ -36,7 +36,12 @@ grid connections, `electrification.py` electrical sections,
 `power_permits.py` isolation permits, `power_events.py` events
 and degraded working, `power_capacity.py` demand, regen credit
 and pantographs, `power_reports.py` health/plan/report,
-`power_reference.py` handbook/glossary/standards). Interchange
+`power_reference.py` handbook/glossary/standards); and diagrams
+(`diagrams.py` register, `diagram_legs.py` chaining and lifecycle,
+`diagram_feasibility.py` whole-day feasibility and maintenance
+windows, `diagram_swaps.py` set swaps and short formations,
+`diagram_reports.py` efficiency/contingency/crew linkage,
+`diagram_reference.py` handbook/glossary/standards). Interchange
 splits the same way: `interchange_contract.py` states the import
 data contract and validates payloads dry, `interchange.py` maps
 rows to domain calls, `interchange_files.py` touches paths. A domain module owns its tables'
