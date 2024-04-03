@@ -21,6 +21,12 @@ from railora import diagram_legs, diagrams, records, stock, timetable, values
 from railora.errors import ConflictError, StateError, require_transition
 from railora.store import Store, utc_now_iso
 
+_SERVICE_RENAME: dict[str, str] = {
+    "diagram_reference": "diagram",
+    "service_code": "service",
+    "service_date": "date",
+}
+
 SWAP_REASONS = ("failure", "maintenance", "short_formation", "step_up", "contingency")
 SWAP_STATUSES = ("planned", "applied", "cancelled")
 _SWAP_TRANSITIONS: dict[str, tuple[str, ...]] = {
@@ -63,15 +69,16 @@ class DiagramSwap(records.ReferencedRecord):
 
     presentation_drop_extra = ("diagram_id", "service_id", "out_unit_id", "in_unit_id")
     presentation_rename: ClassVar[dict[str, str]] = {
-        "diagram_reference": "diagram",
-        "service_code": "service",
-        "service_date": "date",
+        **_SERVICE_RENAME,
         "out_unit_code": "out_unit",
         "in_unit_code": "in_unit",
     }
 
-    def presentation_extra(self) -> values.Report:
-        return {"seats_delta": self.seats_after - self.seats_before}
+    presentation_computed = (("seats_delta", "seats_delta"),)
+
+    @property
+    def seats_delta(self) -> int:
+        return self.seats_after - self.seats_before
 
 
 @dataclass(frozen=True)
@@ -95,21 +102,20 @@ class ShortFormation(records.ReferencedRecord):
     service_date: str = ""
 
     presentation_drop_extra = ("service_id", "diagram_id")
-    presentation_rename: ClassVar[dict[str, str]] = {
-        "diagram_reference": "diagram",
-        "service_code": "service",
-        "service_date": "date",
-    }
+    presentation_rename: ClassVar[dict[str, str]] = _SERVICE_RENAME
+
+    presentation_computed = (
+        ("shortfall_seats", "shortfall_seats"),
+        ("shortfall_percent", "shortfall_percent"),
+    )
 
     @property
     def shortfall_seats(self) -> int:
         return self.planned_seats - self.actual_seats
 
-    def presentation_extra(self) -> values.Report:
-        return {
-            "shortfall_seats": self.shortfall_seats,
-            "shortfall_percent": round(self.shortfall_seats * 100 / self.planned_seats, 1),
-        }
+    @property
+    def shortfall_percent(self) -> float:
+        return round(self.shortfall_seats * 100 / self.planned_seats, 1)
 
 
 _SWAP_SELECT = (
@@ -344,13 +350,14 @@ def record_short_formation(
                 f"{planned}; not a short formation",
                 code="short_not_short",
             )
-        duplicate = store.fetchone(
+        open_short_duplicate = store.fetchone(
             "SELECT reference FROM short_formations WHERE service_id = ? AND status <> 'closed'",
             (short_service.id,),
         )
-        if duplicate is not None:
+        if open_short_duplicate is not None:
             raise ConflictError(
-                f"{short_service.code} already has open short formation {duplicate['reference']}",
+                f"{short_service.code} already has open short formation "
+                f"{open_short_duplicate['reference']}",
                 code="short_exists",
             )
         short_reference = records.new_reference(store, "short_formations", "SHF")
@@ -449,7 +456,7 @@ def detect_short_formations(store: Store, on_date: str) -> values.Report:
             actual_seats = stock.formation_seats(store, detect_service)
             if actual_seats >= seat_floor:
                 continue
-            already = store.fetchone(
+            recorded_short = store.fetchone(
                 "SELECT reference FROM short_formations WHERE service_id = ? "
                 "AND status <> 'closed'",
                 (detect_service.id,),
@@ -462,7 +469,7 @@ def detect_short_formations(store: Store, on_date: str) -> values.Report:
                     "planned_seats": seat_floor,
                     "actual_seats": actual_seats,
                     "shortfall_seats": seat_floor - actual_seats,
-                    "recorded": already["reference"] if already else None,
+                    "recorded": recorded_short["reference"] if recorded_short else None,
                 }
             )
     return {

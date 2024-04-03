@@ -29,8 +29,7 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # means unstated and is judged as such.
             """
             CREATE TABLE unit_diagrams (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                diagram_date TEXT NOT NULL,
+                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE, diagram_date TEXT NOT NULL,
                 unit_id INTEGER NOT NULL REFERENCES stock_units(id),
                 kind TEXT NOT NULL DEFAULT 'base' CHECK (kind IN (
                     'base', 'contingency')),
@@ -44,8 +43,7 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (min_turnaround_min BETWEEN 1 AND 240),
                 required_seats INTEGER NOT NULL DEFAULT 0
                     CHECK (required_seats BETWEEN 0 AND 5000),
-                notes TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                notes TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL, created_at TEXT NOT NULL,
                 published_by TEXT, published_at TEXT,
                 CHECK ((kind = 'contingency') = (disruption_id IS NOT NULL)),
                 CHECK ((status IN ('published', 'completed'))
@@ -61,8 +59,7 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # leg must field, so short formation is measurable.
             """
             CREATE TABLE diagram_legs (
-                id INTEGER PRIMARY KEY,
-                diagram_id INTEGER NOT NULL
+                id INTEGER PRIMARY KEY, diagram_id INTEGER NOT NULL
                     REFERENCES unit_diagrams(id) ON DELETE CASCADE,
                 seq INTEGER NOT NULL CHECK (seq >= 1),
                 leg_kind TEXT NOT NULL CHECK (leg_kind IN (
@@ -100,8 +97,9 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # maintenance record links the exam that created it.
             """
             CREATE TABLE maintenance_windows (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                unit_id INTEGER NOT NULL REFERENCES stock_units(id),
+                id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE, unit_id INTEGER NOT NULL
+                    REFERENCES stock_units(id),
                 depot_code TEXT NOT NULL REFERENCES depots(code),
                 kind TEXT NOT NULL CHECK (kind IN (
                     'exam', 'repair', 'fuel', 'wash', 'clean')),
@@ -111,13 +109,11 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 ends_on TEXT NOT NULL,
                 ends_min INTEGER NOT NULL
                     CHECK (ends_min BETWEEN 0 AND 1439),
-                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
-                    'planned', 'booked', 'in_progress', 'completed',
-                    'cancelled')),
+                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN
+                    ('planned', 'booked', 'in_progress', 'completed', 'cancelled')),
                 maintenance_record_id INTEGER
                     REFERENCES maintenance_records(id),
-                notes TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                notes TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL, created_at TEXT NOT NULL,
                 CHECK (ends_on > starts_on
                     OR (ends_on = starts_on AND ends_min > starts_min))
             )
@@ -127,16 +123,17 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # on capacity stays auditable after formations move.
             """
             CREATE TABLE diagram_swaps (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                diagram_id INTEGER REFERENCES unit_diagrams(id),
+                id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE, diagram_id INTEGER
+                    REFERENCES unit_diagrams(id),
                 service_id INTEGER NOT NULL REFERENCES services(id),
                 out_unit_id INTEGER NOT NULL REFERENCES stock_units(id),
                 in_unit_id INTEGER NOT NULL REFERENCES stock_units(id),
                 reason TEXT NOT NULL CHECK (reason IN (
                     'failure', 'maintenance', 'short_formation',
                     'step_up', 'contingency')),
-                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
-                    'planned', 'applied', 'cancelled')),
+                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN
+                    ('planned', 'applied', 'cancelled')),
                 seats_before INTEGER NOT NULL DEFAULT 0
                     CHECK (seats_before BETWEEN 0 AND 5000),
                 seats_after INTEGER NOT NULL DEFAULT 0
@@ -157,8 +154,9 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # a short formation and cannot be recorded as one.
             """
             CREATE TABLE short_formations (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                service_id INTEGER NOT NULL REFERENCES services(id),
+                id INTEGER PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE, service_id INTEGER NOT NULL
+                    REFERENCES services(id),
                 diagram_id INTEGER REFERENCES unit_diagrams(id),
                 planned_seats INTEGER NOT NULL
                     CHECK (planned_seats BETWEEN 1 AND 5000),
@@ -187,8 +185,7 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # revenue leg with no linked driver, is a gap.
             """
             CREATE TABLE diagram_crew_links (
-                id INTEGER PRIMARY KEY,
-                diagram_id INTEGER NOT NULL
+                id INTEGER PRIMARY KEY, diagram_id INTEGER NOT NULL
                     REFERENCES unit_diagrams(id) ON DELETE CASCADE,
                 crew_id INTEGER NOT NULL REFERENCES crew_members(id),
                 role TEXT NOT NULL CHECK (role IN (

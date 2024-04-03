@@ -68,15 +68,13 @@ class MaintenanceWindow(records.ReferencedRecord):
     presentation_drop_extra = ("unit_id", "maintenance_record_id")
     presentation_rename: ClassVar[dict[str, str]] = {"unit_code": "unit"}
     presentation_clocks = (("starts", "starts_min"), ("ends", "ends_min"))
+    presentation_computed = (("duration_min", "duration_min"),)
 
     @property
     def duration_min(self) -> int:
         start_moment = date.fromisoformat(self.starts_on).toordinal() * 1440 + self.starts_min
         end_moment = date.fromisoformat(self.ends_on).toordinal() * 1440 + self.ends_min
         return end_moment - start_moment
-
-    def presentation_extra(self) -> values.Report:
-        return {"duration_min": self.duration_min}
 
 
 _WINDOW_SELECT = (
@@ -354,7 +352,7 @@ def feasibility(store: Store, reference: str) -> values.Report:
     checked_legs = diagram_legs.diagram_legs(store, checked_diagram)
     checked_unit = stock.get_unit(store, checked_diagram.unit_code)
     problems = diagram_legs.chain_problems(checked_diagram, checked_legs)
-    warnings: list[str] = []
+    feasibility_warnings: list[str] = []
     if checked_unit.status != "available":
         problems.append(f"unit {checked_unit.code} is {checked_unit.status}, not available")
     if checked_diagram.depot_code:
@@ -370,14 +368,14 @@ def feasibility(store: Store, reference: str) -> values.Report:
         problems.extend(_route_problems(store, checked_unit, leg_service))
         formation_units = stock.formation(store, leg_service)
         if checked_unit.id not in {formed.id for formed in formation_units}:
-            warnings.append(
+            feasibility_warnings.append(
                 f"leg {feasibility_leg.seq}: unit {checked_unit.code} is not in "
                 f"the formation of {leg_service.code} yet"
             )
         formation_seats = sum(formed.seats for formed in formation_units)
         seat_floor = max(feasibility_leg.planned_seats, checked_diagram.required_seats)
         if seat_floor and formation_seats and formation_seats < seat_floor:
-            warnings.append(
+            feasibility_warnings.append(
                 f"leg {feasibility_leg.seq}: formation seats {formation_seats} "
                 f"below planned {seat_floor} on {leg_service.code}"
             )
@@ -409,22 +407,24 @@ def feasibility(store: Store, reference: str) -> values.Report:
         "status": checked_diagram.status,
         "feasible": not problems,
         "problems": problems,
-        "warnings": warnings,
+        "warnings": feasibility_warnings,
         "legs_checked": len(checked_legs),
-        "partial": bool(problems or warnings),
+        "partial": bool(problems or feasibility_warnings),
     }
 
 
 def day_board(store: Store, on_date: str) -> values.Report:
     """Every diagram on a date with its feasibility verdict."""
-    board_day = values.on_day(on_date)
+    feasibility_board_day = values.on_day(on_date)
     board_entries = [
         feasibility(store, board_diagram.reference)
-        for board_diagram in diagrams.list_diagrams(store, on_date=board_day.isoformat())
+        for board_diagram in diagrams.list_diagrams(
+            store, on_date=feasibility_board_day.isoformat()
+        )
         if board_diagram.status != "cancelled"
     ]
     return {
-        "as_of": board_day.isoformat(),
+        "as_of": feasibility_board_day.isoformat(),
         "diagrams": board_entries,
         "count": len(board_entries),
         "feasible": sum(1 for board_entry in board_entries if board_entry["feasible"]),

@@ -30,7 +30,7 @@ from railora import (
     values,
 )
 from railora.errors import ConflictError, StateError
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 LINK_ROLES = ("driver", "conductor", "shunter")
 
@@ -111,17 +111,16 @@ def link_crew(
                 code="crew_link_legs",
             )
         try:
-            store.execute(
+            store.insert_audited(
+                who,
                 "INSERT INTO diagram_crew_links(diagram_id, crew_id, role, "
                 "from_seq, to_seq, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (link_diagram.id, link_member.id, link_role, link_from, link_to),
                 (
-                    link_diagram.id,
-                    link_member.id,
-                    link_role,
-                    link_from,
-                    link_to,
-                    who,
-                    utc_now_iso(),
+                    "diagram.crew_link",
+                    "unit_diagram",
+                    link_diagram.reference,
+                    link_member.code,
                 ),
             )
         except sqlite3.IntegrityError as exc:
@@ -129,9 +128,6 @@ def link_crew(
                 f"{link_member.code} is already linked as {link_role} to {link_diagram.reference}",
                 code="crew_link_exists",
             ) from exc
-        store.audit(
-            who, "diagram.crew_link", "unit_diagram", link_diagram.reference, link_member.code
-        )
     return list_crew_links(store, reference)[-1]
 
 
@@ -299,32 +295,36 @@ def contingency_board(store: Store, on_date: str) -> values.Report:
 
 def snapshot(store: Store, *, on_date: str) -> values.Report:
     """Planning counts and open risk across the diagram estate."""
-    snapshot_day = values.on_day(on_date)
-    day_diagrams = diagrams.list_diagrams(store, on_date=snapshot_day.isoformat())
-    live_diagrams = [d for d in day_diagrams if d.status != "cancelled"]
-    open_shorts = diagram_swaps.list_short_formations(store, on_date=snapshot_day.isoformat())
+    diagram_snapshot_day = values.on_day(on_date)
+    day_diagrams = diagrams.list_diagrams(store, on_date=diagram_snapshot_day.isoformat())
+    live_day_diagrams = [d for d in day_diagrams if d.status != "cancelled"]
+    open_shorts = diagram_swaps.list_short_formations(
+        store, on_date=diagram_snapshot_day.isoformat()
+    )
     planned_swaps = diagram_swaps.list_swaps(
-        store, status="planned", on_date=snapshot_day.isoformat()
+        store, status="planned", on_date=diagram_snapshot_day.isoformat()
     )
     return {
-        "as_of": snapshot_day.isoformat(),
-        "diagrams": len(live_diagrams),
-        "draft": sum(1 for d in live_diagrams if d.status == "draft"),
-        "published": sum(1 for d in live_diagrams if d.status == "published"),
-        "contingency": sum(1 for d in live_diagrams if d.kind == "contingency"),
-        "units_diagrammed": len({d.unit_code for d in live_diagrams}),
-        "service_legs": sum(d.service_legs for d in live_diagrams),
+        "as_of": diagram_snapshot_day.isoformat(),
+        "diagrams": len(live_day_diagrams),
+        "draft": sum(1 for d in live_day_diagrams if d.status == "draft"),
+        "published": sum(1 for d in live_day_diagrams if d.status == "published"),
+        "contingency": sum(1 for d in live_day_diagrams if d.kind == "contingency"),
+        "units_diagrammed": len({d.unit_code for d in live_day_diagrams}),
+        "service_legs": sum(d.service_legs for d in live_day_diagrams),
         "open_short_formations": sum(1 for s in open_shorts if s.status != "closed"),
         "shortfall_seats": sum(s.shortfall_seats for s in open_shorts if s.status != "closed"),
         "planned_swaps": len(planned_swaps),
         "windows_covering": len(
             [
                 w
-                for w in diagram_feasibility.list_windows(store, on_date=snapshot_day.isoformat())
+                for w in diagram_feasibility.list_windows(
+                    store, on_date=diagram_snapshot_day.isoformat()
+                )
                 if w.status not in ("completed", "cancelled")
             ]
         ),
-        "partial": any(d.status == "draft" for d in live_diagrams)
+        "partial": any(d.status == "draft" for d in live_day_diagrams)
         or any(s.status == "open" for s in open_shorts),
     }
 

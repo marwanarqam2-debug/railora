@@ -11,7 +11,7 @@ and refused behaviour cannot drift apart.
 
 from __future__ import annotations
 
-from railora import diagram_feasibility, diagrams, reference_table, values
+from railora import diagram_feasibility, diagram_swaps, diagrams, reference_table, values
 
 HANDBOOK: dict[str, values.Report] = {
     "building_a_diagram": {
@@ -108,6 +108,34 @@ HANDBOOK: dict[str, values.Report] = {
             "stated leg by leg before the day starts."
         ),
         "command": "diagram crew-linkage DIAREF",
+    },
+    "overnight_stabling": {
+        "title": "Overnight stabling and tomorrow's start",
+        "guidance": (
+            "End the diagram where tomorrow needs the unit: a "
+            "stabling leg names depot and road, feasibility "
+            "checks the road is open, long enough and electrified "
+            "for an electric unit, and a hard maintenance window "
+            "starting next morning pulls the diagram's end to "
+            "that depot's station. A unit stabled at the wrong "
+            "end of the line is tomorrow's empty-stock move, "
+            "planned tonight or improvised at dawn."
+        ),
+        "command": "diagram windows --on 2022-12-25",
+    },
+    "disruption_recovery": {
+        "title": "Recovering the diagram after disruption",
+        "guidance": (
+            "When the blockage clears, complete or cancel the "
+            "contingency diagram and replan the base diagram "
+            "from where the unit actually stands, not where the "
+            "base plan assumed it would be. Set swaps made under "
+            "contingency stay on the record with their reason, "
+            "and short formations opened during the disruption "
+            "close only when the mitigation and passenger notice "
+            "are stated, so recovery is auditable end to end."
+        ),
+        "command": "diagram contingency --on 2022-12-24",
     },
     "efficiency": {
         "title": "Diagram efficiency and utilisation",
@@ -214,6 +242,27 @@ GLOSSARY: dict[str, values.Report] = {
         "register": "diagram_crew_links",
         "command": "diagram crew-linkage DIAREF",
     },
+    "step_up": {
+        "term": "step up",
+        "definition": (
+            "A spare unit taking over a service from the "
+            "diagrammed unit, recorded as a set swap with the "
+            "reason and seat change frozen at planning."
+        ),
+        "register": "diagram_swaps",
+        "command": "diagram swaps --status planned",
+    },
+    "seat_kilometres": {
+        "term": "seat-kilometres",
+        "definition": (
+            "Planned seats multiplied by service-leg distance, "
+            "the capacity a diagram offers over its day; short "
+            "formations are seat-kilometres promised but not "
+            "fielded."
+        ),
+        "register": "diagram_legs",
+        "command": "diagram efficiency DIAREF",
+    },
     "utilisation": {
         "term": "utilisation",
         "definition": (
@@ -225,16 +274,6 @@ GLOSSARY: dict[str, values.Report] = {
         "command": "diagram efficiency-day --on DATE",
     },
 }
-
-
-handbook_topics, handbook_entry, handbook, handbook_search = reference_table.handbook_serving(
-    HANDBOOK
-)
-
-
-glossary_terms, glossary_entry, glossary, glossary_search = reference_table.glossary_serving(
-    GLOSSARY
-)
 
 
 def _standards_table() -> dict[str, values.Report]:
@@ -262,37 +301,37 @@ def _standards_table() -> dict[str, values.Report]:
             "kinds": list(diagrams.DIAGRAM_KINDS),
             "note": "Contingency diagrams must name their disruption.",
         },
+        "swap_reasons": {
+            "standard": "set swap reasons",
+            "reasons": list(diagram_swaps.SWAP_REASONS),
+            "note": "Seat figures freeze at planning, before the exchange.",
+        },
+        "short_causes": {
+            "standard": "short formation causes",
+            "causes": list(diagram_swaps.SHORT_CAUSES),
+            "mitigations": list(diagram_swaps.SHORT_MITIGATIONS),
+            "note": "Actual seats are strictly below planned by construction.",
+        },
+        "leg_clock": {
+            "standard": "diagram leg clock",
+            "max_min": 2879,
+            "note": (
+                "Leg minutes run past midnight to 47:59, so an "
+                "overnight diagram stays one dated plan instead "
+                "of splitting at midnight."
+            ),
+        },
         "crew_linkage": {
             "standard": "crew linkage",
-            "note": "Every revenue leg needs a linked, rostered, qualified driver.",
+            "note": (
+                "Every revenue leg needs a linked driver who is "
+                "rostered on that service and qualified for both "
+                "of its endpoints; conductors link the same way "
+                "but never substitute for the driver."
+            ),
         },
     }
 
 
-def standard_names() -> list[str]:
-    """Diagram standard keys in teaching order."""
-    return list(_standards_table())
-
-
-def standard(name: str) -> values.Report:
-    """One diagram standard by key."""
-    return reference_table.entry(_standards_table(), name, field="standard", key_name="key")
-
-
-def standards() -> values.Report:
-    """Every enforced diagram standard together."""
-    return reference_table.whole(
-        _standards_table(), field="standard", key_name="key", list_name="standards"
-    )
-
-
-def standard_search(word: str) -> values.Report:
-    """Diagram standards mentioning a word."""
-    return reference_table.search(
-        _standards_table(),
-        word,
-        field="standard",
-        key_name="key",
-        search_fields=("standard", "note"),
-        noun="standard",
-    )
+serving = reference_table.ReferenceServing(HANDBOOK, GLOSSARY, _standards_table)
+serving.install(globals())

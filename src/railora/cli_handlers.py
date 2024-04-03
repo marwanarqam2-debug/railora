@@ -94,6 +94,13 @@ def presented(fn: Callable[..., Presentable], *pos: str, **kw: str | None) -> Ha
     return lambda a, s: _invoke(fn, a, s, pos, kw).to_dict()  # type: ignore[attr-defined]
 
 
+def transition_handler(fn: object, target: str) -> Handler:
+    """One lifecycle leaf: transition the named record, present it."""
+    return lambda args, store: fn(  # type: ignore[operator]
+        store, args.actor, args.reference, target
+    ).to_dict()
+
+
 def listed_kwargs(fn: Callable[..., list[T]], *pos: str, **kw: str | None) -> Handler:
     """As call, presenting every row of a domain listing."""
     return lambda a, s: dicts(_invoke(fn, a, s, pos, kw))  # type: ignore[arg-type]
@@ -150,6 +157,27 @@ def handbook_handler(module: HandbookModule) -> Handler:
 def glossary_handler(module: GlossaryModule) -> Handler:
     """The glossary leaf for a domain module serving one glossary."""
     return reference_handler(module.glossary_search, module.glossary_entry, module.glossary, "term")
+
+
+class ReferenceModule(HandbookModule, GlossaryModule, Protocol):
+    """A domain module serving handbook, glossary and standards."""
+
+    def standard_search(self, word: str) -> object: ...
+
+    def standard(self, name: str) -> object: ...
+
+    def standards(self) -> object: ...
+
+
+def reference_commands(module: ReferenceModule) -> dict[str, Handler]:
+    """The handbook/glossary/standards leaf trio every reference group ends with."""
+    return {
+        "handbook": handbook_handler(module),
+        "glossary": glossary_handler(module),
+        "standards": reference_handler(
+            module.standard_search, module.standard, module.standards, "standard"
+        ),
+    }
 
 
 def parse_weekdays(text: str) -> tuple[int, ...]:

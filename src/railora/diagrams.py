@@ -93,13 +93,11 @@ class DiagramLeg(records.Record):
         "road_code": "road",
     }
     presentation_clocks = (("starts", "starts_min"), ("ends", "ends_min"))
+    presentation_computed = (("duration_min", "duration_min"),)
 
     @property
     def duration_min(self) -> int:
         return self.ends_min - self.starts_min
-
-    def presentation_extra(self) -> values.Report:
-        return {"duration_min": self.duration_min}
 
 
 _DIAGRAM_SELECT = (

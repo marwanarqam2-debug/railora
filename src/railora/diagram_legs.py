@@ -66,6 +66,17 @@ def _service_leg_shape(
     )
 
 
+def _draft_diagram(store: Store, reference: str) -> UnitDiagram:
+    """A diagram whose legs may still change, or the refusal."""
+    draft = get_diagram(store, reference)
+    if draft.status != "draft":
+        raise StateError(
+            f"diagram {draft.reference} is {draft.status}; legs change only in draft",
+            code="diagram_not_draft",
+        )
+    return draft
+
+
 def add_leg(
     store: Store,
     actor: str | None,
@@ -99,12 +110,7 @@ def add_leg(
     stated_distance_m = values.int_range(distance_m, "distance_m", 0, 2000000)
     leg_notes = values.optional_text(notes, field="notes", max_length=500)
     with store.mutation(actor) as who:
-        diagram = get_diagram(store, reference)
-        if diagram.status != "draft":
-            raise StateError(
-                f"diagram {diagram.reference} is {diagram.status}; legs change only in draft",
-                code="diagram_not_draft",
-            )
+        diagram = _draft_diagram(store, reference)
         existing_legs = diagram_legs(store, diagram)
         service_id: int | None = None
         if wanted_kind == "service":
@@ -208,12 +214,7 @@ def remove_leg(store: Store, actor: str | None, reference: str, seq: int) -> val
     """Drop one leg from a draft diagram and renumber the rest."""
     leg_seq = values.int_range(seq, "seq", 1, 10000)
     with store.mutation(actor) as who:
-        diagram = get_diagram(store, reference)
-        if diagram.status != "draft":
-            raise StateError(
-                f"diagram {diagram.reference} is {diagram.status}; legs change only in draft",
-                code="diagram_not_draft",
-            )
+        diagram = _draft_diagram(store, reference)
         removed = store.delete_count(
             "DELETE FROM diagram_legs WHERE diagram_id = ? AND seq = ?",
             (diagram.id, leg_seq),
@@ -222,14 +223,15 @@ def remove_leg(store: Store, actor: str | None, reference: str, seq: int) -> val
             raise NotFoundError(
                 f"diagram {diagram.reference} has no leg {leg_seq}", code="diagram_leg_missing"
             )
-        # Renumber through a negative offset so the unique
-        # (diagram, seq) constraint never sees two legs share a seq.
+        # Renumber through a high offset so the unique
+        # (diagram, seq) constraint never sees two legs share a seq
+        # and the seq >= 1 check stays satisfied throughout.
         store.execute(
-            "UPDATE diagram_legs SET seq = -seq WHERE diagram_id = ? AND seq > ?",
+            "UPDATE diagram_legs SET seq = seq + 10000 WHERE diagram_id = ? AND seq > ?",
             (diagram.id, leg_seq),
         )
         store.execute(
-            "UPDATE diagram_legs SET seq = -seq - 1 WHERE diagram_id = ? AND seq < 0",
+            "UPDATE diagram_legs SET seq = seq - 10001 WHERE diagram_id = ? AND seq > 10000",
             (diagram.id,),
         )
         store.audit(who, "diagram.unleg", "unit_diagram", diagram.reference, str(leg_seq))
@@ -238,34 +240,36 @@ def remove_leg(store: Store, actor: str | None, reference: str, seq: int) -> val
 
 def chain_problems(diagram: UnitDiagram, legs: list[DiagramLeg]) -> list[str]:
     """Why a diagram's legs do not chain into one workable day."""
-    problems: list[str] = []
+    chain_issues: list[str] = []
     if not legs:
         return ["diagram has no legs"]
     if legs[0].from_station != diagram.start_station:
-        problems.append(
+        chain_issues.append(
             f"first leg departs {legs[0].from_station}, diagram starts at {diagram.start_station}"
         )
     for previous_leg, current_leg in pairwise(legs):
         if current_leg.from_station != previous_leg.to_station:
-            problems.append(
+            chain_issues.append(
                 f"leg {current_leg.seq} departs {current_leg.from_station} but leg "
                 f"{previous_leg.seq} arrived {previous_leg.to_station}"
             )
         if current_leg.starts_min < previous_leg.ends_min:
-            problems.append(f"leg {current_leg.seq} starts before leg {previous_leg.seq} ends")
+            chain_issues.append(f"leg {current_leg.seq} starts before leg {previous_leg.seq} ends")
         if (
             previous_leg.leg_kind == "service"
             and current_leg.leg_kind == "service"
             and current_leg.starts_min - previous_leg.ends_min < diagram.min_turnaround_min
         ):
-            problems.append(
+            chain_issues.append(
                 f"turnaround before leg {current_leg.seq} is "
                 f"{current_leg.starts_min - previous_leg.ends_min} min; "
                 f"{diagram.min_turnaround_min} required"
             )
     if diagram.end_station and legs[-1].to_station != diagram.end_station:
-        problems.append(f"diagram ends at {legs[-1].to_station}, planned end {diagram.end_station}")
-    return problems
+        chain_issues.append(
+            f"diagram ends at {legs[-1].to_station}, planned end {diagram.end_station}"
+        )
+    return chain_issues
 
 
 def diagram_summary(legs: list[DiagramLeg]) -> values.Report:

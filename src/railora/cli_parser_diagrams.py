@@ -115,13 +115,20 @@ def add_diagram_commands(commands: helpers.SubParsers) -> None:
     helpers.status(shorts)
     helpers.on(shorts)
     helpers.leaf(diagram, "short-show", "show one short formation", "reference")
-    for name, help_text in (
-        ("short-mitigate", "mitigate a short formation"),
-        ("short-close", "close a short formation"),
-    ):
-        transition = helpers.leaf(diagram, name, help_text, "reference")
-        helpers.option_flags(transition, "--mitigation")
-        _notice(transition)
+
+    def _short_transition_options(parser: argparse.ArgumentParser) -> None:
+        helpers.option_flags(parser, "--mitigation")
+        _notice(parser)
+
+    helpers.leaf_table(
+        diagram,
+        (
+            ("short-mitigate", "mitigate a short formation"),
+            ("short-close", "close a short formation"),
+        ),
+        _short_transition_options,
+        "reference",
+    )
     detect = helpers.leaf(diagram, "short-detect", "detect short-formation candidates")
     helpers.on(detect, required=True)
 

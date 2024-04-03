@@ -20,21 +20,15 @@ def _leg_minutes(text: str | None, day_offset: int | None, field: str) -> int | 
 
 
 def _diagram_transition(target: str) -> handlers.Handler:
-    return lambda args, store: legs.transition_diagram(
-        store, args.actor, args.reference, target
-    ).to_dict()
+    return handlers.transition_handler(legs.transition_diagram, target)
 
 
 def _window_transition(target: str) -> handlers.Handler:
-    return lambda args, store: feasibility.transition_window(
-        store, args.actor, args.reference, target
-    ).to_dict()
+    return handlers.transition_handler(feasibility.transition_window, target)
 
 
 def _swap_transition(target: str) -> handlers.Handler:
-    return lambda args, store: swaps.transition_swap(
-        store, args.actor, args.reference, target
-    ).to_dict()
+    return handlers.transition_handler(swaps.transition_swap, target)
 
 
 def _short_transition(target: str) -> handlers.Handler:
@@ -63,10 +57,8 @@ DIAGRAM_COMMANDS: dict[str, handlers.Handler] = {
         required_seats=args.required_seats or 0,
         notes=args.notes or "",
     ).to_dict(),
-    "list": lambda args, store: handlers.dicts(
-        diagrams.list_diagrams(
-            store, on_date=args.on_date, unit_code=args.unit, status=args.status, kind=args.kind
-        )
+    "list": handlers.listed_kwargs(
+        diagrams.list_diagrams, on_date=None, unit_code="unit", status=None, kind=None
     ),
     "show": handlers.call(legs.diagram_detail, "reference"),
     "publish": _diagram_transition("published"),
@@ -114,14 +106,12 @@ DIAGRAM_COMMANDS: dict[str, handlers.Handler] = {
         maintenance_record_id=args.record,
         notes=args.notes or "",
     ).to_dict(),
-    "windows": lambda args, store: handlers.dicts(
-        feasibility.list_windows(
-            store,
-            unit_code=args.unit,
-            depot_code=args.depot,
-            status=args.status,
-            on_date=args.on_date,
-        )
+    "windows": handlers.listed_kwargs(
+        feasibility.list_windows,
+        unit_code="unit",
+        depot_code="depot",
+        status=None,
+        on_date=None,
     ),
     "window-show": handlers.presented(feasibility.get_window, "reference"),
     "window-book": _window_transition("booked"),
@@ -139,9 +129,7 @@ DIAGRAM_COMMANDS: dict[str, handlers.Handler] = {
         diagram_reference=args.diagram,
         notice_issued=args.notice,
     ).to_dict(),
-    "swaps": lambda args, store: handlers.dicts(
-        swaps.list_swaps(store, status=args.status, on_date=args.on_date)
-    ),
+    "swaps": handlers.listed_kwargs(swaps.list_swaps, status=None, on_date=None),
     "swap-show": handlers.presented(swaps.get_swap, "reference"),
     "swap-apply": _swap_transition("applied"),
     "swap-cancel": _swap_transition("cancelled"),
@@ -157,9 +145,7 @@ DIAGRAM_COMMANDS: dict[str, handlers.Handler] = {
         notice_issued=args.notice,
         diagram_reference=args.diagram,
     ).to_dict(),
-    "shorts": lambda args, store: handlers.dicts(
-        swaps.list_short_formations(store, status=args.status, on_date=args.on_date)
-    ),
+    "shorts": handlers.listed_kwargs(swaps.list_short_formations, status=None, on_date=None),
     "short-show": handlers.presented(swaps.get_short_formation, "reference"),
     "short-mitigate": _short_transition("mitigated"),
     "short-close": _short_transition("closed"),
@@ -173,9 +159,7 @@ DIAGRAM_COMMANDS: dict[str, handlers.Handler] = {
         from_seq=args.from_seq,
         to_seq=args.to_seq,
     ).to_dict(),
-    "crew-links": lambda args, store: handlers.dicts(
-        reports.list_crew_links(store, args.reference)
-    ),
+    "crew-links": handlers.listed_kwargs(reports.list_crew_links, "reference"),
     "crew-linkage": handlers.call(reports.crew_linkage, "reference"),
     "efficiency": handlers.call(reports.efficiency, "reference"),
     "efficiency-day": handlers.dated_report(reports.day_efficiency),
@@ -183,9 +167,5 @@ DIAGRAM_COMMANDS: dict[str, handlers.Handler] = {
     "snapshot": handlers.call(reports.snapshot, on_date=None),
     "plan": handlers.horizon_plan(reports.diagram_plan, default_days=7),
     "report": handlers.range_report(reports.diagram_report),
-    "handbook": handlers.handbook_handler(reference),
-    "glossary": handlers.glossary_handler(reference),
-    "standards": handlers.reference_handler(
-        reference.standard_search, reference.standard, reference.standards, "standard"
-    ),
+    **handlers.reference_commands(reference.serving),
 }
