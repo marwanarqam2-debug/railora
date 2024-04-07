@@ -6,6 +6,20 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.65.0] - 2023-12-25
+
+### Added
+- Train planning and unit diagramming (schema v57): unit diagrams chaining service, empty-stock, turnaround, stabling and maintenance legs, with publish gating on chain integrity and minimum turnaround, copy to another date, and UNIT@DATE lookup.
+- Diagram feasibility against stock availability, power compatibility, structure gauge/clearance, depot stabling roads and maintenance windows; day board for all live diagrams.
+- Set swaps with frozen seat figures and transactional formation exchange, short-formation recording, mitigation, closure and detection.
+- Diagram efficiency and utilisation reports, contingency diagrams for disruption, and crew-diagram linkage checks against the roster and qualifications.
+- Diagram handbook, glossary and standards; diagrams and legs in interchange export/import with contract cross-checks.
+- `healthcheck` probe command with degraded exit semantics, richer structured JSON log fields, diagram health warnings and Prometheus gauges, and the interchange data contract published as generated JSON Schema (`import-schema`, `schemas/railora-export.schema.json`).
+
+### Changed
+- Split structure analytics and weather assessment at real seams; shared reference serving between power and diagram reference modules.
+
+
 ## [0.64.0] - 2023-12-25
 
 ### Added
