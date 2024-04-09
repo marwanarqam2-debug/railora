@@ -829,11 +829,11 @@ class ReportTests(PowerTestCase):
         self.assertGreaterEqual(int(power_reference.standard_search("carbon")["match_count"]), 1)
         self.assertIn("pantograph_carbon", power_reference.standard_names())
 
-    def test_v55_database_upgrades_to_v56(self) -> None:
+    def test_v55_database_upgrades_through_v56(self) -> None:
         with tempfile.TemporaryDirectory() as v55_database_directory:
             v55_database_upgraded = upgraded_store(v55_database_directory, upto=55)
             try:
-                self.assertEqual(v55_database_upgraded.schema_version, 56)
+                self.assertEqual(v55_database_upgraded.schema_version, 57)
                 v55_database_names = table_names(v55_database_upgraded)
                 self.assertTrue(
                     {

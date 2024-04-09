@@ -173,9 +173,5 @@ POWER_COMMANDS: dict[str, handlers.Handler] = {
     "condition-profile": handlers.call(reports.condition_profile, on_date=None),
     "report": handlers.range_report(reports.power_report),
     "event-profile": handlers.range_report(reports.event_profile),
-    "handbook": handlers.handbook_handler(reference),
-    "glossary": handlers.glossary_handler(reference),
-    "standards": handlers.reference_handler(
-        reference.standard_search, reference.standard, reference.standards, "standard"
-    ),
+    **handlers.reference_commands(reference.serving),
 }

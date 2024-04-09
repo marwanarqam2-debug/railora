@@ -20,6 +20,13 @@ report the schema version.
 `railora health [--on DATE]` — database integrity, schema version,
 headline counts and operational warning counts as of the date.
 
+## healthcheck
+
+`railora healthcheck [--on DATE]` — probe verdict over the same
+counts: a checks list (integrity, schema, warning total) and exit 1
+when the database is degraded, so container and scheduler probes
+need not parse prose. The Docker image health-checks with it.
+
 ## station
 
 - `station add CODE NAME --platforms N [--zone N] [--step-free] [--opened-on YYYY-MM-DD]`
@@ -3373,11 +3380,99 @@ USD cents; carbon thickness is tenths of a millimetre.
   `power standards [--standard NAME] [--search WORD]` — standards
   read the enforced constants.
 
+## diagram
+
+Train planning and unit diagramming: one unit's planned day
+chaining revenue services with turnarounds, empty-stock moves,
+stabling and maintenance. Feasibility judges the whole day
+against power, structures, maintenance windows and depot roads;
+set swaps exchange formations transactionally; short formations
+record seats below plan with cause and mitigation; contingency
+diagrams answer declared disruptions; crew links are judged
+against the roster. References are minted per register (`DIA…`
+diagrams, `MW…` windows, `SWP…` swaps, `SHF…` short formations)
+and a diagram also answers to `UNIT@DATE` shorthand for its live
+base plan. Partial answers (an infeasible diagram, linkage gaps,
+short-formation candidates, drafts in the plan) exit 1.
+
+### Diagrams and legs
+
+- `diagram create UNIT DATE --start STATION [--kind base|contingency]
+  [--disruption REF] [--end STATION] [--depot CODE]
+  [--min-turnaround N] [--required-seats N] [--notes TEXT]` — one
+  live base diagram per unit-day; contingency must name its
+  disruption, base must name none.
+- `diagram list [--on DATE] [--unit UNIT] [--status STATUS]
+  [--kind KIND]`, `diagram show REF` — legs, summary and chaining
+  problems derived.
+- `diagram leg REF KIND [--service CODE] [--from STATION]
+  [--to STATION] [--starts HH:MM] [--ends HH:MM]
+  [--starts-day-offset N] [--ends-day-offset N] [--depot CODE]
+  [--road CODE] [--planned-seats N] [--planned-units N]
+  [--distance-m N] [--notes TEXT]` — kinds: `service`, `empty`,
+  `turnaround`, `stabling`, `maintenance`. Service legs take
+  window, ends and distance from the timetable; every leg departs
+  where the previous arrived.
+- `diagram unleg REF --seq N` — draft only, renumbers the rest.
+- `diagram publish|complete|cancel REF` — publishing is refused
+  while legs do not chain or turnaround is below the minimum.
+- `diagram copy REF DATE [--unit UNIT] [--kind KIND]
+  [--disruption REF]` — fresh draft; service legs rebind by code.
+- `diagram feasibility REF`, `diagram board --on DATE` — chain,
+  availability, collector/voltage, gauge/axle/height, windows,
+  roads and double-diagramming judged at once; warnings name
+  formation and seat gaps.
+
+### Maintenance windows
+
+- `diagram window UNIT DEPOT KIND --starts-on DATE --starts-at
+  HH:MM --ends-on DATE --ends-at HH:MM [--record ID]
+  [--notes TEXT]` — kinds: `exam`, `repair`, `fuel`, `wash`,
+  `clean`; hard windows (exam/repair) may not overlap per unit.
+- `diagram windows [--unit UNIT] [--depot CODE] [--status STATUS]
+  [--on DATE]`, `diagram window-show REF`
+- `diagram window-book|window-start|window-complete|window-cancel REF`
+
+### Swaps and short formations
+
+- `diagram swap SERVICE DATE OUT IN --reason REASON
+  [--diagram REF] [--notice]` — reasons: `failure`, `maintenance`,
+  `short_formation`, `step_up`, `contingency`; seat figures freeze
+  at planning.
+- `diagram swaps [--status STATUS] [--on DATE]`,
+  `diagram swap-show REF`, `diagram swap-apply|swap-cancel REF` —
+  applying exchanges the formation in one transaction.
+- `diagram short SERVICE DATE --cause CAUSE [--planned-seats N]
+  [--actual-seats N] [--mitigation KIND] [--diagram REF]
+  [--notice]` — planned seats derive from the diagram leg, actual
+  from the formation; a full formation is refused.
+- `diagram shorts [--status STATUS] [--on DATE]`,
+  `diagram short-show REF`,
+  `diagram short-mitigate|short-close REF [--mitigation KIND]
+  [--notice]`, `diagram short-detect --on DATE` — detection lists
+  candidates; recording stays a human act with a cause.
+
+### Crew linkage and reports
+
+- `diagram crew-link REF CREW --role ROLE --from-seq N --to-seq N`,
+  `diagram crew-links REF`, `diagram crew-linkage REF` — every
+  revenue leg needs a linked, rostered, qualified driver.
+- `diagram efficiency REF`, `diagram efficiency-day --on DATE` —
+  revenue against span, empty against distance, seat-kilometres.
+- `diagram contingency --on DATE` — contingency diagrams paired
+  with the base plan they replace and their verdict.
+- `diagram snapshot --on DATE`, `diagram plan --on DATE
+  [--horizon-days N]`, `diagram report --from DATE --to DATE`
+- `diagram handbook [--topic TOPIC] [--search WORD]`,
+  `diagram glossary [--term TERM] [--search WORD]`,
+  `diagram standards [--standard NAME] [--search WORD]`
+
+
 ## export / import / backup / restore
 
 - `export PATH [--csv]` — JSON carries stations, sections, fares,
   weather readings, structures, feeder stations, electrical
-  sections and seasonal plans.
+  sections, unit diagrams with their legs and seasonal plans.
 - `import PATH` — partial imports exit 1 with per-row errors.
 - `validate-import PATH` — contract-check an import file without
   importing: unknown fields, wrong JSON types, missing required
@@ -3386,6 +3481,9 @@ USD cents; carbon thickness is tenths of a millimetre.
   partial (exit 1) when any problem stands. The contract is
   stated in `railora.interchange_contract` and the importer reads
   its field sets from the same module.
+- `import-schema` — the same contract as JSON Schema, generated
+  from the field table; `schemas/railora-export.schema.json` in
+  the repository is this output, guarded against drift by test.
 - `backup PATH` — refuses to overwrite an existing file.
 - `restore PATH [--force]`
 

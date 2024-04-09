@@ -25,6 +25,8 @@ from railora.values import parse_clock
 def _dispatch(args: argparse.Namespace) -> Handler:
     if args.command == "health":
         return lambda a, s: observability.health(s, on_date=a.on_date)
+    if args.command == "healthcheck":
+        return lambda a, s: observability.healthcheck(s, on_date=a.on_date)
     if args.command == "init":
         return lambda _a, s: {
             "database": str(s.path),
@@ -48,6 +50,8 @@ def _dispatch(args: argparse.Namespace) -> Handler:
         return lambda a, s: interchange.write_export(s, a.path, csv_stations=a.csv)
     if args.command == "import":
         return lambda a, s: interchange.import_network(s, a.actor, interchange.read_import(a.path))
+    if args.command == "import-schema":
+        return lambda _a, _s: interchange.import_schema()
     if args.command == "validate-import":
         return lambda a, _s: interchange.validate_import(interchange.read_import(a.path))
     if args.command == "backup":
@@ -87,7 +91,7 @@ def main(
     stderr = err if err is not None else sys.stderr
     args = build_parser().parse_args(argv)
     logger = observability.configure_logging(args.log_level)
-    with observability.log_command(logger, args.command) as outcome:
+    with observability.log_command(logger, args.command, actor=args.actor) as outcome:
         try:
             if args.command == "restore":
                 # Restore replaces the database file itself, so it must not

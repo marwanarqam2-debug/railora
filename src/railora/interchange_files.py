@@ -19,6 +19,8 @@ from pathlib import Path
 from typing import Any
 
 from railora import (
+    diagram_legs,
+    diagrams,
     electrification,
     network,
     power_feeders,
@@ -160,6 +162,44 @@ def export_network(store: Store) -> values.Report:
             }
             for electrical in electrification.list_electrical(store)
             if electrical.status != "retired"
+        ],
+        "unit_diagrams": [
+            {
+                "unit_code": diagram.unit_code,
+                "diagram_date": diagram.diagram_date,
+                "start_station": diagram.start_station,
+                "kind": diagram.kind,
+                "disruption_reference": diagram.disruption_reference,
+                "end_station": diagram.end_station,
+                "depot_code": diagram.depot_code,
+                "min_turnaround_min": diagram.min_turnaround_min,
+                "required_seats": diagram.required_seats,
+                "notes": diagram.notes,
+            }
+            for diagram in diagrams.list_diagrams(store)
+            if diagram.status != "cancelled"
+        ],
+        "diagram_legs": [
+            {
+                "unit_code": diagram.unit_code,
+                "diagram_date": diagram.diagram_date,
+                "diagram_kind": diagram.kind,
+                "leg_kind": leg.leg_kind,
+                "service_code": leg.service_code,
+                "from_station": leg.from_station,
+                "to_station": leg.to_station,
+                "starts_min": leg.starts_min,
+                "ends_min": leg.ends_min,
+                "depot_code": leg.depot_code,
+                "road_code": leg.road_code,
+                "planned_seats": leg.planned_seats,
+                "planned_units": leg.planned_units,
+                "distance_m": leg.distance_m,
+                "notes": leg.notes,
+            }
+            for diagram in diagrams.list_diagrams(store)
+            if diagram.status != "cancelled"
+            for leg in diagram_legs.diagram_legs(store, diagram)
         ],
         "seasonal_plans": [
             {

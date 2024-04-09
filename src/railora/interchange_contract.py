@@ -106,6 +106,35 @@ _FIELD_TYPES: dict[str, dict[str, str]] = {
         "condition_grade": "text",
         "commissioned_on": "text",
     },
+    "unit_diagrams": {
+        "unit_code": "text!",
+        "diagram_date": "text!",
+        "start_station": "text!",
+        "kind": "text",
+        "disruption_reference": "text",
+        "end_station": "text",
+        "depot_code": "text",
+        "min_turnaround_min": "int",
+        "required_seats": "int",
+        "notes": "text",
+    },
+    "diagram_legs": {
+        "unit_code": "text!",
+        "diagram_date": "text!",
+        "diagram_kind": "text",
+        "leg_kind": "text!",
+        "service_code": "text",
+        "from_station": "text",
+        "to_station": "text",
+        "starts_min": "int",
+        "ends_min": "int",
+        "depot_code": "text",
+        "road_code": "text",
+        "planned_seats": "int",
+        "planned_units": "int",
+        "distance_m": "int",
+        "notes": "text",
+    },
     "electrical_sections": {
         "code": "text!",
         "kind": "text!",
@@ -135,6 +164,8 @@ STRUCTURE_FIELDS = _fields("structures")
 PLAN_FIELDS = _fields("seasonal_plans")
 FEEDER_FIELDS = _fields("feeder_stations")
 ELECTRICAL_FIELDS = _fields("electrical_sections")
+DIAGRAM_FIELDS = _fields("unit_diagrams")
+DIAGRAM_LEG_FIELDS = _fields("diagram_legs")
 
 # array name -> (allowed, required, integer, text, boolean) field
 # sets, all derived from the one table above. Optional fields may
@@ -286,6 +317,70 @@ def _power_problems(payload: dict[str, Any]) -> list[values.Report]:
     return power_problems
 
 
+def _diagram_problems(payload: dict[str, Any]) -> list[values.Report]:
+    """Diagram and leg rows judged against each other in the file."""
+    diagram_problems: list[values.Report] = []
+    diagram_keys: set[tuple[str, str, str]] = set()
+    for index, row in enumerate(payload.get("unit_diagrams") or [], 1):
+        if not isinstance(row, dict):
+            continue
+        key = (
+            str(row.get("unit_code")),
+            str(row.get("diagram_date")),
+            str(row.get("kind") or "base"),
+        )
+        if key in diagram_keys:
+            diagram_problems.append(
+                _problem(
+                    "unit_diagrams",
+                    index,
+                    "unit_code",
+                    f"duplicate {key[2]} diagram for {key[0]} on {key[1]}",
+                )
+            )
+        diagram_keys.add(key)
+        if row.get("kind") == "contingency" and not row.get("disruption_reference"):
+            diagram_problems.append(
+                _problem(
+                    "unit_diagrams",
+                    index,
+                    "disruption_reference",
+                    "a contingency diagram must name its disruption",
+                )
+            )
+        if row.get("kind") in (None, "base") and row.get("disruption_reference"):
+            diagram_problems.append(
+                _problem(
+                    "unit_diagrams",
+                    index,
+                    "disruption_reference",
+                    "a base diagram names no disruption",
+                )
+            )
+    for index, row in enumerate(payload.get("diagram_legs") or [], 1):
+        if not isinstance(row, dict):
+            continue
+
+        def add(field: str, problem: str, at: int = index) -> None:
+            diagram_problems.append(_problem("diagram_legs", at, field, problem))
+
+        leg_kind = row.get("leg_kind")
+        if leg_kind == "service" and not row.get("service_code"):
+            add("service_code", "a service leg must name its service")
+        if leg_kind not in (None, "service") and row.get("service_code"):
+            add("service_code", f"a {leg_kind} leg names no service")
+        if leg_kind in ("stabling", "maintenance") and not row.get("depot_code"):
+            add("depot_code", f"a {leg_kind} leg must name its depot")
+        starts, ends = row.get("starts_min"), row.get("ends_min")
+        if isinstance(starts, int) and isinstance(ends, int) and ends <= starts:
+            add("ends_min", "a leg must end after it starts")
+        if leg_kind not in (None, "service") and (
+            starts is None or ends is None or not row.get("from_station")
+        ):
+            add("starts_min", f"a {leg_kind} leg states from_station, starts_min and ends_min")
+    return diagram_problems
+
+
 def validate_payload(payload: Any, *, export_format: str, export_version: int) -> values.Report:
     """Validate an import payload against the contract, importing nothing.
 
@@ -323,10 +418,66 @@ def validate_payload(payload: Any, *, export_format: str, export_version: int) -
             contract_problems.extend(_row_problems(array, index, row))
     contract_problems.extend(_duplicate_problems(payload))
     contract_problems.extend(_power_problems(payload))
+    contract_problems.extend(_diagram_problems(payload))
     return {
         "valid": not contract_problems,
         "counts": array_counts,
         "problems": contract_problems,
         "problem_count": len(contract_problems),
         "partial": bool(contract_problems),
+    }
+
+
+_JSON_TYPES = {"int": "integer", "text": "string", "bool": "boolean"}
+
+
+def json_schema(*, export_format: str, export_version: int) -> values.Report:
+    """The contract as a JSON Schema other systems can validate with.
+
+    Generated from the same field table the importer and the dry
+    validator read, so the published schema, the checked contract
+    and the imported contract are one statement in three forms.
+    ``schemas/railora-export.schema.json`` in the repository is
+    this output, guarded against drift by test. Cross-row rules
+    JSON Schema cannot state (duplicates, feeder/voltage agreement,
+    diagram leg shape) stay in :func:`validate_payload`.
+    """
+    array_schemas: dict[str, values.Report] = {}
+    for array, types in _FIELD_TYPES.items():
+        properties: dict[str, values.Report] = {}
+        required: list[str] = []
+        for field, kind in types.items():
+            base_kind = kind.rstrip("!")
+            json_type = _JSON_TYPES[base_kind]
+            if kind.endswith("!"):
+                required.append(field)
+                properties[field] = {"type": json_type}
+            else:
+                properties[field] = {"type": [json_type, "null"]}
+        array_schemas[array] = {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": required,
+                "properties": properties,
+            },
+        }
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "https://railora.example/schemas/railora-export.schema.json",
+        "title": "Railora network export",
+        "description": (
+            "Import contract for railora-export files. Cross-row rules "
+            "are checked by `railora validate-import`."
+        ),
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["format", "version"],
+        "properties": {
+            "format": {"const": export_format},
+            "version": {"const": export_version},
+            "fares": {"type": "array", "items": {"type": "object"}},
+            **array_schemas,
+        },
     }

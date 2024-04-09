@@ -108,3 +108,79 @@ def glossary_serving(table: Table) -> Serving:
         lambda: whole(table, field="term", key_name="key", list_name="terms"),
         lambda word: glossary_search(table, word),
     )
+
+
+def standards_serving(table_fn: Callable[[], Table]) -> Serving:
+    """The four standards leaves over a table built from live constants.
+
+    Standards tables are functions, not data, because they read the
+    enforced constants back out of the domain modules; the serving
+    shape -- names, one entry, whole table, search -- is the same
+    for every domain that publishes standards.
+    """
+    return (
+        lambda: list(table_fn()),
+        lambda name: entry(table_fn(), name, field="standard", key_name="key"),
+        lambda: whole(table_fn(), field="standard", key_name="key", list_name="standards"),
+        lambda word: search(
+            table_fn(),
+            word,
+            field="standard",
+            key_name="key",
+            search_fields=("standard", "note"),
+            noun="standard",
+        ),
+    )
+
+
+class ReferenceServing:
+    """Handbook, glossary and standards serving for one domain.
+
+    Domains publish all three tables together; stating the trio
+    once keeps each reference module to its guidance text and its
+    standards table, with the leaf names handlers and tests read
+    as attributes.
+    """
+
+    def __init__(
+        self,
+        handbook_table: Table,
+        glossary_table: Table,
+        standards_table: Callable[[], Table],
+    ) -> None:
+        (
+            self.handbook_topics,
+            self.handbook_entry,
+            self.handbook,
+            self.handbook_search,
+        ) = handbook_serving(handbook_table)
+        (
+            self.glossary_terms,
+            self.glossary_entry,
+            self.glossary,
+            self.glossary_search,
+        ) = glossary_serving(glossary_table)
+        (
+            self.standard_names,
+            self.standard,
+            self.standards,
+            self.standard_search,
+        ) = standards_serving(standards_table)
+
+    def install(self, namespace: dict[str, object]) -> None:
+        """Publish the leaf names into a reference module's namespace."""
+        for leaf_name in (
+            "handbook_topics",
+            "handbook_entry",
+            "handbook",
+            "handbook_search",
+            "glossary_terms",
+            "glossary_entry",
+            "glossary",
+            "glossary_search",
+            "standard_names",
+            "standard",
+            "standards",
+            "standard_search",
+        ):
+            namespace[leaf_name] = getattr(self, leaf_name)

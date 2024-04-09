@@ -16,6 +16,8 @@ from collections.abc import Callable
 from typing import Any
 
 from railora import (
+    diagram_legs,
+    diagrams,
     electrification,
     interchange_contract,
     network,
@@ -44,6 +46,8 @@ _STRUCTURE_FIELDS = interchange_contract.STRUCTURE_FIELDS
 _PLAN_FIELDS = interchange_contract.PLAN_FIELDS
 _FEEDER_FIELDS = interchange_contract.FEEDER_FIELDS
 _ELECTRICAL_FIELDS = interchange_contract.ELECTRICAL_FIELDS
+_DIAGRAM_FIELDS = interchange_contract.DIAGRAM_FIELDS
+_DIAGRAM_LEG_FIELDS = interchange_contract.DIAGRAM_LEG_FIELDS
 
 
 def _require_row_object(row: Any, kind: str, index: int) -> dict[str, Any]:
@@ -105,6 +109,8 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
     structure_rows = payload.get("structures", [])
     feeder_rows = payload.get("feeder_stations", [])
     electrical_rows = payload.get("electrical_sections", [])
+    diagram_rows = payload.get("unit_diagrams", [])
+    diagram_leg_rows = payload.get("diagram_legs", [])
     if not all(
         isinstance(rows, list)
         for rows in (
@@ -115,11 +121,14 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
             structure_rows,
             feeder_rows,
             electrical_rows,
+            diagram_rows,
+            diagram_leg_rows,
         )
     ):
         raise ValidationError(
             "stations, sections, weather_readings, seasonal_plans, structures, "
-            "feeder_stations and electrical_sections must be arrays"
+            "feeder_stations, electrical_sections, unit_diagrams and "
+            "diagram_legs must be arrays"
         )
     imported = {
         "stations": 0,
@@ -129,6 +138,8 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
         "structures": 0,
         "feeder_stations": 0,
         "electrical_sections": 0,
+        "unit_diagrams": 0,
+        "diagram_legs": 0,
     }
     errors: list[values.Report] = []
 
@@ -284,6 +295,62 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
         electrical_kwargs["max_current_a"] = int(row.get("max_current_a") or 0)
         electrification.register_electrical(store, who, str(row["code"]), **electrical_kwargs)
 
+    def add_diagram(row: dict[str, Any]) -> None:
+        # Diagrams land as drafts: publishing is the receiving
+        # planner's act, not something an import file grants.
+        diagrams.create_diagram(
+            store,
+            who,
+            str(row["unit_code"]),
+            str(row["diagram_date"]),
+            start_station=str(row["start_station"]),
+            kind=str(row.get("kind") or "base"),
+            disruption_reference=row.get("disruption_reference"),
+            end_station=row.get("end_station"),
+            depot_code=row.get("depot_code"),
+            min_turnaround_min=int(row.get("min_turnaround_min") or 8),
+            required_seats=int(row.get("required_seats") or 0),
+            notes=str(row.get("notes") or ""),
+        )
+
+    def add_diagram_leg(row: dict[str, Any]) -> None:
+        leg_diagram = next(
+            (
+                candidate
+                for candidate in diagrams.list_diagrams(
+                    store,
+                    on_date=str(row["diagram_date"]),
+                    unit_code=str(row["unit_code"]),
+                    kind=str(row.get("diagram_kind") or "base"),
+                )
+                if candidate.status == "draft"
+            ),
+            None,
+        )
+        if leg_diagram is None:
+            raise ValidationError(
+                f"no draft {row.get('diagram_kind') or 'base'} diagram for "
+                f"{row['unit_code']} on {row['diagram_date']} to attach legs to",
+                code="diagram_leg_orphan",
+            )
+        diagram_legs.add_leg(
+            store,
+            who,
+            leg_diagram.reference,
+            str(row["leg_kind"]),
+            service_code=row.get("service_code"),
+            from_station=row.get("from_station"),
+            to_station=row.get("to_station"),
+            starts_min=row.get("starts_min"),
+            ends_min=row.get("ends_min"),
+            depot_code=row.get("depot_code"),
+            road_code=row.get("road_code"),
+            planned_seats=int(row.get("planned_seats") or 0),
+            planned_units=int(row.get("planned_units") or 1),
+            distance_m=int(row.get("distance_m") or 0),
+            notes=str(row.get("notes") or ""),
+        )
+
     with store.transaction():
         for kind, rows, fields, add in (
             ("station", stations, _STATION_FIELDS, add_station),
@@ -293,10 +360,19 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
             ("structure", structure_rows, _STRUCTURE_FIELDS, add_structure),
             ("feeder_station", feeder_rows, _FEEDER_FIELDS, add_feeder),
             ("electrical_section", electrical_rows, _ELECTRICAL_FIELDS, add_electrical),
+            ("unit_diagram", diagram_rows, _DIAGRAM_FIELDS, add_diagram),
+            ("diagram_leg", diagram_leg_rows, _DIAGRAM_LEG_FIELDS, add_diagram_leg),
         ):
             imported[f"{kind}s"], kind_errors = _import_rows(store, kind, rows, fields, add)
             errors.extend(kind_errors)
     return {"imported": imported, "errors": errors, "partial": bool(errors)}
+
+
+def import_schema() -> values.Report:
+    """The import contract as JSON Schema, generated from the field table."""
+    return interchange_contract.json_schema(
+        export_format=EXPORT_FORMAT, export_version=EXPORT_VERSION
+    )
 
 
 def validate_import(payload: Any) -> values.Report:

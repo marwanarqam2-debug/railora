@@ -259,16 +259,6 @@ GLOSSARY: dict[str, values.Report] = {
 }
 
 
-handbook_topics, handbook_entry, handbook, handbook_search = reference_table.handbook_serving(
-    HANDBOOK
-)
-
-
-glossary_terms, glossary_entry, glossary, glossary_search = reference_table.glossary_serving(
-    GLOSSARY
-)
-
-
 def _standards_table() -> dict[str, values.Report]:
     """Enforced power numbers, read from the modules that enforce them."""
     return {
@@ -303,30 +293,5 @@ def _standards_table() -> dict[str, values.Report]:
     }
 
 
-def standard_names() -> list[str]:
-    """Power standard keys in teaching order."""
-    return list(_standards_table())
-
-
-def standard(name: str) -> values.Report:
-    """One power standard by key."""
-    return reference_table.entry(_standards_table(), name, field="standard", key_name="key")
-
-
-def standards() -> values.Report:
-    """Every enforced power standard together."""
-    return reference_table.whole(
-        _standards_table(), field="standard", key_name="key", list_name="standards"
-    )
-
-
-def standard_search(word: str) -> values.Report:
-    """Power standards mentioning a word."""
-    return reference_table.search(
-        _standards_table(),
-        word,
-        field="standard",
-        key_name="key",
-        search_fields=("standard", "note"),
-        noun="standard",
-    )
+serving = reference_table.ReferenceServing(HANDBOOK, GLOSSARY, _standards_table)
+serving.install(globals())
