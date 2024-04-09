@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from railora import values
+from railora import contract_validation, values
 
 # Per array, field -> JSON type, "!" marking required fields. The
 # allowed field set is exactly the keys stated here, derived below,
@@ -168,18 +168,9 @@ DIAGRAM_FIELDS = _fields("unit_diagrams")
 DIAGRAM_LEG_FIELDS = _fields("diagram_legs")
 
 # array name -> (allowed, required, integer, text, boolean) field
-# sets, all derived from the one table above. Optional fields may
-# be null where the domain accepts absence; required may not.
-_SPECS: dict[str, tuple[set[str], set[str], set[str], set[str], set[str]]] = {
-    array: (
-        set(types),
-        {field for field, kind in types.items() if kind.endswith("!")},
-        {field for field, kind in types.items() if kind.startswith("int")},
-        {field for field, kind in types.items() if kind.startswith("text")},
-        {field for field, kind in types.items() if kind.startswith("bool")},
-    )
-    for array, types in _FIELD_TYPES.items()
-}
+# sets, all derived from the one table above by the shared
+# contract validation the passenger feed contract also reads.
+_SPECS = contract_validation.specs_from_field_types(_FIELD_TYPES)
 
 _TOP_LEVEL = {"format", "version", "fares", *_SPECS}
 _CODED_ARRAYS = (
@@ -191,42 +182,7 @@ _CODED_ARRAYS = (
 )
 
 
-def _problem(array: str, row: int, field: str, problem: str) -> values.Report:
-    """One contract problem, addressed by array, row and field."""
-    return {"array": array, "row": row, "field": field, "problem": problem}
-
-
-def _type_problem(value: Any, kind: str) -> bool:
-    """Whether a JSON value fails its contracted type."""
-    if value is None:
-        return False
-    if kind == "int":
-        return not isinstance(value, int) or isinstance(value, bool)
-    if kind == "bool":
-        return not isinstance(value, bool)
-    return not isinstance(value, str)
-
-
-def _row_problems(array: str, index: int, checked_row: Any) -> list[values.Report]:
-    allowed, required, int_fields, text_fields, bool_fields = _SPECS[array]
-    row_problems: list[values.Report] = []
-
-    def add(field: str, problem: str) -> None:
-        row_problems.append(_problem(array, index, field, problem))
-
-    if not isinstance(checked_row, dict):
-        add("", "row must be an object")
-        return row_problems
-    for field in sorted(set(checked_row) - allowed):
-        add(field, "unknown field")
-    for field in sorted(required):
-        if checked_row.get(field) is None:
-            add(field, "required field is missing or null")
-    for kind, fields in (("int", int_fields), ("text", text_fields), ("bool", bool_fields)):
-        for field in sorted(fields & set(checked_row)):
-            if _type_problem(checked_row[field], kind):
-                add(field, f"must be a JSON {kind}, got {type(checked_row[field]).__name__}")
-    return row_problems
+_problem = contract_validation.problem
 
 
 def _duplicate_problems(payload: dict[str, Any]) -> list[values.Report]:
@@ -406,26 +362,12 @@ def validate_payload(payload: Any, *, export_format: str, export_version: int) -
         )
     for field in sorted(set(payload) - _TOP_LEVEL):
         contract_problems.append(_problem("", 0, field, "unknown top-level field"))
-    array_counts: dict[str, int] = {}
-    for array in _SPECS:
-        rows = payload.get(array, [])
-        if not isinstance(rows, list):
-            contract_problems.append(_problem(array, 0, "", "must be an array"))
-            array_counts[array] = 0
-            continue
-        array_counts[array] = len(rows)
-        for index, row in enumerate(rows, 1):
-            contract_problems.extend(_row_problems(array, index, row))
+    array_found, array_counts = contract_validation.array_problems(_SPECS, payload)
+    contract_problems.extend(array_found)
     contract_problems.extend(_duplicate_problems(payload))
     contract_problems.extend(_power_problems(payload))
     contract_problems.extend(_diagram_problems(payload))
-    return {
-        "valid": not contract_problems,
-        "counts": array_counts,
-        "problems": contract_problems,
-        "problem_count": len(contract_problems),
-        "partial": bool(contract_problems),
-    }
+    return contract_validation.verdict(contract_problems, array_counts)
 
 
 _JSON_TYPES = {"int": "integer", "text": "string", "bool": "boolean"}
