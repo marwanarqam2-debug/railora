@@ -545,7 +545,7 @@ class ReportTests(DiagramTestCase):
         with tempfile.TemporaryDirectory() as directory:
             upgraded = upgraded_store(directory, upto=56)
             try:
-                self.assertEqual(upgraded.schema_version, 57)
+                self.assertEqual(upgraded.schema_version, 58)
                 v56_database_upgrades_names = table_names(upgraded)
                 self.assertTrue(
                     {

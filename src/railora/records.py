@@ -401,6 +401,10 @@ _REFERENCE_TABLES = (
     "maintenance_windows",
     "diagram_swaps",
     "short_formations",
+    "running_records",
+    "predictions",
+    "passenger_notices",
+    "feed_publications",
 )
 _REFERENCE_QUERIES = {
     table: "SELECT id FROM TABLE WHERE reference = ?".replace("TABLE", table)

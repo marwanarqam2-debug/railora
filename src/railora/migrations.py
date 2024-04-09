@@ -8,8 +8,9 @@ sibling modules by version range -- late (10-24), middle (25-28),
 latest (29-37), recent (38-41), current (42-44), newest (45-48)
 fresh (49-53), station (54, station operations), structures
 (55, tunnels/bridges/structures), power (56, electrification
-and traction power) and diagrams (57, train planning and unit
-diagramming) -- so no file grows
+and traction power), diagrams (57, train planning and unit
+diagramming) and passenger (58, passenger information and
+real-time running) -- so no file grows
 into a god file; the combined tuple is still applied in version order.
 """
 
@@ -22,6 +23,7 @@ from railora.migrations_late import LATE_MIGRATIONS
 from railora.migrations_latest import LATEST_MIGRATIONS
 from railora.migrations_middle import MIDDLE_MIGRATIONS
 from railora.migrations_newest import NEWEST_MIGRATIONS
+from railora.migrations_passenger import PASSENGER_MIGRATIONS
 from railora.migrations_power import POWER_MIGRATIONS
 from railora.migrations_recent import RECENT_MIGRATIONS
 from railora.migrations_station import STATION_MIGRATIONS
@@ -379,4 +381,5 @@ MIGRATIONS = (
     + STRUCTURE_MIGRATIONS
     + POWER_MIGRATIONS
     + DIAGRAM_MIGRATIONS
+    + PASSENGER_MIGRATIONS
 )
