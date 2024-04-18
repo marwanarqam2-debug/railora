@@ -138,7 +138,9 @@ PASSENGER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (valid_to_min > valid_from_min),
                 CHECK (channel NOT IN ('station', 'pa', 'display')
                     OR station_code IS NOT NULL),
-                CHECK ((status = 'draft') = (published_by IS NULL)),
+                CHECK (status <> 'draft' OR published_by IS NULL),
+                CHECK (status NOT IN ('published', 'expired')
+                    OR published_by IS NOT NULL),
                 CHECK ((published_by IS NULL)
                     = (published_min IS NULL)),
                 CHECK ((status IN ('expired', 'withdrawn'))
