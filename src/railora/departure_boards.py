@@ -18,7 +18,7 @@ from railora.store import Store
 
 BOARD_KINDS = ("departures", "arrivals")
 DEFAULT_WINDOW_MIN = 120
-MAX_WINDOW_MIN = 1440
+MAX_WINDOW_MIN = 2880
 DEFAULT_LIMIT = 50
 
 
@@ -135,6 +135,10 @@ def board(
                             else service.destination
                         ),
                         "platform": stop.platform,
+                        "station": station.code,
+                        "planned_min": planned,
+                        "expected_min": expected,
+                        "actual_min": record.actual_min if record is not None else None,
                         "planned": values.format_clock(planned),
                         "expected": values.format_clock(expected),
                         "actual": (

@@ -36,7 +36,7 @@ from railora.errors import StorageError, ValidationError
 from railora.store import Store
 
 
-def _csv_safe(value: object) -> object:
+def csv_safe(value: object) -> object:
     """Neutralise spreadsheet formula injection in exported text cells."""
     if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
         return "'" + value
@@ -233,7 +233,7 @@ def export_stations_csv(store: Store) -> str:
     for station in network.list_stations(store):
         writer.writerow(
             [
-                _csv_safe(value)
+                csv_safe(value)
                 for value in (
                     station.code,
                     station.name,
@@ -346,7 +346,7 @@ def export_weather_csv(store: Store, kind: str) -> str:
         for reading in weather.list_readings(store):
             writer.writerow(
                 [
-                    _csv_safe(value)
+                    csv_safe(value)
                     for value in (
                         reading.reference,
                         reading.kind,
@@ -387,7 +387,7 @@ def export_weather_csv(store: Store, kind: str) -> str:
         for row in weather_restrictions.list_restrictions(store):
             writer.writerow(
                 [
-                    _csv_safe(value)
+                    csv_safe(value)
                     for value in (
                         row.reference,
                         row.kind,
@@ -421,7 +421,7 @@ def export_weather_csv(store: Store, kind: str) -> str:
         for run in weather_treatment.list_runs(store):
             writer.writerow(
                 [
-                    _csv_safe(value)
+                    csv_safe(value)
                     for value in (
                         run.reference,
                         run.kind,
