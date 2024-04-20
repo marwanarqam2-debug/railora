@@ -358,4 +358,40 @@ WARNING_COUNTS: tuple[tuple[str, str], ...] = (
         "(SELECT MAX(p2.inspected_on) FROM pantograph_inspections p2 "
         "WHERE p2.unit_id = u.id))) ",
     ),
+    (
+        "late_running_records_on_day",
+        "(SELECT COUNT(*) FROM running_records r JOIN services s "
+        "ON s.id = r.service_id WHERE r.status = 'live' "
+        "AND r.delay_min >= 5 AND s.service_date = ?) ",
+    ),
+    (
+        "draft_passenger_notices",
+        "(SELECT COUNT(*) FROM passenger_notices WHERE status = 'draft') ",
+    ),
+    (
+        "published_passenger_notices_on_day",
+        "(SELECT COUNT(*) FROM passenger_notices WHERE status = 'published' AND valid_on = ?) ",
+    ),
+    (
+        "live_disruptions_without_passenger_notice",
+        "(SELECT COUNT(*) FROM disruptions d "
+        "WHERE d.status IN ('declared', 'active') AND d.declared_on <= ? "
+        "AND NOT EXISTS (SELECT 1 FROM passenger_notices n "
+        "WHERE n.disruption_id = d.id AND n.status = 'published')) ",
+    ),
+    (
+        "cancelled_services_without_notice_on_day",
+        "(SELECT COUNT(*) FROM services s WHERE s.status = 'cancelled' "
+        "AND s.service_date = ? AND NOT EXISTS "
+        "(SELECT 1 FROM passenger_notices n WHERE n.service_id = s.id "
+        "AND n.status = 'published')) ",
+    ),
+    (
+        "failed_feed_publications_on_day",
+        "(SELECT COUNT(*) FROM feed_publications WHERE status = 'failed' AND feed_date = ?) ",
+    ),
+    (
+        "feed_publications_on_day",
+        "(SELECT COUNT(*) FROM feed_publications WHERE status = 'published' AND feed_date = ?) ",
+    ),
 )
