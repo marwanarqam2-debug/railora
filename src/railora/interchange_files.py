@@ -23,7 +23,9 @@ from railora import (
     diagrams,
     electrification,
     network,
+    passenger_notices,
     power_feeders,
+    running,
     structures,
     tickets,
     values,
@@ -200,6 +202,37 @@ def export_network(store: Store) -> values.Report:
             for diagram in diagrams.list_diagrams(store)
             if diagram.status != "cancelled"
             for leg in diagram_legs.diagram_legs(store, diagram)
+        ],
+        "running_records": [
+            {
+                "service_code": record.service_code,
+                "service_date": record.service_date,
+                "stop_seq": record.stop_seq,
+                "event_kind": record.event_kind,
+                "actual_min": record.actual_min,
+                "reason": record.reason,
+                "source": record.source,
+                "note": record.note,
+            }
+            for record in running.list_records(store, status="live")
+        ],
+        "passenger_notices": [
+            {
+                "headline": notice.headline,
+                "body": notice.body,
+                "channel": notice.channel,
+                "valid_on": notice.valid_on,
+                "valid_from_min": notice.valid_from_min,
+                "valid_to_min": notice.valid_to_min,
+                "severity": notice.severity,
+                "station_code": notice.station_code,
+                "service_code": notice.service_code,
+                "service_date": notice.service_date,
+                "disruption_reference": notice.disruption_reference,
+                "weather_notice_reference": notice.weather_notice_reference,
+            }
+            for notice in passenger_notices.list_notices(store)
+            if notice.status in ("draft", "published")
         ],
         "seasonal_plans": [
             {

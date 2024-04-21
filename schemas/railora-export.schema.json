@@ -230,6 +230,126 @@
     "format": {
       "const": "railora-export"
     },
+    "passenger_notices": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "disruption_reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "headline": {
+            "type": "string"
+          },
+          "service_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "severity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "station_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "valid_from_min": {
+            "type": "integer"
+          },
+          "valid_on": {
+            "type": "string"
+          },
+          "valid_to_min": {
+            "type": "integer"
+          },
+          "weather_notice_reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "headline",
+          "body",
+          "channel",
+          "valid_on",
+          "valid_from_min",
+          "valid_to_min"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "running_records": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "actual_min": {
+            "type": "integer"
+          },
+          "event_kind": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service_code": {
+            "type": "string"
+          },
+          "service_date": {
+            "type": "string"
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stop_seq": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "service_code",
+          "service_date",
+          "stop_seq",
+          "event_kind",
+          "actual_min"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
     "seasonal_plans": {
       "items": {
         "additionalProperties": false,

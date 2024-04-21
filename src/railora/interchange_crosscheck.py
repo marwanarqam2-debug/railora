@@ -178,3 +178,49 @@ def diagram_problems(payload: dict[str, Any]) -> list[values.Report]:
         ):
             add("starts_min", f"a {leg_kind} leg states from_station, starts_min and ends_min")
     return diagram_problems
+
+
+def passenger_problems(payload: dict[str, Any]) -> list[values.Report]:
+    """Running and notice rows judged against each other in the file."""
+    found: list[values.Report] = []
+    seen: set[tuple[str, str, int, str]] = set()
+    for index, row in enumerate(payload.get("running_records") or [], 1):
+        if not isinstance(row, dict):
+            continue
+        key = (
+            str(row.get("service_code")),
+            str(row.get("service_date")),
+            int(row.get("stop_seq") or 0),
+            str(row.get("event_kind")),
+        )
+        if key in seen:
+            found.append(
+                contract_validation.problem(
+                    "running_records",
+                    index,
+                    "stop_seq",
+                    f"duplicate live {key[3]} record for {key[0]} stop {key[2]}",
+                )
+            )
+        seen.add(key)
+        if row.get("event_kind") not in (None, "arrival", "departure"):
+            found.append(
+                contract_validation.problem(
+                    "running_records", index, "event_kind", "event must be arrival or departure"
+                )
+            )
+    for index, row in enumerate(payload.get("passenger_notices") or [], 1):
+        if not isinstance(row, dict):
+            continue
+
+        def add(field: str, message: str, at: int = index) -> None:
+            found.append(contract_validation.problem("passenger_notices", at, field, message))
+
+        if row.get("channel") in ("station", "pa", "display") and not row.get("station_code"):
+            add("station_code", f"a {row.get('channel')} notice must name its station")
+        if bool(row.get("service_code")) != bool(row.get("service_date")):
+            add("service_code", "a service link names code and date together")
+        starts, ends = row.get("valid_from_min"), row.get("valid_to_min")
+        if isinstance(starts, int) and isinstance(ends, int) and ends <= starts:
+            add("valid_to_min", "validity must end after it starts")
+    return found

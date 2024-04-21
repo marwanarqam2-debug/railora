@@ -56,6 +56,7 @@ class ReportInterchangeTests(TicketingTestCase):
                 expected_counts |= {"seasonal_plans": 0, "structures": 0}
                 expected_counts |= {"feeder_stations": 0, "electrical_sections": 0}
                 expected_counts |= {"unit_diagrams": 0, "diagram_legs": 0}
+                expected_counts |= {"running_records": 0, "passenger_notices": 0}
                 self.assertEqual(result["imported"], expected_counts)
                 self.assertEqual(
                     [s.code for s in network.list_stations(other)], ["ALP", "BRK", "CRD"]
@@ -83,6 +84,7 @@ class ReportInterchangeTests(TicketingTestCase):
         partial_counts |= {"seasonal_plans": 0, "structures": 0}
         partial_counts |= {"feeder_stations": 0, "electrical_sections": 0}
         partial_counts |= {"unit_diagrams": 0, "diagram_legs": 0}
+        partial_counts |= {"running_records": 0, "passenger_notices": 0}
         self.assertEqual(result["imported"], partial_counts)
         self.assertEqual(len(result["errors"]), 3)
         self.assertEqual(network.get_station(self.store, "EAST").name, "Eastfield")

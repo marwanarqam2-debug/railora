@@ -135,6 +135,30 @@ _FIELD_TYPES: dict[str, dict[str, str]] = {
         "distance_m": "int",
         "notes": "text",
     },
+    "running_records": {
+        "service_code": "text!",
+        "service_date": "text!",
+        "stop_seq": "int!",
+        "event_kind": "text!",
+        "actual_min": "int!",
+        "reason": "text",
+        "source": "text",
+        "note": "text",
+    },
+    "passenger_notices": {
+        "headline": "text!",
+        "body": "text!",
+        "channel": "text!",
+        "valid_on": "text!",
+        "valid_from_min": "int!",
+        "valid_to_min": "int!",
+        "severity": "text",
+        "station_code": "text",
+        "service_code": "text",
+        "service_date": "text",
+        "disruption_reference": "text",
+        "weather_notice_reference": "text",
+    },
     "electrical_sections": {
         "code": "text!",
         "kind": "text!",
@@ -166,6 +190,8 @@ FEEDER_FIELDS = _fields("feeder_stations")
 ELECTRICAL_FIELDS = _fields("electrical_sections")
 DIAGRAM_FIELDS = _fields("unit_diagrams")
 DIAGRAM_LEG_FIELDS = _fields("diagram_legs")
+RUNNING_FIELDS = _fields("running_records")
+PASSENGER_NOTICE_FIELDS = _fields("passenger_notices")
 
 # array name -> (allowed, required, integer, text, boolean) field
 # sets, all derived from the one table above by the shared
@@ -211,6 +237,7 @@ def validate_payload(payload: Any, *, export_format: str, export_version: int) -
     contract_problems.extend(interchange_crosscheck.duplicate_problems(payload))
     contract_problems.extend(interchange_crosscheck.power_problems(payload))
     contract_problems.extend(interchange_crosscheck.diagram_problems(payload))
+    contract_problems.extend(interchange_crosscheck.passenger_problems(payload))
     return contract_validation.verdict(contract_problems, array_counts)
 
 
