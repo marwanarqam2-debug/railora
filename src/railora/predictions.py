@@ -261,6 +261,9 @@ def predict_service(
                 if planned is None or (stop.seq, kind) in reported:
                     continue
                 predicted = max(planned + delay, issued)
+                # Clamping to the issue minute is control stating
+                # "expected now", not the timetable speaking.
+                event_basis = basis if predicted == planned + delay else "manual"
                 references.append(
                     _issue(
                         store,
@@ -270,8 +273,8 @@ def predict_service(
                         kind,
                         planned,
                         predicted,
-                        basis=basis,
-                        confidence=_confidence(basis, predicted - issued),
+                        basis=event_basis,
+                        confidence=_confidence(event_basis, predicted - issued),
                         issued_min=issued,
                     )
                 )
