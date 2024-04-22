@@ -75,7 +75,8 @@ def add_passenger_commands(commands: helpers.SubParsers) -> None:
     create = helpers.leaf(passenger, "notice-create", "draft a passenger notice")
     helpers.option_flags(create, "--headline", "--body", "--channel", required=True)
     helpers.on(create, required=True)
-    helpers.option_flags(create, "--from", "--to", required=True)
+    create.add_argument("--from", dest="from_time", required=True)
+    create.add_argument("--to", dest="to_time", required=True)
     helpers.option_flags(
         create,
         "--severity",
