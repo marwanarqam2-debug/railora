@@ -3468,11 +3468,114 @@ short-formation candidates, drafts in the plan) exit 1.
   `diagram standards [--standard NAME] [--search WORD]`
 
 
+## passenger
+
+Passenger information and real-time running: actual times
+against the timetable, predicted times passengers were told,
+departure and arrival boards, the alterations and
+cancellations feed, the announcement lifecycle, and a
+contract-validated data feed with stale detection. References
+are minted per register (`RUN…` running records, `PRD…`
+predictions, `PN…` notices, `FEED…` publications). Partial
+answers (silent disruptions or services, a stale or invalid
+feed) exit 1.
+
+### Running records
+
+- `passenger record SERVICE DATE --seq N --event arrival|departure
+  --actual HH:MM [--day-offset N] [--reason REASON]
+  [--source SOURCE] [--note TEXT]` — planned minute freezes from
+  the timetable, delay derives; a delay of 5+ minutes must carry
+  a reason (`signal`, `track`, `stock`, `crew`, `weather`,
+  `passenger`, `congestion`, `late_inbound`, `other`). One live
+  record per stop event; actual times may not run backwards.
+- `passenger correct REF --actual HH:MM [--day-offset N]
+  [--reason REASON] [--source SOURCE] [--note TEXT]` — supersedes
+  the live record, keeping the first report for audit.
+- `passenger records [--on DATE] [--service CODE]
+  [--station CODE] [--status STATUS] [--reason REASON]
+  [--source SOURCE]`, `passenger record-show REF`
+- `passenger running SERVICE DATE` — planned against actual for
+  every stop event, with delay summary.
+- `passenger delay-report --from DATE --to DATE` — live delay by
+  reason, source and worst service.
+
+### Predictions and accuracy
+
+- `passenger predict SERVICE DATE --issued HH:MM
+  [--day-offset N]` — propagate the furthest live delay, else a
+  live retime, else the timetable, to every unreported event.
+- `passenger prediction SERVICE DATE --seq N --event EVENT
+  --predicted HH:MM --issued HH:MM [--day-offset N]
+  [--basis BASIS] [--confidence LEVEL]` — state one event
+  directly; an event already reported actual is refused.
+- `passenger predictions [--on DATE] [--service CODE]
+  [--station CODE] [--status STATUS] [--basis BASIS]`,
+  `passenger prediction-show REF`,
+  `passenger prediction-withdraw REF`,
+  `passenger predictions-expire DATE --at HH:MM`
+- `passenger accuracy --from DATE --to DATE` — predicted against
+  actual: mean absolute error, bias, within-2/5-minute rates by
+  basis and confidence; hindsight excluded and counted.
+
+### Boards and alterations
+
+- `passenger board STATION DATE [--at HH:MM]
+  [--kind departures|arrivals] [--platform N] [--window N]
+  [--limit N]` — expected-time order with basis stated;
+  cancelled and altered services stay visible; live station
+  notices ride along; truncation is stated.
+- `passenger alterations DATE` — every planned or applied
+  alteration and cancellation that day, with whether a published
+  notice covers it.
+
+### Notices
+
+- `passenger notice-create --headline TEXT --body TEXT
+  --channel CHANNEL --on DATE --from HH:MM --to HH:MM
+  [--severity LEVEL] [--station CODE] [--service CODE
+  --service-date DATE] [--disruption REF]
+  [--weather-notice REF]` — channels: `station`, `onboard`,
+  `online`, `pa`, `display`, `all`; station channels must name
+  their station. Lands as a draft.
+- `passenger notices [--on DATE] [--station CODE]
+  [--status STATUS] [--channel CHANNEL] [--severity LEVEL]`,
+  `passenger notice-show REF`
+- `passenger notice-publish|notice-expire|notice-withdraw REF
+  --at HH:MM [--reason TEXT]` — publishing after validity ends
+  is refused.
+- `passenger notices-live DATE --at HH:MM [--station CODE]
+  [--service CODE]` — what passengers see at that moment.
+- `passenger coverage DATE` — live disruptions and altered or
+  cancelled services with no published notice; partial while
+  any silence stands.
+
+### Feed
+
+- `passenger feed-export DATE --generated HH:MM [--kind KIND]
+  [--format json|csv] [--station CODE]` — build and
+  contract-validate without recording; kinds: `departures`,
+  `alterations`, `notices`, `running`, `full`.
+- `passenger feed-publish DATE --generated HH:MM [--kind KIND]
+  [--format json|csv] [--station CODE]` — validate, checksum and
+  record the verdict; an invalid feed is recorded failed and
+  refused.
+- `passenger feed-publications [--on DATE] [--kind KIND]
+  [--status STATUS]`, `passenger feed-publication-show REF`
+- `passenger feed-health DATE --at HH:MM` — age of the newest
+  published feed per kind against its staleness threshold;
+  partial while any kind is stale.
+- `passenger handbook [--topic TOPIC] [--search WORD]`,
+  `passenger glossary [--term TERM] [--search WORD]`,
+  `passenger standards [--standard NAME] [--search WORD]`
+
+
 ## export / import / backup / restore
 
 - `export PATH [--csv]` — JSON carries stations, sections, fares,
   weather readings, structures, feeder stations, electrical
-  sections, unit diagrams with their legs and seasonal plans.
+  sections, unit diagrams with their legs, running records,
+  passenger notices and seasonal plans.
 - `import PATH` — partial imports exit 1 with per-row errors.
 - `validate-import PATH` — contract-check an import file without
   importing: unknown fields, wrong JSON types, missing required

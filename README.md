@@ -208,6 +208,15 @@ MIT. Copyright (c) 2022 Marwan Othman.
   detection, contingency diagrams for disruption, crew-diagram
   linkage against the roster, and efficiency/utilisation reporting
   with handbook, glossary and standards.
+- **Passenger information and real-time running** — actual
+  arrival/departure records against the timetable with delay
+  reasons and superseding corrections, propagated predictions
+  with measured accuracy, departure/arrival boards and an
+  alterations/cancellations feed, the announcement lifecycle
+  across station/onboard/online channels with coverage of
+  silent disruptions, and a contract-validated JSON/CSV data
+  feed with publication checksums and stale-feed detection,
+  with handbook, glossary and standards.
 - **Data** — JSON export/import with per-row error reporting and a
   dry-run data-contract check (`validate-import`) that reports
   unknown fields, wrong types, duplicates and disagreeing rows by
