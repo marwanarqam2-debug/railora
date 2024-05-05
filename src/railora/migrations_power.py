@@ -17,6 +17,8 @@ join the truth instead of restating it.
 
 from __future__ import annotations
 
+from railora import migrations_sql as ms
+
 POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         56,
@@ -36,10 +38,10 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # Feeder stations: the grid connection. Firm capacity is
             # what remains with the largest transformer out of
             # service (N-1); demand is judged against both figures.
-            """
+            f"""
             CREATE TABLE feeder_stations (
                 code TEXT PRIMARY KEY, name TEXT NOT NULL,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.STATION_FK}
                 supply_voltage_v INTEGER NOT NULL CHECK (supply_voltage_v BETWEEN 100 AND 50000),
                 capacity_kw INTEGER NOT NULL CHECK (capacity_kw BETWEEN 1 AND 500000),
                 firm_capacity_kw INTEGER NOT NULL CHECK (firm_capacity_kw BETWEEN 0 AND 500000),
@@ -48,7 +50,7 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 status TEXT NOT NULL DEFAULT 'active' CHECK (status IN (
                     'active', 'degraded', 'offline', 'retired')),
                 commissioned_on TEXT,
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK (firm_capacity_kw <= capacity_kw)
             )
             """,
@@ -57,12 +59,12 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # feeder, no voltage, no current, by construction.
             # Contact height is the overhead wire height a
             # pantograph must reach and a structure must clear.
-            """
+            f"""
             CREATE TABLE electrical_sections (
                 code TEXT PRIMARY KEY, name TEXT NOT NULL,
                 kind TEXT NOT NULL CHECK (kind IN (
                     'overhead', 'third_rail', 'neutral')),
-                section_id INTEGER NOT NULL REFERENCES sections(id),
+                {ms.SECTION_FK}
                 feeder_code TEXT REFERENCES feeder_stations(code),
                 asset_code TEXT REFERENCES infrastructure_assets(code),
                 start_chainage_m INTEGER NOT NULL CHECK (start_chainage_m BETWEEN 0 AND 500000),
@@ -74,7 +76,7 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     condition_grade IN ('good', 'fair', 'poor', 'critical')),
                 status TEXT NOT NULL DEFAULT 'energised' CHECK (status IN (
                     'energised', 'degraded', 'isolated', 'retired')),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK (end_chainage_m > start_chainage_m),
                 CHECK ((kind = 'neutral') = (feeder_code IS NULL)),
                 CHECK ((kind = 'neutral') = (voltage_v = 0)),
@@ -87,9 +89,9 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # points are mandatory before a permit can go active;
             # approval and surrender are second-person acts judged
             # in the domain, where the actors are known.
-            """
+            f"""
             CREATE TABLE isolation_permits (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 electrical_code TEXT NOT NULL REFERENCES electrical_sections(code),
                 possession_id INTEGER NOT NULL REFERENCES possessions(id),
                 reason TEXT NOT NULL,
@@ -103,7 +105,7 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (isolated_min BETWEEN 0 AND 1439),
                 surrendered_on TEXT, surrendered_min INTEGER
                     CHECK (surrendered_min BETWEEN 0 AND 1439),
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 CHECK (status NOT IN ('active', 'surrendered')
                     OR earth_points >= 1),
                 CHECK ((status = 'surrendered')
@@ -116,9 +118,9 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # Power events: dewirement, trips, outages and the
             # damage that causes them, linked to the incident or
             # disruption they produced where one was declared.
-            """
+            f"""
             CREATE TABLE power_events (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 electrical_code TEXT NOT NULL REFERENCES electrical_sections(code),
                 kind TEXT NOT NULL CHECK (kind IN (
                     'dewirement', 'trip', 'outage', 'arc_flash',
@@ -146,9 +148,9 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # thickness is tenths of a millimetre so the wear
             # limit is exact; a monitor or fail result must say
             # what was found.
-            """
+            f"""
             CREATE TABLE pantograph_inspections (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 unit_id INTEGER NOT NULL REFERENCES stock_units(id),
                 inspected_on TEXT NOT NULL, inspector TEXT NOT NULL,
                 carbon_tenths_mm INTEGER NOT NULL CHECK (carbon_tenths_mm BETWEEN 0 AND 1000),

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from railora import migrations_sql as ms
+
 LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         29,
@@ -50,9 +52,9 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (remaining <= points), CHECK (expires_on > earned_on)
             )
             """,
-            """
+            f"""
             CREATE TABLE loyalty_vouchers (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 member_id INTEGER NOT NULL
                     REFERENCES loyalty_members(id) ON DELETE CASCADE,
                 value_cents INTEGER NOT NULL CHECK (value_cents > 0),
@@ -81,9 +83,9 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 created_at TEXT NOT NULL
             )
             """,
-            """
+            f"""
             CREATE TABLE catering_orders (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 ticket_reference TEXT NOT NULL,
                 service_code TEXT NOT NULL, service_date TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'placed' CHECK (status IN (
@@ -109,9 +111,9 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         32,
         (
-            """
+            f"""
             CREATE TABLE lost_property (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 category TEXT NOT NULL CHECK (category IN (
                     'bag', 'clothing', 'electronics', 'documents',
                     'keys', 'umbrella', 'jewellery', 'other')),
@@ -135,9 +137,9 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         33,
         (
-            """
+            f"""
             CREATE TABLE assistance_bookings (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 ticket_reference TEXT NOT NULL,
                 service_code TEXT NOT NULL, service_date TEXT NOT NULL,
                 kind TEXT NOT NULL CHECK (kind IN (
@@ -165,9 +167,9 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 PRIMARY KEY (service_code, service_date)
             )
             """,
-            """
+            f"""
             CREATE TABLE bike_reservations (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 ticket_reference TEXT NOT NULL,
                 service_code TEXT NOT NULL, service_date TEXT NOT NULL,
                 origin_code TEXT NOT NULL, destination_code TEXT NOT NULL,
@@ -184,9 +186,9 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         35,
         (
-            """
+            f"""
             CREATE TABLE disruptions (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 cause TEXT NOT NULL CHECK (cause IN (
                     'signal_failure', 'track_defect', 'stock_failure',
                     'crew_shortage', 'weather', 'trespass', 'level_crossing',
@@ -195,7 +197,7 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 status TEXT NOT NULL DEFAULT 'declared' CHECK (status IN (
                     'declared', 'active', 'resolved', 'cancelled')),
                 title TEXT NOT NULL,
-                station_code TEXT REFERENCES stations(code),
+                {ms.STATION_FK_NULL}
                 section_id INTEGER REFERENCES sections(id),
                 declared_on TEXT NOT NULL,
                 declared_min INTEGER NOT NULL CHECK (declared_min BETWEEN 0 AND 1439),
@@ -203,13 +205,13 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 resolved_on TEXT,
                 resolved_min INTEGER CHECK (resolved_min BETWEEN 0 AND 1439),
                 declared_by TEXT NOT NULL, resolved_by TEXT,
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 CHECK ((resolved_on IS NULL) = (resolved_min IS NULL))
             )
             """,
-            """
+            f"""
             CREATE TABLE disruption_alterations (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 disruption_id INTEGER NOT NULL
                     REFERENCES disruptions(id) ON DELETE CASCADE,
                 service_code TEXT NOT NULL, service_date TEXT NOT NULL,
@@ -222,17 +224,17 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 delay_min INTEGER NOT NULL DEFAULT 0
                     CHECK (delay_min BETWEEN 0 AND 720),
                 note TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL
+                {ms.CREATED_END}
             )
             """,
-            """
+            f"""
             CREATE TABLE disruption_notices (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 disruption_id INTEGER NOT NULL
                     REFERENCES disruptions(id) ON DELETE CASCADE,
                 channel TEXT NOT NULL CHECK (channel IN (
                     'station', 'onboard', 'online')),
-                station_code TEXT REFERENCES stations(code),
+                {ms.STATION_FK_NULL}
                 message TEXT NOT NULL,
                 issued_on TEXT NOT NULL,
                 issued_min INTEGER NOT NULL CHECK (issued_min BETWEEN 0 AND 1439),
@@ -267,9 +269,9 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 PRIMARY KEY (service_code, service_date, travel_class)
             )
             """,
-            """
+            f"""
             CREATE TABLE fare_buckets (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 service_code TEXT NOT NULL, service_date TEXT NOT NULL,
                 travel_class TEXT NOT NULL
                     CHECK (travel_class IN ('standard', 'first')),
@@ -282,9 +284,9 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 UNIQUE (service_code, service_date, travel_class, rank)
             )
             """,
-            """
+            f"""
             CREATE TABLE denied_boardings (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 ticket_reference TEXT NOT NULL UNIQUE,
                 service_code TEXT NOT NULL, service_date TEXT NOT NULL,
                 travel_class TEXT NOT NULL
@@ -328,19 +330,19 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (ends_on >= starts_on)
             )
             """,
-            """
+            f"""
             CREATE TABLE roster_templates (
                 id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
                 name TEXT NOT NULL,
                 role TEXT NOT NULL
                     CHECK (role IN ('driver', 'conductor', 'shunter')),
                 pattern TEXT NOT NULL CHECK (length(pattern) = 7),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL
+                {ms.CREATED_END}
             )
             """,
-            """
+            f"""
             CREATE TABLE roster_template_members (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 period_id INTEGER NOT NULL
                     REFERENCES roster_periods(id) ON DELETE CASCADE,
                 template_id INTEGER NOT NULL
@@ -351,9 +353,9 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 UNIQUE (period_id, crew_id)
             )
             """,
-            """
+            f"""
             CREATE TABLE duty_swap_requests (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 service_code TEXT NOT NULL, service_date TEXT NOT NULL,
                 from_crew_id INTEGER NOT NULL
                     REFERENCES crew_members(id) ON DELETE CASCADE,

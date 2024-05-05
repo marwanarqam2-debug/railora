@@ -17,6 +17,8 @@ zero means unstated and is judged as such, never guessed.
 
 from __future__ import annotations
 
+from railora import migrations_sql as ms
+
 STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         55,
@@ -36,12 +38,12 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # Kind-specific shape is checked here as well as in the
             # domain, so a culvert cannot quietly acquire a span it
             # does not have through any other writer.
-            """
+            f"""
             CREATE TABLE structures (
                 code TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN (
                     'tunnel', 'bridge', 'viaduct', 'culvert', 'retaining_wall')),
                 name TEXT NOT NULL,
-                section_id INTEGER NOT NULL REFERENCES sections(id),
+                {ms.SECTION_FK}
                 asset_code TEXT REFERENCES infrastructure_assets(code),
                 chainage_m INTEGER NOT NULL CHECK (chainage_m BETWEEN 0 AND 500000),
                 length_m INTEGER NOT NULL CHECK (length_m BETWEEN 1 AND 100000),
@@ -58,7 +60,7 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 status TEXT NOT NULL DEFAULT 'active' CHECK (status IN (
                     'active', 'restricted', 'closed', 'retired')),
                 watercourse TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK (kind NOT IN ('bridge', 'viaduct') OR span_m IS NOT NULL),
                 CHECK (kind <> 'retaining_wall' OR height_m IS NOT NULL),
                 CHECK (kind NOT IN ('tunnel', 'bridge', 'viaduct')
@@ -91,9 +93,9 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # the remedial clock in code. A defect may be raised by
             # an inspection, a strike or a watch, and closes only
             # with a date and a name.
-            """
+            f"""
             CREATE TABLE structure_defects (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 structure_code TEXT NOT NULL REFERENCES structures(code),
                 inspection_id INTEGER REFERENCES structure_inspections(id),
                 category TEXT NOT NULL CHECK (category IN (
@@ -115,7 +117,7 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # Remedial works: planned against a defect or preventive
             # in their own right, priced in cents, and tied to the
             # possession that gives them the line where one is needed.
-            """
+            f"""
             CREATE TABLE structure_works (
                 reference TEXT NOT NULL UNIQUE, id INTEGER PRIMARY KEY,
                 structure_code TEXT NOT NULL REFERENCES structures(code), defect_id INTEGER
@@ -131,7 +133,7 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
                     'planned', 'approved', 'in_progress', 'completed', 'cancelled')),
                 completed_on TEXT, approved_by TEXT,
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK ((status = 'completed') = (completed_on IS NOT NULL)),
                 CHECK (completed_on IS NULL OR completed_on >= planned_on)
             )
@@ -141,7 +143,7 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # communications and drainage. Each carries its own test
             # clock; a cross-passage states its spacing because the
             # evacuation arithmetic depends on it.
-            """
+            f"""
             CREATE TABLE tunnel_systems (
                 id INTEGER PRIMARY KEY, structure_code TEXT NOT NULL
                     REFERENCES structures(code), system TEXT NOT NULL CHECK (system IN (
@@ -156,7 +158,7 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (test_interval_days BETWEEN 1 AND 3650),
                 spacing_m INTEGER CHECK (spacing_m BETWEEN 10 AND 5000),
                 capacity_note TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 UNIQUE (structure_code, system, name),
                 CHECK ((system = 'cross_passage') = (spacing_m IS NOT NULL))
             )
@@ -183,9 +185,9 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # Bridge strikes: a road vehicle meeting the structure.
             # The clearance on the day is frozen onto the record so a
             # later re-measurement cannot rewrite how tight it was.
-            """
+            f"""
             CREATE TABLE bridge_strikes (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 structure_code TEXT NOT NULL REFERENCES structures(code), occurred_on TEXT NOT NULL,
                 occurred_min INTEGER NOT NULL CHECK (occurred_min BETWEEN 0 AND 1439),
                 vehicle_kind TEXT NOT NULL CHECK (vehicle_kind IN (
@@ -209,7 +211,7 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # Scour and flood watches: a structure over water watched
             # against a stated river level, usually under a weather
             # reading, until stood down by name.
-            """
+            f"""
             CREATE TABLE structure_watches (
                 reference TEXT NOT NULL UNIQUE, id INTEGER PRIMARY KEY,
                 structure_code TEXT NOT NULL REFERENCES structures(code), kind TEXT NOT NULL
@@ -224,7 +226,7 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 status TEXT NOT NULL DEFAULT 'active' CHECK (status IN (
                     'active', 'stood_down')),
                 stood_down_on TEXT, stood_down_by TEXT,
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK (ends_on >= starts_on),
                 CHECK ((status = 'stood_down') = (stood_down_on IS NOT NULL)),
                 CHECK (kind NOT IN ('scour', 'flood')
@@ -235,11 +237,11 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # Speed, axle-load, gauge/height or outright closure on
             # the structure's section for a stated window, lifted
             # early only by a second person.
-            """
+            f"""
             CREATE TABLE structure_restrictions (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 structure_code TEXT NOT NULL REFERENCES structures(code),
-                section_id INTEGER NOT NULL REFERENCES sections(id),
+                {ms.SECTION_FK}
                 kind TEXT NOT NULL CHECK (kind IN (
                     'speed', 'axle_load', 'gauge', 'closure')),
                 limit_kmh INTEGER CHECK (limit_kmh BETWEEN 5 AND 350),

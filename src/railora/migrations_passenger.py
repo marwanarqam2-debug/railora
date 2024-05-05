@@ -19,6 +19,18 @@ is the current truth and the superseded row is the audit trail.
 
 from __future__ import annotations
 
+from railora import migrations_sql as ms
+
+#: Columns running records and predictions share: the stop-event
+#: address and the planned minute frozen from the timetable.
+_STOP_EVENT_COLUMNS = f"""
+                {ms.REFERENCE_ID}
+                {ms.SERVICE_FK}
+                stop_seq INTEGER NOT NULL CHECK (stop_seq >= 1),
+                {ms.STATION_FK}
+                event_kind TEXT NOT NULL CHECK (event_kind IN ('arrival', 'departure')),
+                planned_min INTEGER NOT NULL CHECK (planned_min BETWEEN 0 AND 2879),"""
+
 PASSENGER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         58,
@@ -31,17 +43,8 @@ PASSENGER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # is only honest for a train that ran to time. One
             # live record per stop event: a correction supersedes
             # it and names the row it replaces.
-            """
-            CREATE TABLE running_records (
-                id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
-                service_id INTEGER NOT NULL REFERENCES services(id),
-                stop_seq INTEGER NOT NULL CHECK (stop_seq >= 1),
-                station_code TEXT NOT NULL REFERENCES stations(code),
-                event_kind TEXT NOT NULL CHECK (event_kind IN (
-                    'arrival', 'departure')),
-                planned_min INTEGER NOT NULL
-                    CHECK (planned_min BETWEEN 0 AND 2879),
+            f"""
+            CREATE TABLE running_records ({_STOP_EVENT_COLUMNS}
                 actual_min INTEGER NOT NULL
                     CHECK (actual_min BETWEEN 0 AND 2879),
                 delay_min INTEGER NOT NULL
@@ -69,17 +72,8 @@ PASSENGER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # accuracy. Basis and confidence travel with the
             # prediction because a timetable restatement and a
             # running-data forecast must not be judged as one.
-            """
-            CREATE TABLE predictions (
-                id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
-                service_id INTEGER NOT NULL REFERENCES services(id),
-                stop_seq INTEGER NOT NULL CHECK (stop_seq >= 1),
-                station_code TEXT NOT NULL REFERENCES stations(code),
-                event_kind TEXT NOT NULL CHECK (event_kind IN (
-                    'arrival', 'departure')),
-                planned_min INTEGER NOT NULL
-                    CHECK (planned_min BETWEEN 0 AND 2879),
+            f"""
+            CREATE TABLE predictions ({_STOP_EVENT_COLUMNS}
                 predicted_min INTEGER NOT NULL
                     CHECK (predicted_min BETWEEN 0 AND 2879),
                 delay_min INTEGER NOT NULL
@@ -105,17 +99,16 @@ PASSENGER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # station. Validity is a dated minute window so the
             # live list at a moment is a query, not an opinion.
             # Publishing and closing are attributed and timed.
-            """
+            f"""
             CREATE TABLE passenger_notices (
-                id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 headline TEXT NOT NULL, body TEXT NOT NULL,
                 channel TEXT NOT NULL CHECK (channel IN (
                     'station', 'onboard', 'online', 'pa',
                     'display', 'all')),
                 severity TEXT NOT NULL DEFAULT 'info' CHECK (
                     severity IN ('info', 'warning', 'severe')),
-                station_code TEXT REFERENCES stations(code),
+                {ms.STATION_FK_NULL}
                 service_id INTEGER REFERENCES services(id),
                 disruption_id INTEGER REFERENCES disruptions(id),
                 weather_notice_reference TEXT
@@ -127,14 +120,11 @@ PASSENGER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (valid_to_min BETWEEN 1 AND 2879),
                 status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN (
                     'draft', 'published', 'expired', 'withdrawn')),
-                published_by TEXT,
-                published_min INTEGER
-                    CHECK (published_min BETWEEN 0 AND 2879),
-                closed_by TEXT,
-                closed_min INTEGER
-                    CHECK (closed_min BETWEEN 0 AND 2879),
+                published_by TEXT, closed_by TEXT,
+                published_min INTEGER CHECK (published_min BETWEEN 0 AND 2879),
+                closed_min INTEGER CHECK (closed_min BETWEEN 0 AND 2879),
                 close_reason TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK (valid_to_min > valid_from_min),
                 CHECK (channel NOT IN ('station', 'pa', 'display')
                     OR station_code IS NOT NULL),
@@ -154,10 +144,9 @@ PASSENGER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # failed validation is recorded as failed, never
             # published; staleness is the age of the newest
             # published row per kind against its threshold.
-            """
+            f"""
             CREATE TABLE feed_publications (
-                id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 feed_kind TEXT NOT NULL CHECK (feed_kind IN (
                     'departures', 'alterations', 'notices',
                     'running', 'full')),
@@ -165,7 +154,7 @@ PASSENGER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 generated_min INTEGER NOT NULL
                     CHECK (generated_min BETWEEN 0 AND 2879),
                 format TEXT NOT NULL CHECK (format IN ('json', 'csv')),
-                station_code TEXT REFERENCES stations(code),
+                {ms.STATION_FK_NULL}
                 row_count INTEGER NOT NULL DEFAULT 0
                     CHECK (row_count >= 0),
                 checksum TEXT NOT NULL,

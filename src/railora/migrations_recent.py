@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from railora import migrations_sql as ms
+
 RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         38,
@@ -12,10 +14,10 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # Sections gain a daily freight capacity the router
             # respects; invoice lines gain an optional flow link so a
             # delivered flow can be billed beside consignments.
-            """
+            f"""
             CREATE TABLE freight_terminals (
                 code TEXT PRIMARY KEY,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.STATION_FK}
                 name TEXT NOT NULL,
                 handling_capacity_kg INTEGER NOT NULL
                     CHECK (handling_capacity_kg BETWEEN 1 AND 100000000),
@@ -25,14 +27,14 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (dwell_fee_cents_per_tonne_day BETWEEN 0 AND 1000000),
                 status TEXT NOT NULL DEFAULT 'active'
                     CHECK (status IN ('active', 'closed')),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL
+                {ms.CREATED_END}
             )
             """,
             "ALTER TABLE sections ADD COLUMN freight_capacity_kg INTEGER "
             "NOT NULL DEFAULT 2000000 CHECK (freight_capacity_kg >= 0)",
-            """
+            f"""
             CREATE TABLE freight_flows (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 customer_code TEXT REFERENCES freight_customers(code),
                 origin_terminal TEXT NOT NULL REFERENCES freight_terminals(code),
                 destination_terminal TEXT NOT NULL
@@ -50,25 +52,25 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 planned_on TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'routed' CHECK (status IN
                     ('routed', 'in_transit', 'arrived', 'delivered', 'cancelled')),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK (origin_terminal <> destination_terminal)
             )
             """,
-            """
+            f"""
             CREATE TABLE freight_flow_legs (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 flow_id INTEGER NOT NULL
                     REFERENCES freight_flows(id) ON DELETE CASCADE,
                 seq INTEGER NOT NULL CHECK (seq >= 1),
-                section_id INTEGER NOT NULL REFERENCES sections(id),
+                {ms.SECTION_FK}
                 from_code TEXT NOT NULL, to_code TEXT NOT NULL,
                 distance_m INTEGER NOT NULL CHECK (distance_m > 0),
                 UNIQUE (flow_id, seq)
             )
             """,
-            """
+            f"""
             CREATE TABLE freight_flow_events (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 flow_id INTEGER NOT NULL
                     REFERENCES freight_flows(id) ON DELETE CASCADE,
                 event TEXT NOT NULL,
@@ -78,9 +80,9 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 created_at TEXT NOT NULL
             )
             """,
-            """
+            f"""
             CREATE TABLE freight_loads (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 origin_terminal TEXT NOT NULL REFERENCES freight_terminals(code),
                 destination_terminal TEXT NOT NULL
                     REFERENCES freight_terminals(code),
@@ -89,7 +91,7 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (capacity_kg BETWEEN 1 AND 10000000),
                 status TEXT NOT NULL DEFAULT 'open' CHECK (status IN
                     ('open', 'sealed', 'departed', 'cancelled')),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK (origin_terminal <> destination_terminal)
             )
             """,
@@ -137,16 +139,16 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # the deposit money held against each lease. Invoice lines
             # gain an optional lease link plus rent period so monthly
             # rent bills through the existing invoice lifecycle.
-            """
+            f"""
             CREATE TABLE retail_units (
                 id INTEGER PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.STATION_FK}
                 kind TEXT NOT NULL CHECK (kind IN ('cafe', 'shop', 'kiosk',
                     'vending', 'office', 'storage', 'advertising')),
                 area_sqm INTEGER NOT NULL CHECK (area_sqm BETWEEN 1 AND 100000),
                 status TEXT NOT NULL DEFAULT 'available' CHECK (status IN
                     ('available', 'maintenance', 'closed')),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 UNIQUE (station_code, code)
             )
             """,
@@ -159,9 +161,9 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 created_at TEXT NOT NULL, created_by TEXT NOT NULL
             )
             """,
-            """
+            f"""
             CREATE TABLE retail_leases (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 unit_id INTEGER NOT NULL REFERENCES retail_units(id),
                 tenant_code TEXT NOT NULL REFERENCES retail_tenants(code),
                 starts_on TEXT NOT NULL, ends_on TEXT NOT NULL, break_on TEXT,
@@ -175,7 +177,7 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     ('active', 'ended', 'terminated')),
                 ended_on TEXT, end_reason TEXT, created_by TEXT NOT NULL,
                 renewed_from_id INTEGER REFERENCES retail_leases(id),
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 CHECK (ends_on > starts_on),
                 CHECK (break_on IS NULL OR
                     (break_on > starts_on AND break_on < ends_on))
@@ -238,10 +240,10 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # accessibility facilities. Facilities gain escalator and
             # hearing-loop kinds; assistance gains a missed outcome
             # with compensation due/paid/waived.
-            """
+            f"""
             CREATE TABLE station_facilities_new (
                 id INTEGER PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.STATION_FK}
                 kind TEXT NOT NULL CHECK (kind IN ('lift', 'ramp', 'escalator',
                     'hearing_loop', 'waiting_room', 'toilets', 'cafe',
                     'ticket_office', 'parking', 'cycle_storage',
@@ -289,9 +291,9 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (staffed_to_min IS NULL OR staffed_to_min > staffed_from_min)
             )
             """,
-            """
+            f"""
             CREATE TABLE accessibility_audits (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 audited_on TEXT NOT NULL, auditor TEXT NOT NULL, station_code TEXT NOT NULL
                     REFERENCES stations(code),
                 outcome TEXT NOT NULL CHECK (outcome IN ('pass', 'conditional',
@@ -303,7 +305,7 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     (expires_on > audited_on)
             )
             """,
-            """
+            f"""
             CREATE TABLE accessibility_outages (
                 id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE, station_code TEXT
                     NOT NULL REFERENCES stations(code),
@@ -314,7 +316,7 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 restored_on TEXT, note TEXT NOT NULL DEFAULT '',
                 status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open',
                     'restored')), reported_by TEXT NOT NULL, restored_by TEXT,
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 CHECK (expected_restore_on IS NULL
                     OR expected_restore_on >= started_on),
                 CHECK (restored_on IS NULL OR restored_on >= started_on),
@@ -372,14 +374,14 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # possessions and service changes, decided by a second
             # person against their residual risk. Scores and bands
             # are derived in the domain layer, never stored.
-            """
+            f"""
             CREATE TABLE safety_hazards (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 title TEXT NOT NULL, category TEXT NOT NULL CHECK (category IN
                     ('infrastructure', 'operations', 'rolling_stock', 'level_crossing',
                      'station', 'weather', 'human_factors', 'other')),
                 scope TEXT NOT NULL CHECK (scope IN ('station', 'section', 'network')),
-                station_code TEXT REFERENCES stations(code),
+                {ms.STATION_FK_NULL}
                 section_id INTEGER REFERENCES sections(id),
                 likelihood INTEGER NOT NULL CHECK (likelihood BETWEEN 1 AND 5),
                 severity INTEGER NOT NULL CHECK (severity BETWEEN 1 AND 5),
@@ -391,32 +393,32 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 owner TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open'
                     CHECK (status IN ('open', 'mitigated', 'closed')),
                 review_due_on TEXT NOT NULL, last_reviewed_on TEXT,
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 closed_by TEXT, closed_at TEXT,
                 CHECK ((scope = 'station') = (station_code IS NOT NULL)),
                 CHECK ((scope = 'section') = (section_id IS NOT NULL)),
                 CHECK ((status = 'closed') = (closed_at IS NOT NULL))
             )
             """,
-            """
+            f"""
             CREATE TABLE safety_actions (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 hazard_id INTEGER REFERENCES safety_hazards(id),
                 incident_id INTEGER REFERENCES incidents(id),
                 review_id INTEGER REFERENCES incident_reviews(id),
                 title TEXT NOT NULL, owner TEXT NOT NULL, due_on TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'open'
                     CHECK (status IN ('open', 'done', 'cancelled')),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 closed_by TEXT, closed_at TEXT,
                 CHECK (hazard_id IS NOT NULL OR incident_id IS NOT NULL
                     OR review_id IS NOT NULL),
                 CHECK ((status = 'open') = (closed_at IS NULL))
             )
             """,
-            """
+            f"""
             CREATE TABLE safety_assessments (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 kind TEXT NOT NULL CHECK (kind IN ('possession', 'service_change')),
                 possession_id INTEGER REFERENCES possessions(id),
                 title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
@@ -427,7 +429,7 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (residual_severity BETWEEN 1 AND 5),
                 status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN
                     ('draft', 'submitted', 'approved', 'refused')),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 submitted_by TEXT, submitted_at TEXT,
                 decided_by TEXT, decided_at TEXT, decision_note TEXT,
                 CHECK ((kind = 'possession') = (possession_id IS NOT NULL)),
