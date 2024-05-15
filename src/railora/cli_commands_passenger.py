@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import argparse
+
 import railora.departure_boards as boards
 import railora.feed_export as feed
 import railora.passenger_notices as notices
@@ -18,6 +20,39 @@ def _minutes(text: str, day_offset: int | None, field: str) -> int:
     return parse_clock(text, field=field) + 1440 * (day_offset or 0)
 
 
+def _feed_request(args: argparse.Namespace) -> feed.FeedRequest:
+    """The feed ask export and publish leaves share."""
+    return feed.FeedRequest(
+        args.date,
+        parse_clock(args.generated, field="generated"),
+        kind=args.kind or "full",
+        format=args.format or "json",
+        station_code=args.station,
+    )
+
+
+def _actual_report(args: argparse.Namespace) -> running.ActualReport:
+    """The reported actual record and correct leaves share."""
+    return running.ActualReport(
+        _minutes(args.actual, args.day_offset, "actual"),
+        reason=args.reason or "none",
+        source=args.source or "manual",
+        note=args.note or "",
+    )
+
+
+def _stop_event(args: argparse.Namespace) -> running.StopEvent:
+    """The stop-event address record and prediction leaves share."""
+    return running.StopEvent(args.service, args.date, args.seq, args.event)
+
+
+def _feed_handler(*, publish: bool) -> handlers.Handler:
+    """Export and publish leaves differ only in the domain call."""
+    if publish:
+        return lambda args, store: feed.publish_feed(store, args.actor, _feed_request(args))
+    return lambda args, store: feed.export_feed(store, _feed_request(args))
+
+
 def _notice_transition(target: str) -> handlers.Handler:
     return lambda args, store: notices.transition_notice(
         store,
@@ -31,25 +66,10 @@ def _notice_transition(target: str) -> handlers.Handler:
 
 PASSENGER_COMMANDS: dict[str, handlers.Handler] = {
     "record": lambda args, store: running.record_actual(
-        store,
-        args.actor,
-        args.service,
-        args.date,
-        stop_seq=args.seq,
-        event_kind=args.event,
-        actual_min=_minutes(args.actual, args.day_offset, "actual"),
-        reason=args.reason or "none",
-        source=args.source or "manual",
-        note=args.note or "",
+        store, args.actor, _stop_event(args), _actual_report(args)
     ).to_dict(),
     "correct": lambda args, store: running.correct_record(
-        store,
-        args.actor,
-        args.reference,
-        actual_min=_minutes(args.actual, args.day_offset, "actual"),
-        reason=args.reason or "none",
-        source=args.source or "manual",
-        note=args.note or "",
+        store, args.actor, args.reference, _actual_report(args)
     ).to_dict(),
     "records": handlers.listed_kwargs(
         running.list_records,
@@ -75,10 +95,7 @@ PASSENGER_COMMANDS: dict[str, handlers.Handler] = {
     "prediction": lambda args, store: predictions.issue_prediction(
         store,
         args.actor,
-        args.service,
-        args.date,
-        stop_seq=args.seq,
-        event_kind=args.event,
+        _stop_event(args),
         predicted_min=_minutes(args.predicted, args.day_offset, "predicted"),
         issued_min=parse_clock(args.issued, field="issued"),
         basis=args.basis or "manual",
@@ -102,30 +119,34 @@ PASSENGER_COMMANDS: dict[str, handlers.Handler] = {
     "accuracy": handlers.range_report(predictions.accuracy_report),
     "board": lambda args, store: boards.board(
         store,
-        args.station,
-        args.date,
-        at_min=parse_clock(args.at, field="at") if args.at else 0,
-        kind=args.kind or "departures",
-        platform=args.platform,
-        window_min=args.window or boards.DEFAULT_WINDOW_MIN,
-        limit=args.limit or boards.DEFAULT_LIMIT,
+        boards.BoardRequest(
+            args.station,
+            args.date,
+            at_min=parse_clock(args.at, field="at") if args.at else 0,
+            kind=args.kind or "departures",
+            platform=args.platform,
+            window_min=args.window or boards.DEFAULT_WINDOW_MIN,
+            limit=args.limit or boards.DEFAULT_LIMIT,
+        ),
     ),
     "alterations": handlers.call(boards.alterations_feed, "date"),
     "notice-create": lambda args, store: notices.create_notice(
         store,
         args.actor,
-        headline=args.headline,
-        body=args.body,
-        channel=args.channel,
-        valid_on=args.on_date,
-        valid_from_min=parse_clock(args.from_time, field="from"),
-        valid_to_min=parse_clock(args.to_time, field="to"),
-        severity=args.severity or "info",
-        station_code=args.station,
-        service_code=args.service,
-        service_date=args.service_date,
-        disruption_reference=args.disruption,
-        weather_notice_reference=args.weather_notice,
+        notices.NoticeDraft(
+            args.headline,
+            args.body,
+            args.channel,
+            args.on_date,
+            parse_clock(args.from_time, field="from"),
+            parse_clock(args.to_time, field="to"),
+            severity=args.severity or "info",
+            station_code=args.station,
+            service_code=args.service,
+            service_date=args.service_date,
+            disruption_reference=args.disruption,
+            weather_notice_reference=args.weather_notice,
+        ),
     ).to_dict(),
     "notices": handlers.listed_kwargs(
         notices.list_notices,
@@ -149,23 +170,8 @@ PASSENGER_COMMANDS: dict[str, handlers.Handler] = {
         )
     ),
     "coverage": handlers.call(notices.coverage_report, "date"),
-    "feed-export": lambda args, store: feed.export_feed(
-        store,
-        args.date,
-        generated_min=parse_clock(args.generated, field="generated"),
-        kind=args.kind or "full",
-        format=args.format or "json",
-        station_code=args.station,
-    ),
-    "feed-publish": lambda args, store: feed.publish_feed(
-        store,
-        args.actor,
-        args.date,
-        generated_min=parse_clock(args.generated, field="generated"),
-        kind=args.kind or "full",
-        format=args.format or "json",
-        station_code=args.station,
-    ),
+    "feed-export": _feed_handler(publish=False),
+    "feed-publish": _feed_handler(publish=True),
     "feed-publications": handlers.listed_kwargs(
         feed.list_publications, on_date=None, feed_kind="kind", status=None
     ),

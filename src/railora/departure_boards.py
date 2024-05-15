@@ -13,6 +13,8 @@ with whether a published notice told passengers about it.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from railora import network, passenger_notices, predictions, records, running, timetable, values
 from railora.store import Store
 
@@ -20,6 +22,23 @@ BOARD_KINDS = ("departures", "arrivals")
 DEFAULT_WINDOW_MIN = 120
 MAX_WINDOW_MIN = 2880
 DEFAULT_LIMIT = 50
+
+
+@dataclass(frozen=True)
+class BoardRequest:
+    """One board question: station, date, minute, window and cap.
+
+    The CLI, the feed builder and tests ask the same question;
+    stating it as a value keeps the defaults in one place.
+    """
+
+    station_code: str
+    on_date: str
+    at_min: int = 0
+    kind: str = "departures"
+    platform: int | None = None
+    window_min: int = DEFAULT_WINDOW_MIN
+    limit: int = DEFAULT_LIMIT
 
 
 def _alterations_by_service(store: Store, on_date: str) -> dict[str, dict[str, object]]:
@@ -56,17 +75,7 @@ def _expected_min(
     return planned_min, "timetable"
 
 
-def board(
-    store: Store,
-    station_code: str,
-    on_date: str,
-    *,
-    at_min: int = 0,
-    kind: str = "departures",
-    platform: int | None = None,
-    window_min: int = DEFAULT_WINDOW_MIN,
-    limit: int = DEFAULT_LIMIT,
-) -> values.Report:
+def board(store: Store, request: BoardRequest) -> values.Report:
     """One station's board at a minute, expected-time order.
 
     Cancelled and altered services stay on the board with their
@@ -74,14 +83,16 @@ def board(
     minute. The window and limit are explicit in the answer, and
     truncation is stated, never silent.
     """
-    station = network.get_station(store, station_code)
-    day = values.parse_date(on_date, field="date").isoformat()
-    moment = values.int_range(at_min, "at_min", 0, running.MAX_EVENT_MIN)
-    board_kind = values.require_choice(kind, BOARD_KINDS, field="kind")
-    window = values.int_range(window_min, "window_min", 1, MAX_WINDOW_MIN)
-    capped = values.int_range(limit, "limit", 1, 500)
+    station = network.get_station(store, request.station_code)
+    day = values.judged_day(request.on_date)
+    moment = values.int_range(request.at_min, "at_min", 0, running.MAX_EVENT_MIN)
+    board_kind = values.require_choice(request.kind, BOARD_KINDS, field="kind")
+    window = values.int_range(request.window_min, "window_min", 1, MAX_WINDOW_MIN)
+    capped = values.int_range(request.limit, "limit", 1, 500)
     wanted_platform = (
-        values.int_range(platform, "platform", 1, 40) if platform is not None else None
+        values.int_range(request.platform, "platform", 1, 40)
+        if request.platform is not None
+        else None
     )
     event_kind = "departure" if board_kind == "departures" else "arrival"
     alterations = _alterations_by_service(store, day)
@@ -179,7 +190,7 @@ def alterations_feed(store: Store, on_date: str) -> values.Report:
     with no alteration row still appear, because passengers do
     not care which register cancelled their train.
     """
-    day = values.parse_date(on_date, field="date").isoformat()
+    day = values.judged_day(on_date)
     entries = records.dict_rows(
         store,
         "SELECT a.reference AS reference, a.kind AS kind, a.status AS status, "

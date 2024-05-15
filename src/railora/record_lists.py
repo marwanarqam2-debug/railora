@@ -184,6 +184,21 @@ def choice_filter(
     )
 
 
+def choice_filters(
+    *specs: tuple[str, str, tuple[str, ...]] | tuple[str, str, tuple[str, ...], str],
+) -> tuple[StoreFilterSpec, ...]:
+    """Several choice filters declared as data, field defaulting to keyword.
+
+    Registers filtering by status, reason, channel and the like
+    restated one ``choice_filter`` call per column; the table of
+    (keyword, column, choices[, field]) states the same once.
+    """
+    return tuple(
+        choice_filter(spec[0], spec[1], spec[2], field=spec[3] if len(spec) > 3 else spec[0])
+        for spec in specs
+    )
+
+
 def date_filter(keyword: str, column: str, *, field: str = "on") -> StoreFilterSpec:
     """An optional-date list filter, bound as ISO text."""
     return (

@@ -10,44 +10,17 @@ from railora import (
     feed_export,
     interchange,
     observability,
-    passenger_notices,
     passenger_reference,
-    running,
 )
 from railora.values import parse_clock
 from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
 
 
 class FeedTests(ServiceTestCase):
-    def publish_notice(self) -> passenger_notices.PassengerNotice:
-        notice = passenger_notices.create_notice(
-            self.store,
-            "sam",
-            headline="=Delays at Brookfield",
-            body="Signal failure.",
-            channel="online",
-            valid_on=DAY,
-            valid_from_min=parse_clock("09:00"),
-            valid_to_min=parse_clock("12:00"),
-        )
-        return passenger_notices.transition_notice(
-            self.store, "sam", notice.reference, "published", at_min=parse_clock("09:05")
-        )
-
     def test_export_validates_against_contract(self) -> None:
-        self.publish_notice()
-        running.record_actual(
-            self.store,
-            "sam",
-            "IC1",
-            DAY,
-            stop_seq=1,
-            event_kind="departure",
-            actual_min=parse_clock("09:07"),
-            reason="crew",
-        )
+        self.seed_passenger()
         exported = feed_export.export_feed(
-            self.store, DAY, generated_min=parse_clock("09:10"), kind="full"
+            self.store, feed_export.FeedRequest(DAY, parse_clock("09:10"), kind="full")
         )
         validation = exported["validation"]
         assert isinstance(validation, dict)
@@ -60,7 +33,9 @@ class FeedTests(ServiceTestCase):
         self.assertEqual(len(str(exported["checksum"])), 64)
 
     def test_contract_refuses_bad_payloads_by_field(self) -> None:
-        payload = feed_export.build_feed(self.store, DAY, generated_min=parse_clock("09:10"))
+        payload = feed_export.build_feed(
+            self.store, feed_export.FeedRequest(DAY, parse_clock("09:10"))
+        )
         payload["departures"] = [
             {
                 "service": "IC1",
@@ -86,13 +61,10 @@ class FeedTests(ServiceTestCase):
         self.assertIn("delay_min", fields)
 
     def test_csv_export_neutralises_formula_cells(self) -> None:
-        self.publish_notice()
+        self.publish_notice(headline="=Delays at Brookfield")
         exported = feed_export.export_feed(
             self.store,
-            DAY,
-            generated_min=parse_clock("09:10"),
-            kind="notices",
-            format="csv",
+            feed_export.FeedRequest(DAY, parse_clock("09:10"), kind="notices", format="csv"),
         )
         content = str(exported["content"])
         self.assertIn("'=Delays at Brookfield", content)
@@ -100,7 +72,7 @@ class FeedTests(ServiceTestCase):
 
     def test_publish_records_and_health_ages(self) -> None:
         published = feed_export.publish_feed(
-            self.store, "sam", DAY, generated_min=parse_clock("09:10"), kind="full"
+            self.store, "sam", feed_export.FeedRequest(DAY, parse_clock("09:10"), kind="full")
         )
         self.assertEqual(published["status"], "published")
         fresh = feed_export.feed_health(self.store, DAY, at_min=parse_clock("09:20"))
@@ -122,17 +94,7 @@ class FeedTests(ServiceTestCase):
         self.assertTrue(all(kind["age_min"] is None for kind in kinds))
 
     def test_interchange_round_trip_carries_running_and_notices(self) -> None:
-        self.publish_notice()
-        running.record_actual(
-            self.store,
-            "sam",
-            "IC1",
-            DAY,
-            stop_seq=1,
-            event_kind="departure",
-            actual_min=parse_clock("09:07"),
-            reason="crew",
-        )
+        self.seed_passenger()
         payload = interchange.export_network(self.store)
         verdict = interchange.validate_import(payload)
         self.assertTrue(verdict["valid"], verdict)
@@ -158,17 +120,7 @@ class FeedTests(ServiceTestCase):
                 upgraded.close()
 
     def test_health_and_metrics_carry_passenger_signals(self) -> None:
-        self.publish_notice()
-        running.record_actual(
-            self.store,
-            "sam",
-            "IC1",
-            DAY,
-            stop_seq=1,
-            event_kind="departure",
-            actual_min=parse_clock("09:07"),
-            reason="crew",
-        )
+        self.seed_passenger()
         health = observability.health(self.store, on_date=DAY)
         warnings = health["warnings"]
         assert isinstance(warnings, dict)

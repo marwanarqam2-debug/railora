@@ -198,3 +198,18 @@ def dated_horizon(parser: argparse.ArgumentParser) -> None:
     """A dated plan leaf: required --on plus optional --horizon-days."""
     on(parser, required=True)
     horizon_days(parser)
+
+
+def reference_leaves(group: SubParsers, glossary_help: str, standards_help: str) -> None:
+    """The handbook/glossary/standards trio every reference group ends with.
+
+    Each domain states only its glossary and standards help text;
+    the leaf names and search options are one declaration here,
+    matching the dispatch trio in cli_handlers.reference_commands.
+    """
+    handbook = leaf(group, "handbook", "operator handbook by topic")
+    option_flags(handbook, "--topic", "--search")
+    glossary = leaf(group, "glossary", glossary_help)
+    option_flags(glossary, "--term", "--search")
+    standards = leaf(group, "standards", standards_help)
+    option_flags(standards, "--standard", "--search")

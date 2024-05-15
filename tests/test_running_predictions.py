@@ -18,20 +18,8 @@ from railora_fixtures import DAY, ServiceTestCase
 
 
 class RunningRecordTests(ServiceTestCase):
-    def record(self, seq: int, event: str, actual: str, **kwargs: object) -> running.RunningRecord:
-        return running.record_actual(
-            self.store,
-            "sam",
-            "IC1",
-            DAY,
-            stop_seq=seq,
-            event_kind=event,
-            actual_min=parse_clock(actual),
-            **kwargs,  # type: ignore[arg-type]
-        )
-
     def test_record_freezes_plan_and_derives_delay(self) -> None:
-        record = self.record(2, "arrival", "09:21", reason="signal", source="signalling")
+        record = self.record_actual(2, "arrival", "09:21", reason="signal", source="signalling")
         self.assertEqual(record.planned_min, parse_clock("09:15"))
         self.assertEqual(record.delay_min, 6)
         self.assertTrue(record.late)
@@ -42,23 +30,23 @@ class RunningRecordTests(ServiceTestCase):
         self.assertNotIn("service_id", presented)
 
     def test_early_and_on_time_need_no_reason(self) -> None:
-        early = self.record(1, "departure", "08:58")
+        early = self.record_actual(1, "departure", "08:58")
         self.assertEqual(early.delay_min, -2)
         self.assertFalse(early.late)
 
     def test_late_without_reason_is_refused(self) -> None:
         with self.assert_error("running_reason_required"):
-            self.record(2, "arrival", "09:25")
+            self.record_actual(2, "arrival", "09:25")
 
     def test_duplicate_live_record_is_refused(self) -> None:
-        self.record(1, "departure", "09:01")
+        self.record_actual(1, "departure", "09:01")
         with self.assert_error("running_exists"):
-            self.record(1, "departure", "09:02")
+            self.record_actual(1, "departure", "09:02")
 
     def test_correction_supersedes_and_keeps_history(self) -> None:
-        first = self.record(2, "arrival", "09:21", reason="signal")
+        first = self.record_actual(2, "arrival", "09:21", reason="signal")
         corrected = running.correct_record(
-            self.store, "sam", first.reference, actual_min=parse_clock("09:18")
+            self.store, "sam", first.reference, running.ActualReport(parse_clock("09:18"))
         )
         self.assertEqual(corrected.delay_min, 3)
         self.assertEqual(corrected.supersedes_reference, first.reference)
@@ -67,13 +55,13 @@ class RunningRecordTests(ServiceTestCase):
         self.assertEqual([record.reference for record in live], [corrected.reference])
         with self.assert_error("running_not_live"):
             running.correct_record(
-                self.store, "sam", first.reference, actual_min=parse_clock("09:19")
+                self.store, "sam", first.reference, running.ActualReport(parse_clock("09:19"))
             )
 
     def test_actual_times_may_not_run_backwards(self) -> None:
-        self.record(2, "departure", "09:30", reason="congestion")
+        self.record_actual(2, "departure", "09:30", reason="congestion")
         with self.assert_error("running_out_of_order"):
-            self.record(1, "departure", "09:35", reason="crew")
+            self.record_actual(1, "departure", "09:35", reason="crew")
 
     def test_draft_and_cancelled_services_have_no_running(self) -> None:
         timetable.create_service(self.store, "sam", "IC9", DAY)
@@ -82,23 +70,20 @@ class RunningRecordTests(ServiceTestCase):
             running.record_actual(
                 self.store,
                 "sam",
-                "IC9",
-                DAY,
-                stop_seq=1,
-                event_kind="departure",
-                actual_min=parse_clock("10:01"),
+                running.StopEvent("IC9", DAY, 1, "departure"),
+                running.ActualReport(parse_clock("10:01")),
             )
 
     def test_unknown_stop_and_unplanned_event_are_refused(self) -> None:
         with self.assert_error("running_no_stop"):
-            self.record(9, "arrival", "09:40")
+            self.record_actual(9, "arrival", "09:40")
         with self.assert_error("running_no_planned_event"):
-            self.record(1, "arrival", "08:59")
+            self.record_actual(1, "arrival", "08:59")
 
     def test_service_running_and_delay_report(self) -> None:
-        self.record(1, "departure", "09:06", reason="crew", source="crew")
-        self.record(2, "arrival", "09:21", reason="signal")
-        self.record(3, "arrival", "09:33")
+        self.record_actual(1, "departure", "09:06", reason="crew", source="crew")
+        self.record_actual(2, "arrival", "09:21", reason="signal")
+        self.record_actual(3, "arrival", "09:33")
         detail = running_reports.service_running(self.store, "IC1", DAY)
         self.assertEqual(detail["reported_events"], 3)
         self.assertEqual(detail["planned_events"], 4)
@@ -115,7 +100,7 @@ class RunningRecordTests(ServiceTestCase):
         self.assertEqual(worst[0]["service"], "IC1")
 
     def test_list_filters_validate(self) -> None:
-        self.record(1, "departure", "09:01")
+        self.record_actual(1, "departure", "09:01")
         self.assertEqual(len(running.list_records(self.store, on_date=DAY)), 1)
         self.assertEqual(running.list_records(self.store, station_code="CRD"), [])
         with self.assert_error("validation_error"):
@@ -124,16 +109,7 @@ class RunningRecordTests(ServiceTestCase):
 
 class PredictionTests(ServiceTestCase):
     def test_propagation_from_running_delay(self) -> None:
-        running.record_actual(
-            self.store,
-            "sam",
-            "IC1",
-            DAY,
-            stop_seq=1,
-            event_kind="departure",
-            actual_min=parse_clock("09:08"),
-            reason="late_inbound",
-        )
+        self.record_actual(1, "departure", "09:08", reason="late_inbound")
         issued = predictions.predict_service(
             self.store, "sam", "IC1", DAY, issued_min=parse_clock("09:09")
         )
@@ -178,53 +154,17 @@ class PredictionTests(ServiceTestCase):
         self.assertTrue(all(item.predicted_min >= parse_clock("09:20") for item in issued))
 
     def test_manual_prediction_supersedes_and_refuses_ran_event(self) -> None:
-        first = predictions.issue_prediction(
-            self.store,
-            "sam",
-            "IC1",
-            DAY,
-            stop_seq=3,
-            event_kind="arrival",
-            predicted_min=parse_clock("09:40"),
-            issued_min=parse_clock("09:05"),
-        )
-        second = predictions.issue_prediction(
-            self.store,
-            "sam",
-            "IC1",
-            DAY,
-            stop_seq=3,
-            event_kind="arrival",
-            predicted_min=parse_clock("09:36"),
-            issued_min=parse_clock("09:12"),
-        )
+        first = self.issue_prediction(3, "arrival", "09:40", "09:05")
+        second = self.issue_prediction(3, "arrival", "09:36", "09:12")
         self.assertEqual(
             predictions.get_prediction(self.store, first.reference).status, "superseded"
         )
         live = predictions.live_prediction(self.store, second.service_id, 3, "arrival")
         assert live is not None
         self.assertEqual(live.reference, second.reference)
-        running.record_actual(
-            self.store,
-            "sam",
-            "IC1",
-            DAY,
-            stop_seq=3,
-            event_kind="arrival",
-            actual_min=parse_clock("09:35"),
-            reason="signal",
-        )
+        self.record_actual(3, "arrival", "09:35", reason="signal")
         with self.assert_error("prediction_already_ran"):
-            predictions.issue_prediction(
-                self.store,
-                "sam",
-                "IC1",
-                DAY,
-                stop_seq=3,
-                event_kind="arrival",
-                predicted_min=parse_clock("09:36"),
-                issued_min=parse_clock("09:20"),
-            )
+            self.issue_prediction(3, "arrival", "09:36", "09:20")
 
     def test_expire_and_withdraw(self) -> None:
         issued = predictions.predict_service(
@@ -238,59 +178,14 @@ class PredictionTests(ServiceTestCase):
             predictions.withdraw_prediction(self.store, "sam", issued[0].reference)
 
     def test_accuracy_judges_forecasts_and_excludes_hindsight(self) -> None:
-        predictions.issue_prediction(
-            self.store,
-            "sam",
-            "IC1",
-            DAY,
-            stop_seq=2,
-            event_kind="arrival",
-            predicted_min=parse_clock("09:20"),
-            issued_min=parse_clock("09:05"),
-        )
-        predictions.issue_prediction(
-            self.store,
-            "sam",
-            "IC1",
-            DAY,
-            stop_seq=3,
-            event_kind="arrival",
-            predicted_min=parse_clock("09:34"),
-            issued_min=parse_clock("09:05"),
-        )
-        running.record_actual(
-            self.store,
-            "sam",
-            "IC1",
-            DAY,
-            stop_seq=2,
-            event_kind="arrival",
-            actual_min=parse_clock("09:21"),
-            reason="signal",
-        )
-        running.record_actual(
-            self.store,
-            "sam",
-            "IC1",
-            DAY,
-            stop_seq=3,
-            event_kind="arrival",
-            actual_min=parse_clock("09:30"),
-        )
+        self.issue_prediction(2, "arrival", "09:20", "09:05")
+        self.issue_prediction(3, "arrival", "09:34", "09:05")
+        self.record_actual(2, "arrival", "09:21", reason="signal")
+        self.record_actual(3, "arrival", "09:30")
         # Hindsight: issued after the BRK arrival, superseding nothing
         # live at the time passengers could have used it.
-        store_prediction = predictions.issue_prediction
         with self.assert_error("prediction_already_ran"):
-            store_prediction(
-                self.store,
-                "sam",
-                "IC1",
-                DAY,
-                stop_seq=2,
-                event_kind="arrival",
-                predicted_min=parse_clock("09:21"),
-                issued_min=parse_clock("09:25"),
-            )
+            self.issue_prediction(2, "arrival", "09:21", "09:25")
         report = predictions.accuracy_report(self.store, DAY, DAY)
         self.assertEqual(report["predictions"], 2)
         self.assertEqual(report["mean_absolute_error_min"], 2.5)
@@ -300,15 +195,7 @@ class PredictionTests(ServiceTestCase):
 
     def test_completed_service_still_records(self) -> None:
         scheduling.transition_service(self.store, "sam", "IC1", DAY, "completed")
-        record = running.record_actual(
-            self.store,
-            "sam",
-            "IC1",
-            DAY,
-            stop_seq=3,
-            event_kind="arrival",
-            actual_min=parse_clock("09:31"),
-        )
+        record = self.record_actual(3, "arrival", "09:31")
         self.assertEqual(record.delay_min, 1)
 
 

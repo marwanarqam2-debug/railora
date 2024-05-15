@@ -364,10 +364,7 @@ WARNING_COUNTS: tuple[tuple[str, str], ...] = (
         "ON s.id = r.service_id WHERE r.status = 'live' "
         "AND r.delay_min >= 5 AND s.service_date = ?) ",
     ),
-    (
-        "draft_passenger_notices",
-        "(SELECT COUNT(*) FROM passenger_notices WHERE status = 'draft') ",
-    ),
+    ("draft_passenger_notices", "(SELECT COUNT(*) FROM passenger_notices WHERE status = 'draft') "),
     (
         "published_passenger_notices_on_day",
         "(SELECT COUNT(*) FROM passenger_notices WHERE status = 'published' AND valid_on = ?) ",

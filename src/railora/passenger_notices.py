@@ -35,6 +35,30 @@ _NOTICE_TRANSITIONS: Transitions = {
 
 
 @dataclass(frozen=True)
+class NoticeDraft:
+    """One announcement as drafted, before the register judges it.
+
+    Headline, channel, validity window and optional links travel
+    together from CLI, interchange import and tests into
+    :func:`create_notice`, stated once instead of as fourteen
+    loose keyword arguments in the same order everywhere.
+    """
+
+    headline: str
+    body: str
+    channel: str
+    valid_on: str
+    valid_from_min: int
+    valid_to_min: int
+    severity: str = "info"
+    station_code: str | None = None
+    service_code: str | None = None
+    service_date: str | None = None
+    disruption_reference: str | None = None
+    weather_notice_reference: str | None = None
+
+
+@dataclass(frozen=True)
 class PassengerNotice(records.ReferencedRecord):
     id: int
     reference: str
@@ -108,71 +132,59 @@ list_notices = records.list_factory(
     (
         records.date_filter("on_date", "n.valid_on", field="date"),
         records.station_filter("n.station_code"),
-        records.choice_filter("status", "n.status", NOTICE_STATUSES, field="status"),
-        records.choice_filter("channel", "n.channel", NOTICE_CHANNELS, field="channel"),
-        records.choice_filter("severity", "n.severity", NOTICE_SEVERITIES, field="severity"),
+        *records.choice_filters(
+            ("status", "n.status", NOTICE_STATUSES),
+            ("channel", "n.channel", NOTICE_CHANNELS),
+            ("severity", "n.severity", NOTICE_SEVERITIES),
+        ),
     ),
 )
 
 
-def create_notice(
-    store: Store,
-    actor: str | None,
-    *,
-    headline: str,
-    body: str,
-    channel: str,
-    valid_on: str,
-    valid_from_min: int,
-    valid_to_min: int,
-    severity: str = "info",
-    station_code: str | None = None,
-    service_code: str | None = None,
-    service_date: str | None = None,
-    disruption_reference: str | None = None,
-    weather_notice_reference: str | None = None,
-) -> PassengerNotice:
+def create_notice(store: Store, actor: str | None, draft: NoticeDraft) -> PassengerNotice:
     """Draft one announcement, linked to what it concerns.
 
     Station channels must name their station; a service link
     names code and date together; disruption and weather links
     resolve by reference. An unlinked notice is network-wide.
     """
-    checked_headline = values.require_text(headline, field="headline", max_length=160)
-    checked_body = values.require_text(body, field="body", max_length=1000)
-    checked_channel = values.require_choice(channel, NOTICE_CHANNELS, field="channel")
-    checked_severity = values.require_choice(severity, NOTICE_SEVERITIES, field="severity")
-    valid_day = values.parse_date(valid_on, field="valid date").isoformat()
-    valid_from = values.int_range(valid_from_min, "valid_from_min", 0, 2879)
-    valid_to = values.int_range(valid_to_min, "valid_to_min", 1, 2879)
+    checked_headline = values.require_text(draft.headline, field="headline", max_length=160)
+    checked_body = values.require_text(draft.body, field="body", max_length=1000)
+    checked_channel = values.require_choice(draft.channel, NOTICE_CHANNELS, field="channel")
+    checked_severity = values.require_choice(draft.severity, NOTICE_SEVERITIES, field="severity")
+    valid_day = values.judged_day(draft.valid_on)
+    valid_from = values.int_range(draft.valid_from_min, "valid_from_min", 0, 2879)
+    valid_to = values.int_range(draft.valid_to_min, "valid_to_min", 1, 2879)
     if valid_to <= valid_from:
         raise ConflictError(
             "notice validity must end after it starts", code="notice_validity_window"
         )
-    if checked_channel in STATION_CHANNELS and not station_code:
+    if checked_channel in STATION_CHANNELS and not draft.station_code:
         raise ConflictError(
             f"a {checked_channel} notice must name its station",
             code="notice_station_required",
         )
-    if bool(service_code) != bool(service_date):
+    if bool(draft.service_code) != bool(draft.service_date):
         raise ConflictError(
             "a service link names service code and date together",
             code="notice_service_link",
         )
     with store.mutation(actor) as who:
-        station = network.require_station_code(store, station_code) if station_code else None
+        station = (
+            network.require_station_code(store, draft.station_code) if draft.station_code else None
+        )
         service_id = (
-            timetable.get_service(store, service_code or "", service_date or "").id
-            if service_code
+            timetable.get_service(store, draft.service_code or "", draft.service_date or "").id
+            if draft.service_code
             else None
         )
         disruption_id = records.linked_reference_id(
-            store, "disruptions", disruption_reference, "disruption", "disruption_missing"
+            store, "disruptions", draft.disruption_reference, "disruption", "disruption_missing"
         )
         weather_reference = records.linked_reference(
             store,
             "weather_notices",
-            weather_notice_reference,
+            draft.weather_notice_reference,
             "weather notice",
             "weather_notice_missing",
         )
@@ -203,13 +215,7 @@ def create_notice(
 
 
 def transition_notice(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    target: str,
-    *,
-    at_min: int,
-    reason: str = "",
+    store: Store, actor: str | None, reference: str, target: str, *, at_min: int, reason: str = ""
 ) -> PassengerNotice:
     """Publish, expire or withdraw a notice at a stated minute.
 
@@ -264,7 +270,7 @@ def live_notices(
     and online ones; a service scope shows its own plus the
     disruption notices for alterations on it. Unscoped shows all.
     """
-    day = values.parse_date(on_date, field="date").isoformat()
+    day = values.judged_day(on_date)
     moment = values.int_range(at_min, "at_min", 0, 2879)
     station = network.require_station_code(store, station_code) if station_code else None
     service = timetable.get_service(store, service_code, day).id if service_code else None
@@ -287,7 +293,7 @@ def coverage_report(store: Store, on_date: str) -> values.Report:
     published notice naming the service or its disruption, are
     the two silences passengers experience as no information.
     """
-    day = values.parse_date(on_date, field="date").isoformat()
+    day = values.judged_day(on_date)
     silent_disruptions = records.dict_rows(
         store,
         "SELECT d.reference AS reference, d.cause AS cause, "

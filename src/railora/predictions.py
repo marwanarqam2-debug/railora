@@ -14,7 +14,6 @@ passengers actually experienced.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import ClassVar
 
 from railora import observability, records, running, timetable, values
 from railora.errors import ConflictError, StateError, ValidationError
@@ -29,14 +28,7 @@ CONFIDENCE_HORIZON_MIN = 60
 
 
 @dataclass(frozen=True)
-class Prediction(records.ReferencedRecord):
-    id: int
-    reference: str
-    service_id: int
-    stop_seq: int
-    station_code: str
-    event_kind: str
-    planned_min: int
+class Prediction(running.StopEventRecord):
     predicted_min: int
     delay_min: int
     basis: str
@@ -50,7 +42,6 @@ class Prediction(records.ReferencedRecord):
     service_date: str = ""
 
     presentation_drop_extra = ("service_id", "planned_min", "predicted_min", "issued_min")
-    presentation_rename: ClassVar[dict[str, str]] = {"station_code": "station"}
     presentation_clocks = (
         ("planned", "planned_min"),
         ("predicted", "predicted_min"),
@@ -76,8 +67,10 @@ list_predictions = records.list_factory(
         records.date_filter("on_date", "s.service_date", field="date"),
         records.code_filter("service_code", "s.code", field="service code"),
         records.station_filter("p.station_code"),
-        records.choice_filter("status", "p.status", PREDICTION_STATUSES, field="status"),
-        records.choice_filter("basis", "p.basis", PREDICTION_BASES, field="basis"),
+        *records.choice_filters(
+            ("status", "p.status", PREDICTION_STATUSES),
+            ("basis", "p.basis", PREDICTION_BASES),
+        ),
     ),
 )
 
@@ -130,12 +123,9 @@ def _issue(
         "issued_on, issued_min, issued_by, created_at) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
-            reference,
-            service.id,
-            stop.seq,
-            stop.station_code,
-            event_kind,
-            planned_min,
+            *running.stop_event_values(
+                reference, service.id, stop.seq, stop.station_code, event_kind, planned_min
+            ),
             predicted_min,
             predicted_min - planned_min,
             basis,
@@ -151,11 +141,8 @@ def _issue(
 def issue_prediction(
     store: Store,
     actor: str | None,
-    service_code: str,
-    service_date: str,
+    event: running.StopEvent,
     *,
-    stop_seq: int,
-    event_kind: str,
     predicted_min: int,
     issued_min: int,
     basis: str = "manual",
@@ -174,9 +161,9 @@ def issue_prediction(
     issued = values.int_range(issued_min, "issued_min", 0, running.MAX_EVENT_MIN)
     predicted = values.int_range(predicted_min, "predicted_min", 0, running.MAX_EVENT_MIN)
     with store.mutation(actor) as who:
-        service = timetable.get_service(store, service_code, service_date)
+        service = timetable.get_service(store, event.service_code, event.service_date)
         running.require_runnable(service)
-        stop, planned = running.planned_event(service, stop_seq, event_kind)
+        stop, planned = running.planned_event(service, event.stop_seq, event.event_kind)
         if checked_basis == "timetable" and predicted != planned:
             raise ValidationError(
                 "a timetable prediction restates the plan; use basis manual",
@@ -185,11 +172,11 @@ def issue_prediction(
         reported = store.fetchone(
             "SELECT reference FROM running_records WHERE service_id = ? "
             "AND stop_seq = ? AND event_kind = ? AND status = 'live'",
-            (service.id, stop.seq, event_kind),
+            (service.id, stop.seq, event.event_kind),
         )
         if reported is not None:
             raise ConflictError(
-                f"{service.code} stop {stop.seq} {event_kind} already ran "
+                f"{service.code} stop {stop.seq} {event.event_kind} already ran "
                 f"({reported['reference']}); nothing left to predict",
                 code="prediction_already_ran",
             )
@@ -198,7 +185,7 @@ def issue_prediction(
             who,
             service,
             stop,
-            event_kind,
+            event.event_kind,
             planned,
             predicted,
             basis=checked_basis,
@@ -223,12 +210,7 @@ def _alteration_delay(store: Store, service: timetable.Service) -> int | None:
 
 
 def predict_service(
-    store: Store,
-    actor: str | None,
-    service_code: str,
-    service_date: str,
-    *,
-    issued_min: int,
+    store: Store, actor: str | None, service_code: str, service_date: str, *, issued_min: int
 ) -> list[Prediction]:
     """Propagate current running to every unreported stop event.
 
@@ -274,15 +256,15 @@ def predict_service(
                         planned,
                         predicted,
                         basis=event_basis,
-                        confidence=_confidence(event_basis, predicted - issued),
                         issued_min=issued,
+                        confidence=_confidence(event_basis, predicted - issued),
                     )
                 )
     observability.log_event(
         "prediction.propagated",
         entity="service",
-        reference=f"{service_code}@{service_date}",
         actor=who,
+        reference=f"{service_code}@{service_date}",
         detail=f"{len(references)} predictions, basis {basis}",
     )
     return [get_prediction(store, reference) for reference in references]
@@ -296,7 +278,7 @@ def expire_predictions(
     Expiry is the tidy end of a prediction nobody superseded;
     accuracy still judges it against the actual when one lands.
     """
-    day = values.parse_date(on_date, field="date").isoformat()
+    day = values.judged_day(on_date)
     moment = values.int_range(at_min, "at_min", 0, running.MAX_EVENT_MIN)
     with store.mutation(actor) as who:
         cursor = store.execute(

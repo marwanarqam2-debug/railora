@@ -366,14 +366,18 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
         running.record_actual(
             store,
             who,
-            str(row["service_code"]),
-            str(row["service_date"]),
-            stop_seq=int(row["stop_seq"]),
-            event_kind=str(row["event_kind"]),
-            actual_min=int(row["actual_min"]),
-            reason=str(row.get("reason") or "none"),
-            source=str(row.get("source") or "manual"),
-            note=str(row.get("note") or ""),
+            running.StopEvent(
+                str(row["service_code"]),
+                str(row["service_date"]),
+                int(row["stop_seq"]),
+                str(row["event_kind"]),
+            ),
+            running.ActualReport(
+                int(row["actual_min"]),
+                reason=str(row.get("reason") or "none"),
+                source=str(row.get("source") or "manual"),
+                note=str(row.get("note") or ""),
+            ),
         )
 
     def add_passenger_notice(row: dict[str, Any]) -> None:
@@ -382,18 +386,20 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
         passenger_notices.create_notice(
             store,
             who,
-            headline=str(row["headline"]),
-            body=str(row["body"]),
-            channel=str(row["channel"]),
-            valid_on=str(row["valid_on"]),
-            valid_from_min=int(row["valid_from_min"]),
-            valid_to_min=int(row["valid_to_min"]),
-            severity=str(row.get("severity") or "info"),
-            station_code=row.get("station_code"),
-            service_code=row.get("service_code"),
-            service_date=row.get("service_date"),
-            disruption_reference=row.get("disruption_reference"),
-            weather_notice_reference=row.get("weather_notice_reference"),
+            passenger_notices.NoticeDraft(
+                str(row["headline"]),
+                str(row["body"]),
+                str(row["channel"]),
+                str(row["valid_on"]),
+                int(row["valid_from_min"]),
+                int(row["valid_to_min"]),
+                severity=str(row.get("severity") or "info"),
+                station_code=row.get("station_code"),
+                service_code=row.get("service_code"),
+                service_date=row.get("service_date"),
+                disruption_reference=row.get("disruption_reference"),
+                weather_notice_reference=row.get("weather_notice_reference"),
+            ),
         )
 
     with store.transaction():

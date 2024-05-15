@@ -127,9 +127,6 @@ def add_passenger_commands(commands: helpers.SubParsers) -> None:
     health = helpers.leaf(passenger, "feed-health", "stale-feed detection", "date")
     _clock_option(health, "--at")
 
-    handbook = helpers.leaf(passenger, "handbook", "operator handbook by topic")
-    helpers.option_flags(handbook, "--topic", "--search")
-    glossary = helpers.leaf(passenger, "glossary", "passenger terms as enforced")
-    helpers.option_flags(glossary, "--term", "--search")
-    standards = helpers.leaf(passenger, "standards", "enforced limits and thresholds")
-    helpers.option_flags(standards, "--standard", "--search")
+    helpers.reference_leaves(
+        passenger, "passenger terms as enforced", "enforced limits and thresholds"
+    )

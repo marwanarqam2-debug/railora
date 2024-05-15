@@ -44,7 +44,43 @@ MAX_EVENT_MIN = 2879
 
 
 @dataclass(frozen=True)
-class RunningRecord(records.ReferencedRecord):
+class StopEvent:
+    """One planned arrival or departure of one dated service.
+
+    Running records and predictions address the same event; the
+    address as a value keeps both registers (and their callers)
+    from restating four loose arguments in the same order.
+    """
+
+    service_code: str
+    service_date: str
+    stop_seq: int
+    event_kind: str
+
+
+@dataclass(frozen=True)
+class ActualReport:
+    """One reported actual time, with its reason, source and note.
+
+    Recording and correcting state the same fact shape; the
+    report as a value keeps both entry points one signature.
+    """
+
+    actual_min: int
+    reason: str = "none"
+    source: str = "manual"
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class StopEventRecord(records.ReferencedRecord):
+    """The stop-event address running records and predictions share.
+
+    Both registers judge one planned arrival or departure of one
+    dated service; stating that address once keeps the two
+    presentations and row mappings from drifting apart.
+    """
+
     id: int
     reference: str
     service_id: int
@@ -52,6 +88,12 @@ class RunningRecord(records.ReferencedRecord):
     station_code: str
     event_kind: str
     planned_min: int
+
+    presentation_rename: ClassVar[dict[str, str]] = {"station_code": "station"}
+
+
+@dataclass(frozen=True)
+class RunningRecord(StopEventRecord):
     actual_min: int
     delay_min: int
     reason: str
@@ -66,7 +108,6 @@ class RunningRecord(records.ReferencedRecord):
     supersedes_reference: str | None = None
 
     presentation_drop_extra = ("service_id", "supersedes_id", "planned_min", "actual_min")
-    presentation_rename: ClassVar[dict[str, str]] = {"station_code": "station"}
     presentation_clocks = (("planned", "planned_min"), ("actual", "actual_min"))
     presentation_computed = (("late", "late"),)
 
@@ -95,11 +136,33 @@ list_records = records.list_factory(
         records.date_filter("on_date", "s.service_date", field="date"),
         records.code_filter("service_code", "s.code", field="service code"),
         records.station_filter("r.station_code"),
-        records.choice_filter("status", "r.status", RUNNING_STATUSES, field="status"),
-        records.choice_filter("reason", "r.reason", DELAY_REASONS, field="reason"),
-        records.choice_filter("source", "r.source", RUNNING_SOURCES, field="source"),
+        *records.choice_filters(
+            ("status", "r.status", RUNNING_STATUSES),
+            ("reason", "r.reason", DELAY_REASONS),
+            ("source", "r.source", RUNNING_SOURCES),
+        ),
     ),
 )
+
+
+def stop_event_values(
+    reference: str,
+    service_id: int,
+    stop_seq: int,
+    station_code: str,
+    event_kind: str,
+    planned_min: int,
+) -> tuple[str, int, int, str, str, int]:
+    """Insert values for the stop-event address both registers share."""
+    return (reference, service_id, stop_seq, station_code, event_kind, planned_min)
+
+
+def checked_source_note(source: str, note: str) -> tuple[str, str]:
+    """Source and note judged once for record and correction."""
+    return (
+        values.require_choice(source, RUNNING_SOURCES, field="source"),
+        values.optional_text(note, field="note", max_length=300),
+    )
 
 
 def planned_event(
@@ -183,17 +246,7 @@ def _check_order(
 
 
 def record_actual(
-    store: Store,
-    actor: str | None,
-    service_code: str,
-    service_date: str,
-    *,
-    stop_seq: int,
-    event_kind: str,
-    actual_min: int,
-    reason: str = "none",
-    source: str = "manual",
-    note: str = "",
+    store: Store, actor: str | None, event: StopEvent, report: ActualReport
 ) -> RunningRecord:
     """Record when one stop event actually happened.
 
@@ -202,25 +255,24 @@ def record_actual(
     correcting a fact is :func:`correct_record`, so the first
     report is never silently overwritten.
     """
-    checked_source = values.require_choice(source, RUNNING_SOURCES, field="source")
-    checked_note = values.optional_text(note, field="note", max_length=300)
+    checked_source, checked_note = checked_source_note(report.source, report.note)
     with store.mutation(actor) as who:
-        service = timetable.get_service(store, service_code, service_date)
+        service = timetable.get_service(store, event.service_code, event.service_date)
         require_runnable(service)
-        stop, planned = planned_event(service, stop_seq, event_kind)
-        delay, checked_reason = _checked_delay(planned, actual_min, reason)
+        stop, planned = planned_event(service, event.stop_seq, event.event_kind)
+        delay, checked_reason = _checked_delay(planned, report.actual_min, report.reason)
         live = store.fetchone(
             "SELECT reference FROM running_records WHERE service_id = ? "
             "AND stop_seq = ? AND event_kind = ? AND status = 'live'",
-            (service.id, stop.seq, event_kind),
+            (service.id, stop.seq, event.event_kind),
         )
         if live is not None:
             raise ConflictError(
-                f"{service.code} stop {stop.seq} {event_kind} already has live "
+                f"{service.code} stop {stop.seq} {event.event_kind} already has live "
                 f"record {live['reference']}; correct it instead",
                 code="running_exists",
             )
-        _check_order(store, service, planned, actual_min)
+        _check_order(store, service, planned, report.actual_min)
         reference = records.new_reference(store, "running_records", "RUN")
         store.insert_audited(
             who,
@@ -229,13 +281,10 @@ def record_actual(
             "reason, source, note, recorded_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                reference,
-                service.id,
-                stop.seq,
-                stop.station_code,
-                event_kind,
-                planned,
-                actual_min,
+                *stop_event_values(
+                    reference, service.id, stop.seq, stop.station_code, event.event_kind, planned
+                ),
+                report.actual_min,
                 delay,
                 checked_reason,
                 checked_source,
@@ -248,20 +297,13 @@ def record_actual(
         entity="running_record",
         reference=reference,
         actor=who,
-        detail=f"{service_code} delay {delay:+d}m",
+        detail=f"{event.service_code} delay {delay:+d}m",
     )
     return get_record(store, reference)
 
 
 def correct_record(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    *,
-    actual_min: int,
-    reason: str = "none",
-    source: str = "manual",
-    note: str = "",
+    store: Store, actor: str | None, reference: str, report: ActualReport
 ) -> RunningRecord:
     """Supersede a live record with a corrected actual time.
 
@@ -269,8 +311,7 @@ def correct_record(
     names it, so an auditor can walk from the current truth back
     to what was first reported and who changed it.
     """
-    checked_source = values.require_choice(source, RUNNING_SOURCES, field="source")
-    checked_note = values.optional_text(note, field="note", max_length=300)
+    checked_source, checked_note = checked_source_note(report.source, report.note)
     with store.mutation(actor) as who:
         current = get_record(store, reference)
         if current.status != "live":
@@ -279,11 +320,13 @@ def correct_record(
                 code="running_not_live",
             )
         service = timetable.get_service(store, current.service_code, current.service_date)
-        delay, checked_reason = _checked_delay(current.planned_min, actual_min, reason)
+        delay, checked_reason = _checked_delay(
+            current.planned_min, report.actual_min, report.reason
+        )
         store.execute(
             "UPDATE running_records SET status = 'superseded' WHERE id = ?", (current.id,)
         )
-        _check_order(store, service, current.planned_min, actual_min)
+        _check_order(store, service, current.planned_min, report.actual_min)
         new_reference = records.new_reference(store, "running_records", "RUN")
         store.insert_audited(
             who,
@@ -292,25 +335,22 @@ def correct_record(
             "reason, source, supersedes_id, note, recorded_by, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                new_reference,
-                current.service_id,
-                current.stop_seq,
-                current.station_code,
-                current.event_kind,
-                current.planned_min,
-                actual_min,
+                *stop_event_values(
+                    new_reference,
+                    current.service_id,
+                    current.stop_seq,
+                    current.station_code,
+                    current.event_kind,
+                    current.planned_min,
+                ),
+                report.actual_min,
                 delay,
                 checked_reason,
                 checked_source,
                 current.id,
                 checked_note,
             ),
-            (
-                "running.correct",
-                "running_record",
-                new_reference,
-                f"supersedes {current.reference}",
-            ),
+            ("running.correct", "running_record", new_reference, f"supersedes {current.reference}"),
         )
     observability.log_event(
         "running.corrected",

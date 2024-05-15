@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from railora import contract_validation, values
+from railora.contract_validation import problem
 
 CODED_ARRAYS = (
     "stations",
@@ -36,7 +37,7 @@ def duplicate_problems(payload: dict[str, Any]) -> list[values.Report]:
             code = str(row["code"])
             if code in seen:
                 duplicate_problems.append(
-                    contract_validation.problem(
+                    problem(
                         array, index, "code", f"duplicate code {code}, first at row {seen[code]}"
                     )
                 )
@@ -48,7 +49,7 @@ def duplicate_problems(payload: dict[str, Any]) -> list[values.Report]:
         pair = tuple(sorted((str(row.get("from")), str(row.get("to")))))
         if pair in seen_pairs:
             duplicate_problems.append(
-                contract_validation.problem(
+                problem(
                     "sections",
                     index,
                     "from",
@@ -73,7 +74,7 @@ def power_problems(payload: dict[str, Any]) -> list[values.Report]:
         capacity, firm = row.get("capacity_kw"), row.get("firm_capacity_kw")
         if isinstance(capacity, int) and isinstance(firm, int) and firm > capacity:
             power_problems.append(
-                contract_validation.problem(
+                problem(
                     "feeder_stations",
                     index,
                     "firm_capacity_kw",
@@ -84,10 +85,8 @@ def power_problems(payload: dict[str, Any]) -> list[values.Report]:
         if not isinstance(row, dict):
             continue
 
-        def add(field: str, problem: str, at: int = index) -> None:
-            power_problems.append(
-                contract_validation.problem("electrical_sections", at, field, problem)
-            )
+        def add(field: str, message: str, at: int = index) -> None:
+            power_problems.append(problem("electrical_sections", at, field, message))
 
         start, end = row.get("start_chainage_m"), row.get("end_chainage_m")
         if isinstance(start, int) and isinstance(end, int) and end <= start:
@@ -130,7 +129,7 @@ def diagram_problems(payload: dict[str, Any]) -> list[values.Report]:
         )
         if key in diagram_keys:
             diagram_problems.append(
-                contract_validation.problem(
+                problem(
                     "unit_diagrams",
                     index,
                     "unit_code",
@@ -140,7 +139,7 @@ def diagram_problems(payload: dict[str, Any]) -> list[values.Report]:
         diagram_keys.add(key)
         if row.get("kind") == "contingency" and not row.get("disruption_reference"):
             diagram_problems.append(
-                contract_validation.problem(
+                problem(
                     "unit_diagrams",
                     index,
                     "disruption_reference",
@@ -149,7 +148,7 @@ def diagram_problems(payload: dict[str, Any]) -> list[values.Report]:
             )
         if row.get("kind") in (None, "base") and row.get("disruption_reference"):
             diagram_problems.append(
-                contract_validation.problem(
+                problem(
                     "unit_diagrams",
                     index,
                     "disruption_reference",
@@ -160,8 +159,8 @@ def diagram_problems(payload: dict[str, Any]) -> list[values.Report]:
         if not isinstance(row, dict):
             continue
 
-        def add(field: str, problem: str, at: int = index) -> None:
-            diagram_problems.append(contract_validation.problem("diagram_legs", at, field, problem))
+        def add(field: str, message: str, at: int = index) -> None:
+            diagram_problems.append(problem("diagram_legs", at, field, message))
 
         leg_kind = row.get("leg_kind")
         if leg_kind == "service" and not row.get("service_code"):
@@ -195,7 +194,7 @@ def passenger_problems(payload: dict[str, Any]) -> list[values.Report]:
         )
         if key in seen:
             found.append(
-                contract_validation.problem(
+                problem(
                     "running_records",
                     index,
                     "stop_seq",
@@ -205,7 +204,7 @@ def passenger_problems(payload: dict[str, Any]) -> list[values.Report]:
         seen.add(key)
         if row.get("event_kind") not in (None, "arrival", "departure"):
             found.append(
-                contract_validation.problem(
+                problem(
                     "running_records", index, "event_kind", "event must be arrival or departure"
                 )
             )
@@ -214,7 +213,7 @@ def passenger_problems(payload: dict[str, Any]) -> list[values.Report]:
             continue
 
         def add(field: str, message: str, at: int = index) -> None:
-            found.append(contract_validation.problem("passenger_notices", at, field, message))
+            found.append(problem("passenger_notices", at, field, message))
 
         if row.get("channel") in ("station", "pa", "display") and not row.get("station_code"):
             add("station_code", f"a {row.get('channel')} notice must name its station")
