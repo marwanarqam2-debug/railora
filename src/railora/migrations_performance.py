@@ -34,8 +34,7 @@ from railora import migrations_sql as ms
 _SCOPE_COLUMNS = """
                 scope_kind TEXT NOT NULL CHECK (scope_kind IN (
                     'network', 'route', 'station', 'service_kind')),
-                scope_code TEXT,
-                CHECK ((scope_kind = 'network') = (scope_code IS NULL)),"""
+                scope_code TEXT,"""
 
 PERFORMANCE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
@@ -77,6 +76,7 @@ PERFORMANCE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 activated_by TEXT, activated_at TEXT,
                 closed_by TEXT, closed_at TEXT,
                 CHECK (period_to >= period_from),
+                CHECK ((scope_kind = 'network') = (scope_code IS NULL)),
                 CHECK (target_ppm_tenths >= target_right_time_tenths)
             )
             """,
@@ -147,7 +147,8 @@ PERFORMANCE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.CREATED_BY_AT}
                 closed_by TEXT, closed_at TEXT,
                 outcome_note TEXT NOT NULL DEFAULT '',
-                CHECK (due_on >= starts_on)
+                CHECK (due_on >= starts_on),
+                CHECK ((scope_kind = 'network') = (scope_code IS NULL))
             )
             """,
             "CREATE INDEX improvement_plans_status_idx ON improvement_plans(status, due_on)",
@@ -209,7 +210,8 @@ PERFORMANCE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 decided_by TEXT, decided_at TEXT,
                 decision_note TEXT NOT NULL DEFAULT '',
                 CHECK (period_to >= period_from),
-                CHECK (cancelled <= services)
+                CHECK (cancelled <= services),
+                CHECK ((scope_kind = 'network') = (scope_code IS NULL))
             )
             """,
             "CREATE INDEX regulatory_packs_period_idx "
