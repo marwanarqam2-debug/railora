@@ -24,6 +24,7 @@ from railora.range_reports import dict_factory as dict_factory
 from railora.range_reports import grouped_range_report as grouped_range_report
 from railora.range_reports import range_groups as range_groups
 from railora.range_reports import range_report as range_report
+from railora.record_lists import REFERENCE_TABLES as _REFERENCE_TABLES
 from railora.record_lists import FilterSpec as FilterSpec
 from railora.record_lists import StoreFilterSpec as StoreFilterSpec
 from railora.record_lists import choice_filter as choice_filter
@@ -322,91 +323,6 @@ def to_dict(
     return result
 
 
-# Tables whose rows carry a minted human reference. The lookup query
-# is built only from this closed tuple -- never from caller input --
-# and the candidate reference itself stays a bound parameter.
-_REFERENCE_TABLES = (
-    "tickets",
-    "consignments",
-    "season_passes",
-    "penalty_notices",
-    "waitlist_entries",
-    "freight_invoices",
-    "group_bookings",
-    "loyalty_vouchers",
-    "catering_orders",
-    "lost_property",
-    "assistance_bookings",
-    "bike_reservations",
-    "disruptions",
-    "disruption_alterations",
-    "disruption_notices",
-    "retail_leases",
-    "denied_boardings",
-    "duty_swap_requests",
-    "freight_flows",
-    "freight_loads",
-    "accessibility_audits",
-    "accessibility_outages",
-    "safety_hazards",
-    "safety_actions",
-    "safety_assessments",
-    "complaints",
-    "inspection_shifts",
-    "ticket_inspections",
-    "validator_faults",
-    "stabling_allocations",
-    "shunt_moves",
-    "asset_inspections",
-    "asset_work_orders",
-    "speed_restrictions",
-    "signal_failures",
-    "interlocking_routes",
-    "degraded_authorisations",
-    "spad_events",
-    "weather_readings",
-    "weather_restrictions",
-    "treatment_runs",
-    "seasonal_checklist_items",
-    "seasonal_activations",
-    "sand_movements",
-    "weather_notices",
-    "weather_drills",
-    "weather_equipment_checks",
-    "crossing_events",
-    "crossing_assessments",
-    "crossing_proposals",
-    "lineside_inspections",
-    "trespass_reports",
-    "station_shifts",
-    "platform_dispatches",
-    "crowd_counts",
-    "crowd_controls",
-    "evacuation_drills",
-    "vulnerable_cases",
-    "cleaning_inspections",
-    "gateline_counts",
-    "gateline_failures",
-    "information_checks",
-    "structure_inspections",
-    "structure_defects",
-    "structure_works",
-    "tunnel_system_tests",
-    "bridge_strikes",
-    "structure_watches",
-    "structure_restrictions",
-    "isolation_permits",
-    "power_events",
-    "pantograph_inspections",
-    "unit_diagrams",
-    "maintenance_windows",
-    "diagram_swaps",
-    "short_formations",
-    "running_records",
-    "predictions",
-    "passenger_notices",
-    "feed_publications",
-)
 _REFERENCE_QUERIES = {
     table: "SELECT id FROM TABLE WHERE reference = ?".replace("TABLE", table)
     for table in _REFERENCE_TABLES
