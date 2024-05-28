@@ -11,6 +11,7 @@ from railora.cli_parser_helpers import (
     leaf_table,
     on,
     range_args,
+    reference_leaves,
     section_pair,
     status,
 )
@@ -238,9 +239,6 @@ def add_structure_commands(commands: SubParsers) -> None:
     export = leaf(structure, "export-csv", "export one register as CSV", "kind")
     _options(export, "--path", required=True)
     leaf(structure, "export-snapshot", "whole structure estate as JSON")
-    handbook = leaf(structure, "handbook", "operator handbook by topic")
-    _options(handbook, "--topic", "--search")
-    glossary = leaf(structure, "glossary", "structure terms as enforced")
-    _options(glossary, "--term", "--search")
-    standards = leaf(structure, "standards", "enforced cycles, clocks and weights")
-    _options(standards, "--standard", "--search")
+    reference_leaves(
+        structure, "structure terms as enforced", "enforced cycles, clocks and weights"
+    )

@@ -18,10 +18,15 @@ from railora import (
     crew_roster,
     crossings,
     defects,
+    disruption_alterations,
+    disruptions,
     freight,
     incidents,
     network,
+    passenger_notices,
     possessions,
+    predictions,
+    running,
     scheduling,
     stock,
     tickets,
@@ -221,6 +226,83 @@ class ServiceTestCase(RailoraTestCase):
 
     def add_driver(self, code: str = "DRV1") -> crew.CrewMember:
         return self.add_crew(code, "driver")
+
+    def _ic1_stop(self, seq: int, event: str) -> running.StopEvent:
+        """The IC1 stop-event address passenger suites share."""
+        return running.StopEvent("IC1", DAY, seq, event)
+
+    def record_actual(
+        self, seq: int, event: str, actual: str, **kwargs: object
+    ) -> running.RunningRecord:
+        """One IC1 running record at a clock time, shared by passenger suites."""
+        report = running.ActualReport(parse_clock(actual), **kwargs)  # type: ignore[arg-type]
+        return running.record_actual(self.store, "sam", self._ic1_stop(seq, event), report)
+
+    def issue_prediction(
+        self, seq: int, event: str, predicted: str, issued: str, **kwargs: object
+    ) -> predictions.Prediction:
+        """One manual IC1 prediction at clock times, shared likewise."""
+        return predictions.issue_prediction(
+            self.store,
+            "sam",
+            self._ic1_stop(seq, event),
+            predicted_min=parse_clock(predicted),
+            issued_min=parse_clock(issued),
+            **kwargs,  # type: ignore[arg-type]
+        )
+
+    def declare_disruption(
+        self, cause: str, severity: str, title: str, station: str
+    ) -> disruptions.Disruption:
+        """One DAY disruption at 08:00, shared by passenger suites."""
+        return disruptions.declare_disruption(
+            self.store,
+            "sam",
+            cause=cause,
+            severity=severity,
+            title=title,
+            declared_on=DAY,
+            declared_min=parse_clock("08:00"),
+            station=station,
+        )
+
+    def add_alteration(
+        self, disruption: disruptions.Disruption, kind: str, **kwargs: object
+    ) -> object:
+        """One IC1 alteration under a disruption, shared likewise."""
+        return disruption_alterations.add_alteration(
+            self.store,
+            "sam",
+            disruption.reference,
+            "IC1",
+            DAY,
+            kind=kind,
+            **kwargs,  # type: ignore[arg-type]
+        )
+
+    def seed_passenger(self) -> None:
+        """A published notice and a late departure, the feed stage."""
+        self.publish_notice(headline="=Delays at Brookfield")
+        self.record_actual(1, "departure", "09:07", reason="crew")
+
+    def publish_notice(self, **kwargs: object) -> passenger_notices.PassengerNotice:
+        """A published online notice for DAY, shared by passenger suites."""
+        defaults: dict[str, object] = {
+            "headline": "Delays at Brookfield",
+            "channel": "online",
+            "valid_on": DAY,
+            "body": "Signal failure; trains may be delayed.",
+            "valid_from_min": parse_clock("09:00"),
+            "valid_to_min": parse_clock("12:00"),
+        }
+        notice = passenger_notices.create_notice(
+            self.store,
+            "sam",
+            passenger_notices.NoticeDraft(**{**defaults, **kwargs}),  # type: ignore[arg-type]
+        )
+        return passenger_notices.transition_notice(
+            self.store, "sam", notice.reference, "published", at_min=parse_clock("09:05")
+        )
 
     def ic1_readiness(self) -> dict[str, object]:
         service = timetable.get_service(self.store, "IC1", DAY)

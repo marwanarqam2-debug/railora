@@ -41,10 +41,21 @@ and pantographs, `power_reports.py` health/plan/report,
 `diagram_feasibility.py` whole-day feasibility and maintenance
 windows, `diagram_swaps.py` set swaps and short formations,
 `diagram_reports.py` efficiency/contingency/crew linkage,
-`diagram_reference.py` handbook/glossary/standards). Interchange
-splits the same way: `interchange_contract.py` states the import
-data contract and validates payloads dry, `interchange.py` maps
-rows to domain calls, `interchange_files.py` touches paths. A domain module owns its tables'
+`diagram_reference.py` handbook/glossary/standards); and
+passenger information (`running.py` actual-time register,
+`running_reports.py` delay reporting, `predictions.py`
+propagation and accuracy, `departure_boards.py` boards and the
+alterations feed, `passenger_notices.py` announcement
+lifecycle and coverage, `feed_contract.py` the feed data
+contract, `feed_export.py` export/publication/staleness,
+`passenger_reference.py` handbook/glossary/standards).
+Interchange
+splits the same way: `contract_validation.py` states the shared
+field-table judgement both data contracts read,
+`interchange_contract.py` states the import contract and
+validates payloads dry, `interchange_crosscheck.py` judges
+rows against each other, `interchange.py` maps rows to domain
+calls, `interchange_files.py` touches paths. A domain module owns its tables'
 rules, its presentation dataclasses and its reports; cross-domain
 consequences go through the owning module's functions, never by
 writing another register's tables directly.

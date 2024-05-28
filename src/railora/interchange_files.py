@@ -23,7 +23,10 @@ from railora import (
     diagrams,
     electrification,
     network,
+    passenger_notices,
     power_feeders,
+    records,
+    running,
     structures,
     tickets,
     values,
@@ -36,7 +39,7 @@ from railora.errors import StorageError, ValidationError
 from railora.store import Store
 
 
-def _csv_safe(value: object) -> object:
+def csv_safe(value: object) -> object:
     """Neutralise spreadsheet formula injection in exported text cells."""
     if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
         return "'" + value
@@ -201,6 +204,23 @@ def export_network(store: Store) -> values.Report:
             if diagram.status != "cancelled"
             for leg in diagram_legs.diagram_legs(store, diagram)
         ],
+        "running_records": [
+            records.spec_row(
+                record,
+                "service_code service_date stop_seq event_kind actual_min reason source note",
+            )
+            for record in running.list_records(store, status="live")
+        ],
+        "passenger_notices": [
+            records.spec_row(
+                notice,
+                "headline body channel valid_on valid_from_min valid_to_min severity "
+                "station_code service_code service_date disruption_reference "
+                "weather_notice_reference",
+            )
+            for notice in passenger_notices.list_notices(store)
+            if notice.status in ("draft", "published")
+        ],
         "seasonal_plans": [
             {
                 "code": plan.code,
@@ -233,7 +253,7 @@ def export_stations_csv(store: Store) -> str:
     for station in network.list_stations(store):
         writer.writerow(
             [
-                _csv_safe(value)
+                csv_safe(value)
                 for value in (
                     station.code,
                     station.name,
@@ -346,7 +366,7 @@ def export_weather_csv(store: Store, kind: str) -> str:
         for reading in weather.list_readings(store):
             writer.writerow(
                 [
-                    _csv_safe(value)
+                    csv_safe(value)
                     for value in (
                         reading.reference,
                         reading.kind,
@@ -387,7 +407,7 @@ def export_weather_csv(store: Store, kind: str) -> str:
         for row in weather_restrictions.list_restrictions(store):
             writer.writerow(
                 [
-                    _csv_safe(value)
+                    csv_safe(value)
                     for value in (
                         row.reference,
                         row.kind,
@@ -421,7 +441,7 @@ def export_weather_csv(store: Store, kind: str) -> str:
         for run in weather_treatment.list_runs(store):
             writer.writerow(
                 [
-                    _csv_safe(value)
+                    csv_safe(value)
                     for value in (
                         run.reference,
                         run.kind,

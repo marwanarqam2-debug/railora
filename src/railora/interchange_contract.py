@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from railora import values
+from railora import contract_validation, interchange_crosscheck, values
 
 # Per array, field -> JSON type, "!" marking required fields. The
 # allowed field set is exactly the keys stated here, derived below,
@@ -135,6 +135,30 @@ _FIELD_TYPES: dict[str, dict[str, str]] = {
         "distance_m": "int",
         "notes": "text",
     },
+    "running_records": {
+        "service_code": "text!",
+        "service_date": "text!",
+        "stop_seq": "int!",
+        "event_kind": "text!",
+        "actual_min": "int!",
+        "reason": "text",
+        "source": "text",
+        "note": "text",
+    },
+    "passenger_notices": {
+        "headline": "text!",
+        "body": "text!",
+        "channel": "text!",
+        "valid_on": "text!",
+        "valid_from_min": "int!",
+        "valid_to_min": "int!",
+        "severity": "text",
+        "station_code": "text",
+        "service_code": "text",
+        "service_date": "text",
+        "disruption_reference": "text",
+        "weather_notice_reference": "text",
+    },
     "electrical_sections": {
         "code": "text!",
         "kind": "text!",
@@ -166,219 +190,15 @@ FEEDER_FIELDS = _fields("feeder_stations")
 ELECTRICAL_FIELDS = _fields("electrical_sections")
 DIAGRAM_FIELDS = _fields("unit_diagrams")
 DIAGRAM_LEG_FIELDS = _fields("diagram_legs")
+RUNNING_FIELDS = _fields("running_records")
+PASSENGER_NOTICE_FIELDS = _fields("passenger_notices")
 
 # array name -> (allowed, required, integer, text, boolean) field
-# sets, all derived from the one table above. Optional fields may
-# be null where the domain accepts absence; required may not.
-_SPECS: dict[str, tuple[set[str], set[str], set[str], set[str], set[str]]] = {
-    array: (
-        set(types),
-        {field for field, kind in types.items() if kind.endswith("!")},
-        {field for field, kind in types.items() if kind.startswith("int")},
-        {field for field, kind in types.items() if kind.startswith("text")},
-        {field for field, kind in types.items() if kind.startswith("bool")},
-    )
-    for array, types in _FIELD_TYPES.items()
-}
+# sets, all derived from the one table above by the shared
+# contract validation the passenger feed contract also reads.
+_SPECS = contract_validation.specs_from_field_types(_FIELD_TYPES)
 
 _TOP_LEVEL = {"format", "version", "fares", *_SPECS}
-_CODED_ARRAYS = (
-    "stations",
-    "seasonal_plans",
-    "structures",
-    "feeder_stations",
-    "electrical_sections",
-)
-
-
-def _problem(array: str, row: int, field: str, problem: str) -> values.Report:
-    """One contract problem, addressed by array, row and field."""
-    return {"array": array, "row": row, "field": field, "problem": problem}
-
-
-def _type_problem(value: Any, kind: str) -> bool:
-    """Whether a JSON value fails its contracted type."""
-    if value is None:
-        return False
-    if kind == "int":
-        return not isinstance(value, int) or isinstance(value, bool)
-    if kind == "bool":
-        return not isinstance(value, bool)
-    return not isinstance(value, str)
-
-
-def _row_problems(array: str, index: int, checked_row: Any) -> list[values.Report]:
-    allowed, required, int_fields, text_fields, bool_fields = _SPECS[array]
-    row_problems: list[values.Report] = []
-
-    def add(field: str, problem: str) -> None:
-        row_problems.append(_problem(array, index, field, problem))
-
-    if not isinstance(checked_row, dict):
-        add("", "row must be an object")
-        return row_problems
-    for field in sorted(set(checked_row) - allowed):
-        add(field, "unknown field")
-    for field in sorted(required):
-        if checked_row.get(field) is None:
-            add(field, "required field is missing or null")
-    for kind, fields in (("int", int_fields), ("text", text_fields), ("bool", bool_fields)):
-        for field in sorted(fields & set(checked_row)):
-            if _type_problem(checked_row[field], kind):
-                add(field, f"must be a JSON {kind}, got {type(checked_row[field]).__name__}")
-    return row_problems
-
-
-def _duplicate_problems(payload: dict[str, Any]) -> list[values.Report]:
-    duplicate_problems: list[values.Report] = []
-    for array in _CODED_ARRAYS:
-        seen: dict[str, int] = {}
-        for index, row in enumerate(payload.get(array) or [], 1):
-            if not isinstance(row, dict) or not isinstance(row.get("code"), str):
-                continue
-            code = str(row["code"])
-            if code in seen:
-                duplicate_problems.append(
-                    _problem(
-                        array, index, "code", f"duplicate code {code}, first at row {seen[code]}"
-                    )
-                )
-            seen.setdefault(code, index)
-    seen_pairs: dict[tuple[str, str], int] = {}
-    for index, row in enumerate(payload.get("sections") or [], 1):
-        if not isinstance(row, dict):
-            continue
-        pair = tuple(sorted((str(row.get("from")), str(row.get("to")))))
-        if pair in seen_pairs:
-            duplicate_problems.append(
-                _problem(
-                    "sections",
-                    index,
-                    "from",
-                    f"duplicate section {pair[0]}-{pair[1]}, first at row {seen_pairs[pair]}",
-                )
-            )
-        seen_pairs.setdefault(pair, index)  # type: ignore[arg-type]
-    return duplicate_problems
-
-
-def _power_problems(payload: dict[str, Any]) -> list[values.Report]:
-    """Feeder/electrical rows judged against each other in the file."""
-    power_problems: list[values.Report] = []
-    feeders = {
-        str(row["code"]): row
-        for row in payload.get("feeder_stations") or []
-        if isinstance(row, dict) and isinstance(row.get("code"), str)
-    }
-    for index, row in enumerate(payload.get("feeder_stations") or [], 1):
-        if not isinstance(row, dict):
-            continue
-        capacity, firm = row.get("capacity_kw"), row.get("firm_capacity_kw")
-        if isinstance(capacity, int) and isinstance(firm, int) and firm > capacity:
-            power_problems.append(
-                _problem(
-                    "feeder_stations",
-                    index,
-                    "firm_capacity_kw",
-                    "firm capacity exceeds total capacity",
-                )
-            )
-    for index, row in enumerate(payload.get("electrical_sections") or [], 1):
-        if not isinstance(row, dict):
-            continue
-
-        def add(field: str, problem: str, at: int = index) -> None:
-            power_problems.append(_problem("electrical_sections", at, field, problem))
-
-        start, end = row.get("start_chainage_m"), row.get("end_chainage_m")
-        if isinstance(start, int) and isinstance(end, int) and end <= start:
-            add("end_chainage_m", "end chainage must be after start chainage")
-        kind = row.get("kind")
-        if kind == "neutral":
-            if row.get("feeder_code") or row.get("voltage_v") or row.get("max_current_a"):
-                add("kind", "a neutral section is dead: no feeder, voltage or current")
-            continue
-        if kind in ("overhead", "third_rail"):
-            feeder_code = row.get("feeder_code")
-            if not feeder_code:
-                add("feeder_code", f"a {kind} section must name its feeder")
-            elif str(feeder_code) in feeders:
-                feeder = feeders[str(feeder_code)]
-                if row.get("voltage_v") != feeder.get("supply_voltage_v"):
-                    add(
-                        "voltage_v",
-                        f"voltage does not match feeder {feeder_code} supply "
-                        f"{feeder.get('supply_voltage_v')}V",
-                    )
-            if kind == "overhead" and row.get("contact_height_mm") is None:
-                add("contact_height_mm", "an overhead section must state contact height")
-            if kind == "third_rail" and row.get("contact_height_mm") is not None:
-                add("contact_height_mm", "a third-rail section has no contact height")
-    return power_problems
-
-
-def _diagram_problems(payload: dict[str, Any]) -> list[values.Report]:
-    """Diagram and leg rows judged against each other in the file."""
-    diagram_problems: list[values.Report] = []
-    diagram_keys: set[tuple[str, str, str]] = set()
-    for index, row in enumerate(payload.get("unit_diagrams") or [], 1):
-        if not isinstance(row, dict):
-            continue
-        key = (
-            str(row.get("unit_code")),
-            str(row.get("diagram_date")),
-            str(row.get("kind") or "base"),
-        )
-        if key in diagram_keys:
-            diagram_problems.append(
-                _problem(
-                    "unit_diagrams",
-                    index,
-                    "unit_code",
-                    f"duplicate {key[2]} diagram for {key[0]} on {key[1]}",
-                )
-            )
-        diagram_keys.add(key)
-        if row.get("kind") == "contingency" and not row.get("disruption_reference"):
-            diagram_problems.append(
-                _problem(
-                    "unit_diagrams",
-                    index,
-                    "disruption_reference",
-                    "a contingency diagram must name its disruption",
-                )
-            )
-        if row.get("kind") in (None, "base") and row.get("disruption_reference"):
-            diagram_problems.append(
-                _problem(
-                    "unit_diagrams",
-                    index,
-                    "disruption_reference",
-                    "a base diagram names no disruption",
-                )
-            )
-    for index, row in enumerate(payload.get("diagram_legs") or [], 1):
-        if not isinstance(row, dict):
-            continue
-
-        def add(field: str, problem: str, at: int = index) -> None:
-            diagram_problems.append(_problem("diagram_legs", at, field, problem))
-
-        leg_kind = row.get("leg_kind")
-        if leg_kind == "service" and not row.get("service_code"):
-            add("service_code", "a service leg must name its service")
-        if leg_kind not in (None, "service") and row.get("service_code"):
-            add("service_code", f"a {leg_kind} leg names no service")
-        if leg_kind in ("stabling", "maintenance") and not row.get("depot_code"):
-            add("depot_code", f"a {leg_kind} leg must name its depot")
-        starts, ends = row.get("starts_min"), row.get("ends_min")
-        if isinstance(starts, int) and isinstance(ends, int) and ends <= starts:
-            add("ends_min", "a leg must end after it starts")
-        if leg_kind not in (None, "service") and (
-            starts is None or ends is None or not row.get("from_station")
-        ):
-            add("starts_min", f"a {leg_kind} leg states from_station, starts_min and ends_min")
-    return diagram_problems
 
 
 def validate_payload(payload: Any, *, export_format: str, export_version: int) -> values.Report:
@@ -394,38 +214,31 @@ def validate_payload(payload: Any, *, export_format: str, export_version: int) -
     if not isinstance(payload, dict):
         return {
             "valid": False,
-            "problems": [_problem("", 0, "", "payload must be an object")],
+            "problems": [contract_validation.problem("", 0, "", "payload must be an object")],
             "problem_count": 1,
             "partial": True,
         }
     if payload.get("format") != export_format:
-        contract_problems.append(_problem("", 0, "format", f"format must be {export_format!r}"))
+        contract_problems.append(
+            contract_validation.problem("", 0, "format", f"format must be {export_format!r}")
+        )
     if payload.get("version") != export_version:
         contract_problems.append(
-            _problem("", 0, "version", f"unsupported export version {payload.get('version')!r}")
+            contract_validation.problem(
+                "", 0, "version", f"unsupported export version {payload.get('version')!r}"
+            )
         )
     for field in sorted(set(payload) - _TOP_LEVEL):
-        contract_problems.append(_problem("", 0, field, "unknown top-level field"))
-    array_counts: dict[str, int] = {}
-    for array in _SPECS:
-        rows = payload.get(array, [])
-        if not isinstance(rows, list):
-            contract_problems.append(_problem(array, 0, "", "must be an array"))
-            array_counts[array] = 0
-            continue
-        array_counts[array] = len(rows)
-        for index, row in enumerate(rows, 1):
-            contract_problems.extend(_row_problems(array, index, row))
-    contract_problems.extend(_duplicate_problems(payload))
-    contract_problems.extend(_power_problems(payload))
-    contract_problems.extend(_diagram_problems(payload))
-    return {
-        "valid": not contract_problems,
-        "counts": array_counts,
-        "problems": contract_problems,
-        "problem_count": len(contract_problems),
-        "partial": bool(contract_problems),
-    }
+        contract_problems.append(
+            contract_validation.problem("", 0, field, "unknown top-level field")
+        )
+    array_found, array_counts = contract_validation.array_problems(_SPECS, payload)
+    contract_problems.extend(array_found)
+    contract_problems.extend(interchange_crosscheck.duplicate_problems(payload))
+    contract_problems.extend(interchange_crosscheck.power_problems(payload))
+    contract_problems.extend(interchange_crosscheck.diagram_problems(payload))
+    contract_problems.extend(interchange_crosscheck.passenger_problems(payload))
+    return contract_validation.verdict(contract_problems, array_counts)
 
 
 _JSON_TYPES = {"int": "integer", "text": "string", "bool": "boolean"}

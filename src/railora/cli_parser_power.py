@@ -145,9 +145,4 @@ def add_power_commands(commands: helpers.SubParsers) -> None:
         ),
         helpers.range_args,
     )
-    handbook = helpers.leaf(power, "handbook", "operator handbook by topic")
-    helpers.option_flags(handbook, "--topic", "--search")
-    glossary = helpers.leaf(power, "glossary", "power terms as enforced")
-    helpers.option_flags(glossary, "--term", "--search")
-    standards = helpers.leaf(power, "standards", "enforced limits and intervals")
-    helpers.option_flags(standards, "--standard", "--search")
+    helpers.reference_leaves(power, "power terms as enforced", "enforced limits and intervals")

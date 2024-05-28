@@ -8,13 +8,15 @@ sibling modules by version range -- late (10-24), middle (25-28),
 latest (29-37), recent (38-41), current (42-44), newest (45-48)
 fresh (49-53), station (54, station operations), structures
 (55, tunnels/bridges/structures), power (56, electrification
-and traction power) and diagrams (57, train planning and unit
-diagramming) -- so no file grows
+and traction power), diagrams (57, train planning and unit
+diagramming) and passenger (58, passenger information and
+real-time running) -- so no file grows
 into a god file; the combined tuple is still applied in version order.
 """
 
 from __future__ import annotations
 
+from railora import migrations_sql as ms
 from railora.migrations_current import CURRENT_MIGRATIONS
 from railora.migrations_diagrams import DIAGRAM_MIGRATIONS
 from railora.migrations_fresh import FRESH_MIGRATIONS
@@ -22,6 +24,7 @@ from railora.migrations_late import LATE_MIGRATIONS
 from railora.migrations_latest import LATEST_MIGRATIONS
 from railora.migrations_middle import MIDDLE_MIGRATIONS
 from railora.migrations_newest import NEWEST_MIGRATIONS
+from railora.migrations_passenger import PASSENGER_MIGRATIONS
 from railora.migrations_power import POWER_MIGRATIONS
 from railora.migrations_recent import RECENT_MIGRATIONS
 from railora.migrations_station import STATION_MIGRATIONS
@@ -45,9 +48,9 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 created_at TEXT NOT NULL
             )
             """,
-            """
+            f"""
             CREATE TABLE sections (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 from_code TEXT NOT NULL REFERENCES stations(code),
                 to_code TEXT NOT NULL REFERENCES stations(code),
                 length_m INTEGER NOT NULL CHECK (length_m BETWEEN 100 AND 500000),
@@ -55,14 +58,14 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 max_speed_kmh INTEGER NOT NULL CHECK (max_speed_kmh BETWEEN 10 AND 350),
                 electrified INTEGER NOT NULL DEFAULT 0 CHECK (electrified IN (0, 1)),
                 created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 CHECK (from_code <> to_code),
                 UNIQUE (from_code, to_code)
             )
             """,
-            """
+            f"""
             CREATE TABLE audit_log (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 actor TEXT NOT NULL,
                 action TEXT NOT NULL,
                 entity TEXT NOT NULL,
@@ -79,25 +82,25 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         2,
         (
-            """
+            f"""
             CREATE TABLE services (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 code TEXT NOT NULL,
                 service_date TEXT NOT NULL,
                 kind TEXT NOT NULL CHECK (kind IN ('passenger', 'freight', 'empty')),
                 status TEXT NOT NULL DEFAULT 'draft'
                     CHECK (status IN ('draft', 'published', 'completed', 'cancelled')),
                 created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 UNIQUE (code, service_date)
             )
             """,
-            """
+            f"""
             CREATE TABLE stops (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
                 seq INTEGER NOT NULL CHECK (seq >= 1),
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.STATION_FK}
                 arrival_min INTEGER CHECK (arrival_min BETWEEN 0 AND 2879),
                 departure_min INTEGER CHECK (departure_min BETWEEN 0 AND 2879),
                 platform INTEGER NOT NULL CHECK (platform >= 1),
@@ -113,9 +116,9 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         3,
         (
-            """
+            f"""
             CREATE TABLE stock_units (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 code TEXT NOT NULL UNIQUE,
                 kind TEXT NOT NULL CHECK (kind IN ('locomotive', 'dmu', 'emu', 'coach', 'wagon')),
                 power TEXT NOT NULL CHECK (power IN ('diesel', 'electric', 'none')),
@@ -135,9 +138,9 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 PRIMARY KEY (service_id, unit_id)
             )
             """,
-            """
+            f"""
             CREATE TABLE crew_members (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 code TEXT NOT NULL UNIQUE,
                 name TEXT NOT NULL,
                 role TEXT NOT NULL CHECK (role IN ('driver', 'conductor', 'shunter')),
@@ -146,10 +149,10 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 created_at TEXT NOT NULL
             )
             """,
-            """
+            f"""
             CREATE TABLE crew_qualifications (
                 crew_id INTEGER NOT NULL REFERENCES crew_members(id) ON DELETE CASCADE,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.STATION_FK}
                 PRIMARY KEY (crew_id, station_code)
             )
             """,
@@ -169,9 +172,9 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
         (
             "ALTER TABLE stock_units ADD COLUMN capacity_kg INTEGER NOT NULL DEFAULT 0 "
             "CHECK (capacity_kg BETWEEN 0 AND 200000)",
-            """
+            f"""
             CREATE TABLE fare_products (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 code TEXT NOT NULL UNIQUE,
                 name TEXT NOT NULL,
                 base_cents INTEGER NOT NULL CHECK (base_cents >= 0),
@@ -183,11 +186,11 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 created_at TEXT NOT NULL
             )
             """,
-            """
+            f"""
             CREATE TABLE tickets (
-                id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
-                service_id INTEGER NOT NULL REFERENCES services(id),
+                {ms.ID_PK}
+                {ms.REFERENCE}
+                {ms.SERVICE_FK}
                 fare_id INTEGER NOT NULL REFERENCES fare_products(id),
                 origin_code TEXT NOT NULL REFERENCES stations(code),
                 destination_code TEXT NOT NULL REFERENCES stations(code),
@@ -202,11 +205,11 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 refunded_at TEXT
             )
             """,
-            """
+            f"""
             CREATE TABLE consignments (
-                id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
-                service_id INTEGER NOT NULL REFERENCES services(id),
+                {ms.ID_PK}
+                {ms.REFERENCE}
+                {ms.SERVICE_FK}
                 origin_code TEXT NOT NULL REFERENCES stations(code),
                 destination_code TEXT NOT NULL REFERENCES stations(code),
                 commodity TEXT NOT NULL,
@@ -226,10 +229,10 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         5,
         (
-            """
+            f"""
             CREATE TABLE possessions (
-                id INTEGER PRIMARY KEY,
-                section_id INTEGER NOT NULL REFERENCES sections(id),
+                {ms.ID_PK}
+                {ms.SECTION_FK}
                 possession_date TEXT NOT NULL,
                 start_min INTEGER NOT NULL CHECK (start_min BETWEEN 0 AND 2879),
                 end_min INTEGER NOT NULL CHECK (end_min BETWEEN 0 AND 2879),
@@ -238,14 +241,14 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (status IN ('proposed', 'approved', 'active', 'completed', 'cancelled')),
                 created_by TEXT NOT NULL,
                 approved_by TEXT,
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 CHECK (end_min > start_min)
             )
             """,
-            """
+            f"""
             CREATE TABLE incidents (
-                id INTEGER PRIMARY KEY,
-                service_id INTEGER NOT NULL REFERENCES services(id),
+                {ms.ID_PK}
+                {ms.SERVICE_FK}
                 category TEXT NOT NULL
                     CHECK (category IN ('signal', 'track', 'stock', 'crew', 'weather', 'other')),
                 severity TEXT NOT NULL CHECK (severity IN ('minor', 'major', 'critical')),
@@ -288,10 +291,10 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
         (
             "ALTER TABLE tickets ADD COLUMN checked_in_by TEXT",
             "ALTER TABLE tickets ADD COLUMN checked_in_at TEXT",
-            """
+            f"""
             CREATE TABLE season_passes (
-                id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
+                {ms.ID_PK}
+                {ms.REFERENCE}
                 fare_id INTEGER NOT NULL REFERENCES fare_products(id),
                 origin_code TEXT NOT NULL REFERENCES stations(code),
                 destination_code TEXT NOT NULL REFERENCES stations(code),
@@ -317,9 +320,9 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         8,
         (
-            """
+            f"""
             CREATE TABLE consignment_events (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 consignment_id INTEGER NOT NULL
                     REFERENCES consignments(id) ON DELETE CASCADE,
                 status TEXT NOT NULL
@@ -345,9 +348,9 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         9,
         (
-            """
+            f"""
             CREATE TABLE incident_actions (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 incident_id INTEGER NOT NULL
                     REFERENCES incidents(id) ON DELETE CASCADE,
                 title TEXT NOT NULL,
@@ -356,7 +359,7 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 status TEXT NOT NULL DEFAULT 'open'
                     CHECK (status IN ('open', 'done', 'cancelled')),
                 created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 closed_by TEXT,
                 closed_at TEXT
             )
@@ -379,4 +382,5 @@ MIGRATIONS = (
     + STRUCTURE_MIGRATIONS
     + POWER_MIGRATIONS
     + DIAGRAM_MIGRATIONS
+    + PASSENGER_MIGRATIONS
 )

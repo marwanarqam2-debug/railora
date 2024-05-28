@@ -743,7 +743,7 @@ class MigrationTests(StructureTestCase):
     def test_v54_database_upgrades_to_current(self) -> None:
         upgraded = upgraded_store(self.tmp.name, upto=54)
         try:
-            self.assertEqual(upgraded.schema_version, 57)
+            self.assertEqual(upgraded.schema_version, 58)
             names = table_names(upgraded)
             for table in (
                 "structures",

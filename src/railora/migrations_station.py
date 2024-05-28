@@ -14,6 +14,8 @@ text, so a scorecard can join the truth instead of restating it.
 
 from __future__ import annotations
 
+from railora import migrations_sql as ms
+
 STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         54,
@@ -23,10 +25,10 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # later policy change cannot rewrite why someone was legal
             # to work that day; currency itself is checked at roster
             # time against crew_certifications.
-            """
+            f"""
             CREATE TABLE station_shifts (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.REFERENCE_ID}
+                {ms.STATION_FK}
                 crew_code TEXT NOT NULL REFERENCES crew_members(code),
                 duty TEXT NOT NULL CHECK (duty IN (
                     'duty_manager', 'dispatcher', 'platform', 'gateline',
@@ -47,12 +49,12 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # dated service at one platform. Checklist flags are
             # separate columns, not a bitmask, so reports can name
             # exactly which step was skipped when a train was held.
-            """
+            f"""
                 CREATE TABLE platform_dispatches (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.REFERENCE_ID}
+                {ms.STATION_FK}
                 platform INTEGER NOT NULL CHECK (platform BETWEEN 1 AND 40),
-                service_id INTEGER NOT NULL REFERENCES services(id),
+                {ms.SERVICE_FK}
                 dispatcher_code TEXT NOT NULL REFERENCES crew_members(code),
                 status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
                 'planned', 'ready', 'dispatched', 'held', 'cancelled')),
@@ -62,7 +64,7 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 ready_min INTEGER CHECK (ready_min BETWEEN 0 AND 2879),
                 dispatched_min INTEGER CHECK (dispatched_min BETWEEN 0 AND 2879),
                 hold_reason TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK ((status = 'dispatched') = (dispatched_min IS NOT NULL)),
                 CHECK (status <> 'held' OR hold_reason <> ''),
                 CHECK (dispatched_min IS NULL OR ready_min IS NULL
@@ -73,10 +75,10 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # that area's stated capacity. The level is derived in
             # code from count/capacity, never stored, so retuning a
             # threshold re-judges history consistently.
-            """
+            f"""
                 CREATE TABLE crowd_counts (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.REFERENCE_ID}
+                {ms.STATION_FK}
                 area TEXT NOT NULL CHECK (area IN (
                 'concourse', 'platform', 'gateline', 'subway', 'footbridge', 'ticket_hall')),
                 platform INTEGER CHECK (platform BETWEEN 1 AND 40), counted_on TEXT NOT NULL,
@@ -93,10 +95,10 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # Crowd controls: queuing, one-way flows, holding and
             # entry metering put in place for a stated window,
             # usually under a declared disruption.
-            """
+            f"""
                 CREATE TABLE crowd_controls (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.REFERENCE_ID}
+                {ms.STATION_FK}
                 kind TEXT NOT NULL CHECK (kind IN (
                 'queue', 'one_way', 'holding', 'entry_metering',
                 'platform_closure', 'exit_only')), area TEXT NOT NULL CHECK (area IN (
@@ -108,7 +110,7 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 reason TEXT NOT NULL, disruption_id INTEGER REFERENCES disruptions(id),
                 assistance_note TEXT NOT NULL DEFAULT '',
                 lifted_min INTEGER CHECK (lifted_min BETWEEN 0 AND 1439),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK (ends_min > starts_min),
                 CHECK ((status = 'lifted') = (lifted_min IS NOT NULL))
                 )
@@ -116,10 +118,10 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # Evacuation drills and real evacuations share one table:
             # the muster arithmetic is identical, and the scorecard
             # must not be able to hide a real failure among drills.
-            """
+            f"""
                 CREATE TABLE evacuation_drills (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.REFERENCE_ID}
+                {ms.STATION_FK}
                 kind TEXT NOT NULL CHECK (kind IN ('drill', 'real')),
                 status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN (
                 'scheduled', 'completed', 'cancelled')),
@@ -140,10 +142,10 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # medical record; safeguarding referral is a flag that a
             # referral happened, with the detail held by the
             # safeguarding team outside this system.
-            """
+            f"""
                 CREATE TABLE vulnerable_cases (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.REFERENCE_ID}
+                {ms.STATION_FK}
                 kind TEXT NOT NULL CHECK (kind IN (
                 'lost_child', 'vulnerable_adult', 'separated_group')),
                 status TEXT NOT NULL DEFAULT 'reported' CHECK (status IN (
@@ -160,7 +162,7 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 safeguarding_referral INTEGER NOT NULL DEFAULT 0
                 CHECK (safeguarding_referral IN (0, 1)),
                 escalation_reason TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK (status <> 'reunited' OR found_min IS NOT NULL),
                 CHECK (status <> 'reunited' OR reunited_with <> ''),
                 CHECK (status <> 'escalated' OR escalation_reason <> ''),
@@ -170,10 +172,10 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # Cleaning and presentation inspections, optionally of
             # one facility or retail unit so a dirty cafe and a dirty
             # concourse are distinguishable in the scorecard.
-            """
+            f"""
                 CREATE TABLE cleaning_inspections (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.REFERENCE_ID}
+                {ms.STATION_FK}
                 area TEXT NOT NULL CHECK (area IN (
                 'concourse', 'platform', 'toilets', 'waiting_room',
                 'ticket_hall', 'subway', 'retail', 'facility')),
@@ -183,7 +185,7 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 defects TEXT NOT NULL DEFAULT '', remedial_due_on TEXT,
                 remedial_status TEXT NOT NULL DEFAULT 'none' CHECK (
                 remedial_status IN ('none', 'open', 'done')), remedial_done_on TEXT,
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK ((area = 'facility') = (facility_code IS NOT NULL)),
                 CHECK ((area = 'retail') = (retail_unit_code IS NOT NULL)),
                 CHECK ((remedial_status = 'none') = (remedial_due_on IS NULL)),
@@ -194,10 +196,10 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # Gateline throughput: entries, exits and rejections for
             # one gate over one stated window. Throughput and
             # rejection rate are derived, never stored.
-            """
+            f"""
                 CREATE TABLE gateline_counts (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.REFERENCE_ID}
+                {ms.STATION_FK}
                 gate_code TEXT NOT NULL, counted_on TEXT NOT NULL,
                 starts_min INTEGER NOT NULL CHECK (starts_min BETWEEN 0 AND 1439),
                 ends_min INTEGER NOT NULL CHECK (ends_min BETWEEN 1 AND 1440),
@@ -213,9 +215,9 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # many passengers were affected and whether staff opened
             # a manual gate -- the difference between an inconvenience
             # and a crowd-safety event.
-            """
+            f"""
                 CREATE TABLE gateline_failures (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 station_code TEXT NOT NULL REFERENCES stations(code), gate_code TEXT NOT NULL,
                 kind TEXT NOT NULL CHECK (kind IN (
                 'stuck_closed', 'stuck_open', 'rejecting_valid',
@@ -239,10 +241,10 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # Passenger-information accuracy checks: what the PA or
             # display said against what was true, and how long a
             # wrong message stayed wrong.
-            """
+            f"""
                 CREATE TABLE information_checks (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.REFERENCE_ID}
+                {ms.STATION_FK}
                 channel TEXT NOT NULL CHECK (channel IN (
                 'pa', 'display', 'help_point', 'poster')),
                 platform INTEGER CHECK (platform BETWEEN 1 AND 40), checked_on TEXT NOT NULL,

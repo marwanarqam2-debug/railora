@@ -18,6 +18,8 @@ Times are minutes from midnight of the diagram date and may pass
 
 from __future__ import annotations
 
+from railora import migrations_sql as ms
+
 DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         57,
@@ -95,9 +97,9 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # refuses a diagram that works through a booked
             # window or ends the day away from it; the optional
             # maintenance record links the exam that created it.
-            """
+            f"""
             CREATE TABLE maintenance_windows (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 reference TEXT NOT NULL UNIQUE, unit_id INTEGER NOT NULL
                     REFERENCES stock_units(id),
                 depot_code TEXT NOT NULL REFERENCES depots(code),
@@ -121,12 +123,12 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # One unit stepping up for another on a service. Seat
             # figures are frozen at planning so the swap's effect
             # on capacity stays auditable after formations move.
-            """
+            f"""
             CREATE TABLE diagram_swaps (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 reference TEXT NOT NULL UNIQUE, diagram_id INTEGER
                     REFERENCES unit_diagrams(id),
-                service_id INTEGER NOT NULL REFERENCES services(id),
+                {ms.SERVICE_FK}
                 out_unit_id INTEGER NOT NULL REFERENCES stock_units(id),
                 in_unit_id INTEGER NOT NULL REFERENCES stock_units(id),
                 reason TEXT NOT NULL CHECK (reason IN (
@@ -152,9 +154,9 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # passengers were told. Actual is strictly below
             # planned by construction; a full formation is not
             # a short formation and cannot be recorded as one.
-            """
+            f"""
             CREATE TABLE short_formations (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 reference TEXT NOT NULL UNIQUE, service_id INTEGER NOT NULL
                     REFERENCES services(id),
                 diagram_id INTEGER REFERENCES unit_diagrams(id),
@@ -183,7 +185,7 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # judged against the service roster: a linked driver
             # who is not rostered on the leg's service, or a
             # revenue leg with no linked driver, is a gap.
-            """
+            f"""
             CREATE TABLE diagram_crew_links (
                 id INTEGER PRIMARY KEY, diagram_id INTEGER NOT NULL
                     REFERENCES unit_diagrams(id) ON DELETE CASCADE,
@@ -192,7 +194,7 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     'driver', 'conductor', 'shunter')),
                 from_seq INTEGER NOT NULL CHECK (from_seq >= 1),
                 to_seq INTEGER NOT NULL CHECK (to_seq >= 1),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 UNIQUE (diagram_id, crew_id, role),
                 CHECK (to_seq >= from_seq)
             )

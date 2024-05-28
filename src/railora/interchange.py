@@ -21,7 +21,9 @@ from railora import (
     electrification,
     interchange_contract,
     network,
+    passenger_notices,
     power_feeders,
+    running,
     structures,
     values,
     weather,
@@ -48,6 +50,8 @@ _FEEDER_FIELDS = interchange_contract.FEEDER_FIELDS
 _ELECTRICAL_FIELDS = interchange_contract.ELECTRICAL_FIELDS
 _DIAGRAM_FIELDS = interchange_contract.DIAGRAM_FIELDS
 _DIAGRAM_LEG_FIELDS = interchange_contract.DIAGRAM_LEG_FIELDS
+_RUNNING_FIELDS = interchange_contract.RUNNING_FIELDS
+_PASSENGER_NOTICE_FIELDS = interchange_contract.PASSENGER_NOTICE_FIELDS
 
 
 def _require_row_object(row: Any, kind: str, index: int) -> dict[str, Any]:
@@ -111,6 +115,8 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
     electrical_rows = payload.get("electrical_sections", [])
     diagram_rows = payload.get("unit_diagrams", [])
     diagram_leg_rows = payload.get("diagram_legs", [])
+    running_rows = payload.get("running_records", [])
+    notice_rows = payload.get("passenger_notices", [])
     if not all(
         isinstance(rows, list)
         for rows in (
@@ -123,12 +129,15 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
             electrical_rows,
             diagram_rows,
             diagram_leg_rows,
+            running_rows,
+            notice_rows,
         )
     ):
         raise ValidationError(
             "stations, sections, weather_readings, seasonal_plans, structures, "
-            "feeder_stations, electrical_sections, unit_diagrams and "
-            "diagram_legs must be arrays"
+            "feeder_stations, electrical_sections, unit_diagrams, "
+            "diagram_legs, running_records and passenger_notices "
+            "must be arrays"
         )
     imported = {
         "stations": 0,
@@ -140,6 +149,8 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
         "electrical_sections": 0,
         "unit_diagrams": 0,
         "diagram_legs": 0,
+        "running_records": 0,
+        "passenger_notices": 0,
     }
     errors: list[values.Report] = []
 
@@ -351,6 +362,46 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
             notes=str(row.get("notes") or ""),
         )
 
+    def add_running(row: dict[str, Any]) -> None:
+        running.record_actual(
+            store,
+            who,
+            running.StopEvent(
+                str(row["service_code"]),
+                str(row["service_date"]),
+                int(row["stop_seq"]),
+                str(row["event_kind"]),
+            ),
+            running.ActualReport(
+                int(row["actual_min"]),
+                reason=str(row.get("reason") or "none"),
+                source=str(row.get("source") or "manual"),
+                note=str(row.get("note") or ""),
+            ),
+        )
+
+    def add_passenger_notice(row: dict[str, Any]) -> None:
+        # Notices land as drafts: publishing is the receiving
+        # operator's act, not something an import file grants.
+        passenger_notices.create_notice(
+            store,
+            who,
+            passenger_notices.NoticeDraft(
+                str(row["headline"]),
+                str(row["body"]),
+                str(row["channel"]),
+                str(row["valid_on"]),
+                int(row["valid_from_min"]),
+                int(row["valid_to_min"]),
+                severity=str(row.get("severity") or "info"),
+                station_code=row.get("station_code"),
+                service_code=row.get("service_code"),
+                service_date=row.get("service_date"),
+                disruption_reference=row.get("disruption_reference"),
+                weather_notice_reference=row.get("weather_notice_reference"),
+            ),
+        )
+
     with store.transaction():
         for kind, rows, fields, add in (
             ("station", stations, _STATION_FIELDS, add_station),
@@ -362,6 +413,8 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
             ("electrical_section", electrical_rows, _ELECTRICAL_FIELDS, add_electrical),
             ("unit_diagram", diagram_rows, _DIAGRAM_FIELDS, add_diagram),
             ("diagram_leg", diagram_leg_rows, _DIAGRAM_LEG_FIELDS, add_diagram_leg),
+            ("running_record", running_rows, _RUNNING_FIELDS, add_running),
+            ("passenger_notice", notice_rows, _PASSENGER_NOTICE_FIELDS, add_passenger_notice),
         ):
             imported[f"{kind}s"], kind_errors = _import_rows(store, kind, rows, fields, add)
             errors.extend(kind_errors)

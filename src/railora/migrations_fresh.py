@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from railora import migrations_sql as ms
+
 FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         49,
@@ -10,25 +12,25 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # an append-only movement ledger. Deliveries add, issues
             # (optionally against a completed treatment run) draw,
             # adjustments correct a counted balance and need a note.
-            """
+            f"""
             CREATE TABLE sand_stores (
                 station_code TEXT PRIMARY KEY REFERENCES stations(code),
                 capacity_kg INTEGER NOT NULL CHECK (capacity_kg BETWEEN 100 AND 1000000),
                 reorder_kg INTEGER NOT NULL CHECK (reorder_kg >= 0),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK (reorder_kg < capacity_kg)
             )
             """,
-            """
+            f"""
             CREATE TABLE sand_movements (id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE}
                 station_code TEXT NOT NULL REFERENCES sand_stores(station_code),
                 kind TEXT NOT NULL CHECK (kind IN ('delivery', 'issue', 'adjustment')),
                 quantity_kg INTEGER NOT NULL CHECK (quantity_kg != 0),
                 run_reference TEXT REFERENCES treatment_runs(reference),
                 moved_on TEXT NOT NULL,
                 note TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK (kind != 'delivery' OR quantity_kg > 0),
                 CHECK (kind != 'issue' OR quantity_kg < 0),
                 CHECK (run_reference IS NULL OR kind = 'issue')
@@ -44,14 +46,14 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # Passenger weather notices: published advice tied to a
             # reading, restriction or seasonal activation, with a
             # validity window and a withdrawal that needs a reason.
-            """
+            f"""
             CREATE TABLE weather_notices (id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE}
                 headline TEXT NOT NULL,
                 body TEXT NOT NULL,
                 channel TEXT NOT NULL CHECK (channel IN (
                     'station', 'onboard', 'website', 'app', 'all')),
-                station_code TEXT REFERENCES stations(code),
+                {ms.STATION_FK_NULL}
                 reading_reference TEXT REFERENCES weather_readings(reference),
                 restriction_reference TEXT REFERENCES weather_restrictions(reference),
                 valid_from TEXT NOT NULL, valid_to TEXT NOT NULL,
@@ -59,7 +61,7 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     status IN ('draft', 'published', 'withdrawn', 'expired')),
                 published_by TEXT, published_on TEXT,
                 withdrawn_by TEXT, withdraw_reason TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK (valid_to >= valid_from),
                 CHECK ((status != 'draft') = (published_by IS NOT NULL)),
                 CHECK ((status = 'withdrawn') = (withdrawn_by IS NOT NULL))
@@ -75,9 +77,9 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
         (
             # Weather drills: tabletop and live exercises rehearsing
             # the seasonal playbooks, with findings tracked to close.
-            """
+            f"""
             CREATE TABLE weather_drills (id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE}
                 title TEXT NOT NULL,
                 scenario TEXT NOT NULL CHECK (scenario IN (
                     'leaf_fall', 'winter', 'heat', 'flood', 'fog', 'wind')),
@@ -89,7 +91,7 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 participants INTEGER NOT NULL DEFAULT 0 CHECK (participants >= 0),
                 findings TEXT NOT NULL DEFAULT '',
                 completed_on TEXT, completed_by TEXT,
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK ((status = 'completed') = (completed_on IS NOT NULL))
             )
             """,
@@ -103,9 +105,9 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # wipers, demisters, heating, cooling and de-icing kit,
             # with a result, a defect where it fell short, and an
             # expiry after which the check stops speaking.
-            """
+            f"""
             CREATE TABLE weather_equipment_checks (id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE}
                 unit_code TEXT NOT NULL REFERENCES stock_units(code),
                 kind TEXT NOT NULL CHECK (kind IN (
                     'sander', 'wiper', 'demister', 'heating', 'cooling', 'de_icer')),
@@ -113,7 +115,7 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 checked_on TEXT NOT NULL, expires_on TEXT NOT NULL,
                 defect TEXT NOT NULL DEFAULT '',
                 checked_by TEXT NOT NULL,
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK (expires_on > checked_on),
                 CHECK ((result = 'pass') = (defect = ''))
             )
@@ -131,11 +133,11 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # and upgrade proposals priced in cents, fencing and
             # vegetation inspections along the boundary, and
             # trespass reports whose clustering names the hotspots.
-            """
+            f"""
             CREATE TABLE level_crossings (id INTEGER PRIMARY KEY,
                 code TEXT NOT NULL UNIQUE,
                 name TEXT NOT NULL,
-                section_id INTEGER NOT NULL REFERENCES sections(id),
+                {ms.SECTION_FK}
                 position_m INTEGER NOT NULL CHECK (position_m >= 0),
                 kind TEXT NOT NULL CHECK (kind IN ('passive', 'active')),
                 barriers INTEGER NOT NULL DEFAULT 0 CHECK (barriers IN (0, 1)),
@@ -154,7 +156,7 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 last_inspected_on TEXT,
                 status TEXT NOT NULL DEFAULT 'active' CHECK (
                     status IN ('active', 'degraded', 'closed')),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK (kind = 'active' OR (barriers = 0 AND lights = 0 AND bells = 0)),
                 CHECK (kind = 'passive' OR lights = 1 OR bells = 1),
                 CHECK (barriers = 0 OR kind = 'active')
@@ -162,9 +164,9 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """,
             "CREATE INDEX level_crossings_section_idx "
             "ON level_crossings(section_id, status, position_m)",
-            """
+            f"""
             CREATE TABLE crossing_events (id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE}
                 crossing_code TEXT NOT NULL REFERENCES level_crossings(code),
                 kind TEXT NOT NULL CHECK (kind IN (
                     'misuse', 'near_miss', 'collision', 'barrier_failure',
@@ -179,7 +181,7 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 cleared_on TEXT, cleared_min INTEGER
                     CHECK (cleared_min IS NULL OR cleared_min BETWEEN 0 AND 1439),
                 cleared_by TEXT, clearance_note TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK ((status = 'cleared') = (cleared_on IS NOT NULL)),
                 CHECK ((cleared_on IS NULL) = (cleared_min IS NULL))
             )
@@ -187,9 +189,9 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX crossing_events_crossing_idx "
             "ON crossing_events(crossing_code, status, occurred_on)",
             "CREATE INDEX crossing_events_day_idx ON crossing_events(occurred_on, kind)",
-            """
+            f"""
             CREATE TABLE crossing_assessments (id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE}
                 crossing_code TEXT NOT NULL REFERENCES level_crossings(code),
                 assessed_on TEXT NOT NULL, assessor TEXT NOT NULL,
                 sight_distance_m INTEGER NOT NULL CHECK (sight_distance_m BETWEEN 0 AND 5000),
@@ -203,15 +205,15 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     risk_band IN ('low', 'medium', 'high', 'intolerable')),
                 recommendation TEXT NOT NULL DEFAULT '',
                 next_review_on TEXT NOT NULL,
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK (next_review_on > assessed_on)
             )
             """,
             "CREATE INDEX crossing_assessments_crossing_idx "
             "ON crossing_assessments(crossing_code, assessed_on)",
-            """
+            f"""
             CREATE TABLE crossing_proposals (id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE}
                 crossing_code TEXT NOT NULL REFERENCES level_crossings(code),
                 kind TEXT NOT NULL CHECK (kind IN (
                     'closure', 'upgrade', 'bridge', 'underpass', 'diversion')),
@@ -223,7 +225,7 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 proposed_by TEXT NOT NULL, proposed_on TEXT NOT NULL,
                 decided_by TEXT, decided_on TEXT,
                 decision_note TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK ((status IN ('approved', 'rejected', 'completed'))
                     = (decided_on IS NOT NULL)),
                 CHECK (decided_on IS NULL OR decided_on >= proposed_on)
@@ -231,10 +233,10 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """,
             "CREATE INDEX crossing_proposals_crossing_idx "
             "ON crossing_proposals(crossing_code, status)",
-            """
+            f"""
             CREATE TABLE lineside_inspections (id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
-                section_id INTEGER NOT NULL REFERENCES sections(id),
+                {ms.REFERENCE}
+                {ms.SECTION_FK}
                 kind TEXT NOT NULL CHECK (kind IN ('fencing', 'boundary', 'vegetation')),
                 side TEXT NOT NULL CHECK (side IN ('up', 'down', 'both')),
                 from_m INTEGER NOT NULL CHECK (from_m >= 0),
@@ -253,7 +255,7 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 remedial_status TEXT NOT NULL DEFAULT 'none' CHECK (
                     remedial_status IN ('none', 'open', 'done')),
                 remedial_done_on TEXT,
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK ((condition_grade = 'good') = (defects = '')),
                 CHECK (kind = 'vegetation' OR vegetation_height_cm IS NULL),
                 CHECK ((remedial_status = 'none') = (remedial_due_on IS NULL)),
@@ -265,10 +267,10 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON lineside_inspections(section_id, kind, inspected_on)",
             "CREATE INDEX lineside_inspections_remedial_idx "
             "ON lineside_inspections(remedial_status, remedial_due_on)",
-            """
+            f"""
             CREATE TABLE trespass_reports (id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
-                section_id INTEGER NOT NULL REFERENCES sections(id),
+                {ms.REFERENCE}
+                {ms.SECTION_FK}
                 position_m INTEGER NOT NULL CHECK (position_m >= 0),
                 kind TEXT NOT NULL CHECK (kind IN (
                     'trespass', 'vandalism', 'near_miss', 'gate_left_open',
@@ -281,7 +283,7 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
                 closed_on TEXT, closed_by TEXT,
                 closure_note TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK ((status = 'closed') = (closed_on IS NOT NULL)),
                 CHECK (closed_on IS NULL OR closed_on >= reported_on)
             )

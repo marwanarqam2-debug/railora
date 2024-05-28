@@ -3539,3 +3539,29 @@ railora --db network.db diagram standards --standard turnaround
 railora --db network.db healthcheck --on 2022-12-24
 railora --db network.db import-schema
 ```
+
+## Passenger information and real-time running
+
+The timetable is the plan; running records state the fact.
+Record an actual departure with its delay reason, propagate
+predictions for the stops still to come, and read the board
+passengers see. Announcements are drafted, published inside
+their validity window and expired or withdrawn with
+attribution; coverage names disruptions and altered services
+nobody told passengers about. The feed export is
+contract-validated before publishing, and feed health ages
+each published kind against its staleness threshold.
+
+```bash
+railora --db network.db --actor sam passenger record IC1 2022-12-24 --seq 1 --event departure --actual 09:07 --reason crew
+railora --db network.db --actor sam passenger predict IC1 2022-12-24 --issued 09:08
+railora --db network.db passenger board BRK 2022-12-24 --at 09:00 --kind arrivals
+railora --db network.db passenger running IC1 2022-12-24
+railora --db network.db passenger alterations 2022-12-24
+railora --db network.db --actor sam passenger feed-publish 2022-12-24 --generated 09:10 --kind full
+railora --db network.db passenger feed-health 2022-12-24 --at 09:15
+railora --db network.db passenger delay-report --from 2022-12-24 --to 2022-12-24
+railora --db network.db passenger accuracy --from 2022-12-24 --to 2022-12-24
+railora --db network.db passenger handbook --topic boards
+railora --db network.db passenger standards --standard feed_staleness
+```

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from railora import migrations_sql as ms
+
 MIDDLE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         25,
         (
-            """
+            f"""
             CREATE TABLE crew_pay_rates (
                 id INTEGER PRIMARY KEY, role TEXT NOT NULL
                     CHECK (role IN ('driver', 'conductor', 'shunter')),
@@ -14,7 +16,7 @@ MIDDLE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 overtime_percent INTEGER NOT NULL DEFAULT 150
                     CHECK (overtime_percent BETWEEN 100 AND 400),
                 effective_from TEXT NOT NULL,
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 UNIQUE (role, effective_from)
             )
             """,
@@ -54,7 +56,7 @@ MIDDLE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         26,
         (
-            """
+            f"""
             CREATE TABLE service_patterns (
                 code TEXT PRIMARY KEY,
                 kind TEXT NOT NULL DEFAULT 'passenger'
@@ -63,16 +65,16 @@ MIDDLE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 valid_from TEXT NOT NULL, valid_to TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'active'
                     CHECK (status IN ('active', 'inactive')),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 CHECK (valid_to >= valid_from)
             )
             """,
-            """
+            f"""
             CREATE TABLE pattern_stops (
                 pattern_code TEXT NOT NULL
                     REFERENCES service_patterns(code) ON DELETE CASCADE,
                 seq INTEGER NOT NULL CHECK (seq >= 1),
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.STATION_FK}
                 arrival_min INTEGER, departure_min INTEGER,
                 platform INTEGER NOT NULL DEFAULT 1 CHECK (platform >= 1),
                 PRIMARY KEY (pattern_code, seq),
@@ -84,10 +86,10 @@ MIDDLE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         27,
         (
-            """
+            f"""
             CREATE TABLE group_bookings (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                service_id INTEGER NOT NULL REFERENCES services(id),
+                {ms.REFERENCE_ID}
+                {ms.SERVICE_FK}
                 fare_id INTEGER NOT NULL REFERENCES fare_products(id),
                 origin_code TEXT NOT NULL REFERENCES stations(code),
                 destination_code TEXT NOT NULL REFERENCES stations(code),
@@ -101,15 +103,15 @@ MIDDLE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     status IN ('enquiry', 'confirmed', 'paid', 'cancelled')),
                 hold_expires_on TEXT, paid_cents INTEGER, paid_by TEXT, paid_at TEXT,
                 cancelled_by TEXT, cancelled_at TEXT,
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL
+                {ms.CREATED_END}
             )
             """,
-            """
+            f"""
             CREATE TABLE group_members (
                 id INTEGER PRIMARY KEY, group_id INTEGER NOT NULL
                     REFERENCES group_bookings(id) ON DELETE CASCADE,
                 passenger_name TEXT NOT NULL, ticket_reference TEXT,
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL
+                {ms.CREATED_END}
             )
             """,
             "CREATE INDEX group_bookings_service_idx ON group_bookings(service_id, status)",

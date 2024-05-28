@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from railora import migrations_sql as ms
+
 LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         10,
         (
-            """
+            f"""
             CREATE TABLE maintenance_records (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 unit_id INTEGER NOT NULL
                     REFERENCES stock_units(id) ON DELETE CASCADE,
                 kind TEXT NOT NULL CHECK (kind IN ('scheduled', 'unscheduled')),
@@ -18,7 +20,7 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (status IN ('scheduled', 'in_progress',
                                       'completed', 'cancelled')),
                 created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 started_on TEXT,
                 completed_on TEXT,
                 closed_by TEXT,
@@ -32,9 +34,9 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         11,
         (
-            """
+            f"""
             CREATE TABLE crew_unavailability (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 crew_id INTEGER NOT NULL
                     REFERENCES crew_members(id) ON DELETE CASCADE,
                 kind TEXT NOT NULL
@@ -45,7 +47,7 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 status TEXT NOT NULL DEFAULT 'active'
                     CHECK (status IN ('active', 'cancelled')),
                 created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 cancelled_by TEXT,
                 cancelled_at TEXT,
                 CHECK (to_date >= from_date)
@@ -66,9 +68,9 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         13,
         (
-            """
+            f"""
             CREATE TABLE unit_defects (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 unit_id INTEGER NOT NULL
                     REFERENCES stock_units(id) ON DELETE CASCADE,
                 severity TEXT NOT NULL
@@ -100,9 +102,9 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         15,
         (
-            """
+            f"""
             CREATE TABLE compensation_claims (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 incident_id INTEGER NOT NULL
                     REFERENCES incidents(id) ON DELETE CASCADE,
                 ticket_id INTEGER NOT NULL REFERENCES tickets(id),
@@ -128,9 +130,9 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         16,
         (
-            """
+            f"""
             CREATE TABLE pass_freezes (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 pass_id INTEGER NOT NULL
                     REFERENCES season_passes(id) ON DELETE CASCADE,
                 from_date TEXT NOT NULL,
@@ -138,7 +140,7 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 days INTEGER NOT NULL CHECK (days BETWEEN 1 AND 90),
                 reason TEXT NOT NULL,
                 created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 CHECK (to_date >= from_date)
             )
             """,
@@ -175,10 +177,10 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         19,
         (
-            """
+            f"""
             CREATE TABLE station_facilities (
-                id INTEGER PRIMARY KEY,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.ID_PK}
+                {ms.STATION_FK}
                 code TEXT NOT NULL,
                 kind TEXT NOT NULL CHECK (kind IN ('lift', 'ramp', 'waiting_room',
                     'toilets', 'cafe', 'ticket_office', 'parking',
@@ -198,7 +200,7 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 next_inspection_due TEXT,
                 closure_reason TEXT,
                 created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 UNIQUE (station_code, code),
                 CHECK ((opens_min IS NULL) = (closes_min IS NULL)),
                 CHECK (closes_min IS NULL OR closes_min > opens_min)
@@ -212,12 +214,12 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         20,
         (
-            """
+            f"""
             CREATE TABLE penalty_notices (
-                id INTEGER PRIMARY KEY,
-                reference TEXT NOT NULL UNIQUE,
-                service_id INTEGER NOT NULL REFERENCES services(id),
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.ID_PK}
+                {ms.REFERENCE}
+                {ms.SERVICE_FK}
+                {ms.STATION_FK}
                 fare_id INTEGER NOT NULL REFERENCES fare_products(id),
                 origin_code TEXT NOT NULL REFERENCES stations(code),
                 destination_code TEXT NOT NULL REFERENCES stations(code),
@@ -252,9 +254,9 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         21,
         (
-            """
+            f"""
             CREATE TABLE possession_estimates (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 possession_id INTEGER NOT NULL
                     REFERENCES possessions(id) ON DELETE CASCADE,
                 category TEXT NOT NULL CHECK (category IN ('labour', 'materials',
@@ -263,16 +265,16 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 status TEXT NOT NULL DEFAULT 'draft'
                     CHECK (status IN ('draft', 'approved', 'superseded')),
                 created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 approved_by TEXT,
                 approved_at TEXT
             )
             """,
             "CREATE INDEX possession_estimates_idx "
             "ON possession_estimates(possession_id, category, status)",
-            """
+            f"""
             CREATE TABLE possession_cost_entries (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 entry_date TEXT NOT NULL,
                 possession_id INTEGER NOT NULL
                     REFERENCES possessions(id) ON DELETE CASCADE,
@@ -291,14 +293,14 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         22,
         (
-            """
+            f"""
             CREATE TABLE waitlist_entries (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 passenger_name TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'waiting'
                     CHECK (status IN ('waiting', 'promoted', 'cancelled', 'expired')),
-                reference TEXT NOT NULL UNIQUE,
-                service_id INTEGER NOT NULL REFERENCES services(id),
+                {ms.REFERENCE}
+                {ms.SERVICE_FK}
                 fare_id INTEGER NOT NULL REFERENCES fare_products(id),
                 origin_code TEXT NOT NULL REFERENCES stations(code),
                 destination_code TEXT NOT NULL
@@ -309,7 +311,7 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 joined_on TEXT NOT NULL,
                 expires_on TEXT NOT NULL,
                 created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 promoted_ticket TEXT,
                 CHECK (expires_on >= joined_on)
             )
@@ -321,9 +323,9 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         23,
         (
-            """
+            f"""
             CREATE TABLE incident_reviews (
-                id INTEGER PRIMARY KEY,
+                {ms.ID_PK}
                 incident_id INTEGER NOT NULL UNIQUE
                     REFERENCES incidents(id) ON DELETE CASCADE,
                 status TEXT NOT NULL DEFAULT 'draft'
@@ -350,7 +352,7 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         24,
         (
-            """
+            f"""
             CREATE TABLE freight_customers (
                 code TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
@@ -359,18 +361,18 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (terms_days BETWEEN 0 AND 90),
                 status TEXT NOT NULL DEFAULT 'active'
                     CHECK (status IN ('active', 'suspended')),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL
+                {ms.CREATED_END}
             )
             """,
-            """
+            f"""
             CREATE TABLE freight_invoices (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 customer_code TEXT NOT NULL REFERENCES freight_customers(code),
                 status TEXT NOT NULL DEFAULT 'draft'
                     CHECK (status IN ('draft', 'issued', 'part_paid', 'paid', 'void')),
                 issued_on TEXT,
                 due_on TEXT,
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 voided_by TEXT,
                 voided_at TEXT,
                 void_reason TEXT,
@@ -397,13 +399,13 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 recorded_at TEXT NOT NULL
             )
             """,
-            """
+            f"""
             CREATE TABLE freight_credit_notes (
                 id INTEGER PRIMARY KEY, invoice_id INTEGER NOT NULL REFERENCES freight_invoices(id),
                 amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
                 reason TEXT NOT NULL,
                 issued_on TEXT NOT NULL,
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL
+                {ms.CREATED_END}
             )
             """,
             "CREATE INDEX freight_invoices_customer_idx ON freight_invoices(customer_code, status)",

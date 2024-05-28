@@ -27,6 +27,7 @@ from railora.range_reports import range_report as range_report
 from railora.record_lists import FilterSpec as FilterSpec
 from railora.record_lists import StoreFilterSpec as StoreFilterSpec
 from railora.record_lists import choice_filter as choice_filter
+from railora.record_lists import choice_filters as choice_filters
 from railora.record_lists import code_filter as code_filter
 from railora.record_lists import date_filter as date_filter
 from railora.record_lists import filtered_list as filtered_list
@@ -401,6 +402,10 @@ _REFERENCE_TABLES = (
     "maintenance_windows",
     "diagram_swaps",
     "short_formations",
+    "running_records",
+    "predictions",
+    "passenger_notices",
+    "feed_publications",
 )
 _REFERENCE_QUERIES = {
     table: "SELECT id FROM TABLE WHERE reference = ?".replace("TABLE", table)
@@ -454,6 +459,20 @@ def linked_reference(
         return None
     linked_reference_id(store, table, reference, what, code)
     return normalise_reference(reference)
+
+
+def spec_row(record: object, spec: str) -> values.Report:
+    """One export row from a record, fields stated as a spec.
+
+    ``key`` reads the same-named attribute; ``key:attribute``
+    renames. Feed rows and interchange export rows state their
+    shape once as a spec instead of restating dict literals.
+    """
+    row: values.Report = {}
+    for pair in spec.split():
+        key, _, attribute = pair.partition(":")
+        row[key] = getattr(record, attribute or key)
+    return row
 
 
 def dict_rows(store: Store, sql: str, params: tuple[object, ...]) -> list[values.Report]:

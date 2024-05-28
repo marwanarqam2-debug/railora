@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from railora import migrations_sql as ms
+
 CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         42,
@@ -49,7 +51,7 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ON energy_meters(section_id) WHERE section_id IS NOT NULL AND status = 'active'",
             "CREATE UNIQUE INDEX energy_meters_unit_idx "
             "ON energy_meters(unit_id) WHERE unit_id IS NOT NULL AND status = 'active'",
-            """
+            f"""
             CREATE TABLE energy_readings (
                 id INTEGER PRIMARY KEY, meter_code TEXT NOT NULL
                     REFERENCES energy_meters(code), read_on TEXT NOT NULL,
@@ -57,11 +59,11 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (cumulative_milli_kwh BETWEEN 0 AND 1000000000000),
                 regenerated_milli_kwh INTEGER NOT NULL DEFAULT 0
                     CHECK (regenerated_milli_kwh BETWEEN 0 AND 1000000000000),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.CREATED_BY_AT}
                 UNIQUE (meter_code, read_on)
             )
             """,
-            """
+            f"""
             CREATE TABLE fuel_depots (
                 code TEXT PRIMARY KEY, station_code TEXT NOT NULL
                     REFERENCES stations(code), name TEXT NOT NULL,
@@ -71,11 +73,11 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (reorder_milli_litres BETWEEN 0 AND 100000000000),
                 status TEXT NOT NULL DEFAULT 'active'
                     CHECK (status IN ('active', 'closed')),
-                created_by TEXT NOT NULL, created_at TEXT NOT NULL, 
+                {ms.CREATED_BY_AT}
                 CHECK (reorder_milli_litres <= capacity_milli_litres)
             )
             """,
-            """
+            f"""
             CREATE TABLE fuel_movements (
                 id INTEGER PRIMARY KEY, depot_code TEXT NOT NULL
                     REFERENCES fuel_depots(code),
@@ -87,7 +89,7 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (unit_price_cents_per_litre BETWEEN 0 AND 100000),
                 cost_cents INTEGER NOT NULL CHECK (cost_cents >= 0),
                 moved_on TEXT NOT NULL, created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 CHECK ((kind = 'issue') = (unit_id IS NOT NULL)),
                 CHECK ((kind = 'delivery') = (unit_price_cents_per_litre IS NOT NULL))
             )
@@ -125,9 +127,9 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # investigation notes, a resolution outcome (apology,
             # explanation, refund, loyalty voucher or a compensation
             # claim) and a root-cause tag for safety/incident review.
-            """
+            f"""
             CREATE TABLE complaints (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 channel TEXT NOT NULL CHECK (channel IN (
                     'station', 'phone', 'email', 'online', 'onboard', 'letter')),
                 category TEXT NOT NULL CHECK (category IN (
@@ -142,7 +144,7 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 complainant_name TEXT NOT NULL, complainant_contact TEXT NOT NULL,
                 loyalty_member_code TEXT REFERENCES loyalty_members(code),
                 ticket_reference TEXT, service_code TEXT, service_date TEXT,
-                station_code TEXT REFERENCES stations(code),
+                {ms.STATION_FK_NULL}
                 incident_id INTEGER REFERENCES incidents(id), summary TEXT NOT NULL,
                 detail TEXT NOT NULL DEFAULT '',
                 filed_on TEXT NOT NULL, filed_by TEXT NOT NULL,
@@ -196,9 +198,9 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # prosecution), and validator/gate/handheld faults.
             # Penalty checks link the notice they issued, so appeal
             # outcomes feed repeat-offender and recovery reporting.
-            """
+            f"""
             CREATE TABLE inspection_shifts (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 inspector_code TEXT NOT NULL REFERENCES crew_members(code),
                 kind TEXT NOT NULL CHECK (kind IN ('onboard', 'station', 'gateline')),
                 status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
@@ -207,20 +209,20 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 starts_min INTEGER NOT NULL CHECK (starts_min BETWEEN 0 AND 1439),
                 ends_min INTEGER NOT NULL CHECK (ends_min BETWEEN 1 AND 1440),
                 service_id INTEGER REFERENCES services(id),
-                station_code TEXT REFERENCES stations(code),
+                {ms.STATION_FK_NULL}
                 planned_by TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 CHECK ((service_id IS NULL) != (station_code IS NULL)),
                 CHECK ((kind = 'onboard') = (service_id IS NOT NULL)),
                 CHECK (ends_min - starts_min BETWEEN 15 AND 720)
             )
             """,
-            """
+            f"""
             CREATE TABLE ticket_inspections (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+                {ms.REFERENCE_ID}
                 shift_id INTEGER NOT NULL REFERENCES inspection_shifts(id),
                 checked_on TEXT NOT NULL,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.STATION_FK}
                 passenger_name TEXT NOT NULL,
                 result TEXT NOT NULL CHECK (result IN ('valid', 'invalid', 'no_ticket')),
                 outcome TEXT NOT NULL CHECK (outcome IN (
@@ -233,16 +235,16 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 prior_offences INTEGER NOT NULL DEFAULT 0
                     CHECK (prior_offences >= 0),
                 detail TEXT NOT NULL DEFAULT '', recorded_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
+                {ms.CREATED_AT}
                 CHECK ((result = 'valid') = (outcome = 'none')),
                 CHECK ((result = 'valid') = (reason IS NULL)),
                 CHECK ((outcome = 'penalty') = (penalty_reference IS NOT NULL))
             )
             """,
-            """
+            f"""
             CREATE TABLE validator_faults (
-                id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                station_code TEXT NOT NULL REFERENCES stations(code),
+                {ms.REFERENCE_ID}
+                {ms.STATION_FK}
                 device_code TEXT NOT NULL,
                 kind TEXT NOT NULL CHECK (kind IN ('validator', 'gate', 'handheld')),
                 fault TEXT NOT NULL,
