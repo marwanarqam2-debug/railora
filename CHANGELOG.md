@@ -6,6 +6,20 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.66.0] - 2023-12-25
+
+### Added
+- Passenger information and real-time running (schema v58): running records freezing planned minutes against actual arrivals/departures, with delay reasons required at five minutes or more, superseding corrections, and actual times refused when they run backwards along a service.
+- Predicted arrivals/departures propagated from the furthest live running delay, a live retime alteration or the timetable, with basis and confidence stated, manual predictions, expiry, and accuracy measurement (mean absolute error, bias, within-band rates by basis/confidence) excluding hindsight.
+- Departure/arrival boards per station and platform joining timetable, live prediction, running record and alteration, with cancelled and altered services staying visible; alterations and cancellations feed with passenger-notice cover stated.
+- Passenger announcements across station, onboard, online, PA and display channels with validity windows, station/service/disruption/weather links, draft-publish-expire-withdraw lifecycle, live-at-a-moment queries and coverage reporting for silent disruptions and services.
+- Contract-validated passenger feed export and publication (JSON/CSV, formula cells neutralised), recorded publication verdicts with checksums, and stale-feed detection/health per feed kind.
+- Passenger handbook, glossary and enforced standards; running records and passenger notices in interchange export/import with contract cross-checks; passenger health warnings, Prometheus signals and structured domain events.
+
+### Changed
+- Shared row validation between the interchange and passenger-feed data contracts, split warning counts and delay reports at real seams, and shared SQL column fragments across schema migrations (applied SQL unchanged).
+
+
 ## [0.65.0] - 2023-12-25
 
 ### Added
