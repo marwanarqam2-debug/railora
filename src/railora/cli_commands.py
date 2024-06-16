@@ -37,6 +37,7 @@ from railora.cli_commands_diagrams import DIAGRAM_COMMANDS
 from railora.cli_commands_disruption import DISRUPTION_COMMANDS
 from railora.cli_commands_operations import OPERATIONS_COMMANDS
 from railora.cli_commands_passenger import PASSENGER_COMMANDS
+from railora.cli_commands_performance import PERFORMANCE_COMMANDS
 from railora.cli_commands_power import POWER_COMMANDS
 from railora.cli_commands_station import STATION_COMMANDS
 from railora.cli_commands_structures import STRUCTURE_COMMANDS
@@ -326,4 +327,5 @@ COMMANDS: dict[str, dict[str, Handler]] = {
     "power": POWER_COMMANDS,
     "diagram": DIAGRAM_COMMANDS,
     "passenger": PASSENGER_COMMANDS,
+    "performance": PERFORMANCE_COMMANDS,
 }
