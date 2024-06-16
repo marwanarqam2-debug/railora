@@ -48,6 +48,20 @@ class PerformanceCliTests(ServiceTestCase):
             *extra,
         )
 
+    def _digest_cli(self) -> dict[str, object]:
+        return self.cli_ok(
+            "performance",
+            "digest",
+            "--from",
+            "2026-12-01",
+            "--to",
+            "2026-12-31",
+            "--scope-kind",
+            "route",
+            "--scope-code",
+            "ALP-CRD",
+        )
+
     def _pack_cli(self) -> dict[str, object]:
         return self.cli_ok(
             "performance",
@@ -255,6 +269,32 @@ class PerformanceCliTests(ServiceTestCase):
         self.assertIn("railora_regimes_by_status", metrics)
         self.assertIn("railora_attributions_by_responsibility", metrics)
         self.assertIn("railora_regulatory_packs_by_status", metrics)
+
+    def test_digest_page_and_attention_list(self) -> None:
+        reference = self._seed_late_train()
+        self._regime_cli(
+            "--scope-kind",
+            "route",
+            "--scope-code",
+            "ALP-CRD",
+        )
+        regime = self.cli_ok("performance", "regimes")
+        assert isinstance(regime, list)
+        self.cli_ok("performance", "regime-activate", str(regime[0]["reference"]))
+        digest = self._digest_cli()
+        headline = digest["headline"]
+        assert isinstance(headline, dict)
+        self.assertEqual(headline["ppm_percent"], 0.0)
+        attention = digest["attention"]
+        assert isinstance(attention, list)
+        kinds = [entry["kind"] for entry in attention]
+        self.assertEqual(kinds[0], "regime_breached")
+        self.assertIn("delay_unattributed", kinds)
+        self._attribute_cli(reference)
+        settled = self._digest_cli()
+        settled_attention = settled["attention"]
+        assert isinstance(settled_attention, list)
+        self.assertNotIn("delay_unattributed", [entry["kind"] for entry in settled_attention])
 
 
 if __name__ == "__main__":
