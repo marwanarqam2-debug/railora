@@ -48,7 +48,14 @@ propagation and accuracy, `departure_boards.py` boards and the
 alterations feed, `passenger_notices.py` announcement
 lifecycle and coverage, `feed_contract.py` the feed data
 contract, `feed_export.py` export/publication/staleness,
-`passenger_reference.py` handbook/glossary/standards).
+`passenger_reference.py` handbook/glossary/standards); and
+performance (`punctuality.py` measures and scopes judged from
+running records, `delay_attribution.py` cause/party splits,
+`performance_regimes.py` targets and evaluation,
+`performance_plans.py` improvement plans and actions,
+`performance_compensation.py` claim linkage and exposure,
+`performance_reports.py` regulatory packs, trend and forecast,
+`performance_reference.py` handbook/glossary/standards).
 Interchange
 splits the same way: `contract_validation.py` states the shared
 field-table judgement both data contracts read,
