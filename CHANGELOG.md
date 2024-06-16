@@ -6,6 +6,19 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.67.0] - 2023-12-25
+
+### Added
+
+- Punctuality measures judged from live running records: final-arrival right-time and PPM-style thresholds, cancellations beside the arrival measures, measured coverage, origin/all-event tables, and route, kind, day, weekday, time-band and station breakdowns.
+- Delay attribution splitting recorded delay by cause and responsible party under second-party agreement, with coverage and unattributed-gap reporting.
+- Performance regimes holding a network, route, station or service kind to exact-tenths targets over a period, one active yardstick per scope, evaluated with bonus/penalty per whole PPM point.
+- Improvement plans with frozen baselines, evidence-closed actions and judged completion, plus overdue reporting.
+- Compensation linkage cross-checking claims against measured final delay and stating eligible unclaimed exposure.
+- Regulatory packs freezing a period's measures under a checksum, with drift against live facts; trend and least-squares forecast analytics stating their measured basis.
+- A period digest with an attention list, a `performance` CLI group with handbook, glossary and standards, health warnings and Prometheus gauges (schema v59).
+
+
 ## [0.66.0] - 2023-12-25
 
 ### Added
