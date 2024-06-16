@@ -3679,6 +3679,12 @@ service_kind` with `--scope-code` naming the route
   be submitted; a returned pack is re-prepared as a new pack.
 - `performance pack-drift REF` — frozen figures against the
   live facts, differences named field by field.
+- `performance digest --from DATE --to DATE [--scope-kind KIND]
+  [--scope-code CODE]` — the period on one page: headline
+  measures, regime verdicts, attribution state, active plans,
+  overdue counts, compensation exposure, pack state, and an
+  attention list naming everything wanting a human, worst
+  first.
 - `performance trend --from DATE --to DATE [--measure MEASURE]
   [--window N] [--scope-kind KIND] [--scope-code CODE]` —
   daily measure with trailing mean; measured and unmeasured

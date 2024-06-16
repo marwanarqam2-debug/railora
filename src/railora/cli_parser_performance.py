@@ -151,6 +151,8 @@ def add_performance_commands(commands: helpers.SubParsers) -> None:
         "reference",
     )
 
+    digest = helpers.leaf(performance, "digest", "one period's whole performance story")
+    _range_scope(digest)
     trend = helpers.leaf(performance, "trend", "daily measure with trailing mean")
     _range_scope(trend)
     helpers.option_flags(trend, "--measure")

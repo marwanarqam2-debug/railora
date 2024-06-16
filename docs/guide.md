@@ -3602,6 +3602,7 @@ railora --db network.db performance plans
 railora --db network.db performance compensation --from 2022-12-01 --to 2022-12-31
 railora --db network.db --actor sam performance pack-create --title 'December return' --from 2022-12-01 --to 2022-12-31
 railora --db network.db performance packs
+railora --db network.db performance digest --from 2022-12-01 --to 2022-12-31
 railora --db network.db performance trend --from 2022-12-01 --to 2022-12-31 --measure ppm
 railora --db network.db performance handbook --topic holding_a_regime
 ```

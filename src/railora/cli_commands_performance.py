@@ -6,6 +6,7 @@ import argparse
 
 import railora.delay_attribution as attribution
 import railora.performance_compensation as compensation_linkage
+import railora.performance_digest as digest
 import railora.performance_plans as plans
 import railora.performance_reference as reference
 import railora.performance_regimes as regimes
@@ -182,6 +183,9 @@ PERFORMANCE_COMMANDS: dict[str, handlers.Handler] = {
     "pack-submit": _pack_transition("submitted"),
     "pack-accept": _pack_transition("accepted"),
     "pack-return": _pack_transition("returned"),
+    "digest": lambda args, store: digest.period_digest(
+        store, args.from_date, args.to_date, _scope(args, store)
+    ),
     "trend": lambda args, store: reports.trend(
         store,
         args.from_date,
