@@ -3570,6 +3570,135 @@ feed) exit 1.
   `passenger standards [--standard NAME] [--search WORD]`
 
 
+## performance
+
+Performance and punctuality management: measures judged from
+live running records, delay attribution by cause and responsible
+party, regimes holding a scope to targets over a period,
+improvement plans whose completion is judged, compensation
+linkage against measured delay, regulatory packs freezing a
+period's figures, and trend/forecast analytics. References are
+minted per register (`ATT…` attributions, `REG…` regimes,
+`PLN…` plans, `ACT…` actions, `PACK…` packs). Percents and mean
+delay are stated to one decimal and stored as exact tenths;
+money is USD. A scope is `--scope-kind network|route|station|
+service_kind` with `--scope-code` naming the route
+(`ORIGIN-DESTINATION`), station or kind; network takes no code.
+
+### Measures
+
+- `performance measure --from DATE --to DATE [--scope-kind KIND]
+  [--scope-code CODE] [--ppm-threshold N]` — final-arrival
+  right-time (delay <= 0) and PPM (within the threshold, default
+  5) with the 0/1/3/5/10/15/30/60 threshold table, cancellations
+  beside (never inside) the arrival measures, measured coverage,
+  origin-departure and all-event tables, and route/kind/day/
+  station breakdowns with worst final arrivals. Draft services
+  and superseded records never count.
+
+### Delay attribution
+
+- `performance attribute RUN_REF --cause CAUSE
+  --responsibility PARTY --minutes N [--incident ID]
+  [--note TEXT]` — split part of one live record's delay;
+  causes: `signal`, `track`, `stock`, `crew`, `weather`,
+  `passenger`, `congestion`, `late_inbound`, `trespass`,
+  `level_crossing`, `power`, `possession`, `other`; parties:
+  `operator`, `infrastructure`, `third_party`, `weather`,
+  `passenger`, `shared`. Live splits may not exceed the delay.
+- `performance attributions [--on DATE] [--service CODE]
+  [--status STATUS] [--cause CAUSE] [--responsibility PARTY]`,
+  `performance attribution-show REF`
+- `performance attribution-agree|attribution-dispute|
+  attribution-final|attribution-withdraw REF [--note TEXT]` —
+  agreement and dispute are second-party acts; agreed rows
+  finalise at period close; withdrawn rows free their minutes.
+- `performance attribution-coverage --from DATE --to DATE` —
+  delay minutes explained, settled, disputed and unattributed,
+  by cause, party and status.
+- `performance unattributed --from DATE --to DATE
+  [--minimum N]` — late live records not fully explained,
+  worst gap first.
+
+### Regimes and targets
+
+- `performance regime-create --name TEXT --from DATE --to DATE
+  --right-time PCT --ppm PCT --max-cancellations PCT
+  --max-mean-delay MIN [--scope-kind KIND] [--scope-code CODE]
+  [--ppm-threshold N] [--bonus-per-point AMOUNT]
+  [--penalty-per-point AMOUNT]` — drafts a regime; the PPM
+  target may not sit below the right-time target.
+- `performance regimes [--status STATUS] [--scope-kind KIND]`,
+  `performance regime-show REF`
+- `performance regime-activate REF` — refused while another
+  active regime holds the same scope over an overlapping
+  period. `performance regime-close REF` — closed regimes still
+  evaluate but cannot reopen.
+- `performance regime-evaluate REF` — verdict per target (met,
+  breached, unmeasured), coverage, and the signed bonus/penalty
+  per whole PPM point against target.
+- `performance regime-board --on DATE` — regimes covering one
+  day with live verdicts; drafts named as drafts.
+
+### Improvement plans
+
+- `performance plan-create --title TEXT --owner NAME
+  --from DATE --to DATE --measure MEASURE --target VALUE
+  [--scope-kind KIND] [--scope-code CODE] [--regime REF]` —
+  measures: `right_time`, `ppm`, `cancellations`, `mean_delay`;
+  the baseline freezes from the equally long preceding window.
+- `performance plans [--status STATUS] [--measure MEASURE]`,
+  `performance plan-show REF` — live measure against baseline
+  and target, gap, and action counts.
+- `performance plan-activate REF`, `performance plan-complete
+  REF` — completion is judged: target reached over the plan
+  window and no action still open. `performance plan-abandon
+  REF --note TEXT` — closing short, with the reason stated.
+- `performance action-add PLAN_REF --title TEXT --owner NAME
+  --due DATE`, `performance actions PLAN_REF [--status STATUS]`
+- `performance action-start REF`, `performance action-done REF
+  --evidence TEXT` — evidence is required. `performance
+  action-cancel REF`
+- `performance overdue --on DATE` — active plans and open
+  actions past their due dates.
+
+### Compensation, packs, trend
+
+- `performance compensation --from DATE --to DATE` — live
+  claims cross-checked against measured final delay (delay and
+  percent mismatches flagged, never rewritten) plus eligible
+  unclaimed tickets and their estimated exposure, basis stated
+  per ticket.
+- `performance pack-create --title TEXT --from DATE --to DATE
+  [--scope-kind KIND] [--scope-code CODE]` — freezes the
+  period's measures, attributed minutes and compensation paid,
+  checksummed. `performance packs [--status STATUS]`,
+  `performance pack-show REF`
+- `performance pack-ready|pack-submit|pack-accept|pack-return
+  REF [--note TEXT]` — a pack with no measured arrivals cannot
+  be submitted; a returned pack is re-prepared as a new pack.
+- `performance pack-drift REF` — frozen figures against the
+  live facts, differences named field by field.
+- `performance digest --from DATE --to DATE [--scope-kind KIND]
+  [--scope-code CODE]` — the period on one page: headline
+  measures, regime verdicts, attribution state, active plans,
+  overdue counts, compensation exposure, pack state, and an
+  attention list naming everything wanting a human, worst
+  first.
+- `performance trend --from DATE --to DATE [--measure MEASURE]
+  [--window N] [--scope-kind KIND] [--scope-code CODE]` —
+  daily measure with trailing mean; measured and unmeasured
+  days both stated.
+- `performance forecast --from DATE --to DATE
+  [--measure MEASURE] [--horizon N] [--scope-kind KIND]
+  [--scope-code CODE]` — least-squares projection over measured
+  days; fewer than three is refused; percent projections clamp
+  to 0..100 and say so.
+- `performance handbook [--topic TOPIC] [--search WORD]`,
+  `performance glossary [--term TERM] [--search WORD]`,
+  `performance standards [--standard NAME] [--search WORD]`
+
+
 ## export / import / backup / restore
 
 - `export PATH [--csv]` — JSON carries stations, sections, fares,

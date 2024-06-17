@@ -391,4 +391,41 @@ WARNING_COUNTS: tuple[tuple[str, str], ...] = (
         "feed_publications_on_day",
         "(SELECT COUNT(*) FROM feed_publications WHERE status = 'published' AND feed_date = ?) ",
     ),
+    (
+        "active_performance_regimes",
+        "(SELECT COUNT(*) FROM performance_regimes WHERE status = 'active' "
+        "AND period_from <= ? AND period_to >= ?) ",
+    ),
+    (
+        "disputed_attributions",
+        "(SELECT COUNT(*) FROM delay_attributions WHERE status = 'disputed') ",
+    ),
+    (
+        "proposed_attributions",
+        "(SELECT COUNT(*) FROM delay_attributions WHERE status = 'proposed') ",
+    ),
+    (
+        "unattributed_late_records_on_day",
+        "(SELECT COUNT(*) FROM running_records r JOIN services s "
+        "ON s.id = r.service_id WHERE r.status = 'live' AND r.delay_min >= 5 "
+        "AND s.service_date = ? AND NOT EXISTS (SELECT 1 FROM delay_attributions a "
+        "WHERE a.running_record_id = r.id AND a.status <> 'withdrawn')) ",
+    ),
+    (
+        "overdue_improvement_plans",
+        "(SELECT COUNT(*) FROM improvement_plans WHERE status = 'active' AND due_on < ?) ",
+    ),
+    (
+        "overdue_improvement_actions",
+        "(SELECT COUNT(*) FROM improvement_actions WHERE status IN "
+        "('open', 'in_progress') AND due_on < ?) ",
+    ),
+    (
+        "draft_regulatory_packs",
+        "(SELECT COUNT(*) FROM regulatory_packs WHERE status = 'draft') ",
+    ),
+    (
+        "returned_regulatory_packs",
+        "(SELECT COUNT(*) FROM regulatory_packs WHERE status = 'returned') ",
+    ),
 )

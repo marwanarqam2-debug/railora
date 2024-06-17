@@ -217,6 +217,18 @@ MIT. Copyright (c) 2022 Marwan Othman.
   silent disruptions, and a contract-validated JSON/CSV data
   feed with publication checksums and stale-feed detection,
   with handbook, glossary and standards.
+- **Performance and punctuality management** — right-time and
+  PPM-style threshold measures judged from live running records
+  with cancellations and measured coverage stated beside them,
+  delay attribution split by cause and responsible party under
+  second-party agreement, regimes holding a network, route,
+  station or service kind to exact-tenths targets with bonus and
+  penalty per whole PPM point, improvement plans with frozen
+  baselines and judged completion, compensation linkage against
+  measured delay with unclaimed exposure, checksummed regulatory
+  packs with drift detection, and trend/forecast analytics that
+  state their measured basis, with handbook, glossary and
+  standards.
 - **Data** — JSON export/import with per-row error reporting and a
   dry-run data-contract check (`validate-import`) that reports
   unknown fields, wrong types, duplicates and disagreeing rows by

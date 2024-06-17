@@ -3565,3 +3565,44 @@ railora --db network.db passenger accuracy --from 2022-12-24 --to 2022-12-24
 railora --db network.db passenger handbook --topic boards
 railora --db network.db passenger standards --standard feed_staleness
 ```
+
+## Performance and punctuality management
+
+Running records state when trains actually called; the
+performance group judges them. The headline measure follows the
+public performance measure shape: right-time means the final
+arrival was no later than planned, PPM means within the regime
+threshold of plan, cancellations count beside the arrival
+measures rather than inside them, and coverage states how many
+trains that ran were measured at all. Delay minutes are then
+argued over properly: attribution splits one recorded delay by
+cause and responsible party, the other party agrees or disputes,
+and agreed rows finalise when the period closes. A regime holds
+one scope -- network, route, station or service kind -- to
+targets over a period, one active yardstick per scope, with
+bonus and penalty cents per whole PPM point. A breach opens an
+improvement plan whose baseline froze from the preceding window
+and whose completion is judged against the live measure, not
+declared. Compensation claims are cross-checked against the
+measured delay without rewriting money already promised, and
+eligible unclaimed tickets state the exposure. Finally a
+regulatory pack freezes one period's figures under a checksum
+for submission; drift later quantifies any correction instead
+of absorbing it silently.
+
+```bash
+railora --db network.db performance measure --from 2022-12-01 --to 2022-12-31
+railora --db network.db performance attribution-coverage --from 2022-12-01 --to 2022-12-31
+railora --db network.db performance unattributed --from 2022-12-01 --to 2022-12-31
+railora --db network.db --actor sam performance regime-create --name December --from 2022-12-01 --to 2022-12-31 --right-time 50.0 --ppm 90.0 --max-cancellations 5.0 --max-mean-delay 3.0 --bonus-per-point 100.00 --penalty-per-point 150.00
+railora --db network.db performance regimes
+railora --db network.db performance regime-board --on 2022-12-24
+railora --db network.db --actor sam performance plan-create --title 'Recover punctuality' --owner pat --from 2022-12-24 --to 2022-12-31 --measure ppm --target 90.0
+railora --db network.db performance plans
+railora --db network.db performance compensation --from 2022-12-01 --to 2022-12-31
+railora --db network.db --actor sam performance pack-create --title 'December return' --from 2022-12-01 --to 2022-12-31
+railora --db network.db performance packs
+railora --db network.db performance digest --from 2022-12-01 --to 2022-12-31
+railora --db network.db performance trend --from 2022-12-01 --to 2022-12-31 --measure ppm
+railora --db network.db performance handbook --topic holding_a_regime
+```

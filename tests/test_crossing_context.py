@@ -166,7 +166,7 @@ class ExportTests(CrossingTestCase):
         self.assertIsInstance(counts, dict)
         self.assertEqual(counts["crossings"], 1)  # type: ignore[index]
         self.assertEqual(counts["events"], 1)  # type: ignore[index]
-        self.assertEqual(snapshot["schema_version"], 58)
+        self.assertEqual(snapshot["schema_version"], 59)
 
     def test_write_csv_to_path_and_cli(self) -> None:
         self.add_crossing()
