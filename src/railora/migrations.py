@@ -10,8 +10,9 @@ fresh (49-53), station (54, station operations), structures
 (55, tunnels/bridges/structures), power (56, electrification
 and traction power), diagrams (57, train planning and unit
 diagramming) and passenger (58, passenger information and
-real-time running) and performance (59, performance and
-punctuality management) -- so no file grows
+real-time running), performance (59, performance and
+punctuality management) and welfare (60, crew fatigue,
+welfare and competence) -- so no file grows
 into a god file; the combined tuple is still applied in version order.
 """
 
@@ -31,6 +32,7 @@ from railora.migrations_power import POWER_MIGRATIONS
 from railora.migrations_recent import RECENT_MIGRATIONS
 from railora.migrations_station import STATION_MIGRATIONS
 from railora.migrations_structures import STRUCTURE_MIGRATIONS
+from railora.migrations_welfare import WELFARE_MIGRATIONS
 
 # Each migration is applied atomically, statement by statement, exactly once.
 # Never edit a shipped migration; append the next one.
@@ -386,4 +388,5 @@ MIGRATIONS = (
     + DIAGRAM_MIGRATIONS
     + PASSENGER_MIGRATIONS
     + PERFORMANCE_MIGRATIONS
+    + WELFARE_MIGRATIONS
 )

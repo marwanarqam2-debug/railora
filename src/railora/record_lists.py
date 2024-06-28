@@ -375,4 +375,9 @@ REFERENCE_TABLES = (
     "improvement_plans",
     "improvement_actions",
     "regulatory_packs",
+    "fatigue_reports",
+    "fatigue_mitigations",
+    "crew_support_cases",
+    "welfare_checks",
+    "competence_assessments",
 )
