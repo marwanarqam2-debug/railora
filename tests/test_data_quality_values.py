@@ -19,13 +19,13 @@ class InvalidDateTests(ServiceTestCase):
     def test_impossible_service_date_is_an_error(self) -> None:
         self.corrupt()
         self.store.execute("UPDATE services SET service_date = '2026-02-30' WHERE code = 'IC1'")
-        report = data_quality.report(self.store)
-        invalid = findings_for(report, "invalid_date")
+        impossible_date = data_quality.report(self.store)
+        invalid = findings_for(impossible_date, "invalid_date")
         self.assertEqual(len(invalid), 1)
         self.assertEqual(invalid[0]["table"], "services")
         self.assertEqual(invalid[0]["column"], "service_date")
         self.assertEqual(invalid[0]["severity"], "error")
-        self.assertTrue(report["partial"])
+        self.assertTrue(impossible_date["partial"])
 
     def test_timestamp_in_a_date_column_is_invalid(self) -> None:
         self.corrupt()
@@ -36,26 +36,28 @@ class InvalidDateTests(ServiceTestCase):
         self.assertEqual([finding["table"] for finding in invalid], ["services"])
 
     def test_seeded_dates_are_all_real(self) -> None:
-        schema = data_quality._schema(self.store)
-        self.assertEqual(data_quality.invalid_date_checks(self.store, schema), [])
+        self.assertEqual(
+            data_quality.invalid_date_checks(self.store, data_quality._schema(self.store)), []
+        )
 
 
 class NegativeMinutesTests(ServiceTestCase):
     def test_negative_stop_minute_is_a_warning(self) -> None:
         self.corrupt()
         self.store.execute("UPDATE stops SET departure_min = -5 WHERE seq = 1")
-        report = data_quality.report(self.store)
-        warnings = findings_for(report, "negative_minutes")
+        negative_minute = data_quality.report(self.store)
+        warnings = findings_for(negative_minute, "negative_minutes")
         self.assertEqual(len(warnings), 1)
         self.assertEqual(warnings[0]["table"], "stops")
         self.assertEqual(warnings[0]["severity"], "warning")
-        self.assertEqual(report["errors"], 0)
-        self.assertFalse(report["partial"])
+        self.assertEqual(negative_minute["errors"], 0)
+        self.assertFalse(negative_minute["partial"])
 
     def test_delay_min_is_signed_and_unflagged(self) -> None:
         self.assertIn("delay_min", data_quality.SIGNED_MINUTE_COLUMNS)
-        schema = data_quality._schema(self.store)
-        self.assertEqual(data_quality.negative_minutes_checks(self.store, schema), [])
+        self.assertEqual(
+            data_quality.negative_minutes_checks(self.store, data_quality._schema(self.store)), []
+        )
 
 
 class BasisPointTests(ServiceTestCase):
@@ -75,8 +77,9 @@ class BasisPointTests(ServiceTestCase):
 
     def test_adjustment_bp_is_signed_and_unflagged(self) -> None:
         self.assertIn("adjustment_bp", data_quality.SIGNED_BP_COLUMNS)
-        schema = data_quality._schema(self.store)
-        self.assertEqual(data_quality.basis_point_checks(self.store, schema), [])
+        self.assertEqual(
+            data_quality.basis_point_checks(self.store, data_quality._schema(self.store)), []
+        )
 
 
 if __name__ == "__main__":

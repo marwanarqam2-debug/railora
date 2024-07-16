@@ -271,17 +271,13 @@ def field_constraints(field: str) -> dict[str, object]:
     """
     if field == "year" or field.endswith("_year"):
         return {"minimum": 1800, "maximum": 2200}
-    if field.endswith("_cents"):
-        return {"minimum": 0}
-    if field.endswith("_min") and field != "delay_min":
-        return {"minimum": 0}
-    if field.endswith("_bp") and field != "adjustment_bp":
-        return {"minimum": 0}
-    if field.endswith("_percent"):
-        return {"minimum": 0}
-    if field.endswith(("_kg", "_litres", "_days", "_count", "_points", "_kmh")):
-        return {"minimum": 0}
-    if field.endswith("_m") and not field.endswith("_min"):
+    magnitude = field.endswith(
+        ("_cents", "_percent", "_kg", "_litres", "_days", "_count", "_points", "_kmh")
+    )
+    signed_minute = field.endswith("_min") and field != "delay_min"
+    signed_share = field.endswith("_bp") and field != "adjustment_bp"
+    length = field.endswith("_m") and not field.endswith("_min")
+    if magnitude or signed_minute or signed_share or length:
         return {"minimum": 0}
     if field.endswith(("_date", "_on")):
         return {"format": "date", "pattern": r"^\d{4}-\d{2}-\d{2}$"}

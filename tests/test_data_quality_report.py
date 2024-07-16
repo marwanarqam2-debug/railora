@@ -17,8 +17,8 @@ from railora_fixtures import ServiceTestCase
 
 class ByCheckTests(ServiceTestCase):
     def test_catalogue_states_every_family_at_zero(self) -> None:
-        report = data_quality.report(self.store)
-        catalogue = report["by_check"]
+        seeded_catalogue = data_quality.report(self.store)
+        catalogue = seeded_catalogue["by_check"]
         self.assertIsInstance(catalogue, list)
         names = [entry["check"] for entry in catalogue]  # type: ignore[attr-defined]
         self.assertEqual(names, list(data_quality.check_names()))
@@ -32,8 +32,8 @@ class ByCheckTests(ServiceTestCase):
         self.corrupt()
         self.store.execute("UPDATE sections SET to_code = 'ZZZ' WHERE from_code = 'ALP'")
         self.store.execute("UPDATE stops SET departure_min = -5 WHERE seq = 1")
-        report = data_quality.report(self.store)
-        worst = report["worst_tables"]
+        corrupted_rollup = data_quality.report(self.store)
+        worst = corrupted_rollup["worst_tables"]
         self.assertIsInstance(worst, list)
         by_table = {entry["table"]: entry for entry in worst}  # type: ignore[attr-defined]
         # The dangling section end is both an orphan reference
@@ -55,13 +55,13 @@ class CheckFilterTests(ServiceTestCase):
 
     def test_check_filter_narrows_findings_not_totals(self) -> None:
         self.corrupt_two_families()
-        report = data_quality.report(self.store, check="negative_minutes")
-        findings = report["findings"]
+        filtered = data_quality.report(self.store, check="negative_minutes")
+        findings = filtered["findings"]
         self.assertIsInstance(findings, list)
         self.assertEqual({finding["check"] for finding in findings}, {"negative_minutes"})  # type: ignore[attr-defined]
-        self.assertGreaterEqual(int(report["errors"]), 1)
-        self.assertEqual(report["check"], "negative_minutes")
-        catalogue = {entry["check"]: entry["issues"] for entry in report["by_check"]}  # type: ignore[attr-defined]
+        self.assertGreaterEqual(int(filtered["errors"]), 1)
+        self.assertEqual(filtered["check"], "negative_minutes")
+        catalogue = {entry["check"]: entry["issues"] for entry in filtered["by_check"]}  # type: ignore[attr-defined]
         self.assertGreaterEqual(catalogue["orphan_route_station"], 1)
 
     def test_unknown_check_is_a_validation_error(self) -> None:

@@ -25,6 +25,8 @@ paste into a bug report beside the diagnostics bundle.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from railora import values
 from railora.errors import ValidationError
 from railora.store import Store
@@ -275,6 +277,31 @@ def orphan_register_checks(store: Store, schema: dict[str, list[str]]) -> list[v
     return _orphan_checks(store, schema, REGISTER_REFERENCE_COLUMNS)
 
 
+def _shaped_family(
+    store: Store,
+    schema: dict[str, list[str]],
+    *,
+    matches: Callable[[str], bool],
+    predicate: Callable[[str], str],
+) -> list[values.Report]:
+    """One check family over every column of a declared shape.
+
+    The value-shape families differ only in which column names
+    they claim and what predicate judges them; stating that
+    walk once keeps each family a declaration rather than a
+    restated comprehension.
+    """
+    return _count_family(
+        store,
+        [
+            (table, column, predicate(column))
+            for table, columns in schema.items()
+            for column in columns
+            if matches(column)
+        ],
+    )
+
+
 def invalid_date_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Stored dates that are not real ISO calendar dates.
 
@@ -286,18 +313,15 @@ def invalid_date_checks(store: Store, schema: dict[str, list[str]]) -> list[valu
     blank stay unflagged: absence is a stated fact in registers
     whose end date is not known yet.
     """
-    specs = [
-        (
-            table,
-            column,
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column.endswith(("_date", "_on")),
+        predicate=lambda column: (
             f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
-            f'AND (date("{column}") IS NULL OR "{column}" <> date("{column}"))',
-        )
-        for table, columns in schema.items()
-        for column in columns
-        if column.endswith(("_date", "_on"))
-    ]
-    return _count_family(store, specs)
+            f'AND (date("{column}") IS NULL OR "{column}" <> date("{column}"))'
+        ),
+    )
 
 
 # Clock and duration minutes are magnitudes: a start, an end, a
@@ -310,13 +334,14 @@ SIGNED_MINUTE_COLUMNS = ("delay_min",)
 
 def negative_minutes_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Negative clock/duration minutes (``delay_min`` excepted)."""
-    specs = [
-        (table, column, f'"{column}" < 0')
-        for table, columns in schema.items()
-        for column in columns
-        if column.endswith(("_min", "_minutes")) and column not in SIGNED_MINUTE_COLUMNS
-    ]
-    return _count_family(store, specs)
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: (
+            column.endswith(("_min", "_minutes")) and column not in SIGNED_MINUTE_COLUMNS
+        ),
+        predicate=lambda column: f'"{column}" < 0',
+    )
 
 
 # Basis points are a share of a whole: 0 to 10000. The one
@@ -329,13 +354,12 @@ SIGNED_BP_COLUMNS = ("adjustment_bp",)
 
 def basis_point_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Share basis points outside 0..10000 (adjustment excepted)."""
-    specs = [
-        (table, column, f'"{column}" < 0 OR "{column}" > 10000')
-        for table, columns in schema.items()
-        for column in columns
-        if column.endswith("_bp") and column not in SIGNED_BP_COLUMNS
-    ]
-    return _count_family(store, specs)
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column.endswith("_bp") and column not in SIGNED_BP_COLUMNS,
+        predicate=lambda column: f'"{column}" < 0 OR "{column}" > 10000',
+    )
 
 
 def blank_reference_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -346,11 +370,12 @@ def blank_reference_checks(store: Store, schema: dict[str, list[str]]) -> list[v
     link; a blank one can be counted but never shown, settled
     or repaired by name, so it is an error wherever it sits.
     """
-    specs: list[tuple[str, str, str]] = []
-    for table, columns in schema.items():
-        if "reference" in columns:
-            specs.append((table, "reference", "trim(coalesce(reference, '')) = ''"))
-    return _count_family(store, specs)
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column == "reference",
+        predicate=lambda column: f"trim(coalesce({column}, '')) = ''",
+    )
 
 
 def foreign_key_violations(store: Store) -> list[values.Report]:
