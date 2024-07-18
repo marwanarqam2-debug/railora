@@ -13,8 +13,12 @@ from railora_fixtures import DAY, ServiceTestCase
 
 
 class IndexSummaryTests(ServiceTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.estate = diagnostics_storage.index_summary(self.store)
+
     def test_estate_counts_add_up(self) -> None:
-        estate = diagnostics_storage.index_summary(self.store)
+        estate = self.estate
         self.assertGreater(int(estate["indexes"]), 0)  # type: ignore[arg-type]
         self.assertEqual(
             estate["indexes"],
@@ -27,7 +31,7 @@ class IndexSummaryTests(ServiceTestCase):
         self.assertGreater(int(estate["indexed_tables"]), 0)  # type: ignore[arg-type]
 
     def test_most_indexed_tables_are_ranked(self) -> None:
-        estate = diagnostics_storage.index_summary(self.store)
+        estate = self.estate
         ranked = estate["most_indexed"]
         assert isinstance(ranked, list)
         self.assertTrue(ranked)
@@ -38,7 +42,7 @@ class IndexSummaryTests(ServiceTestCase):
     def test_bundle_storage_carries_the_estate(self) -> None:
         bundle = diagnostics.report(self.store, on_date=DAY)
         storage = bundle["storage"]
-        assert isinstance(storage, dict)
+        assert isinstance(storage, dict) and "indexes" in storage
         estate = storage["indexes"]
         assert isinstance(estate, dict)
         objects = storage["schema_objects"]

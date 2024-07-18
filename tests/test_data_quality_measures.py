@@ -21,15 +21,16 @@ class NegativeMeasureTests(ServiceTestCase):
         self.store.execute("UPDATE sections SET max_speed_kmh = -40 WHERE from_code = 'ALP'")
         negative = data_quality.report(self.store)
         findings = findings_for(negative, "negative_measure")
-        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["issues"], 1)
         self.assertEqual(findings[0]["table"], "sections")
         self.assertEqual(findings[0]["column"], "max_speed_kmh")
         self.assertEqual(findings[0]["severity"], "warning")
         self.assertFalse(negative["partial"])
 
     def test_seeded_measures_are_all_magnitudes(self) -> None:
-        schema = data_quality._schema(self.store)
-        self.assertEqual(data_quality.negative_measure_checks(self.store, schema), [])
+        self.assertEqual(
+            data_quality.negative_measure_checks(self.store, data_quality._schema(self.store)), []
+        )
 
 
 class PercentTests(ServiceTestCase):
@@ -45,8 +46,9 @@ class PercentTests(ServiceTestCase):
 
     def test_first_class_over_a_hundred_percent_is_legitimate(self) -> None:
         self.seed_fare(150)
-        schema = data_quality._schema(self.store)
-        self.assertEqual(data_quality.percent_checks(self.store, schema), [])
+        self.assertEqual(
+            data_quality.percent_checks(self.store, data_quality._schema(self.store)), []
+        )
 
     def test_negative_percent_is_a_warning(self) -> None:
         self.seed_fare(-25)

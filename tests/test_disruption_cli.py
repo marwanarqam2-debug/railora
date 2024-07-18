@@ -34,6 +34,11 @@ class DisruptionCliTests(ServiceTestCase):
             "12:30",
         )
 
+    def declare_active(self) -> str:
+        reference = str(self.declare()["reference"])
+        self.cli_ok("disruption", "activate", reference)
+        return reference
+
     def test_declare_activate_show_summary_and_resolve(self) -> None:
         declared = self.declare()
         assert declared["status"] == "declared" and declared["cause"] == "track_defect"
@@ -57,8 +62,7 @@ class DisruptionCliTests(ServiceTestCase):
         assert "track_defect" in str(report)
 
     def test_alteration_plan_apply_show_and_withdraw(self) -> None:
-        reference = str(self.declare()["reference"])
-        self.cli_ok("disruption", "activate", reference)
+        reference = self.declare_active()
         planned = self.cli_ok(
             "disruption",
             "alter",
@@ -97,8 +101,7 @@ class DisruptionCliTests(ServiceTestCase):
         assert applied["status"] == "applied" and applied["kind"] == "short_turn"
 
     def test_notice_publish_board_and_withdraw(self) -> None:
-        reference = str(self.declare()["reference"])
-        self.cli_ok("disruption", "activate", reference)
+        reference = self.declare_active()
         notice = self.cli_ok(
             "disruption",
             "notice",

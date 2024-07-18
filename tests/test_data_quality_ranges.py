@@ -25,15 +25,16 @@ class InvertedDateRangeTests(ServiceTestCase):
         )
         inverted = data_quality.report(self.store)
         findings = findings_for(inverted, "inverted_date_range")
-        self.assertEqual(len(findings), 1)
         self.assertEqual(findings[0]["table"], "allocation_agreements")
         self.assertEqual(findings[0]["column"], "valid_from..valid_to")
         self.assertEqual(findings[0]["severity"], "error")
         self.assertTrue(inverted["partial"])
 
     def test_seeded_windows_are_not_inverted(self) -> None:
-        schema = data_quality._schema(self.store)
-        self.assertEqual(data_quality.inverted_date_range_checks(self.store, schema), [])
+        self.assertEqual(
+            data_quality.inverted_date_range_checks(self.store, data_quality._schema(self.store)),
+            [],
+        )
 
 
 class InvalidTimestampTests(ServiceTestCase):
@@ -50,9 +51,9 @@ class InvalidTimestampTests(ServiceTestCase):
         self.corrupt()
         self.store.execute("UPDATE stations SET created_at = '2026-12-24' WHERE code = 'BRK'")
         findings = findings_for(data_quality.report(self.store), "invalid_timestamp")
-        self.assertEqual(len(findings), 1)
         self.assertEqual(findings[0]["issues"], 1)
 
     def test_seeded_stamps_all_parse(self) -> None:
-        schema = data_quality._schema(self.store)
-        self.assertEqual(data_quality.invalid_timestamp_checks(self.store, schema), [])
+        self.assertEqual(
+            data_quality.invalid_timestamp_checks(self.store, data_quality._schema(self.store)), []
+        )

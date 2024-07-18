@@ -55,8 +55,12 @@ class AssetsCliTests(ServiceTestCase):
             findings,
         )
 
+    def setUp(self) -> None:
+        super().setUp()
+        self.registered = self.register_rail()
+
     def test_register_list_show_and_plans(self) -> None:
-        added = self.register_rail()
+        added = self.registered
         assert added["code"] == "RAIL9" and added["kind"] == "rail"
         assert added["renewal_cost_cents"] == 12500050
         listed = self.cli_list("asset", "list", "--kind", "rail", "--condition", "fair")
@@ -71,7 +75,6 @@ class AssetsCliTests(ServiceTestCase):
         assert isinstance(renewal_plan, dict) and renewal_plan
 
     def test_inspect_and_inspection_history(self) -> None:
-        self.register_rail()
         recorded = self.inspect_poor("head wear beyond tolerance near Brookfield")
         assert "RAIL9" in str(recorded)
         history = self.cli_list("asset", "inspections", "--asset", "RAIL9")
@@ -80,7 +83,6 @@ class AssetsCliTests(ServiceTestCase):
         assert "head wear" in str(shown)
 
     def test_work_order_raise_list_complete_and_cancel(self) -> None:
-        self.register_rail()
         raised = self.cli_ok(
             "asset",
             "work-add",
@@ -129,7 +131,6 @@ class AssetsCliTests(ServiceTestCase):
         assert cancelled["status"] == "cancelled"
 
     def test_restriction_speed_limit_and_lift(self) -> None:
-        self.register_rail()
         self.inspect_poor("gauge widening measured at the Brookfield end")
         imposed = self.cli_ok(
             "asset",
@@ -173,11 +174,11 @@ class AssetsCliTests(ServiceTestCase):
         assert lifted["status"] == "lifted"
 
     def test_renew_and_retire(self) -> None:
-        self.register_rail("RAIL7")
+        # RAIL9 from setUp is renewed and retired below
         renewed = self.cli_ok(
             "asset",
             "renew",
-            "RAIL7",
+            "RAIL9",
             "--on",
             DAY,
             "--condition",
@@ -186,7 +187,7 @@ class AssetsCliTests(ServiceTestCase):
             "98000",
         )
         assert renewed["condition_grade"] == "good"
-        retired = self.cli_ok("asset", "retire", "RAIL7")
+        retired = self.cli_ok("asset", "retire", "RAIL9")
         assert retired["status"] == "retired"
         active = self.cli_list("asset", "list", "--status", "active")
-        assert "RAIL7" not in {row["code"] for row in active}
+        assert "RAIL9" not in {row["code"] for row in active}

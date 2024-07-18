@@ -13,8 +13,12 @@ from railora_fixtures import ServiceTestCase
 
 
 class CatalogueTests(ServiceTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.catalogue = data_quality.catalogue()
+
     def test_every_family_is_described_once(self) -> None:
-        catalogue = data_quality.catalogue()
+        catalogue = self.catalogue
         entries = catalogue["checks"]
         assert isinstance(entries, list)
         assert [entry["check"] for entry in entries] == list(data_quality.check_names())
@@ -25,7 +29,7 @@ class CatalogueTests(ServiceTestCase):
             assert entry["makes_partial"] is (entry["severity"] == "error")
 
     def test_severity_counts_add_up(self) -> None:
-        catalogue = data_quality.catalogue()
+        catalogue = self.catalogue
         assert catalogue["errors"] + catalogue["warnings"] == catalogue["count"]  # type: ignore[operator]
         assert catalogue["partial"] is False
         by_name = {entry["check"]: entry for entry in catalogue["checks"]}  # type: ignore[union-attr]

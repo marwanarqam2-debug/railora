@@ -14,8 +14,12 @@ from railora_fixtures import ServiceTestCase
 
 
 class AuditSummaryTests(ServiceTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.audit = diagnostics.audit_summary(self.store)
+
     def test_span_and_breadth_are_stated(self) -> None:
-        audit = diagnostics.audit_summary(self.store)
+        audit = self.audit
         self.assertGreater(int(audit["rows"]), 0)  # type: ignore[arg-type]
         self.assertIsNotNone(audit["first_at"])
         self.assertLessEqual(str(audit["first_at"]), str(audit["last_at"]))
@@ -26,5 +30,4 @@ class AuditSummaryTests(ServiceTestCase):
         self.assertLessEqual(len(families), int(audit["actions"]))  # type: ignore[arg-type]
 
     def test_no_actor_names_leak_into_the_summary(self) -> None:
-        audit = diagnostics.audit_summary(self.store)
-        self.assertNotIn("sam", str(audit))
+        self.assertNotIn("sam", str(self.audit))

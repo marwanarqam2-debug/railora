@@ -47,7 +47,7 @@ class InspectionCliTests(ServiceTestCase):
         self.assert_fields(planned, inspector_code="INS7", station_code="BRK", status="planned")
         reference = str(planned["reference"])
         shown = self.cli_ok("inspection", "shift-show", reference)
-        self.assertEqual(shown["reference"], reference)
+        self.assert_fields(shown, reference=reference, inspector_code="INS7")
         started = self.cli_ok("inspection", "shift-start", reference)
         self.assertEqual(started["status"], "active")
         listed = self.cli_list("inspection", "shift-list", "--inspector", "INS7", "--on", DAY)
@@ -55,11 +55,10 @@ class InspectionCliTests(ServiceTestCase):
         board = self.cli_ok("inspection", "board", "--on", DAY)
         self.assertIn(reference, str(board))
         completed = self.cli_ok("inspection", "shift-complete", reference)
-        self.assertEqual(completed["status"], "completed")
+        self.assert_fields(completed, status="completed", inspector_code="INS7")
 
     def test_checks_repeat_offenders_and_report(self) -> None:
-        planned = self.plan_shift()
-        reference = str(planned["reference"])
+        reference = str(self.plan_shift()["reference"])
         self.cli_ok("inspection", "shift-start", reference)
         warned = self.cli_ok(
             "inspection",

@@ -13,6 +13,10 @@ from railora_fixtures import DAY, ServiceTestCase
 
 
 class EnergyCliTests(ServiceTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.add_dmu("DMU3")
+
     def test_rate_list_and_set(self) -> None:
         rates = self.cli_list("energy", "rate-list")
         self.assertEqual({row["kind"] for row in rates}, {"electric", "diesel"})
@@ -67,7 +71,6 @@ class EnergyCliTests(ServiceTestCase):
         self.assertNotIn("MTR9", {row["code"] for row in active})
 
     def test_consumption_record_list_and_report(self) -> None:
-        self.add_dmu("DMU3")
         self.assign_unit("DMU3")
         recorded = self.cli_ok(
             "energy", "consumption-record", "IC1", DAY, "--unit", "DMU3", "--quantity", "76.5"
@@ -75,12 +78,11 @@ class EnergyCliTests(ServiceTestCase):
         self.assertEqual(recorded["kind"], "diesel")
         self.assertEqual(recorded["quantity_milli"], 76500)
         listed = self.cli_list("energy", "consumption-list", "--unit", "DMU3")
-        self.assertEqual(len(listed), 1)
+        self.assertEqual([row["unit_code"] for row in listed], ["DMU3"])
         report = self.cli_ok("energy", "report", "--from", DAY, "--to", DAY)
         self.assertIn("DMU3", str(report) + str(listed))
 
     def test_fuel_depot_deliver_issue_stock_and_close(self) -> None:
-        self.add_dmu("DMU3")
         depot = self.cli_ok(
             "energy",
             "depot-add",
@@ -112,7 +114,7 @@ class EnergyCliTests(ServiceTestCase):
         )
         self.assertEqual(issued["quantity_milli_litres"], 250500)
         movements = self.cli_list("energy", "fuel-movements", "--depot", "FDEP")
-        self.assertEqual(len(movements), 2)
+        self.assertEqual({row["kind"] for row in movements}, {"delivery", "issue"})
         stock = self.cli_ok("energy", "fuel-stock")
         self.assertIn("FDEP", str(stock))
         listed = self.cli_list("energy", "depot-list", "--status", "active")

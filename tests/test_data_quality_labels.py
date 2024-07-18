@@ -19,14 +19,15 @@ class BlankLabelTests(ServiceTestCase):
         self.store.execute("UPDATE stations SET name = '   ' WHERE code = 'CRD'")
         blank = data_quality.report(self.store)
         findings = findings_for(blank, "blank_label")
-        self.assertEqual(len(findings), 1)
+        self.assertEqual([f["issues"] for f in findings], [1])
         self.assertEqual(findings[0]["table"], "stations")
         self.assertEqual(findings[0]["column"], "name")
         self.assertFalse(blank["partial"])
 
     def test_seeded_labels_are_all_present(self) -> None:
-        schema = data_quality._schema(self.store)
-        self.assertEqual(data_quality.blank_label_checks(self.store, schema), [])
+        self.assertEqual(
+            data_quality.blank_label_checks(self.store, data_quality._schema(self.store)), []
+        )
 
 
 class ImplausibleYearTests(ServiceTestCase):
@@ -49,6 +50,7 @@ class ImplausibleYearTests(ServiceTestCase):
 
     def test_plausible_programme_years_pass(self) -> None:
         self.seed_programme(2027)
-        schema = data_quality._schema(self.store)
-        self.assertEqual(data_quality.implausible_year_checks(self.store, schema), [])
+        self.assertEqual(
+            data_quality.implausible_year_checks(self.store, data_quality._schema(self.store)), []
+        )
         self.assertEqual(data_quality.YEAR_BOUNDS, (1800, 2200))
