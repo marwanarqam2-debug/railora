@@ -234,8 +234,7 @@ def member_compliance(store: Store, crew_code: str, *, on_date: str | None = Non
         else:
             held.append(shown)
     return {
-        "crew": assessed.code,
-        "role": assessed.role,
+        **assessed.identity_fields(),
         "on_date": checked_on.isoformat(),
         "compliant": not missing,
         "held": held,

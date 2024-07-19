@@ -10,25 +10,21 @@ if TYPE_CHECKING:
     import argparse
 
 
-def _crew_range(parser: argparse.ArgumentParser) -> None:
-    helpers.range_args(parser)
-
-
 def add_welfare_commands(commands: helpers.SubParsers) -> None:
     """Declare the welfare group: fatigue, welfare and competence."""
     welfare = helpers.group(commands, "welfare", "crew fatigue, welfare and competence")
 
     risk = helpers.leaf(welfare, "risk", "one member's fatigue risk, rostered and actual", "crew")
-    _crew_range(risk)
+    helpers.range_args(risk)
     board = helpers.leaf(welfare, "risk-board", "every member's fatigue risk, worst first")
     helpers.range_args(board)
     helpers.option_flags(board, "--role", "--minimum-band")
     rest = helpers.leaf(welfare, "rest", "one member's rest compliance in depth", "crew")
-    _crew_range(rest)
+    helpers.range_args(rest)
     rest_board = helpers.leaf(welfare, "rest-board", "rest compliance for every member")
     helpers.range_args(rest_board)
     pattern = helpers.leaf(welfare, "pattern", "one member's shift-pattern risk", "crew")
-    _crew_range(pattern)
+    helpers.range_args(pattern)
 
     report_file = helpers.leaf(welfare, "report-file", "file a fatigue report", "crew")
     helpers.option_flags(report_file, "--source", "--severity", "--description", required=True)
@@ -40,8 +36,8 @@ def add_welfare_commands(commands: helpers.SubParsers) -> None:
     helpers.status(reports)
     helpers.leaf(welfare, "report-show", "one report with its mitigations", "reference")
 
-    def _report_note(parser: argparse.ArgumentParser) -> None:
-        helpers.option_flags(parser, "--note")
+    def _report_note(leaf_parser: argparse.ArgumentParser) -> None:
+        helpers.option_flags(leaf_parser, "--note")
 
     helpers.leaf_table(
         welfare,
@@ -150,6 +146,4 @@ def add_welfare_commands(commands: helpers.SubParsers) -> None:
     helpers.leaf(welfare, "export", "one welfare register as CSV", "kind")
     helpers.leaf(welfare, "snapshot", "every welfare register as one snapshot")
 
-    helpers.reference_leaves(
-        welfare, "fatigue and welfare terms as enforced", "enforced limits and thresholds"
-    )
+    helpers.reference_leaves(welfare, "fatigue terms as enforced", "enforced welfare limits")

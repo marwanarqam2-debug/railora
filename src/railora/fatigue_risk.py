@@ -159,6 +159,17 @@ def member_duties(store: Store, member: crew.CrewMember, start: date, end: date)
     return facts
 
 
+def quick_return_count(facts: list[DutyFact]) -> int:
+    """Duties starting within sixteen hours of a night finish."""
+    return sum(
+        1
+        for previous, fact in pairwise(facts)
+        if previous.is_night
+        and fact.rest_before_min is not None
+        and fact.rest_before_min < QUICK_RETURN_MIN
+    )
+
+
 def _backward_rotations(facts: list[DutyFact]) -> int:
     """Starts jumping earlier by two hours or more, duty to duty."""
     jumps = 0
@@ -193,13 +204,7 @@ def score_components(facts: list[DutyFact], *, actual: bool) -> dict[str, int]:
         if fact.rest_before_min is not None
         and fact.min_rest_min <= fact.rest_before_min < fact.min_rest_min + NEAR_MISS_REST_MIN
     )
-    quick_returns = sum(
-        1
-        for previous, fact in pairwise(facts)
-        if previous.is_night
-        and fact.rest_before_min is not None
-        and fact.rest_before_min < QUICK_RETURN_MIN
-    )
+    quick_returns = quick_return_count(facts)
     overrun_minutes = sum(max(0, fact.overrun_min) for fact in facts) if actual else 0
     return {
         "duty_hours": sum(minutes) // 60,
@@ -229,6 +234,18 @@ def _scored(facts: list[DutyFact], *, actual: bool) -> values.Report:
     return {"score": total, "band": risk_band(total), "components": components}
 
 
+def _duty_totals(member: crew.CrewMember, facts: list[DutyFact]) -> values.Report:
+    """Identity and duty totals member and board views share."""
+    return {
+        **member.identity_fields(),
+        "home_station": member.home_station,
+        "actual_minutes": sum(fact.actual_minutes for fact in facts),
+        "overrun_min": sum(fact.overrun_min for fact in facts),
+        "night_duties": sum(1 for fact in facts if fact.is_night),
+        "early_starts": sum(1 for fact in facts if fact.is_early),
+    }
+
+
 def member_risk(store: Store, crew_code: str, from_date: str, to_date: str) -> values.Report:
     """One member's fatigue risk over a window, rostered and actual."""
     member = crew.get_member(store, crew_code)
@@ -237,32 +254,24 @@ def member_risk(store: Store, crew_code: str, from_date: str, to_date: str) -> v
     rostered = _scored(facts, actual=False)
     actual = _scored(facts, actual=True)
     priced_minutes = store.scalar_int(
-        "SELECT COALESCE(SUM(duty_minutes), 0) AS total FROM crew_payslips "
-        "WHERE crew_code = ? AND status <> 'void' "
-        "AND period_start >= ? AND period_start <= ?",
+        "SELECT COALESCE(SUM(duty_minutes), 0) AS priced FROM crew_payslips "
+        "WHERE crew_code = ? AND status <> 'void' AND period_start BETWEEN ? AND ?",
         (member.code, start.isoformat(), end.isoformat()),
-        "total",
+        "priced",
     )
-    return values.range_entry(
-        start,
-        end,
-        crew=member.code,
-        role=member.role,
-        home_station=member.home_station,
-        duties=[fact.entry() for fact in facts],
-        duty_count=len(facts),
-        rostered_minutes=sum(fact.rostered_minutes for fact in facts),
-        actual_minutes=sum(fact.actual_minutes for fact in facts),
-        overrun_min=sum(fact.overrun_min for fact in facts),
-        measured_duties=sum(1 for fact in facts if fact.basis == "actual"),
-        night_duties=sum(1 for fact in facts if fact.is_night),
-        early_starts=sum(1 for fact in facts if fact.is_early),
-        payslip_minutes=priced_minutes,
-        rostered_risk=rostered,
-        actual_risk=actual,
-        score_delta=records.as_int(actual["score"]) - records.as_int(rostered["score"]),
-        partial=actual["band"] in ("high", "severe"),
-    )
+    return {
+        **values.range_fields(start, end),
+        **_duty_totals(member, facts),
+        "duties": [fact.entry() for fact in facts],
+        "duty_count": len(facts),
+        "rostered_minutes": sum(fact.rostered_minutes for fact in facts),
+        "measured_duties": sum(1 for fact in facts if fact.basis == "actual"),
+        "payslip_minutes": priced_minutes,
+        "rostered_risk": rostered,
+        "actual_risk": actual,
+        "score_delta": records.as_int(actual["score"]) - records.as_int(rostered["score"]),
+        "partial": actual["band"] in ("high", "severe"),
+    }
 
 
 def risk_board(
@@ -276,44 +285,37 @@ def risk_board(
     """Every member's risk over a window, worst actual score first."""
     wanted_role = values.choice_or_none(role, crew.CREW_ROLES, field="role")
     floor = values.choice_or_none(minimum_band, RISK_BANDS, field="minimum band")
-    start, end = values.year_range(from_date, to_date)
-    rows: list[values.Report] = []
+    board_start, board_end = values.year_range(from_date, to_date)
+    board_rows: list[values.Report] = []
     for member in crew.list_members(store, role=wanted_role):
-        facts = member_duties(store, member, start, end)
+        facts = member_duties(store, member, board_start, board_end)
         if not facts:
             continue
         actual = _scored(facts, actual=True)
         rostered = _scored(facts, actual=False)
         if floor is not None and RISK_BANDS.index(str(actual["band"])) < RISK_BANDS.index(floor):
             continue
-        rows.append(
+        board_rows.append(
             {
-                "crew": member.code,
-                "role": member.role,
-                "home_station": member.home_station,
+                **_duty_totals(member, facts),
                 "duties": len(facts),
-                "actual_minutes": sum(fact.actual_minutes for fact in facts),
-                "overrun_min": sum(fact.overrun_min for fact in facts),
-                "night_duties": sum(1 for fact in facts if fact.is_night),
-                "early_starts": sum(1 for fact in facts if fact.is_early),
                 "rostered_score": rostered["score"],
                 "score": actual["score"],
                 "band": actual["band"],
                 "components": actual["components"],
             }
         )
-    rows.sort(key=lambda row: (-records.as_int(row["score"]), str(row["crew"])))
-    band_counts = {band: sum(1 for row in rows if row["band"] == band) for band in RISK_BANDS}
-    return values.range_entry(
-        start,
-        end,
-        role=wanted_role,
-        members=rows,
-        member_count=len(rows),
-        bands=band_counts,
-        flagged=band_counts["high"] + band_counts["severe"],
-        partial=bool(band_counts["high"] + band_counts["severe"]),
-    )
+    board_rows.sort(key=lambda row: (-records.as_int(row["score"]), str(row["crew"])))
+    band_counts = {band: sum(1 for row in board_rows if row["band"] == band) for band in RISK_BANDS}
+    return {
+        **values.range_fields(board_start, board_end),
+        "role": wanted_role,
+        "members": board_rows,
+        "member_count": len(board_rows),
+        "bands": band_counts,
+        "flagged": band_counts["high"] + band_counts["severe"],
+        "partial": bool(band_counts["high"] + band_counts["severe"]),
+    }
 
 
 def checked_band(band: str) -> str:

@@ -285,8 +285,7 @@ def fatigue_report(store: Store, from_date: str, to_date: str) -> values.Report:
         )
         scored_members.append(
             {
-                "crew": member.code,
-                "role": member.role,
+                **member.identity_fields(),
                 "duties": len(duties),
                 "duty_minutes": total,
                 "night_duties": nights,

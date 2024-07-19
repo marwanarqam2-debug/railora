@@ -235,6 +235,22 @@ def store_filter(
     )
 
 
+def _crew_id(store: Store, code: str | None) -> int | None:
+    """A crew code as its member id, refused when no such member."""
+    if not code:
+        return None
+    wanted = values.require_code(code, field="crew code")
+    row = store.fetchone("SELECT id FROM crew_members WHERE code = ?", (wanted,))
+    if row is None:
+        raise NotFoundError(f"crew member {wanted} does not exist", code="crew_not_found")
+    return int(row["id"])
+
+
+def crew_filter(column: str) -> StoreFilterSpec:
+    """The crew_code list filter every crew register shares."""
+    return store_filter("crew_code", column, _crew_id)
+
+
 def section_filter(
     column: str,
     resolver: Callable[[Store, str | None, str | None], object],
@@ -284,6 +300,24 @@ def list_factory(
         return filtered_list(store, select, columns, bound, order, factory, group_by)
 
     return listing
+
+
+def crew_register_list(
+    select: str,
+    factory: Callable[[sqlite3.Row], T],
+    order: str,
+    crew_column: str,
+    choices: tuple[tuple[str, str, tuple[str, ...]], ...],
+) -> Callable[..., list[T]]:
+    """A crew register listing: member filter plus validated choices.
+
+    Fatigue reports, welfare checks, support cases, competence
+    assessments and certificates all list by member and a handful
+    of closed vocabularies; stating the columns and vocabularies
+    as data keeps each declaration to the parts that differ.
+    """
+    filters = (crew_filter(crew_column), *choice_filters(*choices))
+    return list_factory(select, factory, order, filters)
 
 
 # Tables whose rows carry a minted human reference. The lookup query

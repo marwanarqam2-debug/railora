@@ -46,7 +46,7 @@ def _duty_entry(
     service: timetable.Service, member: crew.CrewMember, **extra: object
 ) -> values.Report:
     """One rostered duty as a report entry, extras appended."""
-    return {"crew": member.code, "role": member.role, "service": service.code, **extra}
+    return {**member.identity_fields(), "service": service.code, **extra}
 
 
 def crew_exposure(store: Store, on_date: str) -> values.Report:

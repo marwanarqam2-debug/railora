@@ -36,23 +36,23 @@ def _counts(rows: list[object], field: str) -> dict[str, int]:
 
 def digest(store: Store, from_date: str, to_date: str, *, on_date: str) -> values.Report:
     """The period's fatigue, welfare and competence story on one page."""
-    start, end = values.year_range(from_date, to_date)
+    digest_start, digest_end = values.year_range(from_date, to_date)
     judged = values.parse_date(on_date, field="on date")
-    board = fatigue_risk.risk_board(store, start.isoformat(), end.isoformat())
-    rest = fatigue_patterns.rest_board(store, start.isoformat(), end.isoformat())
+    board = fatigue_risk.risk_board(store, digest_start.isoformat(), digest_end.isoformat())
+    rest = fatigue_patterns.rest_board(store, digest_start.isoformat(), digest_end.isoformat())
     reports = [
         report
         for report in fatigue_reports.list_reports(store)
-        if start.isoformat() <= report.reported_on <= end.isoformat()
+        if digest_start.isoformat() <= report.reported_on <= digest_end.isoformat()
     ]
     overdue = fatigue_reports.overdue_mitigations(store, judged.isoformat())
     welfare = crew_welfare.welfare_board(store, judged.isoformat())
     medical = competence.medical_board(store, on_date=judged.isoformat())
     reassess = competence.reassessment_due(store, on_date=judged.isoformat(), within_days=90)
-    attention: list[values.Report] = []
+    attention_rows: list[values.Report] = []
 
     def attend(level: str, item: str, detail: str) -> None:
-        attention.append({"level": level, "item": item, "detail": detail})
+        attention_rows.append({"level": level, "item": item, "detail": detail})
 
     for member in values.report_rows(board["members"]):
         if member["band"] in ("high", "severe"):
@@ -100,40 +100,39 @@ def digest(store: Store, from_date: str, to_date: str, *, on_date: str) -> value
                 f"{row['crew_code']} {row['kind']} {row['subject']}".strip(),
             )
     level_order = {"severe": 0, "high": 1, "moderate": 2, "low": 3}
-    attention.sort(key=lambda item: (level_order[str(item["level"])], str(item["item"])))
-    return values.range_entry(
-        start,
-        end,
-        on_date=judged.isoformat(),
-        risk_bands=board["bands"],
-        members_flagged=board["flagged"],
-        top_risk=next(iter(values.report_rows(board["members"])), None),
-        rest_breaches=rest["total_breaches"],
-        members_in_rest_breach=rest["members_in_breach"],
-        fatigue_reports={
+    attention_rows.sort(key=lambda item: (level_order[str(item["level"])], str(item["item"])))
+    return {
+        **values.range_fields(digest_start, digest_end),
+        "on_date": judged.isoformat(),
+        "risk_bands": board["bands"],
+        "members_flagged": board["flagged"],
+        "top_risk": next(iter(values.report_rows(board["members"])), None),
+        "rest_breaches": rest["total_breaches"],
+        "members_in_rest_breach": rest["members_in_breach"],
+        "fatigue_reports": {
             "filed": len(reports),
             "by_status": _counts(list(reports), "status"),
             "by_severity": _counts(list(reports), "severity"),
             "by_source": _counts(list(reports), "source"),
         },
-        overdue_mitigations=len(values.report_rows(overdue["overdue_mitigations"])),
-        overdue_welfare_checks=len(values.report_rows(welfare["overdue_checks"])),
-        open_support_cases=len(values.report_rows(welfare["open_cases"])),
-        medical_counts=medical["counts"],
-        reassessments_due=reassess["count"],
-        not_yet_competent=reassess["not_yet_competent"],
-        attention=attention,
-        partial=bool(attention),
-    )
+        "overdue_mitigations": len(values.report_rows(overdue["overdue_mitigations"])),
+        "overdue_welfare_checks": len(values.report_rows(welfare["overdue_checks"])),
+        "open_support_cases": len(values.report_rows(welfare["open_cases"])),
+        "medical_counts": medical["counts"],
+        "reassessments_due": reassess["count"],
+        "not_yet_competent": reassess["not_yet_competent"],
+        "attention": attention_rows,
+        "partial": bool(attention_rows),
+    }
 
 
 def trend(store: Store, from_date: str, to_date: str) -> values.Report:
     """Weekly chunks: risk flagged, reports filed, checks completed."""
-    start, end = values.year_range(from_date, to_date)
+    trend_start, trend_end = values.year_range(from_date, to_date)
     weeks: list[values.Report] = []
-    cursor = start
-    while cursor <= end:
-        chunk_end = min(cursor + timedelta(days=6), end)
+    cursor = trend_start
+    while cursor <= trend_end:
+        chunk_end = min(cursor + timedelta(days=6), trend_end)
         board = fatigue_risk.risk_board(store, cursor.isoformat(), chunk_end.isoformat())
         filed = [
             report
@@ -165,14 +164,13 @@ def trend(store: Store, from_date: str, to_date: str) -> values.Report:
             }
         )
         cursor = chunk_end + timedelta(days=1)
-    return values.range_entry(
-        start,
-        end,
-        weeks=weeks,
-        total_reports=sum(records.as_int(week["reports_filed"]) for week in weeks),
-        peak_flagged=max((records.as_int(week["members_flagged"]) for week in weeks), default=0),
-        partial=any(records.as_int(week["members_flagged"]) for week in weeks),
-    )
+    return {
+        **values.range_fields(trend_start, trend_end),
+        "weeks": weeks,
+        "total_reports": sum(records.as_int(week["reports_filed"]) for week in weeks),
+        "peak_flagged": max((records.as_int(week["members_flagged"]) for week in weeks), default=0),
+        "partial": any(records.as_int(week["members_flagged"]) for week in weeks),
+    }
 
 
 REGISTERS: register_export.RegisterTable = {

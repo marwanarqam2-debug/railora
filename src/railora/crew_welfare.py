@@ -29,13 +29,7 @@ _CASE_TRANSITIONS: Transitions = {
     "returned": ("closed",),
     "closed": (),
 }
-CHECK_KINDS = (
-    "routine",
-    "post_incident",
-    "return_to_work",
-    "fatigue_follow_up",
-    "medical_review",
-)
+CHECK_KINDS = ("routine", "post_incident", "return_to_work", "fatigue_follow_up", "medical_review")
 CHECK_STATUSES = ("scheduled", "completed", "missed", "cancelled")
 CHECK_OUTCOMES = ("fit", "fit_with_adjustments", "temporarily_unfit", "referred")
 _CHECK_TRANSITIONS: Transitions = {
@@ -47,31 +41,32 @@ _CHECK_TRANSITIONS: Transitions = {
 
 
 @dataclass(frozen=True)
-class SupportCase(records.ReferencedRecord):
+class _EventLinked(records.ReferencedRecord):
+    """Fields support cases and welfare checks share: member and event."""
+
     id: int
     reference: str
     crew_code: str
-    trigger_kind: str
     incident_id: int | None
     spad_reference: str | None
+    created_by: str
+
+
+@dataclass(frozen=True)
+class SupportCase(_EventLinked):
+    trigger_kind: str
     opened_on: str
     coordinator: str
     status: str
     return_to_work_on: str | None
     phased_return_days: int
-    created_by: str
     closed_by: str | None
     outcome_note: str
 
 
 @dataclass(frozen=True)
-class WelfareCheck(records.ReferencedRecord):
-    id: int
-    reference: str
-    crew_code: str
+class WelfareCheck(_EventLinked):
     support_case_reference: str | None
-    incident_id: int | None
-    spad_reference: str | None
     kind: str
     due_on: str
     status: str
@@ -79,7 +74,6 @@ class WelfareCheck(records.ReferencedRecord):
     checker: str | None
     completed_on: str | None
     note: str
-    created_by: str
 
 
 _CASE_SELECT = (
@@ -91,24 +85,15 @@ _CASE_SELECT = (
     "LEFT JOIN spad_events e ON e.id = c.spad_id "
 )
 _case_from_row = records.row_factory(SupportCase)
-get_case = records.reference_getter(
+get_support_case = records.reference_getter(
     _CASE_SELECT + "WHERE c.reference = ?", _case_from_row, "support case"
 )
-list_cases = records.list_factory(
+list_cases = records.crew_register_list(
     _CASE_SELECT,
     _case_from_row,
     "c.opened_on DESC, c.reference",
-    (
-        records.store_filter(
-            "crew_code",
-            "c.crew_id",
-            lambda store, code: crew.get_member(store, code).id if code else None,
-        ),
-        *records.choice_filters(
-            ("status", "c.status", CASE_STATUSES),
-            ("trigger_kind", "c.trigger_kind", TRIGGER_KINDS),
-        ),
-    ),
+    "c.crew_id",
+    (("status", "c.status", CASE_STATUSES), ("trigger_kind", "c.trigger_kind", TRIGGER_KINDS)),
 )
 
 _CHECK_SELECT = (
@@ -124,21 +109,12 @@ _check_from_row = records.row_factory(WelfareCheck)
 get_check = records.reference_getter(
     _CHECK_SELECT + "WHERE w.reference = ?", _check_from_row, "welfare check"
 )
-list_checks = records.list_factory(
+list_checks = records.crew_register_list(
     _CHECK_SELECT,
     _check_from_row,
     "w.due_on, w.reference",
-    (
-        records.store_filter(
-            "crew_code",
-            "w.crew_id",
-            lambda store, code: crew.get_member(store, code).id if code else None,
-        ),
-        *records.choice_filters(
-            ("status", "w.status", CHECK_STATUSES),
-            ("kind", "w.kind", CHECK_KINDS),
-        ),
-    ),
+    "w.crew_id",
+    (("status", "w.status", CHECK_STATUSES), ("kind", "w.kind", CHECK_KINDS)),
 )
 
 
@@ -194,18 +170,31 @@ def open_case(store: Store, actor: str | None, draft: CaseDraft) -> SupportCase:
                 code="support_case_open",
             )
         reference = records.new_reference(store, "crew_support_cases", "SUP")
-        store.insert_audited(
-            who,
+        case_insert_sql = (
             "INSERT INTO crew_support_cases(reference, crew_id, trigger_kind, "
             "incident_id, spad_id, opened_on, coordinator, created_by, "
-            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (reference, member.id, trigger, incident_id, spad_id, opened.isoformat(), coordinator),
-            ("welfare.case_open", "support_case", reference, f"{member.code} {trigger}"),
+            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )
-    return get_case(store, reference)
+        case_insert_params = (
+            reference,
+            member.id,
+            trigger,
+            incident_id,
+            spad_id,
+            opened.isoformat(),
+            coordinator,
+        )
+        case_insert_audit = (
+            "welfare.case_open",
+            "support_case",
+            reference,
+            f"{member.code} {trigger}",
+        )
+        store.insert_audited(who, case_insert_sql, case_insert_params, case_insert_audit)
+    return get_support_case(store, reference)
 
 
-def transition_case(
+def transition_support_case(
     store: Store,
     actor: str | None,
     reference: str,
@@ -217,50 +206,53 @@ def transition_case(
 ) -> SupportCase:
     """Support, return with a phased plan, or close with an outcome."""
     wanted = values.require_choice(target, CASE_STATUSES, field="status")
-    stated = values.optional_text(note, field="note", max_length=500)
+    outcome_text = values.optional_text(note, field="note", max_length=500)
     phased = values.require_int_range(
         phased_return_days, field="phased_return_days", minimum=0, maximum=365
     )
     with store.mutation(actor) as who:
-        case = get_case(store, reference)
-        require_transition(f"support case {case.reference}", case.status, wanted, _CASE_TRANSITIONS)
+        subject_case = get_support_case(store, reference)
+        require_transition(
+            f"support case {subject_case.reference}", subject_case.status, wanted, _CASE_TRANSITIONS
+        )
         if wanted == "returned":
             if not return_to_work_on:
                 raise ConflictError(
                     "a return states the return-to-work date", code="support_return_date"
                 )
             returned = values.parse_date(return_to_work_on, field="return date")
-            if returned.isoformat() < case.opened_on:
+            if returned.isoformat() < subject_case.opened_on:
                 raise ConflictError(
-                    "return to work cannot precede the case opening",
-                    code="support_return_date",
+                    "return to work cannot precede the case opening", code="support_return_date"
                 )
             store.execute(
                 "UPDATE crew_support_cases SET status = 'returned', "
                 "return_to_work_on = ?, phased_return_days = ? WHERE id = ?",
-                (returned.isoformat(), phased, case.id),
+                (returned.isoformat(), phased, subject_case.id),
             )
         elif wanted == "closed":
-            if case.status != "returned" and not stated:
+            if subject_case.status != "returned" and not outcome_text:
                 raise ConflictError(
                     "closing support before a return states why", code="support_outcome"
                 )
             store.execute(
                 "UPDATE crew_support_cases SET status = 'closed', closed_by = ?, "
                 "closed_at = ?, outcome_note = ? WHERE id = ?",
-                (who, utc_now_iso(), stated, case.id),
+                (who, utc_now_iso(), outcome_text, subject_case.id),
             )
         else:
             store.execute(
-                "UPDATE crew_support_cases SET status = ? WHERE id = ?", (wanted, case.id)
+                "UPDATE crew_support_cases SET status = ? WHERE id = ?", (wanted, subject_case.id)
             )
-        store.audit(who, f"welfare.case_{wanted}", "support_case", case.reference, stated)
-    return get_case(store, reference)
+        store.audit(
+            who, f"welfare.case_{wanted}", "support_case", subject_case.reference, outcome_text
+        )
+    return get_support_case(store, reference)
 
 
 def case_detail(store: Store, reference: str) -> values.Report:
     """One case with its welfare checks and days under support."""
-    case = get_case(store, reference)
+    case = get_support_case(store, reference)
     checks = [
         check
         for check in list_checks(store, crew_code=case.crew_code)
@@ -294,7 +286,7 @@ def schedule_check(store: Store, actor: str | None, draft: CheckDraft) -> Welfar
         member = crew.get_member(store, draft.crew_code)
         case_id = None
         if draft.support_case_reference:
-            case = get_case(store, draft.support_case_reference)
+            case = get_support_case(store, draft.support_case_reference)
             if case.crew_code != member.code:
                 raise ConflictError(
                     f"support case {case.reference} belongs to {case.crew_code}, not {member.code}",
@@ -307,14 +299,27 @@ def schedule_check(store: Store, actor: str | None, draft: CheckDraft) -> Welfar
             case_id = case.id
         incident_id, spad_id = _linked_ids(store, draft.incident_id, draft.spad_reference)
         reference = records.new_reference(store, "welfare_checks", "WEL")
-        store.insert_audited(
-            who,
+        check_insert_sql = (
             "INSERT INTO welfare_checks(reference, crew_id, support_case_id, "
             "incident_id, spad_id, kind, due_on, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (reference, member.id, case_id, incident_id, spad_id, kind, due.isoformat()),
-            ("welfare.check_schedule", "welfare_check", reference, f"{member.code} {kind}"),
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )
+        check_insert_params = (
+            reference,
+            member.id,
+            case_id,
+            incident_id,
+            spad_id,
+            kind,
+            due.isoformat(),
+        )
+        check_insert_audit = (
+            "welfare.check_schedule",
+            "welfare_check",
+            reference,
+            f"{member.code} {kind}",
+        )
+        store.insert_audited(who, check_insert_sql, check_insert_params, check_insert_audit)
     return get_check(store, reference)
 
 
@@ -330,16 +335,19 @@ def transition_check(
 ) -> WelfareCheck:
     """Complete with an outcome, mark missed after due, or cancel."""
     wanted = values.require_choice(target, CHECK_STATUSES, field="status")
-    stated = values.optional_text(note, field="note", max_length=500)
+    note_text = values.optional_text(note, field="note", max_length=500)
     with store.mutation(actor) as who:
-        check = get_check(store, reference)
+        subject_check = get_check(store, reference)
         require_transition(
-            f"welfare check {check.reference}", check.status, wanted, _CHECK_TRANSITIONS
+            f"welfare check {subject_check.reference}",
+            subject_check.status,
+            wanted,
+            _CHECK_TRANSITIONS,
         )
         if wanted == "completed":
             judged = values.require_choice(outcome or "", CHECK_OUTCOMES, field="outcome")
             completed = values.date_or_today(on_date, field="completed date")
-            if completed.isoformat() < check.due_on and not stated:
+            if completed.isoformat() < subject_check.due_on and not note_text:
                 raise ConflictError(
                     "completing a check before its due date states why it moved",
                     code="welfare_early_completion",
@@ -347,42 +355,48 @@ def transition_check(
             store.execute(
                 "UPDATE welfare_checks SET status = 'completed', outcome = ?, "
                 "checker = ?, completed_on = ?, note = ? WHERE id = ?",
-                (judged, who, completed.isoformat(), stated, check.id),
+                (judged, who, completed.isoformat(), note_text, subject_check.id),
             )
         elif wanted == "missed":
             judged_on = values.date_or_today(on_date, field="on date")
-            if judged_on.isoformat() <= check.due_on:
+            if judged_on.isoformat() <= subject_check.due_on:
                 raise ConflictError(
-                    f"check {check.reference} is not missed until after {check.due_on}",
+                    f"check {subject_check.reference} is not missed until after {subject_check.due_on}",
                     code="welfare_not_missed",
                 )
             store.execute(
                 "UPDATE welfare_checks SET status = 'missed', note = ? WHERE id = ?",
-                (stated, check.id),
+                (note_text, subject_check.id),
             )
         else:
             store.execute(
                 "UPDATE welfare_checks SET status = 'cancelled', note = ? WHERE id = ?",
-                (stated, check.id),
+                (note_text, subject_check.id),
             )
-        store.audit(who, f"welfare.check_{wanted}", "welfare_check", check.reference, stated)
+        store.audit(
+            who,
+            f"welfare.check_{wanted}",
+            "welfare_check",
+            subject_check.reference,
+            note_text,
+        )
     return get_check(store, reference)
 
 
 def welfare_board(store: Store, on_date: str) -> values.Report:
     """Overdue checks, open cases by age, and unfit outcomes standing."""
-    judged = values.parse_date(on_date, field="on date")
+    board_day = values.parse_date(on_date, field="on date")
     overdue = [
-        check
-        for check in list_checks(store, status="scheduled")
-        if check.due_on < judged.isoformat()
+        scheduled_check
+        for scheduled_check in list_checks(store, status="scheduled")
+        if scheduled_check.due_on < board_day.isoformat()
     ]
     due_soon = [
-        check
-        for check in list_checks(store, status="scheduled")
-        if judged.isoformat()
-        <= check.due_on
-        <= date.fromordinal(judged.toordinal() + 7).isoformat()
+        scheduled_check
+        for scheduled_check in list_checks(store, status="scheduled")
+        if board_day.isoformat()
+        <= scheduled_check.due_on
+        <= date.fromordinal(board_day.toordinal() + 7).isoformat()
     ]
     open_cases = [case for case in list_cases(store) if case.status != "closed"]
     unfit = [
@@ -391,14 +405,17 @@ def welfare_board(store: Store, on_date: str) -> values.Report:
         if check.outcome in ("temporarily_unfit", "referred")
     ]
     return {
-        "on_date": judged.isoformat(),
+        "on_date": board_day.isoformat(),
         "overdue_checks": [
-            {**check.to_dict(), "days_overdue": (judged - date.fromisoformat(check.due_on)).days}
-            for check in overdue
+            {
+                **scheduled_check.to_dict(),
+                "days_overdue": (board_day - date.fromisoformat(scheduled_check.due_on)).days,
+            }
+            for scheduled_check in overdue
         ],
-        "due_within_week": [check.to_dict() for check in due_soon],
+        "due_within_week": [scheduled_check.to_dict() for scheduled_check in due_soon],
         "open_cases": [
-            {**case.to_dict(), "days_open": (judged - date.fromisoformat(case.opened_on)).days}
+            {**case.to_dict(), "days_open": (board_day - date.fromisoformat(case.opened_on)).days}
             for case in open_cases
         ],
         "unfit_or_referred": [check.to_dict() for check in unfit],

@@ -57,22 +57,21 @@ class Assessment(records.ReferencedRecord):
     created_by: str
 
     def state_on(self, day: date) -> str:
-        if self.status != "live":
-            return self.status
-        if self.result == "not_yet_competent":
-            return "not_yet_competent"
-        expiry = date.fromisoformat(self.valid_until)
-        if expiry < day:
-            return "expired"
-        if expiry - day <= timedelta(days=DUE_SOON_DAYS):
-            return "due_soon"
-        return "current"
+        """Live standing: not-yet-competent outranks the expiry states."""
+        if self.status != "live" or self.result == "not_yet_competent":
+            return self.status if self.status != "live" else self.result
+        days_left = (date.fromisoformat(self.valid_until) - day).days
+        return (
+            "expired" if days_left < 0 else "due_soon" if days_left <= DUE_SOON_DAYS else "current"
+        )
 
     def view(self, day: date) -> values.Report:
-        shown = self.to_dict()
-        shown["state"] = self.state_on(day)
-        shown["days_left"] = (date.fromisoformat(self.valid_until) - day).days
-        return shown
+        """The assessment with its standing and days left on one day."""
+        return {
+            **self.to_dict(),
+            "state": self.state_on(day),
+            "days_left": (date.fromisoformat(self.valid_until) - day).days,
+        }
 
 
 _SELECT = (
@@ -85,21 +84,15 @@ _from_row = records.row_factory(Assessment)
 get_assessment = records.reference_getter(
     _SELECT + "WHERE a.reference = ?", _from_row, "competence assessment"
 )
-list_assessments = records.list_factory(
+list_assessments = records.crew_register_list(
     _SELECT,
     _from_row,
     "m.code, a.kind, a.subject, a.assessed_on DESC",
+    "a.crew_id",
     (
-        records.store_filter(
-            "crew_code",
-            "a.crew_id",
-            lambda store, code: crew.get_member(store, code).id if code else None,
-        ),
-        *records.choice_filters(
-            ("kind", "a.kind", ASSESSMENT_KINDS),
-            ("status", "a.status", ASSESSMENT_STATUSES),
-            ("result", "a.result", ASSESSMENT_RESULTS),
-        ),
+        ("kind", "a.kind", ASSESSMENT_KINDS),
+        ("status", "a.status", ASSESSMENT_STATUSES),
+        ("result", "a.result", ASSESSMENT_RESULTS),
     ),
 )
 
@@ -148,8 +141,7 @@ def record_assessment(store: Store, actor: str | None, draft: AssessmentDraft) -
             )
         if result == "not_yet_competent" and draft.score_percent >= PASS_MARK_PERCENT:
             raise ConflictError(
-                "a passing score cannot record not-yet-competent",
-                code="competence_pass_mark",
+                "a passing score cannot record not-yet-competent", code="competence_pass_mark"
             )
     valid_until = assessed + timedelta(days=span)
     with store.mutation(actor) as who:
@@ -168,31 +160,33 @@ def record_assessment(store: Store, actor: str | None, draft: AssessmentDraft) -
             (member.id, kind, subject),
         )
         reference = records.new_reference(store, "competence_assessments", "CMP")
-        store.insert_audited(
-            who,
+        assessment_insert_sql = (
             "INSERT INTO competence_assessments(reference, crew_id, "
             "certification_id, kind, subject, assessed_on, valid_until, "
             "assessor, result, score_percent, note, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                member.id,
-                draft.certification_id,
-                kind,
-                subject,
-                assessed.isoformat(),
-                valid_until.isoformat(),
-                assessor,
-                result,
-                draft.score_percent,
-                note,
-            ),
-            (
-                "competence.assess",
-                "competence_assessment",
-                reference,
-                f"{member.code} {kind} {subject} {result}".strip(),
-            ),
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        )
+        assessment_insert_params = (
+            reference,
+            member.id,
+            draft.certification_id,
+            kind,
+            subject,
+            assessed.isoformat(),
+            valid_until.isoformat(),
+            assessor,
+            result,
+            draft.score_percent,
+            note,
+        )
+        assessment_insert_audit = (
+            "competence.assess",
+            "competence_assessment",
+            reference,
+            f"{member.code} {kind} {subject} {result}".strip(),
+        )
+        store.insert_audited(
+            who, assessment_insert_sql, assessment_insert_params, assessment_insert_audit
         )
     return get_assessment(store, reference)
 
@@ -222,11 +216,20 @@ def _judged_day(on_date: str | None) -> date:
     return values.date_or_today(on_date, field="on date")
 
 
+def _member_live(
+    store: Store, crew_code: str, on_date: str | None
+) -> tuple[crew.CrewMember, date, list[Assessment]]:
+    """Member, judged day and live assessments: the currency inputs."""
+    subject_member = crew.get_member(store, crew_code)
+    judged_on = _judged_day(on_date)
+    live_rows = list_assessments(store, crew_code=subject_member.code, status="live")
+    return subject_member, judged_on, live_rows
+
+
 def member_currency(store: Store, crew_code: str, *, on_date: str | None = None) -> values.Report:
     """Assessment and certificate standing side by side, per kind."""
-    member = crew.get_member(store, crew_code)
-    judged = _judged_day(on_date)
-    live = list_assessments(store, crew_code=member.code, status="live")
+    member, judged, live = _member_live(store, crew_code, on_date)
+    judged_text = judged.isoformat()
     by_kind: dict[str, list[values.Report]] = {}
     for assessment in live:
         by_kind.setdefault(assessment.kind, []).append(assessment.view(judged))
@@ -239,9 +242,8 @@ def member_currency(store: Store, crew_code: str, *, on_date: str | None = None)
         if not any(row["state"] in ("current", "due_soon") for row in by_kind.get(kind, []))
     ]
     return {
-        "crew": member.code,
-        "role": member.role,
-        "on_date": judged.isoformat(),
+        **member.identity_fields(),
+        "on_date": judged_text,
         "assessments_by_kind": by_kind,
         "certificate_compliance": compliance,
         "assessment_gaps": sorted(set(gaps)),
@@ -272,10 +274,9 @@ def knowledge_currency(
     store: Store, crew_code: str, *, on_date: str | None = None
 ) -> values.Report:
     """Route and traction knowledge: assessed, qualified, last used."""
-    member = crew.get_member(store, crew_code)
-    judged = _judged_day(on_date)
+    member, judged, live = _member_live(store, crew_code, on_date)
+    judged_text = judged.isoformat()
     station_last, traction_last = _last_worked(store, member)
-    live = list_assessments(store, crew_code=member.code, status="live")
 
     def assessed_subjects(kind: str) -> dict[str, values.Report]:
         return {item.subject: item.view(judged) for item in live if item.kind == kind}
@@ -307,9 +308,8 @@ def knowledge_currency(
     stale_routes = [row["station"] for row in route_rows if row["stale"]]
     stale_traction = [row["traction"] for row in traction_rows if row["stale"]]
     return {
-        "crew": member.code,
-        "role": member.role,
-        "on_date": judged.isoformat(),
+        **member.identity_fields(),
+        "on_date": judged_text,
         "route_knowledge": route_rows,
         "route_assessments": assessed_subjects("route"),
         "traction_knowledge": traction_rows,
@@ -323,15 +323,16 @@ def knowledge_currency(
 
 def medical_board(store: Store, *, on_date: str | None = None) -> values.Report:
     """Medical fitness expiry for everyone, with reviews scheduled."""
-    judged = _judged_day(on_date)
+    board_day = _judged_day(on_date)
+    judged_text = board_day.isoformat()
     scheduled = {
         check.crew_code
         for check in crew_welfare.list_checks(store, status="scheduled", kind="medical_review")
     }
-    rows: list[values.Report] = []
+    member_rows: list[values.Report] = []
     for member in crew.list_members(store):
         certs = certifications.list_certifications(
-            store, crew_code=member.code, kind="medical", on_date=judged.isoformat()
+            store, crew_code=member.code, kind="medical", on_date=judged_text
         )
         live = [cert for cert in certs if cert["status"] == "live"]
         latest = max(live, key=lambda cert: str(cert["expires_on"]), default=None)
@@ -339,7 +340,7 @@ def medical_board(store: Store, *, on_date: str | None = None) -> values.Report:
             state, expires, days_left = "missing", None, None
         else:
             expires = str(latest["expires_on"])
-            days_left = (date.fromisoformat(expires) - judged).days
+            days_left = (date.fromisoformat(expires) - board_day).days
             state = (
                 "expired"
                 if days_left < 0
@@ -351,10 +352,9 @@ def medical_board(store: Store, *, on_date: str | None = None) -> values.Report:
                 if days_left <= 90
                 else "current"
             )
-        rows.append(
+        member_rows.append(
             {
-                "crew": member.code,
-                "role": member.role,
+                **member.identity_fields(),
                 "medical_state": state,
                 "expires_on": expires,
                 "days_left": days_left,
@@ -362,21 +362,23 @@ def medical_board(store: Store, *, on_date: str | None = None) -> values.Report:
                 "review_scheduled": member.code in scheduled,
             }
         )
-    rows.sort(key=lambda row: (row["days_left"] is None, row["days_left"] or 0, str(row["crew"])))
-    counts: dict[str, int] = {}
-    for row in rows:
-        counts[str(row["medical_state"])] = counts.get(str(row["medical_state"]), 0) + 1
-    attention = [
+    member_rows.sort(
+        key=lambda row: (row["days_left"] is None, row["days_left"] or 0, str(row["crew"]))
+    )
+    state_counts: dict[str, int] = {}
+    for row in member_rows:
+        state_counts[str(row["medical_state"])] = state_counts.get(str(row["medical_state"]), 0) + 1
+    attention_rows = [
         row
-        for row in rows
+        for row in member_rows
         if row["medical_required"] and row["medical_state"] in ("missing", "expired", "expires_30")
     ]
     return {
-        "on_date": judged.isoformat(),
-        "members": rows,
-        "counts": counts,
-        "attention": attention,
-        "partial": bool(attention),
+        "on_date": judged_text,
+        "members": member_rows,
+        "counts": state_counts,
+        "attention": attention_rows,
+        "partial": bool(attention_rows),
     }
 
 
@@ -384,20 +386,23 @@ def reassessment_due(
     store: Store, *, on_date: str | None = None, within_days: int = 90
 ) -> values.Report:
     """Live assessments expiring or awaiting reassessment, soonest first."""
-    judged = _judged_day(on_date)
-    span = values.require_int_range(within_days, field="within_days", minimum=0, maximum=3650)
-    horizon = judged + timedelta(days=span)
-    due = [
-        assessment.view(judged)
+    due_day = _judged_day(on_date)
+    judged_text = due_day.isoformat()
+    horizon_days = values.require_int_range(
+        within_days, field="within_days", minimum=0, maximum=3650
+    )
+    horizon = due_day + timedelta(days=horizon_days)
+    due_rows = [
+        assessment.view(due_day)
         for assessment in list_assessments(store, status="live")
         if assessment.valid_until <= horizon.isoformat() or assessment.result == "not_yet_competent"
     ]
-    due.sort(key=lambda row: (str(row["valid_until"]), str(row["crew_code"])))
+    due_rows.sort(key=lambda row: (str(row["valid_until"]), str(row["crew_code"])))
     return {
-        "on_date": judged.isoformat(),
-        "within_days": span,
-        "due": due,
-        "count": len(due),
-        "not_yet_competent": sum(1 for row in due if row["result"] == "not_yet_competent"),
-        "partial": bool(due),
+        "on_date": judged_text,
+        "within_days": horizon_days,
+        "due": due_rows,
+        "count": len(due_rows),
+        "not_yet_competent": sum(1 for row in due_rows if row["result"] == "not_yet_competent"),
+        "partial": bool(due_rows),
     }
