@@ -3606,3 +3606,49 @@ railora --db network.db performance digest --from 2022-12-01 --to 2022-12-31
 railora --db network.db performance trend --from 2022-12-01 --to 2022-12-31 --measure ppm
 railora --db network.db performance handbook --topic holding_a_regime
 ```
+
+## Crew fatigue, welfare and competence
+
+The roster says when a duty was meant to end; the running records
+say when it actually did, and fatigue lives in the second number.
+The welfare group scores each member twice over the same duties --
+as rostered and as actually worked -- with every point a named
+component: hours, nights, earlies, late finishes, long duties,
+consecutive days, weekly excess, short and near-miss rests, quick
+returns after nights, backward rotations and overrun. Rest
+compliance judges every gap from actual finish to next start
+against the minimum in force, and shift-pattern reading flags the
+sequence shape a single legal rostering cannot show. A member who
+is not fit says so in a fatigue report: triage is a second pair of
+eyes, mitigations are owned and dated and close only with
+evidence, and the report closes only when none stand open and the
+outcome is stated. After an incident or a SPAD a support case
+tracks the human response -- coordinator, welfare checks with
+stated outcomes, phased return -- separately from the
+investigation. Competence assessments record that someone watched
+the member work a route, a traction type or a safety duty, scored
+against the pass mark and valid until a stated date; currency
+reads assessment, certificate and last-worked date together, and
+the medical board states whose fitness expires inside thirty,
+sixty and ninety days before sign-on discovers it. The digest
+puts the period on one page with an attention list worst first.
+
+```bash
+railora --db network.db welfare risk DRV1 --from 2022-12-21 --to 2022-12-27
+railora --db network.db welfare risk-board --from 2022-12-21 --to 2022-12-27
+railora --db network.db welfare rest DRV1 --from 2022-12-21 --to 2022-12-27
+railora --db network.db welfare pattern DRV1 --from 2022-12-21 --to 2022-12-27
+railora --db network.db --actor sam welfare report-file DRV1 --source self --severity moderate --on 2022-12-24 --description 'Tired after a run of earlies'
+railora --db network.db welfare reports --crew DRV1
+railora --db network.db --actor pat welfare check-schedule DRV1 --kind fatigue_follow_up --due 2022-12-27
+railora --db network.db welfare checks --crew DRV1
+railora --db network.db --actor sam welfare case-open DRV1 --trigger assault --on 2022-12-24 --coordinator pat
+railora --db network.db welfare cases --crew DRV1
+railora --db network.db --actor sam welfare assess DRV1 --kind route --subject ALP-BRK --on 2022-12-01 --valid-days 365 --assessor pat --result competent --score 88
+railora --db network.db welfare assessments --crew DRV1
+railora --db network.db welfare knowledge DRV1 --on 2022-12-24
+railora --db network.db welfare trend --from 2022-12-21 --to 2022-12-27
+railora --db network.db welfare export fatigue_reports
+railora --db network.db welfare snapshot
+railora --db network.db welfare handbook --topic scoring_fatigue_risk
+```

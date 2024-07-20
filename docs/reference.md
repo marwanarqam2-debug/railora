@@ -3699,6 +3699,122 @@ service_kind` with `--scope-code` naming the route
   `performance standards [--standard NAME] [--search WORD]`
 
 
+## welfare
+
+Crew fatigue, welfare and competence: risk scored from rostered
+and actual hours, rest compliance and shift-pattern depth, fatigue
+reports with owned mitigations, welfare checks and post-incident
+support cases, competence assessments with knowledge currency and
+a medical fitness board, and digest/trend analytics. References
+are minted per register (`FTR…` fatigue reports, `MIT…`
+mitigations, `SUP…` support cases, `WEL…` welfare checks, `CMP…`
+assessments). Risk bands: low below 20 points, moderate from 20,
+high from 35, severe from 50.
+
+### Risk, rest and patterns
+
+- `welfare risk CREW --from DATE --to DATE` — one member scored
+  as rostered and as actually worked (live final-arrival delay
+  moves the finish; basis stated per duty), named components,
+  payslip minutes beside.
+- `welfare risk-board --from DATE --to DATE [--role ROLE]
+  [--minimum-band BAND]` — every member worst first, band counts.
+- `welfare rest CREW --from DATE --to DATE` — every rest judged
+  against the minimum in force: breaches with deficits, near
+  misses, rest after nights, days off, longest break per week.
+- `welfare rest-board --from DATE --to DATE` — compliance for
+  every member who worked, worst first.
+- `welfare pattern CREW --from DATE --to DATE` — early/day/late/
+  night sequence, transitions, backward rotations, quick returns,
+  night and early runs, start spread, flags and verdict.
+
+### Fatigue reports and mitigations
+
+- `welfare report-file CREW --source self|supervisor|colleague|
+  system --severity low|moderate|high|critical --on DATE
+  --description TEXT [--service CODE --date DATE] [--incident ID]`
+- `welfare reports [--crew CREW] [--status STATUS]
+  [--severity SEVERITY] [--source SOURCE]`,
+  `welfare report-show REF` — report with mitigations and open
+  count.
+- `welfare report-triage|report-mitigating|report-close|
+  report-withdraw REF [--note TEXT]` — triage is second-party;
+  closure needs an outcome and no open mitigation.
+- `welfare mitigation-add REF --kind KIND --title TEXT --owner
+  NAME --due DATE` — kinds: `rest_day`, `duty_swap`,
+  `shortened_duty`, `roster_change`, `counselling`,
+  `medical_referral`, `monitoring`, `other`; the first mitigation
+  moves the report to mitigating.
+- `welfare mitigations [--report REF] [--status STATUS]
+  [--kind KIND]`
+- `welfare mitigation-start|mitigation-done|mitigation-cancel REF
+  [--evidence TEXT]` — done requires evidence.
+- `welfare overdue --on DATE` — overdue mitigations and untriaged
+  high/critical reports with ages.
+
+### Support cases and welfare checks
+
+- `welfare case-open CREW --trigger incident|spad|near_miss|
+  assault|fatality|other --on DATE --coordinator NAME
+  [--incident ID] [--spad REF]` — incident and SPAD triggers name
+  their event; one open case per member per event.
+- `welfare cases [--crew CREW] [--status STATUS] [--trigger
+  KIND]`, `welfare case-show REF`
+- `welfare case-support REF`, `welfare case-return REF --date
+  DATE [--phased-days N]`, `welfare case-close REF [--note TEXT]`
+  — closing before a return states why.
+- `welfare check-schedule CREW --kind routine|post_incident|
+  return_to_work|fatigue_follow_up|medical_review --due DATE
+  [--case REF] [--incident ID] [--spad REF]`
+- `welfare checks [--crew CREW] [--status STATUS] [--kind KIND]`
+- `welfare check-complete REF --outcome fit|fit_with_adjustments|
+  temporarily_unfit|referred [--on DATE] [--note TEXT]`,
+  `welfare check-missed REF [--on DATE] [--note TEXT]` — missed
+  only after the due date, `welfare check-cancel REF [--note
+  TEXT]`
+- `welfare board --on DATE` — overdue and due-within-week checks,
+  open cases by age, unfit or referred outcomes.
+
+### Competence and medical fitness
+
+- `welfare assess CREW --kind route|traction|safety|rules|
+  first_aid --on DATE --valid-days N --assessor NAME --result
+  competent|competent_with_development|not_yet_competent
+  [--subject TEXT] [--score N] [--certificate ID] [--note TEXT]`
+  — route and traction name their subject; a competent score
+  reaches the 70% pass mark; a newer live assessment supersedes
+  the older for the same kind and subject.
+- `welfare assessments [--crew CREW] [--kind KIND] [--status
+  STATUS] [--result RESULT]`
+- `welfare assessment-revoke REF --reason TEXT`
+- `welfare currency CREW [--on DATE]` — latest assessment per
+  kind beside certificate compliance, gaps named.
+- `welfare knowledge CREW [--on DATE]` — qualified stations and
+  traction kinds with last-worked dates; unused beyond 180 days
+  is stale.
+- `welfare medical [--on DATE]` — medical certificate state per
+  member (missing, expired, expires inside 30/60/90 days,
+  current) and whether a medical review is scheduled.
+- `welfare reassessment [--on DATE] [--within-days N]` — live
+  assessments expiring inside the horizon plus every
+  not-yet-competent result.
+
+### Analytics and reference
+
+- `welfare digest --from DATE --to DATE --on DATE` — risk bands,
+  rest breaches, reports by status/severity/source, overdue
+  mitigations and checks, open cases, medical counts,
+  reassessments due, attention list worst first.
+- `welfare trend --from DATE --to DATE` — weekly flagged members,
+  maximum score, reports filed, checks due/completed/missed.
+- `welfare export KIND` — one register as CSV: `fatigue_reports`,
+  `fatigue_mitigations`, `welfare_checks`, `support_cases`,
+  `competence_assessments`. `welfare snapshot` — all five as one
+  JSON-ready snapshot with counts and schema version.
+- `welfare handbook [--topic TOPIC] [--search WORD]`,
+  `welfare glossary [--term TERM] [--search WORD]`,
+  `welfare standards [--standard NAME] [--search WORD]`
+
 ## export / import / backup / restore
 
 - `export PATH [--csv]` — JSON carries stations, sections, fares,
