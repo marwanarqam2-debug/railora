@@ -7,8 +7,6 @@ position in metres, event severity floors, degrade reasons.
 
 from __future__ import annotations
 
-import unittest
-
 from railora_fixtures import DAY, ServiceTestCase
 
 
@@ -22,12 +20,12 @@ class CrossingCliTests(ServiceTestCase):
             "Mill Lane",
             "--installed",
             "2020-01-01",
-            "--section-from",
-            "ALP",
-            "--section-to",
-            "BRK",
             "--position-m",
             "3000",
+            "--section-to",
+            "BRK",
+            "--section-from",
+            "ALP",
             "--trains-per-day",
             "40",
             "--road-vehicles-per-day",
@@ -64,7 +62,7 @@ class CrossingCliTests(ServiceTestCase):
         shown = self.cli_ok("crossing", "show", "LC1")
         crossing = shown["crossing"]
         assert isinstance(crossing, dict)
-        self.assertEqual(crossing["name"], "Mill Lane")
+        self.assertEqual((crossing["code"], crossing["name"]), ("LC1", "Mill Lane"))
 
     def test_inspection_stamps_the_register(self) -> None:
         self.add_passive()
@@ -85,7 +83,7 @@ class CrossingCliTests(ServiceTestCase):
         )
         crossing = inspected["crossing"]
         assert isinstance(crossing, dict)
-        self.assertEqual(crossing["last_inspected_on"], DAY)
+        self.assertEqual(crossing["last_inspected_on"], "2026-12-24")
 
     def test_event_record_and_filter(self) -> None:
         self.add_passive()
@@ -106,23 +104,17 @@ class CrossingCliTests(ServiceTestCase):
         )
         self.assertEqual(recorded["kind"], "near_miss")
         events = self.cli_list("crossing", "events", "--crossing", "LC1", "--kind", "near_miss")
-        self.assertEqual(len(events), 1)
-        self.assertEqual(events[0]["severity"], "major")
+        self.assertEqual([event["severity"] for event in events], ["major"])
 
     def test_degrade_and_restore_active_crossing(self) -> None:
         self.add_active()
         degraded = self.cli_ok("crossing", "degrade", "LC2", "--reason", "lights fault")
-        self.assertEqual(degraded["status"], "degraded")
+        self.assertEqual((degraded["code"], degraded["status"]), ("LC2", "degraded"))
         restored = self.cli_ok("crossing", "restore", "LC2")
-        self.assertEqual(restored["status"], "active")
+        self.assertEqual((restored["code"], restored["status"]), ("LC2", "active"))
 
     def test_report_counts_the_register(self) -> None:
         self.add_passive()
         self.add_active()
         report = self.cli_ok("crossing", "report", "--from", "2026-12-01", "--to", "2026-12-31")
-        self.assertEqual(report["crossings"], 2)
-        self.assertEqual(report["passive_live"], 1)
-
-
-if __name__ == "__main__":
-    unittest.main()
+        self.assertEqual((report["crossings"], report["passive_live"]), (2, 1))

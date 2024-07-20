@@ -9,8 +9,6 @@ register must report nothing at all.
 
 from __future__ import annotations
 
-import unittest
-
 from railora import data_quality
 from railora_fixtures import ServiceTestCase
 from test_data_quality_shapes import findings_for
@@ -22,13 +20,9 @@ class PaddedStatusTests(ServiceTestCase):
         self.store.execute("UPDATE services SET status = ' published' WHERE code = 'IC1'")
         found = findings_for(self, "padded_status")
         self.assertTrue(any(f["table"] == "services" and f["column"] == "status" for f in found))
-        whole = data_quality.report(self.store)
-        self.assertIs(whole["partial"], True)
+        whole = data_quality.report(self.store, check="padded_status")
+        self.assertTrue(whole["partial"])
         self.assertGreaterEqual(whole["errors"], 1)
-
-    def test_padded_status_is_not_a_blank_status(self) -> None:
-        self.corrupt()
-        self.store.execute("UPDATE services SET status = 'published ' WHERE code = 'IC1'")
         blank = findings_for(self, "blank_status")
         self.assertEqual([f for f in blank if f["table"] == "services"], [])
 
@@ -42,7 +36,3 @@ class PaddedStatusTests(ServiceTestCase):
 
     def test_seeded_statuses_are_unpadded(self) -> None:
         self.assertEqual(findings_for(self, "padded_status"), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

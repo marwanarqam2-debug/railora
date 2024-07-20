@@ -10,8 +10,6 @@ suffix already covers it.
 
 from __future__ import annotations
 
-import unittest
-
 from railora_fixtures import ServiceTestCase
 from test_data_quality_shapes import findings_for
 
@@ -34,9 +32,6 @@ class NegativeQuantityTests(ServiceTestCase):
             {f["column"] for f in found},
             {"trains_per_day", "capacity_kw", "life_km"},
         )
-
-    def test_kg_and_litre_quantities_are_judged_once_by_measures(self) -> None:
-        self.scratch_rates()
         quantities = findings_for(self, "negative_quantity")
         self.assertNotIn("quantity_kg", {f["column"] for f in quantities})
         measures = [
@@ -50,11 +45,7 @@ class NegativeQuantityTests(ServiceTestCase):
         )
         self.store.execute("INSERT INTO scratch_ok VALUES (0, 12)")
         found = [f for f in findings_for(self, "negative_quantity") if f["table"] == "scratch_ok"]
-        self.assertEqual(found, [])
+        self.assertFalse(found)
 
     def test_seeded_quantities_are_non_negative(self) -> None:
         self.assertEqual(findings_for(self, "negative_quantity"), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

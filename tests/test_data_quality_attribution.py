@@ -10,8 +10,6 @@ check the honest neighbours stay unflagged.
 
 from __future__ import annotations
 
-import unittest
-
 from railora import data_quality
 from railora_fixtures import ServiceTestCase
 from test_data_quality_shapes import findings_for
@@ -32,12 +30,8 @@ class BlankReasonTests(ServiceTestCase):
         self.assertEqual({f["column"] for f in found}, {"reason", "void_reason"})
         self.assertTrue(all(f["issues"] == 1 for f in found))
         self.assertTrue(all(f["severity"] == "warning" for f in found))
-
-    def test_blank_reason_alone_never_makes_the_answer_partial(self) -> None:
-        self.scratch_decisions()
         whole = data_quality.report(self.store)
-        self.assertEqual(whole["errors"], 0)
-        self.assertIs(whole["partial"], False)
+        self.assertEqual((whole["errors"], whole["partial"]), (0, False))
         self.assertGreaterEqual(whole["warnings"], 2)
 
     def test_seeded_reasons_are_stated_or_absent(self) -> None:
@@ -51,9 +45,7 @@ class BlankOwnerTests(ServiceTestCase):
         self.store.execute("INSERT INTO scratch_actions VALUES (NULL, NULL)")
         self.store.execute("INSERT INTO scratch_actions VALUES ('sam', 'OWN2')")
         found = [f for f in findings_for(self, "blank_owner") if f["table"] == "scratch_actions"]
-        self.assertEqual(len(found), 1)
-        self.assertEqual(found[0]["column"], "owner")
-        self.assertEqual(found[0]["issues"], 1)
+        self.assertEqual([(f["column"], f["issues"]) for f in found], [("owner", 1)])
 
     def test_owner_code_blankness_is_not_this_family(self) -> None:
         # owner_code is a register reference; its blankness belongs
@@ -61,11 +53,7 @@ class BlankOwnerTests(ServiceTestCase):
         self.store.execute("CREATE TABLE scratch_refs (owner TEXT, owner_code TEXT)")
         self.store.execute("INSERT INTO scratch_refs VALUES ('sam', '  ')")
         found = [f for f in findings_for(self, "blank_owner") if f["table"] == "scratch_refs"]
-        self.assertEqual(found, [])
+        self.assertFalse(found)
 
     def test_seeded_owners_are_named_or_absent(self) -> None:
         self.assertEqual(findings_for(self, "blank_owner"), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

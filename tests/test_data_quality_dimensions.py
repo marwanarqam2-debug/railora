@@ -9,8 +9,6 @@ must stay honest.
 
 from __future__ import annotations
 
-import unittest
-
 from railora_fixtures import ServiceTestCase
 from test_data_quality_shapes import findings_for
 
@@ -31,8 +29,7 @@ class DimensionBoundTests(ServiceTestCase):
         found = [
             f for f in findings_for(self, "dimension_out_of_range") if f["table"] == "sections"
         ]
-        self.assertEqual([f["column"] for f in found], ["tracks"])
-        self.assertEqual(found[0]["issues"], 1)
+        self.assertEqual([(f["column"], f["issues"]) for f in found], [("tracks", 1)])
 
     def test_boundary_dimensions_are_honest(self) -> None:
         self.store.execute(
@@ -43,11 +40,7 @@ class DimensionBoundTests(ServiceTestCase):
         found = [
             f for f in findings_for(self, "dimension_out_of_range") if f["table"] == "scratch_dims"
         ]
-        self.assertEqual(found, [])
+        self.assertFalse(found)
 
     def test_seeded_dimensions_are_in_span(self) -> None:
         self.assertEqual(findings_for(self, "dimension_out_of_range"), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

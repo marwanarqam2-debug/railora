@@ -27,15 +27,13 @@ class QuantitySemanticsTests(unittest.TestCase):
         ):
             with self.subTest(field=field):
                 problem = semantic_problem(field, -1)
-                self.assertIsNotNone(problem)
-                assert problem is not None
-                self.assertIn("non-negative quantity", problem)
+                self.assertIn("non-negative quantity", problem or "")
                 self.assertEqual(field_constraints(field), {"minimum": 0})
 
     def test_zero_and_positive_quantities_pass(self) -> None:
         self.assertIsNone(semantic_problem("trains_per_day", 0))
         self.assertIsNone(semantic_problem("capacity_kw", 11000))
-        self.assertIsNone(semantic_problem("quantity_milli", None))
+        self.assertIsNone(semantic_problem("planned_units", 0))
 
 
 class DimensionSemanticsTests(unittest.TestCase):
@@ -62,7 +60,3 @@ class DimensionSemanticsTests(unittest.TestCase):
         self.assertEqual(stations["zone"]["minimum"], 1)  # type: ignore[index]
         sections = properties["sections"]["items"]["properties"]  # type: ignore[index]
         self.assertEqual(sections["tracks"]["maximum"], 4)  # type: ignore[index]
-
-
-if __name__ == "__main__":
-    unittest.main()

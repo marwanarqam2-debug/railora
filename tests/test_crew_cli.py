@@ -7,8 +7,6 @@ roles as choices, dates as dates, certificate kinds by name.
 
 from __future__ import annotations
 
-import unittest
-
 from railora_fixtures import DAY, ServiceTestCase
 
 
@@ -43,6 +41,8 @@ class CrewCliTests(ServiceTestCase):
         readiness = self.cli_ok("crew", "readiness", "IC1", DAY)
         self.assertEqual(readiness["crew"], ["DRV1"])
         self.assertIn("conductor", readiness["missing"])
+        gaps = self.cli_partial("crew", "coverage-gaps", "--from", DAY, "--to", DAY)
+        self.assertEqual(gaps["gaps_by_role"], {"conductor": 1})
 
     def test_certificate_grant_and_list(self) -> None:
         self.add_pair()
@@ -60,8 +60,7 @@ class CrewCliTests(ServiceTestCase):
         )
         self.assertEqual(granted["kind"], "route")
         listed = self.cli_list("crew", "cert-list", "--crew", "DRV1", "--kind", "route")
-        self.assertEqual(len(listed), 1)
-        self.assertEqual(listed[0]["crew_code"], "DRV1")
+        self.assertEqual([cert["crew_code"] for cert in listed], ["DRV1"])
 
     def test_unavailability_round_trip(self) -> None:
         self.add_pair()
@@ -80,16 +79,4 @@ class CrewCliTests(ServiceTestCase):
         )
         self.assertEqual(added["kind"], "leave")
         listed = self.cli_list("crew", "unavailable-list", "--crew", "CON1")
-        self.assertEqual(len(listed), 1)
-        self.assertEqual(listed[0]["reason"], "annual leave")
-
-    def test_coverage_gap_names_the_missing_role(self) -> None:
-        self.add_pair()
-        self.qualify_driver()
-        self.cli_list("crew", "assign", "IC1", DAY, "DRV1")
-        gaps = self.cli_partial("crew", "coverage-gaps", "--from", DAY, "--to", DAY)
-        self.assertEqual(gaps["gaps_by_role"], {"conductor": 1})
-
-
-if __name__ == "__main__":
-    unittest.main()
+        self.assertEqual([entry["reason"] for entry in listed], ["annual leave"])
