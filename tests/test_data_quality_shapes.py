@@ -95,8 +95,8 @@ class PaddedClassificationTests(ServiceTestCase):
             f for f in findings_for(self, "padded_classification") if f["table"] == "scratch_triage"
         ]
         self.assertEqual({f["column"] for f in found}, {"kind", "severity"})
-        self.assertTrue(all(f["severity"] == "error" for f in found))
-        self.assertTrue(data_quality.report(self.store)["partial"])
+        self.assertEqual({f["severity"] for f in found}, {"error"})
+        self.assertTrue(data_quality.report(self.store, check="padded_classification")["partial"])
 
     def test_blank_classification_stays_with_the_blank_family(self) -> None:
         self.store.execute("CREATE TABLE scratch_blank_kinds (kind TEXT, note TEXT)")

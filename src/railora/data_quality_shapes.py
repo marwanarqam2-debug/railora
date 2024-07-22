@@ -159,7 +159,7 @@ def sequence_checks(store: Store, schema: dict[str, list[str]]) -> list[values.R
         store,
         schema,
         matches=lambda column: column == "seq" or column.endswith("_seq"),
-        predicate=lambda column: f'"{column}" <= 0',
+        predicate=_at_or_below_zero,
     )
 
 
@@ -313,6 +313,21 @@ def dimension_checks(store: Store, schema: dict[str, list[str]]) -> list[values.
     )
 
 
+def _padded_text(column: str) -> str:
+    """Present, non-blank, yet padded: the spelling padded families judge."""
+    return f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' AND "{column}" <> trim("{column}")'
+
+
+def _below_zero(column: str) -> str:
+    """A magnitude below zero, for the scaled-measure family."""
+    return f'"{column}" < 0'
+
+
+def _at_or_below_zero(column: str) -> str:
+    """An id naming no row, for the non-positive-id family."""
+    return f'"{column}" <= 0'
+
+
 def blank_annotation_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Note and description columns filled in with blank text.
 
@@ -356,10 +371,7 @@ def padded_classification_checks(store: Store, schema: dict[str, list[str]]) -> 
         store,
         schema,
         matches=_is_classification,
-        predicate=lambda column: (
-            f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
-            f'AND "{column}" <> trim("{column}")'
-        ),
+        predicate=_padded_text,
     )
 
 
@@ -424,7 +436,7 @@ def non_positive_id_checks(store: Store, schema: dict[str, list[str]]) -> list[v
         store,
         schema,
         matches=lambda column: column == "id" or column.endswith("_id"),
-        predicate=lambda column: f'"{column}" <= 0',
+        predicate=_at_or_below_zero,
     )
 
 
@@ -461,7 +473,7 @@ def negative_scaled_measure_checks(
         store,
         schema,
         matches=_is_scaled_measure,
-        predicate=lambda column: f'"{column}" < 0',
+        predicate=_below_zero,
     )
 
 

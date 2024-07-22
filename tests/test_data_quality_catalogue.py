@@ -8,6 +8,8 @@ description must fail here rather than ship unexplained.
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 from railora import data_quality
 from railora_fixtures import ServiceTestCase
 
@@ -95,7 +97,7 @@ class CatalogueSeverityTableTests(ServiceTestCase):
     severity here fails, as does changing one without saying so.
     """
 
-    EXPECTED = {
+    EXPECTED: ClassVar[dict[str, str]] = {
         "blank_code": "error",
         "blank_status": "error",
         "blank_reference": "error",
@@ -133,16 +135,19 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "foreign_key": "error",
     }
 
-    def test_catalogue_severities_match_the_stated_table(self) -> None:
+    def catalogue_entries(self) -> list[dict[str, object]]:
         entries = data_quality.catalogue()["checks"]
         assert isinstance(entries, list)
-        stated = {entry["check"]: entry["severity"] for entry in entries}
+        return entries
+
+    def test_catalogue_severities_match_the_stated_table(self) -> None:
+        stated = {entry["check"]: entry["severity"] for entry in self.catalogue_entries()}
         self.assertEqual(stated, self.EXPECTED)
 
     def test_error_families_are_exactly_the_partial_makers(self) -> None:
-        entries = data_quality.catalogue()["checks"]
-        assert isinstance(entries, list)
-        partial_makers = {entry["check"] for entry in entries if entry["makes_partial"]}
+        partial_makers = {
+            entry["check"] for entry in self.catalogue_entries() if entry["makes_partial"]
+        }
         expected_errors = {name for name, sev in self.EXPECTED.items() if sev == "error"}
         self.assertEqual(partial_makers, expected_errors)
         self.assertEqual(data_quality.catalogue()["errors"], len(expected_errors))

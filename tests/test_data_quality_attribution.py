@@ -74,7 +74,7 @@ class BlankAnnotationTests(ServiceTestCase):
             {f["column"]: f["issues"] for f in found},
             {"note": 1, "close_note": 1, "description": 1},
         )
-        self.assertTrue(all(f["severity"] == "warning" for f in found))
+        self.assertEqual({f["severity"] for f in found}, {"warning"})
         whole = data_quality.report(self.store)
         self.assertEqual((whole["errors"], whole["partial"]), (0, False))
 

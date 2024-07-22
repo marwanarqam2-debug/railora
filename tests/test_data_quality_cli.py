@@ -64,17 +64,15 @@ class ShapeFamilyCliTests(ServiceTestCase):
         self.store.execute("CREATE TABLE cli_spans (from_seq INTEGER, to_seq INTEGER)")
         self.store.execute("INSERT INTO cli_spans VALUES (12, 3)")
         status, payload = self.run_cli("data-quality", "--check", "inverted_span")
-        findings = payload["findings"]
-        assert isinstance(findings, list)
-        self.assertEqual((status, findings[0]["column"]), (1, "from_seq..to_seq"))
+        span_column = payload["findings"][0]["column"]  # type: ignore[index]
+        self.assertEqual((status, span_column), (1, "from_seq..to_seq"))
 
     def test_non_positive_id_cli_answers_partial(self) -> None:
         self.store.execute("CREATE TABLE cli_links (id INTEGER, entity_id INTEGER)")
         self.store.execute("INSERT INTO cli_links VALUES (1, 0)")
         status, payload = self.run_cli("data-quality", "--check", "non_positive_id")
-        findings = payload["findings"]
-        assert isinstance(findings, list)
-        self.assertEqual((status, [f["column"] for f in findings]), (1, ["entity_id"]))
+        id_columns = [f["column"] for f in payload["findings"]]  # type: ignore[union-attr]
+        self.assertEqual((status, id_columns), (1, ["entity_id"]))
 
     def test_negative_scaled_measure_cli_warns_clean(self) -> None:
         self.store.execute("CREATE TABLE cli_energy (cumulative_milli_kwh INTEGER)")
