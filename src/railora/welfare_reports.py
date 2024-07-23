@@ -135,9 +135,9 @@ def trend(store: Store, from_date: str, to_date: str) -> values.Report:
         chunk_end = min(cursor + timedelta(days=6), trend_end)
         board = fatigue_risk.risk_board(store, cursor.isoformat(), chunk_end.isoformat())
         filed = [
-            report
-            for report in fatigue_reports.list_reports(store)
-            if cursor.isoformat() <= report.reported_on <= chunk_end.isoformat()
+            filed_report
+            for filed_report in fatigue_reports.list_reports(store)
+            if cursor.isoformat() <= filed_report.reported_on <= chunk_end.isoformat()
         ]
         checks = [
             check
@@ -149,7 +149,7 @@ def trend(store: Store, from_date: str, to_date: str) -> values.Report:
             {
                 "from": cursor.isoformat(),
                 "to": chunk_end.isoformat(),
-                "members_flagged": board["flagged"],
+                "members_flagged": records.as_int(board["flagged"]),
                 "max_score": max(
                     (records.as_int(row["score"]) for row in members),
                     default=0,

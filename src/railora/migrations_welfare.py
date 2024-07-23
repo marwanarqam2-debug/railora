@@ -37,7 +37,8 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE fatigue_reports (
                 {ms.REFERENCE_ID}
                 {ms.CREW_FK} {ms.SERVICE_FK_NULL} {ms.INCIDENT_FK_NULL}
-                source TEXT NOT NULL CHECK (source IN ('self', 'supervisor', 'colleague', 'system')),
+                source TEXT NOT NULL CHECK (source IN ('self', 'supervisor',
+                    'colleague', 'system')),
                 severity TEXT NOT NULL CHECK (severity IN ('low', 'moderate', 'high', 'critical')),
                 reported_on TEXT NOT NULL, description TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'reported' CHECK (status IN (
@@ -89,7 +90,8 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     'fatality', 'other')),
                 {ms.INCIDENT_FK_NULL} {ms.SPAD_FK_NULL}
                 opened_on TEXT NOT NULL, coordinator TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'supporting', 'returned', 'closed')),
+                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open',
+                    'supporting', 'returned', 'closed')),
                 return_to_work_on TEXT,
                 phased_return_days INTEGER NOT NULL DEFAULT 0
                     CHECK (phased_return_days BETWEEN 0 AND 365),
@@ -117,7 +119,8 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 kind TEXT NOT NULL CHECK (kind IN ('routine', 'post_incident', 'return_to_work',
                     'fatigue_follow_up', 'medical_review')),
                 due_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled', 'completed', 'missed', 'cancelled')),
+                status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN (
+                    'scheduled', 'completed', 'missed', 'cancelled')),
                 outcome TEXT CHECK (outcome IS NULL OR outcome IN (
                     'fit', 'fit_with_adjustments',
                     'temporarily_unfit', 'referred')),
@@ -150,7 +153,8 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 score_percent INTEGER
                     CHECK (score_percent IS NULL
                         OR score_percent BETWEEN 0 AND 100),
-                status TEXT NOT NULL DEFAULT 'live' CHECK (status IN ('live', 'superseded', 'revoked')),
+                status TEXT NOT NULL DEFAULT 'live' CHECK (status IN ('live',
+                    'superseded', 'revoked')),
                 note TEXT NOT NULL DEFAULT '',
                 {ms.CREATED_BY_AT}
                 revoked_by TEXT, revoke_reason TEXT NOT NULL DEFAULT '',

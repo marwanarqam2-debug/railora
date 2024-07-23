@@ -361,7 +361,8 @@ def transition_check(
             judged_on = values.date_or_today(on_date, field="on date")
             if judged_on.isoformat() <= subject_check.due_on:
                 raise ConflictError(
-                    f"check {subject_check.reference} is not missed until after {subject_check.due_on}",
+                    f"check {subject_check.reference} is not missed "
+                    f"until after {subject_check.due_on}",
                     code="welfare_not_missed",
                 )
             store.execute(
