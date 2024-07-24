@@ -6,6 +6,16 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.68.0] - 2023-12-26
+
+### Added
+- Crew fatigue risk scoring from rostered and actual hours, with rest-compliance depth and shift-pattern risk for nights, earlies, quick returns and backward rotations.
+- Fatigue reports with segregated triage and owned mitigations, welfare checks, and post-incident crew support cases linked to incidents and SPADs.
+- Competence assessments and reassessments linked to certifications, route and traction knowledge currency, and a medical-fitness expiry board.
+- Welfare digest, weekly trend, register export and snapshot, handbook, glossary and enforced standards under the new `welfare` CLI group; schema v60 adds the five welfare registers.
+- Health warnings and Prometheus gauges for untriaged reports, overdue mitigations and checks, open support cases, competence and medical expiry.
+
+
 ## [0.67.0] - 2023-12-25
 
 ### Added
