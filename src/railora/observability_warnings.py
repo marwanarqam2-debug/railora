@@ -428,4 +428,42 @@ WARNING_COUNTS: tuple[tuple[str, str], ...] = (
         "returned_regulatory_packs",
         "(SELECT COUNT(*) FROM regulatory_packs WHERE status = 'returned') ",
     ),
+    (
+        "untriaged_fatigue_reports",
+        "(SELECT COUNT(*) FROM fatigue_reports WHERE status = 'reported') ",
+    ),
+    (
+        "untriaged_severe_fatigue_reports",
+        "(SELECT COUNT(*) FROM fatigue_reports WHERE status = 'reported' "
+        "AND severity IN ('high', 'critical')) ",
+    ),
+    (
+        "overdue_fatigue_mitigations",
+        "(SELECT COUNT(*) FROM fatigue_mitigations WHERE status IN "
+        "('open', 'in_progress') AND due_on < ?) ",
+    ),
+    (
+        "overdue_welfare_checks",
+        "(SELECT COUNT(*) FROM welfare_checks WHERE status = 'scheduled' AND due_on < ?) ",
+    ),
+    (
+        "open_support_cases",
+        "(SELECT COUNT(*) FROM crew_support_cases WHERE status <> 'closed') ",
+    ),
+    (
+        "not_yet_competent_assessments",
+        "(SELECT COUNT(*) FROM competence_assessments WHERE status = 'live' "
+        "AND result = 'not_yet_competent') ",
+    ),
+    (
+        "expired_competence_assessments",
+        "(SELECT COUNT(*) FROM competence_assessments WHERE status = 'live' "
+        "AND result <> 'not_yet_competent' AND valid_until < ?) ",
+    ),
+    (
+        "medical_certificates_expiring_30",
+        "(SELECT COUNT(*) FROM crew_certifications WHERE kind = 'medical' "
+        "AND status = 'live' AND expires_on >= ? "
+        "AND expires_on <= date(?, '+30 days')) ",
+    ),
 )

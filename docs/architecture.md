@@ -55,7 +55,14 @@ running records, `delay_attribution.py` cause/party splits,
 `performance_plans.py` improvement plans and actions,
 `performance_compensation.py` claim linkage and exposure,
 `performance_reports.py` regulatory packs, trend and forecast,
-`performance_reference.py` handbook/glossary/standards).
+`performance_reference.py` handbook/glossary/standards); and
+welfare (`fatigue_risk.py` rostered/actual risk scoring,
+`fatigue_patterns.py` rest compliance and shift patterns,
+`fatigue_reports.py` reports and mitigations, `crew_welfare.py`
+welfare checks and support cases, `competence.py` assessments,
+knowledge currency and the medical board, `welfare_reports.py`
+digest, trend and register export, `welfare_reference.py`
+handbook/glossary/standards).
 Interchange
 splits the same way: `contract_validation.py` states the shared
 field-table judgement both data contracts read,

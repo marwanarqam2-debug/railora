@@ -30,6 +30,8 @@ from railora.record_lists import StoreFilterSpec as StoreFilterSpec
 from railora.record_lists import choice_filter as choice_filter
 from railora.record_lists import choice_filters as choice_filters
 from railora.record_lists import code_filter as code_filter
+from railora.record_lists import crew_filter as crew_filter
+from railora.record_lists import crew_register_list as crew_register_list
 from railora.record_lists import date_filter as date_filter
 from railora.record_lists import filtered_list as filtered_list
 from railora.record_lists import int_dict_factory as int_dict_factory

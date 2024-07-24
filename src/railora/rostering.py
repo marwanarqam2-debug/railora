@@ -311,8 +311,7 @@ def assign_template(
         "period": period.code,
         "template": template.code,
         "pattern": template.pattern,
-        "crew": assign_member.code,
-        "role": assign_member.role,
+        **assign_member.identity_fields(),
     }
 
 

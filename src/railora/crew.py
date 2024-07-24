@@ -59,6 +59,10 @@ class CrewMember(records.Record):
     home_station: str
     qualifications: tuple[str, ...] = ()
 
+    def identity_fields(self) -> dict[str, object]:
+        """Crew and role as report fields, stated once for every board."""
+        return {"crew": self.code, "role": self.role}
+
 
 @dataclass(frozen=True)
 class Unavailability(records.Record):

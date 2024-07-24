@@ -67,9 +67,8 @@ def _assess(store: Store, service: timetable.Service, member: crew.CrewMember) -
     weekly = _weekly_minutes(store, member, service)
     margin = _rest_margin(store, member, service)
     return {
-        "crew": member.code,
+        **member.identity_fields(),
         "name": member.name,
-        "role": member.role,
         "home_station": member.home_station,
         "home_at_origin": member.home_station == service.origin,
         "eligible": reason is None,

@@ -330,6 +330,35 @@ class ServiceTestCase(RailoraTestCase):
     def assign_crew(self, code: str = "DRV1") -> list[crew.CrewMember]:
         return crew_roster.assign_crew(self.store, "sam", "IC1", DAY, code)
 
+    def add_duty(
+        self,
+        code: str,
+        day: str,
+        start: str,
+        end_min: int,
+        crew_code: str = "DRV1",
+        publish: bool = False,
+    ) -> None:
+        """One ALP-BRK-CRD duty from a clock start to an end minute, rostered."""
+        timetable.create_service(self.store, "sam", code, day)
+        start_min = parse_clock(start)
+        timetable.add_stop(self.store, "sam", code, day, "ALP", departure_min=start_min, platform=1)
+        midpoint = (start_min + end_min) // 2
+        timetable.add_stop(
+            self.store,
+            "sam",
+            code,
+            day,
+            "BRK",
+            arrival_min=midpoint,
+            departure_min=midpoint + 2,
+            platform=1,
+        )
+        timetable.add_stop(self.store, "sam", code, day, "CRD", arrival_min=end_min, platform=2)
+        if publish:
+            scheduling.transition_service(self.store, "sam", code, day, "published")
+        crew_roster.assign_crew(self.store, "sam", code, day, crew_code)
+
     def report(
         self,
         category: str,

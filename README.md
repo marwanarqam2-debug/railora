@@ -229,6 +229,15 @@ MIT. Copyright (c) 2022 Marwan Othman.
   packs with drift detection, and trend/forecast analytics that
   state their measured basis, with handbook, glossary and
   standards.
+- **Crew fatigue, welfare and competence** — fatigue risk scored
+  from rostered and actual hours with named components, rest
+  compliance and shift-pattern risk in depth, fatigue reports
+  under second-party triage with owned mitigations, welfare checks
+  and post-incident support cases with phased returns, competence
+  assessments linked to certificates, route and traction knowledge
+  currency from last-worked dates, a medical fitness expiry board,
+  and digest/trend analytics with register export, with handbook,
+  glossary and standards.
 - **Data** — JSON export/import with per-row error reporting and a
   dry-run data-contract check (`validate-import`) that reports
   unknown fields, wrong types, duplicates and disagreeing rows by
