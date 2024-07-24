@@ -570,6 +570,10 @@ def negative_tally_checks(store: Store, schema: dict[str, list[str]]) -> list[va
     return _shaped_family(store, schema, matches=_is_tally, predicate=_below_zero)
 
 
+def _is_position(column: str) -> bool:
+    return column in ("platform", "rank")
+
+
 def non_positive_position_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Platform and fare-bucket rank numbers at or below zero.
 
@@ -583,12 +587,11 @@ def non_positive_position_checks(store: Store, schema: dict[str, list[str]]) -> 
     yet allocated is a stated fact -- but a platform zero is a
     claim about a place that cannot exist, so it is an error.
     """
-    return _shaped_family(
-        store,
-        schema,
-        matches=lambda column: column in ("platform", "rank"),
-        predicate=_at_or_below_zero,
-    )
+    return _shaped_family(store, schema, matches=_is_position, predicate=_at_or_below_zero)
+
+
+def _is_contact(column: str) -> bool:
+    return column in ("email", "contact", "complainant_contact")
 
 
 def blank_contact_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -602,12 +605,7 @@ def blank_contact_checks(store: Store, schema: dict[str, list[str]]) -> list[val
     owner: the row stays addressable by its own key, only the
     person behind it cannot be reached.
     """
-    return _shaped_family(
-        store,
-        schema,
-        matches=lambda column: column in ("email", "contact", "complainant_contact"),
-        predicate=_blank_text,
-    )
+    return _shaped_family(store, schema, matches=_is_contact, predicate=_blank_text)
 
 
 def _malformed_email(column: str) -> str:
@@ -623,6 +621,10 @@ def _malformed_email(column: str) -> str:
     )
 
 
+def _is_email(column: str) -> bool:
+    return column == "email"
+
+
 def malformed_email_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Stored email addresses no mail system could deliver to.
 
@@ -636,9 +638,7 @@ def malformed_email_checks(store: Store, schema: dict[str, list[str]]) -> list[v
     Warning: only the owning register can say whether the
     value was a placeholder for a member reached another way.
     """
-    return _shaped_family(
-        store, schema, matches=lambda column: column == "email", predicate=_malformed_email
-    )
+    return _shaped_family(store, schema, matches=_is_email, predicate=_malformed_email)
 
 
 # (family name, severity, runner) for the shape families, in

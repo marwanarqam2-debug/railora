@@ -87,14 +87,17 @@ class MalformedEmailTests(ServiceTestCase):
         self.store.execute("CREATE TABLE scratch_members (email TEXT)")
         for address in ("sam.example.test", "sam@localhost", "sam @example.test", "@x.test"):
             self.store.execute("INSERT INTO scratch_members VALUES (?)", (address,))
-        self.store.execute("INSERT INTO scratch_members VALUES ('sam@example.test')")
-        self.store.execute("INSERT INTO scratch_members VALUES (NULL), ('  ')")
-        report = data_quality.report(self.store)
+        self.store.execute(
+            "INSERT INTO scratch_members VALUES ('sam@example.test'), (NULL), ('  ')"
+        )
+        email_report = data_quality.email_report(self.store)
         found = [
-            f for f in findings_for(report, "malformed_email") if f["table"] == "scratch_members"
+            f
+            for f in findings_for(email_report, "malformed_email")
+            if f["table"] == "scratch_members"
         ]
         self.assertEqual([f["issues"] for f in found], [4])
-        self.assertFalse(report["partial"])
+        self.assertFalse(email_report["partial"])
 
 
 if __name__ == "__main__":

@@ -61,11 +61,14 @@ class BlankContactTests(ServiceTestCase):
         self.store.execute(
             "CREATE TABLE scratch_contacts (email TEXT, contact TEXT, complainant_contact TEXT)"
         )
-        self.store.execute("INSERT INTO scratch_contacts VALUES (' ', '', 'sam@example.test')")
-        self.store.execute("INSERT INTO scratch_contacts VALUES (NULL, NULL, NULL)")
-        report = data_quality.report(self.store)
+        self.store.execute(
+            "INSERT INTO scratch_contacts VALUES (' ', '', 'sam@example.test'), (NULL, NULL, NULL)"
+        )
+        contact_report = data_quality.contact_report(self.store)
         found = [
-            f for f in findings_for(report, "blank_contact") if f["table"] == "scratch_contacts"
+            f
+            for f in findings_for(contact_report, "blank_contact")
+            if f["table"] == "scratch_contacts"
         ]
         self.assertEqual({f["column"] for f in found}, {"email", "contact"})
-        self.assertFalse(report["partial"])
+        self.assertFalse(contact_report["partial"])

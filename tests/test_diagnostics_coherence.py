@@ -90,7 +90,7 @@ class WorstWarningFamilyTests(ServiceTestCase):
     def summary(self) -> dict[str, object]:
         bundle = diagnostics.report(self.store)
         summary = bundle["coherence_summary"]
-        assert isinstance(summary, dict)
+        assert isinstance(summary, dict) and summary
         return summary
 
     def test_clean_bundle_names_no_worst_warning(self) -> None:
