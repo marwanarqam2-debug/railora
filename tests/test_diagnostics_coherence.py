@@ -112,25 +112,22 @@ class WorstWarningFamilyTests(ServiceTestCase):
 class CleanFamilySplitTests(ServiceTestCase):
     """Clean families split by severity, beside the dirty split."""
 
-    def summary(self) -> dict[str, object]:
+    def bundle_parts(self) -> tuple[dict[str, object], dict[str, object]]:
         bundle = diagnostics.report(self.store)
-        summary = bundle["coherence_summary"]
-        assert isinstance(summary, dict) and summary
-        return summary
+        summary, catalogue = bundle["coherence_summary"], bundle["coherence_catalogue"]
+        assert isinstance(summary, dict) and isinstance(catalogue, dict)
+        return summary, catalogue
 
     def test_clean_bundle_splits_every_family_clean(self) -> None:
-        clean = self.summary()
-        catalogue = diagnostics.report(self.store)["coherence_catalogue"]
-        assert isinstance(catalogue, dict)
+        clean, catalogue = self.bundle_parts()
         self.assertEqual(clean["clean_error_families"], catalogue["error_families"])
         self.assertEqual(clean["clean_warning_families"], catalogue["warning_families"])
+        self.assertEqual(clean["families_with_findings"], 0)
 
     def test_dirty_error_family_leaves_the_clean_count(self) -> None:
         self.store.execute("CREATE TABLE scratch_flags_diag (step_free INTEGER)")
         self.store.execute("INSERT INTO scratch_flags_diag VALUES (2)")
-        mixed = self.summary()
-        catalogue = diagnostics.report(self.store)["coherence_catalogue"]
-        assert isinstance(catalogue, dict)
+        mixed, catalogue = self.bundle_parts()
         self.assertEqual(
             int(mixed["clean_error_families"]),  # type: ignore[arg-type]
             int(catalogue["error_families"]) - 1,  # type: ignore[arg-type]
@@ -141,7 +138,7 @@ class CleanFamilySplitTests(ServiceTestCase):
     def test_clean_and_dirty_splits_add_up(self) -> None:
         self.store.execute("CREATE TABLE scratch_mix_diag (note TEXT, valid INTEGER)")
         self.store.execute("INSERT INTO scratch_mix_diag VALUES (' ', 7)")
-        summary = self.summary()
+        summary, _catalogue = self.bundle_parts()
         self.assertEqual(
             int(summary["clean_families"])  # type: ignore[arg-type]
             + int(summary["families_with_findings"]),  # type: ignore[arg-type]

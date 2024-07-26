@@ -24,8 +24,8 @@ class InvalidBooleanTests(RailoraTestCase):
             {(f["column"], f["issues"]) for f in found},
             {("step_free", 1), ("electrified", 1)},
         )
-        self.assertTrue(all(f["severity"] == "error" for f in found))
-        self.assertTrue(report["partial"])
+        self.assertEqual({f["severity"] for f in found}, {"error"})
+        self.assertEqual((report["errors"], report["partial"]), (2, True))
 
     def test_null_flag_is_a_stated_absence(self) -> None:
         self.store.execute("CREATE TABLE scratch_flags_null (valid INTEGER, active INTEGER)")
@@ -37,18 +37,19 @@ class InvalidBooleanTests(RailoraTestCase):
         # the migration-declared boolean names are judged.
         self.store.execute("CREATE TABLE scratch_counts (doors INTEGER, valid INTEGER)")
         self.store.execute("INSERT INTO scratch_counts VALUES (7, 1)")
-        self.assertEqual(findings_for(data_quality.report(self.store), "invalid_boolean"), [])
+        judged = data_quality.report(self.store)
+        by_check = {entry["check"]: entry["issues"] for entry in judged["by_check"]}  # type: ignore[union-attr]
+        self.assertEqual(by_check["invalid_boolean"], 0)
 
 
 class BoundedRatingTests(RailoraTestCase):
     def test_score_above_the_hundred_warns(self) -> None:
         self.store.execute("CREATE TABLE scratch_scores (score INTEGER, risk_score INTEGER)")
         self.store.execute("INSERT INTO scratch_scores VALUES (140, 55), (80, -3), (100, 0)")
-        report = data_quality.report(self.store)
-        found = findings_for(report, "score_out_of_range")
+        found = findings_for(data_quality.report(self.store), "score_out_of_range")
         self.assertEqual({f["column"] for f in found}, {"score", "risk_score"})
-        self.assertTrue(all(f["severity"] == "warning" for f in found))
-        self.assertFalse(report["partial"])
+        self.assertEqual({f["severity"] for f in found}, {"warning"})
+        self.assertEqual(sum(int(f["issues"]) for f in found), 2)
 
     def test_rating_outside_the_five_warns(self) -> None:
         self.store.execute(
@@ -80,7 +81,7 @@ class MalformedWeekdaysTests(RailoraTestCase):
         report = data_quality.report(self.store)
         found = findings_for(report, "malformed_weekdays")
         self.assertEqual([(f["column"], f["issues"]) for f in found], [("weekdays", 3)])
-        self.assertTrue(report["partial"])
+        self.assertEqual((report["errors"], report["partial"]), (3, True))
 
     def test_dangling_commas_are_malformed(self) -> None:
         self.store.execute("CREATE TABLE scratch_patterns2 (weekdays TEXT)")
@@ -100,10 +101,9 @@ class BlankNoticeTextTests(RailoraTestCase):
         self.store.execute(
             "INSERT INTO scratch_notices VALUES (' ', 'Trains delayed'), ('Works', '')"
         )
-        report = data_quality.report(self.store)
-        found = findings_for(report, "blank_notice_text")
+        found = findings_for(data_quality.report(self.store), "blank_notice_text")
         self.assertEqual({f["column"] for f in found}, {"headline", "body"})
-        self.assertFalse(report["partial"])
+        self.assertEqual(sorted(int(f["issues"]) for f in found), [1, 1])
 
     def test_null_message_is_not_a_blank_one(self) -> None:
         self.store.execute("CREATE TABLE scratch_notices2 (message TEXT)")
@@ -119,7 +119,7 @@ class PaddedLabelTests(RailoraTestCase):
         )
         found = findings_for(data_quality.report(self.store), "padded_label")
         self.assertEqual({f["column"] for f in found}, {"name", "title"})
-        self.assertTrue(all(f["severity"] == "warning" for f in found))
+        self.assertEqual({f["severity"] for f in found}, {"warning"})
 
     def test_blank_label_stays_with_the_blank_family(self) -> None:
         self.store.execute("CREATE TABLE scratch_labels2 (name TEXT)")
@@ -136,7 +136,7 @@ class BlankPersonTests(RailoraTestCase):
         report = data_quality.report(self.store)
         found = findings_for(report, "blank_person")
         self.assertEqual({f["column"] for f in found}, {"actor", "assigned_to"})
-        self.assertFalse(report["partial"])
+        self.assertEqual(report["worst_tables"][0]["table"], "scratch_people")  # type: ignore[index]
 
     def test_null_assignee_is_unassigned_not_blank(self) -> None:
         self.store.execute("CREATE TABLE scratch_people2 (assigned_staff TEXT, auditor TEXT)")

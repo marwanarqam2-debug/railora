@@ -122,30 +122,41 @@ class EnumAndContactDispatchTests(ServiceTestCase):
 class FormFamilyDispatchTests(ServiceTestCase):
     """Form families through the parser: partial follows severity."""
 
+    def check_cli(self, ddl: str, rows: str, check: str) -> tuple[int, dict[str, object]]:
+        self.store.execute(ddl)
+        self.store.execute(rows)
+        return self.run_cli("data-quality", "--check", check)
+
     def test_invalid_boolean_cli_answers_partial(self) -> None:
-        self.store.execute("CREATE TABLE cli_flags (refundable INTEGER, step_free INTEGER)")
-        self.store.execute("INSERT INTO cli_flags VALUES (3, 1)")
-        status, payload = self.run_cli("data-quality", "--check", "invalid_boolean")
-        columns = [f["column"] for f in payload["findings"]]  # type: ignore[union-attr]
-        self.assertEqual((status, columns), (1, ["refundable"]))
+        status, payload = self.check_cli(
+            "CREATE TABLE cli_flags (refundable INTEGER, step_free INTEGER)",
+            "INSERT INTO cli_flags VALUES (3, 1)",
+            "invalid_boolean",
+        )
+        findings = payload["findings"]
+        assert isinstance(findings, list)
+        self.assertEqual((status, [f["column"] for f in findings]), (1, ["refundable"]))
 
     def test_malformed_weekdays_cli_answers_partial(self) -> None:
-        self.store.execute("CREATE TABLE cli_patterns (weekdays TEXT)")
-        self.store.execute("INSERT INTO cli_patterns VALUES ('0,7')")
-        status, payload = self.run_cli("data-quality", "--check", "malformed_weekdays")
-        self.assertEqual((status, payload["partial"]), (1, True))
+        status, payload = self.check_cli(
+            "CREATE TABLE cli_patterns (weekdays TEXT)",
+            "INSERT INTO cli_patterns VALUES ('0,7')",
+            "malformed_weekdays",
+        )
+        self.assertEqual((status, payload["partial"], payload["errors"]), (1, True, 1))
 
     def test_blank_person_cli_warns_clean(self) -> None:
-        self.store.execute("CREATE TABLE cli_people (assigned_to TEXT)")
-        self.store.execute("INSERT INTO cli_people VALUES (' ')")
-        status, payload = self.run_cli("data-quality", "--check", "blank_person")
+        status, payload = self.check_cli(
+            "CREATE TABLE cli_people (assigned_to TEXT)",
+            "INSERT INTO cli_people VALUES (' ')",
+            "blank_person",
+        )
         self.assertEqual((status, payload["partial"]), (0, False))
         self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
 
     def test_diagnostics_cli_states_the_clean_split(self) -> None:
         status, payload = self.run_cli("diagnostics")
-        summary = payload["coherence_summary"]
-        catalogue = payload["coherence_catalogue"]
+        summary, catalogue = payload["coherence_summary"], payload["coherence_catalogue"]
         assert isinstance(summary, dict) and isinstance(catalogue, dict)
         self.assertEqual(status, 0)
         self.assertEqual(summary["clean_error_families"], catalogue["error_families"])
