@@ -1,13 +1,11 @@
 """Link families: references and bounds no lookup can follow.
 
-Beside the shape, spelling and form families: a code reference
-padded away from the register it names, a linked reference
-recorded as blank, an escalation level outside its four, a
-priority outside every register's span, a checksum that is not
-the digest it claims to be. Each is declared over column
-shapes the live schema exposes and counts only, like every
-coherence family, in a module sized under the guard from the
-start so no split commit is ever needed.
+A code reference padded away from the register it names, a
+linked reference recorded as blank, an escalation level
+outside its four steps, a priority outside every span the
+registers declare, a checksum that is not the digest it
+claims to be -- declared over the column shapes the schema
+exposes, counting only, sized under the guard from the start.
 """
 
 from __future__ import annotations
