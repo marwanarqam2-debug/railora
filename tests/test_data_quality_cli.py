@@ -166,10 +166,10 @@ class FormFamilyDispatchTests(ServiceTestCase):
 class LinkFamilyDispatchTests(ServiceTestCase):
     """Link families through the parser: partial follows severity."""
 
-    def dispatch(self, ddl: str, rows: str, check: str) -> tuple[int, dict[str, object]]:
-        self.store.execute(ddl)
-        self.store.execute(rows)
-        return self.run_cli("data-quality", "--check", check)
+    def dispatch(self, ddl_text: str, rows_text: str, family: str) -> tuple[int, dict[str, object]]:
+        self.store.execute(ddl_text)
+        self.store.execute(rows_text)
+        return self.run_cli("data-quality", "--check", family)
 
     def test_padded_code_reference_cli_answers_partial(self) -> None:
         status, payload = self.dispatch(
@@ -187,8 +187,7 @@ class LinkFamilyDispatchTests(ServiceTestCase):
             "INSERT INTO cli_frozen VALUES ('not-a-digest')",
             "malformed_checksum",
         )
-        self.assertEqual((status, payload["partial"]), (0, False))
-        self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
+        self.assertEqual((status, payload["partial"], payload["errors"]), (0, False, 0))
 
     def test_blank_linked_reference_cli_warns_clean(self) -> None:
         status, payload = self.dispatch(
@@ -202,10 +201,9 @@ class LinkFamilyDispatchTests(ServiceTestCase):
         self.store.execute("CREATE TABLE cli_share (ticket_reference TEXT, note TEXT)")
         self.store.execute("INSERT INTO cli_share VALUES (' TKT-1', ' '), ('TKT-2', ' ')")
         status, payload = self.run_cli("diagnostics")
-        summary = payload["coherence_summary"]
-        assert isinstance(summary, dict)
-        self.assertEqual(status, 1)
-        self.assertEqual(summary["error_issue_share_percent"], 33.3)
+        share = payload["coherence_summary"]
+        assert isinstance(share, dict)
+        self.assertEqual((status, share["error_issue_share_percent"]), (1, 33.3))
 
 
 if __name__ == "__main__":

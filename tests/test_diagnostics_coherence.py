@@ -155,14 +155,13 @@ class ErrorIssueShareTests(ServiceTestCase):
     """The severity split as a proportion a probe can threshold."""
 
     def share_summary(self) -> dict[str, object]:
-        summary = diagnostics.report(self.store)["coherence_summary"]
-        assert isinstance(summary, dict)
-        return summary
+        share = diagnostics.report(self.store)["coherence_summary"]
+        assert isinstance(share, dict) and share
+        return share
 
     def test_clean_bundle_states_zero_share_not_a_division(self) -> None:
         clean = self.share_summary()
-        self.assertEqual(clean["error_issues"], 0)
-        self.assertEqual(clean["warning_issues"], 0)
+        self.assertEqual((clean["error_issues"], clean["warning_issues"]), (0, 0))
         self.assertEqual(clean["error_issue_share_percent"], 0.0)
 
     def test_mixed_bundle_shares_issues_by_severity(self) -> None:
@@ -174,8 +173,7 @@ class ErrorIssueShareTests(ServiceTestCase):
             "INSERT INTO scratch_share VALUES (' TKT-1', ' '), ('TKT-2', ' '), ('TKT-3', ' ')"
         )
         mixed = self.share_summary()
-        self.assertEqual(mixed["error_issues"], 1)
-        self.assertEqual(mixed["warning_issues"], 3)
+        self.assertEqual((mixed["error_issues"], mixed["warning_issues"]), (1, 3))
         self.assertEqual(mixed["error_issue_share_percent"], 25.0)
 
     def test_warning_only_bundle_is_no_error_share(self) -> None:

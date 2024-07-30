@@ -14,6 +14,8 @@ from railora import data_quality_core as core
 from railora import values
 from railora.store import Store
 
+_family = core._shaped_family
+
 
 def _is_code_reference(column: str) -> bool:
     return column.endswith("_code")
@@ -35,9 +37,7 @@ def padded_code_reference_checks(store: Store, schema: dict[str, list[str]]) -> 
     restore, and it is an error for the same reason a padded
     status is: reports lose the row while totals count it.
     """
-    return core._shaped_family(
-        store, schema, matches=_is_code_reference, predicate=core._padded_text
-    )
+    return _family(store, schema, matches=_is_code_reference, predicate=core._padded_text)
 
 
 def blank_code_reference_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -52,9 +52,7 @@ def blank_code_reference_checks(store: Store, schema: dict[str, list[str]]) -> l
     like the blank owner: the row stays addressable by its own
     key, only its place in the network is a lie.
     """
-    return core._shaped_family(
-        store, schema, matches=_is_code_reference, predicate=core._blank_text
-    )
+    return _family(store, schema, matches=_is_code_reference, predicate=core._blank_text)
 
 
 def _is_linked_reference(column: str) -> bool:
@@ -76,9 +74,7 @@ def padded_linked_reference_checks(
     work as linked. Error, beside the padded code reference:
     the link exists in the totals and nowhere else.
     """
-    return core._shaped_family(
-        store, schema, matches=_is_linked_reference, predicate=core._padded_text
-    )
+    return _family(store, schema, matches=_is_linked_reference, predicate=core._padded_text)
 
 
 def blank_linked_reference_checks(
@@ -95,9 +91,7 @@ def blank_linked_reference_checks(
     blank code reference beside it: only the owning register
     can say whether the blank was a redaction.
     """
-    return core._shaped_family(
-        store, schema, matches=_is_linked_reference, predicate=core._blank_text
-    )
+    return _family(store, schema, matches=_is_linked_reference, predicate=core._blank_text)
 
 
 # Levels with a declared four-step span: a complaint's
@@ -124,7 +118,7 @@ def _outside_four(column: str) -> str:
 
 def level_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Escalation and protection levels outside the declared 0..3."""
-    return core._shaped_family(store, schema, matches=_is_level, predicate=_outside_four)
+    return _family(store, schema, matches=_is_level, predicate=_outside_four)
 
 
 def _is_priority(column: str) -> bool:
@@ -150,7 +144,7 @@ def priority_checks(store: Store, schema: dict[str, list[str]]) -> list[values.R
     Warning beside the other bounds: the row is readable,
     only its place in the order cannot be stated.
     """
-    return core._shaped_family(store, schema, matches=_is_priority, predicate=_outside_priority)
+    return _family(store, schema, matches=_is_priority, predicate=_outside_priority)
 
 
 def _malformed_checksum(column: str) -> str:
@@ -178,7 +172,7 @@ def malformed_checksum_checks(store: Store, schema: dict[str, list[str]]) -> lis
     only their proof is missing, and only the owning register
     can say whether a different digest was ever intended.
     """
-    return core._shaped_family(store, schema, matches=_is_checksum, predicate=_malformed_checksum)
+    return _family(store, schema, matches=_is_checksum, predicate=_malformed_checksum)
 
 
 # (family name, severity, runner) for the link families, in

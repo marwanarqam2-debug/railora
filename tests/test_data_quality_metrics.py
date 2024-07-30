@@ -43,6 +43,16 @@ class DataQualityMetricsTests(ServiceTestCase):
             self.assertIn(f"# TYPE {metric} gauge", text)
             self.assertIn(f"# HELP {metric} ", text)
 
+    def test_link_family_gauges_move_with_their_findings(self) -> None:
+        self.store.execute("CREATE TABLE scratch_gauges (ticket_reference TEXT, priority INTEGER)")
+        self.store.execute("INSERT INTO scratch_gauges VALUES (' TKT-1', 0), ('TKT-2', 5)")
+        exposition = metrics_text(self.store)
+        self.assertIn(
+            'railora_data_quality_by_check{check="padded_linked_reference"} 1', exposition
+        )
+        self.assertIn('railora_data_quality_by_check{check="priority_out_of_range"} 1', exposition)
+        self.assertIn('railora_data_quality_by_check{check="malformed_checksum"} 0', exposition)
+
 
 if __name__ == "__main__":
     unittest.main()

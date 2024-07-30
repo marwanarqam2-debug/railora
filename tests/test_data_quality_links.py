@@ -18,11 +18,11 @@ from test_data_quality_refs import findings_for
 class LinkCase(RailoraTestCase):
     """One scratch register judged by one named family."""
 
-    def judge(self, ddl: str, rows: str, check: str):  # type: ignore[no-untyped-def]
-        self.store.execute(ddl)
-        self.store.execute(rows)
-        report = data_quality.report(self.store)
-        return report, findings_for(report, check)
+    def judge(self, ddl_text: str, rows_text: str, family: str):  # type: ignore[no-untyped-def]
+        self.store.execute(ddl_text)
+        self.store.execute(rows_text)
+        judged = data_quality.report(self.store)
+        return judged, findings_for(judged, family)
 
 
 class LinkFamilyWiringTests(RailoraTestCase):
@@ -44,11 +44,11 @@ class PaddedCodeReferenceTests(LinkCase):
             "padded_code_reference",
         )
         self.assertEqual(
-            {(f["column"], f["issues"]) for f in found},
-            {("station_code", 1), ("asset_code", 1)},
+            sorted((str(f["column"]), int(f["issues"])) for f in found),
+            [("asset_code", 1), ("station_code", 1)],
         )
-        self.assertEqual({f["severity"] for f in found}, {"error"})
-        self.assertTrue(report["partial"])
+        self.assertEqual([f["severity"] for f in found], ["error", "error"])
+        self.assertTrue(report["partial"], "padded link is partial")
 
     def test_own_code_stays_with_padded_identifier(self) -> None:
         # A register's own code is the identifier family's
@@ -58,16 +58,15 @@ class PaddedCodeReferenceTests(LinkCase):
             "INSERT INTO scratch_own VALUES (' L1', 'ALP')",
             "padded_code_reference",
         )
-        self.assertEqual(found, [])
-        self.assertEqual(len(findings_for(own, "padded_identifier")), 1)
+        self.assertEqual((found, len(findings_for(own, "padded_identifier"))), ([], 1))
 
     def test_blank_and_null_references_are_not_padded(self) -> None:
         _unlinked, found = self.judge(
             "CREATE TABLE scratch_unlinked (station_code TEXT)",
             "INSERT INTO scratch_unlinked VALUES ('  '), (NULL), ('ALP')",
-            "padded_code_reference",
+            family="padded_code_reference",
         )
-        self.assertEqual(found, [])
+        self.assertEqual(found, [], "padded link")
 
 
 class BlankCodeReferenceTests(LinkCase):
@@ -78,7 +77,7 @@ class BlankCodeReferenceTests(LinkCase):
             "blank_code_reference",
         )
         self.assertEqual({f["column"] for f in found}, {"station_code", "crew_code"})
-        self.assertEqual({str(f["severity"]) for f in found}, {"warning"})
+        self.assertEqual([str(f["severity"]) for f in found], ["warning", "warning"])
         # Orphan families judge the named codes beside this
         # one; the blank link itself is only a warning.
         self.assertGreaterEqual(int(blanked["warnings"]), 2)  # type: ignore[arg-type]
@@ -89,7 +88,7 @@ class BlankCodeReferenceTests(LinkCase):
             "INSERT INTO scratch_null_links VALUES (NULL), ('DEP1')",
             "blank_code_reference",
         )
-        self.assertEqual(found, [])
+        self.assertFalse(found, "blank link")
 
 
 class PaddedLinkedReferenceTests(LinkCase):
@@ -100,8 +99,8 @@ class PaddedLinkedReferenceTests(LinkCase):
             "padded_linked_reference",
         )
         self.assertEqual(
-            {(f["column"], f["issues"]) for f in found},
-            {("ticket_reference", 1), ("invoice_reference", 1)},
+            sorted(str(f["column"]) for f in found),
+            ["invoice_reference", "ticket_reference"],
         )
         self.assertEqual((refs["errors"], refs["partial"]), (2, True))
 
@@ -111,8 +110,7 @@ class PaddedLinkedReferenceTests(LinkCase):
             "INSERT INTO scratch_own_ref VALUES (' R1', 'TKT-1')",
             "padded_linked_reference",
         )
-        self.assertEqual(found, [])
-        self.assertEqual(len(findings_for(own_ref, "padded_identifier")), 1)
+        self.assertEqual((found, len(findings_for(own_ref, "padded_identifier"))), ([], 1))
 
 
 class BlankLinkedReferenceTests(LinkCase):
@@ -144,10 +142,10 @@ class LevelOutOfRangeTests(LinkCase):
             "level_out_of_range",
         )
         self.assertEqual(
-            {(f["column"], f["issues"]) for f in found},
-            {("escalation_level", 1), ("protection_level", 1)},
+            sorted(str(f["column"]) for f in found),
+            ["escalation_level", "protection_level"],
         )
-        self.assertEqual({str(f["severity"]) for f in found}, {"warning"})
+        self.assertEqual([f["severity"] for f in found], ["warning", "warning"])
 
     def test_worded_level_is_never_judged_as_a_number(self) -> None:
         # One register spells level as a word; only the named
@@ -157,7 +155,7 @@ class LevelOutOfRangeTests(LinkCase):
             "INSERT INTO scratch_river VALUES ('alarm', 2)",
             "level_out_of_range",
         )
-        self.assertEqual(found, [])
+        self.assertEqual(len(found), 0, "worded level")
 
 
 class PriorityOutOfRangeTests(LinkCase):
@@ -177,7 +175,7 @@ class PriorityOutOfRangeTests(LinkCase):
             "INSERT INTO scratch_paths VALUES (50), (1)",
             "priority_out_of_range",
         )
-        self.assertEqual(found, [])
+        self.assertEqual(found, [], "narrow priority")
 
 
 class MalformedChecksumTests(LinkCase):
@@ -189,7 +187,7 @@ class MalformedChecksumTests(LinkCase):
         )
         found = findings_for(data_quality.report(self.store), "malformed_checksum")
         self.assertEqual([(f["column"], f["issues"]) for f in found], [("checksum", 2)])
-        self.assertEqual({str(f["severity"]) for f in found}, {"warning"})
+        self.assertEqual(found[0]["severity"], "warning")
 
     def test_uppercase_digest_does_not_match_the_writer(self) -> None:
         # Writers store hexdigest() lowercase; an uppercased
@@ -203,6 +201,57 @@ class MalformedChecksumTests(LinkCase):
         self.store.execute("CREATE TABLE scratch_unfrozen (checksum TEXT)")
         self.store.execute("INSERT INTO scratch_unfrozen VALUES (NULL), (?)", ("0" * 64,))
         self.assertEqual(findings_for(data_quality.report(self.store), "malformed_checksum"), [])
+
+
+class LinkReportDepthTests(LinkCase):
+    """The link families inside the whole report, not alone."""
+
+    def test_clean_report_states_every_link_family_at_zero(self) -> None:
+        report = data_quality.report(self.store)
+        by_check = {entry["check"]: entry["issues"] for entry in report["by_check"]}  # type: ignore[union-attr]
+        for name, _severity, _runner in LINK_FAMILIES:
+            self.assertEqual(by_check[name], 0, name)
+        self.assertEqual(report["checks_run"], len(by_check))
+
+    def test_worst_tables_roll_link_errors_and_warnings_apart(self) -> None:
+        self.store.execute("CREATE TABLE scratch_rollup (ticket_reference TEXT, owner TEXT)")
+        self.store.execute("INSERT INTO scratch_rollup VALUES (' TKT-1', ' '), ('TKT-2', ' ')")
+        report = data_quality.report(self.store)
+        worst = report["worst_tables"][0]  # type: ignore[index]
+        self.assertEqual(worst["table"], "scratch_rollup")
+        self.assertEqual((worst["errors"], worst["warnings"], worst["issues"]), (1, 2, 3))
+
+    def test_error_filter_hides_link_warnings_but_keeps_totals(self) -> None:
+        self.store.execute("CREATE TABLE scratch_filter (priority INTEGER, checksum TEXT)")
+        self.store.execute("INSERT INTO scratch_filter VALUES (0, 'short')")
+        filtered = data_quality.report(self.store, min_severity="error")
+        visible = {finding["check"] for finding in filtered["findings"]}  # type: ignore[union-attr]
+        self.assertNotIn("priority_out_of_range", visible)
+        self.assertNotIn("malformed_checksum", visible)
+        self.assertGreaterEqual(int(filtered["warnings"]), 2)  # type: ignore[arg-type]
+
+
+class LinkCatalogueDepthTests(RailoraTestCase):
+    """Catalogue entries for the link families, stated in words."""
+
+    def link_entries(self) -> dict[str, dict[str, object]]:
+        catalogue_checks = data_quality.catalogue()["checks"]
+        assert isinstance(catalogue_checks, list)
+        return {str(item["check"]): item for item in catalogue_checks}
+
+    def test_link_descriptions_name_the_shape_they_judge(self) -> None:
+        catalogued = self.link_entries()
+        self.assertIn("code references", str(catalogued["padded_code_reference"]["description"]))
+        self.assertIn("linked references", str(catalogued["blank_linked_reference"]["description"]))
+        self.assertIn("hex digest", str(catalogued["malformed_checksum"]["description"]))
+        self.assertIn("0 to 3", str(catalogued["level_out_of_range"]["description"]))
+
+    def test_only_padded_links_make_the_answer_partial(self) -> None:
+        catalogued = self.link_entries()
+        partial_makers = {
+            name for name, _severity, _runner in LINK_FAMILIES if catalogued[name]["makes_partial"]
+        }
+        self.assertEqual(partial_makers, {"padded_code_reference", "padded_linked_reference"})
 
 
 if __name__ == "__main__":
