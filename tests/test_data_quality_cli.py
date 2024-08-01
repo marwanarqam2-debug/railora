@@ -209,37 +209,39 @@ class LinkFamilyDispatchTests(ServiceTestCase):
 class DeclaredFamilyDispatchTests(ServiceTestCase):
     """Declared families through the parser: partial follows severity."""
 
-    def dispatch_declared(self, ddl: str, rows: str, check: str) -> tuple[int, dict[str, object]]:
+    def declared(self, ddl: str, rows: str, check: str):  # type: ignore[no-untyped-def]
         self.store.execute(ddl)
         self.store.execute(rows)
         return self.run_cli("data-quality", "--check", check)
 
+    def warns_clean(self, ddl: str, rows: str, check: str) -> None:
+        status, payload = self.declared(ddl, rows, check)
+        self.assertEqual((status, payload["partial"], payload["check"]), (0, False, check))
+        self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
+
     def test_blank_suffixed_status_cli_answers_partial(self) -> None:
-        status, payload = self.dispatch_declared(
+        status, payload = self.declared(
             "CREATE TABLE cli_sub (remedial_status TEXT)",
             "INSERT INTO cli_sub VALUES (' ')",
             "blank_suffixed_status",
         )
-        findings = payload["findings"]
-        assert isinstance(findings, list)
-        self.assertEqual((status, [f["column"] for f in findings]), (1, ["remedial_status"]))
+        found = payload["findings"]
+        assert isinstance(found, list)
+        self.assertEqual((status, [f["column"] for f in found]), (1, ["remedial_status"]))
 
     def test_grade_out_of_range_cli_warns_clean(self) -> None:
-        status, payload = self.dispatch_declared(
+        self.warns_clean(
             "CREATE TABLE cli_grades (grade INTEGER)",
             "INSERT INTO cli_grades VALUES (9)",
             "grade_out_of_range",
         )
-        self.assertEqual((status, payload["partial"]), (0, False))
-        self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
 
     def test_blank_serial_cli_warns_clean(self) -> None:
-        status, payload = self.dispatch_declared(
+        self.warns_clean(
             "CREATE TABLE cli_serials (serial TEXT)",
             "INSERT INTO cli_serials VALUES ('')",
             "blank_serial",
         )
-        self.assertEqual((status, payload["check"]), (0, "blank_serial"))
 
     def test_diagnostics_cli_states_the_warning_issue_share(self) -> None:
         self.store.execute("CREATE TABLE cli_warn_share (ticket_reference TEXT, note TEXT)")
@@ -247,8 +249,7 @@ class DeclaredFamilyDispatchTests(ServiceTestCase):
         status, payload = self.run_cli("diagnostics")
         summary = payload["coherence_summary"]
         assert isinstance(summary, dict)
-        self.assertEqual(status, 1)
-        self.assertEqual(summary["warning_issue_share_percent"], 66.7)
+        self.assertEqual((status, summary["warning_issue_share_percent"]), (1, 66.7))
 
 
 if __name__ == "__main__":

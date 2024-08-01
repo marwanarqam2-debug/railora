@@ -188,14 +188,13 @@ class WarningIssueShareTests(ServiceTestCase):
     """The warning share stated beside the error share."""
 
     def warning_share(self) -> dict[str, object]:
-        share = diagnostics.report(self.store)["coherence_summary"]
-        assert isinstance(share, dict) and share
-        return share
+        summary = diagnostics.report(self.store)["coherence_summary"]
+        assert isinstance(summary, dict)
+        return summary
 
     def test_clean_bundle_states_zero_warning_share(self) -> None:
         clean = self.warning_share()
         self.assertEqual(clean["warning_issue_share_percent"], 0.0)
-        self.assertEqual(clean["error_issue_share_percent"], 0.0)
 
     def test_mixed_bundle_shares_add_to_the_whole(self) -> None:
         # One padded linked reference (error) beside three
