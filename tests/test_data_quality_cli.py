@@ -182,6 +182,14 @@ class DispatchCase(ServiceTestCase):
         self.assertEqual((status, payload["partial"], payload["check"]), (0, False, check))
         self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
 
+    def diagnostics_summary(self, ddl: str, rows: str) -> tuple[int, dict[str, object]]:
+        self.store.execute(ddl)
+        self.store.execute(rows)
+        status, payload = self.run_cli("diagnostics")
+        summary = payload["coherence_summary"]
+        assert isinstance(summary, dict)
+        return status, summary
+
 
 class LinkFamilyDispatchTests(DispatchCase):
     """Link families through the parser: partial follows severity."""
@@ -299,11 +307,10 @@ class BoundsFamilyDispatchTests(DispatchCase):
         )
 
     def test_diagnostics_cli_states_the_dirty_family_share(self) -> None:
-        self.store.execute("CREATE TABLE cli_dirty_share (ticket_reference TEXT, note TEXT)")
-        self.store.execute("INSERT INTO cli_dirty_share VALUES (' TKT-1', ' ')")
-        status, payload = self.run_cli("diagnostics")
-        summary = payload["coherence_summary"]
-        assert isinstance(summary, dict)
+        status, summary = self.diagnostics_summary(
+            "CREATE TABLE cli_dirty_share (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO cli_dirty_share VALUES (' TKT-1', ' ')",
+        )
         families = int(summary["families"])  # type: ignore[arg-type]
         self.assertEqual(summary["families_with_findings"], 2)
         self.assertEqual(
@@ -353,11 +360,10 @@ class LimitsFamilyDispatchTests(DispatchCase):
         self.assertEqual((status, [f["column"] for f in found]), (1, ["step_free_route"]))
 
     def test_diagnostics_cli_states_the_clean_family_share(self) -> None:
-        self.store.execute("CREATE TABLE cli_clean_share (ticket_reference TEXT, note TEXT)")
-        self.store.execute("INSERT INTO cli_clean_share VALUES (' TKT-1', ' ')")
-        status, payload = self.run_cli("diagnostics")
-        summary = payload["coherence_summary"]
-        assert isinstance(summary, dict)
+        status, summary = self.diagnostics_summary(
+            "CREATE TABLE cli_clean_share (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO cli_clean_share VALUES (' TKT-1', ' ')",
+        )
         families = int(summary["families"])  # type: ignore[arg-type]
         self.assertEqual(summary["families_with_findings"], 2)
         self.assertEqual(

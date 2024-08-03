@@ -85,46 +85,33 @@ class LayeringTests(unittest.TestCase):
         # Data quality judges from the live schema precisely so it
         # needs no register imports; diagnostics composes the
         # bundle from health, export and coherence only.
-        self.assertLessEqual(
-            self.graph["data_quality"],
-            {
-                "data_quality_catalogue",
-                "data_quality_core",
-                "data_quality_bounds",
-                "data_quality_declared",
-                "data_quality_forms",
-                "data_quality_limits",
-                "data_quality_refs",
-                "data_quality_shapes",
-                "errors",
-                "store",
-                "values",
-            },
-        )
-        for leaf in (
-            "data_quality_core",
-            "data_quality_refs",
+        # The coherence leaves, stated once: the family modules
+        # data_quality composes, the leaves judged one by one,
+        # and what a leaf may import all name the same set, so
+        # a new family module is declared in one place.
+        leaves = {
             "data_quality_bounds",
             "data_quality_catalogue",
+            "data_quality_core",
             "data_quality_declared",
             "data_quality_forms",
             "data_quality_limits",
             "data_quality_links",
+            "data_quality_refs",
             "data_quality_shapes",
             "data_quality_spellings",
-        ):
-            leaf_imports = {
-                "data_quality_bounds",
-                "data_quality_core",
-                "data_quality_declared",
-                "data_quality_forms",
-                "data_quality_limits",
-                "data_quality_links",
-                "data_quality_spellings",
-                "store",
-                "values",
-            }
-            self.assertLessEqual(self.graph[leaf], leaf_imports, leaf)
+        }
+        self.assertLessEqual(
+            self.graph["data_quality"],
+            leaves | {"errors", "store", "values"},
+        )
+        leaf_imports = leaves - {
+            "data_quality_catalogue",
+            "data_quality_refs",
+            "data_quality_shapes",
+        }
+        for leaf in leaves:
+            self.assertLessEqual(self.graph[leaf], leaf_imports | {"store", "values"}, leaf)
         self.assertLessEqual(
             self.graph["diagnostics"],
             {

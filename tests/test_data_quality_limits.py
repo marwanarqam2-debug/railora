@@ -8,20 +8,14 @@ neighbours it must leave alone.
 
 from __future__ import annotations
 
-from railora import data_quality
 from railora.data_quality_limits import LIMITS_FAMILIES
 from railora_fixtures import RailoraTestCase
-from test_data_quality_refs import ScratchCase, findings_for
+from test_data_quality_refs import ScratchCase, assert_families_wired, findings_for
 
 
 class LimitsFamilyWiringTests(RailoraTestCase):
     def test_limits_families_reach_the_catalogue_in_order(self) -> None:
-        names = [name for name, _severity, _runner in LIMITS_FAMILIES]
-        self.assertEqual(names[0], "speed_out_of_range")
-        self.assertEqual(len(names), len(set(names)))
-        catalogue_names = data_quality.check_names()
-        for name in names:
-            self.assertIn(name, catalogue_names)
+        assert_families_wired(self, LIMITS_FAMILIES, "speed_out_of_range")
 
 
 class SpeedLimitTests(ScratchCase):
