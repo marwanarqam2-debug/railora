@@ -129,6 +129,22 @@ def metrics_text(store: Store) -> str:
         ("railora_competence_by_status", "competence_assessments", "status"),
         ("railora_competence_by_result", "competence_assessments", "result"),
         ("railora_competence_by_kind", "competence_assessments", "kind"),
+        ("railora_wagons_by_type", "wagon_profiles", "wagon_type"),
+        ("railora_wagons_by_brake", "wagon_profiles", "brake_system"),
+        ("railora_wagon_inspections_by_result", "wagon_inspections", "result"),
+        ("railora_wagon_defects_by_status", "wagon_defects", "status"),
+        ("railora_wagon_defects_by_severity", "wagon_defects", "severity"),
+        ("railora_wagon_detentions_by_status", "wagon_detentions", "status"),
+        ("railora_wagon_assignments_by_status", "wagon_assignments", "status"),
+        ("railora_wagon_assignments_by_load_state", "wagon_assignments", "load_state"),
+        ("railora_terminal_slots_by_status", "terminal_handling_slots", "status"),
+        ("railora_terminal_slots_by_kind", "terminal_handling_slots", "kind"),
+        ("railora_slot_bookings_by_status", "terminal_slot_bookings", "status"),
+        ("railora_shunt_jobs_by_status", "terminal_shunt_jobs", "status"),
+        ("railora_demurrage_by_status", "demurrage_assessments", "status"),
+        ("railora_dg_rules_by_status", "dg_segregation_rules", "status"),
+        ("railora_service_levels_by_status", "freight_service_levels", "status"),
+        ("railora_sla_assessments_by_status", "freight_sla_assessments", "status"),
     )
     template = "SELECT ? AS metric, COLUMN AS status, COUNT(*) AS n FROM TABLE GROUP BY COLUMN"
     status_rows = store.fetchall(

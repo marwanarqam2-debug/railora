@@ -466,4 +466,48 @@ WARNING_COUNTS: tuple[tuple[str, str], ...] = (
         "AND status = 'live' AND expires_on >= ? "
         "AND expires_on <= date(?, '+30 days')) ",
     ),
+    (
+        "detained_wagons",
+        "(SELECT COUNT(*) FROM wagon_detentions WHERE status = 'detained') ",
+    ),
+    (
+        "open_critical_wagon_defects",
+        "(SELECT COUNT(*) FROM wagon_defects WHERE severity = 'critical' "
+        "AND status IN ('open', 'repairing', 'deferred')) ",
+    ),
+    (
+        "overdue_wagon_defects",
+        "(SELECT COUNT(*) FROM wagon_defects "
+        "WHERE status IN ('open', 'repairing', 'deferred') AND due_on < ?) ",
+    ),
+    (
+        "wagons_inspection_overdue",
+        "(SELECT COUNT(*) FROM wagon_profiles p WHERE NOT EXISTS "
+        "(SELECT 1 FROM wagon_inspections i WHERE i.unit_id = p.unit_id "
+        "AND i.result <> 'fail' AND i.next_due_on >= ?)) ",
+    ),
+    (
+        "unprofiled_wagons",
+        "(SELECT COUNT(*) FROM stock_units u WHERE u.kind = 'wagon' "
+        "AND NOT EXISTS (SELECT 1 FROM wagon_profiles p "
+        "WHERE p.unit_id = u.id)) ",
+    ),
+    (
+        "live_wagon_assignments",
+        "(SELECT COUNT(*) FROM wagon_assignments WHERE status IN "
+        "('planned', 'loaded', 'in_transit', 'arrived', 'unloading')) ",
+    ),
+    (
+        "unauthorised_shunt_jobs",
+        "(SELECT COUNT(*) FROM terminal_shunt_jobs WHERE status = 'planned' AND planned_on <= ?) ",
+    ),
+    (
+        "demurrage_outstanding",
+        "(SELECT COUNT(*) FROM demurrage_assessments WHERE status IN ('assessed', 'disputed')) ",
+    ),
+    (
+        "sla_assessments_outstanding",
+        "(SELECT COUNT(*) FROM freight_sla_assessments "
+        "WHERE status IN ('assessed', 'acknowledged', 'disputed')) ",
+    ),
 )
