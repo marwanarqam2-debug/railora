@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import os
 import stat
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+import pytest
 from railora_fixtures import DAY, TicketingTestCase, build_service
 
 from railora import interchange, network, reports, timetable, weather, weather_seasons
@@ -162,6 +164,11 @@ class ReportInterchangeTests(TicketingTestCase):
         text = interchange.export_stations_csv(self.store)
         self.assertIn("'=2+2", text)
 
+    @pytest.mark.xfail(
+        sys.platform == "win32",
+        reason="POSIX file permissions not enforced on Windows",
+        strict=False,
+    )
     def test_backup_and_restore(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             backup_path = Path(tmp) / "backup.db"

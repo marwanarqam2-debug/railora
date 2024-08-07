@@ -8,9 +8,11 @@ written where the operator pointed it.
 
 from __future__ import annotations
 
+import sys
 import unittest
 from pathlib import Path
 
+import pytest
 from railora_fixtures import DAY, ServiceTestCase
 
 
@@ -40,6 +42,11 @@ class JourneyCliTests(ServiceTestCase):
 
 
 class BackupCliTests(ServiceTestCase):
+    @pytest.mark.xfail(
+        sys.platform == "win32",
+        reason="POSIX file permissions not enforced on Windows",
+        strict=False,
+    )
     def test_backup_writes_a_restorable_copy(self) -> None:
         target = Path(self.tmp.name) / "copy.db"
         payload = self.cli_ok("backup", str(target))
