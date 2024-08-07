@@ -402,7 +402,7 @@ def sla_board(store: Store, on_date: str) -> values.Report:
             continue
         period_to = min(day, date.fromisoformat(sla.ends_on))
         measured = measure(store, sla, sla.starts_on, period_to.isoformat())
-        any_partial = any_partial or bool(measured["partial"])
+        any_partial = any_partial or (bool(measured["partial"]) and bool(measured["sample_count"]))
         rows.append({**sla.to_dict(), "measured_so_far": measured})
     outstanding = [
         row

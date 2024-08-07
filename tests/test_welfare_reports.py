@@ -58,7 +58,7 @@ class WelfareReportTests(ServiceTestCase):
         self.assertEqual(snapshot["format"], "railora-welfare")
         self.assertEqual(snapshot["counts"]["fatigue_reports"], 1)  # type: ignore[index]
         self.assertEqual(snapshot["counts"]["welfare_checks"], 1)  # type: ignore[index]
-        self.assertEqual(snapshot["schema_version"], 60)
+        self.assertEqual(snapshot["schema_version"], 61)
         with self.assert_error("validation_error"):
             welfare_reports.export_csv(self.store, "payroll")
 

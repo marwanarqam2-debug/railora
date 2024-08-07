@@ -107,7 +107,7 @@ class FeedTests(ServiceTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             upgraded = upgraded_store(tmp, upto=57)
             try:
-                self.assertEqual(upgraded.schema_version, 60)
+                self.assertEqual(upgraded.schema_version, 61)
                 names = table_names(upgraded)
                 for table in (
                     "running_records",

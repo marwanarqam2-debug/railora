@@ -3815,6 +3815,175 @@ high from 35, severe from 50.
   `welfare glossary [--term TERM] [--search WORD]`,
   `welfare standards [--standard NAME] [--search WORD]`
 
+## wagon
+
+Wagon fleet and freight terminal operations: fleet profiles and
+compatibility, inspections/defects/detentions, loaded and empty
+assignments with cycle times, handling slots, shunting links and
+jobs, demurrage, dangerous-goods segregation, customer service
+levels, utilisation and availability. References are minted per
+register (`WIN…` inspections, `WDF…` defects, `WDT…` detentions,
+`WAS…` assignments, `TSL…` slots, `TSB…` bookings, `TSH…` links,
+`TSJ…` shunt jobs, `DEM…` demurrage, `DGR…` segregation rules,
+`SLA…` service levels, `SLM…` assessments). Money is USD cents;
+targets and measurements are exact tenths.
+
+### Fleet register and compatibility
+
+- `wagon register UNIT --type open|covered|flat|tank|hopper|
+  container|refrigerated|bulk|car_carrier|timber [--tare-kg N]
+  [--volume-litres N] [--brake air|vacuum|electropneumatic|dual|
+  none] [--coupler screw|automatic|buckeye|bar]
+  [--loading-gauge standard|wide|narrow|continental]
+  [--owner CUSTOMER] [--hazards none,flammable,…]
+  [--interval-days N] [--built-year N]` — one profile per wagon;
+  the hazard permit only narrows what the type may carry, and
+  volume types state a volume. `wagon profile-update UNIT …`
+  restates a profile whole with the same options.
+- `wagon profile UNIT`, `wagon list [--type TYPE] [--brake BRAKE]
+  [--status STATUS] [--owner CUSTOMER]`, `wagon summary`,
+  `wagon unprofiled`, `wagon detail UNIT [--on DATE]` — profile,
+  fitness, open defects, detentions and assignments whole.
+- `wagon compatibility UNIT [--hazard CLASS] [--weight-kg N]
+  [--brake BRAKE] [--coupler COUPLER] [--gauge-mm N]
+  [--loading-gauge GAUGE]` — every problem named; partial (exit 1)
+  when any stands. Dual brakes run in either system; buckeye and
+  automatic couplers mate.
+
+### Fitness: inspections, defects, detentions
+
+- `wagon inspect UNIT --kind periodic|pre_departure|brake_test|
+  damage|overhaul|acceptance --on DATE --inspector NAME --result
+  pass|conditional|fail [--due DATE] [--brake-force-kn N]
+  [--note TEXT]` — next due counts from the profile interval; a
+  brake test states its measured force.
+- `wagon inspections [--unit UNIT] [--kind KIND] [--result RESULT]`
+- `wagon defect-report UNIT --category brake|wheel|body|coupler|
+  door|load_securing|lighting|other --severity
+  minor|major|critical --description TEXT --on DATE [--due DATE]
+  [--inspection REF]` — due clocks: critical 1 day, major 14,
+  minor 60; a stated due date only tightens.
+- `wagon defects [--unit UNIT] [--status STATUS] [--severity
+  SEVERITY] [--category CATEGORY]`
+- `wagon defect-repair|defect-rectify|defect-defer REF
+  [--evidence TEXT]` — rectified and deferred require evidence or
+  a stated reason.
+- `wagon detain UNIT --reason defect|inspection|customs|loading|
+  damage|documentation|other --authority NAME --on DATE
+  [--terminal CODE] [--note TEXT]`, `wagon detentions [--unit
+  UNIT] [--status STATUS] [--reason REASON] [--terminal CODE]`,
+  `wagon detention-release REF --on DATE`
+- `wagon fitness --on DATE` — every wagon fit or unfit with
+  reasons, worst first; partial when any is unfit.
+
+### Assignments and cycle times
+
+- `wagon assign UNIT ORIGIN DESTINATION --load-state loaded|empty
+  --depart DATE --arrive DATE [--commodity TEXT] [--hazard CLASS]
+  [--weight-kg N] [--customer CUSTOMER] [--flow REF]` — judges
+  compatibility, fitness on the departure day and diary overlap;
+  an empty leg carries nothing, a loaded leg states weight and
+  commodity, a linked flow must match corridor and hazard.
+- `wagon assignments [--unit UNIT] [--status STATUS]
+  [--load-state STATE] [--customer CUSTOMER] [--origin CODE]
+  [--destination CODE]`, `wagon assignment-show REF`
+- `wagon assignment-load|assignment-depart|assignment-arrive|
+  assignment-unload|assignment-release|assignment-cancel REF
+  [--on DATE]` — actual dates stamp departure, arrival, release.
+- `wagon cycle UNIT --from DATE --to DATE` — loaded/empty/dwell/
+  turnaround days, empty share, on-time percent over released legs.
+- `wagon flow-balance --from DATE --to DATE` — loaded against
+  empty legs by corridor.
+
+### Terminal slots, shunting and demurrage
+
+- `wagon slot-create TERMINAL --on DATE --start HH:MM --end HH:MM
+  --kind loading|unloading|inspection|shunting --capacity N` —
+  same-kind windows at a terminal may not overlap.
+- `wagon slots [--terminal CODE] [--kind KIND] [--status STATUS]
+  [--date DATE]`, `wagon slot-show REF`,
+  `wagon slot-close|slot-reopen|slot-cancel REF` — a slot with
+  live bookings cannot cancel.
+- `wagon slot-book SLOT UNIT [--assignment REF]`,
+  `wagon bookings [--unit UNIT] [--status STATUS]
+  [--terminal CODE]`,
+  `wagon booking-complete|booking-cancel|booking-no-show REF` —
+  capacity and the wagon's own diary are both judged.
+- `wagon link-add TERMINAL CODE --name TEXT --capacity N
+  [--depot CODE] [--max-length-m N]`, `wagon links
+  [--terminal CODE] [--status STATUS]`,
+  `wagon link-close|link-reopen REF`
+- `wagon shunt-plan LINK UNIT --direction inbound|outbound|
+  internal --on DATE --start HH:MM --end HH:MM --driver CREW
+  --shunter CREW [--note TEXT]` — crew qualified at the terminal
+  station, link capacity and length judged.
+- `wagon shunt-jobs [--status STATUS] [--terminal CODE]
+  [--unit UNIT]`, `wagon shunt-authorise|shunt-complete|
+  shunt-cancel REF` — authorisation is a second person.
+- `wagon terminal-board TERMINAL --on DATE` — slots, bookings,
+  shunt jobs, links and demurrage outstanding.
+- `wagon demurrage-quote ASSIGNMENT [--free-days N] [--rate
+  AMOUNT] [--on DATE]` — chargeable days and money, unassessed.
+- `wagon demurrage-assess ASSIGNMENT [--free-days N] [--rate
+  AMOUNT] [--on DATE]` — once, on release, amount frozen
+  (defaults 2 free days at 25.00/day).
+- `wagon demurrage [--status STATUS] [--terminal CODE]
+  [--customer CUSTOMER]`,
+  `wagon demurrage-waive|demurrage-dispute|demurrage-settle REF
+  [--note TEXT]` — waiving is a second person with a reason.
+
+### Dangerous goods
+
+- `wagon dg-rules [--status STATUS] [--rule forbidden|separation]`
+  — seeded with the four forbidden pairs wagonloads enforced.
+- `wagon dg-rule-add HAZARD_A HAZARD_B [--rule RULE]
+  [--separation N] [--note TEXT]`, `wagon dg-rule-retire REF` —
+  one active rule per pair; retire before restating.
+- `wagon dg-consist HAZARDS` — ordered comma list judged
+  positionally; partial when a rule is broken.
+- `wagon dg-check-load REF` — member flows judged with the
+  placarding of any assigned wagon. `wagon dg-board` — active
+  rules and every open or sealed load judged.
+
+### Service levels
+
+- `wagon sla-create CUSTOMER --metric on_time_percent|
+  transit_days|wagon_supply_percent --target TENTHS --from DATE
+  --to DATE [--origin CODE] [--destination CODE]
+  [--penalty AMOUNT] [--bonus AMOUNT]` — money per whole point or
+  day of miss or beat; one live promise per customer, metric and
+  corridor.
+- `wagon sla-list [--customer CUSTOMER] [--status STATUS]
+  [--metric METRIC]`, `wagon sla-suspend|sla-reactivate|sla-end REF`
+- `wagon sla-measure REF --from DATE --to DATE` — measured tenths,
+  sample, breaches and money, unassessed.
+- `wagon sla-assess REF --from DATE --to DATE` — freezes the
+  period once; the period sits inside the promise.
+- `wagon sla-assessments [--status STATUS] [--customer CUSTOMER]`,
+  `wagon sla-acknowledge|sla-dispute|sla-settle REF [--note TEXT]`
+- `wagon sla-board --on DATE` — live promises measured so far and
+  assessment money outstanding.
+
+### Analytics and reference
+
+- `wagon utilisation --from DATE --to DATE` — loaded, empty,
+  dwell, detained and idle days per wagon, by type and by owner.
+- `wagon availability --on DATE [--type TYPE]` — assignable
+  wagons and every reason the rest are not.
+- `wagon digest --from DATE --to DATE --on DATE` — fleet, fitness,
+  empty running, segregation, demurrage and service levels with
+  an attention list worst first.
+- `wagon trend --from DATE --to DATE` — weekly legs, empty share,
+  defects and demurrage.
+- `wagon export KIND` — one register as CSV: `wagon_profiles`,
+  `wagon_inspections`, `wagon_defects`, `wagon_detentions`,
+  `wagon_assignments`, `terminal_slots`, `shunt_jobs`,
+  `demurrage`, `dg_rules`, `service_levels`, `sla_assessments`.
+  `wagon snapshot` — all eleven as one JSON-ready snapshot.
+- `wagon handbook [--topic TOPIC] [--search WORD]`,
+  `wagon glossary [--term TERM] [--search WORD]`,
+  `wagon standards [--standard NAME] [--search WORD]`
+
 ## export / import / backup / restore
 
 - `export PATH [--csv]` — JSON carries stations, sections, fares,

@@ -21,7 +21,9 @@ from railora import (
     disruption_alterations,
     disruptions,
     freight,
+    freight_terminals,
     incidents,
+    invoicing_customers,
     network,
     passenger_notices,
     possessions,
@@ -31,6 +33,9 @@ from railora import (
     stock,
     tickets,
     timetable,
+    wagon_cycles,
+    wagon_inspections,
+    wagons,
 )
 from railora.cli import main as cli_main
 from railora.errors import RailoraError
@@ -453,6 +458,136 @@ def build_freight_service(store: Store, *, through_to_crd: bool = False) -> None
         capacity_kg=10000,
     )
     stock.assign_unit(store, "sam", "FR1", DAY, "WAG1")
+
+
+def build_wagon_fleet(store: Store) -> None:
+    """Terminals, a customer and three profiled, inspected wagons.
+
+    WAG1 is a flammable-permitted tank, WAG2 a covered wagon and
+    WAG3 an open wagon; all inspected 2022-12-01 so fitness holds
+    across the December test window.
+    """
+    build_network(store)
+    freight_terminals.add_terminal(
+        store,
+        "sam",
+        "ALPT",
+        "ALP",
+        "Alpine Freight",
+        handling_capacity_kg=5000000,
+        handling_fee_cents_per_tonne=250,
+        dwell_fee_cents_per_tonne_day=100,
+    )
+    freight_terminals.add_terminal(
+        store,
+        "sam",
+        "CRDT",
+        "CRD",
+        "Carden Freight",
+        handling_capacity_kg=5000000,
+        handling_fee_cents_per_tonne=250,
+        dwell_fee_cents_per_tonne_day=100,
+    )
+    invoicing_customers.add_customer(
+        store, "sam", "ACME", "Acme Chemicals", credit_limit_cents=10000000
+    )
+    fleet = (
+        ("WAG1", "tank", 60000, "none,flammable,corrosive"),
+        ("WAG2", "covered", 40000, "none,flammable"),
+        ("WAG3", "open", 50000, "none"),
+    )
+    for code, wagon_type, capacity, hazards in fleet:
+        stock.add_unit(
+            store,
+            "sam",
+            code,
+            kind="wagon",
+            power="none",
+            home_station="ALP",
+            capacity_kg=capacity,
+            length_m=16,
+        )
+        wagons.register_wagon(
+            store,
+            "sam",
+            code,
+            wagons.ProfileDraft(
+                wagon_type=wagon_type,
+                tare_kg=20000,
+                volume_litres=60000 if wagon_type in ("tank", "covered") else 0,
+                owner_code="ACME" if code == "WAG1" else None,
+                permitted_hazards=hazards,
+                built_year=2015,
+            ),
+        )
+        wagon_inspections.record_inspection(
+            store,
+            "sam",
+            code,
+            wagon_inspections.InspectionDraft(
+                kind="periodic",
+                inspected_on="2026-12-01",
+                inspector="pat",
+                result="pass",
+            ),
+        )
+
+
+class WagonTestCase(RailoraTestCase):
+    """The wagon fleet stage: terminals, customer, three wagons."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        build_wagon_fleet(self.store)
+
+    def assign(
+        self,
+        unit: str = "WAG1",
+        *,
+        load_state: str = "loaded",
+        depart: str = "2026-12-24",
+        arrive: str = "2026-12-25",
+        origin: str = "ALPT",
+        destination: str = "CRDT",
+        **kwargs: object,
+    ) -> wagon_cycles.WagonAssignment:
+        defaults: dict[str, object] = {
+            "commodity": "diesel" if load_state == "loaded" else "",
+            "hazard_class": "flammable" if load_state == "loaded" else "none",
+            "weight_kg": 40000 if load_state == "loaded" else 0,
+            "customer_code": "ACME" if load_state == "loaded" else None,
+        }
+        draft = wagon_cycles.AssignmentDraft(
+            unit_code=unit,
+            origin_terminal=origin,
+            destination_terminal=destination,
+            load_state=load_state,
+            planned_depart_on=depart,
+            planned_arrive_on=arrive,
+            **{**defaults, **kwargs},  # type: ignore[arg-type]
+        )
+        return wagon_cycles.plan_assignment(self.store, "sam", draft)
+
+    def run_assignment(
+        self,
+        unit: str = "WAG1",
+        *,
+        depart: str = "2026-12-24",
+        arrive: str = "2026-12-25",
+        release: str = "2026-12-28",
+        **kwargs: object,
+    ) -> wagon_cycles.WagonAssignment:
+        """One assignment taken planned to released on stated dates."""
+        leg = self.assign(unit, depart=depart, arrive=arrive, **kwargs)
+        wagon_cycles.transition_assignment(
+            self.store, "sam", leg.reference, "in_transit", on_date=depart
+        )
+        wagon_cycles.transition_assignment(
+            self.store, "sam", leg.reference, "arrived", on_date=arrive
+        )
+        return wagon_cycles.transition_assignment(
+            self.store, "sam", leg.reference, "released", on_date=release
+        )
 
 
 def upgraded_store(directory: str, *, upto: int) -> Store:
