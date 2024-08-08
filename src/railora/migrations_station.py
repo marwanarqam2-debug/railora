@@ -16,6 +16,32 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
+_VOCAB_DUTY_DUTY_MANAGER = ms.checked(
+    "duty",
+    "'duty_manager', 'dispatcher', 'platform', 'gateline', 'assistance', "
+    "'information', 'cleaning_supervisor'",
+)
+_VOCAB_STATUS_PLANNED = ms.checked(
+    "status", "'planned', 'active', 'completed', 'cancelled', 'absent'", "planned"
+)
+_VOCAB_AREA_CONCOURSE = ms.checked(
+    "area", "'concourse', 'platform', 'gateline', 'subway', 'footbridge', 'ticket_hall'"
+)
+_VOCAB_KIND_QUEUE = ms.checked(
+    "kind", "'queue', 'one_way', 'holding', 'entry_metering', 'platform_closure', 'exit_only'"
+)
+_VOCAB_STATUS_PLANNED_2 = ms.checked(
+    "status", "'planned', 'active', 'lifted', 'cancelled'", "planned"
+)
+_VOCAB_AREA_CONCOURSE_2 = ms.checked(
+    "area",
+    "'concourse', 'platform', 'toilets', 'waiting_room', 'ticket_hall', "
+    "'subway', 'retail', 'facility'",
+)
+_VOCAB_KIND_STUCK_CLOSED = ms.checked(
+    "kind", "'stuck_closed', 'stuck_open', 'rejecting_valid', 'power_loss', 'reader_fault', 'alarm'"
+)
+
 STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         54,
@@ -30,14 +56,11 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 {ms.STATION_FK}
                 crew_code TEXT NOT NULL REFERENCES crew_members(code),
-                duty TEXT NOT NULL CHECK (duty IN (
-                    'duty_manager', 'dispatcher', 'platform', 'gateline',
-                    'assistance', 'information', 'cleaning_supervisor')),
+                {_VOCAB_DUTY_DUTY_MANAGER}
                 shift_date TEXT NOT NULL,
-                starts_min INTEGER NOT NULL CHECK (starts_min BETWEEN 0 AND 1439),
-                ends_min INTEGER NOT NULL CHECK (ends_min BETWEEN 1 AND 1440),
-                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
-                    'planned', 'active', 'completed', 'cancelled', 'absent')),
+                {ms.WINDOW_START}
+                {ms.WINDOW_END}
+                {_VOCAB_STATUS_PLANNED}
                 required_cert TEXT CHECK (required_cert IN (
                     'medical', 'traction', 'route', 'safety', 'first_aid')),
                 note TEXT NOT NULL DEFAULT '',
@@ -56,8 +79,11 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 platform INTEGER NOT NULL CHECK (platform BETWEEN 1 AND 40),
                 {ms.SERVICE_FK}
                 dispatcher_code TEXT NOT NULL REFERENCES crew_members(code),
-                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
-                'planned', 'ready', 'dispatched', 'held', 'cancelled')),
+                {
+                ms.checked(
+                    "status", "'planned', 'ready', 'dispatched', 'held', 'cancelled'", "planned"
+                )
+            }
                 doors_checked INTEGER NOT NULL DEFAULT 0 CHECK (doors_checked IN (0, 1)),
                 platform_clear INTEGER NOT NULL DEFAULT 0 CHECK (platform_clear IN (0, 1)),
                 signal_observed INTEGER NOT NULL DEFAULT 0 CHECK (signal_observed IN (0, 1)),
@@ -79,14 +105,12 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CREATE TABLE crowd_counts (
                 {ms.REFERENCE_ID}
                 {ms.STATION_FK}
-                area TEXT NOT NULL CHECK (area IN (
-                'concourse', 'platform', 'gateline', 'subway', 'footbridge', 'ticket_hall')),
+                {_VOCAB_AREA_CONCOURSE}
                 platform INTEGER CHECK (platform BETWEEN 1 AND 40), counted_on TEXT NOT NULL,
                 counted_min INTEGER NOT NULL CHECK (counted_min BETWEEN 0 AND 1439),
                 headcount INTEGER NOT NULL CHECK (headcount BETWEEN 0 AND 1000000),
                 capacity INTEGER NOT NULL CHECK (capacity BETWEEN 1 AND 1000000),
-                source TEXT NOT NULL CHECK (source IN (
-                'manual', 'sensor', 'gateline', 'cctv_estimate')),
+                {ms.checked("source", "'manual', 'sensor', 'gateline', 'cctv_estimate'")}
                 disruption_id INTEGER REFERENCES disruptions(id),
                 counted_by TEXT NOT NULL, created_at TEXT NOT NULL,
                 CHECK ((area = 'platform') = (platform IS NOT NULL))
@@ -99,14 +123,11 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CREATE TABLE crowd_controls (
                 {ms.REFERENCE_ID}
                 {ms.STATION_FK}
-                kind TEXT NOT NULL CHECK (kind IN (
-                'queue', 'one_way', 'holding', 'entry_metering',
-                'platform_closure', 'exit_only')), area TEXT NOT NULL CHECK (area IN (
+                {_VOCAB_KIND_QUEUE} area TEXT NOT NULL CHECK (area IN (
                 'concourse', 'platform', 'gateline', 'subway', 'footbridge', 'ticket_hall')),
-                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
-                'planned', 'active', 'lifted', 'cancelled')), starts_on TEXT NOT NULL,
-                starts_min INTEGER NOT NULL CHECK (starts_min BETWEEN 0 AND 1439),
-                ends_min INTEGER NOT NULL CHECK (ends_min BETWEEN 1 AND 1440),
+                {_VOCAB_STATUS_PLANNED_2} starts_on TEXT NOT NULL,
+                {ms.WINDOW_START}
+                {ms.WINDOW_END}
                 reason TEXT NOT NULL, disruption_id INTEGER REFERENCES disruptions(id),
                 assistance_note TEXT NOT NULL DEFAULT '',
                 lifted_min INTEGER CHECK (lifted_min BETWEEN 0 AND 1439),
@@ -122,9 +143,8 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CREATE TABLE evacuation_drills (
                 {ms.REFERENCE_ID}
                 {ms.STATION_FK}
-                kind TEXT NOT NULL CHECK (kind IN ('drill', 'real')),
-                status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN (
-                'scheduled', 'completed', 'cancelled')),
+                {ms.checked("kind", "'drill', 'real'")}
+                {ms.checked("status", "'scheduled', 'completed', 'cancelled'", "scheduled")}
                 scheduled_on TEXT NOT NULL, muster_point TEXT NOT NULL,
                 participants INTEGER NOT NULL DEFAULT 0
                 CHECK (participants BETWEEN 0 AND 100000), evacuated INTEGER NOT NULL DEFAULT 0
@@ -146,10 +166,14 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CREATE TABLE vulnerable_cases (
                 {ms.REFERENCE_ID}
                 {ms.STATION_FK}
-                kind TEXT NOT NULL CHECK (kind IN (
-                'lost_child', 'vulnerable_adult', 'separated_group')),
-                status TEXT NOT NULL DEFAULT 'reported' CHECK (status IN (
-                'reported', 'searching', 'reunited', 'escalated', 'closed')),
+                {ms.checked("kind", "'lost_child', 'vulnerable_adult', 'separated_group'")}
+                {
+                ms.checked(
+                    "status",
+                    "'reported', 'searching', 'reunited', 'escalated', 'closed'",
+                    "reported",
+                )
+            }
                 reported_on TEXT NOT NULL,
                 reported_min INTEGER NOT NULL CHECK (reported_min BETWEEN 0 AND 1439),
                 description TEXT NOT NULL, last_seen TEXT NOT NULL DEFAULT '',
@@ -176,9 +200,7 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CREATE TABLE cleaning_inspections (
                 {ms.REFERENCE_ID}
                 {ms.STATION_FK}
-                area TEXT NOT NULL CHECK (area IN (
-                'concourse', 'platform', 'toilets', 'waiting_room',
-                'ticket_hall', 'subway', 'retail', 'facility')),
+                {_VOCAB_AREA_CONCOURSE_2}
                 facility_code TEXT, retail_unit_code TEXT,
                 score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
                 inspector TEXT NOT NULL, inspected_on TEXT NOT NULL,
@@ -201,12 +223,12 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 {ms.STATION_FK}
                 gate_code TEXT NOT NULL, counted_on TEXT NOT NULL,
-                starts_min INTEGER NOT NULL CHECK (starts_min BETWEEN 0 AND 1439),
-                ends_min INTEGER NOT NULL CHECK (ends_min BETWEEN 1 AND 1440),
+                {ms.WINDOW_START}
+                {ms.WINDOW_END}
                 entries INTEGER NOT NULL CHECK (entries BETWEEN 0 AND 1000000),
                 exits INTEGER NOT NULL CHECK (exits BETWEEN 0 AND 1000000),
                 rejected INTEGER NOT NULL CHECK (rejected BETWEEN 0 AND 1000000),
-                recorded_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.RECORDED_BY_AT}
                 CHECK (ends_min > starts_min)
                 )
             """,
@@ -219,10 +241,8 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CREATE TABLE gateline_failures (
                 {ms.REFERENCE_ID}
                 station_code TEXT NOT NULL REFERENCES stations(code), gate_code TEXT NOT NULL,
-                kind TEXT NOT NULL CHECK (kind IN (
-                'stuck_closed', 'stuck_open', 'rejecting_valid',
-                'power_loss', 'reader_fault', 'alarm')),
-                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ( 'open', 'repaired')),
+                {_VOCAB_KIND_STUCK_CLOSED}
+                {ms.checked("status", "'open', 'repaired'", "open")}
                 failed_on TEXT NOT NULL,
                 failed_min INTEGER NOT NULL CHECK (failed_min BETWEEN 0 AND 1439),
                 passengers_affected INTEGER NOT NULL DEFAULT 0
@@ -233,7 +253,7 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 inspection_shift_id INTEGER REFERENCES inspection_shifts(id),
                 repaired_min INTEGER CHECK (repaired_min BETWEEN 0 AND 2879),
                 repair_note TEXT NOT NULL DEFAULT '',
-                reported_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.REPORTED_BY_AT}
                 CHECK ((status = 'repaired') = (repaired_min IS NOT NULL)),
                 CHECK (repaired_min IS NULL OR repaired_min >= failed_min)
                 )
@@ -245,8 +265,7 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CREATE TABLE information_checks (
                 {ms.REFERENCE_ID}
                 {ms.STATION_FK}
-                channel TEXT NOT NULL CHECK (channel IN (
-                'pa', 'display', 'help_point', 'poster')),
+                {ms.checked("channel", "'pa', 'display', 'help_point', 'poster'")}
                 platform INTEGER CHECK (platform BETWEEN 1 AND 40), checked_on TEXT NOT NULL,
                 checked_min INTEGER NOT NULL CHECK (checked_min BETWEEN 0 AND 1439),
                 subject TEXT NOT NULL, accurate INTEGER NOT NULL CHECK (accurate IN (0, 1)),

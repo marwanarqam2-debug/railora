@@ -22,6 +22,20 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
+_VOCAB_SOURCE_SELF = ms.checked("source", "'self', 'supervisor', 'colleague', 'system'")
+_VOCAB_SEVERITY_LOW = ms.checked("severity", "'low', 'moderate', 'high', 'critical'")
+_VOCAB_STATUS_REPORTED = ms.checked(
+    "status", "'reported', 'triaged', 'mitigating', 'closed', 'withdrawn'", "reported"
+)
+_VOCAB_KIND_REST_DAY = ms.checked(
+    "kind",
+    "'rest_day', 'duty_swap', 'shortened_duty', 'roster_change', "
+    "'counselling', 'medical_referral', 'monitoring', 'other'",
+)
+_VOCAB_KIND_ROUTINE = ms.checked(
+    "kind", "'routine', 'post_incident', 'return_to_work', 'fatigue_follow_up', 'medical_review'"
+)
+
 WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         60,
@@ -37,14 +51,11 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE fatigue_reports (
                 {ms.REFERENCE_ID}
                 {ms.CREW_FK} {ms.SERVICE_FK_NULL} {ms.INCIDENT_FK_NULL}
-                source TEXT NOT NULL CHECK (source IN ('self', 'supervisor',
-                    'colleague', 'system')),
-                severity TEXT NOT NULL CHECK (severity IN ('low', 'moderate', 'high', 'critical')),
+                {_VOCAB_SOURCE_SELF}
+                {_VOCAB_SEVERITY_LOW}
                 reported_on TEXT NOT NULL, description TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'reported' CHECK (status IN (
-                    'reported', 'triaged', 'mitigating', 'closed',
-                    'withdrawn')),
-                reported_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {_VOCAB_STATUS_REPORTED}
+                {ms.REPORTED_BY_AT}
                 triaged_by TEXT, triaged_at TEXT,
                 triage_note TEXT NOT NULL DEFAULT '',
                 closed_by TEXT, closed_at TEXT, outcome_note TEXT NOT NULL DEFAULT ''
@@ -62,13 +73,10 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 report_id INTEGER NOT NULL
                     REFERENCES fatigue_reports(id) ON DELETE CASCADE,
-                kind TEXT NOT NULL CHECK (kind IN ('rest_day', 'duty_swap', 'shortened_duty',
-                    'roster_change', 'counselling', 'medical_referral',
-                    'monitoring', 'other')),
+                {_VOCAB_KIND_REST_DAY}
                 title TEXT NOT NULL, evidence TEXT NOT NULL DEFAULT '',
                 owner TEXT NOT NULL, due_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN (
-                    'open', 'in_progress', 'done', 'cancelled')),
+                {ms.checked("status", "'open', 'in_progress', 'done', 'cancelled'", "open")}
                 {ms.CREATED_BY_AT}
                 closed_by TEXT, closed_at TEXT
             )
@@ -85,13 +93,15 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE crew_support_cases (
                 {ms.REFERENCE_ID}
                 {ms.CREW_FK}
-                trigger_kind TEXT NOT NULL CHECK (trigger_kind IN (
-                    'incident', 'spad', 'near_miss', 'assault',
-                    'fatality', 'other')),
+                {
+                ms.checked(
+                    "trigger_kind",
+                    "'incident', 'spad', 'near_miss', 'assault', 'fatality', 'other'",
+                )
+            }
                 {ms.INCIDENT_FK_NULL} {ms.SPAD_FK_NULL}
                 opened_on TEXT NOT NULL, coordinator TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open',
-                    'supporting', 'returned', 'closed')),
+                {ms.checked("status", "'open', 'supporting', 'returned', 'closed'", "open")}
                 return_to_work_on TEXT,
                 phased_return_days INTEGER NOT NULL DEFAULT 0
                     CHECK (phased_return_days BETWEEN 0 AND 365),
@@ -116,11 +126,11 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.CREW_FK}
                 support_case_id INTEGER REFERENCES crew_support_cases(id),
                 {ms.INCIDENT_FK_NULL} {ms.SPAD_FK_NULL}
-                kind TEXT NOT NULL CHECK (kind IN ('routine', 'post_incident', 'return_to_work',
-                    'fatigue_follow_up', 'medical_review')),
-                due_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN (
-                    'scheduled', 'completed', 'missed', 'cancelled')),
+                {_VOCAB_KIND_ROUTINE}
+                {ms.DUE_ON}
+                {
+                ms.checked("status", "'scheduled', 'completed', 'missed', 'cancelled'", "scheduled")
+            }
                 outcome TEXT CHECK (outcome IS NULL OR outcome IN (
                     'fit', 'fit_with_adjustments',
                     'temporarily_unfit', 'referred')),
@@ -143,19 +153,19 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 {ms.CREW_FK}
                 certification_id INTEGER REFERENCES crew_certifications(id),
-                kind TEXT NOT NULL CHECK (kind IN ('route', 'traction', 'safety', 'rules',
-                    'first_aid')),
+                {ms.checked("kind", "'route', 'traction', 'safety', 'rules', 'first_aid'")}
                 subject TEXT NOT NULL DEFAULT '', assessed_on TEXT NOT NULL,
                 valid_until TEXT NOT NULL, assessor TEXT NOT NULL,
-                result TEXT NOT NULL CHECK (result IN (
-                    'competent', 'competent_with_development',
-                    'not_yet_competent')),
+                {
+                ms.checked(
+                    "result", "'competent', 'competent_with_development', 'not_yet_competent'"
+                )
+            }
                 score_percent INTEGER
                     CHECK (score_percent IS NULL
                         OR score_percent BETWEEN 0 AND 100),
-                status TEXT NOT NULL DEFAULT 'live' CHECK (status IN ('live',
-                    'superseded', 'revoked')),
-                note TEXT NOT NULL DEFAULT '',
+                {ms.checked("status", "'live', 'superseded', 'revoked'", "live")}
+                {ms.NOTE}
                 {ms.CREATED_BY_AT}
                 revoked_by TEXT, revoke_reason TEXT NOT NULL DEFAULT '',
                 CHECK (valid_until > assessed_on)

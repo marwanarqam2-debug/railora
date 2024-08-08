@@ -21,6 +21,17 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
+_VOCAB_REASON_NONE = ms.checked(
+    "reason",
+    "'none', 'signal', 'track', 'stock', 'crew', 'weather', 'passenger', "
+    "'congestion', 'late_inbound', 'other'",
+    "none",
+)
+_VOCAB_SOURCE_MANUAL = ms.checked(
+    "source", "'manual', 'signalling', 'gps', 'crew', 'system'", "manual"
+)
+_VOCAB_STATUS_LIVE = ms.checked("status", "'live', 'superseded'", "live")
+
 #: Columns running records and predictions share: the stop-event
 #: address and the planned minute frozen from the timetable.
 _STOP_EVENT_COLUMNS = f"""
@@ -49,17 +60,12 @@ PASSENGER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (actual_min BETWEEN 0 AND 2879),
                 delay_min INTEGER NOT NULL
                     CHECK (delay_min BETWEEN -720 AND 1440),
-                reason TEXT NOT NULL DEFAULT 'none' CHECK (reason IN (
-                    'none', 'signal', 'track', 'stock', 'crew',
-                    'weather', 'passenger', 'congestion',
-                    'late_inbound', 'other')),
-                source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN (
-                    'manual', 'signalling', 'gps', 'crew', 'system')),
-                status TEXT NOT NULL DEFAULT 'live' CHECK (status IN (
-                    'live', 'superseded')),
+                {_VOCAB_REASON_NONE}
+                {_VOCAB_SOURCE_MANUAL}
+                {_VOCAB_STATUS_LIVE}
                 supersedes_id INTEGER REFERENCES running_records(id),
                 note TEXT NOT NULL DEFAULT '',
-                recorded_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.RECORDED_BY_AT}
                 CHECK (delay_min = actual_min - planned_min),
                 CHECK (delay_min < 5 OR reason <> 'none'),
                 CHECK (supersedes_id IS NULL OR status = 'live')
@@ -78,15 +84,13 @@ PASSENGER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (predicted_min BETWEEN 0 AND 2879),
                 delay_min INTEGER NOT NULL
                     CHECK (delay_min BETWEEN -720 AND 1440),
-                basis TEXT NOT NULL CHECK (basis IN (
-                    'running', 'alteration', 'timetable', 'manual')),
+                {ms.checked("basis", "'running', 'alteration', 'timetable', 'manual'")}
                 confidence TEXT NOT NULL DEFAULT 'medium' CHECK (
                     confidence IN ('high', 'medium', 'low')),
                 issued_on TEXT NOT NULL,
                 issued_min INTEGER NOT NULL
                     CHECK (issued_min BETWEEN 0 AND 2879),
-                status TEXT NOT NULL DEFAULT 'live' CHECK (status IN (
-                    'live', 'superseded', 'expired')),
+                {ms.checked("status", "'live', 'superseded', 'expired'", "live")}
                 issued_by TEXT NOT NULL, created_at TEXT NOT NULL,
                 CHECK (delay_min = predicted_min - planned_min),
                 CHECK (basis <> 'timetable' OR delay_min = 0)
@@ -103,9 +107,7 @@ PASSENGER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE passenger_notices (
                 {ms.REFERENCE_ID}
                 headline TEXT NOT NULL, body TEXT NOT NULL,
-                channel TEXT NOT NULL CHECK (channel IN (
-                    'station', 'onboard', 'online', 'pa',
-                    'display', 'all')),
+                {ms.checked("channel", "'station', 'onboard', 'online', 'pa', 'display', 'all'")}
                 severity TEXT NOT NULL DEFAULT 'info' CHECK (
                     severity IN ('info', 'warning', 'severe')),
                 {ms.STATION_FK_NULL}
@@ -118,8 +120,7 @@ PASSENGER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (valid_from_min BETWEEN 0 AND 2879),
                 valid_to_min INTEGER NOT NULL
                     CHECK (valid_to_min BETWEEN 1 AND 2879),
-                status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN (
-                    'draft', 'published', 'expired', 'withdrawn')),
+                {ms.checked("status", "'draft', 'published', 'expired', 'withdrawn'", "draft")}
                 published_by TEXT, closed_by TEXT,
                 published_min INTEGER CHECK (published_min BETWEEN 0 AND 2879),
                 closed_min INTEGER CHECK (closed_min BETWEEN 0 AND 2879),
@@ -147,13 +148,13 @@ PASSENGER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             f"""
             CREATE TABLE feed_publications (
                 {ms.REFERENCE_ID}
-                feed_kind TEXT NOT NULL CHECK (feed_kind IN (
-                    'departures', 'alterations', 'notices',
-                    'running', 'full')),
+                {
+                ms.checked("feed_kind", "'departures', 'alterations', 'notices', 'running', 'full'")
+            }
                 feed_date TEXT NOT NULL,
                 generated_min INTEGER NOT NULL
                     CHECK (generated_min BETWEEN 0 AND 2879),
-                format TEXT NOT NULL CHECK (format IN ('json', 'csv')),
+                {ms.checked("format", "'json', 'csv'")}
                 {ms.STATION_FK_NULL}
                 row_count INTEGER NOT NULL DEFAULT 0
                     CHECK (row_count >= 0),

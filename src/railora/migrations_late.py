@@ -4,6 +4,13 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
+_VOCAB_KIND_SCHEDULED = ms.checked("kind", "'scheduled', 'unscheduled'")
+_VOCAB_KIND_LIFT = ms.checked(
+    "kind",
+    "'lift', 'ramp', 'waiting_room', 'toilets', 'cafe', 'ticket_office', "
+    "'parking', 'cycle_storage', 'help_point', 'left_luggage'",
+)
+
 LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         10,
@@ -13,7 +20,7 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.ID_PK}
                 unit_id INTEGER NOT NULL
                     REFERENCES stock_units(id) ON DELETE CASCADE,
-                kind TEXT NOT NULL CHECK (kind IN ('scheduled', 'unscheduled')),
+                {_VOCAB_KIND_SCHEDULED}
                 description TEXT NOT NULL,
                 due_date TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'scheduled'
@@ -39,13 +46,11 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.ID_PK}
                 crew_id INTEGER NOT NULL
                     REFERENCES crew_members(id) ON DELETE CASCADE,
-                kind TEXT NOT NULL
-                    CHECK (kind IN ('leave', 'sick', 'training', 'other')),
+                {ms.checked("kind", "'leave', 'sick', 'training', 'other'")}
                 from_date TEXT NOT NULL,
                 to_date TEXT NOT NULL,
-                reason TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'active'
-                    CHECK (status IN ('active', 'cancelled')),
+                {ms.REASON}
+                {ms.checked("status", "'active', 'cancelled'", "active")}
                 created_by TEXT NOT NULL,
                 {ms.CREATED_AT}
                 cancelled_by TEXT,
@@ -73,11 +78,9 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.ID_PK}
                 unit_id INTEGER NOT NULL
                     REFERENCES stock_units(id) ON DELETE CASCADE,
-                severity TEXT NOT NULL
-                    CHECK (severity IN ('minor', 'major', 'critical')),
-                description TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open'
-                    CHECK (status IN ('open', 'resolved')),
+                {ms.SEVERITY}
+                {ms.DESCRIPTION}
+                {ms.checked("status", "'open', 'resolved'", "open")}
                 reported_by TEXT NOT NULL,
                 reported_at TEXT NOT NULL,
                 resolved_by TEXT,
@@ -110,9 +113,8 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 ticket_id INTEGER NOT NULL REFERENCES tickets(id),
                 delay_min INTEGER NOT NULL CHECK (delay_min >= 30),
                 percent INTEGER NOT NULL CHECK (percent IN (25, 50, 100)),
-                amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
-                status TEXT NOT NULL DEFAULT 'filed'
-                    CHECK (status IN ('filed', 'approved', 'rejected', 'paid')),
+                {ms.AMOUNT_NONNEG}
+                {ms.checked("status", "'filed', 'approved', 'rejected', 'paid'", "filed")}
                 filed_by TEXT NOT NULL,
                 filed_at TEXT NOT NULL,
                 decided_by TEXT,
@@ -138,7 +140,7 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 from_date TEXT NOT NULL,
                 to_date TEXT NOT NULL,
                 days INTEGER NOT NULL CHECK (days BETWEEN 1 AND 90),
-                reason TEXT NOT NULL,
+                {ms.REASON}
                 created_by TEXT NOT NULL,
                 {ms.CREATED_AT}
                 CHECK (to_date >= from_date)
@@ -182,12 +184,9 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.ID_PK}
                 {ms.STATION_FK}
                 code TEXT NOT NULL,
-                kind TEXT NOT NULL CHECK (kind IN ('lift', 'ramp', 'waiting_room',
-                    'toilets', 'cafe', 'ticket_office', 'parking',
-                    'cycle_storage', 'help_point', 'left_luggage')),
+                {_VOCAB_KIND_LIFT}
                 name TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open'
-                    CHECK (status IN ('open', 'closed', 'maintenance')),
+                {ms.checked("status", "'open', 'closed', 'maintenance'", "open")}
                 capacity INTEGER NOT NULL DEFAULT 0 CHECK (capacity >= 0),
                 step_free INTEGER NOT NULL DEFAULT 0 CHECK (step_free IN (0, 1)),
                 opens_min INTEGER CHECK (opens_min IS NULL
@@ -223,18 +222,24 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 fare_id INTEGER NOT NULL REFERENCES fare_products(id),
                 origin_code TEXT NOT NULL REFERENCES stations(code),
                 destination_code TEXT NOT NULL REFERENCES stations(code),
-                travel_class TEXT NOT NULL CHECK (travel_class IN ('standard', 'first')),
-                reason TEXT NOT NULL CHECK (reason IN ('no_ticket', 'invalid_ticket',
-                    'expired_pass', 'wrong_class', 'overstay')),
+                {ms.TRAVEL_CLASS}
+                {
+                ms.checked(
+                    "reason",
+                    "'no_ticket', 'invalid_ticket', 'expired_pass', 'wrong_class', 'overstay'",
+                )
+            }
                 passenger_name TEXT NOT NULL,
                 fare_cents INTEGER NOT NULL CHECK (fare_cents >= 0),
-                amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+                {ms.AMOUNT_NONNEG}
                 late_fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (late_fee_cents >= 0),
-                status TEXT NOT NULL DEFAULT 'issued'
-                    CHECK (status IN ('issued', 'appealed', 'upheld',
-                                      'cancelled', 'paid')),
+                {
+                ms.checked(
+                    "status", "'issued', 'appealed', 'upheld', 'cancelled', 'paid'", "issued"
+                )
+            }
                 issued_on TEXT NOT NULL,
-                due_on TEXT NOT NULL,
+                {ms.DUE_ON}
                 issued_by TEXT NOT NULL,
                 issued_at TEXT NOT NULL,
                 appeal_reason TEXT,
@@ -259,11 +264,9 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.ID_PK}
                 possession_id INTEGER NOT NULL
                     REFERENCES possessions(id) ON DELETE CASCADE,
-                category TEXT NOT NULL CHECK (category IN ('labour', 'materials',
-                    'plant', 'compensation', 'other')),
-                amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-                status TEXT NOT NULL DEFAULT 'draft'
-                    CHECK (status IN ('draft', 'approved', 'superseded')),
+                {ms.checked("category", "'labour', 'materials', 'plant', 'compensation', 'other'")}
+                {ms.AMOUNT_POSITIVE}
+                {ms.checked("status", "'draft', 'approved', 'superseded'", "draft")}
                 created_by TEXT NOT NULL,
                 {ms.CREATED_AT}
                 approved_by TEXT,
@@ -278,10 +281,9 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 entry_date TEXT NOT NULL,
                 possession_id INTEGER NOT NULL
                     REFERENCES possessions(id) ON DELETE CASCADE,
-                category TEXT NOT NULL CHECK (category IN ('labour', 'materials',
-                    'plant', 'compensation', 'other')),
-                amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-                description TEXT NOT NULL,
+                {ms.checked("category", "'labour', 'materials', 'plant', 'compensation', 'other'")}
+                {ms.AMOUNT_POSITIVE}
+                {ms.DESCRIPTION}
                 recorded_by TEXT NOT NULL,
                 recorded_at TEXT NOT NULL
             )
@@ -297,17 +299,15 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE waitlist_entries (
                 {ms.ID_PK}
                 passenger_name TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'waiting'
-                    CHECK (status IN ('waiting', 'promoted', 'cancelled', 'expired')),
+                {ms.checked("status", "'waiting', 'promoted', 'cancelled', 'expired'", "waiting")}
                 {ms.REFERENCE}
                 {ms.SERVICE_FK}
                 fare_id INTEGER NOT NULL REFERENCES fare_products(id),
                 origin_code TEXT NOT NULL REFERENCES stations(code),
                 destination_code TEXT NOT NULL
                     REFERENCES stations(code),
-                travel_class TEXT NOT NULL
-                    CHECK (travel_class IN ('standard', 'first')),
-                price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+                {ms.TRAVEL_CLASS}
+                {ms.PRICE_NONNEG}
                 joined_on TEXT NOT NULL,
                 expires_on TEXT NOT NULL,
                 created_by TEXT NOT NULL,
@@ -328,8 +328,7 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.ID_PK}
                 incident_id INTEGER NOT NULL UNIQUE
                     REFERENCES incidents(id) ON DELETE CASCADE,
-                status TEXT NOT NULL DEFAULT 'draft'
-                    CHECK (status IN ('draft', 'submitted', 'approved', 'returned')),
+                {ms.checked("status", "'draft', 'submitted', 'approved', 'returned'", "draft")}
                 root_cause_category TEXT CHECK (root_cause_category IN (
                     'equipment', 'infrastructure', 'human_factors', 'process',
                     'external', 'undetermined')),
@@ -354,13 +353,12 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
         (
             f"""
             CREATE TABLE freight_customers (
-                code TEXT PRIMARY KEY,
+                {ms.CODE_PK}
                 name TEXT NOT NULL,
                 credit_limit_cents INTEGER NOT NULL CHECK (credit_limit_cents >= 0),
                 terms_days INTEGER NOT NULL DEFAULT 30
                     CHECK (terms_days BETWEEN 0 AND 90),
-                status TEXT NOT NULL DEFAULT 'active'
-                    CHECK (status IN ('active', 'suspended')),
+                {ms.checked("status", "'active', 'suspended'", "active")}
                 {ms.CREATED_END}
             )
             """,
@@ -368,8 +366,7 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE freight_invoices (
                 {ms.REFERENCE_ID}
                 customer_code TEXT NOT NULL REFERENCES freight_customers(code),
-                status TEXT NOT NULL DEFAULT 'draft'
-                    CHECK (status IN ('draft', 'issued', 'part_paid', 'paid', 'void')),
+                {ms.checked("status", "'draft', 'issued', 'part_paid', 'paid', 'void'", "draft")}
                 issued_on TEXT,
                 due_on TEXT,
                 {ms.CREATED_BY_AT}
@@ -379,22 +376,21 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (due_on IS NULL OR issued_on IS NULL OR due_on >= issued_on)
             )
             """,
-            """
+            f"""
             CREATE TABLE freight_invoice_lines (
                 id INTEGER PRIMARY KEY, invoice_id INTEGER NOT NULL
                     REFERENCES freight_invoices(id) ON DELETE CASCADE,
                 consignment_id INTEGER NOT NULL REFERENCES consignments(id),
-                amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+                {ms.AMOUNT_NONNEG}
                 description TEXT NOT NULL
             )
             """,
-            """
+            f"""
             CREATE TABLE freight_payments (
                 id INTEGER PRIMARY KEY, invoice_id INTEGER NOT NULL REFERENCES freight_invoices(id),
-                amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+                {ms.AMOUNT_POSITIVE}
                 paid_on TEXT NOT NULL,
-                method TEXT NOT NULL
-                    CHECK (method IN ('cash', 'card', 'bank_transfer')),
+                {ms.checked("method", "'cash', 'card', 'bank_transfer'")}
                 recorded_by TEXT NOT NULL,
                 recorded_at TEXT NOT NULL
             )
@@ -402,8 +398,8 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             f"""
             CREATE TABLE freight_credit_notes (
                 id INTEGER PRIMARY KEY, invoice_id INTEGER NOT NULL REFERENCES freight_invoices(id),
-                amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-                reason TEXT NOT NULL,
+                {ms.AMOUNT_POSITIVE}
+                {ms.REASON}
                 issued_on TEXT NOT NULL,
                 {ms.CREATED_END}
             )

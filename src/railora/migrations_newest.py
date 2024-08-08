@@ -4,6 +4,18 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
+_VOCAB_KIND_RAIL = ms.checked(
+    "kind",
+    "'rail', 'sleeper', 'ballast', 'signalling', 'points', 'level_crossing', "
+    "'bridge', 'tunnel', 'overhead_line'",
+)
+_VOCAB_MODE_DARK = ms.checked(
+    "mode", "'dark', 'aspect_failure', 'intermittent', 'track_circuit', 'power', 'wrong_side'"
+)
+_VOCAB_KIND_SANDING = ms.checked(
+    "kind", "'sanding', 'railhead_treatment', 'de_icing', 'snow_clearing', 'leaf_clearing'"
+)
+
 NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         45,
@@ -18,7 +30,7 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "NOT NULL DEFAULT 20 CHECK (length_m BETWEEN 5 AND 400)",
             f"""
             CREATE TABLE depots (
-                code TEXT PRIMARY KEY,
+                {ms.CODE_PK}
                 {ms.STATION_FK}
                 name TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'active'
@@ -31,13 +43,11 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.ID_PK}
                 depot_code TEXT NOT NULL REFERENCES depots(code),
                 code TEXT NOT NULL,
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'stabling', 'maintenance', 'reception', 'wash', 'fuel')),
+                {ms.checked("kind", "'stabling', 'maintenance', 'reception', 'wash', 'fuel'")}
                 length_m INTEGER NOT NULL CHECK (length_m BETWEEN 10 AND 5000),
                 electrified INTEGER NOT NULL DEFAULT 0
                     CHECK (electrified IN (0, 1)),
-                status TEXT NOT NULL DEFAULT 'open'
-                    CHECK (status IN ('open', 'closed')),
+                {ms.checked("status", "'open', 'closed'", "open")}
                 {ms.CREATED_BY_AT}
                 UNIQUE (depot_code, code)
             )
@@ -47,10 +57,9 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 unit_id INTEGER NOT NULL REFERENCES stock_units(id),
                 road_id INTEGER NOT NULL REFERENCES depot_roads(id),
-                status TEXT NOT NULL DEFAULT 'stabled'
-                    CHECK (status IN ('stabled', 'departed')),
+                {ms.checked("status", "'stabled', 'departed'", "stabled")}
                 starts_on TEXT NOT NULL,
-                starts_min INTEGER NOT NULL CHECK (starts_min BETWEEN 0 AND 1439),
+                {ms.WINDOW_START}
                 planned_out_on TEXT,
                 planned_out_min INTEGER CHECK (planned_out_min BETWEEN 0 AND 1439),
                 departed_on TEXT,
@@ -73,10 +82,11 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 from_road_id INTEGER NOT NULL REFERENCES depot_roads(id),
                 to_road_id INTEGER NOT NULL REFERENCES depot_roads(id),
                 move_date TEXT NOT NULL,
-                starts_min INTEGER NOT NULL CHECK (starts_min BETWEEN 0 AND 1439),
-                ends_min INTEGER NOT NULL CHECK (ends_min BETWEEN 1 AND 1440),
-                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
-                    'planned', 'authorised', 'completed', 'cancelled')),
+                {ms.WINDOW_START}
+                {ms.WINDOW_END}
+                {
+                ms.checked("status", "'planned', 'authorised', 'completed', 'cancelled'", "planned")
+            }
                 driver_code TEXT NOT NULL REFERENCES crew_members(code),
                 shunter_code TEXT NOT NULL REFERENCES crew_members(code),
                 reason TEXT NOT NULL DEFAULT '',
@@ -108,10 +118,8 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # impose an expiring speed restriction on the section.
             f"""
             CREATE TABLE infrastructure_assets (
-                code TEXT PRIMARY KEY,
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'rail', 'sleeper', 'ballast', 'signalling', 'points',
-                    'level_crossing', 'bridge', 'tunnel', 'overhead_line')),
+                {ms.CODE_PK}
+                {_VOCAB_KIND_RAIL}
                 name TEXT NOT NULL,
                 section_id INTEGER REFERENCES sections(id),
                 {ms.STATION_FK_NULL}
@@ -125,8 +133,7 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (renewal_cost_cents >= 0),
                 inspection_interval_days INTEGER NOT NULL
                     CHECK (inspection_interval_days BETWEEN 1 AND 3650),
-                status TEXT NOT NULL DEFAULT 'active'
-                    CHECK (status IN ('active', 'retired')),
+                {ms.checked("status", "'active', 'retired'", "active")}
                 {ms.CREATED_BY_AT}
                 CHECK ((section_id IS NULL) != (station_code IS NULL)),
                 CHECK (last_renewed_on IS NULL OR last_renewed_on >= installed_on)
@@ -136,12 +143,12 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE asset_inspections (
                 {ms.REFERENCE_ID}
                 asset_code TEXT NOT NULL REFERENCES infrastructure_assets(code),
-                inspected_on TEXT NOT NULL, inspector TEXT NOT NULL,
+                {ms.INSPECTED_BY}
                 condition_grade TEXT NOT NULL CHECK (
                     condition_grade IN ('good', 'fair', 'poor', 'critical')),
                 severity TEXT NOT NULL DEFAULT 'none' CHECK (
                     severity IN ('none', 'minor', 'major', 'critical')),
-                findings TEXT NOT NULL DEFAULT '',
+                {ms.FINDINGS}
                 recorded_by TEXT NOT NULL, created_at TEXT NOT NULL
             )
             """,
@@ -150,14 +157,14 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 asset_code TEXT NOT NULL REFERENCES infrastructure_assets(code),
                 inspection_id INTEGER REFERENCES asset_inspections(id),
-                title TEXT NOT NULL,
+                {ms.TITLE}
                 severity TEXT NOT NULL CHECK (
                     severity IN ('minor', 'major', 'critical')),
                 status TEXT NOT NULL DEFAULT 'open' CHECK (
                     status IN ('open', 'planned', 'completed', 'cancelled')),
                 possession_id INTEGER REFERENCES possessions(id),
                 hazard_reference TEXT REFERENCES safety_hazards(reference),
-                due_on TEXT NOT NULL,
+                {ms.DUE_ON}
                 estimated_cost_cents INTEGER NOT NULL DEFAULT 0
                     CHECK (estimated_cost_cents >= 0),
                 {ms.CREATED_BY_AT}
@@ -174,10 +181,9 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 inspection_id INTEGER REFERENCES asset_inspections(id),
                 {ms.SECTION_FK}
                 limit_kmh INTEGER NOT NULL CHECK (limit_kmh BETWEEN 5 AND 350),
-                reason TEXT NOT NULL,
+                {ms.REASON}
                 imposed_on TEXT NOT NULL, expires_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'active'
-                    CHECK (status IN ('active', 'lifted')),
+                {ms.checked("status", "'active', 'lifted'", "active")}
                 imposed_by TEXT NOT NULL, created_at TEXT NOT NULL,
                 lifted_by TEXT, lifted_on TEXT,
                 lift_note TEXT NOT NULL DEFAULT '',
@@ -215,7 +221,7 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             f"""
             CREATE TABLE signals (
                 code TEXT PRIMARY KEY, name TEXT NOT NULL,
-                kind TEXT NOT NULL CHECK (kind IN ('colour_light', 'semaphore', 'cab_zone')),
+                {ms.checked("kind", "'colour_light', 'semaphore', 'cab_zone'")}
                 section_id INTEGER REFERENCES sections(id),
                 {ms.STATION_FK_NULL}
                 asset_code TEXT REFERENCES infrastructure_assets(code),
@@ -230,7 +236,7 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 installed_on TEXT NOT NULL, last_inspected_on TEXT,
                 inspection_interval_days INTEGER NOT NULL DEFAULT 30
                     CHECK (inspection_interval_days BETWEEN 1 AND 3650),
-                status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'retired')),
+                {ms.checked("status", "'active', 'retired'", "active")}
                 {ms.CREATED_BY_AT}
                 CHECK ((section_id IS NULL) != (station_code IS NULL)),
                 CHECK (position_m IS NULL OR section_id IS NOT NULL),
@@ -241,13 +247,11 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE signal_failures (
                 {ms.REFERENCE_ID}
                 signal_code TEXT NOT NULL REFERENCES signals(code),
-                mode TEXT NOT NULL CHECK (mode IN (
-                    'dark', 'aspect_failure', 'intermittent',
-                    'track_circuit', 'power', 'wrong_side')),
-                severity TEXT NOT NULL CHECK (severity IN ('minor', 'major', 'critical')),
+                {_VOCAB_MODE_DARK}
+                {ms.SEVERITY}
                 description TEXT NOT NULL, reported_on TEXT NOT NULL,
                 reported_min INTEGER NOT NULL CHECK (reported_min BETWEEN 0 AND 1439),
-                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'restored')),
+                {ms.checked("status", "'open', 'restored'", "open")}
                 restored_on TEXT, restored_min INTEGER CHECK (
                     restored_min IS NULL OR restored_min BETWEEN 0 AND 1439),
                 restore_note TEXT NOT NULL DEFAULT '', reported_by TEXT NOT NULL,
@@ -265,8 +269,7 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 route_date TEXT NOT NULL, service_id INTEGER REFERENCES services(id),
                 start_min INTEGER NOT NULL CHECK (start_min BETWEEN 0 AND 2879),
                 end_min INTEGER NOT NULL CHECK (end_min BETWEEN 0 AND 2879),
-                status TEXT NOT NULL DEFAULT 'set'
-                    CHECK (status IN ('set', 'released', 'cancelled')),
+                {ms.checked("status", "'set', 'released', 'cancelled'", "set")}
                 set_by TEXT NOT NULL, released_by TEXT, created_at TEXT NOT NULL,
                 CHECK (from_signal <> to_signal), CHECK (end_min > start_min)
             )
@@ -275,7 +278,7 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE degraded_authorisations (
                 {ms.REFERENCE_ID}
                 {ms.SECTION_FK}
-                kind TEXT NOT NULL CHECK (kind IN ('pilotman', 'single_line')),
+                {ms.checked("kind", "'pilotman', 'single_line'")}
                 auth_date TEXT NOT NULL, pilotman TEXT NOT NULL,
                 start_min INTEGER NOT NULL CHECK (start_min BETWEEN 0 AND 2879),
                 end_min INTEGER NOT NULL CHECK (end_min BETWEEN 0 AND 2879),
@@ -290,10 +293,10 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (completed_end_min IS NULL OR completed_end_min > start_min)
             )
             """,
-            """
+            f"""
             CREATE TABLE protection_fitments (
                 unit_code TEXT PRIMARY KEY REFERENCES stock_units(code),
-                system TEXT NOT NULL CHECK (system IN ('none', 'aws', 'tpws', 'etcs')),
+                {ms.checked("system", "'none', 'aws', 'tpws', 'etcs'")}
                 level INTEGER NOT NULL CHECK (level BETWEEN 0 AND 3),
                 fitted_on TEXT NOT NULL, expires_on TEXT,
                 fitted_by TEXT NOT NULL, updated_at TEXT NOT NULL,
@@ -343,11 +346,15 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # with measured activation thresholds, a timetable
             # response, a readiness checklist and dated activations
             # triggered by a qualifying reading or authorised by hand.
-            """
+            f"""
             CREATE TABLE weather_readings (id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                kind TEXT NOT NULL CHECK (kind IN ('forecast', 'observed')),
-                phenomenon TEXT NOT NULL CHECK (phenomenon IN (
-                    'wind', 'rain', 'snow', 'ice', 'heat', 'fog', 'leaf_fall', 'flood')),
+                {ms.checked("kind", "'forecast', 'observed'")}
+                {
+                ms.checked(
+                    "phenomenon",
+                    "'wind', 'rain', 'snow', 'ice', 'heat', 'fog', 'leaf_fall', 'flood'",
+                )
+            }
                 severity TEXT NOT NULL CHECK (
                     severity IN ('minor', 'major', 'critical')),
                 station_code TEXT REFERENCES stations(code), valid_on TEXT NOT NULL,
@@ -382,7 +389,7 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE}
                 reading_id INTEGER NOT NULL REFERENCES weather_readings(id),
                 {ms.SECTION_FK}
-                kind TEXT NOT NULL CHECK (kind IN ('restriction', 'closure')),
+                {ms.checked("kind", "'restriction', 'closure'")}
                 limit_kmh INTEGER CHECK (
                     limit_kmh IS NULL OR limit_kmh BETWEEN 5 AND 350),
                 reason TEXT NOT NULL, imposed_on TEXT NOT NULL,
@@ -406,17 +413,16 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """,
             f"""
             CREATE TABLE treatment_runs (id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'sanding', 'railhead_treatment', 'de_icing',
-                    'snow_clearing', 'leaf_clearing')),
+                {_VOCAB_KIND_SANDING}
                 {ms.SECTION_FK}
                 reading_id INTEGER REFERENCES weather_readings(id), run_on TEXT NOT NULL,
                 start_min INTEGER NOT NULL CHECK (start_min BETWEEN 0 AND 1439),
                 end_min INTEGER NOT NULL CHECK (end_min BETWEEN 1 AND 2879),
                 unit_code TEXT NOT NULL REFERENCES stock_units(code),
                 driver_code TEXT NOT NULL REFERENCES crew_members(code),
-                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
-                    'planned', 'authorised', 'completed', 'cancelled')),
+                {
+                ms.checked("status", "'planned', 'authorised', 'completed', 'cancelled'", "planned")
+            }
                 planned_by TEXT NOT NULL, authorised_by TEXT, completed_by TEXT,
                 completed_end_min INTEGER CHECK (
                     completed_end_min IS NULL
@@ -430,15 +436,19 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK ((completed_by IS NULL) = (completed_end_min IS NULL))
             )
             """,
-            """
+            f"""
             CREATE TABLE seasonal_plans (
                 code TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN (
                     'leaf_fall', 'winter', 'heat', 'flood')),
                 name TEXT NOT NULL, valid_from TEXT NOT NULL, valid_to TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'draft' CHECK (
                     status IN ('draft', 'active', 'retired')),
-                trigger_phenomenon TEXT NOT NULL CHECK (trigger_phenomenon IN (
-                    'wind', 'rain', 'snow', 'ice', 'heat', 'fog', 'leaf_fall', 'flood')),
+                {
+                ms.checked(
+                    "trigger_phenomenon",
+                    "'wind', 'rain', 'snow', 'ice', 'heat', 'fog', 'leaf_fall', 'flood'",
+                )
+            }
                 trigger_severity TEXT NOT NULL DEFAULT 'major' CHECK (
                     trigger_severity IN ('minor', 'major', 'critical')),
                 adhesion_risk_at_least INTEGER CHECK (

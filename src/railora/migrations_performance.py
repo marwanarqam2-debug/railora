@@ -27,6 +27,18 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
+_VOCAB_STATUS_DRAFT = ms.checked("status", "'draft', 'active', 'closed'", "draft")
+_VOCAB_CAUSE_SIGNAL = ms.checked(
+    "cause",
+    "'signal', 'track', 'stock', 'crew', 'weather', 'passenger', 'congestion', "
+    "'late_inbound', 'trespass', 'level_crossing', 'power', 'possession', "
+    "'other'",
+)
+_VOCAB_RESPONSIBILITY_OPERATOR = ms.checked(
+    "responsibility",
+    "'operator', 'infrastructure', 'third_party', 'weather', 'passenger', 'shared'",
+)
+
 #: Scope columns the regime, plan and pack registers share: what
 #: slice of the network the row judges. ``network`` carries no
 #: code; ``route`` carries ``ORIGIN-DESTINATION``; ``station`` a
@@ -70,8 +82,7 @@ PERFORMANCE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (bonus_cents_per_point BETWEEN 0 AND 100000000),
                 penalty_cents_per_point INTEGER NOT NULL DEFAULT 0
                     CHECK (penalty_cents_per_point BETWEEN 0 AND 100000000),
-                status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN (
-                    'draft', 'active', 'closed')),
+                {_VOCAB_STATUS_DRAFT}
                 {ms.CREATED_BY_AT}
                 activated_by TEXT, activated_at TEXT,
                 closed_by TEXT, closed_at TEXT,
@@ -97,20 +108,16 @@ PERFORMANCE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 running_record_id INTEGER NOT NULL
                     REFERENCES running_records(id),
                 incident_id INTEGER REFERENCES incidents(id),
-                cause TEXT NOT NULL CHECK (cause IN (
-                    'signal', 'track', 'stock', 'crew', 'weather',
-                    'passenger', 'congestion', 'late_inbound',
-                    'trespass', 'level_crossing', 'power',
-                    'possession', 'other')),
-                responsibility TEXT NOT NULL CHECK (responsibility IN (
-                    'operator', 'infrastructure', 'third_party',
-                    'weather', 'passenger', 'shared')),
+                {_VOCAB_CAUSE_SIGNAL}
+                {_VOCAB_RESPONSIBILITY_OPERATOR}
                 minutes INTEGER NOT NULL
                     CHECK (minutes BETWEEN 1 AND 1440),
-                status TEXT NOT NULL DEFAULT 'proposed' CHECK (status IN (
-                    'proposed', 'agreed', 'disputed', 'final',
-                    'withdrawn')),
-                note TEXT NOT NULL DEFAULT '',
+                {
+                ms.checked(
+                    "status", "'proposed', 'agreed', 'disputed', 'final', 'withdrawn'", "proposed"
+                )
+            }
+                {ms.NOTE}
                 proposed_by TEXT NOT NULL, proposed_at TEXT NOT NULL,
                 decided_by TEXT, decided_at TEXT,
                 decision_note TEXT NOT NULL DEFAULT ''
@@ -130,22 +137,19 @@ PERFORMANCE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             f"""
             CREATE TABLE improvement_plans (
                 {ms.REFERENCE_ID}
-                title TEXT NOT NULL,
+                {ms.TITLE}
                 regime_id INTEGER REFERENCES performance_regimes(id),{_SCOPE_COLUMNS}
                 owner TEXT NOT NULL,
                 starts_on TEXT NOT NULL,
-                due_on TEXT NOT NULL,
-                target_measure TEXT NOT NULL CHECK (target_measure IN (
-                    'right_time', 'ppm', 'cancellations',
-                    'mean_delay')),
+                {ms.DUE_ON}
+                {ms.checked("target_measure", "'right_time', 'ppm', 'cancellations', 'mean_delay'")}
                 baseline_tenths INTEGER
                     CHECK (baseline_tenths BETWEEN 0 AND 100000),
                 target_tenths INTEGER NOT NULL
                     CHECK (target_tenths BETWEEN 0 AND 100000),
-                status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN (
-                    'draft', 'active', 'completed', 'abandoned')),
+                {ms.checked("status", "'draft', 'active', 'completed', 'abandoned'", "draft")}
                 {ms.CREATED_BY_AT}
-                closed_by TEXT, closed_at TEXT,
+                {ms.CLOSED}
                 outcome_note TEXT NOT NULL DEFAULT '',
                 CHECK (due_on >= starts_on),
                 CHECK ((scope_kind = 'network') = (scope_code IS NULL))
@@ -161,11 +165,10 @@ PERFORMANCE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 plan_id INTEGER NOT NULL
                     REFERENCES improvement_plans(id) ON DELETE CASCADE,
-                title TEXT NOT NULL,
+                {ms.TITLE}
                 owner TEXT NOT NULL,
-                due_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN (
-                    'open', 'in_progress', 'done', 'cancelled')),
+                {ms.DUE_ON}
+                {ms.checked("status", "'open', 'in_progress', 'done', 'cancelled'", "open")}
                 evidence TEXT NOT NULL DEFAULT '',
                 {ms.CREATED_BY_AT}
                 closed_by TEXT, closed_at TEXT
@@ -186,9 +189,11 @@ PERFORMANCE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 title TEXT NOT NULL,{_SCOPE_COLUMNS}
                 period_from TEXT NOT NULL,
                 period_to TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN (
-                    'draft', 'ready', 'submitted', 'accepted',
-                    'returned')),
+                {
+                ms.checked(
+                    "status", "'draft', 'ready', 'submitted', 'accepted', 'returned'", "draft"
+                )
+            }
                 services INTEGER NOT NULL CHECK (services >= 0),
                 cancelled INTEGER NOT NULL CHECK (cancelled >= 0),
                 measured_arrivals INTEGER NOT NULL

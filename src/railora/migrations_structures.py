@@ -19,6 +19,13 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
+_VOCAB_STATUS_ACTIVE = ms.checked("status", "'active', 'restricted', 'closed', 'retired'", "active")
+_VOCAB_CATEGORY_CRACKING = ms.checked(
+    "category",
+    "'cracking', 'corrosion', 'scour', 'deformation', 'leakage', 'spalling', "
+    "'vegetation', 'drainage', 'other'",
+)
+
 STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         55,
@@ -57,8 +64,7 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (gauge_mm BETWEEN 600 AND 3000),
                 built_on TEXT, condition_grade TEXT NOT NULL DEFAULT 'fair'
                     CHECK (condition_grade IN ('good', 'fair', 'poor', 'critical')),
-                status TEXT NOT NULL DEFAULT 'active' CHECK (status IN (
-                    'active', 'restricted', 'closed', 'retired')),
+                {_VOCAB_STATUS_ACTIVE}
                 watercourse TEXT NOT NULL DEFAULT '',
                 {ms.CREATED_BY_AT}
                 CHECK (kind NOT IN ('bridge', 'viaduct') OR span_m IS NOT NULL),
@@ -72,20 +78,17 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # The next due date is derived from regime and date in
             # code, never stored, so retuning a cycle re-judges the
             # whole register consistently.
-            """
+            f"""
             CREATE TABLE structure_inspections (
                 reference TEXT NOT NULL UNIQUE, id INTEGER PRIMARY KEY,
                 structure_code TEXT NOT NULL REFERENCES structures(code),
-                regime TEXT NOT NULL CHECK (regime IN (
-                    'principal', 'detailed', 'general')),
-                inspected_on TEXT NOT NULL, inspector TEXT NOT NULL,
-                condition_grade TEXT NOT NULL CHECK (condition_grade IN (
-                    'good', 'fair', 'poor', 'critical')),
-                severity TEXT NOT NULL DEFAULT 'none' CHECK (severity IN (
-                    'none', 'minor', 'major', 'critical')),
-                findings TEXT NOT NULL DEFAULT '',
+                {ms.checked("regime", "'principal', 'detailed', 'general'")}
+                {ms.INSPECTED_BY}
+                {ms.checked("condition_grade", "'good', 'fair', 'poor', 'critical'")}
+                {ms.checked("severity", "'none', 'minor', 'major', 'critical'", "none")}
+                {ms.FINDINGS}
                 asset_inspection_id INTEGER REFERENCES asset_inspections(id),
-                recorded_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.RECORDED_BY_AT}
                 CHECK (severity = 'none' OR findings <> '')
             )
             """,
@@ -98,17 +101,14 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 structure_code TEXT NOT NULL REFERENCES structures(code),
                 inspection_id INTEGER REFERENCES structure_inspections(id),
-                category TEXT NOT NULL CHECK (category IN (
-                    'cracking', 'corrosion', 'scour', 'deformation',
-                    'leakage', 'spalling', 'vegetation', 'drainage', 'other')),
+                {_VOCAB_CATEGORY_CRACKING}
                 grade INTEGER NOT NULL CHECK (grade BETWEEN 1 AND 5),
                 description TEXT NOT NULL, reported_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN (
-                    'open', 'monitoring', 'remedial_planned', 'closed')),
+                {ms.checked("status", "'open', 'monitoring', 'remedial_planned', 'closed'", "open")}
                 remedial_due_on TEXT NOT NULL,
                 possession_id INTEGER REFERENCES possessions(id),
                 closed_on TEXT, closed_by TEXT, close_note TEXT NOT NULL DEFAULT '',
-                reported_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.REPORTED_BY_AT}
                 CHECK ((status = 'closed') = (closed_on IS NOT NULL)),
                 CHECK (closed_on IS NULL OR closed_on >= reported_on),
                 CHECK (remedial_due_on >= reported_on)
@@ -130,8 +130,13 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 actual_cents INTEGER CHECK (
                     actual_cents BETWEEN 0 AND 100000000000),
                 contractor TEXT NOT NULL DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
-                    'planned', 'approved', 'in_progress', 'completed', 'cancelled')),
+                {
+                ms.checked(
+                    "status",
+                    "'planned', 'approved', 'in_progress', 'completed', 'cancelled'",
+                    "planned",
+                )
+            }
                 completed_on TEXT, approved_by TEXT,
                 {ms.CREATED_BY_AT}
                 CHECK ((status = 'completed') = (completed_on IS NOT NULL)),
@@ -151,8 +156,11 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     'fire_suppression', 'cross_passage', 'communications',
                     'drainage')),
                 name TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'operational' CHECK (status IN (
-                    'operational', 'degraded', 'failed', 'offline')),
+                {
+                ms.checked(
+                    "status", "'operational', 'degraded', 'failed', 'offline'", "operational"
+                )
+            }
                 installed_on TEXT NOT NULL, last_tested_on TEXT,
                 test_interval_days INTEGER NOT NULL
                     CHECK (test_interval_days BETWEEN 1 AND 3650),
@@ -167,17 +175,17 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # A failed or degraded test must say what was found; the
             # measured value is kept with its unit so a ventilation
             # airflow and a lighting lux level share one shape.
-            """
+            f"""
             CREATE TABLE tunnel_system_tests (
                 reference TEXT NOT NULL UNIQUE, id INTEGER PRIMARY KEY,
                 system_id INTEGER NOT NULL REFERENCES tunnel_systems(id),
                 tested_on TEXT NOT NULL, tester TEXT NOT NULL,
-                result TEXT NOT NULL CHECK (result IN ('pass', 'degraded', 'fail')),
+                {ms.checked("result", "'pass', 'degraded', 'fail'")}
                 measured_value INTEGER CHECK (
                     measured_value BETWEEN 0 AND 100000000),
                 measured_unit TEXT NOT NULL DEFAULT '',
-                findings TEXT NOT NULL DEFAULT '',
-                recorded_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.FINDINGS}
+                {ms.RECORDED_BY_AT}
                 CHECK (result = 'pass' OR findings <> ''),
                 CHECK ((measured_value IS NULL) = (measured_unit = ''))
             )
@@ -190,21 +198,18 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 structure_code TEXT NOT NULL REFERENCES structures(code), occurred_on TEXT NOT NULL,
                 occurred_min INTEGER NOT NULL CHECK (occurred_min BETWEEN 0 AND 1439),
-                vehicle_kind TEXT NOT NULL CHECK (vehicle_kind IN (
-                    'lorry', 'bus', 'car', 'plant', 'other')),
+                {ms.checked("vehicle_kind", "'lorry', 'bus', 'car', 'plant', 'other'")}
                 vehicle_height_mm INTEGER NOT NULL
                     CHECK (vehicle_height_mm BETWEEN 1000 AND 10000),
                 clearance_mm INTEGER NOT NULL CHECK (clearance_mm BETWEEN 2000 AND 10000),
-                damage TEXT NOT NULL CHECK (damage IN (
-                    'none', 'minor', 'major', 'critical')),
+                {ms.checked("damage", "'none', 'minor', 'major', 'critical'")}
                 incident_id INTEGER REFERENCES incidents(id),
                 crossing_code TEXT REFERENCES level_crossings(code),
                 road_closed INTEGER NOT NULL DEFAULT 0 CHECK (road_closed IN (0, 1)),
                 delay_min INTEGER NOT NULL DEFAULT 0 CHECK (delay_min BETWEEN 0 AND 10000),
-                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN (
-                    'open', 'investigating', 'closed')),
+                {ms.checked("status", "'open', 'investigating', 'closed'", "open")}
                 description TEXT NOT NULL DEFAULT '',
-                reported_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.REPORTED_BY_AT}
                 CHECK (damage = 'none' OR description <> '')
             )
             """,
@@ -216,15 +221,13 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 reference TEXT NOT NULL UNIQUE, id INTEGER PRIMARY KEY,
                 structure_code TEXT NOT NULL REFERENCES structures(code), kind TEXT NOT NULL
                     CHECK (kind IN ('scour', 'flood', 'ice', 'wind', 'heat')),
-                level TEXT NOT NULL CHECK (level IN (
-                    'normal', 'watch', 'warning', 'alarm')),
+                {ms.checked("level", "'normal', 'watch', 'warning', 'alarm'")}
                 starts_on TEXT NOT NULL, ends_on TEXT NOT NULL,
                 weather_reading_id INTEGER REFERENCES weather_readings(id),
                 river_level_mm INTEGER CHECK (river_level_mm BETWEEN 0 AND 50000),
                 threshold_mm INTEGER CHECK (threshold_mm BETWEEN 0 AND 50000),
                 action TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'active' CHECK (status IN (
-                    'active', 'stood_down')),
+                {ms.checked("status", "'active', 'stood_down'", "active")}
                 stood_down_on TEXT, stood_down_by TEXT,
                 {ms.CREATED_BY_AT}
                 CHECK (ends_on >= starts_on),
@@ -242,17 +245,15 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 structure_code TEXT NOT NULL REFERENCES structures(code),
                 {ms.SECTION_FK}
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'speed', 'axle_load', 'gauge', 'closure')),
+                {ms.checked("kind", "'speed', 'axle_load', 'gauge', 'closure'")}
                 limit_kmh INTEGER CHECK (limit_kmh BETWEEN 5 AND 350),
                 max_axle_tenths_t INTEGER CHECK (
                     max_axle_tenths_t BETWEEN 50 AND 400),
                 max_height_mm INTEGER CHECK (max_height_mm BETWEEN 2000 AND 10000),
-                reason TEXT NOT NULL,
+                {ms.REASON}
                 defect_id INTEGER REFERENCES structure_defects(id),
                 imposed_on TEXT NOT NULL, expires_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'active' CHECK (status IN (
-                    'active', 'lifted')),
+                {ms.checked("status", "'active', 'lifted'", "active")}
                 imposed_by TEXT NOT NULL, lifted_by TEXT, lifted_on TEXT,
                 lift_note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
                 CHECK (expires_on > imposed_on),

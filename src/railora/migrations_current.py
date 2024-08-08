@@ -4,6 +4,15 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
+_VOCAB_CATEGORY_DELAY = ms.checked(
+    "category",
+    "'delay', 'cancellation', 'crowding', 'cleanliness', 'staff', "
+    "'accessibility', 'ticketing', 'facilities', 'safety', 'other'",
+)
+_VOCAB_STATUS_RECEIVED = ms.checked(
+    "status", "'received', 'triaged', 'investigating', 'resolved', 'closed', 'reopened'", "received"
+)
+
 CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         42,
@@ -34,10 +43,10 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "('electric', 12000, 18, 420, 'system', '2026-01-01T00:00:00+00:00')",
             "INSERT INTO energy_rates VALUES "
             "('diesel', 2500, 110, 2680, 'system', '2026-01-01T00:00:00+00:00')",
-            """
+            f"""
             CREATE TABLE energy_meters (
-                code TEXT PRIMARY KEY,
-                kind TEXT NOT NULL CHECK (kind IN ('section', 'unit')),
+                {ms.CODE_PK}
+                {ms.checked("kind", "'section', 'unit'")}
                 section_id INTEGER REFERENCES sections(id),
                 unit_id INTEGER REFERENCES stock_units(id),
                 installed_on TEXT NOT NULL, created_by TEXT NOT NULL,
@@ -71,8 +80,7 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (capacity_milli_litres BETWEEN 1 AND 100000000000),
                 reorder_milli_litres INTEGER NOT NULL DEFAULT 0
                     CHECK (reorder_milli_litres BETWEEN 0 AND 100000000000),
-                status TEXT NOT NULL DEFAULT 'active'
-                    CHECK (status IN ('active', 'closed')),
+                {ms.checked("status", "'active', 'closed'", "active")}
                 {ms.CREATED_BY_AT}
                 CHECK (reorder_milli_litres <= capacity_milli_litres)
             )
@@ -81,7 +89,7 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE fuel_movements (
                 id INTEGER PRIMARY KEY, depot_code TEXT NOT NULL
                     REFERENCES fuel_depots(code),
-                kind TEXT NOT NULL CHECK (kind IN ('delivery', 'issue')),
+                {ms.checked("kind", "'delivery', 'issue'")}
                 unit_id INTEGER REFERENCES stock_units(id),
                 quantity_milli_litres INTEGER NOT NULL
                     CHECK (quantity_milli_litres BETWEEN 1 AND 100000000000),
@@ -94,12 +102,12 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK ((kind = 'delivery') = (unit_price_cents_per_litre IS NOT NULL))
             )
             """,
-            """
+            f"""
             CREATE TABLE energy_consumption (
                 id INTEGER PRIMARY KEY, service_id INTEGER NOT NULL
                     REFERENCES services(id),
                 unit_id INTEGER NOT NULL REFERENCES stock_units(id),
-                kind TEXT NOT NULL CHECK (kind IN ('electric', 'diesel')),
+                {ms.checked("kind", "'electric', 'diesel'")}
                 quantity_milli INTEGER NOT NULL
                     CHECK (quantity_milli BETWEEN 1 AND 1000000000),
                 regenerated_milli INTEGER NOT NULL DEFAULT 0
@@ -130,17 +138,12 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             f"""
             CREATE TABLE complaints (
                 {ms.REFERENCE_ID}
-                channel TEXT NOT NULL CHECK (channel IN (
-                    'station', 'phone', 'email', 'online', 'onboard', 'letter')),
-                category TEXT NOT NULL CHECK (category IN (
-                    'delay', 'cancellation', 'crowding', 'cleanliness',
-                    'staff', 'accessibility', 'ticketing', 'facilities',
-                    'safety', 'other')),
-                severity TEXT NOT NULL CHECK (severity IN (
-                    'low', 'standard', 'high', 'critical')),
-                status TEXT NOT NULL DEFAULT 'received' CHECK (status IN (
-                    'received', 'triaged', 'investigating', 'resolved',
-                    'closed', 'reopened')),
+                {
+                ms.checked("channel", "'station', 'phone', 'email', 'online', 'onboard', 'letter'")
+            }
+                {_VOCAB_CATEGORY_DELAY}
+                {ms.checked("severity", "'low', 'standard', 'high', 'critical'")}
+                {_VOCAB_STATUS_RECEIVED}
                 complainant_name TEXT NOT NULL, complainant_contact TEXT NOT NULL,
                 loyalty_member_code TEXT REFERENCES loyalty_members(code),
                 ticket_reference TEXT, service_code TEXT, service_date TEXT,
@@ -171,12 +174,11 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK ((status IN ('resolved', 'closed')) = (resolved_on IS NOT NULL))
             )
             """,
-            """
+            f"""
             CREATE TABLE complaint_notes (
                 id INTEGER PRIMARY KEY, complaint_id INTEGER NOT NULL
                     REFERENCES complaints(id) ON DELETE CASCADE,
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'investigation', 'response', 'internal')),
+                {ms.checked("kind", "'investigation', 'response', 'internal'")}
                 author TEXT NOT NULL, note TEXT NOT NULL,
                 noted_on TEXT NOT NULL, created_at TEXT NOT NULL
             )
@@ -202,12 +204,11 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE inspection_shifts (
                 {ms.REFERENCE_ID}
                 inspector_code TEXT NOT NULL REFERENCES crew_members(code),
-                kind TEXT NOT NULL CHECK (kind IN ('onboard', 'station', 'gateline')),
-                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
-                    'planned', 'active', 'completed', 'cancelled')),
+                {ms.checked("kind", "'onboard', 'station', 'gateline'")}
+                {ms.checked("status", "'planned', 'active', 'completed', 'cancelled'", "planned")}
                 shift_date TEXT NOT NULL,
-                starts_min INTEGER NOT NULL CHECK (starts_min BETWEEN 0 AND 1439),
-                ends_min INTEGER NOT NULL CHECK (ends_min BETWEEN 1 AND 1440),
+                {ms.WINDOW_START}
+                {ms.WINDOW_END}
                 service_id INTEGER REFERENCES services(id),
                 {ms.STATION_FK_NULL}
                 planned_by TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
@@ -224,9 +225,8 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 checked_on TEXT NOT NULL,
                 {ms.STATION_FK}
                 passenger_name TEXT NOT NULL,
-                result TEXT NOT NULL CHECK (result IN ('valid', 'invalid', 'no_ticket')),
-                outcome TEXT NOT NULL CHECK (outcome IN (
-                    'none', 'warning', 'penalty', 'prosecution')),
+                {ms.checked("result", "'valid', 'invalid', 'no_ticket'")}
+                {ms.checked("outcome", "'none', 'warning', 'penalty', 'prosecution'")}
                 reason TEXT CHECK (reason IN (
                     'no_ticket', 'invalid_ticket', 'expired_pass',
                     'wrong_class', 'overstay')),
@@ -246,10 +246,9 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 {ms.STATION_FK}
                 device_code TEXT NOT NULL,
-                kind TEXT NOT NULL CHECK (kind IN ('validator', 'gate', 'handheld')),
+                {ms.checked("kind", "'validator', 'gate', 'handheld'")}
                 fault TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open'
-                    CHECK (status IN ('open', 'repaired')),
+                {ms.checked("status", "'open', 'repaired'", "open")}
                 reported_on TEXT NOT NULL, reported_by TEXT NOT NULL,
                 shift_id INTEGER REFERENCES inspection_shifts(id),
                 repaired_on TEXT, repaired_by TEXT,

@@ -20,6 +20,11 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
+_VOCAB_KIND_BASE = ms.checked("kind", "'base', 'contingency'", "base")
+_VOCAB_STATUS_DRAFT = ms.checked(
+    "status", "'draft', 'published', 'completed', 'cancelled'", "draft"
+)
+
 DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         57,
@@ -29,15 +34,13 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # names none. Required seats is the formation strength
             # the diagram must field on its revenue legs; zero
             # means unstated and is judged as such.
-            """
+            f"""
             CREATE TABLE unit_diagrams (
                 id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE, diagram_date TEXT NOT NULL,
                 unit_id INTEGER NOT NULL REFERENCES stock_units(id),
-                kind TEXT NOT NULL DEFAULT 'base' CHECK (kind IN (
-                    'base', 'contingency')),
+                {_VOCAB_KIND_BASE}
                 disruption_id INTEGER REFERENCES disruptions(id),
-                status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN (
-                    'draft', 'published', 'completed', 'cancelled')),
+                {_VOCAB_STATUS_DRAFT}
                 start_station TEXT NOT NULL REFERENCES stations(code),
                 end_station TEXT REFERENCES stations(code),
                 depot_code TEXT REFERENCES depots(code),
@@ -59,14 +62,16 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # between stations, stabling or maintenance at a
             # depot. Planned seats/units state the formation the
             # leg must field, so short formation is measurable.
-            """
+            f"""
             CREATE TABLE diagram_legs (
                 id INTEGER PRIMARY KEY, diagram_id INTEGER NOT NULL
                     REFERENCES unit_diagrams(id) ON DELETE CASCADE,
                 seq INTEGER NOT NULL CHECK (seq >= 1),
-                leg_kind TEXT NOT NULL CHECK (leg_kind IN (
-                    'service', 'empty', 'turnaround', 'stabling',
-                    'maintenance')),
+                {
+                ms.checked(
+                    "leg_kind", "'service', 'empty', 'turnaround', 'stabling', 'maintenance'"
+                )
+            }
                 service_id INTEGER REFERENCES services(id),
                 from_station TEXT NOT NULL REFERENCES stations(code),
                 to_station TEXT NOT NULL REFERENCES stations(code),
@@ -103,16 +108,20 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 reference TEXT NOT NULL UNIQUE, unit_id INTEGER NOT NULL
                     REFERENCES stock_units(id),
                 depot_code TEXT NOT NULL REFERENCES depots(code),
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'exam', 'repair', 'fuel', 'wash', 'clean')),
+                {ms.checked("kind", "'exam', 'repair', 'fuel', 'wash', 'clean'")}
                 starts_on TEXT NOT NULL,
                 starts_min INTEGER NOT NULL
                     CHECK (starts_min BETWEEN 0 AND 1439),
                 ends_on TEXT NOT NULL,
                 ends_min INTEGER NOT NULL
                     CHECK (ends_min BETWEEN 0 AND 1439),
-                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN
-                    ('planned', 'booked', 'in_progress', 'completed', 'cancelled')),
+                {
+                ms.checked(
+                    "status",
+                    "'planned', 'booked', 'in_progress', 'completed', 'cancelled'",
+                    "planned",
+                )
+            }
                 maintenance_record_id INTEGER
                     REFERENCES maintenance_records(id),
                 notes TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL, created_at TEXT NOT NULL,
@@ -131,11 +140,13 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.SERVICE_FK}
                 out_unit_id INTEGER NOT NULL REFERENCES stock_units(id),
                 in_unit_id INTEGER NOT NULL REFERENCES stock_units(id),
-                reason TEXT NOT NULL CHECK (reason IN (
-                    'failure', 'maintenance', 'short_formation',
-                    'step_up', 'contingency')),
-                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN
-                    ('planned', 'applied', 'cancelled')),
+                {
+                ms.checked(
+                    "reason",
+                    "'failure', 'maintenance', 'short_formation', 'step_up', 'contingency'",
+                )
+            }
+                {ms.checked("status", "'planned', 'applied', 'cancelled'", "planned")}
                 seats_before INTEGER NOT NULL DEFAULT 0
                     CHECK (seats_before BETWEEN 0 AND 5000),
                 seats_after INTEGER NOT NULL DEFAULT 0
@@ -164,18 +175,20 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (planned_seats BETWEEN 1 AND 5000),
                 actual_seats INTEGER NOT NULL
                     CHECK (actual_seats BETWEEN 0 AND 5000),
-                cause TEXT NOT NULL CHECK (cause IN (
-                    'stock_failure', 'maintenance', 'crew_shortage',
-                    'disruption', 'other')),
+                {
+                ms.checked(
+                    "cause",
+                    "'stock_failure', 'maintenance', 'crew_shortage', 'disruption', 'other'",
+                )
+            }
                 mitigation TEXT NOT NULL DEFAULT 'none' CHECK (
                     mitigation IN ('none', 'step_up', 'strengthen',
                     'cancel_service', 'accept')),
-                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN (
-                    'open', 'mitigated', 'closed')),
+                {ms.checked("status", "'open', 'mitigated', 'closed'", "open")}
                 notice_issued INTEGER NOT NULL DEFAULT 0
                     CHECK (notice_issued IN (0, 1)),
-                recorded_by TEXT NOT NULL, created_at TEXT NOT NULL,
-                closed_by TEXT, closed_at TEXT,
+                {ms.RECORDED_BY_AT}
+                {ms.CLOSED}
                 CHECK (actual_seats < planned_seats),
                 CHECK ((status = 'closed') = (closed_by IS NOT NULL)),
                 CHECK ((closed_by IS NULL) = (closed_at IS NULL))
@@ -190,8 +203,7 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 id INTEGER PRIMARY KEY, diagram_id INTEGER NOT NULL
                     REFERENCES unit_diagrams(id) ON DELETE CASCADE,
                 crew_id INTEGER NOT NULL REFERENCES crew_members(id),
-                role TEXT NOT NULL CHECK (role IN (
-                    'driver', 'conductor', 'shunter')),
+                {ms.checked("role", "'driver', 'conductor', 'shunter'")}
                 from_seq INTEGER NOT NULL CHECK (from_seq >= 1),
                 to_seq INTEGER NOT NULL CHECK (to_seq >= 1),
                 {ms.CREATED_BY_AT}

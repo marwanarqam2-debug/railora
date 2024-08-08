@@ -42,16 +42,15 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         1,
         (
-            """
+            f"""
             CREATE TABLE stations (
-                code TEXT PRIMARY KEY,
+                {ms.CODE_PK}
                 name TEXT NOT NULL,
                 platforms INTEGER NOT NULL CHECK (platforms BETWEEN 1 AND 40),
                 zone INTEGER NOT NULL CHECK (zone BETWEEN 1 AND 99),
                 step_free INTEGER NOT NULL DEFAULT 0 CHECK (step_free IN (0, 1)),
                 opened_on TEXT,
-                created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                {ms.CREATED_END}
             )
             """,
             f"""
@@ -93,9 +92,8 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.ID_PK}
                 code TEXT NOT NULL,
                 service_date TEXT NOT NULL,
-                kind TEXT NOT NULL CHECK (kind IN ('passenger', 'freight', 'empty')),
-                status TEXT NOT NULL DEFAULT 'draft'
-                    CHECK (status IN ('draft', 'published', 'completed', 'cancelled')),
+                {ms.checked("kind", "'passenger', 'freight', 'empty'")}
+                {ms.checked("status", "'draft', 'published', 'completed', 'cancelled'", "draft")}
                 created_by TEXT NOT NULL,
                 {ms.CREATED_AT}
                 UNIQUE (code, service_date)
@@ -126,15 +124,17 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE stock_units (
                 {ms.ID_PK}
                 code TEXT NOT NULL UNIQUE,
-                kind TEXT NOT NULL CHECK (kind IN ('locomotive', 'dmu', 'emu', 'coach', 'wagon')),
-                power TEXT NOT NULL CHECK (power IN ('diesel', 'electric', 'none')),
+                {ms.checked("kind", "'locomotive', 'dmu', 'emu', 'coach', 'wagon'")}
+                {ms.checked("power", "'diesel', 'electric', 'none'")}
                 seats INTEGER NOT NULL DEFAULT 0 CHECK (seats BETWEEN 0 AND 1000),
                 max_speed_kmh INTEGER NOT NULL CHECK (max_speed_kmh BETWEEN 10 AND 350),
                 home_station TEXT NOT NULL REFERENCES stations(code),
-                status TEXT NOT NULL DEFAULT 'available'
-                    CHECK (status IN ('available', 'maintenance', 'failed', 'withdrawn')),
-                created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                {
+                ms.checked(
+                    "status", "'available', 'maintenance', 'failed', 'withdrawn'", "available"
+                )
+            }
+                {ms.CREATED_END}
             )
             """,
             """
@@ -149,10 +149,9 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.ID_PK}
                 code TEXT NOT NULL UNIQUE,
                 name TEXT NOT NULL,
-                role TEXT NOT NULL CHECK (role IN ('driver', 'conductor', 'shunter')),
+                {ms.checked("role", "'driver', 'conductor', 'shunter'")}
                 home_station TEXT NOT NULL REFERENCES stations(code),
-                created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                {ms.CREATED_END}
             )
             """,
             f"""
@@ -188,8 +187,7 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 first_class_percent INTEGER NOT NULL DEFAULT 150
                     CHECK (first_class_percent BETWEEN 100 AND 400),
                 refundable INTEGER NOT NULL DEFAULT 1 CHECK (refundable IN (0, 1)),
-                created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                {ms.CREATED_END}
             )
             """,
             f"""
@@ -200,10 +198,9 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 fare_id INTEGER NOT NULL REFERENCES fare_products(id),
                 origin_code TEXT NOT NULL REFERENCES stations(code),
                 destination_code TEXT NOT NULL REFERENCES stations(code),
-                travel_class TEXT NOT NULL CHECK (travel_class IN ('standard', 'first')),
-                price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-                status TEXT NOT NULL DEFAULT 'sold'
-                    CHECK (status IN ('sold', 'refunded', 'used')),
+                {ms.TRAVEL_CLASS}
+                {ms.PRICE_NONNEG}
+                {ms.checked("status", "'sold', 'refunded', 'used'", "sold")}
                 sold_by TEXT NOT NULL,
                 sold_at TEXT NOT NULL,
                 refund_cents INTEGER CHECK (refund_cents IS NULL OR refund_cents >= 0),
@@ -221,9 +218,12 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 commodity TEXT NOT NULL,
                 weight_kg INTEGER NOT NULL CHECK (weight_kg BETWEEN 1 AND 200000),
                 rate_cents_per_kg INTEGER NOT NULL CHECK (rate_cents_per_kg >= 0),
-                price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-                status TEXT NOT NULL DEFAULT 'booked'
-                    CHECK (status IN ('booked', 'loaded', 'in_transit', 'delivered', 'cancelled')),
+                {ms.PRICE_NONNEG}
+                {
+                ms.checked(
+                    "status", "'booked', 'loaded', 'in_transit', 'delivered', 'cancelled'", "booked"
+                )
+            }
                 booked_by TEXT NOT NULL,
                 booked_at TEXT NOT NULL
             )
@@ -242,9 +242,14 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 possession_date TEXT NOT NULL,
                 start_min INTEGER NOT NULL CHECK (start_min BETWEEN 0 AND 2879),
                 end_min INTEGER NOT NULL CHECK (end_min BETWEEN 0 AND 2879),
-                reason TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'proposed'
-                    CHECK (status IN ('proposed', 'approved', 'active', 'completed', 'cancelled')),
+                {ms.REASON}
+                {
+                ms.checked(
+                    "status",
+                    "'proposed', 'approved', 'active', 'completed', 'cancelled'",
+                    "proposed",
+                )
+            }
                 created_by TEXT NOT NULL,
                 approved_by TEXT,
                 {ms.CREATED_AT}
@@ -255,14 +260,12 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE incidents (
                 {ms.ID_PK}
                 {ms.SERVICE_FK}
-                category TEXT NOT NULL
-                    CHECK (category IN ('signal', 'track', 'stock', 'crew', 'weather', 'other')),
-                severity TEXT NOT NULL CHECK (severity IN ('minor', 'major', 'critical')),
+                {ms.checked("category", "'signal', 'track', 'stock', 'crew', 'weather', 'other'")}
+                {ms.SEVERITY}
                 delay_min INTEGER NOT NULL DEFAULT 0 CHECK (delay_min BETWEEN 0 AND 10000),
                 at_station TEXT REFERENCES stations(code),
-                description TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open'
-                    CHECK (status IN ('open', 'investigating', 'resolved')),
+                {ms.DESCRIPTION}
+                {ms.checked("status", "'open', 'investigating', 'resolved'", "open")}
                 reported_by TEXT NOT NULL,
                 reported_at TEXT NOT NULL,
                 resolved_by TEXT,
@@ -276,12 +279,11 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         6,
         (
-            """
+            f"""
             CREATE TABLE actors (
                 name TEXT PRIMARY KEY,
-                role TEXT NOT NULL CHECK (role IN ('admin', 'operator', 'viewer')),
-                created_by TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                {ms.checked("role", "'admin', 'operator', 'viewer'")}
+                {ms.CREATED_END}
             )
             """,
             """
@@ -304,12 +306,11 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 fare_id INTEGER NOT NULL REFERENCES fare_products(id),
                 origin_code TEXT NOT NULL REFERENCES stations(code),
                 destination_code TEXT NOT NULL REFERENCES stations(code),
-                travel_class TEXT NOT NULL CHECK (travel_class IN ('standard', 'first')),
+                {ms.TRAVEL_CLASS}
                 valid_from TEXT NOT NULL,
                 valid_to TEXT NOT NULL,
-                price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-                status TEXT NOT NULL DEFAULT 'active'
-                    CHECK (status IN ('active', 'refunded')),
+                {ms.PRICE_NONNEG}
+                {ms.checked("status", "'active', 'refunded'", "active")}
                 sold_by TEXT NOT NULL,
                 sold_at TEXT NOT NULL,
                 refund_cents INTEGER CHECK (refund_cents IS NULL OR refund_cents >= 0),
@@ -331,11 +332,14 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.ID_PK}
                 consignment_id INTEGER NOT NULL
                     REFERENCES consignments(id) ON DELETE CASCADE,
-                status TEXT NOT NULL
-                    CHECK (status IN ('booked', 'loaded', 'in_transit', 'delivered',
-                                      'cancelled', 'amended')),
+                {
+                ms.checked(
+                    "status",
+                    "'booked', 'loaded', 'in_transit', 'delivered', 'cancelled', 'amended'",
+                )
+            }
                 actor TEXT NOT NULL,
-                note TEXT NOT NULL DEFAULT '',
+                {ms.NOTE}
                 created_at TEXT NOT NULL
             )
             """,
@@ -359,11 +363,10 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.ID_PK}
                 incident_id INTEGER NOT NULL
                     REFERENCES incidents(id) ON DELETE CASCADE,
-                title TEXT NOT NULL,
+                {ms.TITLE}
                 owner TEXT NOT NULL,
                 due_date TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open'
-                    CHECK (status IN ('open', 'done', 'cancelled')),
+                {ms.checked("status", "'open', 'done', 'cancelled'", "open")}
                 created_by TEXT NOT NULL,
                 {ms.CREATED_AT}
                 closed_by TEXT,

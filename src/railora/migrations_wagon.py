@@ -31,11 +31,68 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
+_VOCAB_WAGON_TYPE_OPEN = ms.checked(
+    "wagon_type",
+    "'open', 'covered', 'flat', 'tank', 'hopper', 'container', 'refrigerated', "
+    "'bulk', 'car_carrier', 'timber'",
+)
+_VOCAB_BRAKE_SYSTEM_AIR = ms.checked(
+    "brake_system", "'air', 'vacuum', 'electropneumatic', 'dual', 'none'", "air"
+)
+_VOCAB_COUPLER_KIND_SCREW = ms.checked(
+    "coupler_kind", "'screw', 'automatic', 'buckeye', 'bar'", "screw"
+)
+
 _WAGON_FK = "unit_id INTEGER NOT NULL REFERENCES stock_units(id),"
 _TERMINAL_FK = "terminal_code TEXT NOT NULL REFERENCES freight_terminals(code),"
 _HAZARD = (
     "hazard_class TEXT NOT NULL DEFAULT 'none' CHECK (hazard_class IN "
     "('none', 'flammable', 'corrosive', 'toxic', 'explosive')),"
+)
+
+
+_OUTCOME = "outcome_note TEXT NOT NULL DEFAULT '',"
+_CAPACITY = "capacity_wagons INTEGER NOT NULL CHECK (capacity_wagons BETWEEN 1 AND 500),"
+_WINDOW = (
+    "starts_min INTEGER NOT NULL CHECK (starts_min BETWEEN 0 AND 1439),\n"
+    "                ends_min INTEGER NOT NULL CHECK (ends_min BETWEEN 1 AND 1440),"
+)
+_WINDOW_CHECK = "CHECK (ends_min > starts_min)"
+_INSPECTION_KIND = ms.checked(
+    "kind", "'periodic', 'pre_departure', 'brake_test', 'damage', 'overhaul', 'acceptance'"
+)
+_INSPECTION_RESULT = ms.checked("result", "'pass', 'conditional', 'fail'")
+_DEFECT_CATEGORY = ms.checked(
+    "category",
+    "'brake', 'wheel', 'body', 'coupler', 'door', 'load_securing', 'lighting', 'other'",
+)
+_DEFECT_SEVERITY = ms.checked("severity", "'minor', 'major', 'critical'")
+_DEFECT_STATUS = ms.checked("status", "'open', 'repairing', 'rectified', 'deferred'", "open")
+_DETENTION_REASON = ms.checked(
+    "reason", "'defect', 'inspection', 'customs', 'loading', 'damage', 'documentation', 'other'"
+)
+_DETENTION_STATUS = ms.checked("status", "'detained', 'released'", "detained")
+_LOAD_STATE = ms.checked("load_state", "'loaded', 'empty'")
+_ASSIGNMENT_STATUS = ms.checked(
+    "status",
+    "'planned', 'loaded', 'in_transit', 'arrived', 'unloading', 'released', 'cancelled'",
+    "planned",
+)
+_SLOT_KIND = ms.checked("kind", "'loading', 'unloading', 'inspection', 'shunting'")
+_SLOT_STATUS = ms.checked("status", "'open', 'closed', 'cancelled'", "open")
+_BOOKING_STATUS = ms.checked("status", "'booked', 'completed', 'cancelled', 'no_show'", "booked")
+_LINK_STATUS = ms.checked("status", "'open', 'closed'", "open")
+_DIRECTION = ms.checked("direction", "'inbound', 'outbound', 'internal'")
+_JOB_STATUS = ms.checked("status", "'planned', 'authorised', 'completed', 'cancelled'", "planned")
+_DEMURRAGE_STATUS = ms.checked("status", "'assessed', 'waived', 'disputed', 'settled'", "assessed")
+_HAZARD_A = ms.checked("hazard_a", "'flammable', 'corrosive', 'toxic', 'explosive'")
+_HAZARD_B = ms.checked("hazard_b", "'flammable', 'corrosive', 'toxic', 'explosive'")
+_RULE_KIND = ms.checked("rule", "'forbidden', 'separation'")
+_RULE_STATUS = ms.checked("status", "'active', 'retired'", "active")
+_SLA_METRIC = ms.checked("metric", "'on_time_percent', 'transit_days', 'wagon_supply_percent'")
+_SLA_STATUS = ms.checked("status", "'active', 'suspended', 'ended'", "active")
+_ASSESSMENT_STATUS = ms.checked(
+    "status", "'assessed', 'acknowledged', 'disputed', 'settled'", "assessed"
 )
 
 WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
@@ -50,18 +107,13 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             f"""
             CREATE TABLE wagon_profiles (
                 {_WAGON_FK}
-                wagon_type TEXT NOT NULL CHECK (wagon_type IN (
-                    'open', 'covered', 'flat', 'tank', 'hopper',
-                    'container', 'refrigerated', 'bulk', 'car_carrier',
-                    'timber')),
+                {_VOCAB_WAGON_TYPE_OPEN}
                 tare_kg INTEGER NOT NULL DEFAULT 0
                     CHECK (tare_kg BETWEEN 0 AND 200000),
                 volume_litres INTEGER NOT NULL DEFAULT 0
                     CHECK (volume_litres BETWEEN 0 AND 10000000),
-                brake_system TEXT NOT NULL DEFAULT 'air' CHECK (brake_system IN (
-                    'air', 'vacuum', 'electropneumatic', 'dual', 'none')),
-                coupler_kind TEXT NOT NULL DEFAULT 'screw' CHECK (coupler_kind IN (
-                    'screw', 'automatic', 'buckeye', 'bar')),
+                {_VOCAB_BRAKE_SYSTEM_AIR}
+                {_VOCAB_COUPLER_KIND_SCREW}
                 loading_gauge TEXT NOT NULL DEFAULT 'standard',
                 owner_code TEXT REFERENCES freight_customers(code),
                 permitted_hazards TEXT NOT NULL DEFAULT 'none',
@@ -84,16 +136,13 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE wagon_inspections (
                 {ms.REFERENCE_ID}
                 {_WAGON_FK}
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'periodic', 'pre_departure', 'brake_test', 'damage',
-                    'overhaul', 'acceptance')),
-                inspected_on TEXT NOT NULL, inspector TEXT NOT NULL,
-                result TEXT NOT NULL CHECK (result IN (
-                    'pass', 'conditional', 'fail')),
+                {_INSPECTION_KIND}
+                {ms.INSPECTED_BY}
+                {_INSPECTION_RESULT}
                 next_due_on TEXT NOT NULL,
                 brake_force_kn INTEGER CHECK (brake_force_kn IS NULL
                     OR brake_force_kn BETWEEN 0 AND 10000),
-                note TEXT NOT NULL DEFAULT '',
+                {ms.NOTE}
                 {ms.CREATED_BY_AT}
                 CHECK (next_due_on >= inspected_on)
             )
@@ -109,18 +158,14 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 {_WAGON_FK}
                 inspection_id INTEGER REFERENCES wagon_inspections(id),
-                category TEXT NOT NULL CHECK (category IN (
-                    'brake', 'wheel', 'body', 'coupler', 'door',
-                    'load_securing', 'lighting', 'other')),
-                severity TEXT NOT NULL CHECK (severity IN (
-                    'minor', 'major', 'critical')),
-                description TEXT NOT NULL,
+                {_DEFECT_CATEGORY}
+                {_DEFECT_SEVERITY}
+                {ms.DESCRIPTION}
                 reported_on TEXT NOT NULL, due_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN (
-                    'open', 'repairing', 'rectified', 'deferred')),
+                {_DEFECT_STATUS}
                 evidence TEXT NOT NULL DEFAULT '',
                 {ms.CREATED_BY_AT}
-                closed_by TEXT, closed_at TEXT,
+                {ms.CLOSED}
                 CHECK (due_on >= reported_on)
             )
             """,
@@ -135,13 +180,10 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 {_WAGON_FK}
                 terminal_code TEXT REFERENCES freight_terminals(code),
-                reason TEXT NOT NULL CHECK (reason IN (
-                    'defect', 'inspection', 'customs', 'loading',
-                    'damage', 'documentation', 'other')),
+                {_DETENTION_REASON}
                 authority TEXT NOT NULL, detained_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'detained' CHECK (status IN (
-                    'detained', 'released')),
-                note TEXT NOT NULL DEFAULT '',
+                {_DETENTION_STATUS}
+                {ms.NOTE}
                 {ms.CREATED_BY_AT}
                 released_on TEXT, released_by TEXT,
                 CHECK (released_on IS NULL OR released_on >= detained_on)
@@ -165,8 +207,7 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     REFERENCES freight_terminals(code),
                 destination_terminal TEXT NOT NULL
                     REFERENCES freight_terminals(code),
-                load_state TEXT NOT NULL CHECK (load_state IN (
-                    'loaded', 'empty')),
+                {_LOAD_STATE}
                 commodity TEXT NOT NULL DEFAULT '',
                 {_HAZARD}
                 weight_kg INTEGER NOT NULL DEFAULT 0
@@ -174,9 +215,7 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 planned_depart_on TEXT NOT NULL,
                 planned_arrive_on TEXT NOT NULL,
                 departed_on TEXT, arrived_on TEXT, released_on TEXT,
-                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
-                    'planned', 'loaded', 'in_transit', 'arrived',
-                    'unloading', 'released', 'cancelled')),
+                {_ASSIGNMENT_STATUS}
                 {ms.CREATED_BY_AT}
                 CHECK (origin_terminal <> destination_terminal),
                 CHECK (planned_arrive_on >= planned_depart_on),
@@ -200,16 +239,12 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 {_TERMINAL_FK}
                 slot_date TEXT NOT NULL,
-                starts_min INTEGER NOT NULL CHECK (starts_min BETWEEN 0 AND 1439),
-                ends_min INTEGER NOT NULL CHECK (ends_min BETWEEN 1 AND 1440),
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'loading', 'unloading', 'inspection', 'shunting')),
-                capacity_wagons INTEGER NOT NULL
-                    CHECK (capacity_wagons BETWEEN 1 AND 500),
-                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN (
-                    'open', 'closed', 'cancelled')),
+                {_WINDOW}
+                {_SLOT_KIND}
+                {_CAPACITY}
+                {_SLOT_STATUS}
                 {ms.CREATED_BY_AT}
-                CHECK (ends_min > starts_min)
+                {_WINDOW_CHECK}
             )
             """,
             "CREATE INDEX terminal_slots_day_idx "
@@ -221,10 +256,9 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     REFERENCES terminal_handling_slots(id) ON DELETE CASCADE,
                 assignment_id INTEGER REFERENCES wagon_assignments(id),
                 {_WAGON_FK}
-                status TEXT NOT NULL DEFAULT 'booked' CHECK (status IN (
-                    'booked', 'completed', 'cancelled', 'no_show')),
+                {_BOOKING_STATUS}
                 {ms.CREATED_BY_AT}
-                closed_by TEXT, closed_at TEXT
+                {ms.CLOSED[:-1]}
             )
             """,
             "CREATE INDEX terminal_bookings_slot_idx ON terminal_slot_bookings(slot_id, status)",
@@ -239,12 +273,10 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {_TERMINAL_FK}
                 code TEXT NOT NULL, name TEXT NOT NULL,
                 depot_code TEXT REFERENCES depots(code),
-                capacity_wagons INTEGER NOT NULL
-                    CHECK (capacity_wagons BETWEEN 1 AND 500),
+                {_CAPACITY}
                 max_length_m INTEGER NOT NULL DEFAULT 0
                     CHECK (max_length_m BETWEEN 0 AND 10000),
-                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN (
-                    'open', 'closed')),
+                {_LINK_STATUS}
                 {ms.CREATED_BY_AT}
                 UNIQUE (terminal_code, code)
             )
@@ -254,18 +286,15 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 link_id INTEGER NOT NULL REFERENCES terminal_shunt_links(id),
                 {_WAGON_FK}
-                direction TEXT NOT NULL CHECK (direction IN (
-                    'inbound', 'outbound', 'internal')),
+                {_DIRECTION}
                 planned_on TEXT NOT NULL,
-                starts_min INTEGER NOT NULL CHECK (starts_min BETWEEN 0 AND 1439),
-                ends_min INTEGER NOT NULL CHECK (ends_min BETWEEN 1 AND 1440),
+                {_WINDOW}
                 driver_code TEXT NOT NULL, shunter_code TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
-                    'planned', 'authorised', 'completed', 'cancelled')),
+                {_JOB_STATUS}
                 reason TEXT NOT NULL DEFAULT '',
                 {ms.CREATED_BY_AT}
                 authorised_by TEXT, completed_by TEXT, completed_at TEXT,
-                CHECK (ends_min > starts_min)
+                {_WINDOW_CHECK}
             )
             """,
             "CREATE INDEX terminal_shunt_jobs_link_idx "
@@ -287,12 +316,11 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (chargeable_days BETWEEN 0 AND 3650),
                 rate_cents_per_day INTEGER NOT NULL
                     CHECK (rate_cents_per_day BETWEEN 0 AND 10000000),
-                amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+                {ms.AMOUNT_NONNEG}
                 assessed_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'assessed' CHECK (status IN (
-                    'assessed', 'waived', 'disputed', 'settled')),
+                {_DEMURRAGE_STATUS}
                 {ms.CREATED_BY_AT}
-                closed_by TEXT, closed_at TEXT,
+                {ms.CLOSED}
                 outcome_note TEXT NOT NULL DEFAULT ''
             )
             """,
@@ -306,16 +334,13 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             f"""
             CREATE TABLE dg_segregation_rules (
                 {ms.REFERENCE_ID}
-                hazard_a TEXT NOT NULL CHECK (hazard_a IN (
-                    'flammable', 'corrosive', 'toxic', 'explosive')),
-                hazard_b TEXT NOT NULL CHECK (hazard_b IN (
-                    'flammable', 'corrosive', 'toxic', 'explosive')),
-                rule TEXT NOT NULL CHECK (rule IN ('forbidden', 'separation')),
+                {_HAZARD_A}
+                {_HAZARD_B}
+                {_RULE_KIND}
                 separation_wagons INTEGER NOT NULL DEFAULT 0
                     CHECK (separation_wagons BETWEEN 0 AND 50),
-                note TEXT NOT NULL DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'active' CHECK (status IN (
-                    'active', 'retired')),
+                {ms.NOTE}
+                {_RULE_STATUS}
                 {ms.CREATED_BY_AT}
                 CHECK (hazard_a < hazard_b),
                 CHECK (rule <> 'separation' OR separation_wagons >= 1)
@@ -348,8 +373,7 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     REFERENCES freight_customers(code),
                 origin_terminal TEXT REFERENCES freight_terminals(code),
                 destination_terminal TEXT REFERENCES freight_terminals(code),
-                metric TEXT NOT NULL CHECK (metric IN (
-                    'on_time_percent', 'transit_days', 'wagon_supply_percent')),
+                {_SLA_METRIC}
                 target_tenths INTEGER NOT NULL
                     CHECK (target_tenths BETWEEN 0 AND 10000),
                 penalty_cents_per_point INTEGER NOT NULL DEFAULT 0
@@ -357,8 +381,7 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 bonus_cents_per_point INTEGER NOT NULL DEFAULT 0
                     CHECK (bonus_cents_per_point BETWEEN 0 AND 10000000),
                 starts_on TEXT NOT NULL, ends_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'active' CHECK (status IN (
-                    'active', 'suspended', 'ended')),
+                {_SLA_STATUS}
                 {ms.CREATED_BY_AT}
                 CHECK (ends_on >= starts_on),
                 CHECK (origin_terminal IS NULL OR destination_terminal IS NULL
@@ -384,11 +407,10 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (penalty_cents >= 0),
                 bonus_cents INTEGER NOT NULL DEFAULT 0
                     CHECK (bonus_cents >= 0),
-                status TEXT NOT NULL DEFAULT 'assessed' CHECK (status IN (
-                    'assessed', 'acknowledged', 'disputed', 'settled')),
+                {_ASSESSMENT_STATUS}
                 {ms.CREATED_BY_AT}
-                closed_by TEXT, closed_at TEXT,
-                outcome_note TEXT NOT NULL DEFAULT '',
+                {ms.CLOSED}
+                {_OUTCOME}
                 CHECK (period_to >= period_from),
                 UNIQUE (sla_id, period_from, period_to)
             )
