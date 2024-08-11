@@ -349,9 +349,5 @@ WAGON_COMMANDS: dict[str, handlers.Handler] = {
     "sla-board": handlers.call(sla.sla_board, "on_date"),
     "utilisation": handlers.call(analytics.utilisation, "from_date", "to_date"),
     "availability": handlers.call(analytics.availability, "on_date", wagon_type="type"),
-    "digest": handlers.call(analytics.digest, "from_date", "to_date", on_date=None),
-    "trend": handlers.call(analytics.trend, "from_date", "to_date"),
-    "export": handlers.call(analytics.export_csv, "kind"),
-    "snapshot": lambda _args, store: analytics.snapshot(store),
-    **handlers.reference_commands(reference.serving),
+    **handlers.analytics_commands(analytics, reference.serving),
 }

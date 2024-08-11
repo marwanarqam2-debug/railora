@@ -163,9 +163,5 @@ WELFARE_COMMANDS: dict[str, handlers.Handler] = {
     "reassessment": lambda args, store: competence.reassessment_due(
         store, on_date=args.on_date, within_days=args.within_days or 90
     ),
-    "digest": handlers.call(analytics.digest, "from_date", "to_date", on_date=None),
-    "trend": handlers.call(analytics.trend, "from_date", "to_date"),
-    "export": handlers.call(analytics.export_csv, "kind"),
-    "snapshot": lambda _args, store: analytics.snapshot(store),
-    **handlers.reference_commands(reference.serving),
+    **handlers.analytics_commands(analytics, reference.serving),
 }

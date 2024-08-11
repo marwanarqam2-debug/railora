@@ -11,136 +11,194 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from railora.cli_parser_helpers import args, group, named_leaves, note, on, range_args, status
-from railora.freight_flows import FLOW_STATUSES
+from railora import cli_parser_helpers as helpers
 
 if TYPE_CHECKING:
-    from railora.cli_parser_helpers import SubParsers
+    import argparse
 
 
-def add_freight_commands(commands: SubParsers) -> None:
+def _note(parser: argparse.ArgumentParser) -> None:
+    helpers.option_flags(parser, "--note")
+
+
+def _weight_note(parser: argparse.ArgumentParser) -> None:
+    helpers.int_flags(parser, "--weight-kg", required=True)
+    _note(parser)
+
+
+def _on_note(parser: argparse.ArgumentParser) -> None:
+    helpers.on(parser, required=True)
+    _note(parser)
+
+
+def add_freight_commands(commands: helpers.SubParsers) -> None:
     """Declare the freight command group."""
-    freight_cmd = group(commands, "freight", "freight consignments")
-    gbook = freight_cmd.add_parser("book", help="book a consignment")
-    args(gbook, "service", "date")
-    args(gbook, "origin", "destination")
-    gbook.add_argument("--commodity", required=True)
-    gbook.add_argument("--weight-kg", type=int, required=True)
-    gbook.add_argument("--rate-per-kg", required=True, help="rate per kg, e.g. 0.12")
-    named_leaves(freight_cmd, ("load", "depart", "cancel"), "a consignment", with_note=True)
-    gdeliver = freight_cmd.add_parser("deliver", help="deliver against proof of receipt")
-    args(gdeliver, "reference")
-    gdeliver.add_argument("--received-by", required=True, help="who signed for the goods")
-    gdeliver.add_argument("--proof", required=True, help="evidence, e.g. POD-1234")
-    on(gdeliver)
-    note(gdeliver)
-    named_leaves(freight_cmd, ("show", "events"), "a consignment")
-    gamend = freight_cmd.add_parser("amend", help="amend booked weight before loading")
-    args(gamend, "reference")
-    gamend.add_argument("--weight-kg", type=int, required=True)
-    note(gamend)
-    gsplit = freight_cmd.add_parser("split", help="split a booked consignment in two")
-    args(gsplit, "reference")
-    gsplit.add_argument("--weight-kg", type=int, required=True)
-    note(gsplit)
-    gmerge = freight_cmd.add_parser("merge", help="merge two identical booked consignments")
-    args(gmerge, "reference", "other_reference")
-    note(gmerge)
-    greport = freight_cmd.add_parser("report", help="freight by commodity and status")
-    range_args(greport)
-    gcust_add = freight_cmd.add_parser("customer-add", help="add a freight customer")
-    args(gcust_add, "code", "name")
-    gcust_add.add_argument("--credit-limit", required=True, help="credit limit, e.g. 5000.00")
-    gcust_add.add_argument("--terms-days", type=int, default=30)
-    gcust_list = freight_cmd.add_parser("customer-list", help="list freight customers")
-    status(gcust_list)
-    named_leaves(
-        freight_cmd, ("customer-suspend", "customer-reactivate"), "a freight customer", "code"
-    )
-    ginv_create = freight_cmd.add_parser("invoice-create", help="draft an invoice")
-    ginv_create.add_argument("customer")
-    ginv_create.add_argument("references", nargs="+", help="delivered consignment references")
-    ginv_issue = freight_cmd.add_parser("invoice-issue", help="issue a draft invoice")
-    args(ginv_issue, "reference")
-    on(ginv_issue)
-    ginv_show = freight_cmd.add_parser("invoice-show", help="show an invoice in full")
-    args(ginv_show, "reference")
-    ginv_list = freight_cmd.add_parser("invoice-list", help="list freight invoices")
-    status(ginv_list)
-    ginv_list.add_argument("--customer", default=None)
-    ginv_void = freight_cmd.add_parser("invoice-void", help="void an unpaid invoice")
-    args(ginv_void, "reference")
-    ginv_void.add_argument("--reason", required=True)
-    ginv_pay = freight_cmd.add_parser("invoice-pay", help="record an invoice payment")
-    args(ginv_pay, "reference")
-    ginv_pay.add_argument("--amount", required=True, help="payment amount, e.g. 120.00")
-    ginv_pay.add_argument("--method", default="bank_transfer")
-    on(ginv_pay)
-    ginv_credit = freight_cmd.add_parser("invoice-credit", help="credit an open invoice")
-    args(ginv_credit, "reference")
-    ginv_credit.add_argument("--amount", required=True, help="credit amount, e.g. 20.00")
-    ginv_credit.add_argument("--reason", required=True)
-    on(ginv_credit)
-    ginv_overdue = freight_cmd.add_parser("invoice-overdue", help="open invoices past due")
-    on(ginv_overdue, required=True)
-    gstatement = freight_cmd.add_parser("customer-statement", help="customer statement")
-    gstatement.add_argument("customer")
-    range_args(gstatement)
-    ginv_report = freight_cmd.add_parser("invoice-report", help="invoices by customer/status")
-    range_args(ginv_report)
-    ginv_aging = freight_cmd.add_parser("invoice-aging", help="open balances by age")
-    on(ginv_aging, required=True)
-    glist = freight_cmd.add_parser("list", help="list consignments for a service")
-    args(glist, "service", "date")
-    status(glist)
+    freight = helpers.group(commands, "freight", "freight consignments")
 
-    tadd = freight_cmd.add_parser("terminal-add", help="open a freight terminal")
-    args(tadd, "code", "station", "name")
-    tadd.add_argument("--capacity-kg", type=int, required=True, help="handling kg per day")
-    tadd.add_argument("--handling-fee", default=None, help="per tonne, e.g. 2.50")
-    tadd.add_argument("--dwell-fee", default=None, help="per tonne-day, e.g. 1.00")
-    tlist = freight_cmd.add_parser("terminal-list", help="list freight terminals")
-    status(tlist)
-    named_leaves(freight_cmd, ("terminal-close", "terminal-reopen"), "a freight terminal", "code")
-    scap = freight_cmd.add_parser("section-capacity", help="set daily freight kg on a section")
-    args(scap, "origin", "destination")
-    scap.add_argument("--capacity-kg", type=int, required=True)
-    fplan = freight_cmd.add_parser("flow-plan", help="plan a multi-leg freight flow")
-    args(fplan, "origin", "destination")
-    fplan.add_argument("--commodity", required=True)
-    fplan.add_argument("--weight-kg", type=int, required=True)
-    fplan.add_argument("--rate-per-tonne-km", required=True, help="rate, e.g. 0.05")
-    fplan.add_argument("--hazard", default="none", help="dangerous-goods class")
-    fplan.add_argument("--customer", default=None)
-    on(fplan, required=True)
-    flist = freight_cmd.add_parser("flow-list", help="list freight flows")
-    flist.add_argument("--status", default=None, help=f"one of {', '.join(FLOW_STATUSES)}")
-    on(flist)
-    named_leaves(freight_cmd, ("flow-show", "flow-invoice"), "a freight flow")
-    freroute = freight_cmd.add_parser("flow-reroute", help="reroute around closures")
-    args(freroute, "reference")
-    note(freroute)
-    named_leaves(
-        freight_cmd,
-        ("flow-depart", "flow-arrive", "flow-deliver", "flow-cancel"),
-        "a freight flow",
-        with_note=True,
+    book = helpers.leaf(
+        freight, "book", "book a consignment", "service", "date", "origin", "destination"
     )
-    for name in ("flow-hub-arrive", "flow-hub-depart"):
-        sub = freight_cmd.add_parser(name, help=f"{name} at a hub terminal")
-        args(sub, "reference", "terminal")
-        on(sub, required=True)
-        note(sub)
-    freport = freight_cmd.add_parser("flow-report", help="corridors, hubs, bottlenecks")
-    range_args(freport)
-    lcreate = freight_cmd.add_parser("load-create", help="open a wagonload consolidation")
-    args(lcreate, "origin", "destination")
-    lcreate.add_argument("--capacity-kg", type=int, required=True)
-    on(lcreate, required=True)
-    ladd = freight_cmd.add_parser("load-add", help="consolidate a flow into a load")
-    args(ladd, "reference", "flow")
-    named_leaves(
-        freight_cmd, ("load-seal", "load-depart", "load-cancel", "load-show"), "a wagonload"
+    helpers.option_flags(book, "--commodity", "--rate-per-kg", required=True)
+    helpers.int_flags(book, "--weight-kg", required=True)
+    helpers.leaf_table(
+        freight,
+        (
+            ("load", "load a consignment"),
+            ("depart", "depart a consignment"),
+            ("cancel", "cancel a consignment"),
+        ),
+        _note,
+        "reference",
     )
-    llist = freight_cmd.add_parser("load-list", help="list wagonloads")
-    status(llist)
+    deliver = helpers.leaf(freight, "deliver", "deliver against proof of receipt", "reference")
+    helpers.option_flags(deliver, "--received-by", "--proof", required=True)
+    helpers.on(deliver)
+    _note(deliver)
+    helpers.leaf_table(
+        freight,
+        (("show", "show a consignment"), ("events", "events of a consignment")),
+        None,
+        "reference",
+    )
+    helpers.leaf_table(
+        freight,
+        (
+            ("amend", "amend booked weight before loading"),
+            ("split", "split a booked consignment in two"),
+        ),
+        _weight_note,
+        "reference",
+    )
+    merge = helpers.leaf(
+        freight, "merge", "merge two identical booked consignments", "reference", "other_reference"
+    )
+    _note(merge)
+    report = helpers.leaf(freight, "report", "freight by commodity and status")
+    helpers.range_args(report)
+    listing = helpers.leaf(freight, "list", "list consignments for a service", "service", "date")
+    helpers.status(listing)
+
+    customer_add = helpers.leaf(freight, "customer-add", "add a freight customer", "code", "name")
+    helpers.option_flags(customer_add, "--credit-limit", required=True)
+    customer_add.add_argument("--terms-days", type=int, default=30)
+    customer_list = helpers.leaf(freight, "customer-list", "list freight customers")
+    helpers.status(customer_list)
+    helpers.leaf_table(
+        freight,
+        (
+            ("customer-suspend", "suspend a freight customer"),
+            ("customer-reactivate", "reactivate a freight customer"),
+        ),
+        None,
+        "code",
+    )
+
+    invoice_create = helpers.leaf(freight, "invoice-create", "draft an invoice", "customer")
+    invoice_create.add_argument("references", nargs="+", help="delivered consignment references")
+    invoice_issue = helpers.leaf(freight, "invoice-issue", "issue a draft invoice", "reference")
+    helpers.on(invoice_issue)
+    helpers.leaf(freight, "invoice-show", "show an invoice in full", "reference")
+    invoice_list = helpers.leaf(freight, "invoice-list", "list freight invoices")
+    helpers.status(invoice_list)
+    helpers.option_flags(invoice_list, "--customer")
+    invoice_void = helpers.leaf(freight, "invoice-void", "void an unpaid invoice", "reference")
+    helpers.option_flags(invoice_void, "--reason", required=True)
+    invoice_pay = helpers.leaf(freight, "invoice-pay", "record an invoice payment", "reference")
+    helpers.option_flags(invoice_pay, "--amount", required=True)
+    invoice_pay.add_argument("--method", default="bank_transfer")
+    helpers.on(invoice_pay)
+    invoice_credit = helpers.leaf(freight, "invoice-credit", "credit an open invoice", "reference")
+    helpers.option_flags(invoice_credit, "--amount", "--reason", required=True)
+    helpers.on(invoice_credit)
+    overdue = helpers.leaf(freight, "invoice-overdue", "open invoices past due")
+    helpers.on(overdue, required=True)
+    statement = helpers.leaf(freight, "customer-statement", "customer statement", "customer")
+    helpers.range_args(statement)
+    invoice_report = helpers.leaf(freight, "invoice-report", "invoices by customer/status")
+    helpers.range_args(invoice_report)
+    aging = helpers.leaf(freight, "invoice-aging", "open balances by age")
+    helpers.on(aging, required=True)
+
+    terminal_add = helpers.leaf(
+        freight, "terminal-add", "open a freight terminal", "code", "station", "name"
+    )
+    helpers.int_flags(terminal_add, "--capacity-kg", required=True)
+    helpers.option_flags(terminal_add, "--handling-fee", "--dwell-fee")
+    terminal_list = helpers.leaf(freight, "terminal-list", "list freight terminals")
+    helpers.status(terminal_list)
+    helpers.leaf_table(
+        freight,
+        (
+            ("terminal-close", "close a freight terminal"),
+            ("terminal-reopen", "reopen a freight terminal"),
+        ),
+        None,
+        "code",
+    )
+    section_capacity = helpers.leaf(
+        freight, "section-capacity", "set daily freight kg on a section", "origin", "destination"
+    )
+    helpers.int_flags(section_capacity, "--capacity-kg", required=True)
+
+    flow_plan = helpers.leaf(
+        freight, "flow-plan", "plan a multi-leg freight flow", "origin", "destination"
+    )
+    helpers.option_flags(flow_plan, "--commodity", "--rate-per-tonne-km", required=True)
+    helpers.int_flags(flow_plan, "--weight-kg", required=True)
+    flow_plan.add_argument("--hazard", default="none", help="dangerous-goods class")
+    helpers.option_flags(flow_plan, "--customer")
+    helpers.on(flow_plan, required=True)
+    flow_list = helpers.leaf(freight, "flow-list", "list freight flows")
+    helpers.status(flow_list)
+    helpers.on(flow_list)
+    helpers.leaf_table(
+        freight,
+        (("flow-show", "show a freight flow"), ("flow-invoice", "invoice a freight flow")),
+        None,
+        "reference",
+    )
+    flow_reroute = helpers.leaf(freight, "flow-reroute", "reroute around closures", "reference")
+    _note(flow_reroute)
+    helpers.leaf_table(
+        freight,
+        (
+            ("flow-depart", "depart a freight flow"),
+            ("flow-arrive", "arrive a freight flow"),
+            ("flow-deliver", "deliver a freight flow"),
+            ("flow-cancel", "cancel a freight flow"),
+        ),
+        _note,
+        "reference",
+    )
+    helpers.leaf_table(
+        freight,
+        (
+            ("flow-hub-arrive", "flow-hub-arrive at a hub terminal"),
+            ("flow-hub-depart", "flow-hub-depart at a hub terminal"),
+        ),
+        _on_note,
+        "reference",
+        "terminal",
+    )
+    flow_report = helpers.leaf(freight, "flow-report", "corridors, hubs, bottlenecks")
+    helpers.range_args(flow_report)
+
+    load_create = helpers.leaf(
+        freight, "load-create", "open a wagonload consolidation", "origin", "destination"
+    )
+    helpers.int_flags(load_create, "--capacity-kg", required=True)
+    helpers.on(load_create, required=True)
+    helpers.leaf(freight, "load-add", "consolidate a flow into a load", "reference", "flow")
+    helpers.leaf_table(
+        freight,
+        (
+            ("load-seal", "seal a wagonload"),
+            ("load-depart", "depart a wagonload"),
+            ("load-cancel", "cancel a wagonload"),
+            ("load-show", "show a wagonload"),
+        ),
+        None,
+        "reference",
+    )
+    load_list = helpers.leaf(freight, "load-list", "list wagonloads")
+    helpers.status(load_list)

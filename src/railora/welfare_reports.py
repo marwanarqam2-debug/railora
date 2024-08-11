@@ -26,14 +26,6 @@ from railora import (
 from railora.store import Store
 
 
-def _counts(rows: list[object], field: str) -> dict[str, int]:
-    tally: dict[str, int] = {}
-    for row in rows:
-        label = str(getattr(row, field))
-        tally[label] = tally.get(label, 0) + 1
-    return tally
-
-
 def digest(store: Store, from_date: str, to_date: str, *, on_date: str) -> values.Report:
     """The period's fatigue, welfare and competence story on one page."""
     digest_start, digest_end = values.year_range(from_date, to_date)
@@ -111,9 +103,9 @@ def digest(store: Store, from_date: str, to_date: str, *, on_date: str) -> value
         "members_in_rest_breach": rest["members_in_breach"],
         "fatigue_reports": {
             "filed": len(reports),
-            "by_status": _counts(list(reports), "status"),
-            "by_severity": _counts(list(reports), "severity"),
-            "by_source": _counts(list(reports), "source"),
+            "by_status": records.tally(reports, "status"),
+            "by_severity": records.tally(reports, "severity"),
+            "by_source": records.tally(reports, "source"),
         },
         "overdue_mitigations": len(values.report_rows(overdue["overdue_mitigations"])),
         "overdue_welfare_checks": len(values.report_rows(welfare["overdue_checks"])),

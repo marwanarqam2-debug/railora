@@ -14,10 +14,6 @@ from railora import freight_flows, freight_terminals, network, records, values
 from railora.store import Store
 
 
-def _percent(used: int, capacity: int) -> float:
-    return round(100.0 * used / capacity, 1) if capacity else 0.0
-
-
 def flow_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Tonnage by corridor and hub, bottleneck sections, over a range."""
     start, end = values.year_range(from_date, to_date)
@@ -64,7 +60,7 @@ def flow_report(store: Store, from_date: str, to_date: str) -> values.Report:
                 "station": terminal.station_code,
                 "handled_kg": handled,
                 "capacity_kg": capacity,
-                "utilization_percent": _percent(handled, capacity),
+                "utilization_percent": values.ratio_percent(handled, capacity) or 0.0,
             }
         )
     bottlenecks = []
@@ -79,7 +75,7 @@ def flow_report(store: Store, from_date: str, to_date: str) -> values.Report:
                 "section": "-".join((section.from_code, section.to_code)),
                 "weight_kg": used,
                 "capacity_kg": capacity,
-                "utilization_percent": _percent(used, capacity),
+                "utilization_percent": values.ratio_percent(used, capacity) or 0.0,
             }
         )
     bottlenecks.sort(key=lambda entry: -float(str(entry["utilization_percent"])))
