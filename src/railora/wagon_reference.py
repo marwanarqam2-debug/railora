@@ -2,25 +2,22 @@
 
 Planners, terminal staff and customers share words -- cycle time,
 demurrage, segregation, barrier wagon, service level -- that must
-mean one thing when a wagon is argued over. The handbook states
-the working method per topic, the glossary pins each term to the
-meaning the code enforces, and the standards read the enforced
-constants back out of the domain modules, so published guidance
-and refused behaviour cannot drift apart.
+mean one thing when a wagon is argued over. Each handbook topic
+states the working method, each glossary term is pinned to the
+meaning the code enforces, and each standard is read back from the
+domain constants themselves, so guidance and refusal stay aligned.
 """
 
 from __future__ import annotations
 
-from railora import (
-    dangerous_goods,
-    freight_sla,
-    reference_table,
-    terminal_ops,
-    values,
-    wagon_cycles,
-    wagon_inspections,
-    wagons,
-)
+import railora.dangerous_goods as dangerous_goods
+import railora.freight_sla as freight_sla
+import railora.reference_table as reference_table
+import railora.terminal_ops as terminal_ops
+import railora.values as values
+import railora.wagon_cycles as wagon_cycles
+import railora.wagon_inspections as wagon_inspections
+import railora.wagons as wagons
 
 HANDBOOK: dict[str, values.Report] = {
     "registering_a_wagon": {

@@ -132,11 +132,10 @@ list_inspections = records.list_factory(
     _inspection_from_row,
     "i.inspected_on DESC, i.reference",
     (
-        records.store_filter(
-            "unit_code", "i.unit_id", lambda s, c: wagons.require_wagon(s, c).id if c else None
+        wagons.unit_filter("i.unit_id"),
+        *records.choice_filters(
+            ("kind", "i.kind", INSPECTION_KINDS), ("result", "i.result", INSPECTION_RESULTS)
         ),
-        records.choice_filter("kind", "i.kind", INSPECTION_KINDS, field="kind"),
-        records.choice_filter("result", "i.result", INSPECTION_RESULTS, field="result"),
     ),
 )
 
@@ -156,12 +155,12 @@ list_defects = records.list_factory(
     _defect_from_row,
     "d.due_on, d.reference",
     (
-        records.store_filter(
-            "unit_code", "d.unit_id", lambda s, c: wagons.require_wagon(s, c).id if c else None
+        wagons.unit_filter("d.unit_id"),
+        *records.choice_filters(
+            ("status", "d.status", DEFECT_STATUSES),
+            ("severity", "d.severity", DEFECT_SEVERITIES),
+            ("category", "d.category", DEFECT_CATEGORIES),
         ),
-        records.choice_filter("status", "d.status", DEFECT_STATUSES, field="status"),
-        records.choice_filter("severity", "d.severity", DEFECT_SEVERITIES, field="severity"),
-        records.choice_filter("category", "d.category", DEFECT_CATEGORIES, field="category"),
     ),
 )
 
@@ -180,11 +179,10 @@ list_detentions = records.list_factory(
     _detention_from_row,
     "t.detained_on DESC, t.reference",
     (
-        records.store_filter(
-            "unit_code", "t.unit_id", lambda s, c: wagons.require_wagon(s, c).id if c else None
+        wagons.unit_filter("t.unit_id"),
+        *records.choice_filters(
+            ("status", "t.status", DETENTION_STATUSES), ("reason", "t.reason", DETENTION_REASONS)
         ),
-        records.choice_filter("status", "t.status", DETENTION_STATUSES, field="status"),
-        records.choice_filter("reason", "t.reason", DETENTION_REASONS, field="reason"),
         records.code_filter("terminal_code", "t.terminal_code", field="terminal code"),
     ),
 )
@@ -229,22 +227,21 @@ def record_inspection(
         if due < inspected:
             raise ConflictError("next due date is before the inspection", code="inspection_due")
         reference = records.new_reference(store, "wagon_inspections", "WIN")
-        store.insert_audited(
+        records.insert_register(
+            store,
             who,
-            "INSERT INTO wagon_inspections(reference, unit_id, kind, inspected_on, "
-            "inspector, result, next_due_on, brake_force_kn, note, created_by, "
-            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                profile.unit_id,
-                kind,
-                inspected.isoformat(),
-                inspector,
-                result,
-                due.isoformat(),
-                brake_force,
-                note,
-            ),
+            "wagon_inspections",
+            {
+                "reference": reference,
+                "unit_id": profile.unit_id,
+                "kind": kind,
+                "inspected_on": inspected.isoformat(),
+                "inspector": inspector,
+                "result": result,
+                "next_due_on": due.isoformat(),
+                "brake_force_kn": brake_force,
+                "note": note,
+            },
             ("wagon.inspection", "wagon_inspection", reference, f"{profile.unit_code} {result}"),
         )
     return get_inspection(store, reference)
@@ -328,33 +325,27 @@ def report_defect(
                 code="defect_already_open",
             )
         reference = records.new_reference(store, "wagon_defects", "WDF")
-        store.insert_audited(
+        records.insert_register(
+            store,
             who,
-            "INSERT INTO wagon_defects(reference, unit_id, inspection_id, category, "
-            "severity, description, reported_on, due_on, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                unit.id,
-                inspection_id,
-                category,
-                severity,
-                description,
-                reported.isoformat(),
-                due.isoformat(),
-            ),
+            "wagon_defects",
+            {
+                "reference": reference,
+                "unit_id": unit.id,
+                "inspection_id": inspection_id,
+                "category": category,
+                "severity": severity,
+                "description": description,
+                "reported_on": reported.isoformat(),
+                "due_on": due.isoformat(),
+            },
             ("wagon.defect_report", "wagon_defect", reference, f"{unit.code} {severity}"),
         )
     return get_defect(store, reference)
 
 
 def transition_defect(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    target: str,
-    *,
-    evidence: str = "",
+    store: Store, actor: str | None, reference: str, target: str, *, evidence: str = ""
 ) -> WagonDefect:
     """Repair, rectify with evidence, or defer with a stated reason."""
     wanted = values.require_choice(target, DEFECT_STATUSES, field="status")
@@ -370,19 +361,18 @@ def transition_defect(
             f"wagon defect {defect.reference}", defect.status, wanted, _DEFECT_TRANSITIONS
         )
         closing = wanted == "rectified"
-        store.execute(
-            "UPDATE wagon_defects SET status = ?, evidence = ?, closed_by = ?, "
-            "closed_at = ? WHERE id = ?",
-            (
-                wanted,
-                proof or defect.evidence,
-                who if closing else None,
-                utc_now_iso() if closing else None,
-                defect.id,
-            ),
-        )
-        store.audit(
-            who, f"wagon.defect_{wanted}", "wagon_defect", defect.reference, defect.unit_code
+        records.update_status(
+            store,
+            who,
+            "wagon_defects",
+            defect.id,
+            wanted,
+            (f"wagon.defect_{wanted}", "wagon_defect", defect.reference, defect.unit_code),
+            {
+                "evidence": proof or defect.evidence,
+                "closed_by": who if closing else None,
+                "closed_at": utc_now_iso() if closing else None,
+            },
         )
     return get_defect(store, reference)
 
@@ -431,12 +421,19 @@ def detain_wagon(
                 code="wagon_already_detained",
             )
         reference = records.new_reference(store, "wagon_detentions", "WDT")
-        store.insert_audited(
+        records.insert_register(
+            store,
             who,
-            "INSERT INTO wagon_detentions(reference, unit_id, terminal_code, reason, "
-            "authority, detained_on, note, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (reference, unit.id, terminal, reason, authority, detained.isoformat(), note),
+            "wagon_detentions",
+            {
+                "reference": reference,
+                "unit_id": unit.id,
+                "terminal_code": terminal,
+                "reason": reason,
+                "authority": authority,
+                "detained_on": detained.isoformat(),
+                "note": note,
+            },
             ("wagon.detain", "wagon_detention", reference, f"{unit.code} {reason}"),
         )
     return get_detention(store, reference)
@@ -456,17 +453,19 @@ def release_detention(
             )
         if released.isoformat() < detention.detained_on:
             raise ConflictError("release is before the detention", code="detention_release_date")
-        store.execute(
-            "UPDATE wagon_detentions SET status = 'released', released_on = ?, "
-            "released_by = ? WHERE id = ?",
-            (released.isoformat(), who, detention.id),
-        )
-        store.audit(
+        records.update_status(
+            store,
             who,
-            "wagon.detention_release",
-            "wagon_detention",
-            detention.reference,
-            detention.unit_code,
+            "wagon_detentions",
+            detention.id,
+            "released",
+            (
+                "wagon.detention_release",
+                "wagon_detention",
+                detention.reference,
+                detention.unit_code,
+            ),
+            {"released_on": released.isoformat(), "released_by": who},
         )
     return get_detention(store, reference)
 
@@ -532,9 +531,7 @@ def fitness_board(store: Store, on_date: str) -> values.Report:
         ]
         rows.append(
             {
-                "wagon": profile.unit_code,
-                "wagon_type": profile.wagon_type,
-                "status": profile.status,
+                **wagons.identity_fields(profile, owner=False, status=True),
                 "fit": not problems and profile.status == "available",
                 "problems": problems,
                 "open_defects": len(defects),

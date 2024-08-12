@@ -416,6 +416,15 @@ def clock_presentation(start_min: int, end_min: int, day: str, **extra: object) 
     return {**clock_window(start_min, end_min), "date": day, **extra}
 
 
+def tally(rows: list[T], field: str) -> dict[str, int]:
+    """Counts of one attribute across records, the report grouping shape."""
+    counts: dict[str, int] = {}
+    for row in rows:
+        label = str(getattr(row, field))
+        counts[label] = counts.get(label, 0) + 1
+    return counts
+
+
 def ranked_counter(counter: dict[str, int], key: str = "name") -> list[values.Report]:
     """Counter entries under a named key, busiest first, name tie-break."""
     ordered = sorted(counter.items(), key=lambda item: (-item[1], item[0]))
@@ -442,6 +451,59 @@ def range_filter(
     """A report range validated once, with the register filtered to it."""
     first, last = values.year_range_text(from_date, to_date)
     return first, last, in_date_range(items, date_attr, first, last)
+
+
+def insert_register(
+    store: Store,
+    who: str,
+    table: str,
+    values: dict[str, object],
+    audit: tuple[str, str, str | Callable[[int], str], str],
+    *,
+    stamp: tuple[str, str] = ("created_by", "created_at"),
+) -> int:
+    """Insert one stamped register row from named values, audited.
+
+    Register creations restated the same INSERT column list, value
+    tuple and audit tail per table, with the column order stated
+    twice and free to drift from the values. Naming the values once
+    derives both; the stamp pair names the by/at columns the actor
+    and clock fill. Table and column names are literals from the
+    calling module; every value stays a bound parameter.
+    """
+    columns = ", ".join(values)
+    placeholders = ", ".join("?" for _ in values)
+    sql = (
+        f"INSERT INTO {table}({columns}, {stamp[0]}, {stamp[1]}) "  # noqa: S608
+        f"VALUES ({placeholders}, ?, ?)"
+    )
+    return store.insert_audited(who, sql, tuple(values.values()), audit)
+
+
+def update_status(
+    store: Store,
+    who: str,
+    table: str,
+    row_id: int,
+    status: str,
+    audit: tuple[str, str, str, str],
+    extra: dict[str, object] | None = None,
+) -> None:
+    """Set a register row's status (plus closing fields) and audit it.
+
+    Every lifecycle transition ended with the same UPDATE-plus-audit
+    pair, differing only in table, closing columns and audit words;
+    stating the pair once keeps status and audit from drifting.
+    Table and column names are literals from the calling module;
+    every value stays a bound parameter.
+    """
+    columns = {"status": status, **(extra or {})}
+    assignments = ", ".join(f"{column} = ?" for column in columns)
+    store.execute(
+        f"UPDATE {table} SET {assignments} WHERE id = ?",  # noqa: S608
+        (*columns.values(), row_id),
+    )
+    store.audit(who, *audit)
 
 
 def overlap_clash(

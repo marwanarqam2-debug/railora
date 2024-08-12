@@ -73,10 +73,7 @@ def _wagon_window(
     window_days = (last - first).days + 1
     busy_days = loaded_days + empty_days
     return {
-        "wagon": profile.unit_code,
-        "wagon_type": profile.wagon_type,
-        "owner": profile.owner_code,
-        "status": profile.status,
+        **wagons.identity_fields(profile, status=True),
         "window_days": window_days,
         "loaded_days": loaded_days,
         "empty_days": empty_days,
@@ -173,9 +170,7 @@ def availability(store: Store, on_date: str, *, wagon_type: str | None = None) -
                 break
         rows.append(
             {
-                "wagon": profile.unit_code,
-                "wagon_type": profile.wagon_type,
-                "owner": profile.owner_code,
+                **wagons.identity_fields(profile),
                 "capacity_kg": profile.capacity_kg,
                 "home_station": profile.home_station,
                 "available": not problems,
@@ -215,6 +210,16 @@ def wagon_detail(store: Store, unit_code: str, *, on_date: str | None = None) ->
             leg.to_dict()
             for leg in wagon_cycles.list_assignments(store, unit_code=profile.unit_code)
         ],
+    }
+
+
+def _balance_fields(balance: values.Report) -> values.Report:
+    """Loaded/empty/weight fields digest and trend both lift from balance."""
+    return {
+        "loaded_legs": balance["loaded_legs"],
+        "empty_legs": balance["empty_legs"],
+        "empty_percent": balance["empty_percent"],
+        "weight_kg": balance["weight_kg"],
     }
 
 
@@ -277,10 +282,7 @@ def digest(store: Store, from_date: str, to_date: str, *, on_date: str) -> value
         "on_date": judged.isoformat(),
         "fleet": fleet,
         "utilisation_percent": used["utilisation_percent"],
-        "empty_percent": balance["empty_percent"],
-        "loaded_legs": balance["loaded_legs"],
-        "empty_legs": balance["empty_legs"],
-        "weight_kg": balance["weight_kg"],
+        **_balance_fields(balance),
         "fit_wagons": fitness["fit"],
         "unfit_wagons": fitness["unfit"],
         "available_wagons": available["available"],
@@ -317,10 +319,7 @@ def trend(store: Store, from_date: str, to_date: str) -> values.Report:
             {
                 "from": cursor.isoformat(),
                 "to": chunk_end.isoformat(),
-                "loaded_legs": balance["loaded_legs"],
-                "empty_legs": balance["empty_legs"],
-                "empty_percent": balance["empty_percent"],
-                "weight_kg": balance["weight_kg"],
+                **_balance_fields(balance),
                 "defects_reported": len(defects),
                 "critical_defects": sum(1 for defect in defects if defect.severity == "critical"),
                 "demurrage_cents": sum(row.amount_cents for row in assessed),

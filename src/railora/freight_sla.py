@@ -87,8 +87,7 @@ list_slas = records.list_factory(
     "customer_code, reference",
     (
         records.code_filter("customer_code", "customer_code", field="customer code"),
-        records.choice_filter("status", "status", SLA_STATUSES, field="status"),
-        records.choice_filter("metric", "metric", METRICS, field="metric"),
+        *records.choice_filters(("status", "status", SLA_STATUSES), ("metric", "metric", METRICS)),
     ),
 )
 
@@ -160,24 +159,22 @@ def create_sla(store: Store, actor: str | None, draft: SlaDraft) -> ServiceLevel
                 code="sla_overlap",
             )
         reference = records.new_reference(store, "freight_service_levels", "SLA")
-        store.insert_audited(
+        records.insert_register(
+            store,
             who,
-            "INSERT INTO freight_service_levels(reference, customer_code, "
-            "origin_terminal, destination_terminal, metric, target_tenths, "
-            "penalty_cents_per_point, bonus_cents_per_point, starts_on, ends_on, "
-            "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                customer.code,
-                origin,
-                destination,
-                metric,
-                target,
-                penalty,
-                bonus,
-                starts.isoformat(),
-                ends.isoformat(),
-            ),
+            "freight_service_levels",
+            {
+                "reference": reference,
+                "customer_code": customer.code,
+                "origin_terminal": origin,
+                "destination_terminal": destination,
+                "metric": metric,
+                "target_tenths": target,
+                "penalty_cents_per_point": penalty,
+                "bonus_cents_per_point": bonus,
+                "starts_on": starts.isoformat(),
+                "ends_on": ends.isoformat(),
+            },
             ("wagon.sla_create", "freight_service_level", reference, f"{customer.code} {metric}"),
         )
     return get_sla(store, reference)
@@ -193,8 +190,14 @@ def set_sla_status(store: Store, actor: str | None, reference: str, status: str)
             )
         if sla.status == "ended":
             raise StateError(f"service level {sla.reference} has ended", code="sla_ended")
-        store.execute("UPDATE freight_service_levels SET status = ? WHERE id = ?", (wanted, sla.id))
-        store.audit(who, f"wagon.sla_{wanted}", "freight_service_level", sla.reference, sla.metric)
+        records.update_status(
+            store,
+            who,
+            "freight_service_levels",
+            sla.id,
+            wanted,
+            (f"wagon.sla_{wanted}", "freight_service_level", sla.reference, sla.metric),
+        )
     return get_sla(store, reference)
 
 
@@ -338,22 +341,21 @@ def assess_sla(
                 code="sla_already_assessed",
             )
         assessment_reference = records.new_reference(store, "freight_sla_assessments", "SLM")
-        store.insert_audited(
+        records.insert_register(
+            store,
             who,
-            "INSERT INTO freight_sla_assessments(reference, sla_id, period_from, "
-            "period_to, sample_count, measured_tenths, breach_count, penalty_cents, "
-            "bonus_cents, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                assessment_reference,
-                sla.id,
-                first.isoformat(),
-                last.isoformat(),
-                records.as_int(measured["sample_count"]),
-                records.as_int(measured["measured_tenths"]),
-                records.as_int(measured["breach_count"]),
-                records.as_int(measured["penalty_cents"]),
-                records.as_int(measured["bonus_cents"]),
-            ),
+            "freight_sla_assessments",
+            {
+                "reference": assessment_reference,
+                "sla_id": sla.id,
+                "period_from": first.isoformat(),
+                "period_to": last.isoformat(),
+                "sample_count": records.as_int(measured["sample_count"]),
+                "measured_tenths": records.as_int(measured["measured_tenths"]),
+                "breach_count": records.as_int(measured["breach_count"]),
+                "penalty_cents": records.as_int(measured["penalty_cents"]),
+                "bonus_cents": records.as_int(measured["bonus_cents"]),
+            },
             (
                 "wagon.sla_assess",
                 "freight_sla_assessment",
@@ -377,17 +379,19 @@ def transition_assessment(
             wanted,
             _ASSESSMENT_TRANSITIONS,
         )
-        store.execute(
-            "UPDATE freight_sla_assessments SET status = ?, closed_by = ?, "
-            "closed_at = ?, outcome_note = ? WHERE id = ?",
-            (wanted, who, utc_now_iso(), outcome, assessment.id),
-        )
-        store.audit(
+        records.update_status(
+            store,
             who,
-            f"wagon.sla_assessment_{wanted}",
-            "freight_sla_assessment",
-            assessment.reference,
-            assessment.sla_reference,
+            "freight_sla_assessments",
+            assessment.id,
+            wanted,
+            (
+                f"wagon.sla_assessment_{wanted}",
+                "freight_sla_assessment",
+                assessment.reference,
+                assessment.sla_reference,
+            ),
+            {"closed_by": who, "closed_at": utc_now_iso(), "outcome_note": outcome},
         )
     return get_assessment(store, reference)
 

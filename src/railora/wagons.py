@@ -139,14 +139,23 @@ def profile_or_none(store: Store, unit_id: int) -> WagonProfile | None:
     return store.optional(_PROFILE_SELECT + "WHERE p.unit_id = ?", (unit_id,), _profile_from_row)
 
 
+def unit_filter(column: str) -> records.StoreFilterSpec:
+    """The unit_code list filter every wagon register shares."""
+    return records.store_filter(
+        "unit_code", column, lambda s, c: require_wagon(s, c).id if c else None
+    )
+
+
 list_profiles = records.list_factory(
     _PROFILE_SELECT,
     _profile_from_row,
     "u.code",
     (
-        records.choice_filter("wagon_type", "p.wagon_type", WAGON_TYPES, field="wagon_type"),
-        records.choice_filter("brake_system", "p.brake_system", BRAKE_SYSTEMS, field="brake"),
-        records.choice_filter("status", "u.status", stock.UNIT_STATUSES, field="status"),
+        *records.choice_filters(
+            ("wagon_type", "p.wagon_type", WAGON_TYPES),
+            ("brake_system", "p.brake_system", BRAKE_SYSTEMS, "brake"),
+            ("status", "u.status", stock.UNIT_STATUSES),
+        ),
         records.code_filter("owner_code", "p.owner_code", field="owner code"),
     ),
 )
@@ -232,13 +241,23 @@ def register_wagon(
             if draft.owner_code
             else None
         )
-        store.insert_audited(
+        records.insert_register(
+            store,
             who,
-            "INSERT INTO wagon_profiles(unit_id, wagon_type, tare_kg, volume_litres, "
-            "brake_system, coupler_kind, loading_gauge, owner_code, "
-            "permitted_hazards, inspection_interval_days, built_year, "
-            "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (unit.id, *fields[:6], owner, *fields[6:]),
+            "wagon_profiles",
+            {
+                "unit_id": unit.id,
+                "wagon_type": fields[0],
+                "tare_kg": fields[1],
+                "volume_litres": fields[2],
+                "brake_system": fields[3],
+                "coupler_kind": fields[4],
+                "loading_gauge": fields[5],
+                "owner_code": owner,
+                "permitted_hazards": fields[6],
+                "inspection_interval_days": fields[7],
+                "built_year": fields[8],
+            },
             ("wagon.register", "wagon", unit.code, str(fields[0])),
         )
     return get_profile(store, unit_code)
@@ -376,16 +395,24 @@ def require_compatible(store: Store, unit_code: str, **judged: object) -> WagonP
     return get_profile(store, unit_code)
 
 
+def identity_fields(
+    profile: WagonProfile, *, owner: bool = True, status: bool = False
+) -> values.Report:
+    """The wagon/type/owner/status head every wagon report row shares."""
+    fields: values.Report = {"wagon": profile.unit_code, "wagon_type": profile.wagon_type}
+    if owner:
+        fields["owner"] = profile.owner_code
+    if status:
+        fields["status"] = profile.status
+    return fields
+
+
 def fleet_summary(store: Store) -> values.Report:
     """Fleet size by type, brake and status, capacity and owners."""
     profiles = list_profiles(store)
-    by_type: dict[str, int] = {}
-    by_brake: dict[str, int] = {}
-    by_status: dict[str, int] = {}
-    for profile in profiles:
-        by_type[profile.wagon_type] = by_type.get(profile.wagon_type, 0) + 1
-        by_brake[profile.brake_system] = by_brake.get(profile.brake_system, 0) + 1
-        by_status[profile.status] = by_status.get(profile.status, 0) + 1
+    by_type = records.tally(profiles, "wagon_type")
+    by_brake = records.tally(profiles, "brake_system")
+    by_status = records.tally(profiles, "status")
     unprofiled = unprofiled_wagons(store)
     return {
         "wagons": len(profiles),

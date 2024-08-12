@@ -126,11 +126,10 @@ list_assignments = records.list_factory(
     _from_row,
     "a.planned_depart_on, a.reference",
     (
-        records.store_filter(
-            "unit_code", "a.unit_id", lambda s, c: wagons.require_wagon(s, c).id if c else None
+        wagons.unit_filter("a.unit_id"),
+        *records.choice_filters(
+            ("status", "a.status", ASSIGNMENT_STATUSES), ("load_state", "a.load_state", LOAD_STATES)
         ),
-        records.choice_filter("status", "a.status", ASSIGNMENT_STATUSES, field="status"),
-        records.choice_filter("load_state", "a.load_state", LOAD_STATES, field="load_state"),
         records.code_filter("customer_code", "a.customer_code", field="customer code"),
         records.code_filter("origin_terminal", "a.origin_terminal", field="terminal code"),
         records.code_filter(
@@ -225,26 +224,24 @@ def plan_assignment(store: Store, actor: str | None, draft: AssignmentDraft) -> 
             flow_id = flow.id
             customer = customer or flow.customer_code
         reference = records.new_reference(store, "wagon_assignments", "WAS")
-        store.insert_audited(
+        records.insert_register(
+            store,
             who,
-            "INSERT INTO wagon_assignments(reference, unit_id, flow_id, customer_code, "
-            "origin_terminal, destination_terminal, load_state, commodity, "
-            "hazard_class, weight_kg, planned_depart_on, planned_arrive_on, "
-            "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                profile.unit_id,
-                flow_id,
-                customer,
-                origin.code,
-                destination.code,
-                load_state,
-                commodity,
-                hazard,
-                weight,
-                depart.isoformat(),
-                arrive.isoformat(),
-            ),
+            "wagon_assignments",
+            {
+                "reference": reference,
+                "unit_id": profile.unit_id,
+                "flow_id": flow_id,
+                "customer_code": customer,
+                "origin_terminal": origin.code,
+                "destination_terminal": destination.code,
+                "load_state": load_state,
+                "commodity": commodity,
+                "hazard_class": hazard,
+                "weight_kg": weight,
+                "planned_depart_on": depart.isoformat(),
+                "planned_arrive_on": arrive.isoformat(),
+            },
             (
                 "wagon.assignment_plan",
                 "wagon_assignment",
@@ -256,12 +253,7 @@ def plan_assignment(store: Store, actor: str | None, draft: AssignmentDraft) -> 
 
 
 def transition_assignment(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    target: str,
-    *,
-    on_date: str | None = None,
+    store: Store, actor: str | None, reference: str, target: str, *, on_date: str | None = None
 ) -> WagonAssignment:
     """Move an assignment, stamping the actual date each step states."""
     wanted = values.require_choice(target, ASSIGNMENT_STATUSES, field="status")

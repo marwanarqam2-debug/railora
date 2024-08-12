@@ -55,10 +55,7 @@ list_rules = records.list_factory(
     "SELECT * FROM dg_segregation_rules ",
     _rule_from_row,
     "hazard_a, hazard_b",
-    (
-        records.choice_filter("status", "status", RULE_STATUSES, field="status"),
-        records.choice_filter("rule", "rule", RULE_KINDS, field="rule"),
-    ),
+    (*records.choice_filters(("status", "status", RULE_STATUSES), ("rule", "rule", RULE_KINDS)),),
 )
 
 
@@ -112,12 +109,18 @@ def add_rule(
                 code="segregation_rule_exists",
             )
         reference = records.new_reference(store, "dg_segregation_rules", "DGR")
-        store.insert_audited(
+        records.insert_register(
+            store,
             who,
-            "INSERT INTO dg_segregation_rules(reference, hazard_a, hazard_b, rule, "
-            "separation_wagons, note, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (reference, first, second, kind, separation, remark),
+            "dg_segregation_rules",
+            {
+                "reference": reference,
+                "hazard_a": first,
+                "hazard_b": second,
+                "rule": kind,
+                "separation_wagons": separation,
+                "note": remark,
+            },
             ("wagon.dg_rule_add", "dg_segregation_rule", reference, f"{first}/{second} {kind}"),
         )
     return get_rule(store, reference)
@@ -129,8 +132,14 @@ def retire_rule(store: Store, actor: str | None, reference: str) -> SegregationR
         rule = get_rule(store, reference)
         if rule.status != "active":
             raise StateError(f"rule {rule.reference} is already retired", code="dg_rule_retired")
-        store.execute("UPDATE dg_segregation_rules SET status = 'retired' WHERE id = ?", (rule.id,))
-        store.audit(who, "wagon.dg_rule_retire", "dg_segregation_rule", rule.reference, "")
+        records.update_status(
+            store,
+            who,
+            "dg_segregation_rules",
+            rule.id,
+            "retired",
+            ("wagon.dg_rule_retire", "dg_segregation_rule", rule.reference, ""),
+        )
     return get_rule(store, reference)
 
 

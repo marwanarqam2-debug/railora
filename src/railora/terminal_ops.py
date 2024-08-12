@@ -23,6 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+import railora.errors as errors
 from railora import (
     crew,
     depots,
@@ -32,19 +33,12 @@ from railora import (
     wagon_cycles,
     wagons,
 )
-from railora.errors import (
-    ConflictError,
-    StateError,
-    Transitions,
-    require_second_person,
-    require_transition,
-)
 from railora.store import Store, utc_now_iso
 
 SLOT_KINDS = ("loading", "unloading", "inspection", "shunting")
 SLOT_STATUSES = ("open", "closed", "cancelled")
 BOOKING_STATUSES = ("booked", "completed", "cancelled", "no_show")
-_BOOKING_TRANSITIONS: Transitions = {
+_BOOKING_TRANSITIONS: errors.Transitions = {
     "booked": ("completed", "cancelled", "no_show"),
     "completed": (),
     "cancelled": (),
@@ -53,14 +47,14 @@ _BOOKING_TRANSITIONS: Transitions = {
 LINK_STATUSES = ("open", "closed")
 SHUNT_DIRECTIONS = ("inbound", "outbound", "internal")
 JOB_STATUSES = ("planned", "authorised", "completed", "cancelled")
-_JOB_TRANSITIONS: Transitions = {
+_JOB_TRANSITIONS: errors.Transitions = {
     "planned": ("authorised", "cancelled"),
     "authorised": ("completed", "cancelled"),
     "completed": (),
     "cancelled": (),
 }
 DEMURRAGE_STATUSES = ("assessed", "waived", "disputed", "settled")
-_DEMURRAGE_TRANSITIONS: Transitions = {
+_DEMURRAGE_TRANSITIONS: errors.Transitions = {
     "assessed": ("waived", "disputed", "settled"),
     "disputed": ("waived", "settled"),
     "waived": (),
@@ -68,6 +62,11 @@ _DEMURRAGE_TRANSITIONS: Transitions = {
 }
 DEFAULT_FREE_DAYS = 2
 DEFAULT_RATE_CENTS_PER_DAY = 2500
+
+
+def _capacity_wagons(value: int) -> int:
+    """A slot/link wagon capacity, bounded the same way in both places."""
+    return values.int_range(value, "capacity_wagons", 1, 500)
 
 
 @dataclass(frozen=True)
@@ -109,8 +108,9 @@ list_slots = records.list_factory(
     "s.slot_date, s.starts_min, s.reference",
     (
         records.code_filter("terminal_code", "s.terminal_code", field="terminal code"),
-        records.choice_filter("kind", "s.kind", SLOT_KINDS, field="kind"),
-        records.choice_filter("status", "s.status", SLOT_STATUSES, field="status"),
+        *records.choice_filters(
+            ("kind", "s.kind", SLOT_KINDS), ("status", "s.status", SLOT_STATUSES)
+        ),
         records.date_filter("slot_date", "s.slot_date", field="slot date"),
     ),
     group_by="s.id",
@@ -132,7 +132,7 @@ def create_slot(
     day = values.parse_date(slot_date, field="slot date")
     slot_kind = values.require_choice(kind, SLOT_KINDS, field="kind")
     start, end = values.validated_window(starts_min, ends_min, field="slot", minimum=15)
-    capacity = values.int_range(capacity_wagons, "capacity_wagons", 1, 500)
+    capacity = _capacity_wagons(capacity_wagons)
     with store.mutation(actor) as who:
         terminal = freight_terminals.active_terminal(store, terminal_code, "handling")
         clash = records.overlap_clash(
@@ -145,18 +145,25 @@ def create_slot(
             end,
         )
         if clash is not None:
-            raise ConflictError(
+            raise errors.ConflictError(
                 f"{slot_kind} slot {clash['reference']} already covers this window "
                 f"at {terminal.code}",
                 code="slot_overlap",
             )
         reference = records.new_reference(store, "terminal_handling_slots", "TSL")
-        store.insert_audited(
+        records.insert_register(
+            store,
             who,
-            "INSERT INTO terminal_handling_slots(reference, terminal_code, slot_date, "
-            "starts_min, ends_min, kind, capacity_wagons, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (reference, terminal.code, day.isoformat(), start, end, slot_kind, capacity),
+            "terminal_handling_slots",
+            {
+                "reference": reference,
+                "terminal_code": terminal.code,
+                "slot_date": day.isoformat(),
+                "starts_min": start,
+                "ends_min": end,
+                "kind": slot_kind,
+                "capacity_wagons": capacity,
+            },
             ("wagon.slot_create", "terminal_slot", reference, f"{terminal.code} {slot_kind}"),
         )
     return get_slot(store, reference)
@@ -167,17 +174,21 @@ def set_slot_status(store: Store, actor: str | None, reference: str, status: str
     with store.mutation(actor) as who:
         slot = get_slot(store, reference)
         if slot.status == wanted:
-            raise StateError(f"slot {slot.reference} is already {wanted}", code="slot_unchanged")
+            raise errors.StateError(
+                f"slot {slot.reference} is already {wanted}", code="slot_unchanged"
+            )
         if wanted == "cancelled" and slot.booked_wagons:
-            raise StateError(
+            raise errors.StateError(
                 f"slot {slot.reference} still holds {slot.booked_wagons} booking(s)",
                 code="slot_has_bookings",
             )
-        store.execute(
-            "UPDATE terminal_handling_slots SET status = ? WHERE id = ?", (wanted, slot.id)
-        )
-        store.audit(
-            who, f"wagon.slot_{wanted}", "terminal_slot", slot.reference, slot.terminal_code
+        records.update_status(
+            store,
+            who,
+            "terminal_handling_slots",
+            slot.id,
+            wanted,
+            (f"wagon.slot_{wanted}", "terminal_slot", slot.reference, slot.terminal_code),
         )
     return get_slot(store, reference)
 
@@ -211,9 +222,7 @@ list_bookings = records.list_factory(
     _booking_from_row,
     "b.id",
     (
-        records.store_filter(
-            "unit_code", "b.unit_id", lambda s, c: wagons.require_wagon(s, c).id if c else None
-        ),
+        wagons.unit_filter("b.unit_id"),
         records.choice_filter("status", "b.status", BOOKING_STATUSES, field="status"),
         records.code_filter("terminal_code", "s.terminal_code", field="terminal code"),
     ),
@@ -232,10 +241,10 @@ def book_slot(
     with store.mutation(actor) as who:
         slot = get_slot(store, slot_reference)
         if slot.status != "open":
-            raise StateError(f"slot {slot.reference} is {slot.status}", code="slot_not_open")
+            raise errors.StateError(f"slot {slot.reference} is {slot.status}", code="slot_not_open")
         unit = wagons.require_wagon(store, unit_code)
         if slot.booked_wagons >= slot.capacity_wagons:
-            raise ConflictError(
+            raise errors.ConflictError(
                 f"slot {slot.reference} holds {slot.capacity_wagons} wagon(s) already",
                 code="slot_full",
             )
@@ -247,7 +256,7 @@ def book_slot(
             (unit.id, slot.slot_date, slot.ends_min, slot.starts_min),
         )
         if clash is not None:
-            raise ConflictError(
+            raise errors.ConflictError(
                 f"wagon {unit.code} is already booked in {clash['reference']} over this window",
                 code="wagon_slot_overlap",
             )
@@ -255,7 +264,7 @@ def book_slot(
         if assignment_reference:
             assignment = wagon_cycles.get_assignment(store, assignment_reference)
             if assignment.unit_code != unit.code:
-                raise ConflictError(
+                raise errors.ConflictError(
                     f"assignment {assignment.reference} is for {assignment.unit_code}, "
                     f"not {unit.code}",
                     code="booking_assignment_wagon",
@@ -264,17 +273,22 @@ def book_slot(
                 assignment.origin_terminal,
                 assignment.destination_terminal,
             ):
-                raise ConflictError(
+                raise errors.ConflictError(
                     f"assignment {assignment.reference} does not touch {slot.terminal_code}",
                     code="booking_assignment_terminal",
                 )
             assignment_id = assignment.id
         reference = records.new_reference(store, "terminal_slot_bookings", "TSB")
-        store.insert_audited(
+        records.insert_register(
+            store,
             who,
-            "INSERT INTO terminal_slot_bookings(reference, slot_id, assignment_id, "
-            "unit_id, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (reference, slot.id, assignment_id, unit.id),
+            "terminal_slot_bookings",
+            {
+                "reference": reference,
+                "slot_id": slot.id,
+                "assignment_id": assignment_id,
+                "unit_id": unit.id,
+            },
             (
                 "wagon.slot_book",
                 "terminal_slot_booking",
@@ -289,20 +303,22 @@ def transition_booking(store: Store, actor: str | None, reference: str, target: 
     wanted = values.require_choice(target, BOOKING_STATUSES, field="status")
     with store.mutation(actor) as who:
         booking = get_booking(store, reference)
-        require_transition(
+        errors.require_transition(
             f"slot booking {booking.reference}", booking.status, wanted, _BOOKING_TRANSITIONS
         )
-        store.execute(
-            "UPDATE terminal_slot_bookings SET status = ?, closed_by = ?, "
-            "closed_at = ? WHERE id = ?",
-            (wanted, who, utc_now_iso(), booking.id),
-        )
-        store.audit(
+        records.update_status(
+            store,
             who,
-            f"wagon.booking_{wanted}",
-            "terminal_slot_booking",
-            booking.reference,
-            booking.unit_code,
+            "terminal_slot_bookings",
+            booking.id,
+            wanted,
+            (
+                f"wagon.booking_{wanted}",
+                "terminal_slot_booking",
+                booking.reference,
+                booking.unit_code,
+            ),
+            {"closed_by": who, "closed_at": utc_now_iso()},
         )
     return get_booking(store, reference)
 
@@ -360,7 +376,7 @@ def add_link(
     """Join a terminal to a depot or siding with stated limits."""
     link_code = values.require_code(code, field="link code")
     link_name = values.require_text(name, field="link name", max_length=120)
-    capacity = values.int_range(capacity_wagons, "capacity_wagons", 1, 500)
+    capacity = _capacity_wagons(capacity_wagons)
     max_length = values.int_range(max_length_m, "max_length_m", 0, 10000)
     with store.mutation(actor) as who:
         terminal = freight_terminals.active_terminal(store, terminal_code, "shunting")
@@ -370,16 +386,23 @@ def add_link(
             (terminal.code, link_code),
         )
         if clash is not None:
-            raise ConflictError(
+            raise errors.ConflictError(
                 f"link {link_code} already exists at {terminal.code}", code="shunt_link_exists"
             )
         reference = records.new_reference(store, "terminal_shunt_links", "TSH")
-        store.insert_audited(
+        records.insert_register(
+            store,
             who,
-            "INSERT INTO terminal_shunt_links(reference, terminal_code, code, name, "
-            "depot_code, capacity_wagons, max_length_m, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (reference, terminal.code, link_code, link_name, depot, capacity, max_length),
+            "terminal_shunt_links",
+            {
+                "reference": reference,
+                "terminal_code": terminal.code,
+                "code": link_code,
+                "name": link_name,
+                "depot_code": depot,
+                "capacity_wagons": capacity,
+                "max_length_m": max_length,
+            },
             ("wagon.shunt_link_add", "terminal_shunt_link", reference, terminal.code),
         )
     return get_link(store, reference)
@@ -390,7 +413,9 @@ def set_link_status(store: Store, actor: str | None, reference: str, status: str
     with store.mutation(actor) as who:
         link = get_link(store, reference)
         if link.status == wanted:
-            raise StateError(f"link {link.reference} is already {wanted}", code="link_unchanged")
+            raise errors.StateError(
+                f"link {link.reference} is already {wanted}", code="link_unchanged"
+            )
         if wanted == "closed":
             live = store.scalar_int(
                 "SELECT COUNT(*) AS n FROM terminal_shunt_jobs WHERE link_id = ? "
@@ -399,21 +424,25 @@ def set_link_status(store: Store, actor: str | None, reference: str, status: str
                 "n",
             )
             if live:
-                raise StateError(
+                raise errors.StateError(
                     f"link {link.reference} still has {live} live shunt job(s)",
                     code="link_has_jobs",
                 )
-        store.execute("UPDATE terminal_shunt_links SET status = ? WHERE id = ?", (wanted, link.id))
-        store.audit(who, f"wagon.shunt_link_{wanted}", "terminal_shunt_link", link.reference, "")
+        records.update_status(
+            store,
+            who,
+            "terminal_shunt_links",
+            link.id,
+            wanted,
+            (f"wagon.shunt_link_{wanted}", "terminal_shunt_link", link.reference, ""),
+        )
     return get_link(store, reference)
 
 
 @dataclass(frozen=True)
-class ShuntJob(records.ReferencedRecord):
-    id: int
-    reference: str
-    link_reference: str
-    terminal_code: str
+class JobShape:
+    """The wagon, window and crew a shunt job and its draft share."""
+
     unit_code: str
     direction: str
     planned_on: str
@@ -421,6 +450,14 @@ class ShuntJob(records.ReferencedRecord):
     ends_min: int
     driver_code: str
     shunter_code: str
+
+
+@dataclass(frozen=True)
+class ShuntJob(JobShape, records.ReferencedRecord):
+    id: int
+    reference: str
+    link_reference: str
+    terminal_code: str
     status: str
     reason: str
     created_by: str
@@ -451,9 +488,7 @@ list_jobs = records.list_factory(
     (
         records.choice_filter("status", "j.status", JOB_STATUSES, field="status"),
         records.code_filter("terminal_code", "l.terminal_code", field="terminal code"),
-        records.store_filter(
-            "unit_code", "j.unit_id", lambda s, c: wagons.require_wagon(s, c).id if c else None
-        ),
+        wagons.unit_filter("j.unit_id"),
     ),
 )
 
@@ -461,26 +496,19 @@ list_jobs = records.list_factory(
 def _require_crew(store: Store, code: str, role: str, station: str) -> crew.CrewMember:
     member = crew.get_member(store, code)
     if member.role != role:
-        raise ConflictError(
+        raise errors.ConflictError(
             f"{member.code} is a {member.role}; a shunt job needs a {role}",
             code="shunt_crew_role",
         )
     if station not in member.qualifications:
-        raise ConflictError(
+        raise errors.ConflictError(
             f"{member.code} is not qualified at {station}", code="shunt_crew_unqualified"
         )
     return member
 
 
 @dataclass(frozen=True)
-class JobDraft:
-    unit_code: str
-    direction: str
-    planned_on: str
-    starts_min: int
-    ends_min: int
-    driver_code: str
-    shunter_code: str
+class JobDraft(JobShape):
     reason: str = ""
 
 
@@ -495,11 +523,11 @@ def plan_job(store: Store, actor: str | None, link_reference: str, draft: JobDra
     with store.mutation(actor) as who:
         link = get_link(store, link_reference)
         if link.status != "open":
-            raise StateError(f"link {link.reference} is closed", code="shunt_link_closed")
+            raise errors.StateError(f"link {link.reference} is closed", code="shunt_link_closed")
         terminal = freight_terminals.get_terminal(store, link.terminal_code)
         unit = wagons.require_wagon(store, draft.unit_code)
         if link.max_length_m and unit.length_m > link.max_length_m:
-            raise ConflictError(
+            raise errors.ConflictError(
                 f"wagon {unit.code} is {unit.length_m}m; link {link.code} "
                 f"takes {link.max_length_m}m",
                 code="shunt_link_length",
@@ -514,13 +542,13 @@ def plan_job(store: Store, actor: str | None, link_reference: str, draft: JobDra
             (link.id, day.isoformat(), end, start),
         )
         if len(live) >= link.capacity_wagons:
-            raise ConflictError(
+            raise errors.ConflictError(
                 f"link {link.code} already moves {link.capacity_wagons} wagon(s) in this window",
                 code="shunt_link_capacity",
             )
         for row in live:
             if int(row["unit_id"]) == unit.id:
-                raise ConflictError(
+                raise errors.ConflictError(
                     f"wagon {unit.code} already shunts in {row['reference']} over this window",
                     code="shunt_wagon_overlap",
                 )
@@ -528,28 +556,27 @@ def plan_job(store: Store, actor: str | None, link_reference: str, draft: JobDra
                 row["driver_code"],
                 row["shunter_code"],
             ):
-                raise ConflictError(
+                raise errors.ConflictError(
                     f"crew already committed in {row['reference']} over this window",
                     code="shunt_crew_overlap",
                 )
         reference = records.new_reference(store, "terminal_shunt_jobs", "TSJ")
-        store.insert_audited(
+        records.insert_register(
+            store,
             who,
-            "INSERT INTO terminal_shunt_jobs(reference, link_id, unit_id, direction, "
-            "planned_on, starts_min, ends_min, driver_code, shunter_code, reason, "
-            "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                link.id,
-                unit.id,
-                direction,
-                day.isoformat(),
-                start,
-                end,
-                driver.code,
-                shunter.code,
-                reason,
-            ),
+            "terminal_shunt_jobs",
+            {
+                "reference": reference,
+                "link_id": link.id,
+                "unit_id": unit.id,
+                "direction": direction,
+                "planned_on": day.isoformat(),
+                "starts_min": start,
+                "ends_min": end,
+                "driver_code": driver.code,
+                "shunter_code": shunter.code,
+                "reason": reason,
+            },
             ("wagon.shunt_plan", "terminal_shunt_job", reference, f"{unit.code} {direction}"),
         )
     return get_job(store, reference)
@@ -560,27 +587,25 @@ def transition_job(store: Store, actor: str | None, reference: str, target: str)
     wanted = values.require_choice(target, JOB_STATUSES, field="status")
     with store.mutation(actor) as who:
         job = get_job(store, reference)
-        require_transition(f"shunt job {job.reference}", job.status, wanted, _JOB_TRANSITIONS)
+        errors.require_transition(
+            f"shunt job {job.reference}", job.status, wanted, _JOB_TRANSITIONS
+        )
+        extra: dict[str, object] = {}
         if wanted == "authorised":
-            require_second_person(
+            errors.require_second_person(
                 who, job.created_by, "a shunt job is authorised by a second person"
             )
-            store.execute(
-                "UPDATE terminal_shunt_jobs SET status = ?, authorised_by = ? WHERE id = ?",
-                (wanted, who, job.id),
-            )
+            extra = {"authorised_by": who}
         elif wanted == "completed":
-            store.execute(
-                "UPDATE terminal_shunt_jobs SET status = ?, completed_by = ?, "
-                "completed_at = ? WHERE id = ?",
-                (wanted, who, utc_now_iso(), job.id),
-            )
-        else:
-            store.execute(
-                "UPDATE terminal_shunt_jobs SET status = ? WHERE id = ?", (wanted, job.id)
-            )
-        store.audit(
-            who, f"wagon.shunt_{wanted}", "terminal_shunt_job", job.reference, job.unit_code
+            extra = {"completed_by": who, "completed_at": utc_now_iso()}
+        records.update_status(
+            store,
+            who,
+            "terminal_shunt_jobs",
+            job.id,
+            wanted,
+            (f"wagon.shunt_{wanted}", "terminal_shunt_job", job.reference, job.unit_code),
+            extra,
         )
     return get_job(store, reference)
 
@@ -643,19 +668,19 @@ def demurrage_quote(
     free = values.int_range(free_days, "free_days", 0, 90)
     rate = values.int_range(rate_cents_per_day, "rate_cents_per_day", 0, 10000000)
     if assignment.arrived_on is None:
-        raise StateError(
+        raise errors.StateError(
             f"assignment {assignment.reference} has not arrived; no demurrage clock",
             code="demurrage_not_arrived",
         )
     end_text = assignment.released_on or as_of
     if end_text is None:
-        raise StateError(
+        raise errors.StateError(
             "demurrage needs a release date or an as-of date", code="demurrage_open_clock"
         )
     end = values.parse_date(end_text, field="as-of date")
     arrived = date.fromisoformat(assignment.arrived_on)
     if end < arrived:
-        raise ConflictError("as-of date is before arrival", code="demurrage_dates")
+        raise errors.ConflictError("as-of date is before arrival", code="demurrage_dates")
     dwell = (end - arrived).days
     chargeable = max(0, dwell - free)
     return {
@@ -688,7 +713,7 @@ def assess_demurrage(
     with store.mutation(actor) as who:
         assignment = wagon_cycles.get_assignment(store, assignment_reference)
         if assignment.status != "released":
-            raise StateError(
+            raise errors.StateError(
                 f"assignment {assignment.reference} is {assignment.status}; "
                 "demurrage assesses on release",
                 code="demurrage_not_released",
@@ -701,26 +726,25 @@ def assess_demurrage(
             (assignment.id,),
         )
         if existing is not None:
-            raise ConflictError(
+            raise errors.ConflictError(
                 f"{existing['reference']} already assesses this assignment",
                 code="demurrage_already_assessed",
             )
         reference = records.new_reference(store, "demurrage_assessments", "DEM")
-        store.insert_audited(
+        records.insert_register(
+            store,
             who,
-            "INSERT INTO demurrage_assessments(reference, assignment_id, terminal_code, "
-            "free_days, chargeable_days, rate_cents_per_day, amount_cents, "
-            "assessed_on, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                assignment.id,
-                assignment.destination_terminal,
-                records.as_int(quote["free_days"]),
-                records.as_int(quote["chargeable_days"]),
-                records.as_int(quote["rate_per_day_cents"]),
-                records.as_int(quote["amount_cents"]),
-                assessed.isoformat(),
-            ),
+            "demurrage_assessments",
+            {
+                "reference": reference,
+                "assignment_id": assignment.id,
+                "terminal_code": assignment.destination_terminal,
+                "free_days": records.as_int(quote["free_days"]),
+                "chargeable_days": records.as_int(quote["chargeable_days"]),
+                "rate_cents_per_day": records.as_int(quote["rate_per_day_cents"]),
+                "amount_cents": records.as_int(quote["amount_cents"]),
+                "assessed_on": assessed.isoformat(),
+            },
             (
                 "wagon.demurrage_assess",
                 "demurrage_assessment",
@@ -732,43 +756,40 @@ def assess_demurrage(
 
 
 def transition_demurrage(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    target: str,
-    *,
-    note: str = "",
+    store: Store, actor: str | None, reference: str, target: str, *, note: str = ""
 ) -> Demurrage:
     """Waive (second person, reason), dispute or settle an assessment."""
     wanted = values.require_choice(target, DEMURRAGE_STATUSES, field="status")
     outcome = values.optional_text(note, field="note", max_length=500)
     if wanted == "waived" and not outcome:
-        raise ConflictError(
+        raise errors.ConflictError(
             "demurrage is waived only with a reason", code="demurrage_waiver_reason"
         )
     with store.mutation(actor) as who:
         assessment = get_demurrage(store, reference)
-        require_transition(
+        errors.require_transition(
             f"demurrage {assessment.reference}",
             assessment.status,
             wanted,
             _DEMURRAGE_TRANSITIONS,
         )
         if wanted == "waived":
-            require_second_person(
+            errors.require_second_person(
                 who, assessment.created_by, "demurrage is waived by a second person"
             )
-        store.execute(
-            "UPDATE demurrage_assessments SET status = ?, closed_by = ?, "
-            "closed_at = ?, outcome_note = ? WHERE id = ?",
-            (wanted, who, utc_now_iso(), outcome, assessment.id),
-        )
-        store.audit(
+        records.update_status(
+            store,
             who,
-            f"wagon.demurrage_{wanted}",
-            "demurrage_assessment",
-            assessment.reference,
-            assessment.assignment_reference,
+            "demurrage_assessments",
+            assessment.id,
+            wanted,
+            (
+                f"wagon.demurrage_{wanted}",
+                "demurrage_assessment",
+                assessment.reference,
+                assessment.assignment_reference,
+            ),
+            {"closed_by": who, "closed_at": utc_now_iso(), "outcome_note": outcome},
         )
     return get_demurrage(store, reference)
 
