@@ -35,12 +35,7 @@ def overdue_invoices(store: Store, on_date: str) -> list[values.Report]:
             continue
         due = date.fromisoformat(invoice.due_on)
         if due < overdue_day:
-            entries.append(
-                {
-                    **invoice.to_dict(),
-                    "days_overdue": (overdue_day - due).days,
-                }
-            )
+            entries.append({**invoice.to_dict(), "days_overdue": (overdue_day - due).days})
     entries.sort(key=lambda entry: str(entry["due_on"]))
     return entries
 

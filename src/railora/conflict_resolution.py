@@ -74,11 +74,7 @@ def envelope(
     service: timetable.Service, conflicts: list[Report], *, include_drafts: bool
 ) -> Report:
     """Identity, draft scope and clash summary every report carries."""
-    return {
-        **service.summary_fields(),
-        "include_drafts": include_drafts,
-        **summarise(conflicts),
-    }
+    return {**service.summary_fields(), "include_drafts": include_drafts, **summarise(conflicts)}
 
 
 def service_conflicts(
