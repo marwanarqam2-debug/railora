@@ -219,14 +219,7 @@ class SegregationTest(WagonTestCase):
             hazard_class="corrosive",
             customer_code="ACME",
         )
-        load = freight_loads.create_load(
-            self.store,
-            "sam",
-            "ALPT",
-            "CRDT",
-            planned_on="2026-12-24",
-            capacity_kg=100000,
-        )
+        load = self.load()
         freight_loads.add_flow_to_load(self.store, "sam", load.reference, flow.reference)
         self.assign(
             "WAG1",
@@ -259,14 +252,7 @@ class SegregationTest(WagonTestCase):
         self.assertEqual(board["non_compliant"], 1)
 
     def test_load_consolidation_reads_rules(self) -> None:
-        load = freight_loads.create_load(
-            self.store,
-            "sam",
-            "ALPT",
-            "CRDT",
-            planned_on="2026-12-24",
-            capacity_kg=100000,
-        )
+        load = self.load()
         for commodity, hazard in (("fuel", "flammable"), ("charges", "explosive")):
             flow = freight_flows.plan_flow(
                 self.store,

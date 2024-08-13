@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import tempfile
 
-from railora import observability, wagon_reports
+from railora import observability, record_lists, wagon_reports
 from railora_fixtures import WagonTestCase, table_names, upgraded_store
 
 
@@ -199,22 +199,9 @@ class WagonReportTest(WagonTestCase):
             try:
                 self.assertEqual(upgraded.schema_version, 61)
                 names = table_names(upgraded)
-                for table in (
-                    "wagon_profiles",
-                    "wagon_inspections",
-                    "wagon_defects",
-                    "wagon_detentions",
-                    "wagon_assignments",
-                    "terminal_handling_slots",
-                    "terminal_slot_bookings",
-                    "terminal_shunt_links",
-                    "terminal_shunt_jobs",
-                    "demurrage_assessments",
-                    "dg_segregation_rules",
-                    "freight_service_levels",
-                    "freight_sla_assessments",
-                ):
-                    self.assertIn(table, names)
+                expected = ("wagon_profiles", *record_lists.REFERENCE_TABLES[-12:])
+                self.assertEqual(len(expected), 13)
+                self.assertEqual([table for table in expected if table not in names], [])
                 seeded = upgraded.scalar_int(
                     "SELECT COUNT(*) AS n FROM dg_segregation_rules WHERE status = 'active'",
                     (),

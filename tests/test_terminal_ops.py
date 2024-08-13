@@ -8,20 +8,8 @@ from railora_fixtures import WagonTestCase
 
 
 class SlotTest(WagonTestCase):
-    def create(self, capacity: int = 2) -> terminal_ops.HandlingSlot:
-        return terminal_ops.create_slot(
-            self.store,
-            "sam",
-            "ALPT",
-            slot_date="2026-12-24",
-            starts_min=parse_clock("08:00"),
-            ends_min=parse_clock("12:00"),
-            kind="loading",
-            capacity_wagons=capacity,
-        )
-
     def test_slot_booking_capacity_and_detail(self) -> None:
-        slot = self.create(capacity=1)
+        slot = self.slot(capacity=1)
         booking = terminal_ops.book_slot(self.store, "sam", slot.reference, "WAG1")
         self.assertEqual(booking.status, "booked")
         with self.assert_error("slot_full"):
@@ -32,49 +20,22 @@ class SlotTest(WagonTestCase):
         self.assertEqual(len(detail["bookings"]), 1)  # type: ignore[arg-type]
 
     def test_same_kind_overlap_refused_other_kind_allowed(self) -> None:
-        self.create()
+        self.slot()
         with self.assert_error("slot_overlap"):
-            terminal_ops.create_slot(
-                self.store,
-                "sam",
-                "ALPT",
-                slot_date="2026-12-24",
-                starts_min=parse_clock("10:00"),
-                ends_min=parse_clock("14:00"),
-                kind="loading",
-                capacity_wagons=2,
-            )
-        other = terminal_ops.create_slot(
-            self.store,
-            "sam",
-            "ALPT",
-            slot_date="2026-12-24",
-            starts_min=parse_clock("10:00"),
-            ends_min=parse_clock("14:00"),
-            kind="inspection",
-            capacity_wagons=2,
-        )
+            self.slot(starts="10:00", ends="14:00")
+        other = self.slot(kind="inspection", starts="10:00", ends="14:00")
         self.assertEqual(other.kind, "inspection")
 
     def test_wagon_double_booking_refused(self) -> None:
-        slot = self.create()
+        slot = self.slot()
         terminal_ops.book_slot(self.store, "sam", slot.reference, "WAG1")
-        other = terminal_ops.create_slot(
-            self.store,
-            "sam",
-            "ALPT",
-            slot_date="2026-12-24",
-            starts_min=parse_clock("10:00"),
-            ends_min=parse_clock("14:00"),
-            kind="inspection",
-            capacity_wagons=2,
-        )
+        other = self.slot(kind="inspection", starts="10:00", ends="14:00")
         with self.assert_error("wagon_slot_overlap"):
             terminal_ops.book_slot(self.store, "sam", other.reference, "WAG1")
 
     def test_booking_assignment_judged(self) -> None:
         leg = self.assign()
-        slot = self.create()
+        slot = self.slot()
         booking = terminal_ops.book_slot(
             self.store,
             "sam",
@@ -83,16 +44,7 @@ class SlotTest(WagonTestCase):
             assignment_reference=leg.reference,
         )
         self.assertEqual(booking.assignment_reference, leg.reference)
-        other_slot = terminal_ops.create_slot(
-            self.store,
-            "sam",
-            "CRDT",
-            slot_date="2026-12-25",
-            starts_min=parse_clock("08:00"),
-            ends_min=parse_clock("12:00"),
-            kind="unloading",
-            capacity_wagons=2,
-        )
+        other_slot = self.slot("CRDT", kind="unloading", day="2026-12-25")
         with self.assert_error("booking_assignment_wagon"):
             terminal_ops.book_slot(
                 self.store,
@@ -103,7 +55,7 @@ class SlotTest(WagonTestCase):
             )
 
     def test_booking_and_slot_lifecycle(self) -> None:
-        slot = self.create()
+        slot = self.slot()
         booking = terminal_ops.book_slot(self.store, "sam", slot.reference, "WAG1")
         with self.assert_error("slot_has_bookings"):
             terminal_ops.set_slot_status(self.store, "sam", slot.reference, "cancelled")
@@ -176,16 +128,7 @@ class ShuntTest(WagonTestCase):
 
     def test_terminal_board(self) -> None:
         self.plan()
-        terminal_ops.create_slot(
-            self.store,
-            "sam",
-            "ALPT",
-            slot_date="2026-12-24",
-            starts_min=parse_clock("08:00"),
-            ends_min=parse_clock("12:00"),
-            kind="loading",
-            capacity_wagons=4,
-        )
+        self.slot(capacity=4)
         board = terminal_ops.terminal_board(self.store, "ALPT", "2026-12-24")
         self.assertEqual(board["slot_capacity_wagons"], 4)
         self.assertEqual(len(board["shunt_jobs"]), 1)  # type: ignore[arg-type]

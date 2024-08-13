@@ -38,22 +38,12 @@ class FatigueReportTests(ServiceTestCase):
         with self.assert_error("segregation_of_duties"):
             fatigue_reports.transition_report(self.store, "sam", report.reference, "triaged")
         with self.assert_error("fatigue_not_triaged"):
-            fatigue_reports.add_mitigation(
-                self.store,
-                "pat",
-                report.reference,
-                self.rest_day(),
-            )
+            fatigue_reports.add_mitigation(self.store, "pat", report.reference, self.rest_day())
         triaged = fatigue_reports.transition_report(
             self.store, "pat", report.reference, "triaged", note="Roster confirms pattern"
         )
         self.assertEqual(triaged.triaged_by, "pat")
-        step = fatigue_reports.add_mitigation(
-            self.store,
-            "pat",
-            report.reference,
-            self.rest_day(),
-        )
+        step = fatigue_reports.add_mitigation(self.store, "pat", report.reference, self.rest_day())
         self.assertEqual(
             fatigue_reports.get_report(self.store, report.reference).status, "mitigating"
         )

@@ -33,15 +33,7 @@ class RegisterTest(WagonTestCase):
         self.assertFalse(summary["partial"])
 
     def test_unprofiled_wagon_named(self) -> None:
-        stock.add_unit(
-            self.store,
-            "sam",
-            "WAG9",
-            kind="wagon",
-            power="none",
-            home_station="ALP",
-            capacity_kg=30000,
-        )
+        self.add_wagon("WAG9")
         self.assertEqual([unit.code for unit in wagons.unprofiled_wagons(self.store)], ["WAG9"])
         summary = wagons.fleet_summary(self.store)
         self.assertTrue(summary["partial"])
@@ -187,43 +179,12 @@ class FitnessTest(WagonTestCase):
 
     def test_brake_test_needs_force(self) -> None:
         with self.assert_error("brake_force_required"):
-            wagon_inspections.record_inspection(
-                self.store,
-                "sam",
-                "WAG1",
-                wagon_inspections.InspectionDraft(
-                    kind="brake_test",
-                    inspected_on="2026-12-20",
-                    inspector="pat",
-                    result="pass",
-                ),
-            )
-        recorded = wagon_inspections.record_inspection(
-            self.store,
-            "sam",
-            "WAG1",
-            wagon_inspections.InspectionDraft(
-                kind="brake_test",
-                inspected_on="2026-12-20",
-                inspector="pat",
-                result="conditional",
-                brake_force_kn=420,
-            ),
-        )
+            self.inspection()
+        recorded = self.inspection(result="conditional", brake_force_kn=420)
         self.assertEqual(recorded.brake_force_kn, 420)
 
     def test_failed_inspection_makes_unfit(self) -> None:
-        wagon_inspections.record_inspection(
-            self.store,
-            "sam",
-            "WAG2",
-            wagon_inspections.InspectionDraft(
-                kind="damage",
-                inspected_on="2026-12-23",
-                inspector="pat",
-                result="fail",
-            ),
-        )
+        self.inspection("WAG2", kind="damage", inspected_on="2026-12-23", result="fail")
         problems = wagon_inspections.fitness_problems(
             self.store, wagons.get_profile(self.store, "WAG2"), date(2026, 12, 24)
         )
@@ -234,15 +195,7 @@ class FitnessTest(WagonTestCase):
             self.store, wagons.get_profile(self.store, "WAG1"), date(2027, 6, 1)
         )
         self.assertEqual(state["state"], "overdue")
-        stock.add_unit(
-            self.store,
-            "sam",
-            "WAG6",
-            kind="wagon",
-            power="none",
-            home_station="ALP",
-            capacity_kg=30000,
-        )
+        self.add_wagon("WAG6")
         wagons.register_wagon(self.store, "sam", "WAG6", wagons.ProfileDraft(wagon_type="open"))
         state = wagon_inspections.inspection_state(
             self.store, wagons.get_profile(self.store, "WAG6"), date(2026, 12, 24)
@@ -318,28 +271,9 @@ class FitnessTest(WagonTestCase):
         self.assertTrue(board["partial"])
 
     def test_detention_lifecycle(self) -> None:
-        detention = wagon_inspections.detain_wagon(
-            self.store,
-            "sam",
-            "WAG1",
-            wagon_inspections.DetentionDraft(
-                reason="customs",
-                authority="border agency",
-                detained_on="2026-12-24",
-                terminal_code="ALPT",
-            ),
-        )
+        detention = self.detention(terminal_code="ALPT")
         with self.assert_error("wagon_already_detained"):
-            wagon_inspections.detain_wagon(
-                self.store,
-                "sam",
-                "WAG1",
-                wagon_inspections.DetentionDraft(
-                    reason="customs",
-                    authority="border agency",
-                    detained_on="2026-12-24",
-                ),
-            )
+            self.detention()
         problems = wagon_inspections.fitness_problems(
             self.store, wagons.get_profile(self.store, "WAG1"), date(2026, 12, 24)
         )

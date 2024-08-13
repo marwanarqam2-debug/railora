@@ -43,15 +43,7 @@ class SlaTest(WagonTestCase):
     def test_on_time_measurement_and_penalty(self) -> None:
         sla = self.create()
         self.run_assignment(arrive="2026-12-25", release="2026-12-26")
-        self.run_assignment(
-            "WAG2",
-            commodity="goods",
-            hazard_class="none",
-            weight_kg=10000,
-            depart="2026-12-24",
-            arrive="2026-12-27",
-            release="2026-12-28",
-        )
+        self.goods_leg(arrive="2026-12-27", release="2026-12-28")
         # Second leg planned arrival defaults to its arrive arg in
         # the fixture, so restate: it is on time by construction.
         measured = freight_sla.measure(self.store, sla, "2026-12-01", "2026-12-31")
@@ -88,15 +80,7 @@ class SlaTest(WagonTestCase):
     def test_wagon_supply_metric(self) -> None:
         sla = self.create(metric="wagon_supply_percent", target=900)
         self.assign()
-        self.run_assignment(
-            "WAG2",
-            commodity="goods",
-            hazard_class="none",
-            weight_kg=10000,
-            depart="2026-12-24",
-            arrive="2026-12-25",
-            release="2026-12-26",
-        )
+        self.goods_leg(arrive="2026-12-25", release="2026-12-26")
         measured = freight_sla.measure(self.store, sla, "2026-12-01", "2026-12-31")
         self.assertEqual(measured["sample_count"], 2)
         self.assertEqual(measured["measured"], 50.0)

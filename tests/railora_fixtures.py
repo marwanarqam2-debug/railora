@@ -21,6 +21,7 @@ from railora import (
     disruption_alterations,
     disruptions,
     freight,
+    freight_loads,
     freight_terminals,
     incidents,
     invoicing_customers,
@@ -31,6 +32,7 @@ from railora import (
     running,
     scheduling,
     stock,
+    terminal_ops,
     tickets,
     timetable,
     wagon_cycles,
@@ -468,26 +470,20 @@ def build_wagon_fleet(store: Store) -> None:
     across the December test window.
     """
     build_network(store)
-    freight_terminals.add_terminal(
-        store,
-        "sam",
-        "ALPT",
-        "ALP",
-        "Alpine Freight",
-        handling_capacity_kg=5000000,
-        handling_fee_cents_per_tonne=250,
-        dwell_fee_cents_per_tonne_day=100,
-    )
-    freight_terminals.add_terminal(
-        store,
-        "sam",
-        "CRDT",
-        "CRD",
-        "Carden Freight",
-        handling_capacity_kg=5000000,
-        handling_fee_cents_per_tonne=250,
-        dwell_fee_cents_per_tonne_day=100,
-    )
+    for terminal, station, name in (
+        ("ALPT", "ALP", "Alpine Freight"),
+        ("CRDT", "CRD", "Carden Freight"),
+    ):
+        freight_terminals.add_terminal(
+            store,
+            "sam",
+            terminal,
+            station,
+            name,
+            handling_capacity_kg=5000000,
+            handling_fee_cents_per_tonne=250,
+            dwell_fee_cents_per_tonne_day=100,
+        )
     invoicing_customers.add_customer(
         store, "sam", "ACME", "Acme Chemicals", credit_limit_cents=10000000
     )
@@ -567,6 +563,79 @@ class WagonTestCase(RailoraTestCase):
             **{**defaults, **kwargs},  # type: ignore[arg-type]
         )
         return wagon_cycles.plan_assignment(self.store, "sam", draft)
+
+    def slot(
+        self,
+        terminal: str = "ALPT",
+        *,
+        kind: str = "loading",
+        starts: str = "08:00",
+        ends: str = "12:00",
+        capacity: int = 2,
+        day: str = "2026-12-24",
+    ) -> terminal_ops.HandlingSlot:
+        """One handling slot on the fixture diary, stated whole."""
+        return terminal_ops.create_slot(
+            self.store,
+            "sam",
+            terminal,
+            slot_date=day,
+            starts_min=parse_clock(starts),
+            ends_min=parse_clock(ends),
+            kind=kind,
+            capacity_wagons=capacity,
+        )
+
+    def inspection(self, unit: str = "WAG1", **kwargs: object) -> wagon_inspections.WagonInspection:
+        """One inspection record, brake test on WAG1 unless restated."""
+        defaults: dict[str, object] = {
+            "kind": "brake_test",
+            "inspected_on": "2026-12-20",
+            "inspector": "pat",
+            "result": "pass",
+        }
+        draft = wagon_inspections.InspectionDraft(**{**defaults, **kwargs})  # type: ignore[arg-type]
+        return wagon_inspections.record_inspection(self.store, "sam", unit, draft)
+
+    def detention(self, unit: str = "WAG1", **kwargs: object) -> wagon_inspections.WagonDetention:
+        """One customs detention, restated by keyword where a test differs."""
+        defaults: dict[str, object] = {
+            "reason": "customs",
+            "authority": "border agency",
+            "detained_on": "2026-12-24",
+        }
+        draft = wagon_inspections.DetentionDraft(**{**defaults, **kwargs})  # type: ignore[arg-type]
+        return wagon_inspections.detain_wagon(self.store, "sam", unit, draft)
+
+    def load(self) -> freight_loads.FreightLoad:
+        """One ALPT-CRDT load ready for flows to consolidate into."""
+        return freight_loads.create_load(
+            self.store, "sam", "ALPT", "CRDT", planned_on="2026-12-24", capacity_kg=100000
+        )
+
+    def goods_leg(self, *, arrive: str, release: str) -> wagon_cycles.WagonAssignment:
+        """WAG2's plain goods leg, the second sample SLA tests measure."""
+        return self.run_assignment(
+            "WAG2",
+            commodity="goods",
+            hazard_class="none",
+            weight_kg=10000,
+            depart="2026-12-24",
+            arrive=arrive,
+            release=release,
+        )
+
+    def add_wagon(self, code: str, capacity_kg: int = 30000) -> stock.StockUnit:
+        """One unprofiled wagon unit at ALP, for register refusals."""
+        return stock.add_unit(
+            self.store,
+            "sam",
+            code,
+            kind="wagon",
+            power="none",
+            home_station="ALP",
+            capacity_kg=capacity_kg,
+        )
 
     def run_assignment(
         self,
