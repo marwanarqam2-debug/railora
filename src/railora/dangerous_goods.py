@@ -236,15 +236,22 @@ def check_load(store: Store, load_reference: str) -> values.Report:
     assignment names the wagon behind a flow, its profile permit is
     judged too, so an unpermitted wagon is named before departure.
     """
-    from railora import freight_loads  # local: loads judge through here
-
-    load = freight_loads.get_load(store, load_reference)
+    # Loads judge segregation through here, so this reads the load row
+    # directly rather than importing the load module back.
+    wanted = values.normalise_reference(load_reference)
+    load = records.require_found(
+        store.fetchone(
+            "SELECT id, reference, status FROM freight_loads WHERE reference = ?", (wanted,)
+        ),
+        f"freight load {wanted} does not exist",
+        "load_not_found",
+    )
     members = records.dict_rows(
         store,
         "SELECT f.id AS flow_id, f.reference AS reference, "
         "f.hazard_class AS hazard_class FROM freight_load_flows lf "
         "JOIN freight_flows f ON f.id = lf.flow_id WHERE lf.load_id = ? ORDER BY lf.rowid",
-        (load.id,),
+        (int(load["id"]),),
     )
     entries: list[ConsistEntry] = []
     placard_problems: list[values.Report] = []
@@ -278,8 +285,8 @@ def check_load(store: Store, load_reference: str) -> values.Report:
                 )
     verdict = judge_consist(store, entries)
     return {
-        "load": load.reference,
-        "load_status": load.status,
+        "load": str(load["reference"]),
+        "load_status": str(load["status"]),
         "flows": [member["reference"] for member in members],
         **verdict,
         "placard_problems": placard_problems,
