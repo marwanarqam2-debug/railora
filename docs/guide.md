@@ -3686,13 +3686,13 @@ availability answers today with every reason a wagon may not be
 assigned; the digest gathers the period into one attention list.
 
 ```bash
-railora --db network.db --actor sam freight customer-add ACME "Acme Chemicals" --credit-limit 100000.00
-railora --db network.db --actor sam wagon register WAG1 --type tank --tare-kg 24000 --volume-litres 60000 --hazards none,flammable --owner ACME
+railora --db network.db --actor sam freight customer-add WAGCO "Wagon Chemicals" --credit-limit 100000.00
+railora --db network.db --actor sam wagon register WAG1 --type tank --tare-kg 24000 --volume-litres 60000 --hazards none,flammable --owner WAGCO
 railora --db network.db wagon list --type tank
 railora --db network.db wagon compatibility WAG1 --hazard flammable --weight-kg 8000 --brake air --gauge-mm 1435
 railora --db network.db --actor sam wagon inspect WAG1 --kind periodic --on 2022-12-01 --inspector pat --result pass
 railora --db network.db wagon fitness --on 2022-12-24
-railora --db network.db --actor sam wagon assign WAG1 ALPT BRKT --load-state loaded --commodity diesel --hazard flammable --weight-kg 8000 --depart 2022-12-24 --arrive 2022-12-25 --customer ACME
+railora --db network.db --actor sam wagon assign WAG1 ALPT BRKT --load-state loaded --commodity diesel --hazard flammable --weight-kg 8000 --depart 2022-12-24 --arrive 2022-12-25 --customer WAGCO
 railora --db network.db wagon assignments --unit WAG1
 railora --db network.db wagon cycle WAG1 --from 2022-12-01 --to 2022-12-31
 railora --db network.db wagon flow-balance --from 2022-12-01 --to 2022-12-31
@@ -3701,7 +3701,7 @@ railora --db network.db wagon terminal-board ALPT --on 2022-12-24
 railora --db network.db wagon demurrage --status assessed
 railora --db network.db wagon dg-consist flammable,none,toxic
 railora --db network.db wagon dg-board
-railora --db network.db --actor sam wagon sla-create ACME --metric on_time_percent --target 95.0 --from 2022-12-01 --to 2022-12-31 --penalty 50.00 --bonus 10.00
+railora --db network.db --actor sam wagon sla-create WAGCO --metric on_time_percent --target 95.0 --from 2022-12-01 --to 2022-12-31 --penalty 50.00 --bonus 10.00
 railora --db network.db wagon sla-board --on 2022-12-31
 railora --db network.db wagon utilisation --from 2022-12-01 --to 2022-12-31
 railora --db network.db wagon availability --on 2022-12-20
