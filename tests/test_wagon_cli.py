@@ -156,9 +156,10 @@ class WagonCliTest(WagonTestCase):
         assert isinstance(warnings, dict)
         self.assertEqual(warnings["detained_wagons"], 0)
         self.assertEqual(warnings["unprofiled_wagons"], 0)
+        self.assign()
         metrics = observability.metrics_text(self.store)
         self.assertIn('railora_wagons_by_type{status="tank"} 1', metrics)
-        self.assertIn("railora_wagon_assignments_by_status", metrics + "x")
+        self.assertIn('railora_wagon_assignments_by_status{status="planned"} 1', metrics)
         payload = self.cli_ok("health", "--on", "2026-12-24")
         self.assertEqual(payload["schema_version"], 61)
 
