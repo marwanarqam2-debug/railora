@@ -18,7 +18,12 @@ from pathlib import Path
 from typing import TypeVar
 
 from railora import values
-from railora.errors import IntegrityConflictError, StorageError, ValidationError, require_actor
+from railora.errors import (
+    IntegrityConflictError,
+    StorageError,
+    ValidationError,
+    require_actor,
+)
 from railora.migrations import MIGRATIONS
 
 _T = TypeVar("_T")
@@ -49,7 +54,9 @@ class Store:
             try:
                 self.path.chmod(0o600)
             except OSError as exc:
-                raise StorageError(f"cannot restrict database permissions: {exc}") from exc
+                raise StorageError(
+                    f"cannot restrict database permissions: {exc}"
+                ) from exc
         self._migrate()
 
     def close(self) -> None:
@@ -187,7 +194,9 @@ class Store:
                 )
             # ``table`` is regex-checked and proven to exist above;
             # PRAGMA cannot bind its argument as a parameter.
-            known = frozenset(str(info[1]) for info in self.fetchall(f"PRAGMA table_info({table})"))
+            known = frozenset(
+                str(info[1]) for info in self.fetchall(f"PRAGMA table_info({table})")
+            )
             self._table_columns[table] = known
         for column in columns:
             if column not in known:
@@ -233,7 +242,11 @@ class Store:
         row_id = self.insert_id(sql, (*params, who, utc_now_iso()))
         action, entity, entity_id, detail = audit
         self.audit(
-            who, action, entity, entity_id(row_id) if callable(entity_id) else entity_id, detail
+            who,
+            action,
+            entity,
+            entity_id(row_id) if callable(entity_id) else entity_id,
+            detail,
         )
         return row_id
 
@@ -266,7 +279,9 @@ class Store:
         row = self.fetchone(sql, params)
         return int(row[column]) if row is not None and row[column] is not None else 0
 
-    def audit(self, actor: str, action: str, entity: str, entity_id: str, detail: str = "") -> None:
+    def audit(
+        self, actor: str, action: str, entity: str, entity_id: str, detail: str = ""
+    ) -> None:
         """Record a mutation. Must be called inside the mutation's transaction
         so the change and its audit row commit or roll back together."""
         if self._depth == 0:
@@ -277,13 +292,17 @@ class Store:
             (actor, action, entity, entity_id, detail, utc_now_iso()),
         )
 
-    def audit_entries(self, entity: str | None = None, limit: int = 100) -> list[values.Report]:
+    def audit_entries(
+        self, entity: str | None = None, limit: int = 100
+    ) -> list[values.Report]:
         if limit < 1 or limit > 10000:
             raise ValidationError("limit must be between 1 and 10000")
         # The ordering is a literal, never assembled: identifiers cannot be
         # bound parameters, so no caller input reaches the SQL text at all.
         if entity is None:
-            rows = self.fetchall("SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,))
+            rows = self.fetchall(
+                "SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,)
+            )
         else:
             rows = self.fetchall(
                 "SELECT * FROM audit_log WHERE entity = ? ORDER BY id DESC LIMIT ?",

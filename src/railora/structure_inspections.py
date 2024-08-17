@@ -109,8 +109,12 @@ class StructureDefect(structures.ReferencedStructureRecord):
 
     def dated_dict(self, on_day: date) -> values.Report:
         entry = self.to_dict()
-        entry["overdue"] = self.status != "closed" and self.remedial_due_on < str(on_day)
-        entry["days_overdue"] = max(0, (on_day - date.fromisoformat(self.remedial_due_on)).days)
+        entry["overdue"] = self.status != "closed" and self.remedial_due_on < str(
+            on_day
+        )
+        entry["days_overdue"] = max(
+            0, (on_day - date.fromisoformat(self.remedial_due_on)).days
+        )
         return entry
 
 
@@ -119,7 +123,9 @@ _DEFECT_SELECT = "SELECT * FROM structure_defects "
 _inspection_from_row = records.row_factory(StructureInspection)
 _defect_from_row = records.row_factory(StructureDefect)
 get_inspection = records.reference_getter(
-    _INSPECTION_SELECT + "WHERE reference = ?", _inspection_from_row, "structure inspection"
+    _INSPECTION_SELECT + "WHERE reference = ?",
+    _inspection_from_row,
+    "structure inspection",
 )
 get_defect = records.reference_getter(
     _DEFECT_SELECT + "WHERE reference = ?", _defect_from_row, "structure defect"
@@ -197,12 +203,16 @@ def record_inspection(
             code="structure_inspection_findings",
         )
     category = (
-        values.require_choice(defect_category, DEFECT_CATEGORIES, field="defect_category")
+        values.require_choice(
+            defect_category, DEFECT_CATEGORIES, field="defect_category"
+        )
         if defect_category
         else None
     )
     defect_level = (
-        values.int_range(defect_grade, "defect_grade", 1, 5) if defect_grade is not None else None
+        values.int_range(defect_grade, "defect_grade", 1, 5)
+        if defect_grade is not None
+        else None
     )
     if (category is None) != (defect_level is None):
         raise ConflictError(
@@ -282,7 +292,11 @@ list_inspections = structures.structure_list_factory(
     "inspected_on DESC, id DESC",
     (
         ("regime", "regime", values.choice_validator(REGIMES, field="regime")),
-        ("severity", "severity", values.choice_validator(FINDING_SEVERITIES, field="severity")),
+        (
+            "severity",
+            "severity",
+            values.choice_validator(FINDING_SEVERITIES, field="severity"),
+        ),
     ),
 )
 
@@ -375,7 +389,9 @@ def report_defect(
                     "the linked inspection examined another structure",
                     code="structure_defect_inspection",
                 )
-        possession = structures.possession_for_section(store, possession_id, structure.section_id)
+        possession = structures.possession_for_section(
+            store, possession_id, structure.section_id
+        )
         return insert_defect(
             store,
             who,
@@ -395,7 +411,11 @@ _list_defects = structures.structure_list_factory(
     "grade DESC, remedial_due_on, reference",
     (
         ("status", "status", values.choice_validator(DEFECT_STATUSES, field="status")),
-        ("category", "category", values.choice_validator(DEFECT_CATEGORIES, field="category")),
+        (
+            "category",
+            "category",
+            values.choice_validator(DEFECT_CATEGORIES, field="category"),
+        ),
     ),
 )
 
@@ -448,7 +468,11 @@ def transition_defect(
             possession = structures.possession_for_section(
                 store, possession_id, structure.section_id
             )
-            return {"possession_id": possession if possession is not None else defect.possession_id}
+            return {
+                "possession_id": possession
+                if possession is not None
+                else defect.possession_id
+            }
         return {}
 
     defect_spec = records.TransitionSpec(

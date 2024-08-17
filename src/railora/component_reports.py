@@ -20,14 +20,20 @@ def components_due(store: Store, day: date) -> values.Report:
     """Installed components overdue or due soon on a date, worst first."""
     views = [
         view
-        for view in components.list_components(store, status="installed", on_date=day.isoformat())
+        for view in components.list_components(
+            store, status="installed", on_date=day.isoformat()
+        )
         if view["health"] in ("overdue", "due_soon")
     ]
     views.sort(
         key=lambda view: (
             0 if view["health"] == "overdue" else 1,
-            records.as_int(view["remaining_km"]) if view["remaining_km"] is not None else 10**9,
-            records.as_int(view["remaining_days"]) if view["remaining_days"] is not None else 10**9,
+            records.as_int(view["remaining_km"])
+            if view["remaining_km"] is not None
+            else 10**9,
+            records.as_int(view["remaining_days"])
+            if view["remaining_days"] is not None
+            else 10**9,
         )
     )
     return {
@@ -40,7 +46,9 @@ def components_due(store: Store, day: date) -> values.Report:
 @values.dated_report(key="on")
 def component_report(store: Store, day: date) -> values.Report:
     """Installed components by kind and health on a date."""
-    views = components.list_components(store, status="installed", on_date=day.isoformat())
+    views = components.list_components(
+        store, status="installed", on_date=day.isoformat()
+    )
     groups: dict[tuple[str, str], values.Report] = {}
     for view in views:
         key = (str(view["kind"]), str(view["health"]))
@@ -48,7 +56,9 @@ def component_report(store: Store, day: date) -> values.Report:
             key, {"kind": key[0], "health": key[1], "components": 0, "worked_km": 0}
         )
         group["components"] = records.as_int(group["components"]) + 1
-        group["worked_km"] = records.as_int(group["worked_km"]) + records.as_int(view["worked_km"])
+        group["worked_km"] = records.as_int(group["worked_km"]) + records.as_int(
+            view["worked_km"]
+        )
     return {
         "groups": [groups[key] for key in sorted(groups)],
         "installed": len(views),
@@ -59,9 +69,13 @@ def component_report(store: Store, day: date) -> values.Report:
 @values.dated_report(key="on")
 def expiry_horizon(store: Store, day: date, *, within_days: int = 90) -> values.Report:
     """Calendar-life components expiring inside a horizon window."""
-    horizon = values.require_int_range(within_days, field="within_days", minimum=1, maximum=3650)
+    horizon = values.require_int_range(
+        within_days, field="within_days", minimum=1, maximum=3650
+    )
     entries = []
-    for view in components.list_components(store, status="installed", on_date=day.isoformat()):
+    for view in components.list_components(
+        store, status="installed", on_date=day.isoformat()
+    ):
         remaining = view["remaining_days"]
         if remaining is not None and records.as_int(remaining) <= horizon:
             expiry = day + timedelta(days=records.as_int(remaining))
@@ -84,7 +98,9 @@ def unit_component_summary(
         store, unit_code=summary_unit.code, status="installed", on_date=on_date
     )
     severity = {"overdue": 0, "due_soon": 1, "ok": 2}
-    worst = min((str(view["health"]) for view in views), key=lambda h: severity[h], default="ok")
+    worst = min(
+        (str(view["health"]) for view in views), key=lambda h: severity[h], default="ok"
+    )
     expiries = [
         records.as_int(view["remaining_days"])
         for view in views

@@ -19,7 +19,9 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
-_VOCAB_STATUS_ACTIVE = ms.checked("status", "'active', 'restricted', 'closed', 'retired'", "active")
+_VOCAB_STATUS_ACTIVE = ms.checked(
+    "status", "'active', 'restricted', 'closed', 'retired'", "active"
+)
 _VOCAB_CATEGORY_CRACKING = ms.checked(
     "category",
     "'cracking', 'corrosion', 'scour', 'deformation', 'leakage', 'spalling', "
@@ -158,7 +160,9 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 name TEXT NOT NULL,
                 {
                 ms.checked(
-                    "status", "'operational', 'degraded', 'failed', 'offline'", "operational"
+                    "status",
+                    "'operational', 'degraded', 'failed', 'offline'",
+                    "operational",
                 )
             }
                 installed_on TEXT NOT NULL, last_tested_on TEXT,

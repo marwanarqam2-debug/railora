@@ -126,8 +126,12 @@ def open_balance_cents(
     )
 
 
-def outstanding_cents(store: Store, customer_code: str, *, excluding_id: int = 0) -> int:
-    return open_balance_cents(store, customer_code=customer_code, excluding_id=excluding_id)
+def outstanding_cents(
+    store: Store, customer_code: str, *, excluding_id: int = 0
+) -> int:
+    return open_balance_cents(
+        store, customer_code=customer_code, excluding_id=excluding_id
+    )
 
 
 def draft_invoice(store: Store, actor: str, customer_code: str) -> tuple[int, str]:
@@ -146,7 +150,10 @@ def draft_invoice(store: Store, actor: str, customer_code: str) -> tuple[int, st
 
 
 def create_invoice(
-    store: Store, actor: str | None, customer_code: str, consignment_references: list[str]
+    store: Store,
+    actor: str | None,
+    customer_code: str,
+    consignment_references: list[str],
 ) -> FreightInvoice:
     """Draft an invoice over delivered, not-yet-invoiced consignments."""
     if not consignment_references:
@@ -155,7 +162,9 @@ def create_invoice(
         raise ValidationError("a consignment may appear only once on an invoice")
     with store.mutation(actor) as who:
         customer = get_customer(store, customer_code)
-        consignments = [freight.get_consignment(store, ref) for ref in consignment_references]
+        consignments = [
+            freight.get_consignment(store, ref) for ref in consignment_references
+        ]
         for consignment in consignments:
             if consignment.status != "delivered":
                 raise StateError(
@@ -246,7 +255,9 @@ def day_or_today(value: str | None, field: str) -> date:
 def _invoice_rows(
     store: Store, select: str, invoice_id: int, *, order_by: str = "id"
 ) -> list[values.Report]:
-    line_rows = store.fetchall(select + f" WHERE invoice_id = ? ORDER BY {order_by}", (invoice_id,))
+    line_rows = store.fetchall(
+        select + f" WHERE invoice_id = ? ORDER BY {order_by}", (invoice_id,)
+    )
     return [dict(row) for row in line_rows]
 
 
@@ -266,7 +277,9 @@ def invoice_detail(store: Store, reference: str) -> values.Report:
         order_by="l.id",
     )
     payments = _invoice_rows(
-        store, "SELECT amount_cents, paid_on, method, recorded_by FROM freight_payments", invoice.id
+        store,
+        "SELECT amount_cents, paid_on, method, recorded_by FROM freight_payments",
+        invoice.id,
     )
     credits = _invoice_rows(
         store,

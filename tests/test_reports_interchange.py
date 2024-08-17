@@ -33,7 +33,9 @@ class ReportInterchangeTests(TicketingTestCase):
         board = reports.departure_board(self.store, "ALP", DAY)
         self.assertEqual(board[0]["service"], "IC1")
         self.assertEqual(board[0]["destination"], "CRD")
-        load = reports.service_load(self.store, timetable.get_service(self.store, "IC1", DAY))
+        load = reports.service_load(
+            self.store, timetable.get_service(self.store, "IC1", DAY)
+        )
         self.assertEqual(load["sold"], 2)
         self.assertEqual(load["remaining"], 8)
         self.assertEqual(load["load_percent"], 20.0)
@@ -70,7 +72,8 @@ class ReportInterchangeTests(TicketingTestCase):
                 expected_counts |= {"running_records": 0, "passenger_notices": 0}
                 self.assertEqual(result["imported"], expected_counts)
                 self.assertEqual(
-                    [s.code for s in network.list_stations(other)], ["ALP", "BRK", "CRD"]
+                    [s.code for s in network.list_stations(other)],
+                    ["ALP", "BRK", "CRD"],
                 )
             finally:
                 other.close()
@@ -153,7 +156,9 @@ class ReportInterchangeTests(TicketingTestCase):
 
     def test_import_rejects_wrong_format(self) -> None:
         with self.assertRaises(ValidationError):
-            interchange.import_network(self.store, "pat", {"format": "other", "version": 1})
+            interchange.import_network(
+                self.store, "pat", {"format": "other", "version": 1}
+            )
 
     def test_csv_export_escapes_formulas(self) -> None:
         network.add_station(self.store, "sam", "EVL", "=2+2", platforms=1)

@@ -28,7 +28,9 @@ def possession_impact(store: Store, possession_id: int) -> values.Report:
     impact_sections = network.sections_by_pair(store)
     affected: list[values.Report] = []
     service_ids: list[int] = []
-    for service in timetable.list_services(store, service_date=possession.possession_date):
+    for service in timetable.list_services(
+        store, service_date=possession.possession_date
+    ):
         if service.status not in ("draft", "published"):
             continue
         for traversal in scheduling.traversals(store, service, impact_sections):

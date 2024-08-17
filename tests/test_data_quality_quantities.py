@@ -21,12 +21,16 @@ class NegativeQuantityTests(ServiceTestCase):
             "quantity_milli_litres INTEGER, capacity_kw INTEGER, "
             "life_km INTEGER, quantity_kg INTEGER)"
         )
-        self.store.execute("INSERT INTO scratch_rates VALUES (-2, -500, -11000, -1, -3)")
+        self.store.execute(
+            "INSERT INTO scratch_rates VALUES (-2, -500, -11000, -1, -3)"
+        )
 
     def test_negative_rates_and_ratings_are_counted(self) -> None:
         self.scratch_rates()
         found = [
-            f for f in findings_for(self, "negative_quantity") if f["table"] == "scratch_rates"
+            f
+            for f in findings_for(self, "negative_quantity")
+            if f["table"] == "scratch_rates"
         ]
         self.assertEqual(
             {f["column"] for f in found},
@@ -35,16 +39,24 @@ class NegativeQuantityTests(ServiceTestCase):
         quantities = findings_for(self, "negative_quantity")
         self.assertNotIn("quantity_kg", {f["column"] for f in quantities})
         measures = [
-            f for f in findings_for(self, "negative_measure") if f["table"] == "scratch_rates"
+            f
+            for f in findings_for(self, "negative_measure")
+            if f["table"] == "scratch_rates"
         ]
-        self.assertEqual({f["column"] for f in measures}, {"quantity_kg", "quantity_milli_litres"})
+        self.assertEqual(
+            {f["column"] for f in measures}, {"quantity_kg", "quantity_milli_litres"}
+        )
 
     def test_zero_and_positive_quantities_are_honest(self) -> None:
         self.store.execute(
             "CREATE TABLE scratch_ok (trains_per_day INTEGER, planned_units INTEGER)"
         )
         self.store.execute("INSERT INTO scratch_ok VALUES (0, 12)")
-        found = [f for f in findings_for(self, "negative_quantity") if f["table"] == "scratch_ok"]
+        found = [
+            f
+            for f in findings_for(self, "negative_quantity")
+            if f["table"] == "scratch_ok"
+        ]
         self.assertFalse(found)
 
     def test_seeded_quantities_are_non_negative(self) -> None:

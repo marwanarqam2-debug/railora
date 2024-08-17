@@ -92,15 +92,28 @@ def judge_legs(
             if other.section_id != leg.section_id:
                 continue
             same_way = (other.from_code, other.to_code) == (leg.from_code, leg.to_code)
-            overlap = min(leg.exit_min, other.end_min) - max(leg.entry_min, other.start_min)
+            overlap = min(leg.exit_min, other.end_min) - max(
+                leg.entry_min, other.start_min
+            )
             if section.tracks == 1 and overlap > 0:
                 clashes.append(
-                    _clash(label, "single_track", other.service_code, other.kind, overlap, "high")
+                    _clash(
+                        label,
+                        "single_track",
+                        other.service_code,
+                        other.kind,
+                        overlap,
+                        "high",
+                    )
                 )
-            elif same_way and abs(other.start_min - leg.entry_min) < standard.headway_min:
+            elif (
+                same_way and abs(other.start_min - leg.entry_min) < standard.headway_min
+            ):
                 squeeze = standard.headway_min - abs(other.start_min - leg.entry_min)
                 clashes.append(
-                    _clash(label, "headway", other.service_code, other.kind, squeeze, "low")
+                    _clash(
+                        label, "headway", other.service_code, other.kind, squeeze, "low"
+                    )
                 )
         for possession in possessions:
             if possession["section_id"] != leg.section_id:
@@ -111,18 +124,33 @@ def judge_legs(
             if overlap > 0:
                 clashes.append(
                     _clash(
-                        label, "possession", str(possession["id"]), "engineering", overlap, "high"
+                        label,
+                        "possession",
+                        str(possession["id"]),
+                        "engineering",
+                        overlap,
+                        "high",
                     )
                 )
         for row in accepted_rows:
             if row["section_id"] != leg.section_id:
                 continue
-            overlap = min(leg.exit_min, row["exit_min"]) - max(leg.entry_min, row["entry_min"])
-            same_way = (row["from_code"], row["to_code"]) == (leg.from_code, leg.to_code)
+            overlap = min(leg.exit_min, row["exit_min"]) - max(
+                leg.entry_min, row["entry_min"]
+            )
+            same_way = (row["from_code"], row["to_code"]) == (
+                leg.from_code,
+                leg.to_code,
+            )
             if overlap > 0 and (section.tracks == 1 or same_way):
                 clashes.append(
                     _clash(
-                        label, "accepted_path", str(row["ref"]), str(row["kind"]), overlap, "medium"
+                        label,
+                        "accepted_path",
+                        str(row["ref"]),
+                        str(row["kind"]),
+                        overlap,
+                        "medium",
                     )
                 )
     return clashes
@@ -148,7 +176,9 @@ def verdict(clashes: list[values.Report]) -> str:
     return "tight" if clashes else "clear"
 
 
-def _timed_legs(store: Store, request: PathRequest, depart_min: int) -> list[RequestLeg]:
+def _timed_legs(
+    store: Store, request: PathRequest, depart_min: int
+) -> list[RequestLeg]:
     """The route re-timed from a departure, storing nothing."""
     route = network.find_route(store, request.origin_code, request.destination_code)
     cursor = depart_min

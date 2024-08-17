@@ -9,7 +9,9 @@ from railora_fixtures import DAY, ServiceTestCase
 
 
 class MaintenanceCostTests(ServiceTestCase):
-    def schedule(self, estimate: int = 40000, unit: str = "DMU1") -> maintenance.MaintenanceRecord:
+    def schedule(
+        self, estimate: int = 40000, unit: str = "DMU1"
+    ) -> maintenance.MaintenanceRecord:
         return maintenance.schedule_maintenance(
             self.store,
             "sam",
@@ -25,7 +27,12 @@ class MaintenanceCostTests(ServiceTestCase):
     ) -> maintenance.MaintenanceRecord:
         maintenance.start_maintenance(self.store, "sam", record_id, on_date=DAY)
         return maintenance.complete_maintenance(
-            self.store, "sam", record_id, on_date=DAY, actual_cents=actual, parts_cents=parts
+            self.store,
+            "sam",
+            record_id,
+            on_date=DAY,
+            actual_cents=actual,
+            parts_cents=parts,
         )
 
     def test_variance_and_labour_are_derived(self) -> None:
@@ -55,7 +62,12 @@ class MaintenanceCostTests(ServiceTestCase):
         maintenance.start_maintenance(self.store, "sam", record.id, on_date=DAY)
         with self.assert_error("maintenance_parts_exceed_actual"):
             maintenance.complete_maintenance(
-                self.store, "sam", record.id, on_date=DAY, actual_cents=100, parts_cents=101
+                self.store,
+                "sam",
+                record.id,
+                on_date=DAY,
+                actual_cents=100,
+                parts_cents=101,
             )
         with self.assert_error("maintenance_parts_without_actual"):
             maintenance.complete_maintenance(

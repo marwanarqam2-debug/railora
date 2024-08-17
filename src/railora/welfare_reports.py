@@ -26,12 +26,18 @@ from railora import (
 from railora.store import Store
 
 
-def digest(store: Store, from_date: str, to_date: str, *, on_date: str) -> values.Report:
+def digest(
+    store: Store, from_date: str, to_date: str, *, on_date: str
+) -> values.Report:
     """The period's fatigue, welfare and competence story on one page."""
     digest_start, digest_end = values.year_range(from_date, to_date)
     judged = values.parse_date(on_date, field="on date")
-    board = fatigue_risk.risk_board(store, digest_start.isoformat(), digest_end.isoformat())
-    rest = fatigue_patterns.rest_board(store, digest_start.isoformat(), digest_end.isoformat())
+    board = fatigue_risk.risk_board(
+        store, digest_start.isoformat(), digest_end.isoformat()
+    )
+    rest = fatigue_patterns.rest_board(
+        store, digest_start.isoformat(), digest_end.isoformat()
+    )
     reports = [
         report
         for report in fatigue_reports.list_reports(store)
@@ -40,7 +46,9 @@ def digest(store: Store, from_date: str, to_date: str, *, on_date: str) -> value
     overdue = fatigue_reports.overdue_mitigations(store, judged.isoformat())
     welfare = crew_welfare.welfare_board(store, judged.isoformat())
     medical = competence.medical_board(store, on_date=judged.isoformat())
-    reassess = competence.reassessment_due(store, on_date=judged.isoformat(), within_days=90)
+    reassess = competence.reassessment_due(
+        store, on_date=judged.isoformat(), within_days=90
+    )
     attention_rows: list[values.Report] = []
 
     def attend(level: str, item: str, detail: str) -> None:
@@ -92,7 +100,9 @@ def digest(store: Store, from_date: str, to_date: str, *, on_date: str) -> value
                 f"{row['crew_code']} {row['kind']} {row['subject']}".strip(),
             )
     level_order = {"severe": 0, "high": 1, "moderate": 2, "low": 3}
-    attention_rows.sort(key=lambda item: (level_order[str(item["level"])], str(item["item"])))
+    attention_rows.sort(
+        key=lambda item: (level_order[str(item["level"])], str(item["item"]))
+    )
     return {
         **values.range_fields(digest_start, digest_end),
         "on_date": judged.isoformat(),
@@ -125,7 +135,9 @@ def trend(store: Store, from_date: str, to_date: str) -> values.Report:
     cursor = trend_start
     while cursor <= trend_end:
         chunk_end = min(cursor + timedelta(days=6), trend_end)
-        board = fatigue_risk.risk_board(store, cursor.isoformat(), chunk_end.isoformat())
+        board = fatigue_risk.risk_board(
+            store, cursor.isoformat(), chunk_end.isoformat()
+        )
         filed = [
             filed_report
             for filed_report in fatigue_reports.list_reports(store)
@@ -151,7 +163,9 @@ def trend(store: Store, from_date: str, to_date: str) -> values.Report:
                     1 for report in filed if report.severity in ("high", "critical")
                 ),
                 "checks_due": len(checks),
-                "checks_completed": sum(1 for check in checks if check.status == "completed"),
+                "checks_completed": sum(
+                    1 for check in checks if check.status == "completed"
+                ),
                 "checks_missed": sum(1 for check in checks if check.status == "missed"),
             }
         )
@@ -160,7 +174,9 @@ def trend(store: Store, from_date: str, to_date: str) -> values.Report:
         **values.range_fields(trend_start, trend_end),
         "weeks": weeks,
         "total_reports": sum(records.as_int(week["reports_filed"]) for week in weeks),
-        "peak_flagged": max((records.as_int(week["members_flagged"]) for week in weeks), default=0),
+        "peak_flagged": max(
+            (records.as_int(week["members_flagged"]) for week in weeks), default=0
+        ),
         "partial": any(records.as_int(week["members_flagged"]) for week in weeks),
     }
 
@@ -195,7 +211,9 @@ REGISTERS: register_export.RegisterTable = {
             "created_by",
             "closed_by",
         ),
-        lambda store: [row.to_dict() for row in fatigue_reports.list_mitigations(store)],
+        lambda store: [
+            row.to_dict() for row in fatigue_reports.list_mitigations(store)
+        ],
     ),
     "welfare_checks": (
         (

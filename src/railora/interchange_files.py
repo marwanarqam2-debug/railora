@@ -97,8 +97,12 @@ def export_network(store: Store) -> values.Report:
                 "start_min": reading.start_min,
                 "end_min": reading.end_min,
                 "station_code": reading.station_code,
-                "section_from": reading.section.split("-")[0] if reading.section else None,
-                "section_to": reading.section.split("-")[1] if reading.section else None,
+                "section_from": reading.section.split("-")[0]
+                if reading.section
+                else None,
+                "section_to": reading.section.split("-")[1]
+                if reading.section
+                else None,
                 "source": reading.source,
                 "temp_tenths_c": reading.temp_tenths_c,
                 "wind_kmh": reading.wind_kmh,
@@ -267,7 +271,9 @@ def export_stations_csv(store: Store) -> str:
     return buffer.getvalue()
 
 
-def write_export(store: Store, path: str | Path, *, csv_stations: bool = False) -> values.Report:
+def write_export(
+    store: Store, path: str | Path, *, csv_stations: bool = False
+) -> values.Report:
     target = Path(path)
     try:
         if csv_stations:
@@ -291,13 +297,17 @@ def read_import(path: str | Path) -> Any:
     try:
         return json.loads(text)
     except json.JSONDecodeError as exc:
-        raise ValidationError(f"import file is not valid JSON: {exc}", code="bad_json") from exc
+        raise ValidationError(
+            f"import file is not valid JSON: {exc}", code="bad_json"
+        ) from exc
 
 
 def backup(store: Store, path: str | Path) -> values.Report:
     target = Path(path)
     if target.exists():
-        raise StorageError(f"backup target {target} already exists; refusing to overwrite")
+        raise StorageError(
+            f"backup target {target} already exists; refusing to overwrite"
+        )
     try:
         destination = sqlite3.connect(str(target))
         try:
@@ -322,7 +332,9 @@ def restore(
     if not source.exists():
         raise StorageError(f"backup {source} does not exist")
     if target.exists() and not force:
-        raise StorageError(f"target {target} already exists; pass --force to replace it")
+        raise StorageError(
+            f"target {target} already exists; pass --force to replace it"
+        )
     # Validate the backup before touching the target: a corrupt backup must
     # never destroy a working database.
     try:
@@ -333,7 +345,9 @@ def restore(
         finally:
             probe.close()
     except sqlite3.Error as exc:
-        raise StorageError(f"backup {source} is not a readable database: {exc}") from exc
+        raise StorageError(
+            f"backup {source} is not a readable database: {exc}"
+        ) from exc
     if integrity != "ok":
         raise StorageError(f"backup {source} failed integrity check: {integrity}")
     try:
@@ -376,13 +390,21 @@ def export_weather_csv(store: Store, kind: str) -> str:
                         reading.valid_on,
                         reading.start_min,
                         reading.end_min,
-                        reading.temp_tenths_c if reading.temp_tenths_c is not None else "",
+                        reading.temp_tenths_c
+                        if reading.temp_tenths_c is not None
+                        else "",
                         reading.wind_kmh if reading.wind_kmh is not None else "",
                         reading.gust_kmh if reading.gust_kmh is not None else "",
-                        reading.precip_tenths_mm if reading.precip_tenths_mm is not None else "",
+                        reading.precip_tenths_mm
+                        if reading.precip_tenths_mm is not None
+                        else "",
                         reading.snow_cm if reading.snow_cm is not None else "",
-                        reading.visibility_m if reading.visibility_m is not None else "",
-                        reading.adhesion_risk if reading.adhesion_risk is not None else "",
+                        reading.visibility_m
+                        if reading.visibility_m is not None
+                        else "",
+                        reading.adhesion_risk
+                        if reading.adhesion_risk is not None
+                        else "",
                         reading.status,
                         reading.source,
                     )

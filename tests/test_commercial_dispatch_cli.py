@@ -55,11 +55,21 @@ class InventoryCliTests(TicketingTestCase):
 
     def set_full_bucket(self) -> dict[str, object]:
         return self.cli_ok(
-            "inventory", "bucket-set", "IC1", DAY, "FULL", "--rank", "1", "--limit", "10"
+            "inventory",
+            "bucket-set",
+            "IC1",
+            DAY,
+            "FULL",
+            "--rank",
+            "1",
+            "--limit",
+            "10",
         )
 
     def test_set_bucket_show_and_list(self) -> None:
-        placed = self.cli_ok("inventory", "set", "IC1", DAY, "--capacity", "10", "--overbook", "2")
+        placed = self.cli_ok(
+            "inventory", "set", "IC1", DAY, "--capacity", "10", "--overbook", "2"
+        )
         self.assertEqual(placed["capacity"], 10)
         bucket = self.set_full_bucket()
         self.assertIn("FULL", str(bucket))

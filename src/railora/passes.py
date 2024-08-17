@@ -238,7 +238,9 @@ def list_passes(
 ) -> list[SeasonPass]:
     wanted = choice_or_none(status, PASS_STATUSES, field="status")
     day = parse_date(valid_on, field="valid_on").isoformat() if valid_on else None
-    return store.query(_LIST_QUERY, (wanted, wanted, day, day, day, day, day), _from_row)
+    return store.query(
+        _LIST_QUERY, (wanted, wanted, day, day, day, day, day), _from_row
+    )
 
 
 def validate_pass(
@@ -309,7 +311,9 @@ def refund_pass(
     return get_pass(store, reference)
 
 
-def audit_pass(store: Store, who: str, action: str, reference: str, detail: str) -> None:
+def audit_pass(
+    store: Store, who: str, action: str, reference: str, detail: str
+) -> None:
     store.audit(who, f"pass.{action}", "season_pass", reference, detail)
 
 

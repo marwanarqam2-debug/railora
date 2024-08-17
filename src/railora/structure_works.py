@@ -49,11 +49,15 @@ class StructureWork(structures.ReferencedStructureRecord):
     def presentation_extra(self) -> values.Report:
         presented = money_fields(estimated=self.estimated_cents)
         presented["actual"] = (
-            values.format_money(self.actual_cents) if self.actual_cents is not None else None
+            values.format_money(self.actual_cents)
+            if self.actual_cents is not None
+            else None
         )
         presented["actual_cents"] = self.actual_cents
         if self.actual_cents is not None:
-            presented.update(records.variance_fields(self.estimated_cents, self.actual_cents))
+            presented.update(
+                records.variance_fields(self.estimated_cents, self.actual_cents)
+            )
         return presented
 
 
@@ -90,7 +94,9 @@ def plan_work(
         structure = structures.live_structure(store, structure_code, "worked on")
         defect_id = structures.linked_defect_id(store, defect_reference, structure.code)
         defect_row = (
-            store.fetchone("SELECT status FROM structure_defects WHERE id = ?", (defect_id,))
+            store.fetchone(
+                "SELECT status FROM structure_defects WHERE id = ?", (defect_id,)
+            )
             if defect_id is not None
             else None
         )
@@ -104,7 +110,9 @@ def plan_work(
                 "remedial work must name the defect it remedies",
                 code="structure_work_unjustified",
             )
-        possession = structures.possession_for_section(store, possession_id, structure.section_id)
+        possession = structures.possession_for_section(
+            store, possession_id, structure.section_id
+        )
         reference = records.new_reference(store, "structure_works", "SW")
         store.execute(
             "INSERT INTO structure_works(reference, structure_code, defect_id, "
@@ -197,7 +205,12 @@ def transition_work(
                 store.execute(
                     "UPDATE structure_defects SET status = 'closed', "
                     "closed_on = ?, closed_by = ?, close_note = ? WHERE id = ?",
-                    (day.isoformat(), who, f"remedied by {work.reference}", work.defect_id),
+                    (
+                        day.isoformat(),
+                        who,
+                        f"remedied by {work.reference}",
+                        work.defect_id,
+                    ),
                 )
             return {
                 "completed_on": day.isoformat() if day is not None else None,

@@ -27,11 +27,15 @@ def missing_roles(store: Store, service: timetable.Service) -> list[str]:
     """Required roles with nobody rostered, in requirement order."""
     present = {member.role for member in crew.roster_for(store, service)}
     return [
-        role for role in crew.REQUIRED_ROLES.get(service.kind, ("driver",)) if role not in present
+        role
+        for role in crew.REQUIRED_ROLES.get(service.kind, ("driver",))
+        if role not in present
     ]
 
 
-def _weekly_minutes(store: Store, member: crew.CrewMember, service: timetable.Service) -> int:
+def _weekly_minutes(
+    store: Store, member: crew.CrewMember, service: timetable.Service
+) -> int:
     week = crew.week_key(date.fromisoformat(service.service_date))
     total = 0
     for other, window in crew.duties_for(store, member):
@@ -40,7 +44,9 @@ def _weekly_minutes(store: Store, member: crew.CrewMember, service: timetable.Se
     return total
 
 
-def _rest_margin(store: Store, member: crew.CrewMember, service: timetable.Service) -> int | None:
+def _rest_margin(
+    store: Store, member: crew.CrewMember, service: timetable.Service
+) -> int | None:
     """Minutes of rest to the nearest other duty, or None with no duties."""
     window = stock.service_window(service)
     if window is None:
@@ -53,7 +59,9 @@ def _rest_margin(store: Store, member: crew.CrewMember, service: timetable.Servi
     return min(gaps) if gaps else None
 
 
-def _assess(store: Store, service: timetable.Service, member: crew.CrewMember) -> values.Report:
+def _assess(
+    store: Store, service: timetable.Service, member: crew.CrewMember
+) -> values.Report:
     rostered = {item.code for item in crew.roster_for(store, service)}
     reason: str | None = None
     message: str | None = None
@@ -89,7 +97,10 @@ def _assess(store: Store, service: timetable.Service, member: crew.CrewMember) -
 
 
 def _ranked(store: Store, service: timetable.Service, role: str) -> list[values.Report]:
-    assessed = [_assess(store, service, member) for member in crew.list_members(store, role=role)]
+    assessed = [
+        _assess(store, service, member)
+        for member in crew.list_members(store, role=role)
+    ]
     assessed.sort(key=lambda item: item["_rank"])  # type: ignore[arg-type,return-value]
     for item in assessed:
         del item["_rank"]
@@ -114,12 +125,15 @@ def _require_gap(
     wanted = _gap_role(gap_service, role)
     if wanted not in missing_roles(store, gap_service):
         raise ConflictError(
-            f"{gap_service.ref} already has a {wanted} rostered", code="role_already_covered"
+            f"{gap_service.ref} already has a {wanted} rostered",
+            code="role_already_covered",
         )
     return gap_service, wanted
 
 
-def candidates(store: Store, service_code: str, service_date: str, role: str) -> values.Report:
+def candidates(
+    store: Store, service_code: str, service_date: str, role: str
+) -> values.Report:
     """Ranked members for one missing role, eligible first."""
     service, wanted = _require_gap(store, service_code, service_date, role)
     ranked = _ranked(store, service, wanted)
@@ -164,7 +178,9 @@ def coverage_gaps(store: Store, start: date, end: date) -> values.Report:
             roles.append(
                 {
                     "role": role,
-                    "eligible_candidates": sum(1 for item in ranked if item["eligible"]),
+                    "eligible_candidates": sum(
+                        1 for item in ranked if item["eligible"]
+                    ),
                     "best_candidate": next(
                         (item["crew"] for item in ranked if item["eligible"]), None
                     ),
@@ -239,9 +255,13 @@ def auto_fill(store: Store, actor: str | None, start: date, end: date) -> values
         for role in missing:
             outcome: values.Report = service.entry(role=role)
             try:
-                result = fill_gap(store, actor, service.code, service.service_date, role)
+                result = fill_gap(
+                    store, actor, service.code, service.service_date, role
+                )
             except RailoraError as exc:
-                unfilled.append({**outcome, "reason": exc.code, "reason_message": str(exc)})
+                unfilled.append(
+                    {**outcome, "reason": exc.code, "reason_message": str(exc)}
+                )
             else:
                 filled.append({**outcome, "assigned": result["assigned"]})
     return {

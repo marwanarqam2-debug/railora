@@ -25,7 +25,9 @@ class ActorTests(RailoraTestCase):
             actors.register_actor(self.store, "pat", "kim", role="viewer")
         with self.assertRaises(ConflictError):
             actors.register_actor(self.store, "sam", "pat", role="viewer")
-        self.assertEqual([a.name for a in actors.list_actors(self.store)], ["pat", "sam"])
+        self.assertEqual(
+            [a.name for a in actors.list_actors(self.store)], ["pat", "sam"]
+        )
 
     def test_strict_mode_blocks_unregistered_and_viewers(self) -> None:
         actors.register_actor(self.store, "sam", "sam", role="admin")

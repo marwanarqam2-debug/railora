@@ -29,7 +29,13 @@ _CASE_TRANSITIONS: Transitions = {
     "returned": ("closed",),
     "closed": (),
 }
-CHECK_KINDS = ("routine", "post_incident", "return_to_work", "fatigue_follow_up", "medical_review")
+CHECK_KINDS = (
+    "routine",
+    "post_incident",
+    "return_to_work",
+    "fatigue_follow_up",
+    "medical_review",
+)
 CHECK_STATUSES = ("scheduled", "completed", "missed", "cancelled")
 CHECK_OUTCOMES = ("fit", "fit_with_adjustments", "temporarily_unfit", "referred")
 _CHECK_TRANSITIONS: Transitions = {
@@ -93,7 +99,10 @@ list_cases = records.crew_register_list(
     _case_from_row,
     "c.opened_on DESC, c.reference",
     "c.crew_id",
-    (("status", "c.status", CASE_STATUSES), ("trigger_kind", "c.trigger_kind", TRIGGER_KINDS)),
+    (
+        ("status", "c.status", CASE_STATUSES),
+        ("trigger_kind", "c.trigger_kind", TRIGGER_KINDS),
+    ),
 )
 
 _CHECK_SELECT = (
@@ -146,16 +155,22 @@ def open_case(store: Store, actor: str | None, draft: CaseDraft) -> SupportCase:
     """Open support; incident and SPAD triggers must name their event."""
     trigger = values.require_choice(draft.trigger_kind, TRIGGER_KINDS, field="trigger")
     opened = values.parse_date(draft.opened_on, field="opened date")
-    coordinator = values.require_text(draft.coordinator, field="coordinator", max_length=80)
+    coordinator = values.require_text(
+        draft.coordinator, field="coordinator", max_length=80
+    )
     if trigger == "incident" and draft.incident_id is None:
         raise ConflictError(
             "an incident support case names its incident", code="support_incident_link"
         )
     if trigger == "spad" and not draft.spad_reference:
-        raise ConflictError("a SPAD support case names its SPAD event", code="support_spad_link")
+        raise ConflictError(
+            "a SPAD support case names its SPAD event", code="support_spad_link"
+        )
     with store.mutation(actor) as who:
         member = crew.get_member(store, draft.crew_code)
-        incident_id, spad_id = _linked_ids(store, draft.incident_id, draft.spad_reference)
+        incident_id, spad_id = _linked_ids(
+            store, draft.incident_id, draft.spad_reference
+        )
         duplicate = store.fetchone(
             "SELECT reference FROM crew_support_cases WHERE crew_id = ? "
             "AND status <> 'closed' AND trigger_kind = ? "
@@ -190,7 +205,9 @@ def open_case(store: Store, actor: str | None, draft: CaseDraft) -> SupportCase:
             reference,
             f"{member.code} {trigger}",
         )
-        store.insert_audited(who, case_insert_sql, case_insert_params, case_insert_audit)
+        store.insert_audited(
+            who, case_insert_sql, case_insert_params, case_insert_audit
+        )
     return get_support_case(store, reference)
 
 
@@ -215,7 +232,8 @@ def transition_support_case(
         if move == "returned":
             if not return_to_work_on:
                 raise ConflictError(
-                    "a return states the return-to-work date", code="support_return_date"
+                    "a return states the return-to-work date",
+                    code="support_return_date",
                 )
             returned = values.parse_date(return_to_work_on, field="return date")
             if returned.isoformat() < subject_case.opened_on:
@@ -302,10 +320,13 @@ def schedule_check(store: Store, actor: str | None, draft: CheckDraft) -> Welfar
                 )
             if case.status == "closed":
                 raise StateError(
-                    f"support case {case.reference} is closed", code="welfare_case_closed"
+                    f"support case {case.reference} is closed",
+                    code="welfare_case_closed",
                 )
             case_id = case.id
-        incident_id, spad_id = _linked_ids(store, draft.incident_id, draft.spad_reference)
+        incident_id, spad_id = _linked_ids(
+            store, draft.incident_id, draft.spad_reference
+        )
         reference = records.new_reference(store, "welfare_checks", "WEL")
         check_insert_sql = (
             "INSERT INTO welfare_checks(reference, crew_id, support_case_id, "
@@ -327,7 +348,9 @@ def schedule_check(store: Store, actor: str | None, draft: CheckDraft) -> Welfar
             reference,
             f"{member.code} {kind}",
         )
-        store.insert_audited(who, check_insert_sql, check_insert_params, check_insert_audit)
+        store.insert_audited(
+            who, check_insert_sql, check_insert_params, check_insert_audit
+        )
     return get_check(store, reference)
 
 
@@ -368,7 +391,9 @@ def transition_check(
             return {"note": note_text}
         completed = values.date_or_today(on_date, field="completed date")
         return {
-            "outcome": values.require_choice(outcome or "", CHECK_OUTCOMES, field="outcome"),
+            "outcome": values.require_choice(
+                outcome or "", CHECK_OUTCOMES, field="outcome"
+            ),
             "checker": who,
             "completed_on": completed.isoformat(),
             "note": note_text,
@@ -419,13 +444,18 @@ def welfare_board(store: Store, on_date: str) -> values.Report:
         "overdue_checks": [
             {
                 **scheduled_check.to_dict(),
-                "days_overdue": (board_day - date.fromisoformat(scheduled_check.due_on)).days,
+                "days_overdue": (
+                    board_day - date.fromisoformat(scheduled_check.due_on)
+                ).days,
             }
             for scheduled_check in overdue
         ],
         "due_within_week": [scheduled_check.to_dict() for scheduled_check in due_soon],
         "open_cases": [
-            {**case.to_dict(), "days_open": (board_day - date.fromisoformat(case.opened_on)).days}
+            {
+                **case.to_dict(),
+                "days_open": (board_day - date.fromisoformat(case.opened_on)).days,
+            }
             for case in open_cases
         ],
         "unfit_or_referred": [check.to_dict() for check in unfit],

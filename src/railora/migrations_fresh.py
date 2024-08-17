@@ -10,7 +10,8 @@ _VOCAB_KIND_MISUSE = ms.checked(
     "'bell_failure', 'obstruction'",
 )
 _VOCAB_KIND_TRESPASS = ms.checked(
-    "kind", "'trespass', 'vandalism', 'near_miss', 'gate_left_open', 'livestock', 'debris'"
+    "kind",
+    "'trespass', 'vandalism', 'near_miss', 'gate_left_open', 'livestock', 'debris'",
 )
 
 FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
@@ -117,7 +118,10 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE}
                 unit_code TEXT NOT NULL REFERENCES stock_units(code),
                 {
-                ms.checked("kind", "'sander', 'wiper', 'demister', 'heating', 'cooling', 'de_icer'")
+                ms.checked(
+                    "kind",
+                    "'sander', 'wiper', 'demister', 'heating', 'cooling', 'de_icer'",
+                )
             }
                 {ms.checked("result", "'pass', 'conditional', 'fail'")}
                 checked_on TEXT NOT NULL, expires_on TEXT NOT NULL,
@@ -221,12 +225,20 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE crossing_proposals (id INTEGER PRIMARY KEY,
                 {ms.REFERENCE}
                 crossing_code TEXT NOT NULL REFERENCES level_crossings(code),
-                {ms.checked("kind", "'closure', 'upgrade', 'bridge', 'underpass', 'diversion'")}
+                {
+                ms.checked(
+                    "kind", "'closure', 'upgrade', 'bridge', 'underpass', 'diversion'"
+                )
+            }
                 {ms.TITLE}
                 cost_cents INTEGER NOT NULL CHECK (cost_cents >= 0),
                 annual_benefit_cents INTEGER NOT NULL CHECK (annual_benefit_cents >= 0),
                 {
-                ms.checked("status", "'proposed', 'approved', 'rejected', 'completed'", "proposed")
+                ms.checked(
+                    "status",
+                    "'proposed', 'approved', 'rejected', 'completed'",
+                    "proposed",
+                )
             }
                 proposed_by TEXT NOT NULL, proposed_on TEXT NOT NULL,
                 decided_by TEXT, decided_on TEXT,

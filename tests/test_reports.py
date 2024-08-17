@@ -44,7 +44,9 @@ class RangeReportTests(TicketingTestCase):
 
     def test_revenue_range_attributes_each_stream(self) -> None:
         tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", "ALP", "CRD")
-        passes.sell_pass(self.store, "sam", "STD", "ALP", "BRK", valid_from=DAY, duration_days=7)
+        passes.sell_pass(
+            self.store, "sam", "STD", "ALP", "BRK", valid_from=DAY, duration_days=7
+        )
         build_freight_service(self.store)
         freight.book_consignment(
             self.store,

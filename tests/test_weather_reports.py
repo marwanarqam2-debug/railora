@@ -63,13 +63,20 @@ class ReportTests(WeatherTestCase):
 
     def test_adhesion_report_names_untreated_sections(self) -> None:
         self.reading()
-        reports_report = reports.adhesion_report(self.store, DAY, at_min=parse_clock("09:00"))
+        reports_report = reports.adhesion_report(
+            self.store, DAY, at_min=parse_clock("09:00")
+        )
         self.assertEqual(reports_report["untreated_high_risk"], ["ALP-BRK"])
         self.assertTrue(reports_report["partial"])
         self.assertEqual(reports_report["sections"][0]["residual_risk"], 80)  # type: ignore[index]
 
     def test_heat_watch_ranks_buckling_risk(self) -> None:
-        self.reading(phenomenon="heat", severity="critical", adhesion_risk=None, temp_tenths_c=410)
+        self.reading(
+            phenomenon="heat",
+            severity="critical",
+            adhesion_risk=None,
+            temp_tenths_c=410,
+        )
         self.rail_asset("RAIL1", "rail", "poor", "2010-01-01")
         self.rail_asset("SLP1", "sleeper", "good", "2026-12-01")
         watch = reports.heat_watch(self.store, DAY)
@@ -133,17 +140,23 @@ class CliAndUpgradeTests(WeatherTestCase):
             "leaf-fall adhesion",
         )
         self.assertEqual(imposed["kind"], "restriction")
-        effective = self.cli_ok("weather", "effective", "ALP", "BRK", "--on", DAY, "--at", "09:00")
+        effective = self.cli_ok(
+            "weather", "effective", "ALP", "BRK", "--on", DAY, "--at", "09:00"
+        )
         self.assertEqual(effective["effective_kmh"], 55)
         adhesion = self.cli_partial("weather", "adhesion", "--on", DAY, "--at", "09:00")
         self.assertEqual(adhesion["untreated_high_risk"], ["ALP-BRK"])
-        reports_summary = self.cli_ok("weather", "report", "--from", "2026-12-01", "--to", DAY)
+        reports_summary = self.cli_ok(
+            "weather", "report", "--from", "2026-12-01", "--to", DAY
+        )
         self.assertEqual(reports_summary["restrictions_imposed"], 1)
 
     def test_cli_analytics_and_scenario_leaves(self) -> None:
         leaf = self.reading()
         self.restrict(leaf)
-        code, pareto = self.run_cli("weather", "pareto", "--from", "2026-12-01", "--to", DAY)
+        code, pareto = self.run_cli(
+            "weather", "pareto", "--from", "2026-12-01", "--to", DAY
+        )
         self.assertEqual((code, pareto["dominant_phenomenon"]), (0, "leaf_fall"))
         code, reports_trend = self.run_cli(
             "weather", "monthly-trend", "--from", "2026-12-01", "--to", DAY
@@ -165,7 +178,9 @@ class CliAndUpgradeTests(WeatherTestCase):
             "weather", "activation-summary", "--from", "2026-12-01", "--to", DAY
         )
         self.assertEqual(seasons["activations"], 0)
-        code, hard = self.run_cli("weather", "exceedances", "--from", "2026-12-01", "--to", DAY)
+        code, hard = self.run_cli(
+            "weather", "exceedances", "--from", "2026-12-01", "--to", DAY
+        )
         self.assertEqual(hard["exceedances"], 1)
         code, reports_forecast = self.run_cli(
             "weather", "forecast-coverage", "--from", "2026-12-01", "--to", DAY
@@ -173,7 +188,9 @@ class CliAndUpgradeTests(WeatherTestCase):
         self.assertEqual(reports_forecast["observations"], 1)
         code, covered = self.run_cli("weather", "coverage", "--on", DAY)
         self.assertEqual((code, covered["uncovered_sections"]), (1, ["BRK-CRD"]))
-        code, reports_seasonal = self.run_cli("weather", "seasonal-coverage", "--on", DAY)
+        code, reports_seasonal = self.run_cli(
+            "weather", "seasonal-coverage", "--on", DAY
+        )
         self.assertEqual(reports_seasonal["kinds_covered"], [])
         code, reports_headline = self.run_cli("weather", "coverage-report", "--on", DAY)
         self.assertEqual(reports_headline["reading_coverage_percent"], 50.0)
@@ -192,7 +209,9 @@ class CliAndUpgradeTests(WeatherTestCase):
         self.assertEqual((code, stress["conflicting_legs"]), (1, 2))
         code, reports_briefing = self.run_cli("weather", "briefing", "--on", DAY)
         self.assertEqual(reports_briefing["active_readings"], 1)
-        code, reports_recovery = self.run_cli("weather", "recovery", "--on", DAY, "--at", "09:00")
+        code, reports_recovery = self.run_cli(
+            "weather", "recovery", "--on", DAY, "--at", "09:00"
+        )
         self.assertEqual(reports_recovery["holding"], 1)
         code, reports_gap = self.run_cli("weather", "treatment-gap", "--on", DAY)
         self.assertEqual(reports_gap["gap_sections"], ["ALP-BRK"])
@@ -207,7 +226,9 @@ class CliAndUpgradeTests(WeatherTestCase):
         health, metrics = self.health_and_metrics()
         self.assertEqual(health["warnings"]["active_weather_restrictions"], 1)  # type: ignore[index]
         self.assertEqual(health["warnings"]["active_weather_closures"], 0)  # type: ignore[index]
-        self.assertIn('railora_weather_restrictions_by_status{status="active"} 1', metrics)
+        self.assertIn(
+            'railora_weather_restrictions_by_status{status="active"} 1', metrics
+        )
         self.assertIn('railora_weather_readings_by_status{status="active"} 1', metrics)
         self.assertEqual(health["warnings"]["overdue_seasonal_checklist"], 1)  # type: ignore[index]
         self.assertIn('railora_seasonal_checklist_by_status{status="open"} 1', metrics)
@@ -260,7 +281,9 @@ class AnalyticsTests(WeatherTestCase):
             section_from="BRK",
             section_to="CRD",
         )
-        self.restrict(flood, limit_kmh=None, closure=True, reason="washout at the culvert")
+        self.restrict(
+            flood, limit_kmh=None, closure=True, reason="washout at the culvert"
+        )
         self.report("weather", "major", 25, "leaf-fall slipping")
 
     def test_pareto_monthly_and_place_summaries(self) -> None:
@@ -382,7 +405,9 @@ class ScenarioTests(WeatherTestCase):
             measures={"precip_tenths_mm": 1600},
         )
         self.assertTrue(flood["closure_recommended"])
-        self.assert_fields(flood, affected_services=["IC1"], conflicting_legs=2, sections_total=2)
+        self.assert_fields(
+            flood, affected_services=["IC1"], conflicting_legs=2, sections_total=2
+        )
         self.assertTrue(flood["partial"])
         leaf = scenarios.stress_test(
             self.store,
@@ -407,7 +432,9 @@ class ScenarioTests(WeatherTestCase):
             untreated_high_risk=["ALP-BRK"],
         )
         self.assertTrue(reports_briefing["partial"])
-        holding = scenarios.recovery_judging(self.store, DAY, at_min=parse_clock("09:00"))
+        holding = scenarios.recovery_judging(
+            self.store, DAY, at_min=parse_clock("09:00")
+        )
         self.assertEqual(holding["in_force"], 1)
         self.assertEqual(holding["holding"], 1)
         self.assertEqual(holding["restrictions"][0]["verdict"], "holding")  # type: ignore[index]
@@ -444,13 +471,19 @@ class VariantProposalAlertTests(WeatherTestCase):
         self.assertEqual(stops[0]["station"], "ALP")
         self.assertEqual(stops[0]["delay_minutes"], 0)
         self.assertEqual(stops[-1]["station"], "CRD")
-        self.assertEqual(stops[-1]["delay_minutes"], reports_service["final_delay_minutes"])
-        self.assertNotEqual(stops[-1]["adjusted_arrival"], stops[-1]["scheduled_arrival"])
+        self.assertEqual(
+            stops[-1]["delay_minutes"], reports_service["final_delay_minutes"]
+        )
+        self.assertNotEqual(
+            stops[-1]["adjusted_arrival"], stops[-1]["scheduled_arrival"]
+        )
 
     def test_treatment_proposal_crews_gap_sections(self) -> None:
         self.reading()
         uncrewed = scenarios.treatment_proposal(self.store, DAY)
-        self.assert_fields(uncrewed, proposals_total=1, proposable=0, unproposable=["ALP-BRK"])
+        self.assert_fields(
+            uncrewed, proposals_total=1, proposable=0, unproposable=["ALP-BRK"]
+        )
         self.assertTrue(uncrewed["partial"])
         self.add_dmu()
         self.add_driver()
@@ -481,12 +514,16 @@ class VariantProposalAlertTests(WeatherTestCase):
             section_from="BRK",
             section_to="CRD",
         )
-        self.restrict(flood, limit_kmh=None, closure=True, reason="culvert washout, ballast gone")
+        self.restrict(
+            flood, limit_kmh=None, closure=True, reason="culvert washout, ballast gone"
+        )
         reports_digest = outlook.alert_digest(self.store, DAY)
         self.assertGreaterEqual(reports_digest["alerts_total"], 3)
         self.assertEqual(reports_digest["alerts"][0]["level"], "closure")  # type: ignore[index]
         self.assertEqual(reports_digest["closures"], 2)
         self.assertTrue(reports_digest["partial"])
-        messages = [reports_entry["message"] for reports_entry in reports_digest["alerts"]]  # type: ignore[union-attr]
+        messages = [
+            reports_entry["message"] for reports_entry in reports_digest["alerts"]
+        ]  # type: ignore[union-attr]
         self.assertTrue(any("BRK-CRD closed" in message for message in messages))
         self.assertTrue(any("limited to 55 km/h" in message for message in messages))

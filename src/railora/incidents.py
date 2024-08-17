@@ -73,7 +73,9 @@ _INCIDENT_SELECT = (
 _from_row = records.row_factory(Incident)
 
 
-get_incident = records.key_getter(_INCIDENT_SELECT + "WHERE i.id = ?", _from_row, "incident")
+get_incident = records.key_getter(
+    _INCIDENT_SELECT + "WHERE i.id = ?", _from_row, "incident"
+)
 
 
 def report_incident(
@@ -119,7 +121,9 @@ def report_incident(
     return get_incident(store, incident_id)
 
 
-def transition_incident(store: Store, actor: str | None, incident_id: int, target: str) -> Incident:
+def transition_incident(
+    store: Store, actor: str | None, incident_id: int, target: str
+) -> Incident:
     def guard(_who: str, incident: Incident, wanted: str) -> None:
         if wanted == "resolved" and incident.severity == "critical":
             approved = store.scalar_int(
@@ -209,7 +213,12 @@ def add_action(
             store,
             who,
             "incident_actions",
-            ("incident.action_add", "incident_action", lambda row_id: str(row_id), action_title),
+            (
+                "incident.action_add",
+                "incident_action",
+                lambda row_id: str(row_id),
+                action_title,
+            ),
             incident_id=incident.id,
             title=action_title,
             owner=action_owner,
@@ -258,7 +267,9 @@ _list_actions = records.list_factory(
 def list_actions(
     store: Store, incident_id: int, *, status: str | None = None
 ) -> list[IncidentAction]:
-    return _list_actions(store, incident_id=get_incident(store, incident_id).id, status=status)
+    return _list_actions(
+        store, incident_id=get_incident(store, incident_id).id, status=status
+    )
 
 
 def overdue_actions(store: Store, on_date: str) -> list[values.Report]:
@@ -367,7 +378,11 @@ def delay_propagation(store: Store, incident: Incident) -> list[values.Report]:
     service = timetable.service_of(store, incident)
     stops = service.stops
     start_index = next(
-        (index for index, stop in enumerate(stops) if stop.station_code == incident.at_station),
+        (
+            index
+            for index, stop in enumerate(stops)
+            if stop.station_code == incident.at_station
+        ),
         0,
     )
     delay = float(incident.delay_min)
@@ -385,7 +400,9 @@ def delay_propagation(store: Store, incident: Incident) -> list[values.Report]:
             }
         )
         if index + 1 < len(stops):
-            delay = max(0.0, delay - _leg_slack(propagation_sections, stop, stops[index + 1]))
+            delay = max(
+                0.0, delay - _leg_slack(propagation_sections, stop, stops[index + 1])
+            )
     return estimates
 
 

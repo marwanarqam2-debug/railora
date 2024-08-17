@@ -43,7 +43,10 @@ def assistance_report(store: Store, from_date: str, to_date: str) -> values.Repo
     groups = Counter((booking.kind, booking.status) for booking in bookings)
     statuses = Counter(booking.status for booking in bookings)
     leads = [
-        (date.fromisoformat(booking.service_date) - date.fromisoformat(booking.requested_on)).days
+        (
+            date.fromisoformat(booking.service_date)
+            - date.fromisoformat(booking.requested_on)
+        ).days
         for booking in bookings
         if booking.status != "cancelled"
     ]
@@ -60,7 +63,9 @@ def assistance_report(store: Store, from_date: str, to_date: str) -> values.Repo
         )
         for status in ("due", "paid", "waived")
     }
-    live_total = sum(count for status, count in statuses.items() if status != "cancelled")
+    live_total = sum(
+        count for status, count in statuses.items() if status != "cancelled"
+    )
     return {
         **values.range_entry(range_start, range_end),
         "groups": [
@@ -75,13 +80,17 @@ def assistance_report(store: Store, from_date: str, to_date: str) -> values.Repo
         "completion_rate_percent": (
             round(100 * statuses["completed"] / live_total, 1) if live_total else 0.0
         ),
-        "fulfilment_percent": (round(100 * statuses["completed"] / settled, 1) if settled else 0.0),
+        "fulfilment_percent": (
+            round(100 * statuses["completed"] / settled, 1) if settled else 0.0
+        ),
         "lead_time_buckets": {
             bucket: buckets[bucket]
             for bucket in ("same_day", "one_day", "two_to_six_days", "week_plus")
         },
         "booked_in_advance_percent": (
-            round(100 * sum(1 for lead in leads if lead >= 1) / len(leads), 1) if leads else 0.0
+            round(100 * sum(1 for lead in leads if lead >= 1) / len(leads), 1)
+            if leads
+            else 0.0
         ),
         "compensation_due_cents": money["due"],
         "compensation_paid_cents": money["paid"],
@@ -94,9 +103,13 @@ def assistance_report(store: Store, from_date: str, to_date: str) -> values.Repo
     }
 
 
-def upcoming_unconfirmed(store: Store, *, on_date: str, within_days: int = 7) -> values.Report:
+def upcoming_unconfirmed(
+    store: Store, *, on_date: str, within_days: int = 7
+) -> values.Report:
     pending_from = values.parse_date(on_date, field="on date")
-    horizon_days = values.require_int_range(within_days, field="within_days", minimum=0, maximum=90)
+    horizon_days = values.require_int_range(
+        within_days, field="within_days", minimum=0, maximum=90
+    )
     pending = [
         booking
         for booking in assistance.list_bookings(store, status="requested")

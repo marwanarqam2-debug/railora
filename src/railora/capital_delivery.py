@@ -74,7 +74,9 @@ _ALLOCATION_SELECT = (
 _allocation_from_row = records.row_factory(Allocation)
 
 get_allocation = records.reference_getter(
-    _ALLOCATION_SELECT + "WHERE a.reference = ?", _allocation_from_row, "capital allocation"
+    _ALLOCATION_SELECT + "WHERE a.reference = ?",
+    _allocation_from_row,
+    "capital allocation",
 )
 
 
@@ -93,8 +95,12 @@ list_allocations = records.list_factory(
     (
         store_filter("candidate_reference", "a.candidate_id", _candidate_id),
         store_filter("tranche_reference", "a.tranche_id", _tranche_id),
-        store_filter("programme_code", "a.programme_code", capital.programme_code_or_none),
-        records.choice_filter("status", "a.status", ALLOCATION_STATUSES, field="status"),
+        store_filter(
+            "programme_code", "a.programme_code", capital.programme_code_or_none
+        ),
+        records.choice_filter(
+            "status", "a.status", ALLOCATION_STATUSES, field="status"
+        ),
         records.value_filter("year", "a.year"),
     ),
 )
@@ -318,7 +324,9 @@ def link_possession(
     return get_link(store, reference)
 
 
-def set_link_status(store: Store, actor: str | None, reference: str, target: str) -> PossessionLink:
+def set_link_status(
+    store: Store, actor: str | None, reference: str, target: str
+) -> PossessionLink:
     """Confirm, complete or cancel a renewal possession link."""
     possession_link_spec = records.TransitionSpec(
         statuses=LINK_STATUSES,
@@ -401,7 +409,9 @@ def record_spend(
     day = values.parse_date(draft.spent_on, field="spent_on")
     kind = values.require_choice(draft.kind, SPEND_KINDS, field="kind")
     amount = values.int_range(draft.amount_cents, "amount_cents", 1, 10**11)
-    invoice = values.optional_text(draft.invoice_ref, field="invoice_ref", max_length=100)
+    invoice = values.optional_text(
+        draft.invoice_ref, field="invoice_ref", max_length=100
+    )
     with store.mutation(actor) as who:
         candidate = candidates.get_candidate(store, candidate_reference)
         if candidate.status not in ("approved", "completed"):

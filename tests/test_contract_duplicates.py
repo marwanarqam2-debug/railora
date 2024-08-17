@@ -48,13 +48,23 @@ def test_repeated_reference_and_distinct_keys() -> None:
 
 
 def test_blank_and_wrong_typed_keys_are_not_counted_twice() -> None:
-    rows = [{"code": ""}, {"code": ""}, {"code": None}, {"code": 7}, {"code": 7}, "junk"]
+    rows = [
+        {"code": ""},
+        {"code": ""},
+        {"code": None},
+        {"code": 7},
+        {"code": 7},
+        "junk",
+    ]
     assert duplicate_key_problems("stations", rows) == []
 
 
 def test_array_judge_carries_duplicate_problems() -> None:
     payload = {
-        "stations": [{"code": "ALP", "name": "Alpine"}, {"code": "ALP", "name": "Alpine Two"}],
+        "stations": [
+            {"code": "ALP", "name": "Alpine"},
+            {"code": "ALP", "name": "Alpine Two"},
+        ],
         "notices": [{"reference": "N-9", "headline": "Works"}],
         "stops": [{"station_code": "ALP", "seq": 1}, {"station_code": "ALP", "seq": 2}],
     }

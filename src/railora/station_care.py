@@ -101,7 +101,9 @@ def report_case(
     """Open a lost-child / vulnerable-passenger case at a station."""
     chosen_kind = require_choice(kind, CASE_KINDS, field="kind")
     day = parse_date(reported_on, field="reported_on").isoformat()
-    minute = require_int_range(reported_min, field="reported_at", minimum=0, maximum=1439)
+    minute = require_int_range(
+        reported_min, field="reported_at", minimum=0, maximum=1439
+    )
     described = values.require_text(description, field="description", max_length=500)
     seen = values.optional_text(last_seen, field="last_seen", max_length=500)
     band = require_choice(age_band, AGE_BANDS, field="age_band") if age_band else ""
@@ -178,7 +180,9 @@ def transition_case(
                     code="case_found_before_report",
                 )
         if wanted == "escalated" and not why:
-            raise ConflictError("escalating a case needs a reason", code="case_escalation")
+            raise ConflictError(
+                "escalating a case needs a reason", code="case_escalation"
+            )
 
     def extra(_who: str, case: VulnerableCase, wanted: str) -> dict[str, object]:
         referral = int(bool(safeguarding_referral) or case.safeguarding_referral)
@@ -229,15 +233,21 @@ def open_cases(store: Store, station_code: str | None = None) -> list[Vulnerable
 
 def care_report(store: Store, from_date: str, to_date: str) -> values.Report:
     """Reunion speed and escalations over a range."""
-    first, last, cases = records.range_filter(list_cases(store), "reported_on", from_date, to_date)
-    reunions = [case.minutes_to_reunion for case in cases if case.minutes_to_reunion is not None]
+    first, last, cases = records.range_filter(
+        list_cases(store), "reported_on", from_date, to_date
+    )
+    reunions = [
+        case.minutes_to_reunion for case in cases if case.minutes_to_reunion is not None
+    ]
     return {
         **values.range_fields(first, last),
         "cases": len(cases),
         "reunited": len(reunions),
         "escalated": sum(1 for case in cases if case.status == "escalated"),
         "still_open": sum(1 for case in cases if case.open),
-        "safeguarding_referrals": sum(1 for case in cases if case.safeguarding_referral),
+        "safeguarding_referrals": sum(
+            1 for case in cases if case.safeguarding_referral
+        ),
         "mean_minutes_to_reunion": values.mean_or_none(sum(reunions), len(reunions)),
         "slowest_reunion_min": max(reunions) if reunions else None,
     }

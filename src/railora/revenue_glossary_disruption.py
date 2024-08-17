@@ -94,7 +94,9 @@ DISRUPTION_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "difficult_month_digest": (
             "difficult month digest",
-            ("Month-end retained revenue and mix explained stream by stream after disruption."),
+            (
+                "Month-end retained revenue and mix explained stream by stream after disruption."
+            ),
         ),
     }
 )

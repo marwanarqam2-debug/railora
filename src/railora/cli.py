@@ -13,7 +13,14 @@ import sys
 from collections.abc import Sequence
 from typing import TextIO
 
-from railora import data_quality, diagnostics, interchange, journeys, network, observability
+from railora import (
+    data_quality,
+    diagnostics,
+    interchange,
+    journeys,
+    network,
+    observability,
+)
 from railora.cli_commands import COMMANDS
 from railora.cli_handlers import Handler
 from railora.cli_parser import build_parser
@@ -57,11 +64,15 @@ def _dispatch(args: argparse.Namespace) -> Handler:
     if args.command == "export":
         return lambda a, s: interchange.write_export(s, a.path, csv_stations=a.csv)
     if args.command == "import":
-        return lambda a, s: interchange.import_network(s, a.actor, interchange.read_import(a.path))
+        return lambda a, s: interchange.import_network(
+            s, a.actor, interchange.read_import(a.path)
+        )
     if args.command == "import-schema":
         return lambda _a, _s: interchange.import_schema()
     if args.command == "validate-import":
-        return lambda a, _s: interchange.validate_import(interchange.read_import(a.path))
+        return lambda a, _s: interchange.validate_import(
+            interchange.read_import(a.path)
+        )
     if args.command == "backup":
         return lambda a, s: interchange.backup(s, a.path)
     if args.command == "restore":
@@ -91,7 +102,9 @@ def _render_row(item: object) -> str:
 
 
 def main(
-    argv: Sequence[str] | None = None, out: TextIO | None = None, err: TextIO | None = None
+    argv: Sequence[str] | None = None,
+    out: TextIO | None = None,
+    err: TextIO | None = None,
 ) -> int:
     """Entry point. Returns the exit status instead of raising SystemExit,
     except for argparse's own usage errors and --help/--version."""

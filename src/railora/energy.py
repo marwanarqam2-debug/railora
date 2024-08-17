@@ -64,7 +64,9 @@ class Consumption(records.Record):
     @property
     def variance_percent(self) -> float:
         """Net consumption against expectation, percent, signed."""
-        return round((self.net_milli - self.expected_milli) * 100 / self.expected_milli, 1)
+        return round(
+            (self.net_milli - self.expected_milli) * 100 / self.expected_milli, 1
+        )
 
     def presentation_extra(self) -> values.Report:
         return {
@@ -130,7 +132,9 @@ def set_rate(
             "carbon_grams_per_unit = ?, updated_by = ?, updated_at = ? WHERE kind = ?",
             (expected, price, carbon, who, utc_now_iso(), wanted),
         )
-        store.audit(who, "energy.rate", "energy_rate", wanted, f"{expected}/{price}/{carbon}")
+        store.audit(
+            who, "energy.rate", "energy_rate", wanted, f"{expected}/{price}/{carbon}"
+        )
     return get_rate(store, wanted)
 
 
@@ -168,7 +172,8 @@ def record_consumption(
     regenerated = _bounded(regenerated_milli, "regenerated_milli", 10**9)
     if regenerated > quantity:
         raise ConflictError(
-            "regenerated energy cannot exceed gross consumption", code="regen_exceeds_gross"
+            "regenerated energy cannot exceed gross consumption",
+            code="regen_exceeds_gross",
         )
     with store.mutation(actor) as who:
         record_service = timetable.get_service(store, service_code, service_date)
@@ -178,7 +183,9 @@ def record_consumption(
                 f"unit {record_unit.code} is unpowered and consumes no traction energy",
                 code="unit_unpowered",
             )
-        if record_unit.id not in {formed.id for formed in stock.formation(store, record_service)}:
+        if record_unit.id not in {
+            formed.id for formed in stock.formation(store, record_service)
+        }:
             raise ConflictError(
                 f"unit {record_unit.code} is not in the formation of {record_service.code}",
                 code="unit_not_formed",
@@ -221,7 +228,9 @@ def record_consumption(
                 f"consumption for {record_unit.code} on {record_service.code} is already recorded",
                 code="consumption_exists",
             ) from exc
-        store.audit(who, "energy.consumption", "service", record_service.ref, record_unit.code)
+        store.audit(
+            who, "energy.consumption", "service", record_service.ref, record_unit.code
+        )
     return get_consumption(store, record_id)
 
 

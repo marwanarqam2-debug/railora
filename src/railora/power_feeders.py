@@ -86,7 +86,9 @@ def register_feeder(
     """Register one feeder station at its station."""
     new_feeder_code = values.require_code(code, field="feeder code")
     feeder_name = values.require_text(name, field="feeder name", max_length=200)
-    feeder_voltage_v = values.int_range(supply_voltage_v, "supply_voltage_v", 100, 50000)
+    feeder_voltage_v = values.int_range(
+        supply_voltage_v, "supply_voltage_v", 100, 50000
+    )
     feeder_capacity_kw = values.int_range(capacity_kw, "capacity_kw", 1, 500000)
     feeder_firm_kw = values.int_range(firm_capacity_kw, "firm_capacity_kw", 0, 500000)
     if feeder_firm_kw > feeder_capacity_kw:
@@ -95,11 +97,15 @@ def register_feeder(
         )
     feeder_condition = assets.require_condition(condition_grade)
     commissioned_date = (
-        values.parse_date(commissioned_on, field="commissioned_on") if commissioned_on else None
+        values.parse_date(commissioned_on, field="commissioned_on")
+        if commissioned_on
+        else None
     )
     with store.mutation(actor) as who:
         feeder_station = network.get_station(store, station_code)
-        if store.fetchone("SELECT code FROM feeder_stations WHERE code = ?", (new_feeder_code,)):
+        if store.fetchone(
+            "SELECT code FROM feeder_stations WHERE code = ?", (new_feeder_code,)
+        ):
             raise ConflictError(
                 f"feeder station {new_feeder_code} already exists", code="feeder_exists"
             )
@@ -124,7 +130,13 @@ def register_feeder(
             f"{feeder_voltage_v}V {feeder_capacity_kw}kW "
             f"firm {feeder_firm_kw}kW at {feeder_station.code}"
         )
-        store.audit(who, "power.feeder_register", "feeder_station", new_feeder_code, feeder_detail)
+        store.audit(
+            who,
+            "power.feeder_register",
+            "feeder_station",
+            new_feeder_code,
+            feeder_detail,
+        )
     return get_feeder(store, new_feeder_code)
 
 
@@ -135,7 +147,10 @@ list_feeders = records.list_factory(
     (
         records.choice_filter("status", "f.status", FEEDER_STATUSES, field="status"),
         records.choice_filter(
-            "condition_grade", "f.condition_grade", assets.CONDITION_GRADES, field="condition"
+            "condition_grade",
+            "f.condition_grade",
+            assets.CONDITION_GRADES,
+            field="condition",
         ),
         records.station_filter("f.station_code"),
     ),
@@ -160,7 +175,10 @@ def set_feeder_status(
     with store.mutation(actor) as who:
         moving_feeder = get_feeder(store, code)
         require_transition(
-            f"feeder {moving_feeder.code}", moving_feeder.status, target_status, _FEEDER_TRANSITIONS
+            f"feeder {moving_feeder.code}",
+            moving_feeder.status,
+            target_status,
+            _FEEDER_TRANSITIONS,
         )
         if target_status == "retired" and moving_feeder.electrical_sections:
             raise ConflictError(

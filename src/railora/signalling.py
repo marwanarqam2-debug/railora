@@ -74,7 +74,9 @@ class Signal(records.Record):
     def inspected_anchor(self) -> date:
         """Latest inspection from either clock: own, or the linked asset's."""
         candidates = [
-            day for day in (self.last_inspected_on, self.asset_last_inspected_on) if day is not None
+            day
+            for day in (self.last_inspected_on, self.asset_last_inspected_on)
+            if day is not None
         ]
         return (
             date.fromisoformat(max(candidates))
@@ -91,7 +93,10 @@ class Signal(records.Record):
     def dated_dict(self, on_day: date) -> values.Report:
         """Presentation as of a day, with the inspection clock judged."""
         return records.inspection_dated(
-            self.to_dict(), status=self.status, due_on=self.next_inspection_due_on, on_day=on_day
+            self.to_dict(),
+            status=self.status,
+            due_on=self.next_inspection_due_on,
+            on_day=on_day,
         )
 
 
@@ -126,7 +131,10 @@ def live_signal(store: Store, code: str, action: str) -> Signal:
 
 
 def _check_asset_link(
-    store: Store, asset_code: str | None, section: network.Section | None, station: str | None
+    store: Store,
+    asset_code: str | None,
+    section: network.Section | None,
+    station: str | None,
 ) -> str | None:
     """The linked asset must be live signalling kit at the same place."""
     if not asset_code:
@@ -184,7 +192,9 @@ def register_signal(
     facing = values.require_choice(direction, DIRECTIONS, field="direction")
     installed_day = values.parse_date(installed_on, field="installed_on")
     defaults = _KIND_DEFAULTS[signal_kind]
-    aspect_count = values.int_range(defaults[0] if aspects is None else aspects, "aspects", 1, 6)
+    aspect_count = values.int_range(
+        defaults[0] if aspects is None else aspects, "aspects", 1, 6
+    )
     if signal_kind == "cab_zone" and aspect_count != 1:
         raise ValidationError(
             "a cab-signalling zone has one cab display, not lineside aspects",
@@ -203,7 +213,11 @@ def register_signal(
             code="cab_zone_protection",
         )
     interval = values.inspection_interval(defaults[3], inspection_interval_days)
-    position = None if position_m is None else values.int_range(position_m, "position_m", 0, 500000)
+    position = (
+        None
+        if position_m is None
+        else values.int_range(position_m, "position_m", 0, 500000)
+    )
     with store.mutation(actor) as who:
         section, station = network.resolve_location(
             store, station_code, section_from, section_to, noun="signal"
@@ -212,7 +226,9 @@ def register_signal(
             raise ValidationError(
                 "position_m only means something on a section", code="signal_position"
             )
-        needed = required_sighting_m(signal_kind, section.max_speed_kmh if section else None)
+        needed = required_sighting_m(
+            signal_kind, section.max_speed_kmh if section else None
+        )
         if sighting < needed:
             raise ValidationError(
                 f"sighting {sighting}m is under the {needed}m a {signal_kind} "
@@ -247,7 +263,9 @@ def register_signal(
                 )
         asset = _check_asset_link(store, asset_code, section, station)
         if store.fetchone("SELECT code FROM signals WHERE code = ?", (signal_code,)):
-            raise ConflictError(f"signal {signal_code} already exists", code="signal_exists")
+            raise ConflictError(
+                f"signal {signal_code} already exists", code="signal_exists"
+            )
         store.execute(
             "INSERT INTO signals(code, kind, name, section_id, station_code, "
             "asset_code, direction, position_m, aspects, sighting_m, overlap_m, "
@@ -274,7 +292,9 @@ def register_signal(
             ),
         )
         where = station or f"section {section.id if section else '?'}"
-        store.audit(who, "signal.register", "signal", signal_code, f"{signal_kind} at {where}")
+        store.audit(
+            who, "signal.register", "signal", signal_code, f"{signal_kind} at {where}"
+        )
     return get_signal(store, signal_code)
 
 
@@ -337,8 +357,13 @@ def inspect_signal(
                 severity=severity,
                 findings=findings,
             )
-            store.audit(who, "signal.inspect", "signal", signal.code, str(result["reference"]))
-            return {"signal": get_signal(store, signal.code).to_dict(), "inspection": result}
+            store.audit(
+                who, "signal.inspect", "signal", signal.code, str(result["reference"])
+            )
+            return {
+                "signal": get_signal(store, signal.code).to_dict(),
+                "inspection": result,
+            }
         if inspected_day < signal.inspected_anchor and signal.last_inspected_on:
             raise ConflictError(
                 f"signal {signal.code} was last inspected on "
@@ -369,6 +394,8 @@ def retire_signal(store: Store, actor: str | None, code: str) -> Signal:
                 f"and {set_routes} set route(s); settle them first",
                 code="signal_live_work",
             )
-        store.execute("UPDATE signals SET status = 'retired' WHERE code = ?", (signal.code,))
+        store.execute(
+            "UPDATE signals SET status = 'retired' WHERE code = ?", (signal.code,)
+        )
         store.audit(who, "signal.retire", "signal", signal.code, signal.name)
     return get_signal(store, signal.code)

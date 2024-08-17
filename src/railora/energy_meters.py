@@ -61,8 +61,12 @@ def add_meter(
     meter_kind = values.require_choice(kind, METER_KINDS, field="kind")
     installed = values.parse_date(installed_on, field="installed_on").isoformat()
     with store.mutation(actor) as who:
-        if store.fetchone("SELECT code FROM energy_meters WHERE code = ?", (meter_code,)):
-            raise ConflictError(f"meter {meter_code} already exists", code="meter_exists")
+        if store.fetchone(
+            "SELECT code FROM energy_meters WHERE code = ?", (meter_code,)
+        ):
+            raise ConflictError(
+                f"meter {meter_code} already exists", code="meter_exists"
+            )
         section_id = unit_id = None
         if meter_kind == "section":
             if not section_from or not section_to or unit_code:
@@ -84,7 +88,9 @@ def add_meter(
             section_id = section.id
         else:
             if not unit_code or section_from or section_to:
-                raise ConflictError("a unit meter needs a unit and no section", code="meter_target")
+                raise ConflictError(
+                    "a unit meter needs a unit and no section", code="meter_target"
+                )
             add_unit = stock.get_unit(store, unit_code)
             if add_unit.power != "electric":
                 raise ConflictError(
@@ -96,11 +102,20 @@ def add_meter(
             store.execute(
                 "INSERT INTO energy_meters(code, kind, section_id, unit_id, installed_on, "
                 "status, created_by, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
-                (meter_code, meter_kind, section_id, unit_id, installed, who, utc_now_iso()),
+                (
+                    meter_code,
+                    meter_kind,
+                    section_id,
+                    unit_id,
+                    installed,
+                    who,
+                    utc_now_iso(),
+                ),
             )
         except IntegrityConflictError as exc:
             raise ConflictError(
-                "that section or unit already has an active meter", code="meter_duplicate"
+                "that section or unit already has an active meter",
+                code="meter_duplicate",
             ) from exc
         store.audit(who, "energy.meter_add", "energy_meter", meter_code, meter_kind)
     return get_meter(store, meter_code)
@@ -127,8 +142,12 @@ def retire_meter(store: Store, actor: str | None, code: str) -> EnergyMeter:
     with store.mutation(actor) as who:
         meter = get_meter(store, code)
         if meter.status != "active":
-            raise StateError(f"meter {meter.code} is already retired", code="meter_retired")
-        store.execute("UPDATE energy_meters SET status = 'retired' WHERE code = ?", (meter.code,))
+            raise StateError(
+                f"meter {meter.code} is already retired", code="meter_retired"
+            )
+        store.execute(
+            "UPDATE energy_meters SET status = 'retired' WHERE code = ?", (meter.code,)
+        )
         store.audit(who, "energy.meter_retire", "energy_meter", meter.code, meter.kind)
     return get_meter(store, code)
 
@@ -174,7 +193,9 @@ def record_reading(
                 ("cumulative_milli_kwh", cumulative),
                 ("regenerated_milli_kwh", regenerated),
             ):
-                if (before and row[field] > value) or (not before and row[field] < value):
+                if (before and row[field] > value) or (
+                    not before and row[field] < value
+                ):
                     raise ConflictError(
                         f"{field} would move backwards against the {row['read_on']} reading",
                         code="reading_not_monotonic",
@@ -187,7 +208,8 @@ def record_reading(
             )
         except IntegrityConflictError as exc:
             raise ConflictError(
-                f"meter {meter.code} already has a reading on {day}", code="reading_exists"
+                f"meter {meter.code} already has a reading on {day}",
+                code="reading_exists",
             ) from exc
         store.audit(who, "energy.reading", "energy_meter", meter.code, day)
     return reading_entry(store, meter.code, day)
@@ -211,10 +233,14 @@ def list_readings(store: Store, meter_code: str) -> list[values.Report]:
         "SELECT read_on FROM energy_readings WHERE meter_code = ? ORDER BY read_on",
         (meter.code,),
     )
-    return [reading_entry(store, meter.code, str(row["read_on"])) for row in reading_rows]
+    return [
+        reading_entry(store, meter.code, str(row["read_on"])) for row in reading_rows
+    ]
 
 
-def meter_usage(store: Store, meter_code: str, from_date: str, to_date: str) -> values.Report:
+def meter_usage(
+    store: Store, meter_code: str, from_date: str, to_date: str
+) -> values.Report:
     """Net kWh between the readings bracketing a range, priced at the rate.
 
     Usage is the counter delta between the last reading on or before
@@ -236,8 +262,12 @@ def meter_usage(store: Store, meter_code: str, from_date: str, to_date: str) -> 
                 code="reading_missing",
             )
         brackets.append(bracket_row)
-    gross = int(brackets[1]["cumulative_milli_kwh"]) - int(brackets[0]["cumulative_milli_kwh"])
-    regen = int(brackets[1]["regenerated_milli_kwh"]) - int(brackets[0]["regenerated_milli_kwh"])
+    gross = int(brackets[1]["cumulative_milli_kwh"]) - int(
+        brackets[0]["cumulative_milli_kwh"]
+    )
+    regen = int(brackets[1]["regenerated_milli_kwh"]) - int(
+        brackets[0]["regenerated_milli_kwh"]
+    )
     rate = energy.get_rate(store, "electric")
     net = gross - regen
     return values.range_entry(

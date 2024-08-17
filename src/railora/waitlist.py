@@ -108,7 +108,11 @@ def join_waitlist(
             store, service, fare_code, origin, destination, chosen
         )
         service_day = date.fromisoformat(service.service_date)
-        expires = values.parse_date(expires_on, field="expiry date") if expires_on else service_day
+        expires = (
+            values.parse_date(expires_on, field="expiry date")
+            if expires_on
+            else service_day
+        )
         if expires < joined:
             raise ValidationError("waitlist expiry must not be before the joining date")
         if expires > service_day:
@@ -133,7 +137,9 @@ def join_waitlist(
             "VALUES (?, 'waiting', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 passenger,
-                *tickets.leg_params(reference, service, fare, start, end, chosen, price),
+                *tickets.leg_params(
+                    reference, service, fare, start, end, chosen, price
+                ),
                 joined.isoformat(),
                 expires.isoformat(),
             ),
@@ -151,7 +157,8 @@ def list_entries(
 ) -> list[WaitlistEntry]:
     wanted = values.choice_or_none(status, WAITLIST_STATUSES, field="status")
     entry_rows = store.fetchall(
-        _SELECT + "WHERE (? IS NULL OR s.code = ?) AND (? IS NULL OR s.service_date = ?) "
+        _SELECT
+        + "WHERE (? IS NULL OR s.code = ?) AND (? IS NULL OR s.service_date = ?) "
         "AND (? IS NULL OR w.status = ?) ORDER BY w.id",
         records.nullable_params(service_code, service_date, wanted),
     )
@@ -166,8 +173,16 @@ def cancel_entry(store: Store, actor: str | None, reference: str) -> WaitlistEnt
                 f"only a waiting entry can be cancelled; this one is {entry.status}",
                 code="waitlist_not_waiting",
             )
-        store.execute("UPDATE waitlist_entries SET status = 'cancelled' WHERE id = ?", (entry.id,))
-        store.audit(who, "waitlist.cancel", "waitlist_entry", entry.reference, entry.passenger_name)
+        store.execute(
+            "UPDATE waitlist_entries SET status = 'cancelled' WHERE id = ?", (entry.id,)
+        )
+        store.audit(
+            who,
+            "waitlist.cancel",
+            "waitlist_entry",
+            entry.reference,
+            entry.passenger_name,
+        )
     return get_entry(store, reference)
 
 
@@ -188,19 +203,35 @@ def expire_entries(store: Store, actor: str | None, *, on_date: str) -> values.R
         )
         if references:
             store.audit(
-                who, "waitlist.expire", "waitlist", expire_day.isoformat(), ",".join(references)
+                who,
+                "waitlist.expire",
+                "waitlist",
+                expire_day.isoformat(),
+                ",".join(references),
             )
-    return {"on": expire_day.isoformat(), "expired": references, "expired_count": len(references)}
+    return {
+        "on": expire_day.isoformat(),
+        "expired": references,
+        "expired_count": len(references),
+    }
 
 
 def _waiting(store: Store, service: timetable.Service) -> list[WaitlistEntry]:
     return list_entries(
-        store, service_code=service.code, service_date=service.service_date, status="waiting"
+        store,
+        service_code=service.code,
+        service_date=service.service_date,
+        status="waiting",
     )
 
 
 def promote_available(
-    store: Store, actor: str | None, service_code: str, service_date: str, *, on_date: str
+    store: Store,
+    actor: str | None,
+    service_code: str,
+    service_date: str,
+    *,
+    on_date: str,
 ) -> values.Report:
     """Promote waiting entries into free seats, oldest first.
 
@@ -215,7 +246,10 @@ def promote_available(
     promote_service = timetable.get_service(store, service_code, service_date)
     tickets.require_published_passenger(promote_service, "waitlist promotion")
     promoted: list[values.Report] = []
-    while records.as_int(tickets.seat_availability(store, promote_service)["available"]) > 0:
+    while (
+        records.as_int(tickets.seat_availability(store, promote_service)["available"])
+        > 0
+    ):
         waiting = _waiting(store, promote_service)
         if not waiting:
             break
@@ -281,13 +315,19 @@ def waitlist_report(store: Store, from_date: str, to_date: str) -> values.Report
     )
     total = records.as_int(waitlist_summary["entries"])
     promoted = sum(
-        records.as_int(group["entries"]) for group in groups if group["status"] == "promoted"
+        records.as_int(group["entries"])
+        for group in groups
+        if group["status"] == "promoted"
     )
     waiting = sum(
-        records.as_int(group["entries"]) for group in groups if group["status"] == "waiting"
+        records.as_int(group["entries"])
+        for group in groups
+        if group["status"] == "waiting"
     )
     waitlist_summary["promoted"] = promoted
     waitlist_summary["still_waiting"] = waiting
-    waitlist_summary["conversion_percent"] = round(promoted / total * 100, 1) if total else None
+    waitlist_summary["conversion_percent"] = (
+        round(promoted / total * 100, 1) if total else None
+    )
     waitlist_summary["partial"] = waiting > 0
     return waitlist_summary

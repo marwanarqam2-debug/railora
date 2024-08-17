@@ -77,7 +77,9 @@ class FreightCliTests(FreightTestCase):
         self.assertGreater(int(corridors[0]["revenue_cents"]), 0)  # type: ignore[index]
 
     def test_customer_registration_states_credit_in_cents(self) -> None:
-        customer = self.ok("freight customer-add WAGCO Wagon-Chemicals --credit-limit 100000.00")
+        customer = self.ok(
+            "freight customer-add WAGCO Wagon-Chemicals --credit-limit 100000.00"
+        )
         self.assert_fields(customer, code="WAGCO", credit_limit_cents=10000000)
 
     def test_booking_on_unknown_service_is_negative(self) -> None:

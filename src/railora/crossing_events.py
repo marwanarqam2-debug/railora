@@ -32,7 +32,11 @@ EVENT_KINDS = (
 EVENT_SEVERITIES = ("minor", "major", "critical")
 EVENT_STATUSES = ("open", "cleared")
 KIT_FAILURES = ("barrier_failure", "light_failure", "bell_failure")
-_SEVERITY_FLOOR = {"collision": "critical", "near_miss": "major", "barrier_failure": "major"}
+_SEVERITY_FLOOR = {
+    "collision": "critical",
+    "near_miss": "major",
+    "barrier_failure": "major",
+}
 _KIT_FOR_FAILURE = {
     "barrier_failure": "barriers",
     "light_failure": "lights",
@@ -108,7 +112,9 @@ def record_event(
     occurred_day = values.parse_date(occurred_on, field="occurred_on")
     minute = values.int_range(occurred_min, "occurred_min", 0, 1439)
     text = values.require_text(description, field="description", max_length=500)
-    cover = values.optional_text(degraded_working, field="degraded_working", max_length=500)
+    cover = values.optional_text(
+        degraded_working, field="degraded_working", max_length=500
+    )
     if event_kind in KIT_FAILURES and not cover:
         raise ValidationError(
             f"a {event_kind} must state the degraded working covering the road meanwhile",

@@ -141,12 +141,16 @@ def operator_code_or_none(store: Store, code: str | None) -> str | None:
     return get_operator(store, code).code if code else None
 
 
-def create_operator(store: Store, actor: str | None, code: str, *, name: str) -> RevenueOperator:
+def create_operator(
+    store: Store, actor: str | None, code: str, *, name: str
+) -> RevenueOperator:
     """Register an operator sharing through-ticket revenue."""
     operator_code = values.require_code(code, field="operator code")
     heading = values.require_text(name, field="operator name", max_length=200)
     with store.mutation(actor) as who:
-        if store.fetchone("SELECT code FROM revenue_operators WHERE code = ?", (operator_code,)):
+        if store.fetchone(
+            "SELECT code FROM revenue_operators WHERE code = ?", (operator_code,)
+        ):
             raise ConflictError(
                 f"revenue operator {operator_code} already exists",
                 code="operator_exists",
@@ -160,11 +164,15 @@ def create_operator(store: Store, actor: str | None, code: str, *, name: str) ->
             name=heading,
             status="active",
         )
-    observability.log_mutation("revenue.operator_created", "revenue_operator", operator_code, actor)
+    observability.log_mutation(
+        "revenue.operator_created", "revenue_operator", operator_code, actor
+    )
     return get_operator(store, operator_code)
 
 
-def set_operator_status(store: Store, actor: str | None, code: str, target: str) -> RevenueOperator:
+def set_operator_status(
+    store: Store, actor: str | None, code: str, target: str
+) -> RevenueOperator:
     """Deactivate an operator with no live agreements, or reactivate."""
 
     def guard(_who: str, operator: RevenueOperator, wanted: str) -> None:
@@ -247,7 +255,9 @@ class AgreementDraft:
     destination_code: str | None = None
 
 
-def create_agreement(store: Store, actor: str | None, draft: AgreementDraft) -> AllocationAgreement:
+def create_agreement(
+    store: Store, actor: str | None, draft: AgreementDraft
+) -> AllocationAgreement:
     """Draft one operator's dated share of ticket revenue."""
     share = values.int_range(draft.share_bp, "share_bp", 1, 10000)
     first = values.parse_date(draft.valid_from, field="valid_from")
@@ -269,7 +279,11 @@ def create_agreement(store: Store, actor: str | None, draft: AgreementDraft) -> 
                 f"operator {operator.code} is inactive; no new agreements",
                 code="operator_inactive",
             )
-        origin = network.get_station(store, draft.origin_code).code if draft.origin_code else None
+        origin = (
+            network.get_station(store, draft.origin_code).code
+            if draft.origin_code
+            else None
+        )
         destination = (
             network.get_station(store, draft.destination_code).code
             if draft.destination_code
@@ -331,13 +345,16 @@ def set_agreement_status(
                 "activation takes a second person",
                 code="segregation_of_duties",
             )
-        for other in list_agreements(store, operator_code=agreement.operator_code, status="active"):
+        for other in list_agreements(
+            store, operator_code=agreement.operator_code, status="active"
+        ):
             same_scope = (other.origin_code, other.destination_code) == (
                 agreement.origin_code,
                 agreement.destination_code,
             )
             overlaps = (
-                other.valid_from <= agreement.valid_to and agreement.valid_from <= other.valid_to
+                other.valid_from <= agreement.valid_to
+                and agreement.valid_from <= other.valid_to
             )
             if same_scope and overlaps:
                 raise ConflictError(

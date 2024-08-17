@@ -13,7 +13,13 @@ failing on the first.
 
 from __future__ import annotations
 
-from railora import records, signalling_protection, structure_restrictions, timetable, values
+from railora import (
+    records,
+    signalling_protection,
+    structure_restrictions,
+    timetable,
+    values,
+)
 from railora.errors import ConflictError, StateError, Transitions
 from railora.scheduling_conflicts import (
     HEADWAY_MIN,

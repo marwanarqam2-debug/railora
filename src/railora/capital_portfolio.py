@@ -83,7 +83,9 @@ def bundle_board(store: Store, *, _day: date) -> values.Report:
         if len(group) < 2:
             unbundled.extend(group)
             continue
-        estimates = sorted((candidate.estimated_cost_cents for candidate in group), reverse=True)
+        estimates = sorted(
+            (candidate.estimated_cost_cents for candidate in group), reverse=True
+        )
         smaller = sum(estimates[1:])
         saving = (smaller * BUNDLE_SAVING_BP + 5000) // 10000
         saving_total += saving
@@ -94,7 +96,9 @@ def bundle_board(store: Store, *, _day: date) -> values.Report:
                 "target_year": year,
                 "candidates": [candidate.reference for candidate in group],
                 "asset_codes": [candidate.asset_code for candidate in group],
-                "approved": sum(1 for candidate in group if candidate.status == "approved"),
+                "approved": sum(
+                    1 for candidate in group if candidate.status == "approved"
+                ),
                 **money_fields(
                     combined_estimate=sum(estimates),
                     shared_access_saving=saving,
@@ -118,7 +122,9 @@ def _share_bp(part: int, whole: int) -> int:
     return (part * 10000 + whole // 2) // whole if whole else 0
 
 
-def _concentration_rows(live: list[candidates.Candidate], key: str) -> list[values.Report]:
+def _concentration_rows(
+    live: list[candidates.Candidate], key: str
+) -> list[values.Report]:
     total = sum(candidate.estimated_cost_cents for candidate in live)
     grouped: dict[str, list[candidates.Candidate]] = {}
     for candidate in live:
@@ -153,10 +159,13 @@ def concentration_board(store: Store, *, _day: date) -> values.Report:
     """
     live = _live(store)
     total = sum(candidate.estimated_cost_cents for candidate in live)
-    largest = max(live, key=lambda candidate: candidate.estimated_cost_cents, default=None)
+    largest = max(
+        live, key=lambda candidate: candidate.estimated_cost_cents, default=None
+    )
     largest_share = _share_bp(largest.estimated_cost_cents, total) if largest else 0
     herfindahl = (
-        sum(_share_bp(candidate.estimated_cost_cents, total) ** 2 for candidate in live) // 10000
+        sum(_share_bp(candidate.estimated_cost_cents, total) ** 2 for candidate in live)
+        // 10000
         if total
         else 0
     )
@@ -199,10 +208,16 @@ def scenario_plan(
         else year.headroom_cents
         for year in capital.list_years(store, programme_code=programme.code)
     }
-    walked, shortfall_total, _remaining = reports.funding_walk(store, programme.code, headroom)
+    walked, shortfall_total, _remaining = reports.funding_walk(
+        store, programme.code, headroom
+    )
     rows = [
         {
-            **{k: v for k, v in row.items() if k not in ("funded", "covered", "covered_cents")},
+            **{
+                k: v
+                for k, v in row.items()
+                if k not in ("funded", "covered", "covered_cents")
+            },
             "funded_in_scenario": row["funded"],
             "covered_by_scenario": row["covered"],
             "covered_by_scenario_cents": row["covered_cents"],
@@ -235,9 +250,13 @@ def access_board(store: Store, *, _day: date) -> values.Report:
     spends money the railway has not yet made room to spend.
     """
     confirmed = {
-        link.candidate_reference for link in delivery.list_links(store, status="confirmed")
+        link.candidate_reference
+        for link in delivery.list_links(store, status="confirmed")
     }
-    planned = {link.candidate_reference for link in delivery.list_links(store, status="planned")}
+    planned = {
+        link.candidate_reference
+        for link in delivery.list_links(store, status="planned")
+    }
     by_year: dict[int, list[candidates.Candidate]] = {}
     for candidate in _live(store):
         by_year.setdefault(candidate.target_year, []).append(candidate)
@@ -246,8 +265,14 @@ def access_board(store: Store, *, _day: date) -> values.Report:
     for year in sorted(by_year):
         group = by_year[year]
         with_access = [c for c in group if c.reference in confirmed]
-        planned_only = [c for c in group if c.reference in planned and c.reference not in confirmed]
-        without = [c for c in group if c.reference not in confirmed and c.reference not in planned]
+        planned_only = [
+            c for c in group if c.reference in planned and c.reference not in confirmed
+        ]
+        without = [
+            c
+            for c in group
+            if c.reference not in confirmed and c.reference not in planned
+        ]
         waiting = sum(
             candidate.estimated_cost_cents
             for candidate in group

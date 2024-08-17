@@ -78,7 +78,9 @@ get_certification = records.key_getter(
 
 
 def _valid_days(valid_days: int) -> int:
-    return values.require_int_range(valid_days, field="valid_days", minimum=1, maximum=36500)
+    return values.require_int_range(
+        valid_days, field="valid_days", minimum=1, maximum=36500
+    )
 
 
 def grant_certification(
@@ -148,7 +150,9 @@ def renew_certification(
                 code="certification_revoked",
             )
         if renewed.isoformat() < cert.issued_on:
-            raise ValidationError("a certificate cannot be renewed before it was issued")
+            raise ValidationError(
+                "a certificate cannot be renewed before it was issued"
+            )
         extension_base = max(date.fromisoformat(cert.expires_on), renewed)
         new_expiry = extension_base + timedelta(days=renew_span)
         store.execute(
@@ -218,7 +222,9 @@ def list_certifications(
     return [cert.view(as_of) for cert in listed]
 
 
-def member_compliance(store: Store, crew_code: str, *, on_date: str | None = None) -> values.Report:
+def member_compliance(
+    store: Store, crew_code: str, *, on_date: str | None = None
+) -> values.Report:
     """Whether a member holds every certificate their role requires."""
     assessed = crew.get_member(store, crew_code)
     checked_on = _standing_day(on_date)
@@ -231,7 +237,9 @@ def member_compliance(store: Store, crew_code: str, *, on_date: str | None = Non
             continue
         shown = live.view(checked_on)
         if shown["state"] == "expired":
-            missing.append({"kind": required_kind, "state": "expired", "cert_id": live.id})
+            missing.append(
+                {"kind": required_kind, "state": "expired", "cert_id": live.id}
+            )
         else:
             held.append(shown)
     return {
@@ -251,9 +259,11 @@ def compliance_gaps(store: Store, *, on_date: str | None = None) -> values.Repor
     blocked = [
         standing
         for member in members
-        if not (standing := member_compliance(store, member.code, on_date=census_day.isoformat()))[
-            "compliant"
-        ]
+        if not (
+            standing := member_compliance(
+                store, member.code, on_date=census_day.isoformat()
+            )
+        )["compliant"]
     ]
     return {
         "on_date": census_day.isoformat(),
@@ -264,13 +274,18 @@ def compliance_gaps(store: Store, *, on_date: str | None = None) -> values.Repor
     }
 
 
-def expiry_horizon(store: Store, *, on_date: str, within_days: int = 90) -> values.Report:
+def expiry_horizon(
+    store: Store, *, on_date: str, within_days: int = 90
+) -> values.Report:
     """Live certificates expiring inside the horizon, soonest first."""
     horizon_start = values.parse_date(on_date, field="on date")
-    span = values.require_int_range(within_days, field="within_days", minimum=0, maximum=3650)
+    span = values.require_int_range(
+        within_days, field="within_days", minimum=0, maximum=3650
+    )
     horizon = horizon_start + timedelta(days=span)
     certs = store.query(
-        _CERT_SELECT + "WHERE c.status = 'live' AND c.expires_on >= ? AND c.expires_on <= ? "
+        _CERT_SELECT
+        + "WHERE c.status = 'live' AND c.expires_on >= ? AND c.expires_on <= ? "
         "ORDER BY c.expires_on, m.code",
         (horizon_start.isoformat(), horizon.isoformat()),
         _cert_from_row,
@@ -329,9 +344,9 @@ def requirement_matrix(store: Store, *, on_date: str | None = None) -> values.Re
             "fully_compliant": sum(
                 1
                 for person in holders
-                if member_compliance(store, person.code, on_date=matrix_day.isoformat())[
-                    "compliant"
-                ]
+                if member_compliance(
+                    store, person.code, on_date=matrix_day.isoformat()
+                )["compliant"]
             ),
         }
     return {"on_date": matrix_day.isoformat(), "roles": roles, "partial": False}

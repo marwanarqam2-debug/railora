@@ -72,9 +72,13 @@ def _pattern_from_row(store: Store, row: sqlite3.Row) -> ServicePattern:
 
 def get_pattern(store: Store, code: str) -> ServicePattern:
     wanted = values.require_code(code, field="pattern code")
-    pattern_row = store.fetchone("SELECT * FROM service_patterns WHERE code = ?", (wanted,))
+    pattern_row = store.fetchone(
+        "SELECT * FROM service_patterns WHERE code = ?", (wanted,)
+    )
     if pattern_row is None:
-        raise ConflictError(f"service pattern {wanted} not found", code="pattern_not_found")
+        raise ConflictError(
+            f"service pattern {wanted} not found", code="pattern_not_found"
+        )
     return _pattern_from_row(store, pattern_row)
 
 
@@ -82,7 +86,10 @@ def _normalise_weekdays(weekdays: list[int] | tuple[int, ...]) -> str:
     if not weekdays:
         raise ValidationError("a pattern needs at least one weekday")
     chosen = sorted(
-        {values.require_int_range(day, field="weekday", minimum=0, maximum=6) for day in weekdays}
+        {
+            values.require_int_range(day, field="weekday", minimum=0, maximum=6)
+            for day in weekdays
+        }
     )
     return ",".join(str(day) for day in chosen)
 
@@ -103,7 +110,9 @@ def create_pattern(
     days = _normalise_weekdays(weekdays)
     start, end = values.parse_date_range(valid_from, valid_to, max_days=1096)
     with store.mutation(actor) as who:
-        if store.fetchone("SELECT code FROM service_patterns WHERE code = ?", (pattern_code,)):
+        if store.fetchone(
+            "SELECT code FROM service_patterns WHERE code = ?", (pattern_code,)
+        ):
             raise ConflictError(
                 f"service pattern {pattern_code} already exists", code="pattern_exists"
             )
@@ -147,7 +156,14 @@ def add_pattern_stop(
         store.execute(
             "INSERT INTO pattern_stops(pattern_code, seq, station_code, arrival_min, "
             "departure_min, platform) VALUES (?, ?, ?, ?, ?, ?)",
-            (pattern.code, seq, station.code, arrival_min, departure_min, platform_number),
+            (
+                pattern.code,
+                seq,
+                station.code,
+                arrival_min,
+                departure_min,
+                platform_number,
+            ),
         )
         store.audit(
             who,
@@ -159,18 +175,24 @@ def add_pattern_stop(
     return get_pattern(store, code)
 
 
-def set_pattern_status(store: Store, actor: str | None, code: str, status: str) -> ServicePattern:
+def set_pattern_status(
+    store: Store, actor: str | None, code: str, status: str
+) -> ServicePattern:
     wanted = values.require_choice(status, PATTERN_STATUSES, field="status")
     with store.mutation(actor) as who:
         toggled = get_pattern(store, code)
         if toggled.status == wanted:
             raise StateError(
-                f"pattern {toggled.code} is already {wanted}", code="pattern_status_unchanged"
+                f"pattern {toggled.code} is already {wanted}",
+                code="pattern_status_unchanged",
             )
         store.execute(
-            "UPDATE service_patterns SET status = ? WHERE code = ?", (wanted, toggled.code)
+            "UPDATE service_patterns SET status = ? WHERE code = ?",
+            (wanted, toggled.code),
         )
-        store.audit(who, f"service.pattern_{wanted}", "service_pattern", toggled.code, wanted)
+        store.audit(
+            who, f"service.pattern_{wanted}", "service_pattern", toggled.code, wanted
+        )
     return get_pattern(store, code)
 
 
@@ -208,7 +230,9 @@ def generate_services(
     """Materialise draft services for matching dates, skipping existing."""
     generating = get_pattern(store, code)
     if generating.status != "active":
-        raise StateError(f"pattern {generating.code} is inactive", code="pattern_inactive")
+        raise StateError(
+            f"pattern {generating.code} is inactive", code="pattern_inactive"
+        )
     if len(generating.stops) < 2:
         raise ConflictError(
             f"pattern {generating.code} needs at least two stops to generate",
@@ -229,7 +253,9 @@ def generate_services(
             timetable.create_service(
                 store, actor, generating.code, day.isoformat(), kind=generating.kind
             )
-            timetable.copy_stops(store, actor, generating.code, day.isoformat(), generating.stops)
+            timetable.copy_stops(
+                store, actor, generating.code, day.isoformat(), generating.stops
+            )
             created.append(day.isoformat())
     return {
         "pattern": generating.code,
@@ -251,7 +277,9 @@ def pattern_coverage(store: Store, code: str) -> values.Report:
     by_status = {str(row["status"]): int(row["services"]) for row in coverage_rows}
     expected = len(
         _matching_dates(
-            covered, date.fromisoformat(covered.valid_from), date.fromisoformat(covered.valid_to)
+            covered,
+            date.fromisoformat(covered.valid_from),
+            date.fromisoformat(covered.valid_to),
         )
     )
     generated = sum(by_status.values())

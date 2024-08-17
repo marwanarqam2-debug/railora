@@ -25,7 +25,9 @@ def add_power_commands(commands: helpers.SubParsers) -> None:
 
     feeder_add = helpers.leaf(power, "feeder-add", "register a feeder station", "code")
     helpers.option_flags(feeder_add, "--name", "--station", required=True)
-    helpers.int_flags(feeder_add, "--voltage-v", "--capacity-kw", "--firm-kw", required=True)
+    helpers.int_flags(
+        feeder_add, "--voltage-v", "--capacity-kw", "--firm-kw", required=True
+    )
     helpers.option_flags(feeder_add, "--condition", "--commissioned")
     feeders = helpers.leaf(power, "feeders", "list feeder stations")
     helpers.status(feeders)
@@ -36,24 +38,36 @@ def add_power_commands(commands: helpers.SubParsers) -> None:
     )
     helpers.option_flags(feeder_status, "--reason")
 
-    section_add = helpers.leaf(power, "section-add", "register an electrical section", "code")
+    section_add = helpers.leaf(
+        power, "section-add", "register an electrical section", "code"
+    )
     helpers.option_flags(section_add, "--kind", "--name", required=True)
     helpers.section_pair(section_add)
     helpers.int_flags(section_add, "--start-m", "--end-m", required=True)
     helpers.option_flags(section_add, "--feeder", "--condition", "--asset")
-    helpers.int_flags(section_add, "--voltage-v", "--max-current-a", "--contact-height-mm")
+    helpers.int_flags(
+        section_add, "--voltage-v", "--max-current-a", "--contact-height-mm"
+    )
     sections = helpers.leaf(power, "sections", "list electrical sections")
     helpers.option_flags(sections, "--kind", "--feeder")
     helpers.status(sections)
     helpers.section_pair(sections)
     helpers.on(sections)
-    section_show = helpers.leaf(power, "section-show", "show one electrical section", "code")
+    section_show = helpers.leaf(
+        power, "section-show", "show one electrical section", "code"
+    )
     helpers.on(section_show)
     section_status = helpers.leaf(
         power, "section-status", "degrade, isolate or retire", "code", "status"
     )
     helpers.option_flags(section_status, "--reason")
-    helpers.leaf(power, "check-unit", "judge a unit against an electrical section", "code", "unit")
+    helpers.leaf(
+        power,
+        "check-unit",
+        "judge a unit against an electrical section",
+        "code",
+        "unit",
+    )
     helpers.leaf(power, "clearance", "electrical clearance against structures", "code")
 
     permit = helpers.leaf(
@@ -73,7 +87,9 @@ def add_power_commands(commands: helpers.SubParsers) -> None:
         None,
         "reference",
     )
-    activate = helpers.leaf(power, "permit-activate", "activate a permit earthed", "reference")
+    activate = helpers.leaf(
+        power, "permit-activate", "activate a permit earthed", "reference"
+    )
     helpers.int_flags(activate, "--earth-points", required=True)
     _moment_options(activate)
     surrender = helpers.leaf(
@@ -91,22 +107,30 @@ def add_power_commands(commands: helpers.SubParsers) -> None:
     helpers.option_flags(events, "--kind", "--severity")
     helpers.leaf(power, "event-show", "show one power event", "reference")
     helpers.leaf(power, "event-investigate", "investigate a power event", "reference")
-    restore = helpers.leaf(power, "event-restore", "restore power after an event", "reference")
+    restore = helpers.leaf(
+        power, "event-restore", "restore power after an event", "reference"
+    )
     _moment_options(restore)
     helpers.leaf(power, "event-close", "close a restored power event", "reference")
     degraded = helpers.leaf(power, "degraded", "degraded-working board")
     helpers.on(degraded)
 
-    feeder_demand = helpers.leaf(power, "feeder-demand", "peak demand on a feeder", "code")
+    feeder_demand = helpers.leaf(
+        power, "feeder-demand", "peak demand on a feeder", "code"
+    )
     helpers.on(feeder_demand, required=True)
-    section_demand = helpers.leaf(power, "section-demand", "peak demand on a section", "code")
+    section_demand = helpers.leaf(
+        power, "section-demand", "peak demand on a section", "code"
+    )
     helpers.on(section_demand, required=True)
     board = helpers.leaf(power, "capacity-board", "every feeder's peak demand")
     helpers.on(board, required=True)
     regen = helpers.leaf(power, "regen", "regenerative-braking credit account")
     helpers.range_args(regen)
 
-    pantograph = helpers.leaf(power, "pantograph", "record a pantograph inspection", "unit")
+    pantograph = helpers.leaf(
+        power, "pantograph", "record a pantograph inspection", "unit"
+    )
     helpers.option_flags(
         pantograph,
         "--date",
@@ -119,7 +143,9 @@ def add_power_commands(commands: helpers.SubParsers) -> None:
     helpers.option_flags(pantograph, "--findings")
     pantographs = helpers.leaf(power, "pantographs", "list pantograph inspections")
     helpers.option_flags(pantographs, "--unit", "--result")
-    helpers.leaf(power, "pantograph-show", "show one pantograph inspection", "reference")
+    helpers.leaf(
+        power, "pantograph-show", "show one pantograph inspection", "reference"
+    )
     due = helpers.leaf(power, "pantograph-due", "pantograph inspections due")
     helpers.on(due, required=True)
 
@@ -145,4 +171,6 @@ def add_power_commands(commands: helpers.SubParsers) -> None:
         ),
         helpers.range_args,
     )
-    helpers.reference_leaves(power, "power terms as enforced", "enforced limits and intervals")
+    helpers.reference_leaves(
+        power, "power terms as enforced", "enforced limits and intervals"
+    )

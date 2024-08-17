@@ -106,7 +106,9 @@ get_member = records.key_getter(
 )
 
 
-def set_member_status(store: Store, actor: str | None, code: str, *, status: str) -> LoyaltyMember:
+def set_member_status(
+    store: Store, actor: str | None, code: str, *, status: str
+) -> LoyaltyMember:
     wanted = values.require_choice(status, ("active", "suspended"), field="status")
     with store.mutation(actor) as who:
         enrollee = get_member(store, code)
@@ -115,7 +117,9 @@ def set_member_status(store: Store, actor: str | None, code: str, *, status: str
                 f"loyalty member {enrollee.code} is already {wanted}",
                 code="loyalty_status_unchanged",
             )
-        store.execute("UPDATE loyalty_members SET status = ? WHERE id = ?", (wanted, enrollee.id))
+        store.execute(
+            "UPDATE loyalty_members SET status = ? WHERE id = ?", (wanted, enrollee.id)
+        )
         store.audit(who, "loyalty.status", "loyalty_member", enrollee.code, wanted)
     return get_member(store, code)
 
@@ -201,7 +205,9 @@ def _live_lots(store: Store, member: LoyaltyMember, day: date) -> list[PointsLot
     )
 
 
-def points_balance(store: Store, code: str, *, on_date: str | None = None) -> values.Report:
+def points_balance(
+    store: Store, code: str, *, on_date: str | None = None
+) -> values.Report:
     holder = get_member(store, code)
     balance_day = values.date_or_today(on_date, field="on date")
     live = _live_lots(store, holder, balance_day)
@@ -286,8 +292,12 @@ def list_members(
     params: tuple[object, ...] = ()
     if status is not None:
         clauses = "WHERE status = ? "
-        params = (values.require_choice(status, ("active", "suspended"), field="status"),)
-    members = store.query(_MEMBER_SELECT + clauses + "ORDER BY code", params, _member_from_row)
+        params = (
+            values.require_choice(status, ("active", "suspended"), field="status"),
+        )
+    members = store.query(
+        _MEMBER_SELECT + clauses + "ORDER BY code", params, _member_from_row
+    )
     standings: list[values.Report] = []
     for person in members:
         balance = points_balance(store, person.code, on_date=on_date)

@@ -52,19 +52,29 @@ class AssetInspection(records.ReferencedRecord):
 _inspection_from_row = records.row_factory(AssetInspection)
 
 get_inspection = records.reference_getter(
-    "SELECT * FROM asset_inspections WHERE reference = ?", _inspection_from_row, "asset inspection"
+    "SELECT * FROM asset_inspections WHERE reference = ?",
+    _inspection_from_row,
+    "asset inspection",
 )
 
 
 def _critical_hazard(
-    store: Store, who: str, asset: assets.Asset, *, findings: str, owner: str, inspected: date
+    store: Store,
+    who: str,
+    asset: assets.Asset,
+    *,
+    findings: str,
+    owner: str,
+    inspected: date,
 ) -> tuple[str, str]:
     """Register the hazard and safety action a critical finding demands."""
     hazard = safety.register_hazard(
         store,
         who,
         title=f"Critical condition of {asset.code} ({asset.name})",
-        category="level_crossing" if asset.kind == "level_crossing" else "infrastructure",
+        category="level_crossing"
+        if asset.kind == "level_crossing"
+        else "infrastructure",
         scope="station" if asset.station_code else "section",
         station_code=asset.station_code,
         section_from=asset.section.split("-")[0] if asset.section else None,
@@ -112,7 +122,11 @@ def record_inspection(
         raise ValidationError(
             f"a {level} finding must say what was found", code="findings_required"
         )
-    if restrict_kmh is not None and level not in _SERIOUS and grade not in ("poor", "critical"):
+    if (
+        restrict_kmh is not None
+        and level not in _SERIOUS
+        and grade not in ("poor", "critical")
+    ):
         raise ValidationError(
             "a speed restriction needs poor condition or a major/critical finding",
             code="restriction_unjustified",
@@ -150,7 +164,11 @@ def record_inspection(
         )
         assets.set_condition(store, asset.code, grade)
         store.audit(
-            who, "asset.inspect", "asset", asset.code, f"{reference} {grade} {level} by {examiner}"
+            who,
+            "asset.inspect",
+            "asset",
+            asset.code,
+            f"{reference} {grade} {level} by {examiner}",
         )
         hazard_reference = action_reference = None
         if level == "critical":
@@ -159,7 +177,9 @@ def record_inspection(
                 who,
                 asset,
                 findings=note,
-                owner=values.require_text(owner or examiner, field="owner", max_length=80),
+                owner=values.require_text(
+                    owner or examiner, field="owner", max_length=80
+                ),
                 inspected=inspected,
             )
         work_order = None
@@ -181,7 +201,9 @@ def record_inspection(
                 store,
                 who,
                 asset,
-                asset_restrictions.restriction_section(store, asset, section_from, section_to),
+                asset_restrictions.restriction_section(
+                    store, asset, section_from, section_to
+                ),
                 inspection_id=inspection_id,
                 limit_kmh=restrict_kmh,
                 imposed=inspected,
@@ -203,6 +225,8 @@ list_inspections = records.list_factory(
     "inspected_on DESC, id DESC",
     (
         store_filter("asset_code", "asset_code", assets.asset_code_or_none),
-        records.choice_filter("severity", "severity", FINDING_SEVERITIES, field="severity"),
+        records.choice_filter(
+            "severity", "severity", FINDING_SEVERITIES, field="severity"
+        ),
     ),
 )

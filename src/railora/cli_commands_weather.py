@@ -131,7 +131,9 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     ),
     "reading-show": call(weather_reports.reading_detail, "reference"),
     "assess": call(_assess, "reference"),
-    "reading-withdraw": presented(weather.withdraw_reading, "actor", "reference", note=None),
+    "reading-withdraw": presented(
+        weather.withdraw_reading, "actor", "reference", note=None
+    ),
     "restrict": lambda a, s: restrictions.impose_restriction(
         s,
         a.actor,
@@ -168,7 +170,11 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         )
     ),
     "effective": lambda a, s: impact.effective_limit(
-        s, a.from_code, a.to_code, on_date=a.on_date, at_min=clock_or_none(a.at, field="at") or 0
+        s,
+        a.from_code,
+        a.to_code,
+        on_date=a.on_date,
+        at_min=clock_or_none(a.at, field="at") or 0,
     ),
     "impact": lambda a, s: impact.service_impact(
         s,
@@ -193,7 +199,9 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         note=a.note or "",
     ).to_dict(),
     **transitions(
-        lambda a, s, target: treatment.transition_run(s, a.actor, a.reference, target).to_dict(),
+        lambda a, s, target: treatment.transition_run(
+            s, a.actor, a.reference, target
+        ).to_dict(),
         (("treatment-authorise", "authorised"), ("treatment-cancel", "cancelled")),
     ),
     "treatment-complete": lambda a, s: treatment.transition_run(
@@ -217,7 +225,11 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         )
     ),
     "adhesion-state": lambda a, s: treatment.adhesion_state(
-        s, a.from_code, a.to_code, on_date=a.on_date, at_min=clock_or_none(a.at, field="at") or 0
+        s,
+        a.from_code,
+        a.to_code,
+        on_date=a.on_date,
+        at_min=clock_or_none(a.at, field="at") or 0,
     ),
     "season-add": lambda a, s: weather_seasons.create_plan(
         s,
@@ -239,12 +251,21 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         treatment_interval_days=a.treatment_interval_days,
     ).to_dict(),
     **transitions(
-        lambda a, s, target: weather_seasons.transition_plan(s, a.actor, a.code, target).to_dict(),
+        lambda a, s, target: weather_seasons.transition_plan(
+            s, a.actor, a.code, target
+        ).to_dict(),
         (("season-approve", "active"), ("season-retire", "retired")),
     ),
-    "seasons": listed_kwargs(weather_seasons.list_plans, kind=None, status=None, on_date=None),
+    "seasons": listed_kwargs(
+        weather_seasons.list_plans, kind=None, status=None, on_date=None
+    ),
     "checklist-add": presented(
-        weather_seasons.add_checklist_item, "actor", "code", title=None, owner=None, due_on="due"
+        weather_seasons.add_checklist_item,
+        "actor",
+        "code",
+        title=None,
+        owner=None,
+        due_on="due",
     ),
     **transitions(
         lambda a, s, target: weather_seasons.settle_checklist_item(
@@ -324,7 +345,12 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         else interchange.export_weather_csv(s, a.kind),
     },
     "season-clone": call(
-        weather_seasons.clone_plan, "actor", "code", "new_code", valid_from=None, valid_to=None
+        weather_seasons.clone_plan,
+        "actor",
+        "code",
+        "new_code",
+        valid_from=None,
+        valid_to=None,
     ),
     "reading-chain": call(weather_reports.reading_chain, "reference"),
     "expiry": lambda a, s: weather_coverage.expiry_digest(
@@ -334,11 +360,21 @@ WEATHER_COMMANDS: dict[str, Handler] = {
     "weekly": dated_report(weather_diary.weekly_summary),
     "season-review": call(weather_diary.season_review, "code"),
     "section-history": call(
-        weather_diary.section_history, "from_code", "to_code", from_date=None, to_date=None
+        weather_diary.section_history,
+        "from_code",
+        "to_code",
+        from_date=None,
+        to_date=None,
     ),
-    "station-history": call(weather_diary.station_history, "station", from_date=None, to_date=None),
+    "station-history": call(
+        weather_diary.station_history, "station", from_date=None, to_date=None
+    ),
     "sand-store": presented(
-        weather_sand.register_store, "actor", "station", capacity_kg=None, reorder_kg=None
+        weather_sand.register_store,
+        "actor",
+        "station",
+        capacity_kg=None,
+        reorder_kg=None,
     ),
     "sand-deliver": lambda a, s: weather_sand.deliver(
         s,
@@ -358,10 +394,17 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         note=a.note or "",
     ).to_dict(),
     "sand-adjust": presented(
-        weather_sand.adjust, "actor", "station", quantity_kg=None, moved_on="on_date", note=None
+        weather_sand.adjust,
+        "actor",
+        "station",
+        quantity_kg=None,
+        moved_on="on_date",
+        note=None,
     ),
     "sand-stores": lambda _a, s: {"stores": weather_sand.list_stores(s)},
-    "sand-movements": listed_kwargs(weather_sand.list_movements, station_code="station", kind=None),
+    "sand-movements": listed_kwargs(
+        weather_sand.list_movements, station_code="station", kind=None
+    ),
     "sand-report": dated_report(weather_sand.stock_report),
     "outlook": dated_report(weather_outlook.weekly_outlook),
     "risk-register": dated_report(weather_outlook.section_risk_register),
@@ -372,7 +415,9 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         weather_review.phenomenon_profile, "phenomenon", from_date=None, to_date=None
     ),
     "annual-review": call(weather_review.annual_review, "year"),
-    "treatment-rota": lambda a, s: weather_planning.treatment_rota(s, a.on_date, days=a.days or 3),
+    "treatment-rota": lambda a, s: weather_planning.treatment_rota(
+        s, a.on_date, days=a.days or 3
+    ),
     "restriction-calendar": lambda a, s: weather_planning.restriction_calendar(
         s, a.on_date, days=a.days or 14
     ),
@@ -397,7 +442,9 @@ WEATHER_COMMANDS: dict[str, Handler] = {
         reading_reference="reading",
         restriction_reference="restriction",
     ),
-    "notice-publish": presented(weather_notices.publish_notice, "actor", "reference", on_date=None),
+    "notice-publish": presented(
+        weather_notices.publish_notice, "actor", "reference", on_date=None
+    ),
     "notice-withdraw": presented(
         weather_notices.withdraw_notice, "actor", "reference", reason=None
     ),

@@ -135,7 +135,9 @@ def maintenance_costs(store: Store, from_date: str, to_date: str) -> values.Repo
     return cost_summary
 
 
-def maintenance_due(store: Store, from_date: str, *, within_days: int = 30) -> values.Report:
+def maintenance_due(
+    store: Store, from_date: str, *, within_days: int = 30
+) -> values.Report:
     """Open maintenance due in the next ``within_days``, grouped by depot.
 
     The window is inclusive at both ends and overdue records (due before
@@ -143,7 +145,9 @@ def maintenance_due(store: Store, from_date: str, *, within_days: int = 30) -> v
     late alongside what is coming due rather than one blended list.
     """
     start = parse_date(from_date, field="from date")
-    horizon = require_int_range(within_days, field="within_days", minimum=0, maximum=366)
+    horizon = require_int_range(
+        within_days, field="within_days", minimum=0, maximum=366
+    )
     end = date.fromordinal(start.toordinal() + horizon)
     entries = store.query(
         "SELECT m.id AS id, u.code AS unit, u.home_station AS home_station, "
@@ -167,8 +171,12 @@ def maintenance_due(store: Store, from_date: str, *, within_days: int = 30) -> v
             int_fields=("id", "days_until_due"),
         ),
     )
-    overdue = [entry for entry in entries if records.as_int(entry["days_until_due"]) < 0]
-    upcoming = [entry for entry in entries if records.as_int(entry["days_until_due"]) >= 0]
+    overdue = [
+        entry for entry in entries if records.as_int(entry["days_until_due"]) < 0
+    ]
+    upcoming = [
+        entry for entry in entries if records.as_int(entry["days_until_due"]) >= 0
+    ]
     by_depot: dict[str, int] = {}
     for entry in upcoming:
         depot = str(entry["home_station"])

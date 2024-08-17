@@ -214,7 +214,9 @@ LEFT_ALONE = (
 
 class CorrespondenceFamilyWiringTests(RailoraTestCase):
     def test_correspondence_families_reach_the_catalogue_in_order(self) -> None:
-        assert_families_wired(self, correspondences.CORRESPONDENCE_FAMILIES, "stated_word_mismatch")
+        assert_families_wired(
+            self, correspondences.CORRESPONDENCE_FAMILIES, "stated_word_mismatch"
+        )
 
 
 class CorrespondenceScenarioTests(ScratchCase):
@@ -253,11 +255,16 @@ class CorrespondenceContractTests(RailoraTestCase):
 
     def test_only_sighting_turnaround_and_movement_are_errors(self) -> None:
         severities = {
-            name: severity for name, severity, _runner in correspondences.CORRESPONDENCE_FAMILIES
+            name: severity
+            for name, severity, _runner in correspondences.CORRESPONDENCE_FAMILIES
         }
         self.assertEqual(
             {name for name, severity in severities.items() if severity == "error"},
-            {"sighting_link_missing", "turnaround_station_mismatch", "movement_sign_mismatch"},
+            {
+                "sighting_link_missing",
+                "turnaround_station_mismatch",
+                "movement_sign_mismatch",
+            },
         )
 
     def test_every_claimed_pair_occurs_in_the_live_schema(self) -> None:
@@ -270,7 +277,10 @@ class CorrespondenceContractTests(RailoraTestCase):
             for word, companion in table:
                 with self.subTest(pair=(word, companion)):
                     self.assertTrue(
-                        any(word in columns and companion in columns for columns in schema.values())
+                        any(
+                            word in columns and companion in columns
+                            for columns in schema.values()
+                        )
                     )
         self.assertTrue(
             any(

@@ -254,7 +254,9 @@ def inverted_window_checks(store: Store, schema: core.Schema) -> list[values.Rep
     """
     return core._paired_family(
         store, schema, STRICT_WINDOWS, core._ordered_pair(strict=True)
-    ) + core._paired_family(store, schema, ORDERED_WINDOWS, core._ordered_pair(strict=False))
+    ) + core._paired_family(
+        store, schema, ORDERED_WINDOWS, core._ordered_pair(strict=False)
+    )
 
 
 # Event date pairs, by the spellings the registers use:
@@ -293,7 +295,9 @@ def inverted_event_checks(store: Store, schema: core.Schema) -> list[values.Repo
     Warning beside the inverted deadline: the row stays
     addressable, only its stated history runs backwards.
     """
-    return core._paired_family(store, schema, EVENT_DATE_PAIRS, core._inverted_date_pair)
+    return core._paired_family(
+        store, schema, EVENT_DATE_PAIRS, core._inverted_date_pair
+    )
 
 
 # Measure order pairs, by the spellings the registers
@@ -323,7 +327,9 @@ def measure_order_checks(store: Store, schema: core.Schema) -> list[values.Repor
     stated. Warning beside the part and whole: only the
     owning register can say which figure was mistyped.
     """
-    return core._paired_family(store, schema, MEASURE_ORDER_PAIRS, core._ordered_pair(strict=False))
+    return core._paired_family(
+        store, schema, MEASURE_ORDER_PAIRS, core._ordered_pair(strict=False)
+    )
 
 
 # (family name, severity, runner) for the implication

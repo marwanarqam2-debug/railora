@@ -104,7 +104,9 @@ def _access_plan(args: argparse.Namespace, store: Store) -> object:
 
 def _robustness(args: argparse.Namespace, store: Store) -> object:
     if args.delay is not None:
-        return robustness.delay_scenario(store, args.code, args.date, delay_min=args.delay)
+        return robustness.delay_scenario(
+            store, args.code, args.date, delay_min=args.delay
+        )
     return robustness.service_robustness(store, args.code, args.date)
 
 
@@ -149,7 +151,9 @@ CAPACITY_COMMANDS: dict[str, handlers.Handler] = {
         paths.decide_request,
         (("path-accept", "accepted"), ("path-withdraw", "withdrawn")),
     ),
-    "path-reject": handlers.transition_handler(paths.decide_request, "rejected", note=True),
+    "path-reject": handlers.transition_handler(
+        paths.decide_request, "rejected", note=True
+    ),
     "paths": handlers.listed_kwargs(
         paths.list_requests, status=None, kind=None, travel_date="date"
     ),

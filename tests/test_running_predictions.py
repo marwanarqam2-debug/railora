@@ -19,7 +19,9 @@ from railora_fixtures import DAY, ServiceTestCase
 
 class RunningRecordTests(ServiceTestCase):
     def test_record_freezes_plan_and_derives_delay(self) -> None:
-        record = self.record_actual(2, "arrival", "09:21", reason="signal", source="signalling")
+        record = self.record_actual(
+            2, "arrival", "09:21", reason="signal", source="signalling"
+        )
         self.assertEqual(record.planned_min, parse_clock("09:15"))
         self.assertEqual(record.delay_min, 6)
         self.assertTrue(record.late)
@@ -46,16 +48,24 @@ class RunningRecordTests(ServiceTestCase):
     def test_correction_supersedes_and_keeps_history(self) -> None:
         first = self.record_actual(2, "arrival", "09:21", reason="signal")
         corrected = running.correct_record(
-            self.store, "sam", first.reference, running.ActualReport(parse_clock("09:18"))
+            self.store,
+            "sam",
+            first.reference,
+            running.ActualReport(parse_clock("09:18")),
         )
         self.assertEqual(corrected.delay_min, 3)
         self.assertEqual(corrected.supersedes_reference, first.reference)
-        self.assertEqual(running.get_record(self.store, first.reference).status, "superseded")
+        self.assertEqual(
+            running.get_record(self.store, first.reference).status, "superseded"
+        )
         live = running.list_records(self.store, status="live")
         self.assertEqual([record.reference for record in live], [corrected.reference])
         with self.assert_error("running_not_live"):
             running.correct_record(
-                self.store, "sam", first.reference, running.ActualReport(parse_clock("09:19"))
+                self.store,
+                "sam",
+                first.reference,
+                running.ActualReport(parse_clock("09:19")),
             )
 
     def test_actual_times_may_not_run_backwards(self) -> None:
@@ -65,7 +75,9 @@ class RunningRecordTests(ServiceTestCase):
 
     def test_draft_and_cancelled_services_have_no_running(self) -> None:
         timetable.create_service(self.store, "sam", "IC9", DAY)
-        timetable.add_stop(self.store, "sam", "IC9", DAY, "ALP", departure_min=parse_clock("10:00"))
+        timetable.add_stop(
+            self.store, "sam", "IC9", DAY, "ALP", departure_min=parse_clock("10:00")
+        )
         with self.assert_error("running_service_not_published"):
             running.record_actual(
                 self.store,
@@ -139,7 +151,13 @@ class PredictionTests(ServiceTestCase):
             station="BRK",
         )
         disruption_alterations.add_alteration(
-            self.store, "sam", disruption.reference, "IC1", DAY, kind="retime", delay_min=12
+            self.store,
+            "sam",
+            disruption.reference,
+            "IC1",
+            DAY,
+            kind="retime",
+            delay_min=12,
         )
         issued = predictions.predict_service(
             self.store, "sam", "IC1", DAY, issued_min=parse_clock("08:45")
@@ -151,7 +169,9 @@ class PredictionTests(ServiceTestCase):
         issued = predictions.predict_service(
             self.store, "sam", "IC1", DAY, issued_min=parse_clock("09:20")
         )
-        self.assertTrue(all(item.predicted_min >= parse_clock("09:20") for item in issued))
+        self.assertTrue(
+            all(item.predicted_min >= parse_clock("09:20") for item in issued)
+        )
 
     def test_manual_prediction_supersedes_and_refuses_ran_event(self) -> None:
         first = self.issue_prediction(3, "arrival", "09:40", "09:05")
@@ -170,9 +190,13 @@ class PredictionTests(ServiceTestCase):
         issued = predictions.predict_service(
             self.store, "sam", "IC1", DAY, issued_min=parse_clock("08:00")
         )
-        withdrawn = predictions.withdraw_prediction(self.store, "sam", issued[0].reference)
+        withdrawn = predictions.withdraw_prediction(
+            self.store, "sam", issued[0].reference
+        )
         self.assertEqual(withdrawn.status, "expired")
-        result = predictions.expire_predictions(self.store, "sam", DAY, at_min=parse_clock("09:20"))
+        result = predictions.expire_predictions(
+            self.store, "sam", DAY, at_min=parse_clock("09:20")
+        )
         self.assertEqual(result["expired"], 2)
         with self.assert_error("prediction_not_live"):
             predictions.withdraw_prediction(self.store, "sam", issued[0].reference)

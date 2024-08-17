@@ -36,7 +36,9 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
-_PERIOD_KIND = ms.checked("period_kind", "'peak', 'shoulder', 'offpeak', 'night', 'weekend'")
+_PERIOD_KIND = ms.checked(
+    "period_kind", "'peak', 'shoulder', 'offpeak', 'night', 'weekend'"
+)
 _LIFECYCLE = ms.checked("status", "'draft', 'active', 'retired'", "draft")
 _REQUEST_KIND = ms.checked("kind", "'passenger', 'freight', 'empty', 'engineering'")
 _REQUEST_STATUS = ms.checked(

@@ -58,11 +58,17 @@ class ComplaintTestCase(TicketingTestCase):
             **kwargs,  # type: ignore[arg-type]
         )
 
-    def on_ticket(self, ticket: tickets.Ticket, **overrides: object) -> complaints.Complaint:
+    def on_ticket(
+        self, ticket: tickets.Ticket, **overrides: object
+    ) -> complaints.Complaint:
         """A triaged complaint linked to one ticket (and maybe incident)."""
-        return self.triaged(station_code=None, ticket_reference=ticket.reference, **overrides)
+        return self.triaged(
+            station_code=None, ticket_reference=ticket.reference, **overrides
+        )
 
-    def triage(self, complaint: complaints.Complaint, **kwargs: object) -> complaints.Complaint:
+    def triage(
+        self, complaint: complaints.Complaint, **kwargs: object
+    ) -> complaints.Complaint:
         fields: dict[str, object] = {"assigned_to": "pat", "on_date": DAY}
         fields.update(kwargs)
         return complaints.triage_complaint(
@@ -73,10 +79,19 @@ class ComplaintTestCase(TicketingTestCase):
         )
 
     def note(
-        self, complaint: complaints.Complaint, text: str, on_date: str, kind: str = "investigation"
+        self,
+        complaint: complaints.Complaint,
+        text: str,
+        on_date: str,
+        kind: str = "investigation",
     ) -> complaints.ComplaintNote:
         return complaint_notes.add_note(
-            self.store, "pat", complaint.reference, note=text, on_date=on_date, kind=kind
+            self.store,
+            "pat",
+            complaint.reference,
+            note=text,
+            on_date=on_date,
+            kind=kind,
         )
 
     def enrol(self, code: str, email: str) -> None:
@@ -102,8 +117,12 @@ class IntakeTests(ComplaintTestCase):
         }
         for severity, dues in expected.items():
             with self.subTest(severity=severity):
-                filed = self.file(severity=severity, complainant_contact=f"{severity}@x.test")
-                self.assertEqual((filed.first_response_due_on, filed.resolution_due_on), dues)
+                filed = self.file(
+                    severity=severity, complainant_contact=f"{severity}@x.test"
+                )
+                self.assertEqual(
+                    (filed.first_response_due_on, filed.resolution_due_on), dues
+                )
                 self.assertEqual(filed.status, "received")
                 self.assertTrue(filed.reference.startswith("CMP"))
 
@@ -111,7 +130,9 @@ class IntakeTests(ComplaintTestCase):
         linked_ticket = self.sell()
         incident = self.report("signal", "major", 75, "points failure")
         linked = self.file(
-            station_code=None, ticket_reference=linked_ticket.reference, incident_id=incident.id
+            station_code=None,
+            ticket_reference=linked_ticket.reference,
+            incident_id=incident.id,
         )
         self.assertEqual((linked.service_code, linked.service_date), ("IC1", DAY))
         with self.assert_error("complaint_link_mismatch"):
@@ -121,7 +142,9 @@ class IntakeTests(ComplaintTestCase):
                 service_date="2026-12-25",
             )
         with self.assert_error("complaint_link_mismatch"):
-            self.file(incident_id=incident.id, service_code="IC1", service_date="2026-12-25")
+            self.file(
+                incident_id=incident.id, service_code="IC1", service_date="2026-12-25"
+            )
 
     def test_unlinked_and_half_linked_complaints_refused(self) -> None:
         with self.assert_error("complaint_unlinked"):
@@ -137,7 +160,9 @@ class IntakeTests(ComplaintTestCase):
         with self.assert_error("complaint_duplicate"):
             self.file(station_code=None, ticket_reference=duplicated_ticket.reference)
         other_category = self.file(
-            station_code=None, ticket_reference=duplicated_ticket.reference, category="crowding"
+            station_code=None,
+            ticket_reference=duplicated_ticket.reference,
+            category="crowding",
         )
         self.assertEqual(other_category.category, "crowding")
 
@@ -175,11 +200,17 @@ class TriageAndNotesTests(ComplaintTestCase):
             self.store, "pat", noted_complaint.reference, on_date="2026-12-26"
         )
         self.note(noted_complaint, "checked the signalling log", "2026-12-26")
-        self.note(noted_complaint, "wrote to the passenger", "2026-12-28", kind="response")
+        self.note(
+            noted_complaint, "wrote to the passenger", "2026-12-28", kind="response"
+        )
         detail = complaint_notes.complaint_detail(self.store, noted_complaint.reference)
         self.assertEqual(detail["first_responded_on"], "2026-12-28")
-        self.assertEqual([n["kind"] for n in detail["notes"]], ["investigation", "response"])  # type: ignore[union-attr]
-        self.assertEqual(len(complaint_notes.list_notes(self.store, noted_complaint.reference)), 2)
+        self.assertEqual(
+            [n["kind"] for n in detail["notes"]], ["investigation", "response"]
+        )  # type: ignore[union-attr]
+        self.assertEqual(
+            len(complaint_notes.list_notes(self.store, noted_complaint.reference)), 2
+        )
 
     def test_list_filters(self) -> None:
         self.file(category="delay")
@@ -212,7 +243,11 @@ class RecoveryTests(ComplaintTestCase):
         refund_ticket = self.sell()
         refund_complaint = self.on_ticket(refund_ticket)
         with self.assert_error("complaint_refund_exceeds_ticket"):
-            self.resolve(refund_complaint, "refund", amount_cents=refund_ticket.net_paid_cents + 1)
+            self.resolve(
+                refund_complaint,
+                "refund",
+                amount_cents=refund_ticket.net_paid_cents + 1,
+            )
         paid = self.resolve(refund_complaint, "refund", amount_cents=400)
         self.assertEqual(paid.outcome_amount_cents, 400)
         second = self.triaged(
@@ -221,8 +256,12 @@ class RecoveryTests(ComplaintTestCase):
             complainant_contact="other@x.test",
         )
         with self.assert_error("complaint_refund_exceeds_ticket"):
-            self.resolve(second, "refund", amount_cents=refund_ticket.net_paid_cents - 399)
-        remainder = self.resolve(second, "refund", amount_cents=refund_ticket.net_paid_cents - 400)
+            self.resolve(
+                second, "refund", amount_cents=refund_ticket.net_paid_cents - 399
+            )
+        remainder = self.resolve(
+            second, "refund", amount_cents=refund_ticket.net_paid_cents - 400
+        )
         self.assertEqual(remainder.outcome, "refund")
 
     def test_refund_needs_ticket_and_unrefunded_ticket(self) -> None:
@@ -239,7 +278,11 @@ class RecoveryTests(ComplaintTestCase):
         self.assertEqual((voucher.member_code, voucher.value_cents), ("MEM1", 1500))
         voucher_ticket = self.sell()
         applied = loyalty_vouchers.apply_voucher(
-            self.store, "sam", voucher.reference, voucher_ticket.reference, applied_on="2027-01-05"
+            self.store,
+            "sam",
+            voucher.reference,
+            voucher_ticket.reference,
+            applied_on="2027-01-05",
         )
         self.assertEqual(applied["discount_cents"], voucher_ticket.net_paid_cents)
 
@@ -249,31 +292,43 @@ class RecoveryTests(ComplaintTestCase):
             self.resolve(no_member, "voucher", amount_cents=500)
         self.enrol("MEM2", "kim@example.test")
         loyalty.set_member_status(self.store, "sam", "MEM2", status="suspended")
-        suspended = self.triaged(loyalty_member_code="MEM2", complainant_contact="kim@example.test")
+        suspended = self.triaged(
+            loyalty_member_code="MEM2", complainant_contact="kim@example.test"
+        )
         with self.assert_error("loyalty_member_suspended"):
             self.resolve(suspended, "voucher", amount_cents=500)
 
     def test_compensation_outcome_creates_approved_ladder_claim(self) -> None:
         delayed_ticket = self.sell()
         delay_incident = self.report("signal", "major", 75, "points failure")
-        compensation_complaint = self.on_ticket(delayed_ticket, incident_id=delay_incident.id)
+        compensation_complaint = self.on_ticket(
+            delayed_ticket, incident_id=delay_incident.id
+        )
         with self.assert_error("complaint_compensation_amount"):
             self.resolve(compensation_complaint, "compensation", amount_cents=999)
-        resolved = self.resolve(compensation_complaint, "compensation", amount_cents=550)
+        resolved = self.resolve(
+            compensation_complaint, "compensation", amount_cents=550
+        )
         assert resolved.compensation_claim_id is not None
         claim = compensation.get_claim(self.store, resolved.compensation_claim_id)
-        self.assertEqual((claim.status, claim.amount_cents, claim.percent), ("approved", 550, 50))
+        self.assertEqual(
+            (claim.status, claim.amount_cents, claim.percent), ("approved", 550, 50)
+        )
         paid = compensation.transition_claim(self.store, "kim", claim.id, "paid")
         self.assertEqual(paid.status, "paid")
 
     def test_compensation_refused_when_claim_already_live(self) -> None:
         claimed_ticket = self.sell()
         incident = self.report("crew", "major", 130, "no driver")
-        compensation.file_claim(self.store, "sam", incident.id, claimed_ticket.reference)
+        compensation.file_claim(
+            self.store, "sam", incident.id, claimed_ticket.reference
+        )
         second_complaint = self.on_ticket(claimed_ticket, incident_id=incident.id)
         with self.assert_error("claim_already_filed"):
             self.resolve(
-                second_complaint, "compensation", amount_cents=claimed_ticket.net_paid_cents
+                second_complaint,
+                "compensation",
+                amount_cents=claimed_ticket.net_paid_cents,
             )
 
     def test_large_payout_segregated_from_filer_and_assignee(self) -> None:
@@ -300,7 +355,10 @@ class RecoveryTests(ComplaintTestCase):
         with self.assert_error("complaint_root_cause_required"):
             self.resolve(safety, "explanation")
         tagged = self.resolve(
-            safety, "explanation", root_cause_category="equipment", root_cause="door interlock wear"
+            safety,
+            "explanation",
+            root_cause_category="equipment",
+            root_cause="door interlock wear",
         )
         self.assertEqual(tagged.root_cause_category, "equipment")
         critical = self.triaged(severity="critical", complainant_contact="c@x.test")
@@ -338,9 +396,13 @@ class ReopenAndEscalationTests(ComplaintTestCase):
 
     def test_escalation_one_level_a_day_to_the_cap(self) -> None:
         complaint = self.triaged(severity="critical")
-        first = complaint_recovery.escalate_overdue(self.store, "sam", on_date="2026-12-28")
+        first = complaint_recovery.escalate_overdue(
+            self.store, "sam", on_date="2026-12-28"
+        )
         self.assertEqual(len(first["escalated"]), 1)  # type: ignore[arg-type]
-        again = complaint_recovery.escalate_overdue(self.store, "sam", on_date="2026-12-28")
+        again = complaint_recovery.escalate_overdue(
+            self.store, "sam", on_date="2026-12-28"
+        )
         self.assertEqual(again["escalated"], [])
         for day in ("2026-12-29", "2026-12-30", "2026-12-31"):
             complaint_recovery.escalate_overdue(self.store, "sam", on_date=day)
@@ -436,14 +498,26 @@ class ReportAndCliTests(ComplaintTestCase):
         for argv in (
             ["complaint", "triage", reference, "--assign", "pat", "--on", DAY],
             ["complaint", "note", reference, "--note", "engineer booked", "--on", DAY],
-            ["complaint", "resolve", reference, "--outcome", "apology", "--on", "2026-12-26"],
+            [
+                "complaint",
+                "resolve",
+                reference,
+                "--outcome",
+                "apology",
+                "--on",
+                "2026-12-26",
+            ],
             ["complaint", "show", reference],
             ["complaint", "list", "--status", "resolved"],
             ["complaint", "sla", "--on", "2026-12-26"],
             ["complaint", "report", "--from", DAY, "--to", DAY],
         ):
             loop_out, loop_err = StringIO(), StringIO()
-            code = main(["--db", db, "--actor", "sam", "--json", *argv], out=loop_out, err=loop_err)
+            code = main(
+                ["--db", db, "--actor", "sam", "--json", *argv],
+                out=loop_out,
+                err=loop_err,
+            )
             self.assertEqual(code, 0, f"{argv}: {loop_err.getvalue()}")
 
 

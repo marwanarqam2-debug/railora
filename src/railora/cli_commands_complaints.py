@@ -62,7 +62,12 @@ COMPLAINT_COMMANDS: dict[str, Handler] = {
     ),
     "investigate": _dated_reference(complaints.investigate_complaint),
     "note": presented(
-        complaint_notes.add_note, "actor", "reference", note=None, on_date=None, kind=None
+        complaint_notes.add_note,
+        "actor",
+        "reference",
+        note=None,
+        on_date=None,
+        kind=None,
     ),
     "resolve": lambda a, s: complaint_recovery.resolve_complaint(
         s,
@@ -77,7 +82,11 @@ COMPLAINT_COMMANDS: dict[str, Handler] = {
     ).to_dict(),
     "close": _dated_reference(complaint_recovery.close_complaint),
     "reopen": presented(
-        complaint_recovery.reopen_complaint, "actor", "reference", on_date=None, reason=None
+        complaint_recovery.reopen_complaint,
+        "actor",
+        "reference",
+        on_date=None,
+        reason=None,
     ),
     "escalate": call(complaint_recovery.escalate_overdue, "actor", on_date=None),
     "sla": call(complaint_recovery.sla_board, on_date=None),

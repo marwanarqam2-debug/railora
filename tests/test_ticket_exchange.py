@@ -49,7 +49,9 @@ class TicketExchangeTests(TicketingTestCase):
             first_class_percent=150,
             refundable=False,
         )
-        ticket = tickets.sell_ticket(self.store, "sam", "IC1", DAY, "SAVER", "ALP", "CRD")
+        ticket = tickets.sell_ticket(
+            self.store, "sam", "IC1", DAY, "SAVER", "ALP", "CRD"
+        )
         moved = self.exchange(ticket, hours_before=200)
         self.assertEqual(moved.exchange_fee_cents, exchanges.EXCHANGE_FEE_CENTS)
 
@@ -67,7 +69,10 @@ class TicketExchangeTests(TicketingTestCase):
         with self.assert_error("exchange_closed"):
             self.exchange(guarded_ticket, hours_before=0)
         refunded = ticket_changes.refund_ticket(
-            self.store, "sam", guarded_ticket.reference, now=IC1_DEPARTURE - timedelta(hours=72)
+            self.store,
+            "sam",
+            guarded_ticket.reference,
+            now=IC1_DEPARTURE - timedelta(hours=72),
         )
         with self.assert_error("ticket_not_exchangeable"):
             self.exchange(refunded, hours_before=72)

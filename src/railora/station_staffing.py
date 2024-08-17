@@ -74,7 +74,9 @@ class StationShift(records.ReferencedRecord):
 
     def presentation_extra(self) -> values.Report:
         return {
-            **records.clock_presentation(self.starts_min, self.ends_min, self.shift_date),
+            **records.clock_presentation(
+                self.starts_min, self.ends_min, self.shift_date
+            ),
             "minutes": self.minutes,
         }
 
@@ -86,7 +88,9 @@ get_shift = records.reference_getter(
 )
 
 
-def _require_certificate(store: Store, member: crew.CrewMember, kind: str, day: str) -> None:
+def _require_certificate(
+    store: Store, member: crew.CrewMember, kind: str, day: str
+) -> None:
     """A named certificate must be live and cover the shift date."""
     row = store.fetchone(
         "SELECT expires_on FROM crew_certifications WHERE crew_id = ? AND kind = ? "
@@ -149,7 +153,10 @@ def plan_shift(
     with store.mutation(actor) as who:
         shift_station = network.require_station_code(store, station_code)
         member = crew.get_member(store, crew_code)
-        if chosen_duty in QUALIFIED_DUTIES and shift_station not in member.qualifications:
+        if (
+            chosen_duty in QUALIFIED_DUTIES
+            and shift_station not in member.qualifications
+        ):
             raise ConflictError(
                 f"{member.code} is not qualified for {shift_station}, "
                 f"so cannot work {chosen_duty} there",
@@ -178,7 +185,9 @@ def plan_shift(
     return get_shift(store, reference)
 
 
-def transition_shift(store: Store, actor: str | None, reference: str, target: str) -> StationShift:
+def transition_shift(
+    store: Store, actor: str | None, reference: str, target: str
+) -> StationShift:
     """Move a shift through planned -> active -> completed (or absent)."""
     wanted = require_choice(target, SHIFT_STATUSES, field="status")
     station_shift_spec = records.TransitionSpec(
@@ -211,7 +220,9 @@ list_shifts = records.station_list_factory(
 )
 
 
-def station_day_coverage(store: Store, station_code: str, on_date: str) -> values.Report:
+def station_day_coverage(
+    store: Store, station_code: str, on_date: str
+) -> values.Report:
     """Staffing truth for one station-day, derived from the roster.
 
     Absent and cancelled shifts do not count toward coverage; the
@@ -245,13 +256,19 @@ def station_day_coverage(store: Store, station_code: str, on_date: str) -> value
         "shifts": [shift.to_dict() for shift in shifts],
         "staff": sorted({shift.crew_code for shift in shifts}),
         "duties_present": duties_present,
-        "minimum_duties_missing": [duty for duty in MINIMUM_DUTIES if duty not in duties_present],
+        "minimum_duties_missing": [
+            duty for duty in MINIMUM_DUTIES if duty not in duties_present
+        ],
         "staffed_minutes": sum(shift.minutes for shift in shifts),
         "first_staffed": (
-            values.format_clock(min(shift.starts_min for shift in shifts)) if shifts else None
+            values.format_clock(min(shift.starts_min for shift in shifts))
+            if shifts
+            else None
         ),
         "last_staffed": (
-            values.format_clock(max(shift.ends_min for shift in shifts)) if shifts else None
+            values.format_clock(max(shift.ends_min for shift in shifts))
+            if shifts
+            else None
         ),
         "unstaffed_gaps": gaps,
         "partial": any(duty not in duties_present for duty in MINIMUM_DUTIES),
@@ -279,7 +296,9 @@ def staffing_report(store: Store, from_date: str, to_date: str) -> values.Report
         ),
     )
     total = sum(records.as_int(row["shifts"]) for row in rows)
-    absent = sum(records.as_int(row["shifts"]) for row in rows if row["status"] == "absent")
+    absent = sum(
+        records.as_int(row["shifts"]) for row in rows if row["status"] == "absent"
+    )
     return {
         **values.range_fields(first, last),
         "groups": rows,

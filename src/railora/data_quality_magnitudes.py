@@ -66,7 +66,10 @@ def service_minute_checks(store: Store, schema: core.Schema) -> list[values.Repo
     can say whether the unit or the instant was wrong.
     """
     return core._shaped_family(
-        store, schema, _is_service_minute, core._outside_named_spans(SERVICE_MINUTE_SPANS)
+        store,
+        schema,
+        _is_service_minute,
+        core._outside_named_spans(SERVICE_MINUTE_SPANS),
     )
 
 
@@ -97,7 +100,10 @@ def closing_minute_checks(store: Store, schema: core.Schema) -> list[values.Repo
     stated closing cannot be read.
     """
     return core._shaped_family(
-        store, schema, _is_closing_minute, core._outside_named_spans(CLOSING_MINUTE_SPANS)
+        store,
+        schema,
+        _is_closing_minute,
+        core._outside_named_spans(CLOSING_MINUTE_SPANS),
     )
 
 
@@ -128,7 +134,9 @@ def power_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     addressable, only its stated capacity cannot be
     allocated against.
     """
-    return core._shaped_family(store, schema, _is_power, core._outside_named_spans(POWER_SPANS))
+    return core._shaped_family(
+        store, schema, _is_power, core._outside_named_spans(POWER_SPANS)
+    )
 
 
 # Weights, by the widest ceiling each spelling declares:
@@ -202,7 +210,9 @@ def rate_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     commercial register can say whether the total or
     the rate was wrong.
     """
-    return core._shaped_family(store, schema, _is_rate, core._past_named_ceilings(RATE_CEILINGS))
+    return core._shaped_family(
+        store, schema, _is_rate, core._past_named_ceilings(RATE_CEILINGS)
+    )
 
 
 # Declared basis points narrower than the whole: a
@@ -300,13 +310,17 @@ def points_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     the score: the candidate stays addressable, only
     its stated total cannot be ranked.
     """
-    return core._shaped_family(store, schema, _is_points, core._past_named_ceilings(POINT_CEILINGS))
+    return core._shaped_family(
+        store, schema, _is_points, core._past_named_ceilings(POINT_CEILINGS)
+    )
 
 
 _is_required_cert = core._named("required_cert")
 
 
-def blank_required_cert_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+def blank_required_cert_checks(
+    store: Store, schema: core.Schema
+) -> list[values.Report]:
     """Required-certificate columns filled in with blank text.
 
     A duty states the certificate it requires -- medical,
@@ -322,7 +336,9 @@ def blank_required_cert_checks(store: Store, schema: core.Schema) -> list[values
     return core._shaped_family(store, schema, _is_required_cert, core._blank_text)
 
 
-def padded_required_cert_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+def padded_required_cert_checks(
+    store: Store, schema: core.Schema
+) -> list[values.Report]:
     """Required-certificate spellings padded with whitespace.
 
     A ``' traction'`` duty passes presence, yet no board

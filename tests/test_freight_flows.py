@@ -32,7 +32,13 @@ class FlowTestCase(RailoraTestCase):
         self.terminal("CRDT", "CRD", fee=250)
 
     def terminal(
-        self, code: str, station: str, *, fee: int = 0, capacity: int = 500000, dwell: int = 100
+        self,
+        code: str,
+        station: str,
+        *,
+        fee: int = 0,
+        capacity: int = 500000,
+        dwell: int = 100,
     ) -> freight_terminals.FreightTerminal:
         return freight_terminals.add_terminal(
             self.store,
@@ -73,22 +79,33 @@ class FlowTestCase(RailoraTestCase):
         detail = freight_flows.flow_detail(self.store, flow.reference)
         return [f"{leg['from_code']}-{leg['to_code']}" for leg in detail["legs"]]  # type: ignore[union-attr]
 
-    def move(self, flow: freight_flows.FreightFlow, target: str) -> freight_flows.FreightFlow:
+    def move(
+        self, flow: freight_flows.FreightFlow, target: str
+    ) -> freight_flows.FreightFlow:
         return freight_flows.transition_flow(self.store, "sam", flow.reference, target)
 
     def hub(
-        self, flow: freight_flows.FreightFlow, kind: str, *, terminal: str = "BRKT", day: str = DAY
+        self,
+        flow: freight_flows.FreightFlow,
+        kind: str,
+        *,
+        terminal: str = "BRKT",
+        day: str = DAY,
     ) -> dict[str, object]:
         return freight_flows.record_hub_event(
             self.store, "sam", flow.reference, terminal, kind, event_on=day
         )
 
-    def section_kg(self, from_code: str, to_code: str, capacity: int) -> dict[str, object]:
+    def section_kg(
+        self, from_code: str, to_code: str, capacity: int
+    ) -> dict[str, object]:
         return freight_terminals.set_section_capacity(
             self.store, "sam", from_code, to_code, capacity_kg=capacity
         )
 
-    def terminal_status(self, code: str, status: str) -> freight_terminals.FreightTerminal:
+    def terminal_status(
+        self, code: str, status: str
+    ) -> freight_terminals.FreightTerminal:
         return freight_terminals.set_terminal_status(self.store, "sam", code, status)
 
     def approve_possession(self, from_code: str = "ALP", to_code: str = "BRK") -> None:
@@ -202,11 +219,15 @@ class RoutingTests(FlowTestCase):
         third = self.plan()
         self.assertEqual(self.legs(third), ["ALP-BRK", "BRK-CRD"])
         for target in ("in_transit", "arrived", "delivered"):
-            moved = freight_flows.transition_flow(self.store, "sam", third.reference, target)
+            moved = freight_flows.transition_flow(
+                self.store, "sam", third.reference, target
+            )
         self.assertEqual(moved.status, "delivered")
         with self.assert_error("flow_not_routed"):
             freight_flows.reroute_flow(self.store, "sam", third.reference)
-        listed = freight_flows.list_flows(self.store, status="delivered", planned_on=DAY)
+        listed = freight_flows.list_flows(
+            self.store, status="delivered", planned_on=DAY
+        )
         self.assertEqual([f.reference for f in listed], [third.reference])
 
 
@@ -245,9 +266,13 @@ class LoadTests(FlowTestCase):
     def consolidate(
         self, load: freight_loads.FreightLoad, flow: freight_flows.FreightFlow
     ) -> freight_loads.FreightLoad:
-        return freight_loads.add_flow_to_load(self.store, "sam", load.reference, flow.reference)
+        return freight_loads.add_flow_to_load(
+            self.store, "sam", load.reference, flow.reference
+        )
 
-    def load_move(self, load: freight_loads.FreightLoad, target: str) -> freight_loads.FreightLoad:
+    def load_move(
+        self, load: freight_loads.FreightLoad, target: str
+    ) -> freight_loads.FreightLoad:
         return freight_loads.transition_load(self.store, "sam", load.reference, target)
 
     def test_consolidation_seal_and_depart(self) -> None:
@@ -257,7 +282,9 @@ class LoadTests(FlowTestCase):
         first, second = self.plan(), self.plan(weight=30000)
         self.consolidate(load, first)
         filled = self.consolidate(load, second)
-        self.assertEqual((filled.flow_count, filled.weight_kg, filled.wagons), (2, 70000, 2))
+        self.assertEqual(
+            (filled.flow_count, filled.weight_kg, filled.wagons), (2, 70000, 2)
+        )
         with self.assert_error("flow_in_load"):
             self.move(first, "in_transit")
         with self.assert_error("flow_in_load"):
@@ -271,11 +298,16 @@ class LoadTests(FlowTestCase):
             )
         departed = self.load_move(load, "departed")
         self.assertEqual(departed.status, "departed")
-        self.assertEqual(freight_flows.get_flow(self.store, first.reference).status, "in_transit")
+        self.assertEqual(
+            freight_flows.get_flow(self.store, first.reference).status, "in_transit"
+        )
         detail = freight_loads.load_detail(self.store, load.reference)
         self.assertEqual(len(detail["flows"]), 2)  # type: ignore[arg-type]
         self.assertEqual(
-            [entry.reference for entry in freight_loads.list_loads(self.store, status="departed")],
+            [
+                entry.reference
+                for entry in freight_loads.list_loads(self.store, status="departed")
+            ],
             [load.reference],
         )
 
@@ -304,10 +336,16 @@ class LoadTests(FlowTestCase):
 
 
 class FlowBillingTests(FlowTestCase):
-    def delivered_flow(self, customer: str | None = "ACME") -> freight_flows.FreightFlow:
+    def delivered_flow(
+        self, customer: str | None = "ACME"
+    ) -> freight_flows.FreightFlow:
         if customer:
             invoicing_customers.add_customer(
-                self.store, "sam", customer, "Acme Aggregates", credit_limit_cents=1000000
+                self.store,
+                "sam",
+                customer,
+                "Acme Aggregates",
+                credit_limit_cents=1000000,
             )
         flow = self.plan(customer=customer)
         for target in ("in_transit", "arrived", "delivered"):
@@ -323,7 +361,9 @@ class FlowBillingTests(FlowTestCase):
         self.assertIsNone(detail["lines"][0]["consignment"])  # type: ignore[index]
         with self.assert_error("flow_already_invoiced"):
             freight_loads.invoice_flow(self.store, "sam", flow.reference)
-        issued = invoicing.issue_invoice(self.store, "sam", invoice.reference, issued_on=DAY)
+        issued = invoicing.issue_invoice(
+            self.store, "sam", invoice.reference, issued_on=DAY
+        )
         self.assertEqual(issued.balance_cents, 30080)
 
     def test_flow_billing_rejections(self) -> None:
@@ -384,7 +424,9 @@ class FlowCliTests(FlowTestCase):
         reference = json.loads(out)["reference"]
         out = self.run_cli("--json", "freight", "flow-show", reference)
         self.assertEqual(json.loads(out)["total_cents"], 30080)
-        out = self.run_cli("--json", "freight", "flow-report", "--from", DAY, "--to", DAY)
+        out = self.run_cli(
+            "--json", "freight", "flow-report", "--from", DAY, "--to", DAY
+        )
         self.assertEqual(json.loads(out)["weight_kg"], 40000)
         self.run_cli(
             "--actor",

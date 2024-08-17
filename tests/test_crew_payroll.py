@@ -11,7 +11,9 @@ from railora_fixtures import DAY, ServiceTestCase
 
 
 class CrewPayrollTests(ServiceTestCase):
-    def rate(self, hourly: int = 2000, effective: str = "2026-12-01") -> payroll.PayRate:
+    def rate(
+        self, hourly: int = 2000, effective: str = "2026-12-01"
+    ) -> payroll.PayRate:
         return payroll.add_rate(
             self.store, "sam", "driver", hourly_cents=hourly, effective_from=effective
         )
@@ -19,7 +21,13 @@ class CrewPayrollTests(ServiceTestCase):
     def long_duty(self, code: str, day: str) -> None:
         timetable.create_service(self.store, "sam", code, day)
         timetable.add_stop(
-            self.store, "sam", code, day, "ALP", departure_min=parse_clock("06:00"), platform=1
+            self.store,
+            "sam",
+            code,
+            day,
+            "ALP",
+            departure_min=parse_clock("06:00"),
+            platform=1,
         )
         timetable.add_stop(
             self.store,
@@ -32,7 +40,13 @@ class CrewPayrollTests(ServiceTestCase):
             platform=1,
         )
         timetable.add_stop(
-            self.store, "sam", code, day, "CRD", arrival_min=parse_clock("17:00"), platform=2
+            self.store,
+            "sam",
+            code,
+            day,
+            "CRD",
+            arrival_min=parse_clock("17:00"),
+            platform=2,
         )
         crew_roster.assign_crew(self.store, "sam", code, day, "DRV1")
 
@@ -58,7 +72,9 @@ class CrewPayrollTests(ServiceTestCase):
         self.assertEqual(
             payroll.rate_on(self.store, "driver", date(2026, 12, 24)).hourly_cents, 2000
         )
-        self.assertEqual(payroll.rate_on(self.store, "driver", date(2027, 1, 2)).hourly_cents, 2200)
+        self.assertEqual(
+            payroll.rate_on(self.store, "driver", date(2027, 1, 2)).hourly_cents, 2200
+        )
         with self.assert_error("pay_rate_missing"):
             payroll.rate_on(self.store, "conductor", date(2026, 12, 24))
         self.assertEqual(len(payroll.list_rates(self.store, role="driver")), 2)

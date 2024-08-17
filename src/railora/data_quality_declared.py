@@ -20,7 +20,9 @@ from railora.store import Store
 _is_suffixed_status = core._suffixed("_status")
 
 
-def blank_suffixed_status_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+def blank_suffixed_status_checks(
+    store: Store, schema: core.Schema
+) -> list[values.Report]:
     """``*_status`` columns filled in with blank text.
 
     The blank-status family judges a register's own lifecycle
@@ -39,7 +41,9 @@ def blank_suffixed_status_checks(store: Store, schema: core.Schema) -> list[valu
     return core._shaped_family(store, schema, _is_suffixed_status, core._blank_text)
 
 
-def padded_suffixed_status_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+def padded_suffixed_status_checks(
+    store: Store, schema: core.Schema
+) -> list[values.Report]:
     """``*_status`` columns padded with surrounding whitespace.
 
     A ``compensation_status`` of ``' due'`` is not blank, so
@@ -69,7 +73,9 @@ DECLARED_SPELLING_COLUMNS = ("confidence", "risk_band")
 _is_declared_spelling = core._named(*DECLARED_SPELLING_COLUMNS)
 
 
-def blank_declared_spelling_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+def blank_declared_spelling_checks(
+    store: Store, schema: core.Schema
+) -> list[values.Report]:
     """Confidence and risk-band columns filled in with blank text.
 
     A null confidence would be a stated absence; a blank one
@@ -91,7 +97,9 @@ PADDED_SPELLING_COLUMNS = (*DECLARED_SPELLING_COLUMNS, "age_band")
 _is_padded_spelling = core._named(*PADDED_SPELLING_COLUMNS)
 
 
-def padded_declared_spelling_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+def padded_declared_spelling_checks(
+    store: Store, schema: core.Schema
+) -> list[values.Report]:
     """Declared spellings padded with surrounding whitespace.
 
     The blank family beside this one judges a confidence or

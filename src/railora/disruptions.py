@@ -97,7 +97,9 @@ class Disruption(records.Record):
 
     def presentation_extra(self) -> values.Report:
         return {
-            "section": (f"{self.section_from}-{self.section_to}" if self.section_from else None),
+            "section": (
+                f"{self.section_from}-{self.section_to}" if self.section_from else None
+            ),
             "declared_at": values.format_clock(self.declared_min),
             "expected_end": (
                 values.format_clock(self.expected_end_min)
@@ -105,7 +107,9 @@ class Disruption(records.Record):
                 else None
             ),
             "resolved_at": (
-                values.format_clock(self.resolved_min) if self.resolved_min is not None else None
+                values.format_clock(self.resolved_min)
+                if self.resolved_min is not None
+                else None
             ),
             "duration_min": self.duration_min,
             "live": self.live,
@@ -135,7 +139,9 @@ def declare_disruption(
 ) -> Disruption:
     """Declare a disruption at a station, on a section, both, or network-wide."""
     declared_cause = values.require_choice(cause, DISRUPTION_CAUSES, field="cause")
-    declared_severity = values.require_choice(severity, DISRUPTION_SEVERITIES, field="severity")
+    declared_severity = values.require_choice(
+        severity, DISRUPTION_SEVERITIES, field="severity"
+    )
     declared_title = values.require_text(title, field="title", max_length=160)
     declared_day = values.parse_date(declared_on, field="declared date")
     declared_clock = values.require_int_range(
@@ -207,9 +213,13 @@ list_disruptions = records.list_factory(
     _disruption_from_row,
     "d.declared_on, d.declared_min, d.reference",
     (
-        records.choice_filter("status", "d.status", DISRUPTION_STATUSES, field="status"),
+        records.choice_filter(
+            "status", "d.status", DISRUPTION_STATUSES, field="status"
+        ),
         records.choice_filter("cause", "d.cause", DISRUPTION_CAUSES, field="cause"),
-        records.choice_filter("severity", "d.severity", DISRUPTION_SEVERITIES, field="severity"),
+        records.choice_filter(
+            "severity", "d.severity", DISRUPTION_SEVERITIES, field="severity"
+        ),
         records.date_filter("on_date", "d.declared_on", field="on date"),
     ),
 )
@@ -230,19 +240,25 @@ def transition_disruption(
     withdraws alterations still only planned; cancelling is reserved
     for declarations that were never activated.
     """
-    wanted = values.require_choice(target, ("active", "resolved", "cancelled"), field="status")
+    wanted = values.require_choice(
+        target, ("active", "resolved", "cancelled"), field="status"
+    )
 
     def resolved_stamp() -> tuple[str, int]:
         if on_date is None or at_min is None:
             raise ValidationError("resolving needs the date and time it ended")
         day = values.parse_date(on_date, field="resolved date").isoformat()
-        clock = values.require_int_range(at_min, field="resolved_min", minimum=0, maximum=1439)
+        clock = values.require_int_range(
+            at_min, field="resolved_min", minimum=0, maximum=1439
+        )
         return day, clock
 
     def guard(_who: str, moving: Disruption, move: str) -> None:
         if move == "resolved":
             day, clock = resolved_stamp()
-            if values.moment(day, clock) < values.moment(moving.declared_on, moving.declared_min):
+            if values.moment(day, clock) < values.moment(
+                moving.declared_on, moving.declared_min
+            ):
                 raise ValidationError("a disruption cannot end before it was declared")
 
     def extra(who: str, moving: Disruption, move: str) -> dict[str, object]:

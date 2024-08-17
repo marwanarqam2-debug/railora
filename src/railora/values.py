@@ -171,7 +171,9 @@ def range_fields(start: date | str, end: date | str) -> dict[str, object]:
     }
 
 
-def range_entry(start: date | str, end: date | str, **extra: object) -> dict[str, object]:
+def range_entry(
+    start: date | str, end: date | str, **extra: object
+) -> dict[str, object]:
     """Range envelope plus report fields, as one dict."""
     return {**range_fields(start, end), **extra}
 
@@ -185,7 +187,9 @@ def validated_window(
     state a start and an end inside one day; the bounds differ, the
     refusal shape does not, so it is stated once here.
     """
-    start = require_int_range(starts_min, field=f"{field} start", minimum=0, maximum=1439)
+    start = require_int_range(
+        starts_min, field=f"{field} start", minimum=0, maximum=1439
+    )
     end = require_int_range(ends_min, field=f"{field} end", minimum=1, maximum=1440)
     if not minimum <= end - start <= maximum:
         raise ValidationError(
@@ -239,7 +243,9 @@ def require_int_range(value: int, *, field: str, minimum: int, maximum: int) -> 
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValidationError(f"{field} must be a whole number, got {value!r}")
     if value < minimum or value > maximum:
-        raise ValidationError(f"{field} must be between {minimum} and {maximum}, got {value}")
+        raise ValidationError(
+            f"{field} must be between {minimum} and {maximum}, got {value}"
+        )
     return value
 
 
@@ -251,11 +257,15 @@ def int_range(value: int, field: str, minimum: int, maximum: int) -> int:
 def require_choice(value: str, choices: tuple[str, ...], *, field: str) -> str:
     cleaned = value.strip().lower()
     if cleaned not in choices:
-        raise ValidationError(f"{field} must be one of {', '.join(choices)}, got {value!r}")
+        raise ValidationError(
+            f"{field} must be one of {', '.join(choices)}, got {value!r}"
+        )
     return cleaned
 
 
-def choice_or_none(value: str | None, choices: tuple[str, ...], *, field: str) -> str | None:
+def choice_or_none(
+    value: str | None, choices: tuple[str, ...], *, field: str
+) -> str | None:
     """An optional list filter: validated when given, None when absent.
 
     List functions bind the result twice into a nullable-parameter
@@ -269,7 +279,9 @@ def date_or_none(value: str | None, *, field: str) -> str | None:
     return parse_date(value, field=field).isoformat() if value else None
 
 
-def choice_validator(choices: tuple[str, ...], *, field: str) -> Callable[[str | None], str | None]:
+def choice_validator(
+    choices: tuple[str, ...], *, field: str
+) -> Callable[[str | None], str | None]:
     """A list-filter validator bound to one choice set, for factories."""
     return lambda value: choice_or_none(value, choices, field=field)
 
@@ -294,7 +306,9 @@ def on_day(on_date: str) -> date:
     return parse_date(on_date, field="on_date")
 
 
-def plan_window(on_date: str, horizon_days: int, *, max_days: int = 3650) -> tuple[date, int]:
+def plan_window(
+    on_date: str, horizon_days: int, *, max_days: int = 3650
+) -> tuple[date, int]:
     """The as-of day and validated horizon every dated plan shares."""
     return on_day(on_date), int_range(horizon_days, "horizon_days", 0, max_days)
 

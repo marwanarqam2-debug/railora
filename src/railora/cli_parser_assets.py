@@ -18,7 +18,9 @@ if TYPE_CHECKING:
 
 def add_asset_commands(commands: SubParsers) -> None:
     """Declare the asset group: register, inspect, plan, restrict."""
-    asset = helpers.group(commands, "asset", "infrastructure assets and track inspections")
+    asset = helpers.group(
+        commands, "asset", "infrastructure assets and track inspections"
+    )
     add = helpers.leaf(asset, "add", "register an infrastructure asset", "code")
     helpers.required_options(add, "--kind", "--name", "--installed")
     helpers.optional_options(add, "--station", "--condition", "--renewed-on")
@@ -42,7 +44,9 @@ def add_asset_commands(commands: SubParsers) -> None:
     helpers.optional_options(inspect, "--severity", "--findings", "--owner")
     helpers.section_pair(inspect)
     helpers.int_options(inspect, optional=("--restrict-kmh", "--restrict-days"))
-    inspections = helpers.leaf(asset, "inspections", "recorded inspections, newest first")
+    inspections = helpers.leaf(
+        asset, "inspections", "recorded inspections, newest first"
+    )
     helpers.optional_options(inspections, "--asset", "--severity")
     work_add = helpers.leaf(asset, "work-add", "raise a work order on an asset", "code")
     helpers.required_options(work_add, "--title", "--severity", "--due")
@@ -52,9 +56,13 @@ def add_asset_commands(commands: SubParsers) -> None:
     helpers.status(work_list)
     helpers.optional_options(work_list, "--asset")
     helpers.int_options(work_list, optional=("--possession",))
-    work_plan = helpers.leaf(asset, "work-plan", "plan a work order into a possession", "reference")
+    work_plan = helpers.leaf(
+        asset, "work-plan", "plan a work order into a possession", "reference"
+    )
     helpers.int_options(work_plan, required=("--possession",))
-    work_done = helpers.leaf(asset, "work-complete", "complete a work order", "reference")
+    work_done = helpers.leaf(
+        asset, "work-complete", "complete a work order", "reference"
+    )
     helpers.on(work_done, required=True)
     helpers.note(work_done)
     helpers.optional_options(work_done, "--condition")
@@ -70,7 +78,9 @@ def add_asset_commands(commands: SubParsers) -> None:
     helpers.status(restrictions)
     helpers.section_pair(restrictions)
     helpers.on(restrictions)
-    lift = helpers.leaf(asset, "restriction-lift", "lift a speed restriction", "reference")
+    lift = helpers.leaf(
+        asset, "restriction-lift", "lift a speed restriction", "reference"
+    )
     helpers.on(lift, required=True)
     helpers.note(lift)
     speed = helpers.leaf(

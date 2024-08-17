@@ -90,7 +90,9 @@ class RegulatoryPack(records.ReferencedRecord, punctuality.ScopedRecord):
 
 _SELECT = "SELECT * FROM regulatory_packs "
 _from_row = records.row_factory(RegulatoryPack)
-get_pack = records.reference_getter(_SELECT + "WHERE reference = ?", _from_row, "regulatory pack")
+get_pack = records.reference_getter(
+    _SELECT + "WHERE reference = ?", _from_row, "regulatory pack"
+)
 list_packs = records.list_factory(
     _SELECT,
     _from_row,
@@ -161,7 +163,12 @@ def prepare_pack(
             "compensation_cents, checksum, prepared_by, prepared_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (reference, checked_title, *frozen, _checksum(frozen)),
-            ("pack.prepare", "regulatory_pack", reference, f"{chosen.label} {first}..{last}"),
+            (
+                "pack.prepare",
+                "regulatory_pack",
+                reference,
+                f"{chosen.label} {first}..{last}",
+            ),
         )
     return get_pack(store, reference)
 
@@ -279,7 +286,11 @@ def trend(
     chosen_measure = values.require_choice(measure, TREND_MEASURES, field="measure")
     window = values.int_range(window_days, "window_days", 1, 90)
     series = _daily_series(
-        store, first.isoformat(), last.isoformat(), scope or punctuality.Scope(), chosen_measure
+        store,
+        first.isoformat(),
+        last.isoformat(),
+        scope or punctuality.Scope(),
+        chosen_measure,
     )
     days: list[values.Report] = []
     for index, (day, tenths) in enumerate(series):
@@ -293,7 +304,9 @@ def trend(
                 "date": day,
                 "value": None if tenths is None else tenths / 10,
                 "trailing_mean": (
-                    None if not trailing else round(sum(trailing) / len(trailing) / 10, 1)
+                    None
+                    if not trailing
+                    else round(sum(trailing) / len(trailing) / 10, 1)
                 ),
                 "trailing_measured_days": len(trailing),
             }
@@ -333,10 +346,16 @@ def forecast(
     chosen_measure = values.require_choice(measure, TREND_MEASURES, field="measure")
     horizon = values.int_range(horizon_days, "horizon_days", 1, 90)
     series = _daily_series(
-        store, first.isoformat(), last.isoformat(), scope or punctuality.Scope(), chosen_measure
+        store,
+        first.isoformat(),
+        last.isoformat(),
+        scope or punctuality.Scope(),
+        chosen_measure,
     )
     points = [
-        (index, tenths / 10) for index, (_day, tenths) in enumerate(series) if tenths is not None
+        (index, tenths / 10)
+        for index, (_day, tenths) in enumerate(series)
+        if tenths is not None
     ]
     if len(points) < 3:
         raise ConflictError(
@@ -349,7 +368,9 @@ def forecast(
     mean_y = sum(y for _x, y in points) / count
     denominator = sum((x - mean_x) ** 2 for x, _y in points)
     slope = (
-        sum((x - mean_x) * (y - mean_y) for x, y in points) / denominator if denominator else 0.0
+        sum((x - mean_x) * (y - mean_y) for x, y in points) / denominator
+        if denominator
+        else 0.0
     )
     intercept = mean_y - slope * mean_x
     percent_measure = chosen_measure != "mean_delay"
@@ -368,7 +389,9 @@ def forecast(
                 "projected": round(value, 1),
             }
         )
-    direction = "improving" if slope > 0.05 else "worsening" if slope < -0.05 else "flat"
+    direction = (
+        "improving" if slope > 0.05 else "worsening" if slope < -0.05 else "flat"
+    )
     if chosen_measure in ("cancellations", "mean_delay") and direction != "flat":
         direction = "worsening" if direction == "improving" else "improving"
     return {

@@ -25,7 +25,9 @@ class InventoryTests(TicketingTestCase):
     def full_bucket(self) -> dict[str, object]:
         return self.bucket("FULL", 1, 10)
 
-    def denied(self, reference: str, cents: int, actor: str = "lee") -> dict[str, object]:
+    def denied(
+        self, reference: str, cents: int, actor: str = "lee"
+    ) -> dict[str, object]:
         return inventory.record_denied_boarding(
             self.store, actor, reference, compensation_cents=cents
         )
@@ -51,7 +53,9 @@ class InventoryTests(TicketingTestCase):
         self.assertEqual(before["partial"], True)
         self.assertIsNone(before["capacity"])
         view = self.set_inventory()
-        self.assertEqual((view["capacity"], view["available"], view["sold"]), (10, 10, 0))
+        self.assertEqual(
+            (view["capacity"], view["available"], view["sold"]), (10, 10, 0)
+        )
         self.assertFalse(view["partial"])
 
     def test_capacity_below_sold_and_oversized_overbook_refused(self) -> None:
@@ -111,18 +115,26 @@ class InventoryTests(TicketingTestCase):
     def test_closed_inventory_and_bucket_refuse_sales(self) -> None:
         self.set_inventory(capacity=10)
         self.full_bucket()
-        inventory.set_status(self.store, "sam", "IC1", DAY, status="closed", bucket_code="FULL")
+        inventory.set_status(
+            self.store, "sam", "IC1", DAY, status="closed", bucket_code="FULL"
+        )
         with self.assert_error("bucket_closed"):
             self.sell_full()
         with self.assert_error("bucket_unknown"):
-            inventory.set_status(self.store, "sam", "IC1", DAY, status="open", bucket_code="NOPE")
-        inventory.set_status(self.store, "sam", "IC1", DAY, status="open", bucket_code="FULL")
+            inventory.set_status(
+                self.store, "sam", "IC1", DAY, status="open", bucket_code="NOPE"
+            )
+        inventory.set_status(
+            self.store, "sam", "IC1", DAY, status="open", bucket_code="FULL"
+        )
         inventory.set_status(self.store, "sam", "IC1", DAY, status="closed")
         with self.assert_error("inventory_closed"):
             self.sell_full()
         listed = inventory_reports.list_inventory(self.store, status="closed")
         self.assertEqual(len(listed), 1)
-        self.assertEqual(inventory_reports.list_inventory(self.store, service_code="IC1"), listed)
+        self.assertEqual(
+            inventory_reports.list_inventory(self.store, service_code="IC1"), listed
+        )
 
     def test_overbook_beyond_formation_then_inventory_full(self) -> None:
         self.overbooked()
@@ -132,7 +144,8 @@ class InventoryTests(TicketingTestCase):
             self.sell()
         oversold_view = inventory.inventory_view(self.store, "IC1", DAY)
         self.assertEqual(
-            (oversold_view["oversold_by"], oversold_view["load_factor_percent"]), (2, 120)
+            (oversold_view["oversold_by"], oversold_view["load_factor_percent"]),
+            (2, 120),
         )
 
     def test_bucket_sale_without_inventory_or_buckets_refused(self) -> None:
@@ -145,7 +158,9 @@ class InventoryTests(TicketingTestCase):
     def test_denied_boarding_compensation(self) -> None:
         self.overbooked()
         sold = [self.sell() for _ in range(11)]
-        inventory.set_inventory(self.store, "sam", "IC1", DAY, travel_class="first", capacity=4)
+        inventory.set_inventory(
+            self.store, "sam", "IC1", DAY, travel_class="first", capacity=4
+        )
         with self.assert_error("not_oversold"):
             self.denied(self.sell_first_class(), 100)
         with self.assert_error("segregation_of_duties"):
@@ -155,7 +170,9 @@ class InventoryTests(TicketingTestCase):
         with self.assert_error("denied_boarding_recorded"):
             self.denied(sold[0].reference, 100)
         with self.assert_error("ticket_not_found"):
-            inventory.record_denied_boarding(self.store, "lee", "T00000000", compensation_cents=100)
+            inventory.record_denied_boarding(
+                self.store, "lee", "T00000000", compensation_cents=100
+            )
 
     def sell_first_class(self) -> str:
         return self.sell_bucket("", travel_class="first").reference

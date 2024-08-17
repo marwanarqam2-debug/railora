@@ -29,7 +29,9 @@ class GroupBookingTests(TicketingTestCase):
     def named_group(self, seats: int = 10) -> groups.GroupBooking:
         created = self.group(seats=seats)
         for index in range(seats):
-            groups.add_member(self.store, "sam", created.reference, f"Traveller {index}")
+            groups.add_member(
+                self.store, "sam", created.reference, f"Traveller {index}"
+            )
         return created
 
     def paid_group(self, seats: int = 10) -> groups.GroupBooking:
@@ -62,7 +64,9 @@ class GroupBookingTests(TicketingTestCase):
         groups.add_member(self.store, "sam", created.reference, "Grace Hopper")
         with self.assert_error("group_full"):
             groups.add_member(self.store, "sam", created.reference, "Alan Turing")
-        detail = groups.remove_member(self.store, "sam", created.reference, "Grace Hopper")
+        detail = groups.remove_member(
+            self.store, "sam", created.reference, "Grace Hopper"
+        )
         self.assertEqual(len(detail["members"]), 1)  # type: ignore[arg-type]
         with self.assert_error("group_member_not_found"):
             groups.remove_member(self.store, "sam", created.reference, "Grace Hopper")
@@ -108,7 +112,9 @@ class GroupBookingTests(TicketingTestCase):
 
     def test_cancel_paid_group_refunds_tickets(self) -> None:
         cancelled_group = self.paid_group(seats=10)
-        cancelled = group_lifecycle.cancel_group(self.store, "pat", cancelled_group.reference)
+        cancelled = group_lifecycle.cancel_group(
+            self.store, "pat", cancelled_group.reference
+        )
         self.assertEqual(cancelled.status, "cancelled")
         self.assertEqual(self.availability()["sold"], 0)
         with self.assert_error("group_cancelled"):

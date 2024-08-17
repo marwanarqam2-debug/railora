@@ -36,7 +36,9 @@ def width_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     wrong. The negative side stays with negative_measure,
     whose ``_mm`` suffix judges it below zero.
     """
-    return core._shaped_family(store, schema, _is_width, core._below_floor_or_past(1000, 30000))
+    return core._shaped_family(
+        store, schema, _is_width, core._below_floor_or_past(1000, 30000)
+    )
 
 
 # Metre extents, by the span each column declares: the
@@ -70,7 +72,9 @@ def extent_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     addressable, only its stated extent cannot be trusted
     to plan against.
     """
-    return core._shaped_family(store, schema, _is_extent, core._outside_named_spans(EXTENT_SPANS))
+    return core._shaped_family(
+        store, schema, _is_extent, core._outside_named_spans(EXTENT_SPANS)
+    )
 
 
 _is_distance = core._named("distance_m")
@@ -176,7 +180,9 @@ def duty_limit_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     against, and only the rostering register can say
     whether the unit or the limit was wrong.
     """
-    return core._shaped_family(store, schema, _is_duty_limit, core._outside_named_spans(DUTY_SPANS))
+    return core._shaped_family(
+        store, schema, _is_duty_limit, core._outside_named_spans(DUTY_SPANS)
+    )
 
 
 # Day windows, by the ceiling each column declares: the

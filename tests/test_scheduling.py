@@ -16,14 +16,18 @@ class PossessionAwareTests(RailoraTestCase):
 
     def draft_ic2(self) -> timetable.Service:
         timetable.create_service(self.store, "sam", "IC2", DAY)
-        timetable.add_stop(self.store, "sam", "IC2", DAY, "ALP", departure_min=parse_clock("10:00"))
+        timetable.add_stop(
+            self.store, "sam", "IC2", DAY, "ALP", departure_min=parse_clock("10:00")
+        )
         return timetable.add_stop(
             self.store, "sam", "IC2", DAY, "BRK", arrival_min=parse_clock("10:15")
         )
 
     def approved_possession(self) -> possessions.Possession:
         proposed = self.propose_possession("09:30", "11:00")
-        return possessions.transition_possession(self.store, "pat", proposed.id, "approved")
+        return possessions.transition_possession(
+            self.store, "pat", proposed.id, "approved"
+        )
 
     def test_publish_into_approved_possession_is_refused(self) -> None:
         self.approved_possession()
@@ -46,7 +50,9 @@ class PossessionAwareTests(RailoraTestCase):
         timetable.create_service(self.store, "sam", "IC9", DAY)
         service = timetable.get_service(self.store, "IC9", DAY)
         report = scheduling.validate_service(self.store, service)
-        self.assertEqual(report["problems"], ["needs at least an origin and a destination stop"])
+        self.assertEqual(
+            report["problems"], ["needs at least an origin and a destination stop"]
+        )
 
 
 class ValidatePublishedTests(ServiceTestCase):

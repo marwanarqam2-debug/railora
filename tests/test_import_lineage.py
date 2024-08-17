@@ -20,7 +20,10 @@ class ImportLineageTests(RailoraTestCase):
     def test_fingerprint_ignores_key_order_but_not_content(self) -> None:
         reordered = {key: PAYLOAD[key] for key in reversed(list(PAYLOAD))}
         self.assertEqual(payload_fingerprint(PAYLOAD), payload_fingerprint(reordered))
-        changed = {**PAYLOAD, "stations": [{"code": "EAST", "name": "Eastfield", "platforms": 3}]}
+        changed = {
+            **PAYLOAD,
+            "stations": [{"code": "EAST", "name": "Eastfield", "platforms": 3}],
+        }
         self.assertNotEqual(payload_fingerprint(PAYLOAD), payload_fingerprint(changed))
 
     def test_validator_and_importer_report_the_same_fingerprint(self) -> None:

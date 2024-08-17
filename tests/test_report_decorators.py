@@ -32,7 +32,9 @@ class DecoratorTests(unittest.TestCase):
         def report(store: object, day: date) -> values.Report:
             return {"day": day.isoformat()}
 
-        self.assertEqual(report(None, "2026-01-05"), {"on": "2026-01-05", "day": "2026-01-05"})
+        self.assertEqual(
+            report(None, "2026-01-05"), {"on": "2026-01-05", "day": "2026-01-05"}
+        )
 
     def test_renamed_bound_parameters_fail_at_decoration(self) -> None:
         def renamed(store: object, begins: str, finishes: str) -> values.Report:

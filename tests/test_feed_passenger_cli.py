@@ -64,7 +64,9 @@ class FeedTests(ServiceTestCase):
         self.publish_notice(headline="=Delays at Brookfield")
         exported = feed_export.export_feed(
             self.store,
-            feed_export.FeedRequest(DAY, parse_clock("09:10"), kind="notices", format="csv"),
+            feed_export.FeedRequest(
+                DAY, parse_clock("09:10"), kind="notices", format="csv"
+            ),
         )
         content = str(exported["content"])
         self.assertIn("'=Delays at Brookfield", content)
@@ -72,7 +74,9 @@ class FeedTests(ServiceTestCase):
 
     def test_publish_records_and_health_ages(self) -> None:
         published = feed_export.publish_feed(
-            self.store, "sam", feed_export.FeedRequest(DAY, parse_clock("09:10"), kind="full")
+            self.store,
+            "sam",
+            feed_export.FeedRequest(DAY, parse_clock("09:10"), kind="full"),
         )
         self.assertEqual(published["status"], "published")
         fresh = feed_export.feed_health(self.store, DAY, at_min=parse_clock("09:20"))
@@ -160,7 +164,9 @@ class PassengerCliTests(ServiceTestCase):
             "crew",
         )
         self.assertEqual(recorded["delay_min"], 7)
-        predicted = self.run_cli("passenger", "predict", "IC1", DAY, "--issued", "09:08")
+        predicted = self.run_cli(
+            "passenger", "predict", "IC1", DAY, "--issued", "09:08"
+        )
         self.assertEqual(predicted[0], 0)
         board = self.cli_ok("passenger", "board", "BRK", DAY, "--at", "09:00")
         rows = board["rows"]

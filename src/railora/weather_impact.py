@@ -47,18 +47,24 @@ def effective_limit(
     asset_live = [
         impact_row
         for impact_row in asset_restrictions.list_restrictions(
-            store, section_from=judged_section.from_code, section_to=judged_section.to_code
+            store,
+            section_from=judged_section.from_code,
+            section_to=judged_section.to_code,
         )
         if impact_row.in_force_on(values.parse_date(effective_day, field="on"))
     ]
     covering = weather_activations.covering_activations(store, effective_day)
     seasonal_caps = [
-        impact_row.speed_cap_kmh for impact_row in covering if impact_row.speed_cap_kmh is not None
+        impact_row.speed_cap_kmh
+        for impact_row in covering
+        if impact_row.speed_cap_kmh is not None
     ]
     closed = any(impact_row.kind == "closure" for impact_row in weather_live)
     limits = [judged_section.max_speed_kmh, *seasonal_caps]
     limits += [
-        impact_row.limit_kmh for impact_row in weather_live if impact_row.limit_kmh is not None
+        impact_row.limit_kmh
+        for impact_row in weather_live
+        if impact_row.limit_kmh is not None
     ]
     limits += [impact_row.limit_kmh for impact_row in asset_live]
     return {
@@ -137,7 +143,9 @@ def service_impact(
             }
             if closure or limit_kmh is None:
                 impact_entry.update(
-                    verdict="must_cancel_or_divert", extra_minutes=None, slack_minutes=None
+                    verdict="must_cancel_or_divert",
+                    extra_minutes=None,
+                    slack_minutes=None,
                 )
             else:
                 needed = _leg_minutes(priced_section.length_m, limit_kmh)
@@ -148,7 +156,9 @@ def service_impact(
                         0,
                         math.ceil(
                             needed
-                            - _leg_minutes(priced_section.length_m, priced_section.max_speed_kmh)
+                            - _leg_minutes(
+                                priced_section.length_m, priced_section.max_speed_kmh
+                            )
                         ),
                     ),
                     slack_minutes=round(slack, 1),
@@ -163,12 +173,15 @@ def service_impact(
         "closure": closure,
         "services": service_entries,
         "affected": len(service_entries),
-        "conflicts": verdicts.count("conflict") + verdicts.count("must_cancel_or_divert"),
+        "conflicts": verdicts.count("conflict")
+        + verdicts.count("must_cancel_or_divert"),
         "tight": verdicts.count("tight"),
         "extra_minutes_total": sum(
             records.as_int(impact_entry["extra_minutes"])
             for impact_entry in service_entries
             if impact_entry["extra_minutes"] is not None
         ),
-        "partial": any(verdict in ("conflict", "must_cancel_or_divert") for verdict in verdicts),
+        "partial": any(
+            verdict in ("conflict", "must_cancel_or_divert") for verdict in verdicts
+        ),
     }

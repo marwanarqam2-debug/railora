@@ -90,7 +90,9 @@ def link_crew(
     link_from = values.int_range(from_seq, "from_seq", 1, 10000)
     link_to = values.int_range(to_seq, "to_seq", 1, 10000)
     if link_to < link_from:
-        raise ConflictError("a crew link ends at or after it starts", code="crew_link_span")
+        raise ConflictError(
+            "a crew link ends at or after it starts", code="crew_link_span"
+        )
     with store.mutation(actor) as who:
         link_diagram = diagrams.get_diagram(store, reference)
         if link_diagram.status in ("completed", "cancelled"):
@@ -149,20 +151,26 @@ def crew_linkage(store: Store, reference: str) -> values.Report:
     leg_entries: list[values.Report] = []
     for linkage_leg in linkage_legs:
         covering = [
-            link for link in linkage_links if link.from_seq <= linkage_leg.seq <= link.to_seq
+            link
+            for link in linkage_links
+            if link.from_seq <= linkage_leg.seq <= link.to_seq
         ]
         leg_entries.append(
             {
                 "seq": linkage_leg.seq,
                 "leg_kind": linkage_leg.leg_kind,
                 "service": linkage_leg.service_code,
-                "crew": [{"crew": link.crew_code, "role": link.role} for link in covering],
+                "crew": [
+                    {"crew": link.crew_code, "role": link.role} for link in covering
+                ],
             }
         )
         if linkage_leg.leg_kind != "service" or not linkage_leg.service_code:
             continue
         if not any(link.role == "driver" for link in covering):
-            gaps.append(f"leg {linkage_leg.seq} ({linkage_leg.service_code}) has no linked driver")
+            gaps.append(
+                f"leg {linkage_leg.seq} ({linkage_leg.service_code}) has no linked driver"
+            )
         leg_service = timetable.get_service(
             store, linkage_leg.service_code, linkage_diagram.diagram_date
         )
@@ -199,7 +207,9 @@ def efficiency(store: Store, reference: str) -> values.Report:
     summary = diagram_legs.diagram_summary(efficient_legs)
     minutes_by_kind = summary["minutes_by_kind"]
     revenue_min = (
-        records.as_int(minutes_by_kind["service"]) if isinstance(minutes_by_kind, dict) else 0
+        records.as_int(minutes_by_kind["service"])
+        if isinstance(minutes_by_kind, dict)
+        else 0
     )
     span_min = records.as_int(summary["span_min"])
     distance_m = records.as_int(summary["distance_m"])
@@ -212,7 +222,9 @@ def efficiency(store: Store, reference: str) -> values.Report:
         "status": efficient_diagram.status,
         **summary,
         "revenue_min": revenue_min,
-        "utilisation_percent": round(revenue_min * 100 / span_min, 1) if span_min else None,
+        "utilisation_percent": round(revenue_min * 100 / span_min, 1)
+        if span_min
+        else None,
         "empty_percent": round(empty_m * 100 / distance_m, 1) if distance_m else None,
         "seat_km": round(
             sum(
@@ -232,7 +244,9 @@ def day_efficiency(store: Store, on_date: str) -> values.Report:
     efficiency_day = values.on_day(on_date)
     entries = [
         efficiency(store, day_diagram.reference)
-        for day_diagram in diagrams.list_diagrams(store, on_date=efficiency_day.isoformat())
+        for day_diagram in diagrams.list_diagrams(
+            store, on_date=efficiency_day.isoformat()
+        )
         if day_diagram.status != "cancelled"
     ]
     entries.sort(
@@ -250,7 +264,9 @@ def day_efficiency(store: Store, on_date: str) -> values.Report:
         "fleet_utilisation_percent": (
             round(total_revenue * 100 / total_span, 1) if total_span else None
         ),
-        "empty_distance_m": sum(records.as_int(entry["empty_distance_m"]) for entry in entries),
+        "empty_distance_m": sum(
+            records.as_int(entry["empty_distance_m"]) for entry in entries
+        ),
         "partial": any(bool(entry["partial"]) for entry in entries),
     }
 
@@ -300,7 +316,9 @@ def contingency_board(store: Store, on_date: str) -> values.Report:
 def snapshot(store: Store, *, on_date: str) -> values.Report:
     """Planning counts and open risk across the diagram estate."""
     diagram_snapshot_day = values.on_day(on_date)
-    day_diagrams = diagrams.list_diagrams(store, on_date=diagram_snapshot_day.isoformat())
+    day_diagrams = diagrams.list_diagrams(
+        store, on_date=diagram_snapshot_day.isoformat()
+    )
     live_day_diagrams = [d for d in day_diagrams if d.status != "cancelled"]
     open_shorts = diagram_swaps.list_short_formations(
         store, on_date=diagram_snapshot_day.isoformat()
@@ -317,7 +335,9 @@ def snapshot(store: Store, *, on_date: str) -> values.Report:
         "units_diagrammed": len({d.unit_code for d in live_day_diagrams}),
         "service_legs": sum(d.service_legs for d in live_day_diagrams),
         "open_short_formations": sum(1 for s in open_shorts if s.status != "closed"),
-        "shortfall_seats": sum(s.shortfall_seats for s in open_shorts if s.status != "closed"),
+        "shortfall_seats": sum(
+            s.shortfall_seats for s in open_shorts if s.status != "closed"
+        ),
         "planned_swaps": len(planned_swaps),
         "windows_covering": len(
             [
@@ -342,7 +362,9 @@ def diagram_plan(store: Store, *, on_date: str, horizon_days: int = 7) -> values
         horizon_day = (plan_day + timedelta(days=offset)).isoformat()
         draft_entries.extend(
             draft.to_dict()
-            for draft in diagrams.list_diagrams(store, on_date=horizon_day, status="draft")
+            for draft in diagrams.list_diagrams(
+                store, on_date=horizon_day, status="draft"
+            )
         )
     window_entries = [
         window.to_dict()
@@ -379,7 +401,9 @@ def diagram_report(store: Store, report_start: date, report_end: date) -> values
     range_diagrams: list[diagrams.UnitDiagram] = []
     cursor_day = report_start
     while cursor_day <= report_end:
-        range_diagrams.extend(diagrams.list_diagrams(store, on_date=cursor_day.isoformat()))
+        range_diagrams.extend(
+            diagrams.list_diagrams(store, on_date=cursor_day.isoformat())
+        )
         cursor_day += timedelta(days=1)
     range_swaps = [
         swap
@@ -394,7 +418,9 @@ def diagram_report(store: Store, report_start: date, report_end: date) -> values
     live_range = [d for d in range_diagrams if d.status != "cancelled"]
     return {
         "diagrams": len(live_range),
-        "published": sum(1 for d in live_range if d.status in ("published", "completed")),
+        "published": sum(
+            1 for d in live_range if d.status in ("published", "completed")
+        ),
         "contingency": sum(1 for d in live_range if d.kind == "contingency"),
         "service_legs": sum(d.service_legs for d in live_range),
         "swaps_planned": len(range_swaps),

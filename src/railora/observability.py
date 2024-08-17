@@ -54,7 +54,9 @@ class JsonFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         payload: values.Report = {
-            "timestamp": datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat(),
+            "timestamp": datetime.fromtimestamp(
+                record.created, tz=timezone.utc
+            ).isoformat(),
             "level": record.levelname.lower(),
             "logger": record.name,
             "service": "railora",
@@ -123,7 +125,9 @@ def health(store: Store, *, on_date: str | None = None) -> values.Report:
     integrity = store.integrity_check()
     overview = reports.network_overview(store)
     # One query for every warning count in the table above.
-    query = "SELECT " + ", ".join(f"{fragment} AS {alias}" for alias, fragment in WARNING_COUNTS)
+    query = "SELECT " + ", ".join(
+        f"{fragment} AS {alias}" for alias, fragment in WARNING_COUNTS
+    )
     placeholders = sum(fragment.count("?") for _alias, fragment in WARNING_COUNTS)
     warning_row = store.fetchone(query, (day.isoformat(),) * placeholders)
     warnings = dict(warning_row) if warning_row is not None else {}
@@ -157,7 +161,11 @@ def healthcheck(store: Store, *, on_date: str | None = None) -> values.Report:
         else 0
     )
     checks = [
-        {"check": "integrity", "ok": probe["integrity"] == "ok", "detail": probe["integrity"]},
+        {
+            "check": "integrity",
+            "ok": probe["integrity"] == "ok",
+            "detail": probe["integrity"],
+        },
         {
             "check": "schema",
             "ok": True,

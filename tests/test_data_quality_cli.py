@@ -45,14 +45,18 @@ class DispatchCase(ServiceTestCase):
     severity, the contract a probe author wires an alert to.
     """
 
-    def dispatch(self, ddl: str, rows: str, check: str) -> tuple[int, dict[str, object]]:
+    def dispatch(
+        self, ddl: str, rows: str, check: str
+    ) -> tuple[int, dict[str, object]]:
         self.store.execute(ddl)
         self.store.execute(rows)
         return self.run_cli("data-quality", "--check", check)
 
     def warns_clean(self, ddl: str, rows: str, check: str) -> None:
         status, payload = self.dispatch(ddl, rows, check)
-        self.assertEqual((status, payload["partial"], payload["check"]), (0, False, check))
+        self.assertEqual(
+            (status, payload["partial"], payload["check"]), (0, False, check)
+        )
         self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
 
     def answers_partial(self, ddl: str, rows: str, check: str, column: str) -> None:
@@ -62,7 +66,9 @@ class DispatchCase(ServiceTestCase):
         self.assertEqual((status, payload["partial"]), (1, True))
         self.assertEqual([f["column"] for f in found], [column])
 
-    def dispatch_scenarios(self, scenarios: tuple[tuple[str, str, str, str | None], ...]) -> None:
+    def dispatch_scenarios(
+        self, scenarios: tuple[tuple[str, str, str, str | None], ...]
+    ) -> None:
         """Leaf dispatch scenarios stated as a table, judged one by one.
 
         Each row is a scratch register, its corrupt rows, the
@@ -188,7 +194,10 @@ class EnumAndContactDispatchTests(DispatchCase):
             "CREATE TABLE cli_warn_notes (note TEXT)",
             "INSERT INTO cli_warn_notes VALUES (' '), (' ')",
             0,
-            {"worst_warning_family": "blank_annotation", "worst_warning_family_issues": 2},
+            {
+                "worst_warning_family": "blank_annotation",
+                "worst_warning_family_issues": 2,
+            },
         )
 
 
@@ -218,11 +227,16 @@ class FormFamilyDispatchTests(DispatchCase):
 
     def test_diagnostics_cli_states_the_clean_split(self) -> None:
         status, payload = self.run_cli("diagnostics")
-        summary, catalogue = payload["coherence_summary"], payload["coherence_catalogue"]
+        summary, catalogue = (
+            payload["coherence_summary"],
+            payload["coherence_catalogue"],
+        )
         assert isinstance(summary, dict) and isinstance(catalogue, dict)
         self.assertEqual(status, 0)
         self.assertEqual(summary["clean_error_families"], catalogue["error_families"])
-        self.assertEqual(summary["clean_warning_families"], catalogue["warning_families"])
+        self.assertEqual(
+            summary["clean_warning_families"], catalogue["warning_families"]
+        )
 
 
 class LinkFamilyDispatchTests(DispatchCase):
@@ -335,7 +349,8 @@ class BoundsFamilyDispatchTests(DispatchCase):
         families = int(summary["families"])  # type: ignore[arg-type]
         self.assertEqual(summary["families_with_findings"], 2)
         self.assertEqual(
-            (status, summary["dirty_family_share_percent"]), (1, round(200 / families, 1))
+            (status, summary["dirty_family_share_percent"]),
+            (1, round(200 / families, 1)),
         )
 
 
@@ -530,8 +545,12 @@ class ExtentsFamilyDispatchTests(DispatchCase):
         )
         families = int(summary["families"])  # type: ignore[arg-type]
         self.assertEqual(status, 1)
-        self.assertEqual(summary["dirty_error_family_share_percent"], round(100 / families, 1))
-        self.assertEqual(summary["dirty_warning_family_share_percent"], round(100 / families, 1))
+        self.assertEqual(
+            summary["dirty_error_family_share_percent"], round(100 / families, 1)
+        )
+        self.assertEqual(
+            summary["dirty_warning_family_share_percent"], round(100 / families, 1)
+        )
 
 
 class MagnitudesFamilyDispatchTests(DispatchCase):
@@ -715,7 +734,10 @@ class CountsFamilyDispatchTests(DispatchCase):
             "CREATE TABLE cli_margins (ticket_reference TEXT, note TEXT)",
             "INSERT INTO cli_margins VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
             1,
-            {"second_worst_family": "padded_linked_reference", "worst_family_margin_issues": 1},
+            {
+                "second_worst_family": "padded_linked_reference",
+                "worst_family_margin_issues": 1,
+            },
         )
 
 

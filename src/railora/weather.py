@@ -117,7 +117,12 @@ class WeatherReading(records.ReferencedRecord):
         """Leaf-fall/ice adhesion risk as a word, where one was measured."""
         if self.adhesion_risk is None:
             return None
-        for threshold, band in ((85, "severe"), (70, "high"), (55, "elevated"), (40, "moderate")):
+        for threshold, band in (
+            (85, "severe"),
+            (70, "high"),
+            (55, "elevated"),
+            (40, "moderate"),
+        ):
             if self.adhesion_risk >= threshold:
                 return band
         return "low"
@@ -132,9 +137,13 @@ class WeatherReading(records.ReferencedRecord):
         return {
             "place": self.place,
             "window": values.clock_window(self.start_min, self.end_min),
-            "temp_c": (self.temp_tenths_c / 10 if self.temp_tenths_c is not None else None),
+            "temp_c": (
+                self.temp_tenths_c / 10 if self.temp_tenths_c is not None else None
+            ),
             "precip_mm": (
-                self.precip_tenths_mm / 10 if self.precip_tenths_mm is not None else None
+                self.precip_tenths_mm / 10
+                if self.precip_tenths_mm is not None
+                else None
             ),
             "adhesion_band": self.adhesion_band,
             "recommended_limit_kmh": judged.limit_kmh,
@@ -143,7 +152,9 @@ class WeatherReading(records.ReferencedRecord):
         }
 
 
-def touched_places(store: Store, readings: list[WeatherReading]) -> tuple[set[int], set[str]]:
+def touched_places(
+    store: Store, readings: list[WeatherReading]
+) -> tuple[set[int], set[str]]:
     """Section ids and station codes readings touch, station sections included."""
     sections = network.list_sections(store)
     section_ids: set[int] = set()
@@ -172,20 +183,42 @@ get_reading = records.reference_getter(
 )
 
 
-def _checked_measures(phenomenon: str, given: dict[str, int | None]) -> dict[str, int | None]:
+def _checked_measures(
+    phenomenon: str, given: dict[str, int | None]
+) -> dict[str, int | None]:
     """Range-check every measure, then judge it against its phenomenon."""
     checked = {
-        field: (values.int_range(value, field, *_MEASURES[field]) if value is not None else None)
+        field: (
+            values.int_range(value, field, *_MEASURES[field])
+            if value is not None
+            else None
+        )
         for field, value in given.items()
     }
     temp = checked["temp_tenths_c"]
     precip = checked["precip_tenths_mm"]
     required: dict[str, tuple[str, bool, str]] = {
-        "wind": ("gust_kmh", checked["gust_kmh"] is not None, "wind needs a gust speed"),
-        "rain": ("precip_tenths_mm", bool(precip), "rain needs precipitation above zero"),
+        "wind": (
+            "gust_kmh",
+            checked["gust_kmh"] is not None,
+            "wind needs a gust speed",
+        ),
+        "rain": (
+            "precip_tenths_mm",
+            bool(precip),
+            "rain needs precipitation above zero",
+        ),
         "snow": ("snow_cm", bool(checked["snow_cm"]), "snow needs a depth above zero"),
-        "ice": ("temp_tenths_c", temp is not None and temp <= 20, "ice needs temperature <= 2.0C"),
-        "heat": ("temp_tenths_c", temp is not None and temp >= 300, "heat needs >= 30.0C"),
+        "ice": (
+            "temp_tenths_c",
+            temp is not None and temp <= 20,
+            "ice needs temperature <= 2.0C",
+        ),
+        "heat": (
+            "temp_tenths_c",
+            temp is not None and temp >= 300,
+            "heat needs >= 30.0C",
+        ),
         "fog": (
             "visibility_m",
             checked["visibility_m"] is not None and checked["visibility_m"] <= 1000,
@@ -196,7 +229,11 @@ def _checked_measures(phenomenon: str, given: dict[str, int | None]) -> dict[str
             checked["adhesion_risk"] is not None,
             "leaf-fall needs an adhesion risk score",
         ),
-        "flood": ("precip_tenths_mm", bool(precip), "flood needs precipitation above zero"),
+        "flood": (
+            "precip_tenths_mm",
+            bool(precip),
+            "flood needs precipitation above zero",
+        ),
     }
     _field, satisfied, message = required[phenomenon]
     if not satisfied:
@@ -207,7 +244,9 @@ def _checked_measures(phenomenon: str, given: dict[str, int | None]) -> dict[str
         )
     gust, wind = checked["gust_kmh"], checked["wind_kmh"]
     if gust is not None and wind is not None and gust < wind:
-        raise ValidationError("gust cannot be below the sustained wind", code="weather_measure")
+        raise ValidationError(
+            "gust cannot be below the sustained wind", code="weather_measure"
+        )
     return checked
 
 
@@ -341,9 +380,12 @@ def record_reading(
         )
         if replaced is not None:
             store.execute(
-                "UPDATE weather_readings SET status = 'superseded' WHERE id = ?", (replaced.id,)
+                "UPDATE weather_readings SET status = 'superseded' WHERE id = ?",
+                (replaced.id,),
             )
-        store.audit(who, f"weather.{reading_kind}", "weather_reading", reference, weather)
+        store.audit(
+            who, f"weather.{reading_kind}", "weather_reading", reference, weather
+        )
     return get_reading(store, reference)
 
 
@@ -359,7 +401,9 @@ def withdraw_reading(
                 f"reading {withdrawn_reading.reference} is {withdrawn_reading.status}, not active",
                 code="weather_state",
             )
-        second_person(who, withdrawn_reading.recorded_by, "withdrawal needs a second person")
+        second_person(
+            who, withdrawn_reading.recorded_by, "withdrawal needs a second person"
+        )
         live = store.scalar_int(
             "SELECT COUNT(*) AS n FROM weather_restrictions "
             "WHERE reading_id = ? AND status = 'active'",
@@ -377,7 +421,13 @@ def withdraw_reading(
             "withdraw_note = ? WHERE id = ?",
             (who, remark, withdrawn_reading.id),
         )
-        store.audit(who, "weather.withdraw", "weather_reading", withdrawn_reading.reference, remark)
+        store.audit(
+            who,
+            "weather.withdraw",
+            "weather_reading",
+            withdrawn_reading.reference,
+            remark,
+        )
     return get_reading(store, reference)
 
 
@@ -387,8 +437,12 @@ list_readings = records.list_factory(
     "w.valid_on, w.start_min, w.reference",
     (
         records.choice_filter("kind", "w.kind", READING_KINDS, field="reading kind"),
-        records.choice_filter("phenomenon", "w.phenomenon", PHENOMENA, field="phenomenon"),
-        records.choice_filter("severity", "w.severity", WEATHER_SEVERITIES, field="severity"),
+        records.choice_filter(
+            "phenomenon", "w.phenomenon", PHENOMENA, field="phenomenon"
+        ),
+        records.choice_filter(
+            "severity", "w.severity", WEATHER_SEVERITIES, field="severity"
+        ),
         records.choice_filter("status", "w.status", READING_STATUSES, field="status"),
         records.date_filter("on_date", "w.valid_on"),
         records.station_filter("w.station_code"),
@@ -409,7 +463,10 @@ def active_reading(store: Store, reference: str, action: str) -> WeatherReading:
 
 
 def section_for_reading(
-    store: Store, reading: WeatherReading, section_from: str | None, section_to: str | None
+    store: Store,
+    reading: WeatherReading,
+    section_from: str | None,
+    section_to: str | None,
 ) -> network.Section:
     """The section a reading acts on: its own, or a named neighbour of its station."""
     if reading.section_id is not None:

@@ -94,11 +94,15 @@ WELFARE_COMMANDS: dict[str, handlers.Handler] = {
         reports.list_reports, crew_code="crew", status=None, severity=None, source=None
     ),
     "report-show": handlers.by_reference(reports.report_detail),
-    "report-triage": handlers.transition_handler(reports.transition_report, "triaged", note=True),
+    "report-triage": handlers.transition_handler(
+        reports.transition_report, "triaged", note=True
+    ),
     "report-mitigating": handlers.transition_handler(
         reports.transition_report, "mitigating", note=True
     ),
-    "report-close": handlers.transition_handler(reports.transition_report, "closed", note=True),
+    "report-close": handlers.transition_handler(
+        reports.transition_report, "closed", note=True
+    ),
     "report-withdraw": handlers.transition_handler(
         reports.transition_report, "withdrawn", note=True
     ),
@@ -150,7 +154,11 @@ WELFARE_COMMANDS: dict[str, handlers.Handler] = {
     "board": handlers.call(crew_welfare.welfare_board, "on_date"),
     "assess": _assess,
     "assessments": handlers.listed_kwargs(
-        competence.list_assessments, crew_code="crew", kind=None, status=None, result=None
+        competence.list_assessments,
+        crew_code="crew",
+        kind=None,
+        status=None,
+        result=None,
     ),
     "assessment-revoke": lambda args, store: competence.revoke_assessment(
         store, args.actor, args.reference, reason=args.reason

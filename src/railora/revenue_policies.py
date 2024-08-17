@@ -106,13 +106,19 @@ def policy_code_or_none(store: Store, code: str | None) -> str | None:
     return get_policy(store, code).code if code else None
 
 
-def create_policy(store: Store, actor: str | None, code: str, *, name: str) -> RefundPolicy:
+def create_policy(
+    store: Store, actor: str | None, code: str, *, name: str
+) -> RefundPolicy:
     """Open a draft refund policy; tiers follow, then activation."""
     policy_code = values.require_code(code, field="policy code")
     heading = values.require_text(name, field="policy name", max_length=200)
     with store.mutation(actor) as who:
-        if store.fetchone("SELECT code FROM refund_policies WHERE code = ?", (policy_code,)):
-            raise ConflictError(f"refund policy {policy_code} already exists", code="policy_exists")
+        if store.fetchone(
+            "SELECT code FROM refund_policies WHERE code = ?", (policy_code,)
+        ):
+            raise ConflictError(
+                f"refund policy {policy_code} already exists", code="policy_exists"
+            )
         insert_register(
             store,
             who,
@@ -122,7 +128,9 @@ def create_policy(store: Store, actor: str | None, code: str, *, name: str) -> R
             name=heading,
             status="draft",
         )
-    observability.log_mutation("revenue.policy_created", "refund_policy", policy_code, actor)
+    observability.log_mutation(
+        "revenue.policy_created", "refund_policy", policy_code, actor
+    )
     return get_policy(store, policy_code)
 
 
@@ -245,7 +253,9 @@ def refund_quote(
     hours = values.int_range(hours_before, "hours_before", -8760, MAX_TIER_HOURS)
     tiers = list_tiers(store, policy_code=policy.code)
     if not tiers:
-        raise StateError(f"refund policy {policy.code} states no tiers", code="policy_no_tiers")
+        raise StateError(
+            f"refund policy {policy.code} states no tiers", code="policy_no_tiers"
+        )
     tier = tier_for_hours(tiers, hours)
     refund = share_cents(amount, tier.refund_bp) if tier else 0
     fee = (
@@ -259,12 +269,16 @@ def refund_quote(
         "hours_before": hours,
         "tier_min_hours": tier.min_hours if tier else None,
         "refund_bp": tier.refund_bp if tier else 0,
-        **money_fields(amount=amount, refund=refund, retained=amount - refund, exchange_fee=fee),
+        **money_fields(
+            amount=amount, refund=refund, retained=amount - refund, exchange_fee=fee
+        ),
         "partial": policy.status != "active",
     }
 
 
-def set_policy_status(store: Store, actor: str | None, code: str, target: str) -> RefundPolicy:
+def set_policy_status(
+    store: Store, actor: str | None, code: str, target: str
+) -> RefundPolicy:
     """Activate a stated policy (second person) or retire one.
 
     Activation refuses an empty ladder and refuses its author: a

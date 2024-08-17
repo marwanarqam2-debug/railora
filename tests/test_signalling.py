@@ -43,7 +43,9 @@ class SignalTestCase(ServiceTestCase):
         }
         return signalling.register_signal(self.store, "sam", code, **signal_options)  # type: ignore[arg-type]
 
-    def fail_signal(self, code: str = "SIG1", **overrides: object) -> failures.SignalFailure:
+    def fail_signal(
+        self, code: str = "SIG1", **overrides: object
+    ) -> failures.SignalFailure:
         failure_options: dict[str, object] = {
             "mode": "dark",
             "severity": "major",
@@ -56,7 +58,12 @@ class SignalTestCase(ServiceTestCase):
 
     def fit(self, unit: str, system: str, expires: str | None) -> object:
         return protection.fit_unit(
-            self.store, "sam", unit, system=system, fitted_on="2026-01-01", expires_on=expires
+            self.store,
+            "sam",
+            unit,
+            system=system,
+            fitted_on="2026-01-01",
+            expires_on=expires,
         )
 
     def approve_night_possession(self) -> possessions.Possession:
@@ -65,7 +72,12 @@ class SignalTestCase(ServiceTestCase):
         return night
 
     def route_between(
-        self, first: str, second: str, start: str = "08:00", end: str = "09:00", **kw: object
+        self,
+        first: str,
+        second: str,
+        start: str = "08:00",
+        end: str = "09:00",
+        **kw: object,
     ) -> routes.InterlockingRoute:
         return routes.set_route(
             self.store,
@@ -170,7 +182,9 @@ class RegisterTests(SignalTestCase):
         )
         self.assertEqual(cab.inspection_interval_days, 90)
         with self.assert_error("cab_zone_protection"):
-            self.add_signal("CAB2", kind="cab_zone", position_m=13000, sighting_m=0, overlap_m=0)
+            self.add_signal(
+                "CAB2", kind="cab_zone", position_m=13000, sighting_m=0, overlap_m=0
+            )
         with self.assert_error("cab_zone_aspects"):
             self.add_signal(
                 "CAB2",
@@ -207,14 +221,24 @@ class RegisterTests(SignalTestCase):
         self.assertEqual(refreshed.asset_last_inspected_on, DAY)
         self.assertEqual(refreshed.next_inspection_due_on, datetime.date(2027, 1, 23))
         plain = self.add_signal("SIG9", position_m=9000)
-        signalling.inspect_signal(self.store, "sam", plain.code, inspected_on=DAY, inspector="ivy")
+        signalling.inspect_signal(
+            self.store, "sam", plain.code, inspected_on=DAY, inspector="ivy"
+        )
         with self.assert_error("inspection_backdated"):
             signalling.inspect_signal(
-                self.store, "sam", plain.code, inspected_on="2026-12-20", inspector="ivy"
+                self.store,
+                "sam",
+                plain.code,
+                inspected_on="2026-12-20",
+                inspector="ivy",
             )
-        dated = signalling.get_signal(self.store, "SIG9").dated_dict(datetime.date(2027, 2, 1))
+        dated = signalling.get_signal(self.store, "SIG9").dated_dict(
+            datetime.date(2027, 2, 1)
+        )
         self.assertTrue(dated["inspection_overdue"])
-        listed = signalling.list_signals(self.store, section_from="ALP", section_to="BRK")
+        listed = signalling.list_signals(
+            self.store, section_from="ALP", section_to="BRK"
+        )
         self.assertEqual([entry.code for entry in listed], ["SIG1", "SIG9"])
 
 
@@ -249,7 +273,9 @@ class RouteTests(SignalTestCase):
         super().setUp()
         self.add_pair()
 
-    def set_route(self, start: str = "08:00", end: str = "09:00", **kw: object) -> object:
+    def set_route(
+        self, start: str = "08:00", end: str = "09:00", **kw: object
+    ) -> object:
         return self.route_between("SIG1", "SIG2", start, end, **kw)
 
     def test_route_conflicts_possession_and_release(self) -> None:
@@ -335,7 +361,9 @@ class DegradedTests(SignalTestCase):
         authorisation = self.authorise(failure_reference=dark_failure.reference)
         self.assertEqual(authorisation.minutes, 120)
         with self.assert_error("degraded_overlap"):
-            self.authorise(start_min=parse_clock("09:00"), failure_reference=dark_failure.reference)
+            self.authorise(
+                start_min=parse_clock("09:00"), failure_reference=dark_failure.reference
+            )
         completed = degraded.transition_degraded(
             self.store,
             "sam",
@@ -358,10 +386,14 @@ class DegradedTests(SignalTestCase):
             reason="tokenless block failed",
             failure_reference=token_failure.reference,
         )
-        cancelled = degraded.transition_degraded(self.store, "sam", pilot.reference, "cancelled")
+        cancelled = degraded.transition_degraded(
+            self.store, "sam", pilot.reference, "cancelled"
+        )
         self.assertEqual(cancelled.minutes, 0)
         self.approve_night_possession()
-        night = self.authorise(start_min=parse_clock("22:00"), end_min=parse_clock("23:00"))
+        night = self.authorise(
+            start_min=parse_clock("22:00"), end_min=parse_clock("23:00")
+        )
         self.assertEqual(night.kind, "single_line")
 
     def test_failed_signal_blocks_route_until_degraded(self) -> None:
@@ -410,10 +442,22 @@ class ProtectionTests(SignalTestCase):
     def test_publish_gate_after_demanding_signal_registered(self) -> None:
         timetable.create_service(self.store, "sam", "IC2", DAY)
         timetable.add_stop(
-            self.store, "sam", "IC2", DAY, "ALP", departure_min=parse_clock("11:00"), platform=1
+            self.store,
+            "sam",
+            "IC2",
+            DAY,
+            "ALP",
+            departure_min=parse_clock("11:00"),
+            platform=1,
         )
         timetable.add_stop(
-            self.store, "sam", "IC2", DAY, "BRK", arrival_min=parse_clock("11:15"), platform=1
+            self.store,
+            "sam",
+            "IC2",
+            DAY,
+            "BRK",
+            arrival_min=parse_clock("11:15"),
+            platform=1,
         )
         self.add_dmu("DMU2")
         stock.assign_unit(self.store, "sam", "IC2", DAY, "DMU2")
@@ -424,7 +468,9 @@ class ProtectionTests(SignalTestCase):
         with self.assert_error("protection_insufficient"):
             scheduling.transition_service(self.store, "sam", "IC2", DAY, "published")
         self.fit("DMU2", "aws", "2027-01-01")
-        published = scheduling.transition_service(self.store, "sam", "IC2", DAY, "published")
+        published = scheduling.transition_service(
+            self.store, "sam", "IC2", DAY, "published"
+        )
         self.assertEqual(published.status, "published")
 
 
@@ -432,7 +478,9 @@ class SpadReportTests(SignalTestCase):
     def test_spad_linkage_and_report(self) -> None:
         self.add_signal()
         self.add_driver()
-        crew.add_member(self.store, "sam", "CON1", "Connie", role="conductor", home_station="ALP")
+        crew.add_member(
+            self.store, "sam", "CON1", "Connie", role="conductor", home_station="ALP"
+        )
         incident = incidents.report_incident(
             self.store,
             "sam",
@@ -500,12 +548,21 @@ class SpadReportTests(SignalTestCase):
         argv = ["--db", db, "--actor", "sam", "--json", "signal", "add", "SIG1"]
         argv += ["--kind", "colour_light", "--name", "Up starter"]
         argv += ["--section-from", "ALP", "--section-to", "BRK"]
-        argv += ["--position-m", "1000", "--sighting-m", "300", "--installed", "2020-01-01"]
+        argv += [
+            "--position-m",
+            "1000",
+            "--sighting-m",
+            "300",
+            "--installed",
+            "2020-01-01",
+        ]
         self.assertEqual(main(argv, out=out, err=err), 0, err.getvalue())
         self.assertEqual(json.loads(out.getvalue())["code"], "SIG1")
         out = io.StringIO()
         code = main(
-            ["--db", db, "signal", "report", "--from", "2026-12-01", "--to", DAY], out=out, err=err
+            ["--db", db, "signal", "report", "--from", "2026-12-01", "--to", DAY],
+            out=out,
+            err=err,
         )
         self.assertEqual(code, 1)  # inspection overdue: partial answer
         upgraded = upgraded_store(self.tmp.name, upto=46)

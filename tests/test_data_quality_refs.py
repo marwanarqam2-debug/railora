@@ -42,7 +42,9 @@ def assert_spans_ordered(
                 case.assertLess(floor, ceiling)
 
 
-def assert_ceilings_positive(case: RailoraTestCase, tables: tuple[dict[str, int], ...]) -> None:
+def assert_ceilings_positive(
+    case: RailoraTestCase, tables: tuple[dict[str, int], ...]
+) -> None:
     """Every declared ceiling states a positive bound."""
     for table in tables:
         for column, ceiling in table.items():
@@ -50,7 +52,9 @@ def assert_ceilings_positive(case: RailoraTestCase, tables: tuple[dict[str, int]
                 case.assertGreater(ceiling, 0)
 
 
-def assert_single_ceilings_positive(case: RailoraTestCase, ceilings: tuple[int, ...]) -> None:
+def assert_single_ceilings_positive(
+    case: RailoraTestCase, ceilings: tuple[int, ...]
+) -> None:
     """Every single declared ceiling states a positive bound."""
     for ceiling in ceilings:
         with case.subTest(ceiling=ceiling):
@@ -71,7 +75,9 @@ def assert_span_tuples_ordered(
             case.assertLess(floor, ceiling)
 
 
-def assert_only_error_family(case: RailoraTestCase, families: object, error_family: str) -> None:
+def assert_only_error_family(
+    case: RailoraTestCase, families: object, error_family: str
+) -> None:
     """One named family is the tuple's only error; the rest warn."""
     severities = {name: severity for name, severity, _runner in families}  # type: ignore[union-attr]
     case.assertEqual(severities[error_family], "error")
@@ -158,7 +164,9 @@ class ScratchCase(RailoraTestCase):
                 self.setUp()
                 self.clean(ddl, rows, family)
 
-    def expect_neighbours(self, scenarios: tuple[tuple[str, str, str, str], ...]) -> None:
+    def expect_neighbours(
+        self, scenarios: tuple[tuple[str, str, str, str], ...]
+    ) -> None:
         """Shapes left to the neighbour family claiming them."""
         for ddl, rows, family, neighbour in scenarios:
             with self.subTest(family=family, neighbour=neighbour):
@@ -181,7 +189,9 @@ class ScratchCase(RailoraTestCase):
 class OrphanRouteStationTests(ServiceTestCase):
     def test_section_end_naming_no_station_is_an_error(self) -> None:
         self.corrupt()
-        self.store.execute("UPDATE sections SET to_code = 'ZZZ' WHERE from_code = 'ALP'")
+        self.store.execute(
+            "UPDATE sections SET to_code = 'ZZZ' WHERE from_code = 'ALP'"
+        )
         dangling_section = data_quality.report(self.store)
         orphans = findings_for(dangling_section, "orphan_route_station")
         self.assertEqual(len(orphans), 1)
@@ -202,10 +212,14 @@ class OrphanRouteStationTests(ServiceTestCase):
     def test_every_station_column_is_declared(self) -> None:
         declared = set(data_quality.STATION_REFERENCE_COLUMNS)
         self.assertTrue(
-            {"origin_code", "destination_code", "from_code", "to_code", "home_station"} <= declared
+            {"origin_code", "destination_code", "from_code", "to_code", "home_station"}
+            <= declared
         )
         self.assertTrue(
-            all(target == "stations" for target in data_quality.STATION_REFERENCE_COLUMNS.values())
+            all(
+                target == "stations"
+                for target in data_quality.STATION_REFERENCE_COLUMNS.values()
+            )
         )
 
 

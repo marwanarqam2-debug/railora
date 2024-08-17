@@ -468,6 +468,6 @@ HANDBOOK: dict[str, values.Report] = {
 }
 
 
-handbook_topics, handbook_entry, handbook, handbook_search = reference_table.handbook_serving(
-    HANDBOOK
+handbook_topics, handbook_entry, handbook, handbook_search = (
+    reference_table.handbook_serving(HANDBOOK)
 )

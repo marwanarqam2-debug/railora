@@ -45,7 +45,9 @@ def station_verdict(store: Store, station_code: str, on_date: date) -> values.Re
     verdict_station = network.get_station(store, station_code)
     profile = accessibility.profile_for(store, verdict_station.code)
     access = facilities.station_accessibility(store, verdict_station.code)
-    state = audit_state(accessibility.active_audit(store, verdict_station.code), on_date)
+    state = audit_state(
+        accessibility.active_audit(store, verdict_station.code), on_date
+    )
     open_outages = accessibility_outages.list_outages(
         store, station_code=verdict_station.code, status="open"
     )
@@ -95,7 +97,9 @@ def station_verdict(store: Store, station_code: str, on_date: date) -> values.Re
         warnings.append(f"{verdict_station.code} accessibility audit is {state}")
     elif state == "fail":
         blockers.append(f"{verdict_station.code} accessibility audit failed")
-    step_free_now = not gap and (route == "full" or (route is None and verdict_station.step_free))
+    step_free_now = not gap and (
+        route == "full" or (route is None and verdict_station.step_free)
+    )
     return {
         "station": verdict_station.code,
         "advertised_step_free": verdict_station.step_free,
@@ -198,7 +202,10 @@ def step_free_journey(
             (legs[-1]["destination"], _clock_min(legs[-1]["arrival"]), "arrival"),
         ]
         if len(legs) > 1:
-            stops.insert(1, (legs[0]["destination"], _clock_min(legs[0]["arrival"]), "interchange"))
+            stops.insert(
+                1,
+                (legs[0]["destination"], _clock_min(legs[0]["arrival"]), "interchange"),
+            )
         blockers, warnings = [], []
         for code, minute, role in stops:
             verdict = verdict_for(code)
@@ -208,7 +215,11 @@ def step_free_journey(
             if staffing:
                 warnings.append(staffing)
         outcome = (
-            "not_feasible" if blockers else "feasible_with_warnings" if warnings else "feasible"
+            "not_feasible"
+            if blockers
+            else "feasible_with_warnings"
+            if warnings
+            else "feasible"
         )
         annotated.append(
             {
@@ -239,7 +250,9 @@ assistance_sla = assistance_reports.assistance_report
 def _compliance_entry(store: Store, station_code: str, day: date) -> values.Report:
     verdict = station_verdict(store, station_code, day)
     profile = accessibility.profile_for(store, station_code)
-    reasons = cast("list[str]", verdict["blockers"]) + cast("list[str]", verdict["warnings"])
+    reasons = cast("list[str]", verdict["blockers"]) + cast(
+        "list[str]", verdict["warnings"]
+    )
     if profile is not None:
         for flag, label in (
             (profile.tactile_paving, "tactile paving"),
@@ -248,7 +261,13 @@ def _compliance_entry(store: Store, station_code: str, day: date) -> values.Repo
         ):
             if not flag:
                 reasons.append(f"{station_code} has no {label}")
-    level = "non_compliant" if verdict["blockers"] else "attention" if reasons else "compliant"
+    level = (
+        "non_compliant"
+        if verdict["blockers"]
+        else "attention"
+        if reasons
+        else "compliant"
+    )
     return {
         "station": station_code,
         "level": level,

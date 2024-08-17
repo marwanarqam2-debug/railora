@@ -109,7 +109,9 @@ class Hazard(records.ReferencedRecord):
     def dated_dict(self, on_day: date) -> values.Report:
         """Presentation as of a day, with the expired-review flag."""
         entry = self.to_dict()
-        entry["review_overdue"] = self.status != "closed" and self.review_due_on < str(on_day)
+        entry["review_overdue"] = self.status != "closed" and self.review_due_on < str(
+            on_day
+        )
         return entry
 
 
@@ -123,19 +125,27 @@ _HAZARD_SELECT = (
 _hazard_from_row = records.row_factory(Hazard)
 
 
-def by_reference(store: Store, select: str, reference: str, factory: Any, what: str) -> Any:
+def by_reference(
+    store: Store, select: str, reference: str, factory: Any, what: str
+) -> Any:
     code = f"{what.replace(' ', '_')}_not_found"
     return records.get_by_reference(store, select, reference, factory, what, code)
 
 
 def get_hazard(store: Store, reference: str) -> Hazard:
     found: Hazard = by_reference(
-        store, _HAZARD_SELECT + "WHERE h.reference = ?", reference, _hazard_from_row, "hazard"
+        store,
+        _HAZARD_SELECT + "WHERE h.reference = ?",
+        reference,
+        _hazard_from_row,
+        "hazard",
     )
     return found
 
 
-def _audit_hazard(store: Store, who: str, verb: str, reference: str, detail: str) -> None:
+def _audit_hazard(
+    store: Store, who: str, verb: str, reference: str, detail: str
+) -> None:
     store.audit(who, f"safety.hazard_{verb}", "safety_hazard", reference, detail)
 
 
@@ -159,7 +169,9 @@ def register_hazard(
 ) -> Hazard:
     """Register a hazard; residual defaults to the uncontrolled score."""
     heading = values.require_text(title, field="hazard title", max_length=200)
-    chosen_category = values.require_choice(category, HAZARD_CATEGORIES, field="category")
+    chosen_category = values.require_choice(
+        category, HAZARD_CATEGORIES, field="category"
+    )
     chosen_scope = values.require_choice(scope, HAZARD_SCOPES, field="scope")
     like, sev = score_pair(likelihood, severity)
     res_like, res_sev = score_pair(
@@ -231,7 +243,8 @@ def _scoped_location(
     if scope == "section" and section_from and section_to and not station_code:
         return None, network.require_section(store, section_from, section_to).id
     raise ValidationError(
-        f"a {scope} hazard must name exactly its own location", code="hazard_scope_location"
+        f"a {scope} hazard must name exactly its own location",
+        code="hazard_scope_location",
     )
 
 
@@ -242,7 +255,9 @@ _list_hazards = records.list_factory(
     (
         records.choice_filter("status", "h.status", HAZARD_STATUSES, field="status"),
         records.choice_filter("scope", "h.scope", HAZARD_SCOPES, field="scope"),
-        records.choice_filter("category", "h.category", HAZARD_CATEGORIES, field="category"),
+        records.choice_filter(
+            "category", "h.category", HAZARD_CATEGORIES, field="category"
+        ),
         records.station_filter("h.station_code"),
     ),
 )
@@ -268,7 +283,8 @@ def live_hazard(store: Store, reference: str, action: str) -> Hazard:
     hazard = get_hazard(store, reference)
     if hazard.status == "closed":
         raise StateError(
-            f"hazard {hazard.reference} is closed and cannot be {action}", code="hazard_closed"
+            f"hazard {hazard.reference} is closed and cannot be {action}",
+            code="hazard_closed",
         )
     return hazard
 
@@ -286,7 +302,12 @@ _HAZARD_UPDATES = {
 
 
 def _update_hazard(
-    store: Store, who: str, hazard: Hazard, verb: str, params: tuple[object, ...], detail: str
+    store: Store,
+    who: str,
+    hazard: Hazard,
+    verb: str,
+    params: tuple[object, ...],
+    detail: str,
 ) -> Hazard:
     store.execute(_HAZARD_UPDATES[verb], (*params, hazard.id))
     _audit_hazard(store, who, verb, hazard.reference, detail)
@@ -304,7 +325,9 @@ def mitigate_hazard(
 ) -> Hazard:
     """Record stronger controls and the residual risk they leave."""
     control_text = values.require_text(controls, field="controls", max_length=1000)
-    res_like, res_sev = score_pair(residual_likelihood, residual_severity, prefix="residual_")
+    res_like, res_sev = score_pair(
+        residual_likelihood, residual_severity, prefix="residual_"
+    )
     with store.mutation(actor) as who:
         hazard = live_hazard(store, reference, "mitigated")
         if res_like * res_sev >= hazard.residual_score:
@@ -324,13 +347,20 @@ def mitigate_hazard(
 
 
 def review_hazard(
-    store: Store, actor: str | None, reference: str, *, on_date: str, next_review_on: str
+    store: Store,
+    actor: str | None,
+    reference: str,
+    *,
+    on_date: str,
+    next_review_on: str,
 ) -> Hazard:
     """Record a hazard review and set the next review date."""
     reviewed = values.on_day(on_date)
     next_due = values.parse_date(next_review_on, field="next_review_on")
     if next_due <= reviewed:
-        raise ValidationError("the next review must fall after this one", code="review_order")
+        raise ValidationError(
+            "the next review must fall after this one", code="review_order"
+        )
     with store.mutation(actor) as who:
         hazard = live_hazard(store, reference, "reviewed")
         return _update_hazard(
@@ -353,10 +383,14 @@ def close_hazard(store: Store, actor: str | None, reference: str) -> Hazard:
                 "action(s); finish them before closing it",
                 code="hazard_open_actions",
             )
-        return _update_hazard(store, who, hazard, "close", (who, utc_now_iso()), hazard.title)
+        return _update_hazard(
+            store, who, hazard, "close", (who, utc_now_iso()), hazard.title
+        )
 
 
-def reopen_hazard(store: Store, actor: str | None, reference: str, *, review_due_on: str) -> Hazard:
+def reopen_hazard(
+    store: Store, actor: str | None, reference: str, *, review_due_on: str
+) -> Hazard:
     """Reopen a closed hazard with a fresh review date."""
     next_review = values.parse_date(review_due_on, field="review_due_on").isoformat()
     with store.mutation(actor) as who:
@@ -366,7 +400,9 @@ def reopen_hazard(store: Store, actor: str | None, reference: str, *, review_due
                 f"hazard {hazard.reference} is {hazard.status}, not closed",
                 code="hazard_not_closed",
             )
-        return _update_hazard(store, who, hazard, "reopen", (next_review,), f"review {next_review}")
+        return _update_hazard(
+            store, who, hazard, "reopen", (next_review,), f"review {next_review}"
+        )
 
 
 def blocking_hazards(
@@ -393,5 +429,6 @@ def blocking_hazards(
         (BLOCKING_RESIDUAL_SCORE, section_id, from_code, to_code, possession_id),
     )
     return [
-        {**dict(row), "residual_band": risk_band(int(row["residual_score"]))} for row in hazard_rows
+        {**dict(row), "residual_band": risk_band(int(row["residual_score"]))}
+        for row in hazard_rows
     ]

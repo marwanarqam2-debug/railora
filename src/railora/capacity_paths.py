@@ -30,7 +30,14 @@ import math
 from dataclasses import dataclass
 from typing import ClassVar
 
-from railora import capacity, capacity_conflicts, network, observability, records, values
+from railora import (
+    capacity,
+    capacity_conflicts,
+    network,
+    observability,
+    records,
+    values,
+)
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.records import choice_filters, insert_register
 from railora.store import Store
@@ -111,13 +118,20 @@ list_requests = records.list_factory(
 
 def request_legs(store: Store, request: PathRequest) -> list[RequestLeg]:
     rows = store.fetchall(
-        "SELECT * FROM path_request_legs WHERE request_id = ? ORDER BY seq", (request.id,)
+        "SELECT * FROM path_request_legs WHERE request_id = ? ORDER BY seq",
+        (request.id,),
     )
     return [capacity_conflicts.leg_from_row(row) for row in rows]
 
 
 def _freeze_legs(
-    store: Store, request_id: int, origin: str, destination: str, *, day: str, depart_min: int
+    store: Store,
+    request_id: int,
+    origin: str,
+    destination: str,
+    *,
+    day: str,
+    depart_min: int,
 ) -> list[RequestLeg]:
     """Time the shortest route from ``depart_min`` and store its legs."""
     route = network.find_route(store, origin, destination)
@@ -141,7 +155,14 @@ def _freeze_legs(
         )
         legs.append(
             RequestLeg(
-                leg_id, request_id, seq, section.id, from_code, to_code, cursor, cursor + running
+                leg_id,
+                request_id,
+                seq,
+                section.id,
+                from_code,
+                to_code,
+                cursor,
+                cursor + running,
             )
         )
         cursor += running
@@ -194,7 +215,8 @@ def assess_request(store: Store, reference: str) -> values.Report:
         "conflicts": clashes,
         "conflict_count": len(clashes),
         "depth": sum(
-            capacity_conflicts.severity_weight(str(clash["severity"])) for clash in clashes
+            capacity_conflicts.severity_weight(str(clash["severity"]))
+            for clash in clashes
         ),
         "verdict": verdict,
         "suggested_departure": suggestion,
@@ -211,7 +233,9 @@ def submit_request(store: Store, actor: str | None, draft: RequestDraft) -> Path
     desired = values.int_range(draft.desired_min, "desired", 0, 2879)
     priority = values.int_range(draft.priority, "priority", 1, 9)
     if latest < earliest:
-        raise ConflictError("path request window ends before it starts", code="request_window")
+        raise ConflictError(
+            "path request window ends before it starts", code="request_window"
+        )
     if not earliest <= desired <= latest:
         raise ConflictError(
             "desired departure sits outside the stated window", code="request_window"
@@ -241,13 +265,16 @@ def submit_request(store: Store, actor: str | None, draft: RequestDraft) -> Path
             desired_min=desired,
             priority=priority,
         )
-        legs = _freeze_legs(store, request_id, origin, destination, day=day, depart_min=desired)
+        legs = _freeze_legs(
+            store, request_id, origin, destination, day=day, depart_min=desired
+        )
         clashes = capacity_conflicts.judge_legs(
             store, day=day, legs=legs, exclude_request_id=request_id
         )
         if capacity_conflicts.verdict(clashes) == "blocked":
             store.execute(
-                "UPDATE path_requests SET status = 'conflicted' WHERE id = ?", (request_id,)
+                "UPDATE path_requests SET status = 'conflicted' WHERE id = ?",
+                (request_id,),
             )
             store.audit(
                 who,
@@ -256,7 +283,9 @@ def submit_request(store: Store, actor: str | None, draft: RequestDraft) -> Path
                 reference,
                 f"{len(clashes)} clashes at submission",
             )
-    observability.log_mutation("capacity.path_submitted", "path_request", reference, actor, kind)
+    observability.log_mutation(
+        "capacity.path_submitted", "path_request", reference, actor, kind
+    )
     return get_request(store, reference)
 
 
@@ -275,7 +304,8 @@ def retime_request(
             )
         if not request.earliest_min <= desired <= request.latest_min:
             raise ConflictError(
-                "desired departure sits outside the stated window", code="request_window"
+                "desired departure sits outside the stated window",
+                code="request_window",
             )
         legs = _freeze_legs(
             store,
@@ -288,7 +318,11 @@ def retime_request(
         clashes = capacity_conflicts.judge_legs(
             store, day=request.travel_date, legs=legs, exclude_request_id=request.id
         )
-        status = "conflicted" if capacity_conflicts.verdict(clashes) == "blocked" else "submitted"
+        status = (
+            "conflicted"
+            if capacity_conflicts.verdict(clashes) == "blocked"
+            else "submitted"
+        )
         store.execute(
             "UPDATE path_requests SET desired_min = ?, status = ? WHERE id = ?",
             (desired, status, request.id),
@@ -300,7 +334,9 @@ def retime_request(
             request.reference,
             f"desired {values.format_clock(desired)} judged {status}",
         )
-    observability.log_mutation("capacity.path_retimed", "path_request", reference, actor)
+    observability.log_mutation(
+        "capacity.path_retimed", "path_request", reference, actor
+    )
     return get_request(store, reference)
 
 
@@ -323,7 +359,9 @@ def decide_request(
     """
     wanted = values.require_choice(decision, REQUEST_STATUSES, field="status")
     if wanted not in ("accepted", "rejected", "withdrawn"):
-        raise StateError(f"path requests are not decided to {wanted}", code="request_decision")
+        raise StateError(
+            f"path requests are not decided to {wanted}", code="request_decision"
+        )
     with store.mutation(actor) as who:
         request = get_request(store, reference)
         require_transition(
@@ -342,7 +380,9 @@ def decide_request(
                 code="segregation_of_duties",
             )
         if wanted == "rejected" and not note.strip():
-            raise ConflictError("a rejected path request states why", code="request_decision_note")
+            raise ConflictError(
+                "a rejected path request states why", code="request_decision_note"
+            )
         if wanted == "accepted":
             clashes = capacity_conflicts.judge_legs(
                 store,
@@ -362,8 +402,15 @@ def decide_request(
             "path_requests",
             request.id,
             wanted,
-            (f"capacity.path_{wanted}", "path_request", request.reference, note.strip() or wanted),
+            (
+                f"capacity.path_{wanted}",
+                "path_request",
+                request.reference,
+                note.strip() or wanted,
+            ),
             extra={"decided_by": who, "decision_note": note.strip()},
         )
-    observability.log_mutation(f"capacity.path_{wanted}", "path_request", reference, actor)
+    observability.log_mutation(
+        f"capacity.path_{wanted}", "path_request", reference, actor
+    )
     return get_request(store, reference)

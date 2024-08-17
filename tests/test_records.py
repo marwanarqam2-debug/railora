@@ -32,8 +32,12 @@ class RecordTests(unittest.TestCase):
 
     def test_to_dict_rename_drop_extra_and_tuples(self) -> None:
         widget = Widget(id=7, code="W1", active=False, tags=("x",))
-        result = records.to_dict(widget, rename={"code": "label"}, drop=("id",), extra={"extra": 1})
-        self.assertEqual(result, {"label": "W1", "active": False, "tags": ["x"], "extra": 1})
+        result = records.to_dict(
+            widget, rename={"code": "label"}, drop=("id",), extra={"extra": 1}
+        )
+        self.assertEqual(
+            result, {"label": "W1", "active": False, "tags": ["x"], "extra": 1}
+        )
 
     def test_dict_factory_presents_fields_and_ints(self) -> None:
         factory = records.dict_factory("id", "code", int_fields=("id",))

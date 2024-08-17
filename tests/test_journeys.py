@@ -10,7 +10,9 @@ from railora_fixtures import DAY, ServiceTestCase
 
 
 class JourneyTests(ServiceTestCase):
-    def add_service(self, code: str, stops: list[tuple[str, str | None, str | None]]) -> None:
+    def add_service(
+        self, code: str, stops: list[tuple[str, str | None, str | None]]
+    ) -> None:
         timetable.create_service(self.store, "sam", code, DAY)
         for station, arrival, departure in stops:
             timetable.add_stop(

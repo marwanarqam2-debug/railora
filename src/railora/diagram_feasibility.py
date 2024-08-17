@@ -73,7 +73,9 @@ class MaintenanceWindow(records.ReferencedRecord):
 
     @property
     def duration_min(self) -> int:
-        start_moment = date.fromisoformat(self.starts_on).toordinal() * 1440 + self.starts_min
+        start_moment = (
+            date.fromisoformat(self.starts_on).toordinal() * 1440 + self.starts_min
+        )
         end_moment = date.fromisoformat(self.ends_on).toordinal() * 1440 + self.ends_min
         return end_moment - start_moment
 
@@ -103,7 +105,8 @@ def list_windows(
     window_status = values.choice_or_none(status, WINDOW_STATUSES, field="status")
     window_day = values.date_or_none(on_date, field="date")
     return store.query(
-        _WINDOW_SELECT + "WHERE (? IS NULL OR u.code = ?) AND (? IS NULL OR w.depot_code = ?) "
+        _WINDOW_SELECT
+        + "WHERE (? IS NULL OR u.code = ?) AND (? IS NULL OR w.depot_code = ?) "
         "AND (? IS NULL OR w.status = ?) "
         "AND (? IS NULL OR (w.starts_on <= ? AND w.ends_on >= ?)) "
         "ORDER BY w.starts_on, w.starts_min, u.code",
@@ -141,7 +144,9 @@ def book_window(
     start_moment = window_start_day.toordinal() * 1440 + window_start_min
     end_moment = window_end_day.toordinal() * 1440 + window_end_min
     if end_moment <= start_moment:
-        raise ConflictError("a maintenance window must end after it starts", code="window_span")
+        raise ConflictError(
+            "a maintenance window must end after it starts", code="window_span"
+        )
     with store.mutation(actor) as who:
         window_unit = stock.get_unit(store, unit_code)
         window_depot = depots.active_depot(store, depot_code)
@@ -178,7 +183,12 @@ def book_window(
             store,
             who,
             "maintenance_windows",
-            ("diagram.window", "maintenance_window", window_reference, window_unit.code),
+            (
+                "diagram.window",
+                "maintenance_window",
+                window_reference,
+                window_unit.code,
+            ),
             reference=window_reference,
             unit_id=window_unit.id,
             depot_code=window_depot.code,
@@ -216,7 +226,9 @@ def transition_window(
     )
 
 
-def _route_problems(store: Store, unit: stock.StockUnit, service: timetable.Service) -> list[str]:
+def _route_problems(
+    store: Store, unit: stock.StockUnit, service: timetable.Service
+) -> list[str]:
     """Power and structure bars on one service leg's route."""
     route_problems: list[str] = []
     electrical_by_section: dict[int, list[electrification.ElectricalSection]] = {}
@@ -249,12 +261,20 @@ def _route_problems(store: Store, unit: stock.StockUnit, service: timetable.Serv
                     f"{traversal.from_code}-{traversal.to_code}; supply unstated"
                 )
             for live_section in live_sections:
-                for fit_problem in power_compatibility.unit_problems(live_section, unit):
+                for fit_problem in power_compatibility.unit_problems(
+                    live_section, unit
+                ):
                     route_problems.append(f"{service.code}: {fit_problem}")
-        for route_structure in structures.structures_on_section(store, traversal.section_id):
+        for route_structure in structures.structures_on_section(
+            store, traversal.section_id
+        ):
             if route_structure.status == "closed":
-                route_problems.append(f"{service.code}: structure {route_structure.code} is closed")
-            for fit_problem in structures.unit_fit_problems(route_structure, unit_shape):
+                route_problems.append(
+                    f"{service.code}: structure {route_structure.code} is closed"
+                )
+            for fit_problem in structures.unit_fit_problems(
+                route_structure, unit_shape
+            ):
                 route_problems.append(f"{service.code}: {fit_problem}")
     return route_problems
 
@@ -269,7 +289,9 @@ def _window_problems(
     for window in list_windows(store, unit_code=diagram.unit_code):
         if window.status in ("completed", "cancelled"):
             continue
-        window_start = date.fromisoformat(window.starts_on).toordinal() * 1440 + window.starts_min
+        window_start = (
+            date.fromisoformat(window.starts_on).toordinal() * 1440 + window.starts_min
+        )
         window_end = window_start + window.duration_min
         if window_end <= day_start_moment or window_start >= day_start_moment + 2880:
             continue
@@ -278,7 +300,10 @@ def _window_problems(
             leg_end = day_start_moment + window_leg.ends_min
             if leg_start >= window_end or window_start >= leg_end:
                 continue
-            if window_leg.leg_kind == "maintenance" and window_leg.depot_code == window.depot_code:
+            if (
+                window_leg.leg_kind == "maintenance"
+                and window_leg.depot_code == window.depot_code
+            ):
                 continue
             window_problems.append(
                 f"leg {window_leg.seq} ({window_leg.leg_kind}) works through "
@@ -289,7 +314,8 @@ def _window_problems(
             window.kind in _HARD_WINDOW_KINDS
             and window.starts_on == (diagram_day + timedelta(days=1)).isoformat()
             and legs
-            and legs[-1].to_station != depots.get_depot(store, window.depot_code).station_code
+            and legs[-1].to_station
+            != depots.get_depot(store, window.depot_code).station_code
         ):
             window_problems.append(
                 f"diagram ends at {legs[-1].to_station} but {window.kind} window "
@@ -310,10 +336,14 @@ def _stabling_problems(
             continue
         depot = depots.get_depot(store, stabling_leg.depot_code)
         if depot.status != "active":
-            stabling_problems.append(f"leg {stabling_leg.seq}: depot {depot.code} is closed")
+            stabling_problems.append(
+                f"leg {stabling_leg.seq}: depot {depot.code} is closed"
+            )
             continue
         if stabling_leg.road_code:
-            road = depots.get_road(store, stabling_leg.depot_code, stabling_leg.road_code)
+            road = depots.get_road(
+                store, stabling_leg.depot_code, stabling_leg.road_code
+            )
             if road.status != "open":
                 stabling_problems.append(
                     f"leg {stabling_leg.seq}: road {road.code} at {depot.code} is closed"
@@ -347,7 +377,9 @@ def feasibility(store: Store, reference: str) -> values.Report:
     problems = diagram_legs.chain_problems(checked_diagram, checked_legs)
     feasibility_warnings: list[str] = []
     if checked_unit.status != "available":
-        problems.append(f"unit {checked_unit.code} is {checked_unit.status}, not available")
+        problems.append(
+            f"unit {checked_unit.code} is {checked_unit.status}, not available"
+        )
     if checked_diagram.depot_code:
         home_depot = depots.get_depot(store, checked_diagram.depot_code)
         if home_depot.status != "active":
@@ -378,7 +410,10 @@ def feasibility(store: Store, reference: str) -> values.Report:
     for other_diagram in diagrams.list_diagrams(
         store, on_date=checked_diagram.diagram_date, unit_code=checked_unit.code
     ):
-        if other_diagram.id == checked_diagram.id or other_diagram.status == "cancelled":
+        if (
+            other_diagram.id == checked_diagram.id
+            or other_diagram.status == "cancelled"
+        ):
             continue
         other_legs = diagram_legs.diagram_legs(store, other_diagram)
         if not other_legs or not checked_legs:

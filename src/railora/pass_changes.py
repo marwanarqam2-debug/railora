@@ -49,7 +49,10 @@ def freeze_pass(
     end = start + timedelta(days=length - 1)
     with store.mutation(actor) as who:
         season_pass = passes.active_pass(store, reference, "freeze")
-        if start.isoformat() < season_pass.valid_from or end.isoformat() > season_pass.valid_to:
+        if (
+            start.isoformat() < season_pass.valid_from
+            or end.isoformat() > season_pass.valid_to
+        ):
             raise ConflictError(
                 f"freeze {start} to {end} is outside validity "
                 f"{season_pass.valid_from} to {season_pass.valid_to}",
@@ -75,10 +78,20 @@ def freeze_pass(
         store.execute(
             "INSERT INTO pass_freezes(pass_id, from_date, to_date, days, reason, "
             "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (season_pass.id, start.isoformat(), end.isoformat(), length, text, who, utc_now_iso()),
+            (
+                season_pass.id,
+                start.isoformat(),
+                end.isoformat(),
+                length,
+                text,
+                who,
+                utc_now_iso(),
+            ),
         )
         _shift_validity(store, season_pass, length)
-        passes.audit_pass(store, who, "freeze", season_pass.reference, f"{start} +{length}d")
+        passes.audit_pass(
+            store, who, "freeze", season_pass.reference, f"{start} +{length}d"
+        )
     return passes.get_pass(store, reference)
 
 
@@ -122,6 +135,10 @@ def extend_pass(
             (price, duration_days, season_pass.id),
         )
         passes.audit_pass(
-            store, who, "extend", season_pass.reference, f"+{duration_days}d {format_money(price)}"
+            store,
+            who,
+            "extend",
+            season_pass.reference,
+            f"+{duration_days}d {format_money(price)}",
         )
     return passes.get_pass(store, reference)

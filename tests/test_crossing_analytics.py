@@ -19,12 +19,18 @@ class AnalyticsTests(CrossingTestCase):
     def seed_events(self) -> None:
         self.add_crossing()
         self.record()
-        self.record(kind="near_miss", severity="major", occurred_min=parse_clock("17:30"))
+        self.record(
+            kind="near_miss", severity="major", occurred_min=parse_clock("17:30")
+        )
         failure = self.record(
             kind="light_failure", severity="major", degraded_working="attendant posted"
         )
         events.clear_event(
-            self.store, "sam", failure.reference, cleared_on=DAY, cleared_min=parse_clock("10:00")
+            self.store,
+            "sam",
+            failure.reference,
+            cleared_on=DAY,
+            cleared_min=parse_clock("10:00"),
         )
         lineside.report_trespass(
             self.store,
@@ -162,7 +168,12 @@ class AuditTests(CrossingTestCase):
         self.add_crossing()
         self.assertIn("unassessed_busy_crossing", self.rules())
         risk.assess_crossing(
-            self.store, "sam", "LC1", assessed_on=DAY, assessor="jo", recommendation="fit barriers"
+            self.store,
+            "sam",
+            "LC1",
+            assessed_on=DAY,
+            assessor="jo",
+            recommendation="fit barriers",
         )
         found = self.rules()
         self.assertIn("high_risk_without_live_proposal", found)
@@ -181,7 +192,9 @@ class AuditTests(CrossingTestCase):
 
     def test_degraded_without_failure_and_stale_critical(self) -> None:
         self.add_crossing()
-        crossings.degrade_crossing(self.store, "sam", "LC1", reason="lights intermittent")
+        crossings.degrade_crossing(
+            self.store, "sam", "LC1", reason="lights intermittent"
+        )
         self.record(kind="collision", severity="critical", occurred_on="2026-11-01")
         found = self.rules()
         self.assertIn("degraded_without_open_kit_failure", found)
@@ -212,7 +225,12 @@ class AuditTests(CrossingTestCase):
     def test_cli_analytics_and_audit_leaves(self) -> None:
         self.add_crossing()
         code, trend = self.run_cli(
-            "crossing-analytics", "monthly-trend", "--from", "2026-12-01", "--to", "2026-12-31"
+            "crossing-analytics",
+            "monthly-trend",
+            "--from",
+            "2026-12-01",
+            "--to",
+            "2026-12-31",
         )
         self.assertEqual(code, 0)
         self.assertEqual(trend["months"], [])  # type: ignore[index]

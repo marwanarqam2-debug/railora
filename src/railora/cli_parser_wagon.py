@@ -12,8 +12,12 @@ if TYPE_CHECKING:
 
 def _profile_args(parser: argparse.ArgumentParser) -> None:
     helpers.option_flags(parser, "--type", required=True)
-    helpers.int_flags(parser, "--tare-kg", "--volume-litres", "--interval-days", "--built-year")
-    helpers.option_flags(parser, "--brake", "--coupler", "--loading-gauge", "--owner", "--hazards")
+    helpers.int_flags(
+        parser, "--tare-kg", "--volume-litres", "--interval-days", "--built-year"
+    )
+    helpers.option_flags(
+        parser, "--brake", "--coupler", "--loading-gauge", "--owner", "--hazards"
+    )
 
 
 def _note(parser: argparse.ArgumentParser) -> None:
@@ -26,11 +30,17 @@ def _evidence(parser: argparse.ArgumentParser) -> None:
 
 def add_wagon_commands(commands: helpers.SubParsers) -> None:
     """Declare the wagon group: fleet, fitness, cycles, terminals, SLA."""
-    wagon = helpers.group(commands, "wagon", "wagon fleet and freight terminal operations")
+    wagon = helpers.group(
+        commands, "wagon", "wagon fleet and freight terminal operations"
+    )
 
-    register = helpers.leaf(wagon, "register", "give a wagon unit its fleet profile", "unit")
+    register = helpers.leaf(
+        wagon, "register", "give a wagon unit its fleet profile", "unit"
+    )
     _profile_args(register)
-    update = helpers.leaf(wagon, "profile-update", "restate a wagon profile whole", "unit")
+    update = helpers.leaf(
+        wagon, "profile-update", "restate a wagon profile whole", "unit"
+    )
     _profile_args(update)
     helpers.leaf(wagon, "profile", "one wagon profile", "unit")
     listing = helpers.leaf(wagon, "list", "list wagon profiles")
@@ -43,7 +53,9 @@ def add_wagon_commands(commands: helpers.SubParsers) -> None:
     compatibility = helpers.leaf(
         wagon, "compatibility", "may this wagon take this load in this train", "unit"
     )
-    helpers.option_flags(compatibility, "--hazard", "--brake", "--coupler", "--loading-gauge")
+    helpers.option_flags(
+        compatibility, "--hazard", "--brake", "--coupler", "--loading-gauge"
+    )
     helpers.int_flags(compatibility, "--weight-kg", "--gauge-mm")
 
     inspect = helpers.leaf(wagon, "inspect", "record a wagon inspection", "unit")
@@ -55,7 +67,9 @@ def add_wagon_commands(commands: helpers.SubParsers) -> None:
     helpers.option_flags(inspections, "--unit", "--kind", "--result")
 
     defect = helpers.leaf(wagon, "defect-report", "report a wagon defect", "unit")
-    helpers.option_flags(defect, "--category", "--severity", "--description", required=True)
+    helpers.option_flags(
+        defect, "--category", "--severity", "--description", required=True
+    )
     helpers.on(defect, required=True)
     helpers.option_flags(defect, "--due", "--inspection")
     defects = helpers.leaf(wagon, "defects", "list wagon defects")
@@ -79,13 +93,20 @@ def add_wagon_commands(commands: helpers.SubParsers) -> None:
     detentions = helpers.leaf(wagon, "detentions", "list wagon detentions")
     helpers.option_flags(detentions, "--unit", "--reason", "--terminal")
     helpers.status(detentions)
-    release = helpers.leaf(wagon, "detention-release", "release a detained wagon", "reference")
+    release = helpers.leaf(
+        wagon, "detention-release", "release a detained wagon", "reference"
+    )
     helpers.on(release, required=True)
     fitness = helpers.leaf(wagon, "fitness", "every wagon's fitness on a day")
     helpers.on(fitness, required=True)
 
     assign = helpers.leaf(
-        wagon, "assign", "plan a loaded or empty wagon leg", "unit", "origin", "destination"
+        wagon,
+        "assign",
+        "plan a loaded or empty wagon leg",
+        "unit",
+        "origin",
+        "destination",
     )
     helpers.option_flags(assign, "--load-state", "--depart", "--arrive", required=True)
     helpers.option_flags(assign, "--commodity", "--hazard", "--customer", "--flow")
@@ -111,10 +132,14 @@ def add_wagon_commands(commands: helpers.SubParsers) -> None:
     )
     cycle = helpers.leaf(wagon, "cycle", "one wagon's cycle times", "unit")
     helpers.range_args(cycle)
-    balance = helpers.leaf(wagon, "flow-balance", "loaded against empty legs by corridor")
+    balance = helpers.leaf(
+        wagon, "flow-balance", "loaded against empty legs by corridor"
+    )
     helpers.range_args(balance)
 
-    slot = helpers.leaf(wagon, "slot-create", "open a terminal handling slot", "terminal")
+    slot = helpers.leaf(
+        wagon, "slot-create", "open a terminal handling slot", "terminal"
+    )
     helpers.on(slot, required=True)
     helpers.option_flags(slot, "--start", "--end", "--kind", required=True)
     helpers.int_flags(slot, "--capacity", required=True)
@@ -132,7 +157,9 @@ def add_wagon_commands(commands: helpers.SubParsers) -> None:
         None,
         "reference",
     )
-    book = helpers.leaf(wagon, "slot-book", "book a wagon into a slot", "reference", "unit")
+    book = helpers.leaf(
+        wagon, "slot-book", "book a wagon into a slot", "reference", "unit"
+    )
     helpers.option_flags(book, "--assignment")
     bookings = helpers.leaf(wagon, "bookings", "list slot bookings")
     helpers.option_flags(bookings, "--unit", "--terminal")
@@ -148,7 +175,9 @@ def add_wagon_commands(commands: helpers.SubParsers) -> None:
         "reference",
     )
 
-    link = helpers.leaf(wagon, "link-add", "add a terminal shunting link", "terminal", "code")
+    link = helpers.leaf(
+        wagon, "link-add", "add a terminal shunting link", "terminal", "code"
+    )
     helpers.option_flags(link, "--name", required=True)
     helpers.int_flags(link, "--capacity", required=True)
     helpers.option_flags(link, "--depot")
@@ -158,11 +187,16 @@ def add_wagon_commands(commands: helpers.SubParsers) -> None:
     helpers.status(links)
     helpers.leaf_table(
         wagon,
-        (("link-close", "close a shunting link"), ("link-reopen", "reopen a shunting link")),
+        (
+            ("link-close", "close a shunting link"),
+            ("link-reopen", "reopen a shunting link"),
+        ),
         None,
         "reference",
     )
-    shunt = helpers.leaf(wagon, "shunt-plan", "plan a wagon shunt over a link", "reference", "unit")
+    shunt = helpers.leaf(
+        wagon, "shunt-plan", "plan a wagon shunt over a link", "reference", "unit"
+    )
     helpers.option_flags(
         shunt, "--direction", "--start", "--end", "--driver", "--shunter", required=True
     )
@@ -209,7 +243,9 @@ def add_wagon_commands(commands: helpers.SubParsers) -> None:
     rules = helpers.leaf(wagon, "dg-rules", "list segregation rules")
     helpers.option_flags(rules, "--rule")
     helpers.status(rules)
-    rule_add = helpers.leaf(wagon, "dg-rule-add", "add a segregation rule", "hazard_a", "hazard_b")
+    rule_add = helpers.leaf(
+        wagon, "dg-rule-add", "add a segregation rule", "hazard_a", "hazard_b"
+    )
     helpers.option_flags(rule_add, "--rule", "--note")
     helpers.int_flags(rule_add, "--separation")
     helpers.leaf(wagon, "dg-rule-retire", "retire a segregation rule", "reference")
@@ -217,10 +253,14 @@ def add_wagon_commands(commands: helpers.SubParsers) -> None:
         wagon, "dg-consist", "judge an ordered consist of hazard classes", "hazards"
     )
     _note(consist)
-    helpers.leaf(wagon, "dg-check-load", "segregation and placarding for a load", "reference")
+    helpers.leaf(
+        wagon, "dg-check-load", "segregation and placarding for a load", "reference"
+    )
     helpers.leaf(wagon, "dg-board", "active rules and open loads judged")
 
-    sla = helpers.leaf(wagon, "sla-create", "promise a customer service level", "customer")
+    sla = helpers.leaf(
+        wagon, "sla-create", "promise a customer service level", "customer"
+    )
     helpers.option_flags(sla, "--metric", "--target", required=True)
     helpers.range_args(sla)
     helpers.option_flags(sla, "--origin", "--destination", "--penalty", "--bonus")
@@ -272,4 +312,6 @@ def add_wagon_commands(commands: helpers.SubParsers) -> None:
     helpers.leaf(wagon, "export", "one wagon register as CSV", "kind")
     helpers.leaf(wagon, "snapshot", "every wagon register as one snapshot")
 
-    helpers.reference_leaves(wagon, "wagon and terminal terms as enforced", "enforced wagon limits")
+    helpers.reference_leaves(
+        wagon, "wagon and terminal terms as enforced", "enforced wagon limits"
+    )

@@ -44,13 +44,17 @@ class InspectionCliTests(ServiceTestCase):
 
     def test_shift_lifecycle_and_board(self) -> None:
         planned = self.plan_shift()
-        self.assert_fields(planned, inspector_code="INS7", station_code="BRK", status="planned")
+        self.assert_fields(
+            planned, inspector_code="INS7", station_code="BRK", status="planned"
+        )
         reference = str(planned["reference"])
         shown = self.cli_ok("inspection", "shift-show", reference)
         self.assert_fields(shown, reference=reference, inspector_code="INS7")
         started = self.cli_ok("inspection", "shift-start", reference)
         self.assertEqual(started["status"], "active")
-        listed = self.cli_list("inspection", "shift-list", "--inspector", "INS7", "--on", DAY)
+        listed = self.cli_list(
+            "inspection", "shift-list", "--inspector", "INS7", "--on", DAY
+        )
         self.assertEqual([row["reference"] for row in listed], [reference])
         board = self.cli_ok("inspection", "board", "--on", DAY)
         self.assertIn(reference, str(board))
@@ -137,7 +141,9 @@ class InspectionCliTests(ServiceTestCase):
             "2",
         )
         self.assertIn("EVE EVADER", str(repeat))
-        report = self.cli_ok("inspection", "report", "--from", DAY, "--to", "2026-12-25")
+        report = self.cli_ok(
+            "inspection", "report", "--from", DAY, "--to", "2026-12-25"
+        )
         self.assertIn("INS7", str(report) + str(checks))
 
     def test_validator_fault_report_and_repair(self) -> None:
@@ -153,9 +159,13 @@ class InspectionCliTests(ServiceTestCase):
             "--on",
             DAY,
         )
-        self.assert_fields(fault, station_code="CRD", device_code="GATE4", status="open")
+        self.assert_fields(
+            fault, station_code="CRD", device_code="GATE4", status="open"
+        )
         open_faults = self.cli_list("inspection", "fault-list", "--station", "CRD")
-        self.assertEqual([row["reference"] for row in open_faults], [fault["reference"]])
+        self.assertEqual(
+            [row["reference"] for row in open_faults], [fault["reference"]]
+        )
         repaired = self.cli_ok(
             "inspection",
             "fault-repair",

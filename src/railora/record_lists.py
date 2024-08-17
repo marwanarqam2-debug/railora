@@ -46,7 +46,9 @@ def filtered_list(
     params: list[object] = []
     for column, value in zip(columns, filters, strict=True):
         alternatives = column.split(" OR ")
-        clauses.append("(? IS NULL OR " + " OR ".join(f"{alt} = ?" for alt in alternatives) + ")")
+        clauses.append(
+            "(? IS NULL OR " + " OR ".join(f"{alt} = ?" for alt in alternatives) + ")"
+        )
         params.extend([value] * (len(alternatives) + 1))
     grouping = f" GROUP BY {group_by}" if group_by else ""
     return store.query(
@@ -103,7 +105,9 @@ def station_code_or_none(store: Store, code: str | None) -> str | None:
     wanted = values.require_code(code, field="station code")
     row = store.fetchone("SELECT code FROM stations WHERE code = ?", (wanted,))
     if row is None:
-        raise NotFoundError(f"station {wanted} does not exist", code="station_not_found")
+        raise NotFoundError(
+            f"station {wanted} does not exist", code="station_not_found"
+        )
     return str(row["code"])
 
 
@@ -137,7 +141,9 @@ def register_list_factory(
         if unknown:
             raise ValidationError(f"unknown list filter(s): {', '.join(unknown)}")
         key = key_validator(store, kwargs.get(key_keyword))
-        bound = tuple((column, validate(kwargs.get(name))) for name, column, validate in filters)
+        bound = tuple(
+            (column, validate(kwargs.get(name))) for name, column, validate in filters
+        )
         return station_filtered_list(
             store, select, factory, order, key, *bound, station_column=key_column
         )
@@ -168,7 +174,9 @@ def station_list_factory(
 # A store-aware list filter: the keywords it consumes, the column it
 # binds, and how those keywords become the bound value. Most filters
 # consume one keyword; a section filter consumes the from/to pair.
-StoreFilterSpec = tuple[tuple[str, ...], str, Callable[[Any, dict[str, object]], object]]
+StoreFilterSpec = tuple[
+    tuple[str, ...], str, Callable[[Any, dict[str, object]], object]
+]
 
 
 def choice_filter(
@@ -194,7 +202,9 @@ def choice_filters(
     (keyword, column, choices[, field]) states the same once.
     """
     return tuple(
-        choice_filter(spec[0], spec[1], spec[2], field=spec[3] if len(spec) > 3 else spec[0])
+        choice_filter(
+            spec[0], spec[1], spec[2], field=spec[3] if len(spec) > 3 else spec[0]
+        )
         for spec in specs
     )
 
@@ -204,7 +214,9 @@ def date_filter(keyword: str, column: str, *, field: str = "on") -> StoreFilterS
     return (
         (keyword,),
         column,
-        lambda _store, kw: values.date_or_none(cast("str | None", kw.get(keyword)), field=field),
+        lambda _store, kw: values.date_or_none(
+            cast("str | None", kw.get(keyword)), field=field
+        ),
     )
 
 
@@ -213,7 +225,9 @@ def code_filter(keyword: str, column: str, *, field: str) -> StoreFilterSpec:
     return (
         (keyword,),
         column,
-        lambda _store, kw: values.code_or_none(cast("str | None", kw.get(keyword)), field=field),
+        lambda _store, kw: values.code_or_none(
+            cast("str | None", kw.get(keyword)), field=field
+        ),
     )
 
 
@@ -242,7 +256,9 @@ def _crew_id(store: Store, code: str | None) -> int | None:
     wanted = values.require_code(code, field="crew code")
     row = store.fetchone("SELECT id FROM crew_members WHERE code = ?", (wanted,))
     if row is None:
-        raise NotFoundError(f"crew member {wanted} does not exist", code="crew_not_found")
+        raise NotFoundError(
+            f"crew member {wanted} does not exist", code="crew_not_found"
+        )
     return int(row["id"])
 
 

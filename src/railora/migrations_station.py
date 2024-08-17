@@ -28,7 +28,8 @@ _VOCAB_AREA_CONCOURSE = ms.checked(
     "area", "'concourse', 'platform', 'gateline', 'subway', 'footbridge', 'ticket_hall'"
 )
 _VOCAB_KIND_QUEUE = ms.checked(
-    "kind", "'queue', 'one_way', 'holding', 'entry_metering', 'platform_closure', 'exit_only'"
+    "kind",
+    "'queue', 'one_way', 'holding', 'entry_metering', 'platform_closure', 'exit_only'",
 )
 _VOCAB_STATUS_PLANNED_2 = ms.checked(
     "status", "'planned', 'active', 'lifted', 'cancelled'", "planned"
@@ -39,7 +40,8 @@ _VOCAB_AREA_CONCOURSE_2 = ms.checked(
     "'subway', 'retail', 'facility'",
 )
 _VOCAB_KIND_STUCK_CLOSED = ms.checked(
-    "kind", "'stuck_closed', 'stuck_open', 'rejecting_valid', 'power_loss', 'reader_fault', 'alarm'"
+    "kind",
+    "'stuck_closed', 'stuck_open', 'rejecting_valid', 'power_loss', 'reader_fault', 'alarm'",
 )
 
 STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
@@ -81,7 +83,9 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 dispatcher_code TEXT NOT NULL REFERENCES crew_members(code),
                 {
                 ms.checked(
-                    "status", "'planned', 'ready', 'dispatched', 'held', 'cancelled'", "planned"
+                    "status",
+                    "'planned', 'ready', 'dispatched', 'held', 'cancelled'",
+                    "planned",
                 )
             }
                 doors_checked INTEGER NOT NULL DEFAULT 0 CHECK (doors_checked IN (0, 1)),
@@ -166,7 +170,11 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CREATE TABLE vulnerable_cases (
                 {ms.REFERENCE_ID}
                 {ms.STATION_FK}
-                {ms.checked("kind", "'lost_child', 'vulnerable_adult', 'separated_group'")}
+                {
+                ms.checked(
+                    "kind", "'lost_child', 'vulnerable_adult', 'separated_group'"
+                )
+            }
                 {
                 ms.checked(
                     "status",

@@ -45,7 +45,9 @@ def complaints_report(store: Store, from_date: str, to_date: str) -> values.Repo
     start, end = values.parse_date_range(from_date, to_date, max_days=3660)
     first, last = start.isoformat(), end.isoformat()
     filed = store.scalar_int(
-        "SELECT COUNT(*) AS n FROM complaints WHERE filed_on BETWEEN ? AND ?", (first, last), "n"
+        "SELECT COUNT(*) AS n FROM complaints WHERE filed_on BETWEEN ? AND ?",
+        (first, last),
+        "n",
     )
     resolved_rows = records.dict_rows(
         store,
@@ -79,7 +81,9 @@ def complaints_report(store: Store, from_date: str, to_date: str) -> values.Repo
         (first, last),
     )
     reopened = store.scalar_int(
-        "SELECT COUNT(*) AS n FROM complaints WHERE reopened_on BETWEEN ? AND ?", (first, last), "n"
+        "SELECT COUNT(*) AS n FROM complaints WHERE reopened_on BETWEEN ? AND ?",
+        (first, last),
+        "n",
     )
     escalated = store.scalar_int(
         "SELECT COUNT(*) AS n FROM complaints WHERE filed_on BETWEEN ? AND ? "
@@ -114,7 +118,9 @@ def complaints_report(store: Store, from_date: str, to_date: str) -> values.Repo
         },
         "payouts_by_outcome": payouts,
         "total_payout_cents": sum(int(str(row["amount_cents"])) for row in payouts),
-        "total_payout": values.format_money(sum(int(str(row["amount_cents"])) for row in payouts)),
+        "total_payout": values.format_money(
+            sum(int(str(row["amount_cents"])) for row in payouts)
+        ),
         "repeat_complainants": repeats,
         "reopened": reopened,
         "escalated": escalated,

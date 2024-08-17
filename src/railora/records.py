@@ -177,8 +177,12 @@ class Record:
         extra = money_fields(
             **{name: getattr(self, attr) for name, attr in self.presentation_money}
         )
-        extra.update({name: getattr(self, attr) for name, attr in self.presentation_computed})
-        extra.update({name: getattr(self, name).isoformat() for name in self.presentation_dates})
+        extra.update(
+            {name: getattr(self, attr) for name, attr in self.presentation_computed}
+        )
+        extra.update(
+            {name: getattr(self, name).isoformat() for name in self.presentation_dates}
+        )
         extra.update(
             {
                 name: values.format_clock(minutes) if minutes is not None else None
@@ -272,7 +276,9 @@ def spec_row(record: object, spec: str) -> values.Report:
     return row
 
 
-def dict_rows(store: Store, sql: str, params: tuple[object, ...]) -> list[values.Report]:
+def dict_rows(
+    store: Store, sql: str, params: tuple[object, ...]
+) -> list[values.Report]:
     """Query rows as plain dicts, for detail views assembled from joins."""
     return [dict(row) for row in store.fetchall(sql, params)]
 
@@ -290,7 +296,9 @@ def inspection_dated(
     return entry
 
 
-def clock_presentation(start_min: int, end_min: int, day: str, **extra: object) -> values.Report:
+def clock_presentation(
+    start_min: int, end_min: int, day: str, **extra: object
+) -> values.Report:
     """A dated clock window plus its date, for route-like records."""
     return {**clock_window(start_min, end_min), "date": day, **extra}
 

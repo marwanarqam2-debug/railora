@@ -16,7 +16,9 @@ def _final(case: ServiceTestCase, report: dict[str, object]) -> dict[str, object
 
 
 class PunctualityMeasureTests(ServiceTestCase):
-    def _second_train(self, code: str, dep: str, final_actual: str, **kwargs: object) -> None:
+    def _second_train(
+        self, code: str, dep: str, final_actual: str, **kwargs: object
+    ) -> None:
         build_service(self.store, code, dep=dep, publish=True)
         planned_final = parse_clock(dep) + 30
         delay = parse_clock(final_actual) - planned_final
@@ -98,7 +100,10 @@ class PunctualityMeasureTests(ServiceTestCase):
     def test_superseded_record_does_not_vote_twice(self) -> None:
         first = self.record_actual(3, "arrival", "09:50", reason="signal")
         running.correct_record(
-            self.store, "sam", first.reference, running.ActualReport(parse_clock("09:32"))
+            self.store,
+            "sam",
+            first.reference,
+            running.ActualReport(parse_clock("09:32")),
         )
         final = _final(self, punctuality.measure(self.store, DAY, DAY))
         self.assertEqual(final["measured"], 1)
@@ -108,13 +113,21 @@ class PunctualityMeasureTests(ServiceTestCase):
         self.record_actual(3, "arrival", "09:40", reason="weather")
         route = punctuality.checked_scope(self.store, "route", "alp-crd")
         self.assertEqual(route.code, "ALP-CRD")
-        self.assertEqual(punctuality.measure(self.store, DAY, DAY, route)["services"], 1)
+        self.assertEqual(
+            punctuality.measure(self.store, DAY, DAY, route)["services"], 1
+        )
         reverse = punctuality.checked_scope(self.store, "route", "CRD-ALP")
-        self.assertEqual(punctuality.measure(self.store, DAY, DAY, reverse)["services"], 0)
+        self.assertEqual(
+            punctuality.measure(self.store, DAY, DAY, reverse)["services"], 0
+        )
         station = punctuality.checked_scope(self.store, "station", "BRK")
-        self.assertEqual(punctuality.measure(self.store, DAY, DAY, station)["services"], 1)
+        self.assertEqual(
+            punctuality.measure(self.store, DAY, DAY, station)["services"], 1
+        )
         freight = punctuality.checked_scope(self.store, "service_kind", "freight")
-        self.assertEqual(punctuality.measure(self.store, DAY, DAY, freight)["services"], 0)
+        self.assertEqual(
+            punctuality.measure(self.store, DAY, DAY, freight)["services"], 0
+        )
 
     def test_scope_validation_refuses_nonsense(self) -> None:
         with self.assert_error("performance_scope_code"):
@@ -159,7 +172,9 @@ class PunctualityMeasureTests(ServiceTestCase):
     def test_ppm_threshold_is_the_callers_promise(self) -> None:
         self.record_actual(3, "arrival", "09:38", reason="congestion")
         at_five = _final(self, punctuality.measure(self.store, DAY, DAY))
-        at_ten = _final(self, punctuality.measure(self.store, DAY, DAY, ppm_threshold_min=10))
+        at_ten = _final(
+            self, punctuality.measure(self.store, DAY, DAY, ppm_threshold_min=10)
+        )
         self.assertEqual(at_five["ppm_percent"], 0.0)
         self.assertEqual(at_ten["ppm_percent"], 100.0)
         with self.assert_error("validation_error"):

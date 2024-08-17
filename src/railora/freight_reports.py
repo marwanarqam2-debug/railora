@@ -28,12 +28,20 @@ def consignment_events(store: Store, reference: str) -> list[freight.Consignment
     )
 
 
-_FREIGHT_REPORT_FIELDS = ("consignments", "weight_kg", "revenue_cents", "demurrage_cents")
+_FREIGHT_REPORT_FIELDS = (
+    "consignments",
+    "weight_kg",
+    "revenue_cents",
+    "demurrage_cents",
+)
 
 
 def _report_group(row: sqlite3.Row) -> values.Report:
     group = records.dict_factory(
-        "commodity", "status", *_FREIGHT_REPORT_FIELDS, int_fields=_FREIGHT_REPORT_FIELDS
+        "commodity",
+        "status",
+        *_FREIGHT_REPORT_FIELDS,
+        int_fields=_FREIGHT_REPORT_FIELDS,
     )(row)
     group["revenue"] = values.format_money(records.as_int(group["revenue_cents"]))
     return group

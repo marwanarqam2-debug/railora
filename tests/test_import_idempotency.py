@@ -35,7 +35,9 @@ class ImportIdempotencyTests(RailoraTestCase):
 
     def test_same_code_different_facts_still_conflicts(self) -> None:
         interchange.import_network(self.store, "sam", payload(station("ALP")))
-        result = interchange.import_network(self.store, "sam", payload(station("ALP", platforms=9)))
+        result = interchange.import_network(
+            self.store, "sam", payload(station("ALP", platforms=9))
+        )
         self.assertTrue(result["partial"])
         self.assertEqual(result["imported"]["stations"], 0)
 

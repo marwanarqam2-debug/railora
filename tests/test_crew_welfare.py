@@ -22,7 +22,9 @@ class CrewWelfareTests(ServiceTestCase):
         return crew_welfare.open_case(
             self.store,
             "sam",
-            crew_welfare.CaseDraft("DRV1", "incident", DAY, "pat", incident_id=incident.id),
+            crew_welfare.CaseDraft(
+                "DRV1", "incident", DAY, "pat", incident_id=incident.id
+            ),
         )
 
     def test_case_lifecycle_with_phased_return(self) -> None:
@@ -41,12 +43,19 @@ class CrewWelfareTests(ServiceTestCase):
             self.store,
             "pat",
             crew_welfare.CheckDraft(
-                "DRV1", "post_incident", "2026-12-26", support_case_reference=case.reference
+                "DRV1",
+                "post_incident",
+                "2026-12-26",
+                support_case_reference=case.reference,
             ),
         )
-        crew_welfare.transition_support_case(self.store, "pat", case.reference, "supporting")
+        crew_welfare.transition_support_case(
+            self.store, "pat", case.reference, "supporting"
+        )
         with self.assert_error("support_return_date"):
-            crew_welfare.transition_support_case(self.store, "pat", case.reference, "returned")
+            crew_welfare.transition_support_case(
+                self.store, "pat", case.reference, "returned"
+            )
         returned = crew_welfare.transition_support_case(
             self.store,
             "pat",
@@ -66,7 +75,9 @@ class CrewWelfareTests(ServiceTestCase):
             note="Day duties only for a fortnight",
         )
         self.assertEqual(completed.checker, "pat")
-        closed = crew_welfare.transition_support_case(self.store, "pat", case.reference, "closed")
+        closed = crew_welfare.transition_support_case(
+            self.store, "pat", case.reference, "closed"
+        )
         self.assertEqual((closed.status, closed.closed_by), ("closed", "pat"))
         detail = crew_welfare.case_detail(self.store, case.reference)
         self.assertEqual(detail["checks_completed"], 1)
@@ -84,7 +95,9 @@ class CrewWelfareTests(ServiceTestCase):
             self.open("spad")
         assault = self.open("assault")
         with self.assert_error("support_outcome"):
-            crew_welfare.transition_support_case(self.store, "pat", assault.reference, "closed")
+            crew_welfare.transition_support_case(
+                self.store, "pat", assault.reference, "closed"
+            )
         closed = crew_welfare.transition_support_case(
             self.store,
             "pat",
@@ -139,7 +152,10 @@ class CrewWelfareTests(ServiceTestCase):
                 self.store,
                 "pat",
                 crew_welfare.CheckDraft(
-                    "CON1", "post_incident", "2026-12-26", support_case_reference=case.reference
+                    "CON1",
+                    "post_incident",
+                    "2026-12-26",
+                    support_case_reference=case.reference,
                 ),
             )
         listed = crew_welfare.list_cases(self.store, crew_code="DRV1", status="open")

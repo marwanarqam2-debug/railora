@@ -60,7 +60,9 @@ def _defect_score(store: Store, code: str, day: date) -> tuple[float, values.Rep
     return max(0.0, 100.0 - penalty), detail
 
 
-def _inspection_score(store: Store, code: str, day: date) -> tuple[float | None, values.Report]:
+def _inspection_score(
+    store: Store, code: str, day: date
+) -> tuple[float | None, values.Report]:
     judged: list[float] = []
     regimes: dict[str, object] = {}
     for regime in structure_inspections.REGIMES:
@@ -73,7 +75,9 @@ def _inspection_score(store: Store, code: str, day: date) -> tuple[float | None,
             continue
         regimes[regime] = {"last_inspected_on": latest, "due_on": due.isoformat()}
         overdue_days = (day - due).days
-        judged.append(100.0 if overdue_days <= 0 else max(0.0, 100.0 - overdue_days / 3.65))
+        judged.append(
+            100.0 if overdue_days <= 0 else max(0.0, 100.0 - overdue_days / 3.65)
+        )
     if not judged:
         return None, {"regimes": regimes}
     return round(sum(judged) / len(judged), 1), {"regimes": regimes}
@@ -112,9 +116,12 @@ def _event_score(store: Store, code: str, day: date) -> tuple[float, values.Repo
         for watch in structure_events.list_watches(store, structure_code=code)
         if watch.in_force_on(day)
     ]
-    penalty = sum({"none": 2, "minor": 8, "major": 25, "critical": 50}[s.damage] for s in recent)
+    penalty = sum(
+        {"none": 2, "minor": 8, "major": 25, "critical": 50}[s.damage] for s in recent
+    )
     penalty += sum(
-        {"normal": 0, "watch": 5, "warning": 15, "alarm": 30}[w.effective_level] for w in watches
+        {"normal": 0, "watch": 5, "warning": 15, "alarm": 30}[w.effective_level]
+        for w in watches
     )
     return max(0.0, 100.0 - penalty), {
         "strikes_last_year": len(recent),
@@ -128,12 +135,19 @@ def health_index(store: Store, structure_code: str, *, on_date: str) -> values.R
     structure = structures.get_structure(store, structure_code)
     live = [
         row
-        for row in structure_restrictions.list_restrictions(store, structure_code=structure.code)
+        for row in structure_restrictions.list_restrictions(
+            store, structure_code=structure.code
+        )
         if row.in_force_on(index_day)
     ]
     restriction_score = 100.0
     for row in live:
-        restriction_score -= {"closure": 100, "speed": 30, "axle_load": 20, "gauge": 20}[row.kind]
+        restriction_score -= {
+            "closure": 100,
+            "speed": 30,
+            "axle_load": 20,
+            "gauge": 20,
+        }[row.kind]
     components: dict[str, tuple[float | None, values.Report]] = {
         "condition": (
             float(_CONDITION_SCORE[structure.condition_grade]),
@@ -149,7 +163,9 @@ def health_index(store: Store, structure_code: str, *, on_date: str) -> values.R
         "events": _event_score(store, structure.code, index_day),
     }
     judged_weight = sum(
-        _WEIGHTS[name] for name, (score, _detail) in components.items() if score is not None
+        _WEIGHTS[name]
+        for name, (score, _detail) in components.items()
+        if score is not None
     )
     weighted = sum(
         _WEIGHTS[name] * (score or 0.0)
@@ -193,13 +209,16 @@ def health_register(store: Store, *, register_day: date) -> values.Report:
         "poor_or_worse": sum(
             1
             for entry in entries
-            if isinstance(entry["health_index"], (int, float)) and entry["health_index"] < 60
+            if isinstance(entry["health_index"], (int, float))
+            and entry["health_index"] < 60
         ),
         "partial": any(bool(entry["partial"]) for entry in entries),
     }
 
 
-def structure_plan(store: Store, *, on_date: str, horizon_days: int = 365) -> values.Report:
+def structure_plan(
+    store: Store, *, on_date: str, horizon_days: int = 365
+) -> values.Report:
     """Forward plan: examinations, defect deadlines, works, tests.
 
     Everything falling due inside the horizon, plus everything
@@ -213,7 +232,9 @@ def structure_plan(store: Store, *, on_date: str, horizon_days: int = 365) -> va
         if structure.status == "retired":
             continue
         for regime in structure_inspections.REGIMES:
-            latest = structure_inspections.latest_inspection_on(store, structure.code, regime)
+            latest = structure_inspections.latest_inspection_on(
+                store, structure.code, regime
+            )
             due = structure_inspections.regime_due_on(latest, regime) or day
             if due <= until:
                 examinations.append(
@@ -234,7 +255,8 @@ def structure_plan(store: Store, *, on_date: str, horizon_days: int = 365) -> va
     works = [
         work.to_dict()
         for work in structure_inspections.list_works(store)
-        if work.status in ("planned", "approved", "in_progress") and work.planned_on <= str(until)
+        if work.status in ("planned", "approved", "in_progress")
+        and work.planned_on <= str(until)
     ]
     tests = [
         entry.dated_dict(day)
@@ -253,7 +275,9 @@ def structure_plan(store: Store, *, on_date: str, horizon_days: int = 365) -> va
         defects=defects,
         works=works,
         system_tests=tests,
-        estimated_works_cents=sum(records.as_int(work["estimated_cents"]) for work in works),
+        estimated_works_cents=sum(
+            records.as_int(work["estimated_cents"]) for work in works
+        ),
         partial=overdue_any,
     )
 
@@ -265,7 +289,9 @@ def structure_report(store: Store, first: str, last: str) -> values.Report:
         "SELECT kind AS kind, status AS status, COUNT(*) AS structures "
         "FROM structures GROUP BY kind, status ORDER BY kind, status",
         (),
-        records.int_dict_factory("kind", "status", "structures", text_fields=("kind", "status")),
+        records.int_dict_factory(
+            "kind", "status", "structures", text_fields=("kind", "status")
+        ),
     )
     examinations = store.query(
         "SELECT regime AS regime, severity AS severity, COUNT(*) AS examinations "
@@ -287,7 +313,9 @@ def structure_report(store: Store, first: str, last: str) -> values.Report:
         ),
     )
     works = [
-        work for work in structure_inspections.list_works(store) if first <= work.planned_on <= last
+        work
+        for work in structure_inspections.list_works(store)
+        if first <= work.planned_on <= last
     ]
     strikes = [
         strike
@@ -319,7 +347,9 @@ def snapshot(store: Store, *, snapshot_day: date) -> values.Report:
     register = structures.list_structures(store)
     live = [entry for entry in register if entry.status != "retired"]
     defects = [
-        defect for defect in structure_inspections.list_defects(store) if defect.status != "closed"
+        defect
+        for defect in structure_inspections.list_defects(store)
+        if defect.status != "closed"
     ]
     restrictions = [
         row
@@ -327,7 +357,9 @@ def snapshot(store: Store, *, snapshot_day: date) -> values.Report:
         if row.in_force_on(snapshot_day)
     ]
     systems = structure_systems.list_systems(store)
-    present_kinds = [k for k in structures.STRUCTURE_KINDS if any(e.kind == k for e in live)]
+    present_kinds = [
+        k for k in structures.STRUCTURE_KINDS if any(e.kind == k for e in live)
+    ]
     return {
         "structures": len(live),
         "by_kind": records.ranked_counter(
@@ -345,7 +377,9 @@ def snapshot(store: Store, *, snapshot_day: date) -> values.Report:
         "closures_in_force": sum(1 for row in restrictions if row.kind == "closure"),
         "failed_systems": sum(1 for entry in systems if entry.status == "failed"),
         "open_strikes": sum(
-            1 for strike in structure_events.list_strikes(store) if strike.status != "closed"
+            1
+            for strike in structure_events.list_strikes(store)
+            if strike.status != "closed"
         ),
         "watches_in_force": len(
             structure_events.list_watches(store, on_date=snapshot_day.isoformat())

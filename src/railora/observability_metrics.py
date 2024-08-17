@@ -47,7 +47,9 @@ def _data_quality_lines(store: Store) -> list[str]:
                 check = str(finding["check"])
                 by_check[check] = by_check.get(check, 0) + _finding_issues(finding)
     for check in sorted(by_check):
-        lines.append(f'railora_data_quality_by_check{{check="{check}"}} {by_check[check]}')
+        lines.append(
+            f'railora_data_quality_by_check{{check="{check}"}} {by_check[check]}'
+        )
     lines.append("# HELP railora_tables_scanned Registers covered by coherence checks.")
     lines.append("# TYPE railora_tables_scanned gauge")
     lines.append(f"railora_tables_scanned {quality['tables_scanned']}")
@@ -97,7 +99,11 @@ def metrics_text(store: Store) -> str:
         ("railora_signals_by_status", "signals", "status"),
         ("railora_signal_failures_by_status", "signal_failures", "status"),
         ("railora_interlocking_routes_by_status", "interlocking_routes", "status"),
-        ("railora_degraded_authorisations_by_status", "degraded_authorisations", "status"),
+        (
+            "railora_degraded_authorisations_by_status",
+            "degraded_authorisations",
+            "status",
+        ),
         ("railora_weather_readings_by_status", "weather_readings", "status"),
         ("railora_weather_restrictions_by_status", "weather_restrictions", "status"),
         ("railora_treatment_runs_by_status", "treatment_runs", "status"),
@@ -111,7 +117,11 @@ def metrics_text(store: Store) -> str:
         ("railora_crossings_by_status", "level_crossings", "status"),
         ("railora_crossing_events_by_status", "crossing_events", "status"),
         ("railora_crossing_proposals_by_status", "crossing_proposals", "status"),
-        ("railora_lineside_remedial_by_status", "lineside_inspections", "remedial_status"),
+        (
+            "railora_lineside_remedial_by_status",
+            "lineside_inspections",
+            "remedial_status",
+        ),
         ("railora_trespass_reports_by_status", "trespass_reports", "status"),
         ("railora_safety_assessments_by_status", "safety_assessments", "status"),
         ("railora_station_shifts_by_status", "station_shifts", "status"),
@@ -119,7 +129,11 @@ def metrics_text(store: Store) -> str:
         ("railora_crowd_controls_by_status", "crowd_controls", "status"),
         ("railora_evacuation_drills_by_status", "evacuation_drills", "status"),
         ("railora_vulnerable_cases_by_status", "vulnerable_cases", "status"),
-        ("railora_cleaning_remedial_by_status", "cleaning_inspections", "remedial_status"),
+        (
+            "railora_cleaning_remedial_by_status",
+            "cleaning_inspections",
+            "remedial_status",
+        ),
         ("railora_gateline_failures_by_status", "gateline_failures", "status"),
         ("railora_information_checks_by_accuracy", "information_checks", "accurate"),
         ("railora_structures_by_status", "structures", "status"),
@@ -129,14 +143,22 @@ def metrics_text(store: Store) -> str:
         ("railora_tunnel_systems_by_status", "tunnel_systems", "status"),
         ("railora_bridge_strikes_by_status", "bridge_strikes", "status"),
         ("railora_structure_watches_by_status", "structure_watches", "status"),
-        ("railora_structure_restrictions_by_status", "structure_restrictions", "status"),
+        (
+            "railora_structure_restrictions_by_status",
+            "structure_restrictions",
+            "status",
+        ),
         ("railora_feeders_by_status", "feeder_stations", "status"),
         ("railora_electrical_sections_by_status", "electrical_sections", "status"),
         ("railora_electrical_sections_by_kind", "electrical_sections", "kind"),
         ("railora_isolation_permits_by_status", "isolation_permits", "status"),
         ("railora_power_events_by_status", "power_events", "status"),
         ("railora_power_events_by_kind", "power_events", "kind"),
-        ("railora_pantograph_inspections_by_result", "pantograph_inspections", "result"),
+        (
+            "railora_pantograph_inspections_by_result",
+            "pantograph_inspections",
+            "result",
+        ),
         ("railora_diagrams_by_status", "unit_diagrams", "status"),
         ("railora_diagrams_by_kind", "unit_diagrams", "kind"),
         ("railora_diagram_legs_by_kind", "diagram_legs", "leg_kind"),
@@ -155,7 +177,11 @@ def metrics_text(store: Store) -> str:
         ("railora_regimes_by_status", "performance_regimes", "status"),
         ("railora_regimes_by_scope", "performance_regimes", "scope_kind"),
         ("railora_attributions_by_status", "delay_attributions", "status"),
-        ("railora_attributions_by_responsibility", "delay_attributions", "responsibility"),
+        (
+            "railora_attributions_by_responsibility",
+            "delay_attributions",
+            "responsibility",
+        ),
         ("railora_attributions_by_cause", "delay_attributions", "cause"),
         ("railora_improvement_plans_by_status", "improvement_plans", "status"),
         ("railora_improvement_actions_by_status", "improvement_actions", "status"),
@@ -192,7 +218,11 @@ def metrics_text(store: Store) -> str:
         ("railora_funding_tranches_by_source", "funding_tranches", "source"),
         ("railora_renewal_candidates_by_status", "renewal_candidates", "status"),
         ("railora_renewal_candidates_by_reason", "renewal_candidates", "reason"),
-        ("railora_candidate_assessments_by_verdict", "candidate_assessments", "verdict"),
+        (
+            "railora_candidate_assessments_by_verdict",
+            "candidate_assessments",
+            "verdict",
+        ),
         ("railora_capital_allocations_by_status", "capital_allocations", "status"),
         ("railora_renewal_links_by_status", "renewal_possession_links", "status"),
         ("railora_capital_spend_by_status", "capital_spend", "status"),
@@ -219,10 +249,20 @@ def metrics_text(store: Store) -> str:
         ("railora_enhancement_proposals_by_status", "enhancement_proposals", "status"),
         ("railora_enhancement_proposals_by_kind", "enhancement_proposals", "kind"),
         ("railora_engineering_access_by_status", "engineering_access", "status"),
-        ("railora_robustness_assessments_by_status", "robustness_assessments", "status"),
-        ("railora_robustness_assessments_by_rating", "robustness_assessments", "rating"),
+        (
+            "railora_robustness_assessments_by_status",
+            "robustness_assessments",
+            "status",
+        ),
+        (
+            "railora_robustness_assessments_by_rating",
+            "robustness_assessments",
+            "rating",
+        ),
     )
-    template = "SELECT ? AS metric, COLUMN AS status, COUNT(*) AS n FROM TABLE GROUP BY COLUMN"
+    template = (
+        "SELECT ? AS metric, COLUMN AS status, COUNT(*) AS n FROM TABLE GROUP BY COLUMN"
+    )
     status_rows = store.fetchall(
         " UNION ALL ".join(
             template.replace("TABLE", table).replace("COLUMN", column)

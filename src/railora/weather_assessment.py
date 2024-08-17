@@ -44,7 +44,9 @@ def _banded(value: int, bands: tuple[tuple[int, int], ...]) -> int | None:
     return None
 
 
-def assess(phenomenon: str, severity: str, measures: Mapping[str, int | None]) -> Assessment:
+def assess(
+    phenomenon: str, severity: str, measures: Mapping[str, int | None]
+) -> Assessment:
     """The speed the weather warrants, from its defining measurement.
 
     Bands are stated per phenomenon; severity then floors the answer,
@@ -74,7 +76,9 @@ def assess(phenomenon: str, severity: str, measures: Mapping[str, int | None]) -
     elif phenomenon == "heat" and temp_tenths_c is not None:
         limit = _banded(temp_tenths_c, ((450, 40), (400, 55), (350, 70), (320, 85)))
     elif phenomenon == "leaf_fall" and adhesion_risk is not None:
-        limit = _banded(adhesion_risk, ((85, 45), (70, 55), (55, 65), (40, 80), (25, 95)))
+        limit = _banded(
+            adhesion_risk, ((85, 45), (70, 55), (55, 65), (40, 80), (25, 95))
+        )
     elif phenomenon == "rain" and precip_tenths_mm is not None:
         limit = _banded(precip_tenths_mm, ((1000, 40), (500, 55), (250, 70), (100, 85)))
     elif phenomenon == "flood":
@@ -85,10 +89,16 @@ def assess(phenomenon: str, severity: str, measures: Mapping[str, int | None]) -
         limit = floor if limit is None else min(limit, floor)
     if closure:
         return Assessment(
-            None, closure=True, rationale=f"{phenomenon} at {severity} severity warrants closure"
+            None,
+            closure=True,
+            rationale=f"{phenomenon} at {severity} severity warrants closure",
         )
     if limit is None:
         return Assessment(
-            None, closure=False, rationale=f"{phenomenon} noted; no restriction warranted"
+            None,
+            closure=False,
+            rationale=f"{phenomenon} noted; no restriction warranted",
         )
-    return Assessment(limit, closure=False, rationale=f"{phenomenon} warrants at most {limit} km/h")
+    return Assessment(
+        limit, closure=False, rationale=f"{phenomenon} warrants at most {limit} km/h"
+    )

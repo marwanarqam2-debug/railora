@@ -58,7 +58,8 @@ def _standards() -> dict[str, values.Report]:
         "condition_points": {
             "standard": "condition evidence points",
             "value": ", ".join(
-                f"{grade} {points}" for grade, points in candidates.CONDITION_POINTS.items()
+                f"{grade} {points}"
+                for grade, points in candidates.CONDITION_POINTS.items()
             ),
             "unit": "points",
             "note": "age and defect evidence earn 100 each beside them",

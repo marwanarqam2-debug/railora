@@ -76,11 +76,15 @@ class ForecastDraft:
     note: str = ""
 
 
-def create_forecast(store: Store, actor: str | None, draft: ForecastDraft) -> RevenueForecast:
+def create_forecast(
+    store: Store, actor: str | None, draft: ForecastDraft
+) -> RevenueForecast:
     """Draft one period forecast on a stated basis."""
     first, last = values.year_range_text(draft.period_from, draft.period_to)
     basis = values.require_choice(draft.basis, FORECAST_BASES, field="basis")
-    expected_tickets = values.int_range(draft.expected_tickets, "expected_tickets", 0, 10000000)
+    expected_tickets = values.int_range(
+        draft.expected_tickets, "expected_tickets", 0, 10000000
+    )
     expected = values.int_range(draft.expected_cents, "expected_cents", 0, 10**11)
     confidence = values.int_range(draft.confidence_bp, "confidence_bp", 0, 10000)
     note = values.note_text(draft.note)
@@ -126,7 +130,9 @@ def set_forecast_status(
         actor,
         target,
         lambda: get_forecast(store, reference),
-        lambda forecast, _wanted: f"{forecast.basis} {forecast.period_from}..{forecast.period_to}",
+        lambda forecast, _wanted: (
+            f"{forecast.basis} {forecast.period_from}..{forecast.period_to}"
+        ),
     )
 
 
@@ -136,11 +142,17 @@ def forecast_view(store: Store, reference: str) -> values.Report:
     actual_cents = allocation.retained_revenue_cents(
         store, forecast.period_from, forecast.period_to
     )
-    actual_tickets = allocation.ticket_count(store, forecast.period_from, forecast.period_to)
+    actual_tickets = allocation.ticket_count(
+        store, forecast.period_from, forecast.period_to
+    )
     variance = records.variance_fields(forecast.expected_cents, actual_cents)
     accuracy_bp = None
     if forecast.expected_cents:
-        error_bp = abs(actual_cents - forecast.expected_cents) * 10000 // (forecast.expected_cents)
+        error_bp = (
+            abs(actual_cents - forecast.expected_cents)
+            * 10000
+            // (forecast.expected_cents)
+        )
         accuracy_bp = max(10000 - error_bp, 0)
     return {
         **forecast.to_dict(),
@@ -148,7 +160,9 @@ def forecast_view(store: Store, reference: str) -> values.Report:
         **money_fields(actual=actual_cents),
         **variance,
         "accuracy_bp": accuracy_bp,
-        "confidence_met": (accuracy_bp is not None and accuracy_bp >= forecast.confidence_bp),
+        "confidence_met": (
+            accuracy_bp is not None and accuracy_bp >= forecast.confidence_bp
+        ),
         "partial": forecast.status != "published",
     }
 
@@ -189,7 +203,9 @@ class EvasionSurvey(records.ReferencedRecord):
 _survey_from_row = records.row_factory(EvasionSurvey)
 
 get_survey = records.reference_getter(
-    "SELECT * FROM evasion_surveys WHERE reference = ?", _survey_from_row, "evasion survey"
+    "SELECT * FROM evasion_surveys WHERE reference = ?",
+    _survey_from_row,
+    "evasion survey",
 )
 
 list_surveys = records.list_factory(
@@ -225,11 +241,15 @@ def record_survey(store: Store, actor: str | None, draft: SurveyDraft) -> Evasio
             f"{invalid} invalid of {checked} checked is impossible",
             code="survey_invalid_above_checked",
         )
-    average = values.int_range(draft.average_fare_cents, "average_fare_cents", 0, 1000000)
+    average = values.int_range(
+        draft.average_fare_cents, "average_fare_cents", 0, 1000000
+    )
     note = values.note_text(draft.note)
     with store.mutation(actor) as who:
         station = (
-            network.get_station(store, draft.station_code).code if draft.station_code else None
+            network.get_station(store, draft.station_code).code
+            if draft.station_code
+            else None
         )
         reference = records.new_reference(store, "evasion_surveys", "EVS")
         insert_register(

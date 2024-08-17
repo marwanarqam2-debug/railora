@@ -40,13 +40,17 @@ def health_index(store: Store, electrical_code: str, *, on_date: str) -> values.
         "condition": _CONDITION_SCORE[health_section.condition_grade],
         "status": _STATUS_SCORE[health_section.status],
         "feeder": (
-            _FEEDER_SCORE[health_section.feeder_status] if health_section.feeder_status else None
+            _FEEDER_SCORE[health_section.feeder_status]
+            if health_section.feeder_status
+            else None
         ),
         "open_events": max(0, 100 - 25 * health_section.open_events),
         "active_permits": 60 if health_section.active_permits else 100,
     }
     judged_scores = [score for score in health_components.values() if score is not None]
-    health_score = round(sum(judged_scores) / len(judged_scores), 1) if judged_scores else 0.0
+    health_score = (
+        round(sum(judged_scores) / len(judged_scores), 1) if judged_scores else 0.0
+    )
     return {
         "electrical": health_section.code,
         "kind": health_section.kind,
@@ -59,7 +63,8 @@ def health_index(store: Store, electrical_code: str, *, on_date: str) -> values.
         "components": health_components,
         "open_events": health_section.open_events,
         "active_permits": health_section.active_permits,
-        "partial": health_section.status != "energised" or health_section.open_events > 0,
+        "partial": health_section.status != "energised"
+        or health_section.open_events > 0,
     }
 
 
@@ -78,7 +83,9 @@ def health_register(store: Store, *, on_date: str) -> values.Report:
         "as_of": register_day.isoformat(),
         "sections": register_entries,
         "count": len(register_entries),
-        "partial": any(bool(register_entry["partial"]) for register_entry in register_entries),
+        "partial": any(
+            bool(register_entry["partial"]) for register_entry in register_entries
+        ),
     }
 
 
@@ -93,10 +100,14 @@ def snapshot(store: Store, *, on_date: str) -> values.Report:
         "as_of": snapshot_day.isoformat(),
         "feeders": len(snapshot_feeders),
         "feeders_offline": sum(
-            1 for snapshot_feeder in snapshot_feeders if snapshot_feeder.status == "offline"
+            1
+            for snapshot_feeder in snapshot_feeders
+            if snapshot_feeder.status == "offline"
         ),
         "feeders_degraded": sum(
-            1 for snapshot_feeder in snapshot_feeders if snapshot_feeder.status == "degraded"
+            1
+            for snapshot_feeder in snapshot_feeders
+            if snapshot_feeder.status == "degraded"
         ),
         "total_capacity_kw": sum(
             snapshot_feeder.capacity_kw
@@ -110,16 +121,24 @@ def snapshot(store: Store, *, on_date: str) -> values.Report:
         ),
         "electrical_sections": len(snapshot_sections),
         "energised": sum(
-            1 for snapshot_section in snapshot_sections if snapshot_section.status == "energised"
+            1
+            for snapshot_section in snapshot_sections
+            if snapshot_section.status == "energised"
         ),
         "degraded": sum(
-            1 for snapshot_section in snapshot_sections if snapshot_section.status == "degraded"
+            1
+            for snapshot_section in snapshot_sections
+            if snapshot_section.status == "degraded"
         ),
         "isolated": sum(
-            1 for snapshot_section in snapshot_sections if snapshot_section.status == "isolated"
+            1
+            for snapshot_section in snapshot_sections
+            if snapshot_section.status == "isolated"
         ),
         "neutral_sections": sum(
-            1 for snapshot_section in snapshot_sections if snapshot_section.kind == "neutral"
+            1
+            for snapshot_section in snapshot_sections
+            if snapshot_section.kind == "neutral"
         ),
         "route_km_electrified": round(
             sum(
@@ -131,7 +150,9 @@ def snapshot(store: Store, *, on_date: str) -> values.Report:
             3,
         ),
         "active_permits": sum(
-            1 for snapshot_permit in snapshot_permits if snapshot_permit.status == "active"
+            1
+            for snapshot_permit in snapshot_permits
+            if snapshot_permit.status == "active"
         ),
         "open_events": sum(
             1
@@ -206,9 +227,13 @@ def power_report(store: Store, report_start: date, report_end: date) -> values.R
         events_by_severity[range_event.severity] = (
             events_by_severity.get(range_event.severity, 0) + 1
         )
-    total_outage_minutes = sum(range_event.outage_minutes or 0 for range_event in range_events)
+    total_outage_minutes = sum(
+        range_event.outage_minutes or 0 for range_event in range_events
+    )
     restored_events = [
-        range_event for range_event in range_events if range_event.outage_minutes is not None
+        range_event
+        for range_event in range_events
+        if range_event.outage_minutes is not None
     ]
     return {
         "events": len(range_events),
@@ -220,38 +245,55 @@ def power_report(store: Store, report_start: date, report_end: date) -> values.R
         if restored_events
         else None,
         "still_open": sum(
-            1 for range_event in range_events if range_event.status in ("open", "investigating")
+            1
+            for range_event in range_events
+            if range_event.status in ("open", "investigating")
         ),
         "permits_requested": len(all_permits),
         "permits_active": sum(
             1 for counted_permit in all_permits if counted_permit.status == "active"
         ),
         "permits_surrendered": sum(
-            1 for counted_permit in all_permits if counted_permit.status == "surrendered"
+            1
+            for counted_permit in all_permits
+            if counted_permit.status == "surrendered"
         ),
         "partial": any(
-            range_event.status in ("open", "investigating") for range_event in range_events
+            range_event.status in ("open", "investigating")
+            for range_event in range_events
         ),
     }
 
 
 @values.range_report
-def event_profile(store: Store, profile_start: date, profile_end: date) -> values.Report:
+def event_profile(
+    store: Store, profile_start: date, profile_end: date
+) -> values.Report:
     """Events by electrical section over a range, worst delay first."""
     events_by_section: dict[str, list[power_events.PowerEvent]] = {}
     for profile_event in power_events.list_events(store):
-        if profile_start.isoformat() <= profile_event.occurred_on <= profile_end.isoformat():
-            events_by_section.setdefault(profile_event.electrical_code, []).append(profile_event)
+        if (
+            profile_start.isoformat()
+            <= profile_event.occurred_on
+            <= profile_end.isoformat()
+        ):
+            events_by_section.setdefault(profile_event.electrical_code, []).append(
+                profile_event
+            )
     profile_entries = [
         {
             "electrical": profile_code,
             "events": len(section_events),
-            "delay_min": sum(profile_event.delay_min for profile_event in section_events),
+            "delay_min": sum(
+                profile_event.delay_min for profile_event in section_events
+            ),
             "outage_minutes": sum(
                 profile_event.outage_minutes or 0 for profile_event in section_events
             ),
             "critical": sum(
-                1 for profile_event in section_events if profile_event.severity == "critical"
+                1
+                for profile_event in section_events
+                if profile_event.severity == "critical"
             ),
         }
         for profile_code, section_events in events_by_section.items()
@@ -286,7 +328,9 @@ def condition_profile(store: Store, *, on_date: str) -> values.Report:
         )
     return {
         "as_of": condition_day.isoformat(),
-        "by_condition": records.ranked_counter(sections_by_condition, key="condition_grade"),
+        "by_condition": records.ranked_counter(
+            sections_by_condition, key="condition_grade"
+        ),
         "by_kind": records.ranked_counter(sections_by_kind, key="kind"),
         "route_km_by_kind": {
             condition_kind: round(
@@ -300,5 +344,6 @@ def condition_profile(store: Store, *, on_date: str) -> values.Report:
             )
             for condition_kind in sorted(sections_by_kind)
         },
-        "partial": sections_by_condition["poor"] + sections_by_condition["critical"] > 0,
+        "partial": sections_by_condition["poor"] + sections_by_condition["critical"]
+        > 0,
     }

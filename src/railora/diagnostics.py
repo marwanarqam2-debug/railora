@@ -52,7 +52,10 @@ def table_counts(store: Store) -> dict[str, int]:
         f'SELECT ? AS name, COUNT(*) AS rows FROM "{name}"'  # noqa: S608
         for name in names
     )
-    return {str(row["name"]): int(row["rows"]) for row in store.fetchall(query, tuple(names))}
+    return {
+        str(row["name"]): int(row["rows"])
+        for row in store.fetchall(query, tuple(names))
+    }
 
 
 def export_summary(store: Store) -> values.Report:
@@ -66,7 +69,9 @@ def export_summary(store: Store) -> values.Report:
     differ in content, not size.
     """
     payload = interchange.export_network(store)
-    counts = {key: len(value) for key, value in payload.items() if isinstance(value, list)}
+    counts = {
+        key: len(value) for key, value in payload.items() if isinstance(value, list)
+    }
     return {
         "format": payload["format"],
         "version": payload["version"],
@@ -150,7 +155,11 @@ def checks(
     warnings = health["warnings"]
     warning_total = sum(warnings.values()) if isinstance(warnings, dict) else 0
     verdicts = [
-        {"check": "integrity", "ok": health["integrity"] == "ok", "detail": health["integrity"]},
+        {
+            "check": "integrity",
+            "ok": health["integrity"] == "ok",
+            "detail": health["integrity"],
+        },
         {
             "check": "schema",
             "ok": True,
@@ -189,7 +198,9 @@ def checks(
         verdicts.append(
             {
                 "check": "storage",
-                "ok": not (isinstance(free_percent, (int, float)) and free_percent > 50.0),
+                "ok": not (
+                    isinstance(free_percent, (int, float)) and free_percent > 50.0
+                ),
                 "detail": (
                     f"{storage['database_bytes']} bytes, {free_percent}% freelist, "
                     f"{storage['empty_table_count']} empty tables"
@@ -426,7 +437,9 @@ def coherence_summary(quality: values.Report) -> values.Report:
         ranked = _ranked(split[severity][0])
         queue_issues = issues_by_severity[severity]
         summary[f"{severity}_issues"] = queue_issues
-        summary[f"{severity}_issue_share_percent"] = _share_percent(queue_issues, total_issues)
+        summary[f"{severity}_issue_share_percent"] = _share_percent(
+            queue_issues, total_issues
+        )
         summary[f"worst_{severity}_family_total_share_percent"] = _share_percent(
             ranked[0][1], total_issues
         )

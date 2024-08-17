@@ -57,7 +57,9 @@ FINANCE_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "credit_headroom": (
             "credit headroom",
-            ("Limit minus exposure; a charge must fit inside it before it may be raised at all."),
+            (
+                "Limit minus exposure; a charge must fit inside it before it may be raised at all."
+            ),
         ),
         "over_limit_account": (
             "over-limit account",
@@ -96,7 +98,9 @@ FINANCE_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "confidence_claim": (
             "confidence claim",
-            ("The accuracy a forecast asserted when published, judged later without restating it."),
+            (
+                "The accuracy a forecast asserted when published, judged later without restating it."
+            ),
         ),
         "leakage_estimate": (
             "leakage estimate",
@@ -114,7 +118,9 @@ FINANCE_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "points_liability": (
             "points liability",
-            ("Outstanding loyalty points at a cent each: travel already promised, not yet taken."),
+            (
+                "Outstanding loyalty points at a cent each: travel already promised, not yet taken."
+            ),
         ),
         "voucher_liability": (
             "voucher liability",
@@ -125,7 +131,9 @@ FINANCE_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "pass_deferred_revenue": (
             "pass deferred revenue",
-            ("Season pass money earned over travel days, not on the day the pass was sold."),
+            (
+                "Season pass money earned over travel days, not on the day the pass was sold."
+            ),
         ),
         "advance_cash": (
             "advance cash",

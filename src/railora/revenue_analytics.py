@@ -43,7 +43,10 @@ def digest(store: Store, from_date: str, to_date: str, *, day: date) -> values.R
         attention.append({"kind": "corporate_over_limit", "account": code})
     if not alloc["shares_complete"]:
         attention.append(
-            {"kind": "allocation_shares_incomplete", "share_bp": alloc["covering_share_bp"]}
+            {
+                "kind": "allocation_shares_incomplete",
+                "share_bp": alloc["covering_share_bp"],
+            }
         )
     for reference in values.text_rows(forecast["confidence_missed"]):
         attention.append({"kind": "forecast_confidence_missed", "forecast": reference})

@@ -108,7 +108,12 @@ class RunningRecord(StopEventRecord):
     service_date: str = ""
     supersedes_reference: str | None = None
 
-    presentation_drop_extra = ("service_id", "supersedes_id", "planned_min", "actual_min")
+    presentation_drop_extra = (
+        "service_id",
+        "supersedes_id",
+        "planned_min",
+        "actual_min",
+    )
     presentation_clocks = (("planned", "planned_min"), ("actual", "actual_min"))
     presentation_computed = (("late", "late"),)
 
@@ -261,7 +266,9 @@ def record_actual(
         service = timetable.get_service(store, event.service_code, event.service_date)
         require_runnable(service)
         stop, planned = planned_event(service, event.stop_seq, event.event_kind)
-        delay, checked_reason = _checked_delay(planned, report.actual_min, report.reason)
+        delay, checked_reason = _checked_delay(
+            planned, report.actual_min, report.reason
+        )
         live = store.fetchone(
             "SELECT reference FROM running_records WHERE service_id = ? "
             "AND stop_seq = ? AND event_kind = ? AND status = 'live'",
@@ -283,7 +290,12 @@ def record_actual(
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 *stop_event_values(
-                    reference, service.id, stop.seq, stop.station_code, event.event_kind, planned
+                    reference,
+                    service.id,
+                    stop.seq,
+                    stop.station_code,
+                    event.event_kind,
+                    planned,
                 ),
                 report.actual_min,
                 delay,
@@ -291,7 +303,12 @@ def record_actual(
                 checked_source,
                 checked_note,
             ),
-            ("running.record", "running_record", reference, f"{service.ref} {delay:+d}m"),
+            (
+                "running.record",
+                "running_record",
+                reference,
+                f"{service.ref} {delay:+d}m",
+            ),
         )
     observability.log_event(
         "running.recorded",
@@ -320,12 +337,15 @@ def correct_record(
                 f"running record {current.reference} is already {current.status}",
                 code="running_not_live",
             )
-        service = timetable.get_service(store, current.service_code, current.service_date)
+        service = timetable.get_service(
+            store, current.service_code, current.service_date
+        )
         delay, checked_reason = _checked_delay(
             current.planned_min, report.actual_min, report.reason
         )
         store.execute(
-            "UPDATE running_records SET status = 'superseded' WHERE id = ?", (current.id,)
+            "UPDATE running_records SET status = 'superseded' WHERE id = ?",
+            (current.id,),
         )
         _check_order(store, service, current.planned_min, report.actual_min)
         new_reference = records.new_reference(store, "running_records", "RUN")
@@ -351,7 +371,12 @@ def correct_record(
                 current.id,
                 checked_note,
             ),
-            ("running.correct", "running_record", new_reference, f"supersedes {current.reference}"),
+            (
+                "running.correct",
+                "running_record",
+                new_reference,
+                f"supersedes {current.reference}",
+            ),
         )
     observability.log_event(
         "running.corrected",

@@ -38,7 +38,12 @@ class AssetTestCase(ServiceTestCase):
         self, code: str, kind: str, station: str, **overrides: object
     ) -> assets.Asset:
         return self.add_asset(
-            code, kind=kind, section_from=None, section_to=None, station_code=station, **overrides
+            code,
+            kind=kind,
+            section_from=None,
+            section_to=None,
+            station_code=station,
+            **overrides,
         )
 
     def impose(
@@ -76,11 +81,17 @@ class AssetTestCase(ServiceTestCase):
 class RegisterTests(AssetTestCase):
     def test_defaults_by_kind_and_derived_dates(self) -> None:
         rail = self.add_asset(renewal_cost_cents=85000000)
-        self.assertEqual((rail.inspection_interval_days, rail.expected_life_years), (90, 30))
+        self.assertEqual(
+            (rail.inspection_interval_days, rail.expected_life_years), (90, 30)
+        )
         self.assertEqual(rail.life_expires_on.isoformat(), "2031-05-01")
         self.assertEqual(rail.next_inspection_due_on.isoformat(), "2001-07-30")
-        signal = self.add_station_asset("SIG1", "signalling", "ALP", installed_on="2018-03-01")
-        self.assertEqual((signal.inspection_interval_days, signal.expected_life_years), (30, 25))
+        signal = self.add_station_asset(
+            "SIG1", "signalling", "ALP", installed_on="2018-03-01"
+        )
+        self.assertEqual(
+            (signal.inspection_interval_days, signal.expected_life_years), (30, 25)
+        )
         bridge = self.add_asset("BRG1", kind="bridge", installed_on="1960-06-15")
         self.assertEqual(bridge.life_expires_on.year, 2060)
         dated = rail.dated_dict(date(2026, 12, 24))
@@ -119,14 +130,17 @@ class RegisterTests(AssetTestCase):
         ordered = [a.code for a in assets.list_assets(self.store)]
         self.assertEqual(ordered, ["PTS1", "LC1", "RAIL1"])
         self.assertEqual(
-            [a.code for a in assets.list_assets(self.store, station_code="BRK")], ["LC1"]
+            [a.code for a in assets.list_assets(self.store, station_code="BRK")],
+            ["LC1"],
         )
         sectioned = assets.list_assets(self.store, section_from="BRK", section_to="ALP")
         self.assertEqual({a.code for a in sectioned}, {"RAIL1", "PTS1"})
         renewed = assets.renew_asset(
             self.store, "sam", "PTS1", on_date=DAY, renewal_cost_cents=12300
         )
-        self.assertEqual((renewed.condition_grade, renewed.renewal_cost_cents), ("good", 12300))
+        self.assertEqual(
+            (renewed.condition_grade, renewed.renewal_cost_cents), ("good", 12300)
+        )
         self.assertEqual(renewed.life_expires_on.year, 2046)
         with self.assert_error("renewal_not_later"):
             assets.renew_asset(self.store, "sam", "PTS1", on_date=DAY)
@@ -157,32 +171,46 @@ class InspectionTests(AssetTestCase):
         self.assertIsNone(result["hazard"])
         order = asset_work_orders.get_work_order(self.store, str(result["work_order"]))
         self.assertEqual(
-            (order.severity, order.due_on, order.status), ("major", "2027-01-23", "open")
+            (order.severity, order.due_on, order.status),
+            ("major", "2027-01-23", "open"),
         )
         self.assertEqual(order.inspection_id, 1)
 
     def test_critical_finding_hazard_action_and_possession_gate(self) -> None:
         self.add_asset()
         result = self.inspect(
-            condition_grade="critical", severity="critical", findings="rail head cracking"
+            condition_grade="critical",
+            severity="critical",
+            findings="rail head cracking",
         )
         hazard = safety.get_hazard(self.store, str(result["hazard"]))
         self.assertEqual((hazard.scope, hazard.residual_score), ("section", 20))
         action = safety_actions.get_action(self.store, str(result["safety_action"]))
-        self.assertEqual((action.hazard_reference, action.due_on), (hazard.reference, "2027-01-07"))
+        self.assertEqual(
+            (action.hazard_reference, action.due_on), (hazard.reference, "2027-01-07")
+        )
         order = asset_work_orders.get_work_order(self.store, str(result["work_order"]))
-        self.assertEqual((order.due_on, order.hazard_reference), ("2026-12-31", hazard.reference))
+        self.assertEqual(
+            (order.due_on, order.hazard_reference), ("2026-12-31", hazard.reference)
+        )
         possession = self.propose_possession()
         with self.assert_error("safety_hazard_blocking"):
-            possessions.transition_possession(self.store, "pat", possession.id, "approved")
+            possessions.transition_possession(
+                self.store, "pat", possession.id, "approved"
+            )
 
     def test_critical_crossing_hazard_is_station_scoped(self) -> None:
         self.add_station_asset("LC1", "level_crossing", "BRK")
         result = self.inspect(
-            "LC1", condition_grade="critical", severity="critical", findings="barrier failed"
+            "LC1",
+            condition_grade="critical",
+            severity="critical",
+            findings="barrier failed",
         )
         hazard = safety.get_hazard(self.store, str(result["hazard"]))
-        self.assertEqual((hazard.category, hazard.station_code), ("level_crossing", "BRK"))
+        self.assertEqual(
+            (hazard.category, hazard.station_code), ("level_crossing", "BRK")
+        )
 
 
 class WorkOrderTests(AssetTestCase):
@@ -192,18 +220,27 @@ class WorkOrderTests(AssetTestCase):
         reference = str(result["work_order"])
         wrong = self.propose_possession(from_code="BRK", to_code="CRD")
         with self.assert_error("work_order_possession_mismatch"):
-            asset_work_orders.plan_work_order(self.store, "sam", reference, possession_id=wrong.id)
+            asset_work_orders.plan_work_order(
+                self.store, "sam", reference, possession_id=wrong.id
+            )
         right = self.propose_possession()
         planned = asset_work_orders.plan_work_order(
             self.store, "sam", reference, possession_id=right.id
         )
         self.assertEqual((planned.status, planned.possession_id), ("planned", right.id))
         done = asset_work_orders.complete_work_order(
-            self.store, "sam", reference, on_date="2026-12-26", note="rail replaced", renew=True
+            self.store,
+            "sam",
+            reference,
+            on_date="2026-12-26",
+            note="rail replaced",
+            renew=True,
         )
         self.assertEqual(done.status, "completed")
         asset = assets.get_asset(self.store, "RAIL1")
-        self.assertEqual((asset.last_renewed_on, asset.condition_grade), ("2026-12-26", "good"))
+        self.assertEqual(
+            (asset.last_renewed_on, asset.condition_grade), ("2026-12-26", "good")
+        )
         with self.assert_error("work_order_state"):
             asset_work_orders.cancel_work_order(self.store, "sam", reference)
         listed = asset_work_orders.list_work_orders(self.store, possession_id=right.id)
@@ -227,14 +264,18 @@ class WorkOrderTests(AssetTestCase):
             self.store, "sam", order.reference, note="deferred to renewal"
         )
         self.assertEqual(cancelled.completion_note, "deferred to renewal")
-        self.assertEqual(assets.retire_asset(self.store, "sam", "RAIL1").status, "retired")
+        self.assertEqual(
+            assets.retire_asset(self.store, "sam", "RAIL1").status, "retired"
+        )
 
 
 class RestrictionTests(AssetTestCase):
     def test_impose_expire_lift_and_effective_speed(self) -> None:
         self.add_asset(condition_grade="poor")
         restriction = self.impose("RAIL1", 60, "worn rail head")
-        speed = asset_restrictions.effective_speed_limit(self.store, "ALP", "BRK", on_date=DAY)
+        speed = asset_restrictions.effective_speed_limit(
+            self.store, "ALP", "BRK", on_date=DAY
+        )
         self.assertEqual((speed["line_speed_kmh"], speed["effective_kmh"]), (120, 60))
         later = asset_restrictions.effective_speed_limit(
             self.store, "BRK", "ALP", on_date="2027-02-01"
@@ -245,7 +286,11 @@ class RestrictionTests(AssetTestCase):
                 self.store, "sam", restriction.reference, on_date="2026-12-27"
             )
         lifted = asset_restrictions.lift_restriction(
-            self.store, "pat", restriction.reference, on_date="2026-12-27", note="ground smooth"
+            self.store,
+            "pat",
+            restriction.reference,
+            on_date="2026-12-27",
+            note="ground smooth",
         )
         self.assertEqual(lifted.status, "lifted")
         in_force = asset_restrictions.list_restrictions(self.store, on_date=DAY)
@@ -256,16 +301,23 @@ class RestrictionTests(AssetTestCase):
         with self.assert_error("restriction_unjustified"):
             self.impose("RAIL1", 60, "just in case")
         result = self.inspect(
-            severity="major", findings="cracked fishplate", restrict_kmh=40, restrict_days=10
+            severity="major",
+            findings="cracked fishplate",
+            restrict_kmh=40,
+            restrict_days=10,
         )
         restriction = asset_restrictions.get_restriction(
             self.store, str(result["speed_restriction"])
         )
-        self.assertEqual((restriction.limit_kmh, restriction.expires_on), (40, "2027-01-03"))
+        self.assertEqual(
+            (restriction.limit_kmh, restriction.expires_on), (40, "2027-01-03")
+        )
         self.add_station_asset("SIG1", "signalling", "ALP", condition_grade="critical")
         with self.assert_error("restriction_section"):
             self.impose("SIG1", 50, "interlocking fault")
-        named = self.impose("SIG1", 50, "interlocking fault", section_from="ALP", section_to="BRK")
+        named = self.impose(
+            "SIG1", 50, "interlocking fault", section_from="ALP", section_to="BRK"
+        )
         self.assertEqual(named.section, "ALP-BRK")
         with self.assert_error("restriction_not_slower"):
             self.impose("SIG1", 120, "no effect", section_from="ALP", section_to="BRK")
@@ -274,7 +326,9 @@ class RestrictionTests(AssetTestCase):
 class ReportTests(AssetTestCase):
     def test_inspection_and_renewal_plans(self) -> None:
         self.add_asset(
-            installed_on="1990-01-01", condition_grade="critical", renewal_cost_cents=90000
+            installed_on="1990-01-01",
+            condition_grade="critical",
+            renewal_cost_cents=90000,
         )
         self.add_station_asset(
             "SIG1",
@@ -291,7 +345,9 @@ class ReportTests(AssetTestCase):
         renewal = asset_reports.renewal_plan(self.store, on_date=DAY)
         self.assertEqual(renewal["past_life_count"], 1)
         self.assertEqual(renewal["past_life_renewal_cost_cents"], 90000)
-        self.assertEqual(renewal["by_kind"], {"rail": {"assets": 1, "renewal_cost_cents": 90000}})
+        self.assertEqual(
+            renewal["by_kind"], {"rail": {"assets": 1, "renewal_cost_cents": 90000}}
+        )
         detail = asset_reports.asset_detail(self.store, "RAIL1", on_date=DAY)
         self.assertTrue(detail["past_life"])
         warnings = observability.health(self.store, on_date=DAY)["warnings"]
@@ -307,7 +363,9 @@ class ReportTests(AssetTestCase):
         self.assertEqual(code, 0, err.getvalue())
         self.assertEqual(json.loads(out.getvalue())["code"], "RAIL1")
         out = io.StringIO()
-        code = main(["--db", db, "asset", "speed", "ALP", "BRK", "--on", DAY], out=out, err=err)
+        code = main(
+            ["--db", db, "asset", "speed", "ALP", "BRK", "--on", DAY], out=out, err=err
+        )
         self.assertEqual(code, 0, err.getvalue())
         upgraded = upgraded_store(self.tmp.name, upto=45)
         try:

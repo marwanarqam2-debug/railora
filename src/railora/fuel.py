@@ -87,7 +87,9 @@ def add_depot(
     with store.mutation(actor) as who:
         add_station = network.get_station(store, station_code)
         if store.fetchone("SELECT code FROM fuel_depots WHERE code = ?", (depot_code,)):
-            raise ConflictError(f"fuel depot {depot_code} already exists", code="depot_exists")
+            raise ConflictError(
+                f"fuel depot {depot_code} already exists", code="depot_exists"
+            )
         insert_register(
             store,
             who,
@@ -124,15 +126,21 @@ def close_depot(store: Store, actor: str | None, code: str) -> FuelDepot:
     with store.mutation(actor) as who:
         depot = get_depot(store, code)
         if depot.status != "active":
-            raise StateError(f"fuel depot {depot.code} is already closed", code="depot_closed")
+            raise StateError(
+                f"fuel depot {depot.code} is already closed", code="depot_closed"
+            )
         level = stock_milli_litres(store, depot.code)
         if level:
             raise ConflictError(
                 f"fuel depot {depot.code} still holds {values.format_milli(level)} litres",
                 code="depot_not_empty",
             )
-        store.execute("UPDATE fuel_depots SET status = 'closed' WHERE code = ?", (depot.code,))
-        store.audit(who, "fuel.depot_close", "fuel_depot", depot.code, depot.station_code)
+        store.execute(
+            "UPDATE fuel_depots SET status = 'closed' WHERE code = ?", (depot.code,)
+        )
+        store.audit(
+            who, "fuel.depot_close", "fuel_depot", depot.code, depot.station_code
+        )
     return get_depot(store, code)
 
 
@@ -197,7 +205,11 @@ def _record(
         moved_on=moved_on,
     )
     return get_one(
-        store, _MOVEMENT_SELECT + "WHERE m.id = ?", movement_id, _movement_from_row, "fuel movement"
+        store,
+        _MOVEMENT_SELECT + "WHERE m.id = ?",
+        movement_id,
+        _movement_from_row,
+        "fuel movement",
     )
 
 
@@ -314,7 +326,8 @@ def stock_report(store: Store) -> values.Report:
                 "stock_litres": values.format_milli(level),
                 "value_cents": _stock_value_cents(store, depot.code),
                 "percent_full": round(level * 100 / depot.capacity_milli_litres, 1),
-                "reorder_alert": depot.status == "active" and level <= depot.reorder_milli_litres,
+                "reorder_alert": depot.status == "active"
+                and level <= depot.reorder_milli_litres,
             }
         )
     alerts = [entry["code"] for entry in depots if entry["reorder_alert"]]

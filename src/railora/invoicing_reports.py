@@ -21,7 +21,8 @@ def _issued_between(
     invoices = [
         invoice
         for invoice in invoicing.list_invoices(store, customer_code=customer_code)
-        if invoice.issued_on and start.isoformat() <= invoice.issued_on <= end.isoformat()
+        if invoice.issued_on
+        and start.isoformat() <= invoice.issued_on <= end.isoformat()
     ]
     return values.range_fields(start, end), invoices
 
@@ -35,7 +36,9 @@ def overdue_invoices(store: Store, on_date: str) -> list[values.Report]:
             continue
         due = date.fromisoformat(invoice.due_on)
         if due < overdue_day:
-            entries.append({**invoice.to_dict(), "days_overdue": (overdue_day - due).days})
+            entries.append(
+                {**invoice.to_dict(), "days_overdue": (overdue_day - due).days}
+            )
     entries.sort(key=lambda entry: str(entry["due_on"]))
     return entries
 
@@ -78,8 +81,12 @@ def invoicing_report(store: Store, from_date: str, to_date: str) -> values.Repor
             },
         )
         group["invoices"] = records.as_int(group["invoices"]) + 1
-        group["total_cents"] = records.as_int(group["total_cents"]) + invoice.total_cents
-        group["balance_cents"] = records.as_int(group["balance_cents"]) + invoice.balance_cents
+        group["total_cents"] = (
+            records.as_int(group["total_cents"]) + invoice.total_cents
+        )
+        group["balance_cents"] = (
+            records.as_int(group["balance_cents"]) + invoice.balance_cents
+        )
     ordered = [groups[key] for key in sorted(groups)]
     return {
         **envelope,
@@ -87,7 +94,9 @@ def invoicing_report(store: Store, from_date: str, to_date: str) -> values.Repor
         "invoices": len(invoices),
         "total_cents": sum(invoice.total_cents for invoice in invoices),
         "balance_cents": sum(invoice.balance_cents for invoice in invoices),
-        "partial": any(invoice.status in invoicing.OPEN_INVOICES for invoice in invoices),
+        "partial": any(
+            invoice.status in invoicing.OPEN_INVOICES for invoice in invoices
+        ),
     }
 
 

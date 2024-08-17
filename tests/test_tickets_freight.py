@@ -5,7 +5,14 @@ from __future__ import annotations
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from railora import freight, freight_changes, freight_reports, scheduling, ticket_changes, tickets
+from railora import (
+    freight,
+    freight_changes,
+    freight_reports,
+    scheduling,
+    ticket_changes,
+    tickets,
+)
 from railora.errors import ConflictError, StateError
 from railora_fixtures import DAY, FreightTestCase
 
@@ -39,7 +46,10 @@ class TicketFreightTests(FreightTestCase):
         ladder_ticket = self.sell()
         departure = datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc)
         refunded = ticket_changes.refund_ticket(
-            self.store, "sam", ladder_ticket.reference, now=departure - timedelta(hours=72)
+            self.store,
+            "sam",
+            ladder_ticket.reference,
+            now=departure - timedelta(hours=72),
         )
         self.assertEqual(refunded.refund_cents, 990)
         self.assertEqual(refunded.status, "refunded")
@@ -47,7 +57,9 @@ class TicketFreightTests(FreightTestCase):
             ticket_changes.refund_ticket(self.store, "sam", ladder_ticket.reference)
 
     def test_large_refund_needs_second_person(self) -> None:
-        tickets.add_fare(self.store, "sam", "EXP", "Expensive", base_cents=20000, per_zone_cents=0)
+        tickets.add_fare(
+            self.store, "sam", "EXP", "Expensive", base_cents=20000, per_zone_cents=0
+        )
         ticket = tickets.sell_ticket(self.store, "sam", "IC1", DAY, "EXP", "ALP", "CRD")
         departure = datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc)
         with self.assert_error("segregation_of_duties"):
@@ -65,7 +77,9 @@ class TicketFreightTests(FreightTestCase):
         with self.assert_error("freight_capacity_exceeded"):
             self.book_freight(weight_kg=5000, commodity="steel", rate=10)
         with self.assertRaises(StateError):
-            freight.transition_consignment(self.store, "sam", consignment.reference, "delivered")
+            freight.transition_consignment(
+                self.store, "sam", consignment.reference, "delivered"
+            )
         for target in ("loaded", "in_transit"):
             consignment = freight.transition_consignment(
                 self.store, "sam", consignment.reference, target
@@ -104,14 +118,18 @@ class TicketFreightTests(FreightTestCase):
         )
         self.assertEqual(amended.price_cents, 120000)
         with self.assert_error("freight_capacity_exceeded"):
-            freight_changes.amend_weight(self.store, "pat", consignment.reference, 10001)
+            freight_changes.amend_weight(
+                self.store, "pat", consignment.reference, 10001
+            )
         freight.transition_consignment(
             self.store, "sam", consignment.reference, "loaded", note="bay 2"
         )
         with self.assert_error("consignment_not_amendable"):
             freight_changes.amend_weight(self.store, "pat", consignment.reference, 9000)
         events = freight_reports.consignment_events(self.store, consignment.reference)
-        self.assertEqual([event.status for event in events], ["booked", "amended", "loaded"])
+        self.assertEqual(
+            [event.status for event in events], ["booked", "amended", "loaded"]
+        )
         self.assertEqual(events[1].actor, "pat")
         self.assertIn("6000kg->10000kg", events[1].note)
         self.assertEqual(events[2].note, "bay 2")
@@ -124,7 +142,9 @@ class TicketFreightTests(FreightTestCase):
     def test_freight_report_excludes_cancelled_revenue(self) -> None:
         kept = self.book_freight(weight_kg=1000)
         dropped = self.book_freight(weight_kg=2000, commodity="steel", rate=10)
-        freight.transition_consignment(self.store, "sam", dropped.reference, "cancelled")
+        freight.transition_consignment(
+            self.store, "sam", dropped.reference, "cancelled"
+        )
         report = freight_reports.freight_report(self.store, DAY, DAY)
         self.assertEqual(report["consignments"], 2)
         self.assertEqual(report["weight_kg"], 3000)
@@ -134,7 +154,9 @@ class TicketFreightTests(FreightTestCase):
         consignment = self.book_freight(weight_kg=1000)
         scheduling.transition_service(self.store, "sam", "FR1", DAY, "completed")
         with self.assert_error("service_not_ready"):
-            freight.transition_consignment(self.store, "sam", consignment.reference, "loaded")
+            freight.transition_consignment(
+                self.store, "sam", consignment.reference, "loaded"
+            )
 
 
 if __name__ == "__main__":

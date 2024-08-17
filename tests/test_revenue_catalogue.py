@@ -11,10 +11,18 @@ from railora_fixtures import DAY, RevenueTestCase
 
 class PolicyTest(RevenueTestCase):
     def test_refund_quote_reads_the_governing_rung(self) -> None:
-        early = revenue.refund_quote(self.store, "FLEX", amount_cents=1000, hours_before=72)
-        self.assert_fields(early, tier_min_hours=48, refund_cents=900, retained_cents=100)
-        late = revenue.refund_quote(self.store, "FLEX", amount_cents=1000, hours_before=3)
-        self.assert_fields(late, tier_min_hours=0, refund_cents=0, exchange_fee_cents=500)
+        early = revenue.refund_quote(
+            self.store, "FLEX", amount_cents=1000, hours_before=72
+        )
+        self.assert_fields(
+            early, tier_min_hours=48, refund_cents=900, retained_cents=100
+        )
+        late = revenue.refund_quote(
+            self.store, "FLEX", amount_cents=1000, hours_before=3
+        )
+        self.assert_fields(
+            late, tier_min_hours=0, refund_cents=0, exchange_fee_cents=500
+        )
 
     def test_duplicate_rung_refused(self) -> None:
         revenue.create_policy(self.store, "sam", "NEW1", name="New")
@@ -50,7 +58,9 @@ class PolicyTest(RevenueTestCase):
             refund_bp=5000,
             exchange_fee_cents=300,
         )
-        quote = revenue.refund_quote(self.store, "NEW1", amount_cents=1000, hours_before=2)
+        quote = revenue.refund_quote(
+            self.store, "NEW1", amount_cents=1000, hours_before=2
+        )
         self.assert_fields(quote, tier_min_hours=None, refund_cents=0)
         self.assertEqual(quote["exchange_fee_cents"], 300)
         self.assertTrue(quote["partial"])
@@ -80,7 +90,9 @@ class CatalogueTest(RevenueTestCase):
     def test_reversed_validity_and_window_refused(self) -> None:
         with self.assert_error("catalogue_validity"):
             revenue.create_entry(
-                self.store, "sam", self.draft(valid_from="2027-01-01", valid_to="2026-01-01")
+                self.store,
+                "sam",
+                self.draft(valid_from="2027-01-01", valid_to="2026-01-01"),
             )
         with self.assert_error("catalogue_advance_window"):
             revenue.create_entry(

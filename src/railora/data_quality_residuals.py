@@ -95,7 +95,9 @@ def early_mean_delay_checks(store: Store, schema: core.Schema) -> list[values.Re
     the pack stays addressable, only its stated mean
     cannot be judged against.
     """
-    return core._shaped_family(store, schema, _is_mean_delay, core._below_floor(MEAN_DELAY_FLOOR))
+    return core._shaped_family(
+        store, schema, _is_mean_delay, core._below_floor(MEAN_DELAY_FLOOR)
+    )
 
 
 # Compensation tiers: the bare percent column is CHECKed
@@ -108,7 +110,9 @@ COMPENSATION_PERCENTS = (25, 50, 100)
 _is_compensation_percent = core._named("percent")
 
 
-def compensation_percent_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+def compensation_percent_checks(
+    store: Store, schema: core.Schema
+) -> list[values.Report]:
     """Compensation percents outside the declared tier set.
 
     A compensation claim's percent is CHECKed to 25, 50
@@ -120,7 +124,10 @@ def compensation_percent_checks(store: Store, schema: core.Schema) -> list[value
     only its stated tier cannot be paid against.
     """
     return core._shaped_family(
-        store, schema, _is_compensation_percent, core._not_in_values(COMPENSATION_PERCENTS)
+        store,
+        schema,
+        _is_compensation_percent,
+        core._not_in_values(COMPENSATION_PERCENTS),
     )
 
 

@@ -53,7 +53,9 @@ def money_amount_checks(store: Store, schema: core.Schema) -> list[values.Report
     stays addressable, only its stated amount cannot
     be funded against.
     """
-    return _family(store, schema, _is_money_amount, core._past_named_ceilings(MONEY_CEILINGS))
+    return _family(
+        store, schema, _is_money_amount, core._past_named_ceilings(MONEY_CEILINGS)
+    )
 
 
 # Appraisal tenths, by the widest ceiling each spelling
@@ -87,7 +89,10 @@ def appraisal_tenths_checks(store: Store, schema: core.Schema) -> list[values.Re
     ranked against.
     """
     return _family(
-        store, schema, _is_appraisal_tenths, core._past_named_ceilings(APPRAISAL_CEILINGS)
+        store,
+        schema,
+        _is_appraisal_tenths,
+        core._past_named_ceilings(APPRAISAL_CEILINGS),
     )
 
 
@@ -120,7 +125,9 @@ def regime_tenths_checks(store: Store, schema: core.Schema) -> list[values.Repor
     stays addressable, only its stated cap cannot be
     breached against.
     """
-    return _family(store, schema, _is_regime_tenths, core._past_named_ceilings(REGIME_CEILINGS))
+    return _family(
+        store, schema, _is_regime_tenths, core._past_named_ceilings(REGIME_CEILINGS)
+    )
 
 
 # Minute ceilings, by the top each column declares: a
@@ -190,7 +197,9 @@ def treatment_interval_checks(store: Store, schema: core.Schema) -> list[values.
     measure: the plan stays addressable, only its
     stated cycle cannot be scheduled against.
     """
-    return _family(store, schema, _is_treatment_interval, core._zero_or_past(TREATMENT_CEILING))
+    return _family(
+        store, schema, _is_treatment_interval, core._zero_or_past(TREATMENT_CEILING)
+    )
 
 
 # Wagon volume: CHECKed to 10000000 litres. The
@@ -257,7 +266,8 @@ def scaled_amount_checks(store: Store, schema: core.Schema) -> list[values.Repor
         schema,
         _is_scaled_amount,
         core._zero_or_past_named_ceilings(
-            SCALED_CEILINGS, ("quantity_milli", "capacity_milli_litres", "quantity_milli_litres")
+            SCALED_CEILINGS,
+            ("quantity_milli", "capacity_milli_litres", "quantity_milli_litres"),
         ),
     )
 
@@ -301,7 +311,9 @@ def minimum_checks(store: Store, schema: core.Schema) -> list[values.Report]:
 _is_target_measure = core._named("target_measure")
 
 
-def blank_target_measure_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+def blank_target_measure_checks(
+    store: Store, schema: core.Schema
+) -> list[values.Report]:
     """Target-measure columns filled in with blank text.
 
     An improvement plan states its target measure --
@@ -318,7 +330,9 @@ def blank_target_measure_checks(store: Store, schema: core.Schema) -> list[value
     return _family(store, schema, _is_target_measure, core._blank_text)
 
 
-def padded_target_measure_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+def padded_target_measure_checks(
+    store: Store, schema: core.Schema
+) -> list[values.Report]:
     """Target-measure spellings padded with whitespace.
 
     A ``' ppm'`` plan passes presence, yet no board

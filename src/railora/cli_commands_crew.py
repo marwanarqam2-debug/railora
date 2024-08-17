@@ -17,10 +17,14 @@ from railora.cli_handlers import Handler, call, dicts, presented
 from railora.values import parse_money_cents
 
 CREW_COMMANDS: dict[str, Handler] = {
-    "add": presented(crew.add_member, "actor", "code", "name", role=None, home_station="home"),
+    "add": presented(
+        crew.add_member, "actor", "code", "name", role=None, home_station="home"
+    ),
     "list": lambda a, s: dicts(crew.list_members(s, role=a.role)),
     "qualify": presented(crew.qualify, "actor", "code", "station"),
-    "assign": lambda a, s: dicts(crew_roster.assign_crew(s, a.actor, a.service, a.date, a.crew)),
+    "assign": lambda a, s: dicts(
+        crew_roster.assign_crew(s, a.actor, a.service, a.date, a.crew)
+    ),
     "readiness": lambda a, s: crew_reports.readiness(
         s, timetable.get_service(s, a.service, a.date)
     ),
@@ -63,7 +67,9 @@ CREW_COMMANDS: dict[str, Handler] = {
         payroll.generate_payslip, "actor", "code", "from_date", "to_date"
     ),
     "payslip-show": call(payroll.payslip_detail, "id"),
-    "payslip-list": lambda a, s: dicts(payroll.list_payslips(s, crew_code=a.crew, status=a.status)),
+    "payslip-list": lambda a, s: dicts(
+        payroll.list_payslips(s, crew_code=a.crew, status=a.status)
+    ),
     "payslip-approve": presented(payroll.approve_payslip, "actor", "id"),
     "payslip-pay": presented(payroll.pay_payslip, "actor", "id"),
     "payslip-void": presented(payroll.void_payslip, "actor", "id"),
@@ -78,9 +84,15 @@ CREW_COMMANDS: dict[str, Handler] = {
         issuer=None,
     ),
     "cert-renew": presented(
-        certifications.renew_certification, "actor", "id", renewed_on=None, valid_days=None
+        certifications.renew_certification,
+        "actor",
+        "id",
+        renewed_on=None,
+        valid_days=None,
     ),
-    "cert-revoke": presented(certifications.revoke_certification, "actor", "id", reason=None),
+    "cert-revoke": presented(
+        certifications.revoke_certification, "actor", "id", reason=None
+    ),
     "cert-list": call(
         certifications.list_certifications, crew_code="crew", kind=None, on_date=None
     ),
@@ -103,26 +115,38 @@ CREW_COMMANDS: dict[str, Handler] = {
         max_consecutive_days=None,
         max_night_duties=None,
     ),
-    "roster-period-list": lambda a, s: dicts(rostering.list_periods(s, status=a.status)),
+    "roster-period-list": lambda a, s: dicts(
+        rostering.list_periods(s, status=a.status)
+    ),
     "roster-period-show": call(rostering.period_detail, "code"),
     "roster-period-publish": presented(rostering.publish_period, "actor", "code"),
     "roster-period-lock": presented(rostering.lock_period, "actor", "code"),
     "roster-template-create": presented(
         rostering.create_template, "actor", "code", "name", role=None, pattern=None
     ),
-    "roster-template-list": lambda a, s: dicts(rostering.list_templates(s, role=a.role)),
+    "roster-template-list": lambda a, s: dicts(
+        rostering.list_templates(s, role=a.role)
+    ),
     "roster-template-assign": call(
         rostering.assign_template, "actor", "period", "template", "crew"
     ),
     "roster-template-adherence": call(rostering.template_adherence, "code"),
     "roster-check": call(roster_swaps.roster_check, "service", "date", "crew"),
     "swap-request": call(
-        roster_swaps.request_swap, "actor", "service", "date", "from_crew", "to_crew", reason=None
+        roster_swaps.request_swap,
+        "actor",
+        "service",
+        "date",
+        "from_crew",
+        "to_crew",
+        reason=None,
     ),
     "swap-list": call(roster_swaps.list_swaps, status=None, crew_code="crew"),
     "swap-approve": call(roster_swaps.approve_swap, "actor", "reference", note=None),
     "swap-reject": call(roster_swaps.reject_swap, "actor", "reference", note=None),
     "swap-cancel": call(roster_swaps.cancel_swap, "actor", "reference"),
     "fatigue-report": call(roster_swaps.fatigue_report, "from_date", "to_date"),
-    "escalation-report": call(roster_swaps.escalation_report, "from_date", "to_date", on_date=None),
+    "escalation-report": call(
+        roster_swaps.escalation_report, "from_date", "to_date", on_date=None
+    ),
 }

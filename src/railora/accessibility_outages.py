@@ -50,7 +50,9 @@ _OUTAGE_SELECT = (
 )
 
 
-def _affected_bookings(store: Store, outage: AccessibilityOutage) -> list[values.Report]:
+def _affected_bookings(
+    store: Store, outage: AccessibilityOutage
+) -> list[values.Report]:
     """Live assistance at the outage station inside its window."""
     window_end = outage.restored_on or outage.expected_restore_on
     booking_rows = store.fetchall(
@@ -60,7 +62,13 @@ def _affected_bookings(store: Store, outage: AccessibilityOutage) -> list[values
         "AND (? IS NULL OR service_date <= ?) "
         "AND (from_station = ? OR to_station = ?) "
         "ORDER BY service_date, reference",
-        (outage.started_on, window_end, window_end, outage.station_code, outage.station_code),
+        (
+            outage.started_on,
+            window_end,
+            window_end,
+            outage.station_code,
+            outage.station_code,
+        ),
     )
     return [dict(row) for row in booking_rows]
 
@@ -96,7 +104,8 @@ def open_outage(
     )
     if expected is not None and expected < started:
         raise ConflictError(
-            "expected restore is before the outage start", code="outage_restore_before_start"
+            "expected restore is before the outage start",
+            code="outage_restore_before_start",
         )
     note_text = values.note_text(note, max_length=500)
     with store.mutation(actor) as who:
@@ -156,7 +165,9 @@ def open_outage(
             "UPDATE station_facilities SET status = ?, closure_reason = ? WHERE id = ?",
             (closed_as, f"accessibility outage {reference}: {reason}", facility.id),
         )
-        store.audit(who, "accessibility.outage_open", "facility", facility.ref, reference)
+        store.audit(
+            who, "accessibility.outage_open", "facility", facility.ref, reference
+        )
     return outage_detail(store, reference)
 
 
@@ -183,7 +194,8 @@ def restore_outage(
             )
         if restored.isoformat() < outage.started_on:
             raise ConflictError(
-                "restore date is before the outage start", code="outage_restore_before_start"
+                "restore date is before the outage start",
+                code="outage_restore_before_start",
             )
         store.execute(
             "UPDATE accessibility_outages SET status = 'restored', restored_on = ?, "

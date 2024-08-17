@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import unittest
 
-from railora.contract_validation import row_problems, semantic_problem, specs_from_field_types
+from railora.contract_validation import (
+    row_problems,
+    semantic_problem,
+    specs_from_field_types,
+)
 
 SPECS = specs_from_field_types(
     {
@@ -37,7 +41,12 @@ class SemanticProblemTests(unittest.TestCase):
         self.assertEqual(problems(row), [])
 
     def test_negative_cents_and_minutes_are_refused(self) -> None:
-        row = {"code": "ALP", "amount_cents": -1, "starts_min": -1, "service_date": "2026-12-24"}
+        row = {
+            "code": "ALP",
+            "amount_cents": -1,
+            "starts_min": -1,
+            "service_date": "2026-12-24",
+        }
         found = problems(row)
         self.assertTrue(any("non-negative cents" in item for item in found))
         self.assertTrue(any("non-negative minutes" in item for item in found))

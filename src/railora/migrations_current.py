@@ -10,7 +10,9 @@ _VOCAB_CATEGORY_DELAY = ms.checked(
     "'accessibility', 'ticketing', 'facilities', 'safety', 'other'",
 )
 _VOCAB_STATUS_RECEIVED = ms.checked(
-    "status", "'received', 'triaged', 'investigating', 'resolved', 'closed', 'reopened'", "received"
+    "status",
+    "'received', 'triaged', 'investigating', 'resolved', 'closed', 'reopened'",
+    "received",
 )
 
 CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
@@ -139,7 +141,10 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE complaints (
                 {ms.REFERENCE_ID}
                 {
-                ms.checked("channel", "'station', 'phone', 'email', 'online', 'onboard', 'letter'")
+                ms.checked(
+                    "channel",
+                    "'station', 'phone', 'email', 'online', 'onboard', 'letter'",
+                )
             }
                 {_VOCAB_CATEGORY_DELAY}
                 {ms.checked("severity", "'low', 'standard', 'high', 'critical'")}

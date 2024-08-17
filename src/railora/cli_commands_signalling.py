@@ -76,7 +76,9 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
         restored_min=parse_clock(a.at, field="at"),
         note=a.note or "",
     ).to_dict(),
-    "failures": listed_kwargs(failures.list_failures, signal_code="signal", status=None, mode=None),
+    "failures": listed_kwargs(
+        failures.list_failures, signal_code="signal", status=None, mode=None
+    ),
     "route-set": lambda a, s: routes.set_route(
         s,
         a.actor,
@@ -88,11 +90,15 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
         **clock_window(a),
     ).to_dict(),
     **transitions(
-        lambda a, s, target: routes.transition_route(s, a.actor, a.reference, target).to_dict(),
+        lambda a, s, target: routes.transition_route(
+            s, a.actor, a.reference, target
+        ).to_dict(),
         (("route-release", "released"), ("route-cancel", "cancelled")),
     ),
     "routes": listed(
-        lambda a, s: routes.list_routes(s, status=a.status, on_date=a.on_date, **section_pair(a))
+        lambda a, s: routes.list_routes(
+            s, status=a.status, on_date=a.on_date, **section_pair(a)
+        )
     ),
     "degraded-authorise": lambda a, s: degraded.authorise_degraded(
         s,
@@ -123,7 +129,12 @@ SIGNAL_COMMANDS: dict[str, Handler] = {
         )
     ),
     "protection-fit": presented(
-        protection.fit_unit, "actor", "unit", system=None, fitted_on="fitted", expires_on="expires"
+        protection.fit_unit,
+        "actor",
+        "unit",
+        system=None,
+        fitted_on="fitted",
+        expires_on="expires",
     ),
     "protection-list": listed_kwargs(protection.list_fitments, system=None),
     "protection-show": presented(protection.get_fitment, "unit"),

@@ -64,9 +64,18 @@ def build_network(store: Store) -> None:
     network.add_station(store, "sam", "BRK", "Brookfield", platforms=2, zone=1)
     network.add_station(store, "sam", "CRD", "Carden", platforms=3, zone=2)
     network.add_section(
-        store, "sam", "ALP", "BRK", length_m=18400, tracks=2, max_speed_kmh=120, electrified=True
+        store,
+        "sam",
+        "ALP",
+        "BRK",
+        length_m=18400,
+        tracks=2,
+        max_speed_kmh=120,
+        electrified=True,
     )
-    network.add_section(store, "sam", "BRK", "CRD", length_m=12000, tracks=1, max_speed_kmh=100)
+    network.add_section(
+        store, "sam", "BRK", "CRD", length_m=12000, tracks=1, max_speed_kmh=100
+    )
 
 
 def build_crossing(store: Store, code: str = "LC1", position_m: int = 3000) -> None:
@@ -84,10 +93,16 @@ def build_crossing(store: Store, code: str = "LC1", position_m: int = 3000) -> N
 
 
 def build_service(
-    store: Store, code: str = "IC1", dep: str = "09:00", day: str = DAY, publish: bool = False
+    store: Store,
+    code: str = "IC1",
+    dep: str = "09:00",
+    day: str = DAY,
+    publish: bool = False,
 ) -> timetable.Service:
     timetable.create_service(store, "sam", code, day)
-    timetable.add_stop(store, "sam", code, day, "ALP", departure_min=parse_clock(dep), platform=1)
+    timetable.add_stop(
+        store, "sam", code, day, "ALP", departure_min=parse_clock(dep), platform=1
+    )
     timetable.add_stop(
         store,
         "sam",
@@ -178,7 +193,9 @@ class RailoraTestCase(unittest.TestCase):
             reason=reason,
         )
 
-    def run_cli(self, *argv: str, actor: str | None = "sam") -> tuple[int, dict[str, object]]:
+    def run_cli(
+        self, *argv: str, actor: str | None = "sam"
+    ) -> tuple[int, dict[str, object]]:
         """One CLI invocation against this case's database, JSON parsed.
 
         Every suite that drives the CLI was restating the StringIO
@@ -217,7 +234,9 @@ class RailoraTestCase(unittest.TestCase):
         for field, value in expected.items():
             self.assertEqual(payload[field], value, field)
 
-    def run_cli_text(self, *argv: str, json_output: bool = False) -> tuple[int, str, str]:
+    def run_cli_text(
+        self, *argv: str, json_output: bool = False
+    ) -> tuple[int, str, str]:
         """One CLI invocation as raw text, for suites asserting on output."""
         out, err = StringIO(), StringIO()
         framing = ["--db", str(self.store.path)]
@@ -271,7 +290,9 @@ class ServiceTestCase(RailoraTestCase):
     ) -> running.RunningRecord:
         """One IC1 running record at a clock time, shared by passenger suites."""
         report = running.ActualReport(parse_clock(actual), **kwargs)  # type: ignore[arg-type]
-        return running.record_actual(self.store, "sam", self._ic1_stop(seq, event), report)
+        return running.record_actual(
+            self.store, "sam", self._ic1_stop(seq, event), report
+        )
 
     def issue_prediction(
         self, seq: int, event: str, predicted: str, issued: str, **kwargs: object
@@ -336,7 +357,11 @@ class ServiceTestCase(RailoraTestCase):
             passenger_notices.NoticeDraft(**{**defaults, **kwargs}),  # type: ignore[arg-type]
         )
         return passenger_notices.transition_notice(
-            self.store, "sam", notice.reference, "published", at_min=parse_clock("09:05")
+            self.store,
+            "sam",
+            notice.reference,
+            "published",
+            at_min=parse_clock("09:05"),
         )
 
     def ic1_readiness(self) -> dict[str, object]:
@@ -353,7 +378,9 @@ class ServiceTestCase(RailoraTestCase):
     def assign_unit(self, code: str = "DMU1") -> list[stock.StockUnit]:
         return stock.assign_unit(self.store, "sam", "IC1", DAY, code)
 
-    def add_crew(self, code: str, role: str, qualify_all: bool = True) -> crew.CrewMember:
+    def add_crew(
+        self, code: str, role: str, qualify_all: bool = True
+    ) -> crew.CrewMember:
         member = crew.add_member(
             self.store, "sam", code, f"Name {code}", role=role, home_station="ALP"
         )
@@ -377,7 +404,9 @@ class ServiceTestCase(RailoraTestCase):
         """One ALP-BRK-CRD duty from a clock start to an end minute, rostered."""
         timetable.create_service(self.store, "sam", code, day)
         start_min = parse_clock(start)
-        timetable.add_stop(self.store, "sam", code, day, "ALP", departure_min=start_min, platform=1)
+        timetable.add_stop(
+            self.store, "sam", code, day, "ALP", departure_min=start_min, platform=1
+        )
         midpoint = (start_min + end_min) // 2
         timetable.add_stop(
             self.store,
@@ -389,7 +418,9 @@ class ServiceTestCase(RailoraTestCase):
             departure_min=midpoint + 2,
             platform=1,
         )
-        timetable.add_stop(self.store, "sam", code, day, "CRD", arrival_min=end_min, platform=2)
+        timetable.add_stop(
+            self.store, "sam", code, day, "CRD", arrival_min=end_min, platform=2
+        )
         if publish:
             scheduling.transition_service(self.store, "sam", code, day, "published")
         crew_roster.assign_crew(self.store, "sam", code, day, crew_code)
@@ -434,7 +465,9 @@ class TicketingTestCase(ServiceTestCase):
         self.assertEqual(daily["ticket_revenue_cents"], cents)
 
     def sell(self, origin: str = "ALP", destination: str = "CRD") -> tickets.Ticket:
-        return tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", origin, destination)
+        return tickets.sell_ticket(
+            self.store, "sam", "IC1", DAY, "STD", origin, destination
+        )
 
     def book_freight(
         self, *, weight_kg: int = 6000, commodity: str = "timber", rate: int = 12
@@ -463,7 +496,10 @@ class FreightTestCase(TicketingTestCase):
 def build_freight_service(store: Store, *, through_to_crd: bool = False) -> None:
     """Published FR1 freight service with a 10t wagon in its formation."""
     timetable.create_service(store, "sam", "FR1", DAY, kind="freight")
-    stops = [("ALP", None, "20:00", 3), ("BRK", "20:20", "20:30" if through_to_crd else None, 2)]
+    stops = [
+        ("ALP", None, "20:00", 3),
+        ("BRK", "20:20", "20:30" if through_to_crd else None, 2),
+    ]
     if through_to_crd:
         stops.append(("CRD", "20:50", None, 1))
     for station, arrival, departure, platform in stops:
@@ -614,7 +650,9 @@ class WagonTestCase(RailoraTestCase):
             capacity_wagons=capacity,
         )
 
-    def inspection(self, unit: str = "WAG1", **kwargs: object) -> wagon_inspections.WagonInspection:
+    def inspection(
+        self, unit: str = "WAG1", **kwargs: object
+    ) -> wagon_inspections.WagonInspection:
         """One inspection record, brake test on WAG1 unless restated."""
         defaults: dict[str, object] = {
             "kind": "brake_test",
@@ -625,7 +663,9 @@ class WagonTestCase(RailoraTestCase):
         draft = wagon_inspections.InspectionDraft(**{**defaults, **kwargs})  # type: ignore[arg-type]
         return wagon_inspections.record_inspection(self.store, "sam", unit, draft)
 
-    def detention(self, unit: str = "WAG1", **kwargs: object) -> wagon_inspections.WagonDetention:
+    def detention(
+        self, unit: str = "WAG1", **kwargs: object
+    ) -> wagon_inspections.WagonDetention:
         """One customs detention, restated by keyword where a test differs."""
         defaults: dict[str, object] = {
             "reason": "customs",
@@ -638,7 +678,12 @@ class WagonTestCase(RailoraTestCase):
     def load(self) -> freight_loads.FreightLoad:
         """One ALPT-CRDT load ready for flows to consolidate into."""
         return freight_loads.create_load(
-            self.store, "sam", "ALPT", "CRDT", planned_on="2026-12-24", capacity_kg=100000
+            self.store,
+            "sam",
+            "ALPT",
+            "CRDT",
+            planned_on="2026-12-24",
+            capacity_kg=100000,
         )
 
     def goods_leg(self, *, arrive: str, release: str) -> wagon_cycles.WagonAssignment:
@@ -705,7 +750,8 @@ def upgraded_store(directory: str, *, upto: int) -> Store:
 
 def table_names(store: Store) -> set[str]:
     return {
-        row["name"] for row in store.fetchall("SELECT name FROM sqlite_master WHERE type = 'table'")
+        row["name"]
+        for row in store.fetchall("SELECT name FROM sqlite_master WHERE type = 'table'")
     }
 
 
@@ -766,7 +812,9 @@ def build_capital_stage(store: Store) -> None:
     tranche = capital_funding.pledge_tranche(
         store,
         "sam",
-        capital_funding.TrancheDraft("CP27", 2027, "grant", 400_000_00, expires_on="2027-12-31"),
+        capital_funding.TrancheDraft(
+            "CP27", 2027, "grant", 400_000_00, expires_on="2027-12-31"
+        ),
     )
     capital_funding.set_tranche_status(store, "pat", tranche.reference, "confirmed")
 
@@ -819,7 +867,9 @@ class CapitalTestCase(RailoraTestCase):
         self, asset_code: str = "RAIL1", **kwargs: object
     ) -> capital_candidates.Candidate:
         candidate = self.candidate(asset_code, **kwargs)
-        capital_scoring.assess_candidate(self.store, "sam", candidate.reference, on_date=DAY)
+        capital_scoring.assess_candidate(
+            self.store, "sam", candidate.reference, on_date=DAY
+        )
         return capital_candidates.set_candidate_status(
             self.store, "pat", candidate.reference, "approved"
         )
@@ -841,7 +891,9 @@ class CapitalTestCase(RailoraTestCase):
         draft = capital_candidates.DeferralDraft(
             to_year=to_year, on_date=DAY, reason="grant reprofiled", risk_points=45
         )
-        return capital_candidates.defer_candidate(self.store, "pat", candidate.reference, draft)
+        return capital_candidates.defer_candidate(
+            self.store, "pat", candidate.reference, draft
+        )
 
     def allocate(
         self, candidate: capital_candidates.Candidate, amount_cents: int
@@ -876,9 +928,13 @@ class CapitalTestCase(RailoraTestCase):
         )
 
     def spend(
-        self, candidate: capital_candidates.Candidate, draft: capital_delivery.SpendDraft
+        self,
+        candidate: capital_candidates.Candidate,
+        draft: capital_delivery.SpendDraft,
     ) -> capital_delivery.Spend:
-        return capital_delivery.record_spend(self.store, "sam", candidate.reference, draft)
+        return capital_delivery.record_spend(
+            self.store, "sam", candidate.reference, draft
+        )
 
 
 def build_revenue_stage(store: Store) -> None:
@@ -895,7 +951,9 @@ def build_revenue_stage(store: Store) -> None:
     build_ticketing(store, seats=10)
     revenue.create_policy(store, "sam", "FLEX", name="Flexible advance")
     revenue.add_tier(store, "sam", "FLEX", min_hours=48, refund_bp=9000)
-    revenue.add_tier(store, "sam", "FLEX", min_hours=0, refund_bp=0, exchange_fee_cents=500)
+    revenue.add_tier(
+        store, "sam", "FLEX", min_hours=0, refund_bp=0, exchange_fee_cents=500
+    )
     revenue.set_policy_status(store, "pat", "FLEX", "active")
     revenue.create_entry(
         store,
@@ -934,7 +992,9 @@ class RevenueTestCase(RailoraTestCase):
         build_revenue_stage(self.store)
 
     def sell(self, origin: str = "ALP", destination: str = "CRD") -> tickets.Ticket:
-        return tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", origin, destination)
+        return tickets.sell_ticket(
+            self.store, "sam", "IC1", DAY, "STD", origin, destination
+        )
 
     def add_rule(self, **kwargs: object) -> object:
         from railora import revenue_pricing
@@ -952,7 +1012,9 @@ class RevenueTestCase(RailoraTestCase):
             "sam",
             revenue_pricing.RuleDraft(**{**defaults, **kwargs}),  # type: ignore[arg-type]
         )
-        return revenue_pricing.set_rule_status(self.store, "pat", rule.reference, "active")
+        return revenue_pricing.set_rule_status(
+            self.store, "pat", rule.reference, "active"
+        )
 
     def add_operators(self) -> None:
         """HOME 70% and NEIGH 30% network-wide through 2027."""

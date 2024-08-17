@@ -29,17 +29,22 @@ def _profile_draft(args: argparse.Namespace) -> wagons.ProfileDraft:
         loading_gauge=args.loading_gauge or "standard",
         owner_code=args.owner,
         permitted_hazards=args.hazards or "none",
-        inspection_interval_days=args.interval_days or wagons.DEFAULT_INSPECTION_INTERVAL_DAYS,
+        inspection_interval_days=args.interval_days
+        or wagons.DEFAULT_INSPECTION_INTERVAL_DAYS,
         built_year=args.built_year,
     )
 
 
 def _register(args: argparse.Namespace, store: Store) -> object:
-    return wagons.register_wagon(store, args.actor, args.unit, _profile_draft(args)).to_dict()
+    return wagons.register_wagon(
+        store, args.actor, args.unit, _profile_draft(args)
+    ).to_dict()
 
 
 def _update_profile(args: argparse.Namespace, store: Store) -> object:
-    return wagons.update_profile(store, args.actor, args.unit, _profile_draft(args)).to_dict()
+    return wagons.update_profile(
+        store, args.actor, args.unit, _profile_draft(args)
+    ).to_dict()
 
 
 def _inspect(args: argparse.Namespace, store: Store) -> object:
@@ -124,7 +129,9 @@ def _shunt(args: argparse.Namespace, store: Store) -> object:
 
 def _demurrage_terms(args: argparse.Namespace) -> dict[str, int]:
     return {
-        "free_days": terminal.DEFAULT_FREE_DAYS if args.free_days is None else args.free_days,
+        "free_days": terminal.DEFAULT_FREE_DAYS
+        if args.free_days is None
+        else args.free_days,
         "rate_cents_per_day": (
             parse_money_cents(args.rate, field="rate")
             if args.rate
@@ -135,19 +142,27 @@ def _demurrage_terms(args: argparse.Namespace) -> dict[str, int]:
 
 def _demurrage_quote(args: argparse.Namespace, store: Store) -> object:
     assignment = cycles.get_assignment(store, args.reference)
-    return terminal.demurrage_quote(assignment, as_of=args.on_date, **_demurrage_terms(args))
+    return terminal.demurrage_quote(
+        assignment, as_of=args.on_date, **_demurrage_terms(args)
+    )
 
 
 def _demurrage_assess(args: argparse.Namespace, store: Store) -> object:
     return terminal.assess_demurrage(
-        store, args.actor, args.reference, assessed_on=args.on_date, **_demurrage_terms(args)
+        store,
+        args.actor,
+        args.reference,
+        assessed_on=args.on_date,
+        **_demurrage_terms(args),
     ).to_dict()
 
 
 def _target_tenths(text: str) -> int:
     hundredths = parse_money_cents(text, field="target")
     if hundredths % 10:
-        raise ValidationError(f"target is stated in tenths, got {text!r}", code="sla_target")
+        raise ValidationError(
+            f"target is stated in tenths, got {text!r}", code="sla_target"
+        )
     return hundredths // 10
 
 
@@ -163,17 +178,23 @@ def _sla_create(args: argparse.Namespace, store: Store) -> object:
         penalty_cents_per_point=(
             parse_money_cents(args.penalty, field="penalty") if args.penalty else 0
         ),
-        bonus_cents_per_point=parse_money_cents(args.bonus, field="bonus") if args.bonus else 0,
+        bonus_cents_per_point=parse_money_cents(args.bonus, field="bonus")
+        if args.bonus
+        else 0,
     )
     return sla.create_sla(store, args.actor, draft).to_dict()
 
 
 def _consist(args: argparse.Namespace, store: Store) -> object:
     entries = [
-        dangerous.ConsistEntry(part.strip()) for part in args.hazards.split(",") if part.strip()
+        dangerous.ConsistEntry(part.strip())
+        for part in args.hazards.split(",")
+        if part.strip()
     ]
     if not entries:
-        raise ValidationError("a consist names at least one hazard class", code="dg_consist")
+        raise ValidationError(
+            "a consist names at least one hazard class", code="dg_consist"
+        )
     return dangerous.judge_consist(store, entries)
 
 
@@ -207,7 +228,11 @@ WAGON_COMMANDS: dict[str, handlers.Handler] = {
     ),
     "defect-report": _defect,
     "defects": handlers.listed_kwargs(
-        fitness.list_defects, unit_code="unit", status=None, severity=None, category=None
+        fitness.list_defects,
+        unit_code="unit",
+        status=None,
+        severity=None,
+        category=None,
     ),
     "defect-repair": handlers.transition_handler(
         fitness.transition_defect, "repairing", evidence=True
@@ -269,14 +294,24 @@ WAGON_COMMANDS: dict[str, handlers.Handler] = {
     "slot-reopen": handlers.transition_handler(terminal.set_slot_status, "open"),
     "slot-cancel": handlers.transition_handler(terminal.set_slot_status, "cancelled"),
     "slot-book": lambda args, store: terminal.book_slot(
-        store, args.actor, args.reference, args.unit, assignment_reference=args.assignment
+        store,
+        args.actor,
+        args.reference,
+        args.unit,
+        assignment_reference=args.assignment,
     ).to_dict(),
     "bookings": handlers.listed_kwargs(
         terminal.list_bookings, unit_code="unit", status=None, terminal_code="terminal"
     ),
-    "booking-complete": handlers.transition_handler(terminal.transition_booking, "completed"),
-    "booking-cancel": handlers.transition_handler(terminal.transition_booking, "cancelled"),
-    "booking-no-show": handlers.transition_handler(terminal.transition_booking, "no_show"),
+    "booking-complete": handlers.transition_handler(
+        terminal.transition_booking, "completed"
+    ),
+    "booking-cancel": handlers.transition_handler(
+        terminal.transition_booking, "cancelled"
+    ),
+    "booking-no-show": handlers.transition_handler(
+        terminal.transition_booking, "no_show"
+    ),
     "link-add": lambda args, store: terminal.add_link(
         store,
         args.actor,
@@ -287,21 +322,28 @@ WAGON_COMMANDS: dict[str, handlers.Handler] = {
         depot_code=args.depot,
         max_length_m=args.max_length_m or 0,
     ).to_dict(),
-    "links": handlers.listed_kwargs(terminal.list_links, terminal_code="terminal", status=None),
+    "links": handlers.listed_kwargs(
+        terminal.list_links, terminal_code="terminal", status=None
+    ),
     "link-close": handlers.transition_handler(terminal.set_link_status, "closed"),
     "link-reopen": handlers.transition_handler(terminal.set_link_status, "open"),
     "shunt-plan": _shunt,
     "shunt-jobs": handlers.listed_kwargs(
         terminal.list_jobs, status=None, terminal_code="terminal", unit_code="unit"
     ),
-    "shunt-authorise": handlers.transition_handler(terminal.transition_job, "authorised"),
+    "shunt-authorise": handlers.transition_handler(
+        terminal.transition_job, "authorised"
+    ),
     "shunt-complete": handlers.transition_handler(terminal.transition_job, "completed"),
     "shunt-cancel": handlers.transition_handler(terminal.transition_job, "cancelled"),
     "terminal-board": handlers.call(terminal.terminal_board, "terminal", "on_date"),
     "demurrage-quote": _demurrage_quote,
     "demurrage-assess": _demurrage_assess,
     "demurrage": handlers.listed_kwargs(
-        terminal.list_demurrage, status=None, terminal_code="terminal", customer_code="customer"
+        terminal.list_demurrage,
+        status=None,
+        terminal_code="terminal",
+        customer_code="customer",
     ),
     "demurrage-waive": handlers.transition_handler(
         terminal.transition_demurrage, "waived", note=True
@@ -336,15 +378,21 @@ WAGON_COMMANDS: dict[str, handlers.Handler] = {
     "sla-measure": lambda args, store: sla.measure(
         store, sla.get_sla(store, args.reference), args.from_date, args.to_date
     ),
-    "sla-assess": handlers.presented(sla.assess_sla, "actor", "reference", "from_date", "to_date"),
+    "sla-assess": handlers.presented(
+        sla.assess_sla, "actor", "reference", "from_date", "to_date"
+    ),
     "sla-assessments": handlers.listed_kwargs(
         sla.list_assessments, status=None, customer_code="customer"
     ),
     "sla-acknowledge": handlers.transition_handler(
         sla.transition_assessment, "acknowledged", note=True
     ),
-    "sla-dispute": handlers.transition_handler(sla.transition_assessment, "disputed", note=True),
-    "sla-settle": handlers.transition_handler(sla.transition_assessment, "settled", note=True),
+    "sla-dispute": handlers.transition_handler(
+        sla.transition_assessment, "disputed", note=True
+    ),
+    "sla-settle": handlers.transition_handler(
+        sla.transition_assessment, "settled", note=True
+    ),
     "sla-board": handlers.call(sla.sla_board, "on_date"),
     "utilisation": handlers.call(analytics.utilisation, "from_date", "to_date"),
     "availability": handlers.call(analytics.availability, "on_date", wagon_type="type"),

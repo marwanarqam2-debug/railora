@@ -53,7 +53,9 @@ def _window(parser: argparse.ArgumentParser) -> None:
 def add_operations_commands(commands: SubParsers) -> None:
     """Declare possession, incident, safety, report and audit groups."""
     poss = _group(commands, "possession", "engineering possessions")
-    propose = _leaf(poss, "propose", "propose a section closure", "from_code", "to_code", "date")
+    propose = _leaf(
+        poss, "propose", "propose a section closure", "from_code", "to_code", "date"
+    )
     _window(propose)
     _id_leaves(
         poss,
@@ -61,7 +63,11 @@ def add_operations_commands(commands: SubParsers) -> None:
         "a possession",
     )
     series = _leaf(
-        poss, "propose-series", "propose a recurring section closure", "from_code", "to_code"
+        poss,
+        "propose-series",
+        "propose a recurring section closure",
+        "from_code",
+        "to_code",
     )
     _range_args(series, "start_date", "end_date")
     _weekdays(series)
@@ -99,7 +105,10 @@ def add_operations_commands(commands: SubParsers) -> None:
     _ints(claims, optional=("--incident",))
     _status(claims)
     _id_leaves(
-        inc, ("claim-approve", "claim-reject", "claim-pay"), "a compensation claim", with_note=True
+        inc,
+        ("claim-approve", "claim-reject", "claim-pay"),
+        "a compensation claim",
+        with_note=True,
     )
     _id_leaves(inc, ("review-open",), "a root-cause review")
     findings = _leaf(inc, "review-findings", "record review findings", "id")
@@ -114,7 +123,9 @@ def add_operations_commands(commands: SubParsers) -> None:
     _optional(reviews, "--root-cause-category")
     _leaf(inc, "review-queue", "major/critical incidents awaiting review")
     _range_args(_leaf(inc, "recurrence", "approved root causes in a range"))
-    _range_args(_leaf(inc, "claim-report", "compensation claims by status over a range"))
+    _range_args(
+        _leaf(inc, "claim-report", "compensation claims by status over a range")
+    )
 
     safe = _group(commands, "safety", "hazard register, actions and risk assessments")
     hadd = _leaf(safe, "hazard-add", "register a hazard")
@@ -145,16 +156,23 @@ def add_operations_commands(commands: SubParsers) -> None:
     _status(alist)
     _optional(alist, "--hazard", "--owner")
     _ref_leaves(safe, ("action-done", "action-cancel"), "a safety action")
-    _on(_leaf(safe, "overdue", "overdue safety actions, escalated by age"), required=True)
+    _on(
+        _leaf(safe, "overdue", "overdue safety actions, escalated by age"),
+        required=True,
+    )
     create = _leaf(safe, "assessment-create", "draft a risk assessment")
     _required(create, "--kind", "--title")
-    create.add_argument("--hazard", action="append", required=True, help="hazard reference")
+    create.add_argument(
+        "--hazard", action="append", required=True, help="hazard reference"
+    )
     _ints(create, optional=("--possession",))
     create.add_argument("--description", default="")
     create.add_argument("--controls", default="")
     _risk(create, required_residual=True)
     _ref_leaves(safe, ("assessment-submit", "assessment-show"), "a risk assessment")
-    decide_safe = _leaf(safe, "assessment-decide", "approve or refuse an assessment", "reference")
+    decide_safe = _leaf(
+        safe, "assessment-decide", "approve or refuse an assessment", "reference"
+    )
     _required(decide_safe, "--decision")
     _note(decide_safe)
     assessments = _leaf(safe, "assessment-list", "list risk assessments")
@@ -184,7 +202,9 @@ def add_operations_commands(commands: SubParsers) -> None:
     _leaf(energy, "reading-list", "readings for a meter", "code")
     usage = _leaf(energy, "meter-usage", "net kWh between bracketing readings", "code")
     _range_args(usage)
-    consume = _leaf(energy, "consumption-record", "record service consumption", "service", "date")
+    consume = _leaf(
+        energy, "consumption-record", "record service consumption", "service", "date"
+    )
     _required(consume, "--unit", "--quantity")
     consume.add_argument("--regenerated", default="0")
     consume_list = _leaf(energy, "consumption-list", "service consumption records")
@@ -238,7 +258,12 @@ def add_operations_commands(commands: SubParsers) -> None:
     export = _leaf(commands, "export", "export network as JSON or CSV", "path")
     export.add_argument("--csv", action="store_true", help="stations as CSV")
     _leaf(commands, "import", "import a network JSON export", "path")
-    _leaf(commands, "validate-import", "contract-check an import file, importing nothing", "path")
+    _leaf(
+        commands,
+        "validate-import",
+        "contract-check an import file, importing nothing",
+        "path",
+    )
     _leaf(commands, "import-schema", "print the import contract as JSON Schema")
     _leaf(commands, "backup", "back up the database to a new file", "path")
     restore = _leaf(commands, "restore", "restore a backup over the database", "path")
@@ -251,6 +276,8 @@ def add_operations_commands(commands: SubParsers) -> None:
     strict = _leaf(actor, "strict", "enable or disable strict actors")
     strict.add_argument("state", choices=("on", "off"))
 
-    audit = _leaf(_group(commands, "audit", "audit trail"), "list", "recent audit entries")
+    audit = _leaf(
+        _group(commands, "audit", "audit trail"), "list", "recent audit entries"
+    )
     _optional(audit, "--entity")
     audit.add_argument("--limit", type=int, default=100)

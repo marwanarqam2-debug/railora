@@ -23,7 +23,9 @@ def _moment_kwargs(args: argparse.Namespace) -> dict[str, object]:
     """The --on/--at pair permit and event transitions share."""
     return {
         "on_date": getattr(args, "on_date", None),
-        "at_min": parse_clock(args.at, field="at") if getattr(args, "at", None) else None,
+        "at_min": parse_clock(args.at, field="at")
+        if getattr(args, "at", None)
+        else None,
     }
 
 
@@ -62,7 +64,10 @@ POWER_COMMANDS: dict[str, handlers.Handler] = {
         commissioned_on=args.commissioned,
     ).to_dict(),
     "feeders": handlers.listed_kwargs(
-        feeders.list_feeders, status=None, condition_grade="condition", station_code="station"
+        feeders.list_feeders,
+        status=None,
+        condition_grade="condition",
+        station_code="station",
     ),
     "feeder-show": handlers.presented(feeders.get_feeder, "code"),
     "feeder-status": lambda args, store: feeders.set_feeder_status(
@@ -161,7 +166,9 @@ POWER_COMMANDS: dict[str, handlers.Handler] = {
         result=args.result,
         findings=args.findings or "",
     ).to_dict(),
-    "pantographs": handlers.listed_kwargs(capacity.list_pantographs, unit_code="unit", result=None),
+    "pantographs": handlers.listed_kwargs(
+        capacity.list_pantographs, unit_code="unit", result=None
+    ),
     "pantograph-show": handlers.presented(capacity.get_pantograph, "reference"),
     "pantograph-due": handlers.dated_report(capacity.pantograph_due),
     "health-index": handlers.call(reports.health_index, "code", on_date=None),

@@ -175,13 +175,17 @@ def height_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     owning register can say whether the survey or the
     unit was wrong.
     """
-    return core._shaped_family(store, schema, _is_height, core._outside_named_spans(HEIGHT_SPANS))
+    return core._shaped_family(
+        store, schema, _is_height, core._outside_named_spans(HEIGHT_SPANS)
+    )
 
 
 _is_condition_grade = core._named("condition_grade")
 
 
-def blank_condition_grade_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+def blank_condition_grade_checks(
+    store: Store, schema: core.Schema
+) -> list[values.Report]:
     """Condition grades filled in with blank text.
 
     A structure and a feeder each state their condition
@@ -197,7 +201,9 @@ def blank_condition_grade_checks(store: Store, schema: core.Schema) -> list[valu
     return core._shaped_family(store, schema, _is_condition_grade, core._blank_text)
 
 
-def padded_condition_grade_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+def padded_condition_grade_checks(
+    store: Store, schema: core.Schema
+) -> list[values.Report]:
     """Condition grade spellings padded with whitespace.
 
     A ``' poor'`` structure passes presence, yet no

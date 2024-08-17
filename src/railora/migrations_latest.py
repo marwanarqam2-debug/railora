@@ -4,13 +4,17 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
-_VOCAB_KIND_MEDICAL = ms.checked("kind", "'medical', 'traction', 'route', 'safety', 'first_aid'")
+_VOCAB_KIND_MEDICAL = ms.checked(
+    "kind", "'medical', 'traction', 'route', 'safety', 'first_aid'"
+)
 _VOCAB_CATEGORY_BAG = ms.checked(
     "category",
     "'bag', 'clothing', 'electronics', 'documents', 'keys', 'umbrella', 'jewellery', 'other'",
 )
 _VOCAB_STATUS_REQUESTED = ms.checked(
-    "status", "'requested', 'confirmed', 'completed', 'cancelled', 'no_show'", "requested"
+    "status",
+    "'requested', 'confirmed', 'completed', 'cancelled', 'no_show'",
+    "requested",
 )
 _VOCAB_CAUSE_SIGNAL_FAILURE = ms.checked(
     "cause",
@@ -130,7 +134,11 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 estimated_value_cents INTEGER NOT NULL DEFAULT 0
                     CHECK (estimated_value_cents >= 0),
                 {
-                ms.checked("status", "'stored', 'claim_pending', 'returned', 'disposed'", "stored")
+                ms.checked(
+                    "status",
+                    "'stored', 'claim_pending', 'returned', 'disposed'",
+                    "stored",
+                )
             }
                 registered_by TEXT NOT NULL, claimed_by TEXT, claim_proof TEXT,
                 returned_on TEXT, identification TEXT,
@@ -151,7 +159,10 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 ticket_reference TEXT NOT NULL,
                 {ms.SERVICE_DAY}
                 {
-                ms.checked("kind", "'ramp', 'wheelchair_space', 'guidance', 'luggage', 'boarding'")
+                ms.checked(
+                    "kind",
+                    "'ramp', 'wheelchair_space', 'guidance', 'luggage', 'boarding'",
+                )
             }
                 from_station TEXT NOT NULL REFERENCES stations(code),
                 to_station TEXT NOT NULL REFERENCES stations(code),
@@ -183,7 +194,11 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 origin_code TEXT NOT NULL, destination_code TEXT NOT NULL,
                 fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0),
                 {
-                ms.checked("status", "'reserved', 'checked_in', 'cancelled', 'no_show'", "reserved")
+                ms.checked(
+                    "status",
+                    "'reserved', 'checked_in', 'cancelled', 'no_show'",
+                    "reserved",
+                )
             }
                 booked_on TEXT NOT NULL, created_at TEXT NOT NULL
             )
@@ -358,7 +373,9 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REASON}
                 {
                 ms.checked(
-                    "status", "'requested', 'approved', 'rejected', 'cancelled'", "requested"
+                    "status",
+                    "'requested', 'approved', 'rejected', 'cancelled'",
+                    "requested",
                 )
             }
                 requested_by TEXT NOT NULL, decided_by TEXT,

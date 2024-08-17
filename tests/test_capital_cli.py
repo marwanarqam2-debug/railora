@@ -44,7 +44,9 @@ class CapitalCliTest(CapitalTestCase):
         )
         self.assertEqual(code, 1)
         self.assertIn("segregation_of_duties", err)
-        code, approved = self.run_cli("capital", "candidate-approve", reference, actor="pat")
+        code, approved = self.run_cli(
+            "capital", "candidate-approve", reference, actor="pat"
+        )
         self.assertEqual(code, 0, approved)
         tranches = self.cli_ok("capital", "tranches", "--status", "confirmed")
         tranche_reference = str(tranches[0]["reference"])  # type: ignore[index]
@@ -77,7 +79,9 @@ class CapitalCliTest(CapitalTestCase):
             "capital", "spend-approve", str(spend["reference"]), actor="pat"
         )
         self.assertEqual(code, 0, approved_spend)
-        completed = self.cli_ok("capital", "candidate-complete", reference, "--on", "2027-03-05")
+        completed = self.cli_ok(
+            "capital", "candidate-complete", reference, "--on", "2027-03-05"
+        )
         self.assertEqual(completed["status"], "completed")
 
     def test_programme_and_year_leaves(self) -> None:
@@ -107,7 +111,9 @@ class CapitalCliTest(CapitalTestCase):
             "800",
         )
         self.assertEqual(year["contingency_cents"], 20_000_00)
-        code, approved = self.run_cli("capital", "programme-approve", "CP30", actor="pat")
+        code, approved = self.run_cli(
+            "capital", "programme-approve", "CP30", actor="pat"
+        )
         self.assertEqual(code, 0, approved)
         board = self.cli_ok("capital", "programme", "CP30")
         self.assertEqual(board["budget_cents"], 250_000_00)

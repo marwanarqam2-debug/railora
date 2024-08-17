@@ -82,7 +82,9 @@ def add_signal_commands(commands: SubParsers) -> None:
     failures = leaf(signal, "failures", "signal failures, open first")
     status(failures)
     optional_options(failures, "--signal", "--mode")
-    route = leaf(signal, "route-set", "set an interlocking route", "from_signal", "to_signal")
+    route = leaf(
+        signal, "route-set", "set an interlocking route", "from_signal", "to_signal"
+    )
     _window(route)
     optional_options(route, "--service", "--service-date")
     named_leaves(signal, ("route-release", "route-cancel"), "a route", "reference")
@@ -97,7 +99,9 @@ def add_signal_commands(commands: SubParsers) -> None:
     _window(degraded)
     required_options(degraded, "--kind", "--pilotman", "--requested-by", "--reason")
     optional_options(degraded, "--failure")
-    complete = leaf(signal, "degraded-complete", "complete degraded working", "reference")
+    complete = leaf(
+        signal, "degraded-complete", "complete degraded working", "reference"
+    )
     optional_options(complete, "--end")
     named_leaves(signal, ("degraded-cancel",), "degraded working", "reference")
     _filtered_list(signal, "degraded-list", "degraded authorisations")
@@ -107,10 +111,17 @@ def add_signal_commands(commands: SubParsers) -> None:
     protection = leaf(signal, "protection-list", "protection fitment by unit")
     optional_options(protection, "--system")
     named_leaves(signal, ("protection-show",), "protection fitment", "unit")
-    check = leaf(signal, "protection-check", "check a unit against a route", "service", "date")
+    check = leaf(
+        signal, "protection-check", "check a unit against a route", "service", "date"
+    )
     required_options(check, "--unit")
     spad = leaf(
-        signal, "spad-record", "record a signal passed at danger", "code", "service", "date"
+        signal,
+        "spad-record",
+        "record a signal passed at danger",
+        "code",
+        "service",
+        "date",
     )
     required_options(spad, "--at", "--description")
     optional_options(spad, "--driver")
@@ -159,4 +170,6 @@ def add_signal_commands(commands: SubParsers) -> None:
         ),
         lambda dated: on(dated, required=True),
     )
-    _horizon_plan(signal, "inspection-forecast", "signal inspections bucketed by due date")
+    _horizon_plan(
+        signal, "inspection-forecast", "signal inspections bucketed by due date"
+    )

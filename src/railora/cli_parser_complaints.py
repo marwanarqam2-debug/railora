@@ -13,10 +13,18 @@ from railora.cli_parser_helpers import SubParsers
 
 def add_complaint_commands(commands: SubParsers) -> None:
     """Declare the complaint group."""
-    comp = helpers.group(commands, "complaint", "customer complaints and service recovery")
+    comp = helpers.group(
+        commands, "complaint", "customer complaints and service recovery"
+    )
     cfile = helpers.leaf(comp, "file", "take a customer complaint in")
     helpers.required_options(
-        cfile, "--channel", "--category", "--severity", "--name", "--contact", "--summary"
+        cfile,
+        "--channel",
+        "--category",
+        "--severity",
+        "--name",
+        "--contact",
+        "--summary",
     )
     helpers.on(cfile, required=True)
     helpers.optional_options(
@@ -26,18 +34,26 @@ def add_complaint_commands(commands: SubParsers) -> None:
     helpers.named_leaves(comp, ("show", "notes"), "a complaint")
     clist = helpers.leaf(comp, "list", "list complaints, soonest resolution due first")
     helpers.status(clist)
-    helpers.optional_options(clist, "--category", "--station", "--assignee", "--severity")
+    helpers.optional_options(
+        clist, "--category", "--station", "--assignee", "--severity"
+    )
     ctriage = helpers.leaf(comp, "triage", "assign a complaint owner", "reference")
     helpers.required_options(ctriage, "--assign")
     helpers.on(ctriage, required=True)
     helpers.optional_options(ctriage, "--severity")
-    cinvestigate = helpers.leaf(comp, "investigate", "start investigating a complaint", "reference")
+    cinvestigate = helpers.leaf(
+        comp, "investigate", "start investigating a complaint", "reference"
+    )
     helpers.on(cinvestigate, required=True)
-    cnote = helpers.leaf(comp, "note", "add an investigation or response note", "reference")
+    cnote = helpers.leaf(
+        comp, "note", "add an investigation or response note", "reference"
+    )
     helpers.required_options(cnote, "--note")
     helpers.on(cnote, required=True)
     cnote.add_argument("--kind", default="investigation")
-    cresolve = helpers.leaf(comp, "resolve", "resolve a complaint with one outcome", "reference")
+    cresolve = helpers.leaf(
+        comp, "resolve", "resolve a complaint with one outcome", "reference"
+    )
     helpers.required_options(cresolve, "--outcome")
     helpers.on(cresolve, required=True)
     cresolve.add_argument("--amount", default="0")
@@ -49,7 +65,13 @@ def add_complaint_commands(commands: SubParsers) -> None:
     helpers.required_options(creopen, "--reason")
     helpers.on(creopen, required=True)
     helpers.on(
-        helpers.leaf(comp, "escalate", "escalate complaints past their SLA clocks"), required=True
+        helpers.leaf(comp, "escalate", "escalate complaints past their SLA clocks"),
+        required=True,
     )
-    helpers.on(helpers.leaf(comp, "sla", "open complaints against their SLA clocks"), required=True)
-    helpers.range_args(helpers.leaf(comp, "report", "complaint volume, SLA and recovery money"))
+    helpers.on(
+        helpers.leaf(comp, "sla", "open complaints against their SLA clocks"),
+        required=True,
+    )
+    helpers.range_args(
+        helpers.leaf(comp, "report", "complaint volume, SLA and recovery money")
+    )

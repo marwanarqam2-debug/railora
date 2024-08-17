@@ -53,12 +53,18 @@ def checked_scope(store: Store, kind: str, code: str | None) -> Scope:
     wanted = values.require_choice(kind, SCOPE_KINDS, field="scope_kind")
     if wanted == "network":
         if code:
-            raise ValidationError("a network scope carries no code", code="performance_scope_code")
+            raise ValidationError(
+                "a network scope carries no code", code="performance_scope_code"
+            )
         return Scope(wanted, None)
     if not code:
-        raise ValidationError(f"a {wanted} scope needs a code", code="performance_scope_code")
+        raise ValidationError(
+            f"a {wanted} scope needs a code", code="performance_scope_code"
+        )
     if wanted == "service_kind":
-        return Scope(wanted, values.require_choice(code, SERVICE_KINDS, field="scope_code"))
+        return Scope(
+            wanted, values.require_choice(code, SERVICE_KINDS, field="scope_code")
+        )
     if wanted == "station":
         station = values.require_code(code, field="scope_code")
         _require_station(store, station)
@@ -69,7 +75,9 @@ def checked_scope(store: Store, kind: str, code: str | None) -> Scope:
             f"a route scope is ORIGIN-DESTINATION, got {code!r}",
             code="performance_route_scope",
         )
-    origin, destination = (values.require_code(part, field="scope_code") for part in parts)
+    origin, destination = (
+        values.require_code(part, field="scope_code") for part in parts
+    )
     _require_station(store, origin)
     _require_station(store, destination)
     return Scope(wanted, f"{origin}-{destination}")
@@ -77,7 +85,9 @@ def checked_scope(store: Store, kind: str, code: str | None) -> Scope:
 
 def _require_station(store: Store, code: str) -> None:
     if store.fetchone("SELECT code FROM stations WHERE code = ?", (code,)) is None:
-        raise ValidationError(f"station {code} does not exist", code="performance_no_station")
+        raise ValidationError(
+            f"station {code} does not exist", code="performance_no_station"
+        )
 
 
 def scope_of(kind: str, code: str | None) -> Scope:

@@ -37,7 +37,9 @@ from railora import values
 from railora.store import Store
 
 
-def padded_identifier_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+def padded_identifier_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
     """Codes and references padded with surrounding whitespace.
 
     A blank identifier is the blank families' business; this is
@@ -50,10 +52,14 @@ def padded_identifier_checks(store: Store, schema: dict[str, list[str]]) -> list
     arrived by hand edit or a damaged restore, and it is an
     error wherever it sits.
     """
-    return core._shaped_family(store, schema, core._named("code", "reference"), core._padded_text)
+    return core._shaped_family(
+        store, schema, core._named("code", "reference"), core._padded_text
+    )
 
 
-def blank_actor_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+def blank_actor_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
     """Actor columns filled in with blank text.
 
     A null ``approved_by`` is a stated fact: the approval has
@@ -82,12 +88,16 @@ _is_classification = core._suffixed(
 )
 
 
-def blank_classification_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+def blank_classification_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
     """Kind, category and severity columns blank but present."""
     return core._shaped_family(store, schema, _is_classification, core._blank_text)
 
 
-def duplicate_key_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+def duplicate_key_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
     """Rows sharing a natural key with another row in its register.
 
     The schema declares most codes and references unique, so a
@@ -131,7 +141,9 @@ TIMESTAMP_RANGE_PAIRS = (
 )
 
 
-def inverted_timestamp_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+def inverted_timestamp_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
     """Stored instant pairs whose end precedes their start."""
     return core._paired_family(
         store,
@@ -204,7 +216,9 @@ def tenths_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Rep
     return core._shaped_family(store, schema, _is_scaled_tenths, _tenths_bound)
 
 
-def blank_reason_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+def blank_reason_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
     """Reason columns filled in with blank text.
 
     A null ``void_reason`` beside a live row is a stated fact:
@@ -222,7 +236,9 @@ def blank_reason_checks(store: Store, schema: dict[str, list[str]]) -> list[valu
     )
 
 
-def blank_owner_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+def blank_owner_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
     """Owner columns filled in with blank text.
 
     An unowned register row (null owner) is work awaiting an
@@ -235,7 +251,9 @@ def blank_owner_checks(store: Store, schema: dict[str, list[str]]) -> list[value
     return core._shaped_family(store, schema, core._named("owner"), core._blank_text)
 
 
-def padded_status_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+def padded_status_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
     """Lifecycle statuses padded with surrounding whitespace.
 
     A blank status is the blank family's error; this is its
@@ -271,7 +289,9 @@ def _is_quantity(column: str) -> bool:
     ) and not column.endswith(("_kg", "_litres"))
 
 
-def negative_quantity_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+def negative_quantity_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
     """Negative quantities, rates and power ratings."""
     return core._shaped_family(store, schema, _is_quantity, core._below_zero)
 
@@ -296,7 +316,9 @@ def dimension_checks(store: Store, schema: dict[str, list[str]]) -> list[values.
     )
 
 
-def blank_annotation_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+def blank_annotation_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
     """Note and description columns filled in with blank text.
 
     A null note is a stated fact: nothing needed annotating. A
@@ -318,7 +340,9 @@ def blank_annotation_checks(store: Store, schema: dict[str, list[str]]) -> list[
     )
 
 
-def padded_classification_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+def padded_classification_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
     """Kind, category and severity spellings padded with whitespace.
 
     The blank-classification family judges a classification
@@ -359,7 +383,9 @@ SPAN_PAIRS = (
 )
 
 
-def inverted_span_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+def inverted_span_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
     """Stored stop, metre, chainage and year spans running backwards.
 
     Every span report -- stops covered, metres inspected, years
@@ -370,10 +396,14 @@ def inverted_span_checks(store: Store, schema: dict[str, list[str]]) -> list[val
     stated honestly. An unset end is likewise a stated fact in
     registers whose span is still open.
     """
-    return core._paired_family(store, schema, SPAN_PAIRS, core._ordered_pair(strict=False))
+    return core._paired_family(
+        store, schema, SPAN_PAIRS, core._ordered_pair(strict=False)
+    )
 
 
-def non_positive_id_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+def non_positive_id_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
     """Surrogate and reference ids at or below zero.
 
     Every register's ``id`` is minted by SQLite from one upward,
@@ -405,7 +435,12 @@ def non_positive_id_checks(store: Store, schema: dict[str, list[str]]) -> list[v
 # with the quantity family, whose prefix already covers it
 # exactly once, so the milli suffix excludes that prefix here.
 SCALED_MEASURE_SUFFIXES = ("_milli_kwh", "_grams", "_sqm", "_cm", "_kn", "_milli")
-ELECTRICAL_MAGNITUDES = ("voltage_v", "supply_voltage_v", "max_current_a", "uplift_force_n")
+ELECTRICAL_MAGNITUDES = (
+    "voltage_v",
+    "supply_voltage_v",
+    "max_current_a",
+    "uplift_force_n",
+)
 
 
 def _is_scaled_measure(column: str) -> bool:

@@ -28,7 +28,9 @@ class DuplicateKeyTests(ServiceTestCase):
     def test_both_twins_are_counted_per_column(self) -> None:
         self.scratch_register()
         found = findings_for(self, "duplicate_key")
-        by_column = {f["column"]: f["issues"] for f in found if f["table"] == "scratch_keys"}
+        by_column = {
+            f["column"]: f["issues"] for f in found if f["table"] == "scratch_keys"
+        }
         # Two rows share code A1 and two share reference R-2;
         # the blank pair belongs to the blank families instead.
         self.assertEqual(by_column, {"code": 2, "reference": 2})
@@ -79,13 +81,21 @@ class NonPositiveIdTests(ServiceTestCase):
         )
         self.store.execute("INSERT INTO scratch_links VALUES (0, -3, NULL)")
         self.store.execute("INSERT INTO scratch_links VALUES (7, 7, 1)")
-        found = [f for f in findings_for(self, "non_positive_id") if f["table"] == "scratch_links"]
+        found = [
+            f
+            for f in findings_for(self, "non_positive_id")
+            if f["table"] == "scratch_links"
+        ]
         self.assertEqual({f["column"] for f in found}, {"id", "entity_id"})
         self.assertEqual({f["severity"] for f in found}, {"error"})
-        self.assertTrue(data_quality.report(self.store, check="non_positive_id")["partial"])
+        self.assertTrue(
+            data_quality.report(self.store, check="non_positive_id")["partial"]
+        )
 
     def test_null_reference_is_an_honest_absence(self) -> None:
-        self.store.execute("CREATE TABLE scratch_unlinked (id INTEGER, owner_id INTEGER)")
+        self.store.execute(
+            "CREATE TABLE scratch_unlinked (id INTEGER, owner_id INTEGER)"
+        )
         self.store.execute("INSERT INTO scratch_unlinked VALUES (1, NULL)")
         found = findings_for(self, "non_positive_id")
         self.assertTrue(all(f["table"] != "scratch_unlinked" for f in found))

@@ -19,12 +19,17 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
-_VOCAB_STATUS_ACTIVE = ms.checked("status", "'active', 'degraded', 'offline', 'retired'", "active")
+_VOCAB_STATUS_ACTIVE = ms.checked(
+    "status", "'active', 'degraded', 'offline', 'retired'", "active"
+)
 _VOCAB_STATUS_REQUESTED = ms.checked(
-    "status", "'requested', 'approved', 'active', 'surrendered', 'cancelled'", "requested"
+    "status",
+    "'requested', 'approved', 'active', 'surrendered', 'cancelled'",
+    "requested",
 )
 _VOCAB_KIND_DEWIREMENT = ms.checked(
-    "kind", "'dewirement', 'trip', 'outage', 'arc_flash', 'insulator_failure', 'shoe_damage'"
+    "kind",
+    "'dewirement', 'trip', 'outage', 'arc_flash', 'insulator_failure', 'shoe_damage'",
 )
 
 POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
@@ -81,7 +86,11 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 condition_grade TEXT NOT NULL DEFAULT 'fair' CHECK (
                     condition_grade IN ('good', 'fair', 'poor', 'critical')),
                 {
-                ms.checked("status", "'energised', 'degraded', 'isolated', 'retired'", "energised")
+                ms.checked(
+                    "status",
+                    "'energised', 'degraded', 'isolated', 'retired'",
+                    "energised",
+                )
             }
                 {ms.CREATED_BY_AT}
                 CHECK (end_chainage_m > start_chainage_m),

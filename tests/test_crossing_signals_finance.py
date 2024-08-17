@@ -75,7 +75,9 @@ class SignalContextTests(CrossingTestCase):
     def test_route_over_failed_kit_is_unprotected(self) -> None:
         self.add_crossing()
         self.add_signals()
-        self.record(kind="light_failure", severity="major", degraded_working="attendant posted")
+        self.record(
+            kind="light_failure", severity="major", degraded_working="attendant posted"
+        )
         routes.set_route(
             self.store,
             "sam",
@@ -140,8 +142,12 @@ class FinanceTests(CrossingTestCase):
         self.assertEqual(npv, 30_000_000)
 
     def test_discounting_reduces_value_and_stretches_payback(self) -> None:
-        simple = finance_module.discounted_payback_years(50_000_000, 8_000_000, rate_percent=0)
-        discounted = finance_module.discounted_payback_years(50_000_000, 8_000_000, rate_percent=4)
+        simple = finance_module.discounted_payback_years(
+            50_000_000, 8_000_000, rate_percent=0
+        )
+        discounted = finance_module.discounted_payback_years(
+            50_000_000, 8_000_000, rate_percent=4
+        )
         self.assertEqual(simple, 6.25)
         self.assertIsNotNone(discounted)
         self.assertGreater(discounted or 0, simple or 0)
@@ -178,7 +184,11 @@ class FinanceTests(CrossingTestCase):
     def test_closure_cost_prices_road_time(self) -> None:
         self.add_crossing()
         estimate = finance_module.closure_compensation_estimate(
-            self.store, "LC1", diversion_minutes=6, value_of_time_cents_per_hour=1500, years=10
+            self.store,
+            "LC1",
+            diversion_minutes=6,
+            value_of_time_cents_per_hour=1500,
+            years=10,
         )
         self.assertEqual(estimate["daily_vehicle_minutes"], 12000)
         # 12000 vehicle-minutes a day is 200 vehicle-hours at $15.

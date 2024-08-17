@@ -75,16 +75,18 @@ class WeatherRestriction(records.ReferencedRecord):
         return weather.moment(self.expires_on, self.expires_min)
 
     def in_force(self, day: str, minute: int) -> bool:
-        return self.status == "active" and self.starts_at <= weather.moment(day, minute) < (
-            weather.moment(self.expires_on, self.expires_min)
-        )
+        return self.status == "active" and self.starts_at <= weather.moment(
+            day, minute
+        ) < (weather.moment(self.expires_on, self.expires_min))
 
     def presentation_extra(self) -> values.Report:
         return {
             "imposed_at": values.format_clock(self.imposed_min),
             "expires_at": values.format_clock(self.expires_min),
             "lifted_at": (
-                values.format_clock(self.lifted_min) if self.lifted_min is not None else None
+                values.format_clock(self.lifted_min)
+                if self.lifted_min is not None
+                else None
             ),
             "duration_minutes": self.ends_at - self.starts_at,
         }
@@ -99,7 +101,9 @@ _RESTRICTION_SELECT = (
 )
 _restriction_from_row = records.row_factory(WeatherRestriction)
 get_restriction = records.reference_getter(
-    _RESTRICTION_SELECT + "WHERE r.reference = ?", _restriction_from_row, "weather restriction"
+    _RESTRICTION_SELECT + "WHERE r.reference = ?",
+    _restriction_from_row,
+    "weather restriction",
 )
 
 
@@ -114,7 +118,9 @@ def _judged_limit(
     assessed = reading.assessment
     if closure:
         if limit_kmh is not None:
-            raise ValidationError("a closure has no speed limit", code="weather_closure")
+            raise ValidationError(
+                "a closure has no speed limit", code="weather_closure"
+            )
         if not assessed.closure:
             raise ValidationError(
                 f"{reading.phenomenon} reading {reading.reference} does not warrant closure: "
@@ -221,10 +227,13 @@ def impose_restriction(
         )
     if propose_possession and not closure:
         raise ValidationError(
-            "only a closure proposes an inspection possession", code="weather_possession"
+            "only a closure proposes an inspection possession",
+            code="weather_possession",
         )
     with store.mutation(actor) as who:
-        restrictions_reading = weather.active_reading(store, reading_reference, "restricted under")
+        restrictions_reading = weather.active_reading(
+            store, reading_reference, "restricted under"
+        )
         restrictions_section = weather.section_for_reading(
             store, restrictions_reading, section_from, section_to
         )
@@ -234,7 +243,9 @@ def impose_restriction(
         reading_start = weather.moment(
             restrictions_reading.valid_on, restrictions_reading.start_min
         )
-        reading_end = weather.moment(restrictions_reading.valid_on, restrictions_reading.end_min)
+        reading_end = weather.moment(
+            restrictions_reading.valid_on, restrictions_reading.end_min
+        )
         if not (starts_at < reading_end and reading_start < expires_at):
             raise ValidationError(
                 f"the window does not overlap reading {restrictions_reading.reference} "
@@ -251,7 +262,8 @@ def impose_restriction(
                 section_from=restrictions_section.from_code,
                 section_to=restrictions_section.to_code,
             )
-            if restrictions_row.starts_at < expires_at and starts_at < restrictions_row.ends_at
+            if restrictions_row.starts_at < expires_at
+            and starts_at < restrictions_row.ends_at
         ]
         for other in overlapping:
             if other.reading_id == restrictions_reading.id:
@@ -356,24 +368,37 @@ def lift_restriction(
         second_person(who, restriction.imposed_by, "lifting needs a second person")
         if weather.moment(lifted_day, lifted_min) < restriction.starts_at:
             raise ValidationError(
-                "a restriction cannot be lifted before it was imposed", code="weather_window"
+                "a restriction cannot be lifted before it was imposed",
+                code="weather_window",
             )
         if resolve_disruption:
             if restriction.disruption_reference is None:
                 raise ValidationError(
-                    "this restriction carries no disruption to resolve", code="weather_disruption"
+                    "this restriction carries no disruption to resolve",
+                    code="weather_disruption",
                 )
             linked = disruptions.get_disruption(store, restriction.disruption_reference)
             if linked.live:
                 disruptions.transition_disruption(
-                    store, who, linked.reference, "resolved", on_date=lifted_day, at_min=lifted_min
+                    store,
+                    who,
+                    linked.reference,
+                    "resolved",
+                    on_date=lifted_day,
+                    at_min=lifted_min,
                 )
         store.execute(
             "UPDATE weather_restrictions SET status = 'lifted', lifted_by = ?, "
             "lifted_on = ?, lifted_min = ?, lift_note = ? WHERE id = ?",
             (who, lifted_day, lifted_min, lift_remark, restriction.id),
         )
-        store.audit(who, "weather.lift", "weather_restriction", restriction.reference, lift_remark)
+        store.audit(
+            who,
+            "weather.lift",
+            "weather_restriction",
+            restriction.reference,
+            lift_remark,
+        )
     return get_restriction(store, reference)
 
 

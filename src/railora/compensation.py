@@ -144,7 +144,15 @@ def file_claim(
             "INSERT INTO compensation_claims"
             "(incident_id, ticket_id, delay_min, percent, amount_cents, status, "
             "filed_by, filed_at) VALUES (?, ?, ?, ?, ?, 'filed', ?, ?)",
-            (incident.id, ticket.id, incident.delay_min, percent, amount, who, utc_now_iso()),
+            (
+                incident.id,
+                ticket.id,
+                incident.delay_min,
+                percent,
+                amount,
+                who,
+                utc_now_iso(),
+            ),
         )
         _audit_claim(store, who, "file", claim_id, ticket.reference, amount)
     return get_claim(store, claim_id)
@@ -199,7 +207,9 @@ list_claims = records.list_factory(
         store_filter(
             "incident_id",
             "c.incident_id",
-            lambda store, ref: incidents.get_incident(store, int(ref)).id if ref else None,
+            lambda store, ref: (
+                incidents.get_incident(store, int(ref)).id if ref else None
+            ),
         ),
         records.choice_filter("status", "c.status", CLAIM_STATUSES, field="status"),
     ),
@@ -230,7 +240,9 @@ def compensation_report(store: Store, from_date: str, to_date: str) -> values.Re
         int_fields=("claims", "amount_cents"),
         total_fields=("claims", "amount_cents"),
     )
-    by_status = {str(group["status"]): records.as_int(group["amount_cents"]) for group in groups}
+    by_status = {
+        str(group["status"]): records.as_int(group["amount_cents"]) for group in groups
+    }
     claims_summary["exposure_cents"] = by_status.get("filed", 0)
     claims_summary["committed_cents"] = by_status.get("approved", 0)
     claims_summary["paid_cents"] = by_status.get("paid", 0)

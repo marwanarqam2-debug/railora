@@ -61,21 +61,33 @@ class RegimeTests(ServiceTestCase):
         second = self._create(name="Rival yardstick")
         with self.assert_error("regime_overlap"):
             regimes.transition_regime(self.store, "sam", second.reference, "active")
-        other_scope = self._create(name="Network", scope=punctuality.Scope("network", None))
-        activated = regimes.transition_regime(self.store, "sam", other_scope.reference, "active")
+        other_scope = self._create(
+            name="Network", scope=punctuality.Scope("network", None)
+        )
+        activated = regimes.transition_regime(
+            self.store, "sam", other_scope.reference, "active"
+        )
         self.assertEqual(activated.status, "active")
-        later = self._create(name="January", period_from="2027-01-01", period_to="2027-01-31")
+        later = self._create(
+            name="January", period_from="2027-01-01", period_to="2027-01-31"
+        )
         self.assertEqual(
-            regimes.transition_regime(self.store, "sam", later.reference, "active").status,
+            regimes.transition_regime(
+                self.store, "sam", later.reference, "active"
+            ).status,
             "active",
         )
 
     def test_closed_regime_cannot_reopen(self) -> None:
         regimes.transition_regime(self.store, "sam", self.regime.reference, "active")
-        closed = regimes.transition_regime(self.store, "sam", self.regime.reference, "closed")
+        closed = regimes.transition_regime(
+            self.store, "sam", self.regime.reference, "closed"
+        )
         self.assertEqual(closed.closed_by, "sam")
         with self.assert_error("illegal_transition"):
-            regimes.transition_regime(self.store, "sam", self.regime.reference, "active")
+            regimes.transition_regime(
+                self.store, "sam", self.regime.reference, "active"
+            )
 
     def test_evaluation_met_with_bonus(self) -> None:
         self.record_actual(3, "arrival", "09:28")

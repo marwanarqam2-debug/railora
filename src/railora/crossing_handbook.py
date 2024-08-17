@@ -408,6 +408,6 @@ _BASE: dict[str, values.Report] = {
 HANDBOOK = reference_table.merge_shelves(_BASE, EXTRA_TOPICS)
 
 
-handbook_topics, handbook_entry, handbook, handbook_search = reference_table.handbook_serving(
-    HANDBOOK
+handbook_topics, handbook_entry, handbook, handbook_search = (
+    reference_table.handbook_serving(HANDBOOK)
 )

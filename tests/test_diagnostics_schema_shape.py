@@ -21,7 +21,11 @@ class SchemaShapeTests(ServiceTestCase):
         shape = self.shape
         self.assertEqual(shape["tables"], len(self.store.table_names()))
         self.assertGreater(int(shape["columns"]), 2000)  # type: ignore[arg-type]
-        for marker in ("tables_with_code", "tables_with_reference", "tables_with_status"):
+        for marker in (
+            "tables_with_code",
+            "tables_with_reference",
+            "tables_with_status",
+        ):
             count = int(shape[marker])  # type: ignore[arg-type]
             self.assertGreater(count, 0, marker)
             self.assertLessEqual(count, int(shape["tables"]), marker)  # type: ignore[arg-type]
@@ -33,7 +37,9 @@ class SchemaShapeTests(ServiceTestCase):
         self.assertEqual(len(widest), 5)
         widths = [int(entry["columns"]) for entry in widest]
         self.assertEqual(widths, sorted(widths, reverse=True))
-        self.assertTrue(all(entry["table"] in self.store.table_names() for entry in widest))
+        self.assertTrue(
+            all(entry["table"] in self.store.table_names() for entry in widest)
+        )
 
     def test_bundle_storage_carries_the_shape(self) -> None:
         bundle = diagnostics.report(self.store, on_date=DAY)

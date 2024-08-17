@@ -20,7 +20,12 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import assets, network, records, values
-from railora.errors import ConflictError, StateError, ValidationError, require_transition
+from railora.errors import (
+    ConflictError,
+    StateError,
+    ValidationError,
+    require_transition,
+)
 from railora.power_feeders import feeder_code_or_none, get_feeder
 from railora.store import Store, utc_now_iso
 
@@ -136,25 +141,35 @@ def _checked_electrical_shape(
         else None
     )
     if kind == "neutral":
-        if feeder_code or stated_voltage_v or stated_current_a or stated_contact_mm is not None:
+        if (
+            feeder_code
+            or stated_voltage_v
+            or stated_current_a
+            or stated_contact_mm is not None
+        ):
             raise ValidationError(
                 "a neutral section is dead: no feeder, voltage, current or contact height",
                 code="neutral_supply",
             )
         return 0, 0, None
     if not feeder_code:
-        raise ValidationError(f"a {kind} section must name its feeder", code="electrical_feeder")
+        raise ValidationError(
+            f"a {kind} section must name its feeder", code="electrical_feeder"
+        )
     if not stated_voltage_v or not stated_current_a:
         raise ValidationError(
-            f"a {kind} section must state voltage and current limit", code="electrical_supply"
+            f"a {kind} section must state voltage and current limit",
+            code="electrical_supply",
         )
     if kind == "overhead" and stated_contact_mm is None:
         raise ValidationError(
-            "an overhead section must state its contact height", code="electrical_contact"
+            "an overhead section must state its contact height",
+            code="electrical_contact",
         )
     if kind == "third_rail" and stated_contact_mm is not None:
         raise ValidationError(
-            "a third-rail section has no contact height to state", code="electrical_contact"
+            "a third-rail section has no contact height to state",
+            code="electrical_contact",
         )
     return stated_voltage_v, stated_current_a, stated_contact_mm
 
@@ -234,7 +249,10 @@ def register_electrical(
         linked_asset_code = None
         if asset_code:
             linked_asset = assets.get_asset(store, asset_code)
-            if linked_asset.kind != "overhead_line" or linked_asset.section_id != track_section.id:
+            if (
+                linked_asset.kind != "overhead_line"
+                or linked_asset.section_id != track_section.id
+            ):
                 raise ConflictError(
                     f"asset {linked_asset.code} is not overhead line "
                     f"equipment on {track_section.label}",
@@ -253,10 +271,12 @@ def register_electrical(
                 code="electrical_overlap",
             )
         if store.fetchone(
-            "SELECT code FROM electrical_sections WHERE code = ?", (new_electrical_code,)
+            "SELECT code FROM electrical_sections WHERE code = ?",
+            (new_electrical_code,),
         ):
             raise ConflictError(
-                f"electrical section {new_electrical_code} already exists", code="electrical_exists"
+                f"electrical section {new_electrical_code} already exists",
+                code="electrical_exists",
             )
         store.execute(
             "INSERT INTO electrical_sections(code, name, kind, section_id, feeder_code, "
@@ -333,7 +353,9 @@ def apply_electrical_status(store: Store, code: str, status: str) -> None:
     their own records; the write lives here so no other register
     updates this table directly.
     """
-    store.execute("UPDATE electrical_sections SET status = ? WHERE code = ?", (status, code))
+    store.execute(
+        "UPDATE electrical_sections SET status = ? WHERE code = ?", (status, code)
+    )
 
 
 def set_electrical_status(

@@ -16,13 +16,17 @@ class BicycleTests(TicketingTestCase):
         super().setUp()
         bicycles.set_capacity(self.store, "sam", "IC1", DAY, spaces=1)
 
-    def reserve(self, origin: str = "ALP", destination: str = "CRD") -> bicycles.BikeReservation:
+    def reserve(
+        self, origin: str = "ALP", destination: str = "CRD"
+    ) -> bicycles.BikeReservation:
         return bicycles.reserve_bike(
             self.store, "sam", self.sell(origin, destination).reference, booked_on=DAY
         )
 
     def move(self, reference: str, status: str) -> bicycles.BikeReservation:
-        return bicycles.transition_reservation(self.store, "pat", reference, status=status)
+        return bicycles.transition_reservation(
+            self.store, "pat", reference, status=status
+        )
 
     def test_capacity_must_be_set_and_not_below_bookings(self) -> None:
         capacity = bicycles.capacity_view(self.store, "IC1", DAY)
@@ -54,7 +58,9 @@ class BicycleTests(TicketingTestCase):
         bicycles.reserve_bike(self.store, "sam", bike_ticket.reference, booked_on=DAY)
         bicycles.set_capacity(self.store, "sam", "IC1", DAY, spaces=2)
         with self.assertRaises(RailoraError) as caught:
-            bicycles.reserve_bike(self.store, "sam", bike_ticket.reference, booked_on=DAY)
+            bicycles.reserve_bike(
+                self.store, "sam", bike_ticket.reference, booked_on=DAY
+            )
         self.assertEqual(caught.exception.code, "bike_duplicate")
 
     def test_report_and_full_services(self) -> None:

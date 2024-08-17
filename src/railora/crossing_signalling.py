@@ -61,7 +61,9 @@ def route_crossing_watch(store: Store, on_date: str) -> values.Report:
         "on": watch_day,
         "entries": watched,
         "routes_over_crossings": len({str(e["route"]) for e in watched}),
-        "unprotected_crossings": sorted({str(e["crossing"]) for e in watched if e["unprotected"]}),
+        "unprotected_crossings": sorted(
+            {str(e["crossing"]) for e in watched if e["unprotected"]}
+        ),
     }
 
 
@@ -95,7 +97,9 @@ def protecting_signals(store: Store, crossing_code: str) -> values.Report:
             **row,
             "distance_to_crossing_m": distance,
             "before_crossing": distance > 0,
-            "overlap_reaches_crossing": (distance > 0 and int(str(row["overlap_m"])) >= distance),
+            "overlap_reaches_crossing": (
+                distance > 0 and int(str(row["overlap_m"])) >= distance
+            ),
         }
         current = nearest.get(direction)
         if distance > 0 and (
@@ -146,5 +150,7 @@ def degraded_crossing_cover(store: Store, on_date: str) -> values.Report:
         "on": cover_day,
         "entries": covered,
         "authorisations": len({str(e["authorisation"]) for e in covered}),
-        "both_degraded": sorted({str(e["crossing"]) for e in covered if e["both_degraded"]}),
+        "both_degraded": sorted(
+            {str(e["crossing"]) for e in covered if e["both_degraded"]}
+        ),
     }

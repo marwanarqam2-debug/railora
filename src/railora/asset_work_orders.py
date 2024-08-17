@@ -46,7 +46,9 @@ class WorkOrder(records.ReferencedRecord):
 _work_order_from_row = records.row_factory(WorkOrder)
 
 get_work_order = records.reference_getter(
-    "SELECT * FROM asset_work_orders WHERE reference = ?", _work_order_from_row, "work order"
+    "SELECT * FROM asset_work_orders WHERE reference = ?",
+    _work_order_from_row,
+    "work order",
 )
 
 
@@ -100,7 +102,9 @@ def create_work_order(
     with store.mutation(actor) as who:
         asset = assets.live_asset(store, asset_code, "given new work orders")
         hazard = (
-            safety.live_hazard(store, hazard_reference, "given new work orders").reference
+            safety.live_hazard(
+                store, hazard_reference, "given new work orders"
+            ).reference
             if hazard_reference
             else None
         )
@@ -196,7 +200,11 @@ def complete_work_order(
         elif grade:
             assets.set_condition(store, finishing.asset_code, grade)
         store.audit(
-            who, "asset.work_order_complete", "asset", finishing.asset_code, finishing.reference
+            who,
+            "asset.work_order_complete",
+            "asset",
+            finishing.asset_code,
+            finishing.reference,
         )
     return get_work_order(store, finishing.reference)
 
@@ -213,7 +221,11 @@ def cancel_work_order(
             (remark, cancelling.id),
         )
         store.audit(
-            who, "asset.work_order_cancel", "asset", cancelling.asset_code, cancelling.reference
+            who,
+            "asset.work_order_cancel",
+            "asset",
+            cancelling.asset_code,
+            cancelling.reference,
         )
     return get_work_order(store, cancelling.reference)
 

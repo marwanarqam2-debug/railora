@@ -103,7 +103,9 @@ def crossing_report(store: Store, from_date: str, to_date: str) -> values.Report
     }
 
 
-def inspection_plan(store: Store, on_date: str, horizon_days: int = 30) -> values.Report:
+def inspection_plan(
+    store: Store, on_date: str, horizon_days: int = 30
+) -> values.Report:
     """Crossings due inspection and remedial work due, as of a day."""
     day, horizon = values.plan_window(on_date, horizon_days)
     horizon_end = day + timedelta(days=horizon)
@@ -139,7 +141,9 @@ def inspection_plan(store: Store, on_date: str, horizon_days: int = 30) -> value
         "inspections_due": due,
         "overdue_inspections": sum(1 for entry in due if entry["overdue"]),
         "remedial_due": remedial_due,
-        "overdue_remedial": sum(1 for entry in remedial_due if entry["remedial_overdue"]),
+        "overdue_remedial": sum(
+            1 for entry in remedial_due if entry["remedial_overdue"]
+        ),
     }
 
 
@@ -242,5 +246,7 @@ def lineside_summary(store: Store, summary_day: date) -> values.Report:
     return {
         "by_section": by_section,
         "open_trespass_reports": open_trespass,
-        "remedial_overdue": sum(int(str(row["remedial_overdue"] or 0)) for row in by_section),
+        "remedial_overdue": sum(
+            int(str(row["remedial_overdue"] or 0)) for row in by_section
+        ),
     }

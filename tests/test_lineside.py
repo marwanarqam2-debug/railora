@@ -8,7 +8,13 @@ from datetime import date
 from railora import crossing_reports as reports
 from railora import crossings, lineside
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase, build_crossing, table_names, upgraded_store
+from railora_fixtures import (
+    DAY,
+    ServiceTestCase,
+    build_crossing,
+    table_names,
+    upgraded_store,
+)
 from test_crossings import CrossingTestCase
 
 
@@ -38,7 +44,9 @@ class LinesideInspectionTests(CrossingTestCase):
             to_m=5400,
         )
         self.assertEqual(critical.remedial_due_on, "2026-12-31")
-        good = self.inspect_lineside(condition_grade="good", defects="", from_m=6000, to_m=6600)
+        good = self.inspect_lineside(
+            condition_grade="good", defects="", from_m=6000, to_m=6600
+        )
         self.assertEqual(good.remedial_status, "none")
         self.assertIsNone(good.remedial_due_on)
 
@@ -48,7 +56,9 @@ class LinesideInspectionTests(CrossingTestCase):
         with self.assert_error("lineside_defects"):
             self.inspect_lineside(defects="")
         with self.assert_error("lineside_remedial"):
-            self.inspect_lineside(condition_grade="good", defects="", remedial_due_on="2027-01-01")
+            self.inspect_lineside(
+                condition_grade="good", defects="", remedial_due_on="2027-01-01"
+            )
 
     def test_stretch_rules(self) -> None:
         with self.assert_error("lineside_stretch"):
@@ -336,7 +346,9 @@ class CrossingCliTests(ServiceTestCase):
         self.assertEqual(hotspots["total_reports"], 1)
         register = self.cli_ok("crossing", "risk-register", "--on", DAY)
         self.assertEqual(register["unassessed"], ["LC1"])
-        report = self.cli_ok("crossing", "report", "--from", "2026-12-01", "--to", "2026-12-31")
+        report = self.cli_ok(
+            "crossing", "report", "--from", "2026-12-01", "--to", "2026-12-31"
+        )
         self.assertEqual(report["sighting_still_obstructed"], 1)
         code, listing = self.run_cli("crossing", "list", "--on", DAY)
         self.assertEqual((code, len(listing)), (0, 1))  # type: ignore[arg-type]

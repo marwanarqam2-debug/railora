@@ -18,7 +18,9 @@ class UnitComponentTests(ServiceTestCase):
     def install(self, serial: str = "ENG-1", **kwargs: Any) -> dict[str, object]:
         options: dict[str, Any] = {"installed_on": "2026-12-20", "life_km": 100}
         options.update(kwargs)
-        return components.install_component(self.store, "sam", "DMU1", "engine", serial, **options)
+        return components.install_component(
+            self.store, "sam", "DMU1", "engine", serial, **options
+        )
 
     def view(self, installed: dict[str, object]) -> dict[str, object]:
         component = components.get_component(self.store, int(installed["id"]))  # type: ignore[arg-type]
@@ -82,7 +84,9 @@ class UnitComponentTests(ServiceTestCase):
         removed = components.get_component(self.store, component_id)
         self.assertEqual(removed.status, "removed")
         with self.assert_error("component_removed"):
-            components.remove_component(self.store, "pat", component_id, removed_on="2026-12-25")
+            components.remove_component(
+                self.store, "pat", component_id, removed_on="2026-12-25"
+            )
         listed = components.list_components(self.store, unit_code="DMU1", on_date=DAY)
         self.assertEqual(len(listed), 2)
 
@@ -93,7 +97,9 @@ class UnitComponentTests(ServiceTestCase):
         self.assertEqual(report["installed"], 2)
         self.assertEqual(report["overdue"], 1)
         self.assertTrue(report["partial"])
-        summary = component_reports.unit_component_summary(self.store, "DMU1", on_date=DAY)
+        summary = component_reports.unit_component_summary(
+            self.store, "DMU1", on_date=DAY
+        )
         self.assertEqual(summary["installed"], 2)
         self.assertEqual(summary["worst_health"], "overdue")
 

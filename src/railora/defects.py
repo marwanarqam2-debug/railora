@@ -46,7 +46,9 @@ _DEFECT_SELECT = (
 )
 
 
-get_defect = records.key_getter(_DEFECT_SELECT + "WHERE d.id = ?", _defect_from_row, "defect")
+get_defect = records.key_getter(
+    _DEFECT_SELECT + "WHERE d.id = ?", _defect_from_row, "defect"
+)
 
 
 def report_defect(
@@ -116,7 +118,9 @@ list_defects = records.list_factory(
 )
 
 
-def open_defects_for_service(store: Store, service: timetable.Service) -> list[values.Report]:
+def open_defects_for_service(
+    store: Store, service: timetable.Service
+) -> list[values.Report]:
     """Open defects on formed units, worst first, for readiness."""
     return store.query(
         "SELECT u.code AS unit, d.id AS defect_id, d.severity AS severity, "
@@ -160,7 +164,9 @@ def defect_report(store: Store, from_date: str, to_date: str) -> values.Report:
     return defect_summary
 
 
-def stale_defects(store: Store, on_date: str, *, min_age_days: int = 7) -> values.Report:
+def stale_defects(
+    store: Store, on_date: str, *, min_age_days: int = 7
+) -> values.Report:
     """Open defects at least ``min_age_days`` old on ``on_date``.
 
     Age is whole days from the report date; blocking defects sort
@@ -168,7 +174,9 @@ def stale_defects(store: Store, on_date: str, *, min_age_days: int = 7) -> value
     regardless of how many advisory reports surround it.
     """
     on_day = values.parse_date(on_date, field="on date")
-    floor = values.require_int_range(min_age_days, field="min_age_days", minimum=0, maximum=3650)
+    floor = values.require_int_range(
+        min_age_days, field="min_age_days", minimum=0, maximum=3650
+    )
     stale_entries: list[values.Report] = []
     for defect in list_defects(store, status="open"):
         reported_day = date.fromisoformat(defect.reported_at[:10])
@@ -182,7 +190,9 @@ def stale_defects(store: Store, on_date: str, *, min_age_days: int = 7) -> value
                 "blocking": defect.severity in BLOCKING_SEVERITIES,
             }
         )
-    stale_entries.sort(key=lambda item: (not item["blocking"], -int(str(item["age_days"]))))
+    stale_entries.sort(
+        key=lambda item: (not item["blocking"], -int(str(item["age_days"])))
+    )
     return {
         "on_date": on_day.isoformat(),
         "min_age_days": floor,

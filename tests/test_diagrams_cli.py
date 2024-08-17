@@ -22,7 +22,9 @@ class DiagramCliTests(ServiceTestCase):
         self.add_dmu("DMU2", seats=80)
         from railora import depots
 
-        depots.add_depot(self.store, "sam", "DEP1", station_code="ALP", name="Alpine depot")
+        depots.add_depot(
+            self.store, "sam", "DEP1", station_code="ALP", name="Alpine depot"
+        )
 
     def create_diagram(self) -> str:
         payload = self.cli_ok(
@@ -58,7 +60,9 @@ class DiagramCliTests(ServiceTestCase):
         self.assertEqual(diagram_lifecycle_through_published["status"], "published")
         shown = self.cli_ok("diagram", "show", diagram_lifecycle_through_reference)
         self.assertEqual(shown["unit"], "DMU1")
-        diagram_lifecycle_through_listing = self.run_cli("diagram", "list", "--on", DAY)[1]
+        diagram_lifecycle_through_listing = self.run_cli(
+            "diagram", "list", "--on", DAY
+        )[1]
         self.assertIsInstance(diagram_lifecycle_through_listing, list)
         diagram_lifecycle_through_feasibility = self.cli_partial(
             "diagram", "feasibility", diagram_lifecycle_through_reference
@@ -68,9 +72,13 @@ class DiagramCliTests(ServiceTestCase):
             "diagram", "efficiency", diagram_lifecycle_through_reference
         )
         self.assertEqual(diagram_lifecycle_through_efficiency["revenue_min"], 30)
-        diagram_lifecycle_through_board = self.cli_partial("diagram", "board", "--on", DAY)
+        diagram_lifecycle_through_board = self.cli_partial(
+            "diagram", "board", "--on", DAY
+        )
         self.assertEqual(diagram_lifecycle_through_board["count"], 1)
-        diagram_lifecycle_through_snapshot = self.cli_ok("diagram", "snapshot", "--on", DAY)
+        diagram_lifecycle_through_snapshot = self.cli_ok(
+            "diagram", "snapshot", "--on", DAY
+        )
         self.assertEqual(diagram_lifecycle_through_snapshot["diagrams"], 1)
         diagram_lifecycle_through_plan = self.cli_ok("diagram", "plan", "--on", DAY)
         self.assertIn("draft_diagrams", diagram_lifecycle_through_plan)
@@ -95,7 +103,9 @@ class DiagramCliTests(ServiceTestCase):
 
     def test_window_swap_short_and_crew_through_cli(self) -> None:
         window_swap_short_reference = self.create_diagram()
-        self.cli_ok("diagram", "leg", window_swap_short_reference, "service", "--service", "IC1")
+        self.cli_ok(
+            "diagram", "leg", window_swap_short_reference, "service", "--service", "IC1"
+        )
         self.cli_ok("diagram", "publish", window_swap_short_reference)
         window_swap_short_window = self.cli_ok(
             "diagram",
@@ -163,7 +173,9 @@ class DiagramCliTests(ServiceTestCase):
             "--notice",
         )
         self.assertEqual(window_swap_short_mitigated["status"], "mitigated")
-        window_swap_short_detected = self.cli_partial("diagram", "short-detect", "--on", DAY)
+        window_swap_short_detected = self.cli_partial(
+            "diagram", "short-detect", "--on", DAY
+        )
         self.assertEqual(window_swap_short_detected["count"], 1)
         self.add_driver("DRV1")
         self.assign_crew("DRV1")
@@ -208,7 +220,9 @@ class InterchangeContractTests(ServiceTestCase):
         diagram_export_import_validation = interchange.validate_import(
             diagram_export_import_payload
         )
-        self.assertTrue(diagram_export_import_validation["valid"], diagram_export_import_validation)
+        self.assertTrue(
+            diagram_export_import_validation["valid"], diagram_export_import_validation
+        )
         # Import into the same database: identical rows are skipped
         # idempotently, so a retried import is a no-op, not an error.
         diagram_export_import_result = interchange.import_network(
@@ -256,10 +270,13 @@ class InterchangeContractTests(ServiceTestCase):
             contract_reports_diagram_payload
         )
         self.assertFalse(contract_reports_diagram_validation["valid"])
-        contract_reports_diagram_problems = contract_reports_diagram_validation["problems"]
+        contract_reports_diagram_problems = contract_reports_diagram_validation[
+            "problems"
+        ]
         assert isinstance(contract_reports_diagram_problems, list)
         fields = {
-            (problem["array"], problem["field"]) for problem in contract_reports_diagram_problems
+            (problem["array"], problem["field"])
+            for problem in contract_reports_diagram_problems
         }
         self.assertIn(("unit_diagrams", "disruption_reference"), fields)
         self.assertIn(("diagram_legs", "service_code"), fields)
@@ -268,16 +285,22 @@ class InterchangeContractTests(ServiceTestCase):
     def test_import_schema_matches_published_file(self) -> None:
         import_schema_matches_schema = interchange.import_schema()
         import_schema_matches_published = json.loads(
-            (ROOT / "schemas" / "railora-export.schema.json").read_text(encoding="utf-8")
+            (ROOT / "schemas" / "railora-export.schema.json").read_text(
+                encoding="utf-8"
+            )
         )
         self.assertEqual(import_schema_matches_schema, import_schema_matches_published)
         properties = import_schema_matches_schema["properties"]
         assert isinstance(properties, dict)
         self.assertIn("unit_diagrams", properties)
         self.assertIn("diagram_legs", properties)
-        import_schema_code, import_schema_matches_payload = self.run_cli("import-schema")
+        import_schema_code, import_schema_matches_payload = self.run_cli(
+            "import-schema"
+        )
         self.assertEqual(import_schema_code, 0)
-        self.assertEqual(import_schema_matches_payload["title"], "Railora network export")
+        self.assertEqual(
+            import_schema_matches_payload["title"], "Railora network export"
+        )
 
     def test_healthcheck_probe_and_structured_log_fields(self) -> None:
         healthcheck_probe_and_payload = self.cli_ok("healthcheck", "--on", DAY)
@@ -286,7 +309,10 @@ class InterchangeContractTests(ServiceTestCase):
         checks = healthcheck_probe_and_payload["checks"]
         assert isinstance(checks, list)
         self.assertEqual(checks[0]["check"], "integrity")
-        healthcheck_probe_and_out, healthcheck_probe_and_err = io.StringIO(), io.StringIO()
+        healthcheck_probe_and_out, healthcheck_probe_and_err = (
+            io.StringIO(),
+            io.StringIO(),
+        )
         with contextlib.redirect_stderr(healthcheck_probe_and_err):
             healthcheck_probe_and_code = main(
                 [
@@ -302,8 +328,12 @@ class InterchangeContractTests(ServiceTestCase):
                 out=healthcheck_probe_and_out,
                 err=healthcheck_probe_and_err,
             )
-        self.assertEqual(healthcheck_probe_and_code, 0, healthcheck_probe_and_err.getvalue())
-        log_line = json.loads(healthcheck_probe_and_err.getvalue().strip().splitlines()[-1])
+        self.assertEqual(
+            healthcheck_probe_and_code, 0, healthcheck_probe_and_err.getvalue()
+        )
+        log_line = json.loads(
+            healthcheck_probe_and_err.getvalue().strip().splitlines()[-1]
+        )
         self.assertEqual(log_line["command"], "healthcheck")
         self.assertEqual(log_line["actor"], "sam")
         self.assertEqual(log_line["service"], "railora")

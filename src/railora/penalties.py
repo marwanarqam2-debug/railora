@@ -104,11 +104,16 @@ _from_row = records.row_factory(PenaltyNotice)
 
 
 get_notice = records.reference_getter(
-    _PENALTY_SELECT + "WHERE p.reference = ?", _from_row, "penalty notice", "penalty_not_found"
+    _PENALTY_SELECT + "WHERE p.reference = ?",
+    _from_row,
+    "penalty notice",
+    "penalty_not_found",
 )
 
 
-def _audit(store: Store, who: str, action: str, notice: PenaltyNotice, detail: str) -> None:
+def _audit(
+    store: Store, who: str, action: str, notice: PenaltyNotice, detail: str
+) -> None:
     store.audit(who, f"penalty.{action}", "penalty_notice", notice.reference, detail)
 
 
@@ -128,7 +133,9 @@ def issue_notice(
     on_date: str | None = None,
 ) -> PenaltyNotice:
     chosen_reason = values.require_choice(reason, PENALTY_REASONS, field="reason")
-    chosen_class = values.require_choice(travel_class, tickets.TRAVEL_CLASSES, field="class")
+    chosen_class = values.require_choice(
+        travel_class, tickets.TRAVEL_CLASSES, field="class"
+    )
     passenger = values.require_passenger_name(passenger_name)
     with store.mutation(actor) as who:
         service = tickets.published_passenger_service(
@@ -191,7 +198,13 @@ def issue_notice(
             ),
         )
         notice = get_notice(store, reference)
-        _audit(store, who, "issue", notice, f"{chosen_reason} {values.format_money(amount)}")
+        _audit(
+            store,
+            who,
+            "issue",
+            notice,
+            f"{chosen_reason} {values.format_money(amount)}",
+        )
     return get_notice(store, reference)
 
 
@@ -203,7 +216,9 @@ def appeal_notice(
     day = values.parse_date(on_date, field="appeal date")
 
     def guard(_who: str, notice: PenaltyNotice, _move: str) -> None:
-        deadline = date.fromisoformat(notice.issued_on) + timedelta(days=APPEAL_WINDOW_DAYS)
+        deadline = date.fromisoformat(notice.issued_on) + timedelta(
+            days=APPEAL_WINDOW_DAYS
+        )
         if day > deadline:
             raise ConflictError(
                 f"appeal window for {notice.reference} closed on {deadline.isoformat()}",
@@ -288,7 +303,9 @@ def decide_appeal(
     )
 
 
-def pay_notice(store: Store, actor: str | None, reference: str, *, on_date: str) -> PenaltyNotice:
+def pay_notice(
+    store: Store, actor: str | None, reference: str, *, on_date: str
+) -> PenaltyNotice:
     """Pay an issued/upheld notice; late payment freezes the late fee."""
     day = values.parse_date(on_date, field="payment date")
     with store.mutation(actor) as who:
@@ -308,7 +325,9 @@ def pay_notice(store: Store, actor: str | None, reference: str, *, on_date: str)
             if day.isoformat() > notice.due_on
             else 0
         )
-        ticket_changes.second_person(notice.amount_cents + late_fee, who, notice.issued_by)
+        ticket_changes.second_person(
+            notice.amount_cents + late_fee, who, notice.issued_by
+        )
         store.execute(
             "UPDATE penalty_notices SET status = 'paid', late_fee_cents = ?, "
             "paid_by = ?, paid_on = ? WHERE id = ?",
@@ -344,9 +363,13 @@ def overdue_notices(store: Store, on_date: str) -> list[values.Report]:
         (overdue_day.isoformat(),),
         _from_row,
     )
-    entries = records.overdue_entries(notices, overdue_day, lambda notice: notice.due_on)
+    entries = records.overdue_entries(
+        notices, overdue_day, lambda notice: notice.due_on
+    )
     for entry, notice in zip(entries, notices, strict=True):
-        entry["late_fee_if_paid_cents"] = values.percent_of(notice.amount_cents, LATE_FEE_PERCENT)
+        entry["late_fee_if_paid_cents"] = values.percent_of(
+            notice.amount_cents, LATE_FEE_PERCENT
+        )
     return entries
 
 

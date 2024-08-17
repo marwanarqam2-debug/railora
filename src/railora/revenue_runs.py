@@ -76,14 +76,18 @@ list_runs = records.list_factory(
 )
 
 
-def split_cents(total_cents: int, shares: list[tuple[str, int]]) -> list[tuple[str, int, int]]:
+def split_cents(
+    total_cents: int, shares: list[tuple[str, int]]
+) -> list[tuple[str, int, int]]:
     """Split a total by basis-point shares, exact to the cent.
 
     Each line takes its share half-up; the rounding remainder --
     never more than a cent per line -- goes to the largest share,
     so lines always sum to the total other operators are paid from.
     """
-    lines = [(code, share, revenue.share_cents(total_cents, share)) for code, share in shares]
+    lines = [
+        (code, share, revenue.share_cents(total_cents, share)) for code, share in shares
+    ]
     remainder = total_cents - sum(amount for _code, _share, amount in lines)
     if lines and remainder:
         largest = max(range(len(lines)), key=lambda index: lines[index][1])
@@ -92,7 +96,9 @@ def split_cents(total_cents: int, shares: list[tuple[str, int]]) -> list[tuple[s
     return lines
 
 
-def build_run(store: Store, actor: str | None, period_from: str, period_to: str) -> AllocationRun:
+def build_run(
+    store: Store, actor: str | None, period_from: str, period_to: str
+) -> AllocationRun:
     """Freeze one period's revenue split under its live agreements.
 
     Network-wide active agreements covering the whole period must
@@ -151,14 +157,20 @@ def build_run(store: Store, actor: str | None, period_from: str, period_to: str)
 
 
 def set_run_status(
-    store: Store, actor: str | None, reference: str, target: str, on_date: str | None = None
+    store: Store,
+    actor: str | None,
+    reference: str,
+    target: str,
+    on_date: str | None = None,
 ) -> AllocationRun:
     """Approve a run (second person), settle it dated, or void it."""
     wanted = values.require_choice(target, RUN_STATUSES, field="status")
     settled = values.date_or_today(on_date, field="on")
     with store.mutation(actor) as who:
         run = get_run(store, reference)
-        require_transition(f"allocation run {run.reference}", run.status, wanted, _RUN_TRANSITIONS)
+        require_transition(
+            f"allocation run {run.reference}", run.status, wanted, _RUN_TRANSITIONS
+        )
         extra: dict[str, object] = {}
         if wanted == "approved":
             if who == run.created_by:

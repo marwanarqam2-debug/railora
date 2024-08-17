@@ -119,7 +119,9 @@ class CatalogueDraft:
     refund_policy_code: str | None = None
 
 
-def create_entry(store: Store, actor: str | None, draft: CatalogueDraft) -> CatalogueEntry:
+def create_entry(
+    store: Store, actor: str | None, draft: CatalogueDraft
+) -> CatalogueEntry:
     """Draft one catalogue entry over an existing fare product."""
     entry_code = values.require_code(draft.code, field="catalogue code")
     title = values.require_text(draft.title, field="catalogue title", max_length=200)
@@ -132,8 +134,12 @@ def create_entry(store: Store, actor: str | None, draft: CatalogueDraft) -> Cata
             f"catalogue entry ends {last} before it starts {first}",
             code="catalogue_validity",
         )
-    advance_min = values.int_range(draft.advance_min_days, "advance_min_days", 0, MAX_ADVANCE_DAYS)
-    advance_max = values.int_range(draft.advance_max_days, "advance_max_days", 0, MAX_ADVANCE_DAYS)
+    advance_min = values.int_range(
+        draft.advance_min_days, "advance_min_days", 0, MAX_ADVANCE_DAYS
+    )
+    advance_max = values.int_range(
+        draft.advance_max_days, "advance_max_days", 0, MAX_ADVANCE_DAYS
+    )
     if advance_max < advance_min:
         raise ConflictError(
             f"advance window {advance_min}-{advance_max} days is empty",
@@ -142,8 +148,14 @@ def create_entry(store: Store, actor: str | None, draft: CatalogueDraft) -> Cata
     discount = values.int_range(draft.discount_bp, "discount_bp", 0, MAX_DISCOUNT_BP)
     with store.mutation(actor) as who:
         fare = tickets.get_fare(store, draft.fare_code)
-        policy = get_policy(store, draft.refund_policy_code) if draft.refund_policy_code else None
-        if store.fetchone("SELECT code FROM fare_catalogue WHERE code = ?", (entry_code,)):
+        policy = (
+            get_policy(store, draft.refund_policy_code)
+            if draft.refund_policy_code
+            else None
+        )
+        if store.fetchone(
+            "SELECT code FROM fare_catalogue WHERE code = ?", (entry_code,)
+        ):
             raise ConflictError(
                 f"catalogue entry {entry_code} already exists", code="catalogue_exists"
             )
@@ -170,12 +182,19 @@ def create_entry(store: Store, actor: str | None, draft: CatalogueDraft) -> Cata
             refund_policy_code=policy.code if policy else None,
             status="draft",
         )
-    observability.log_mutation("revenue.catalogue_created", "fare_catalogue", entry_code, actor)
+    observability.log_mutation(
+        "revenue.catalogue_created", "fare_catalogue", entry_code, actor
+    )
     return get_entry(store, entry_code)
 
 
 def set_entry_status(
-    store: Store, actor: str | None, code: str, target: str, *, on_date: str | None = None
+    store: Store,
+    actor: str | None,
+    code: str,
+    target: str,
+    *,
+    on_date: str | None = None,
 ) -> CatalogueEntry:
     """Activate a catalogue entry (second person) or retire it.
 

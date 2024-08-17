@@ -13,7 +13,10 @@ from __future__ import annotations
 from railora.observability_backlog import BACKLOG_COUNTS
 
 WARNING_COUNTS: tuple[tuple[str, str], ...] = (
-    ("open_incident_actions", "(SELECT COUNT(*) FROM incident_actions WHERE status = 'open') "),
+    (
+        "open_incident_actions",
+        "(SELECT COUNT(*) FROM incident_actions WHERE status = 'open') ",
+    ),
     (
         "overdue_incident_actions",
         "(SELECT COUNT(*) FROM incident_actions WHERE status = 'open' AND due_date < ?) ",
@@ -33,7 +36,10 @@ WARNING_COUNTS: tuple[tuple[str, str], ...] = (
         "('issued', 'part_paid') AND i.due_on < ? AND EXISTS (SELECT 1 FROM freight_invoice_lines "
         "l WHERE l.invoice_id = i.id AND l.lease_id IS NOT NULL)) ",
     ),
-    ("units_in_maintenance", "(SELECT COUNT(*) FROM stock_units WHERE status = 'maintenance') "),
+    (
+        "units_in_maintenance",
+        "(SELECT COUNT(*) FROM stock_units WHERE status = 'maintenance') ",
+    ),
     (
         "open_accessibility_outages",
         "(SELECT COUNT(*) FROM accessibility_outages WHERE status = 'open') ",
@@ -70,7 +76,10 @@ WARNING_COUNTS: tuple[tuple[str, str], ...] = (
         "resolution_due_on < ? AND status IN "
         "('received', 'triaged', 'investigating', 'reopened')) ",
     ),
-    ("untriaged_complaints", "(SELECT COUNT(*) FROM complaints WHERE status = 'received') "),
+    (
+        "untriaged_complaints",
+        "(SELECT COUNT(*) FROM complaints WHERE status = 'received') ",
+    ),
     (
         "overdue_asset_inspections",
         "(SELECT COUNT(*) FROM infrastructure_assets a WHERE a.status "
@@ -88,7 +97,10 @@ WARNING_COUNTS: tuple[tuple[str, str], ...] = (
         "(SELECT COUNT(*) FROM speed_restrictions WHERE status = "
         "'active' AND imposed_on <= ? AND expires_on >= ?) ",
     ),
-    ("open_signal_failures", "(SELECT COUNT(*) FROM signal_failures WHERE status = 'open') "),
+    (
+        "open_signal_failures",
+        "(SELECT COUNT(*) FROM signal_failures WHERE status = 'open') ",
+    ),
     (
         "open_critical_signal_failures",
         "(SELECT COUNT(*) FROM signal_failures WHERE status = 'open' AND severity = 'critical') ",
@@ -160,12 +172,18 @@ WARNING_COUNTS: tuple[tuple[str, str], ...] = (
         "FROM weather_equipment_checks later WHERE later.unit_code = c.unit_code AND later.kind = "
         "c.kind AND later.checked_on > c.checked_on)) ",
     ),
-    ("open_crossing_events", "(SELECT COUNT(*) FROM crossing_events WHERE status = 'open') "),
+    (
+        "open_crossing_events",
+        "(SELECT COUNT(*) FROM crossing_events WHERE status = 'open') ",
+    ),
     (
         "open_critical_crossing_events",
         "(SELECT COUNT(*) FROM crossing_events WHERE status = 'open' AND severity = 'critical') ",
     ),
-    ("degraded_crossings", "(SELECT COUNT(*) FROM level_crossings WHERE status = 'degraded') "),
+    (
+        "degraded_crossings",
+        "(SELECT COUNT(*) FROM level_crossings WHERE status = 'degraded') ",
+    ),
     (
         "overdue_crossing_inspections",
         "(SELECT COUNT(*) FROM level_crossings c WHERE c.status != "
@@ -183,7 +201,10 @@ WARNING_COUNTS: tuple[tuple[str, str], ...] = (
         "(SELECT COUNT(*) FROM lineside_inspections WHERE "
         "sighting_obstructed = 1 AND remedial_status = 'open') ",
     ),
-    ("open_trespass_reports", "(SELECT COUNT(*) FROM trespass_reports WHERE status = 'open') "),
+    (
+        "open_trespass_reports",
+        "(SELECT COUNT(*) FROM trespass_reports WHERE status = 'open') ",
+    ),
     (
         "unassessed_crossings",
         "(SELECT COUNT(*) FROM level_crossings c WHERE c.status != "
@@ -205,19 +226,28 @@ WARNING_COUNTS: tuple[tuple[str, str], ...] = (
         "escalated_vulnerable_cases",
         "(SELECT COUNT(*) FROM vulnerable_cases WHERE status = 'escalated') ",
     ),
-    ("open_gateline_failures", "(SELECT COUNT(*) FROM gateline_failures WHERE status = 'open') "),
+    (
+        "open_gateline_failures",
+        "(SELECT COUNT(*) FROM gateline_failures WHERE status = 'open') ",
+    ),
     (
         "crowd_risk_gate_failures",
         "(SELECT COUNT(*) FROM gateline_failures WHERE status = 'open' "
         "AND kind IN ('stuck_closed', 'power_loss') AND passengers_affected > 0 AND "
         "manual_gate_opened = 0) ",
     ),
-    ("active_crowd_controls", "(SELECT COUNT(*) FROM crowd_controls WHERE status = 'active') "),
+    (
+        "active_crowd_controls",
+        "(SELECT COUNT(*) FROM crowd_controls WHERE status = 'active') ",
+    ),
     (
         "critical_crowd_counts_on_day",
         "(SELECT COUNT(*) FROM crowd_counts WHERE counted_on = ? AND headcount > capacity) ",
     ),
-    ("held_dispatches", "(SELECT COUNT(*) FROM platform_dispatches WHERE status = 'held') "),
+    (
+        "held_dispatches",
+        "(SELECT COUNT(*) FROM platform_dispatches WHERE status = 'held') ",
+    ),
     (
         "overdue_cleaning_remedial",
         "(SELECT COUNT(*) FROM cleaning_inspections WHERE "
@@ -238,7 +268,10 @@ WARNING_COUNTS: tuple[tuple[str, str], ...] = (
         "(SELECT COUNT(*) FROM station_shifts WHERE shift_date = ? AND status = 'absent') ",
     ),
     ("closed_structures", "(SELECT COUNT(*) FROM structures WHERE status = 'closed') "),
-    ("restricted_structures", "(SELECT COUNT(*) FROM structures WHERE status = 'restricted') "),
+    (
+        "restricted_structures",
+        "(SELECT COUNT(*) FROM structures WHERE status = 'restricted') ",
+    ),
     (
         "poor_condition_structures",
         "(SELECT COUNT(*) FROM structures WHERE status <> 'retired' "
@@ -273,13 +306,19 @@ WARNING_COUNTS: tuple[tuple[str, str], ...] = (
         "(SELECT COUNT(*) FROM structure_restrictions WHERE status "
         "= 'active' AND kind = 'closure' AND imposed_on <= ? AND expires_on >= ?) ",
     ),
-    ("failed_tunnel_systems", "(SELECT COUNT(*) FROM tunnel_systems WHERE status = 'failed') "),
+    (
+        "failed_tunnel_systems",
+        "(SELECT COUNT(*) FROM tunnel_systems WHERE status = 'failed') ",
+    ),
     (
         "overdue_tunnel_system_tests",
         "(SELECT COUNT(*) FROM tunnel_systems WHERE "
         "date(COALESCE(last_tested_on, installed_on), '+' || test_interval_days || ' days') < ?) ",
     ),
-    ("open_bridge_strikes", "(SELECT COUNT(*) FROM bridge_strikes WHERE status <> 'closed') "),
+    (
+        "open_bridge_strikes",
+        "(SELECT COUNT(*) FROM bridge_strikes WHERE status <> 'closed') ",
+    ),
     (
         "structure_watches_in_force",
         "(SELECT COUNT(*) FROM structure_watches WHERE status = "
@@ -291,8 +330,14 @@ WARNING_COUNTS: tuple[tuple[str, str], ...] = (
         "AND starts_on <= ? AND ends_on >= ? AND river_level_mm IS NOT NULL AND threshold_mm IS "
         "NOT NULL AND river_level_mm >= threshold_mm) ",
     ),
-    ("feeders_offline", "(SELECT COUNT(*) FROM feeder_stations WHERE status = 'offline') "),
-    ("feeders_degraded", "(SELECT COUNT(*) FROM feeder_stations WHERE status = 'degraded') "),
+    (
+        "feeders_offline",
+        "(SELECT COUNT(*) FROM feeder_stations WHERE status = 'offline') ",
+    ),
+    (
+        "feeders_degraded",
+        "(SELECT COUNT(*) FROM feeder_stations WHERE status = 'degraded') ",
+    ),
     (
         "isolated_electrical_sections",
         "(SELECT COUNT(*) FROM electrical_sections WHERE status = 'isolated') ",
@@ -366,7 +411,10 @@ WARNING_COUNTS: tuple[tuple[str, str], ...] = (
         "ON s.id = r.service_id WHERE r.status = 'live' "
         "AND r.delay_min >= 5 AND s.service_date = ?) ",
     ),
-    ("draft_passenger_notices", "(SELECT COUNT(*) FROM passenger_notices WHERE status = 'draft') "),
+    (
+        "draft_passenger_notices",
+        "(SELECT COUNT(*) FROM passenger_notices WHERE status = 'draft') ",
+    ),
     (
         "published_passenger_notices_on_day",
         "(SELECT COUNT(*) FROM passenger_notices WHERE status = 'published' AND valid_on = ?) ",

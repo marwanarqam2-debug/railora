@@ -114,7 +114,9 @@ PERFORMANCE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (minutes BETWEEN 1 AND 1440),
                 {
                 ms.checked(
-                    "status", "'proposed', 'agreed', 'disputed', 'final', 'withdrawn'", "proposed"
+                    "status",
+                    "'proposed', 'agreed', 'disputed', 'final', 'withdrawn'",
+                    "proposed",
                 )
             }
                 {ms.NOTE}
@@ -191,7 +193,9 @@ PERFORMANCE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 period_to TEXT NOT NULL,
                 {
                 ms.checked(
-                    "status", "'draft', 'ready', 'submitted', 'accepted', 'returned'", "draft"
+                    "status",
+                    "'draft', 'ready', 'submitted', 'accepted', 'returned'",
+                    "draft",
                 )
             }
                 services INTEGER NOT NULL CHECK (services >= 0),

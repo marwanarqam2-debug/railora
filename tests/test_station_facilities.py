@@ -13,14 +13,22 @@ from railora_fixtures import RailoraTestCase
 class FacilityTests(RailoraTestCase):
     def setUp(self) -> None:
         super().setUp()
-        network.add_station(self.store, "sam", "ALP", "Alpine Central", platforms=4, step_free=True)
+        network.add_station(
+            self.store, "sam", "ALP", "Alpine Central", platforms=4, step_free=True
+        )
         network.add_station(self.store, "sam", "BRK", "Brookfield", platforms=2)
 
-    def add(self, station: str, code: str, kind: str, **kwargs: Any) -> facilities.Facility:
+    def add(
+        self, station: str, code: str, kind: str, **kwargs: Any
+    ) -> facilities.Facility:
         kwargs.setdefault("name", f"{kind.replace('_', ' ').title()} {code}")
-        return facilities.add_facility(self.store, "sam", station, code, kind=kind, **kwargs)
+        return facilities.add_facility(
+            self.store, "sam", station, code, kind=kind, **kwargs
+        )
 
-    def add_lift(self, code: str = "LIFT1", station: str = "ALP") -> facilities.Facility:
+    def add_lift(
+        self, code: str = "LIFT1", station: str = "ALP"
+    ) -> facilities.Facility:
         return self.add(
             station,
             code,
@@ -103,17 +111,25 @@ class FacilityTests(RailoraTestCase):
         )
         self.assertEqual(failed.status, "maintenance")
         self.assertEqual(failed.next_inspection_due, "2027-01-19")
-        self.assertTrue(facilities.station_accessibility(self.store, "ALP")["access_gap"])
+        self.assertTrue(
+            facilities.station_accessibility(self.store, "ALP")["access_gap"]
+        )
         passed = facilities.inspect_facility(
             self.store, "sam", "ALP", "LIFT1", on_date="2026-12-22", outcome="pass"
         )
         self.assertEqual(passed.status, "open")
-        self.assertFalse(facilities.station_accessibility(self.store, "ALP")["access_gap"])
+        self.assertFalse(
+            facilities.station_accessibility(self.store, "ALP")["access_gap"]
+        )
 
-    def test_inspection_interval_can_change_and_dates_must_not_go_backwards(self) -> None:
+    def test_inspection_interval_can_change_and_dates_must_not_go_backwards(
+        self,
+    ) -> None:
         self.add_lift()
         with self.assert_error("inspection_before_last"):
-            facilities.inspect_facility(self.store, "sam", "ALP", "LIFT1", on_date="2026-11-30")
+            facilities.inspect_facility(
+                self.store, "sam", "ALP", "LIFT1", on_date="2026-11-30"
+            )
         inspected = facilities.inspect_facility(
             self.store, "sam", "ALP", "LIFT1", on_date="2026-12-10", interval_days=60
         )
@@ -140,7 +156,9 @@ class FacilityTests(RailoraTestCase):
         self.add("BRK", "PARK1", "parking", capacity=80)
         self.add("ALP", "WAIT1", "waiting_room", capacity=40)
         facility_report = facilities.facility_report(self.store)
-        self.assertEqual((facility_report["facilities"], facility_report["capacity"]), (2, 120))
+        self.assertEqual(
+            (facility_report["facilities"], facility_report["capacity"]), (2, 120)
+        )
         # ALP advertises step-free but has no lift/ramp at all.
         self.assertEqual(facility_report["step_free_access_gaps"], ["ALP"])
         self.assertTrue(facility_report["partial"])
@@ -152,7 +170,9 @@ class FacilityTests(RailoraTestCase):
     def test_list_filters_and_unknown_facility(self) -> None:
         self.add_lift()
         self.add("BRK", "PARK1", "parking", capacity=80)
-        self.assertEqual(len(facilities.list_facilities(self.store, station_code="ALP")), 1)
+        self.assertEqual(
+            len(facilities.list_facilities(self.store, station_code="ALP")), 1
+        )
         self.assertEqual(len(facilities.list_facilities(self.store, kind="parking")), 1)
         self.assertEqual(len(facilities.list_facilities(self.store, status="open")), 2)
         with self.assert_error("facility_not_found"):

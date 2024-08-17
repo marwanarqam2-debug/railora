@@ -152,7 +152,8 @@ def live_asset(store: Store, code: str, action: str) -> Asset:
     asset = get_asset(store, code)
     if asset.status == "retired":
         raise StateError(
-            f"asset {asset.code} is retired and cannot be {action}", code="asset_retired"
+            f"asset {asset.code} is retired and cannot be {action}",
+            code="asset_retired",
         )
     return asset
 
@@ -163,7 +164,10 @@ def asset_code_or_none(store: Store, code: str | None) -> str | None:
 
 
 def _asset_location(
-    store: Store, station_code: str | None, section_from: str | None, section_to: str | None
+    store: Store,
+    station_code: str | None,
+    section_from: str | None,
+    section_to: str | None,
 ) -> tuple[int | None, str | None]:
     section, station = network.resolve_location(
         store, station_code, section_from, section_to, noun="asset"
@@ -195,14 +199,18 @@ def register_asset(
     grade = require_condition(condition_grade)
     installed = values.parse_date(installed_on, field="installed_on")
     renewed = (
-        values.parse_date(last_renewed_on, field="last_renewed_on") if last_renewed_on else None
+        values.parse_date(last_renewed_on, field="last_renewed_on")
+        if last_renewed_on
+        else None
     )
     if renewed is not None and renewed < installed:
         raise ValidationError(
             "last renewal cannot predate installation", code="renewal_before_install"
         )
     life = values.int_range(
-        default_life_years(asset_kind) if expected_life_years is None else expected_life_years,
+        default_life_years(asset_kind)
+        if expected_life_years is None
+        else expected_life_years,
         "expected_life_years",
         1,
         150,
@@ -212,9 +220,15 @@ def register_asset(
     )
     cost = values.int_range(renewal_cost_cents, "renewal_cost_cents", 0, 10**12)
     with store.mutation(actor) as who:
-        section_id, station = _asset_location(store, station_code, section_from, section_to)
-        if store.fetchone("SELECT code FROM infrastructure_assets WHERE code = ?", (asset_code,)):
-            raise ConflictError(f"asset {asset_code} already exists", code="asset_exists")
+        section_id, station = _asset_location(
+            store, station_code, section_from, section_to
+        )
+        if store.fetchone(
+            "SELECT code FROM infrastructure_assets WHERE code = ?", (asset_code,)
+        ):
+            raise ConflictError(
+                f"asset {asset_code} already exists", code="asset_exists"
+            )
         store.execute(
             "INSERT INTO infrastructure_assets(code, kind, name, section_id, station_code, "
             "condition_grade, installed_on, expected_life_years, last_renewed_on, "
@@ -237,7 +251,13 @@ def register_asset(
             ),
         )
         where = station or f"section {section_id}"
-        store.audit(who, "asset.register", "asset", asset_code, f"{asset_kind} at {where} {grade}")
+        store.audit(
+            who,
+            "asset.register",
+            "asset",
+            asset_code,
+            f"{asset_kind} at {where} {grade}",
+        )
     return get_asset(store, asset_code)
 
 
@@ -255,7 +275,9 @@ list_assets = records.list_factory(
         records.station_filter("a.station_code"),
         records.section_filter(
             "a.section_id",
-            lambda store, frm, to: _asset_location(store, None, frm, to)[0] if frm or to else None,
+            lambda store, frm, to: (
+                _asset_location(store, None, frm, to)[0] if frm or to else None
+            ),
         ),
     ),
 )
@@ -264,7 +286,8 @@ list_assets = records.list_factory(
 def set_condition(store: Store, code: str, grade: str) -> None:
     """Restate an asset's condition grade inside the caller's transaction."""
     store.execute(
-        "UPDATE infrastructure_assets SET condition_grade = ? WHERE code = ?", (grade, code)
+        "UPDATE infrastructure_assets SET condition_grade = ? WHERE code = ?",
+        (grade, code),
     )
 
 
@@ -298,7 +321,13 @@ def renew_asset(
             "renewal_cost_cents = COALESCE(?, renewal_cost_cents) WHERE code = ?",
             (renewed.isoformat(), grade, cost, asset.code),
         )
-        store.audit(who, "asset.renew", "asset", asset.code, f"renewed {renewed} condition {grade}")
+        store.audit(
+            who,
+            "asset.renew",
+            "asset",
+            asset.code,
+            f"renewed {renewed} condition {grade}",
+        )
     return get_asset(store, asset.code)
 
 
@@ -319,7 +348,8 @@ def retire_asset(store: Store, actor: str | None, code: str) -> Asset:
                 code="asset_live_work",
             )
         store.execute(
-            "UPDATE infrastructure_assets SET status = 'retired' WHERE code = ?", (asset.code,)
+            "UPDATE infrastructure_assets SET status = 'retired' WHERE code = ?",
+            (asset.code,),
         )
         store.audit(who, "asset.retire", "asset", asset.code, asset.name)
     return get_asset(store, asset.code)

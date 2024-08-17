@@ -47,7 +47,12 @@ class DegradedAuthorisation(records.ReferencedRecord):
     completed_end_min: int | None
     section: str | None = None
 
-    presentation_drop_extra = ("section_id", "start_min", "end_min", "completed_end_min")
+    presentation_drop_extra = (
+        "section_id",
+        "start_min",
+        "end_min",
+        "completed_end_min",
+    )
 
     @property
     def minutes(self) -> int:
@@ -69,7 +74,9 @@ _DEGRADED_SELECT = (
 _degraded_from_row = records.row_factory(DegradedAuthorisation)
 
 get_degraded = records.reference_getter(
-    _DEGRADED_SELECT + "WHERE d.reference = ?", _degraded_from_row, "degraded authorisation"
+    _DEGRADED_SELECT + "WHERE d.reference = ?",
+    _degraded_from_row,
+    "degraded authorisation",
 )
 
 
@@ -108,7 +115,9 @@ def _justification(
         return str(failure_row["reference"])
     closing = [
         clash
-        for clash in signalling_routes.route_conflicts(store, section.id, day, start, end)
+        for clash in signalling_routes.route_conflicts(
+            store, section.id, day, start, end
+        )
         if clash["kind"] == "possession"
     ]
     if not closing:
@@ -144,7 +153,10 @@ def authorise_degraded(
     reason_text = values.require_text(reason, field="reason", max_length=500)
     with store.mutation(actor) as who:
         for other, wording in (
-            (requester, "degraded working must be authorised by someone other than its requester"),
+            (
+                requester,
+                "degraded working must be authorised by someone other than its requester",
+            ),
             (pilot, "the pilotman cannot authorise their own degraded working"),
         ):
             second_person(who, other, wording)
@@ -162,7 +174,9 @@ def authorise_degraded(
                 f"{section.from_code}-{section.to_code} has one (use pilotman)",
                 code="degraded_kind_tracks",
             )
-        covering = signalling_routes.degraded_covering(store, section.id, day, start, end)
+        covering = signalling_routes.degraded_covering(
+            store, section.id, day, start, end
+        )
         if covering is not None:
             raise ConflictError(
                 f"degraded authorisation {covering} already covers this section then",
@@ -242,7 +256,9 @@ def transition_degraded(
         lambda row, _move: row.reference,
         guard,
         lambda _who, row, wanted: {
-            "completed_end_min": actual_end if wanted == "completed" else row.completed_end_min
+            "completed_end_min": actual_end
+            if wanted == "completed"
+            else row.completed_end_min
         },
         entity_id=lambda row: row.section or str(row.section_id),
     )

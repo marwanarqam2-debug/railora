@@ -18,7 +18,9 @@ from railora.errors import ConflictError, StateError, require_transition
 from railora.store import Store
 
 
-def demurrage_cents(weight_kg: int, service_date: str, delivered_on: datetime.date) -> int:
+def demurrage_cents(
+    weight_kg: int, service_date: str, delivered_on: datetime.date
+) -> int:
     """Storage charge past the free days, per started day per tonne."""
     held_days = (delivered_on - datetime.date.fromisoformat(service_date)).days
     chargeable = max(0, held_days - freight.DEMURRAGE_FREE_DAYS)
@@ -74,7 +76,9 @@ def deliver_consignment(
         freight.record_event(
             store, consignment.id, "delivered", who, f"{detail} {note.strip()}".strip()
         )
-        store.audit(who, "freight.delivered", "consignment", consignment.reference, detail)
+        store.audit(
+            who, "freight.delivered", "consignment", consignment.reference, detail
+        )
     return freight.get_consignment(store, reference)
 
 
@@ -82,12 +86,16 @@ def amend_weight(
     store: Store, actor: str | None, reference: str, weight_kg: int, *, note: str = ""
 ) -> freight.Consignment:
     """Change the booked weight before loading, repricing at the same rate."""
-    weight = values.require_int_range(weight_kg, field="weight_kg", minimum=1, maximum=200000)
+    weight = values.require_int_range(
+        weight_kg, field="weight_kg", minimum=1, maximum=200000
+    )
     with store.mutation(actor) as who:
         consignment, service = _require_booked(
             store, reference, "amended", "consignment_not_amendable"
         )
-        freight.require_capacity(store, service, weight, replacing_kg=consignment.weight_kg)
+        freight.require_capacity(
+            store, service, weight, replacing_kg=consignment.weight_kg
+        )
         price = weight * consignment.rate_cents_per_kg
         store.execute(
             "UPDATE consignments SET weight_kg = ?, price_cents = ? WHERE id = ?",
@@ -115,13 +123,22 @@ def _require_booked(
             code=code,
         )
     service = freight.service_in_state(
-        store, consignment, ("draft", "published"), f"{action} freight", code="service_closed"
+        store,
+        consignment,
+        ("draft", "published"),
+        f"{action} freight",
+        code="service_closed",
     )
     return consignment, service
 
 
 def split_consignment(
-    store: Store, actor: str | None, reference: str, split_weight_kg: int, *, note: str = ""
+    store: Store,
+    actor: str | None,
+    reference: str,
+    split_weight_kg: int,
+    *,
+    note: str = "",
 ) -> values.Report:
     """Split a booked consignment into two, conserving weight and price.
 
@@ -175,7 +192,12 @@ def split_consignment(
 
 
 def merge_consignments(
-    store: Store, actor: str | None, reference: str, other_reference: str, *, note: str = ""
+    store: Store,
+    actor: str | None,
+    reference: str,
+    other_reference: str,
+    *,
+    note: str = "",
 ) -> freight.Consignment:
     """Merge two booked consignments that are identical but for weight.
 
@@ -188,7 +210,9 @@ def merge_consignments(
         consignment, _service = _require_booked(store, reference, "merged")
         other, _other_service = _require_booked(store, other_reference, "merged")
         if consignment.id == other.id:
-            raise ConflictError("a consignment cannot merge with itself", code="merge_with_self")
+            raise ConflictError(
+                "a consignment cannot merge with itself", code="merge_with_self"
+            )
         mismatches = [
             name
             for name, mine, theirs in (
@@ -211,7 +235,9 @@ def merge_consignments(
             "UPDATE consignments SET weight_kg = ?, price_cents = ? WHERE id = ?",
             (weight, weight * consignment.rate_cents_per_kg, consignment.id),
         )
-        store.execute("UPDATE consignments SET status = 'cancelled' WHERE id = ?", (other.id,))
+        store.execute(
+            "UPDATE consignments SET status = 'cancelled' WHERE id = ?", (other.id,)
+        )
         detail = f"merged {other.weight_kg}kg from {other.reference}"
         freight.record_event(
             store, consignment.id, "amended", who, f"{detail} {note.strip()}".strip()

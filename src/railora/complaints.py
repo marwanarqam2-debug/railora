@@ -69,7 +69,9 @@ TRANSITIONS: Transitions = {
 def sla_due_dates(severity: str, filed_on: date) -> tuple[date, date]:
     """First-response and resolution due dates for a severity."""
     response_days, resolution_days = SLA_DAYS[severity]
-    return filed_on + timedelta(days=response_days), filed_on + timedelta(days=resolution_days)
+    return filed_on + timedelta(days=response_days), filed_on + timedelta(
+        days=resolution_days
+    )
 
 
 @dataclass(frozen=True)
@@ -125,17 +127,23 @@ get_complaint = records.reference_getter(
 def transition_target(store: Store, reference: str, target: str) -> Complaint:
     """The complaint, once its state machine allows the move to target."""
     candidate = get_complaint(store, reference)
-    require_transition(f"complaint {candidate.reference}", candidate.status, target, TRANSITIONS)
+    require_transition(
+        f"complaint {candidate.reference}", candidate.status, target, TRANSITIONS
+    )
     return candidate
 
 
-def audit_complaint(store: Store, who: str, action: str, complaint: Complaint, detail: str) -> None:
+def audit_complaint(
+    store: Store, who: str, action: str, complaint: Complaint, detail: str
+) -> None:
     store.audit(who, f"complaint.{action}", "complaint", complaint.reference, detail)
 
 
 def day_not_before(day: date, floor: str, field: str) -> str:
     if day.isoformat() < floor:
-        raise ConflictError(f"{field} {day} predates filing {floor}", code="complaint_date_order")
+        raise ConflictError(
+            f"{field} {day} predates filing {floor}", code="complaint_date_order"
+        )
     return day.isoformat()
 
 
@@ -169,7 +177,8 @@ def file_complaint(
     filed = values.parse_date(filed_on, field="filed date")
     if bool(service_code) != bool(service_date):
         raise ConflictError(
-            "a linked service needs both its code and its date", code="complaint_service_pair"
+            "a linked service needs both its code and its date",
+            code="complaint_service_pair",
         )
     with store.mutation(actor) as who:
         linked_service = (service_code, service_date)
@@ -177,7 +186,10 @@ def file_complaint(
         if ticket_reference:
             ticket = tickets.get_ticket(store, ticket_reference)
             ticket_ref = ticket.reference
-            if service_code and linked_service != (ticket.service_code, ticket.service_date):
+            if service_code and linked_service != (
+                ticket.service_code,
+                ticket.service_date,
+            ):
                 raise ConflictError(
                     f"ticket {ticket.reference} is for {ticket.service_code} "
                     f"{ticket.service_date}, not {service_code} {service_date}",
@@ -199,13 +211,17 @@ def file_complaint(
         if linked_service[0] and linked_service[1]:
             timetable.get_service(store, linked_service[0], linked_service[1])
         linked_station = network.station_code_or_none(store, station_code)
-        if not (ticket_ref or linked_service[0] or linked_station or incident_id is not None):
+        if not (
+            ticket_ref or linked_service[0] or linked_station or incident_id is not None
+        ):
             raise ConflictError(
                 "a complaint must link a ticket, service, station or incident",
                 code="complaint_unlinked",
             )
         member_code = (
-            loyalty.get_member(store, loyalty_member_code).code if loyalty_member_code else None
+            loyalty.get_member(store, loyalty_member_code).code
+            if loyalty_member_code
+            else None
         )
         duplicate = store.scalar_int(
             "SELECT COUNT(*) AS n FROM complaints WHERE complainant_contact = ? "
@@ -251,7 +267,9 @@ def file_complaint(
             ),
         )
         filed_complaint = get_complaint(store, reference)
-        audit_complaint(store, who, "file", filed_complaint, f"{about}/{level} via {via}")
+        audit_complaint(
+            store, who, "file", filed_complaint, f"{about}/{level} via {via}"
+        )
     return filed_complaint
 
 
@@ -289,7 +307,8 @@ def triage_complaint(
             raised = values.require_choice(severity, SEVERITIES, field="severity")
             if SEVERITIES.index(raised) < SEVERITIES.index(level):
                 raise ConflictError(
-                    "triage may raise severity, never lower it", code="complaint_severity_lowered"
+                    "triage may raise severity, never lower it",
+                    code="complaint_severity_lowered",
                 )
             level = raised
         filed = values.parse_date(complaint.filed_on, field="filed date")
@@ -307,7 +326,9 @@ def triage_complaint(
                 complaint.id,
             ),
         )
-        audit_complaint(store, who, "triage", complaint, f"assigned to {owner} at {level}")
+        audit_complaint(
+            store, who, "triage", complaint, f"assigned to {owner} at {level}"
+        )
     return get_complaint(store, reference)
 
 
@@ -319,7 +340,8 @@ def investigate_complaint(
         complaint = transition_target(store, reference, "investigating")
         day_not_before(started, complaint.filed_on, "investigation date")
         store.execute(
-            "UPDATE complaints SET status = 'investigating' WHERE id = ?", (complaint.id,)
+            "UPDATE complaints SET status = 'investigating' WHERE id = ?",
+            (complaint.id,),
         )
         audit_complaint(store, who, "investigate", complaint, started.isoformat())
     return get_complaint(store, reference)

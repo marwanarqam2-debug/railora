@@ -152,7 +152,9 @@ class FundingPlanTest(CapitalTestCase):
 
     def test_shortfall_named_when_year_cannot_pay(self) -> None:
         self.approved_candidate()
-        self.approved_candidate("PTS1", reason="condition", estimated_cost_cents=500_000_00)
+        self.approved_candidate(
+            "PTS1", reason="condition", estimated_cost_cents=500_000_00
+        )
         plan = reports.funding_plan(self.store, "CP27", on_date=DAY)
         self.assertEqual(plan["approved_candidates"], 2)
         self.assertEqual(plan["funded_in_plan"], 1)
@@ -231,7 +233,8 @@ class ForecastTest(CapitalTestCase):
     def test_burn_rate_projects_year_end(self) -> None:
         candidate = self.approved_candidate()
         spend = self.spend(
-            candidate, delivery.SpendDraft("2027-03-02", "materials", 90_000_00, "INV-9")
+            candidate,
+            delivery.SpendDraft("2027-03-02", "materials", 90_000_00, "INV-9"),
         )
         delivery.set_spend_status(self.store, "pat", spend.reference, "approved")
         forecast = analytics.forecast(self.store, "CP27", on_date="2027-06-30")
@@ -305,7 +308,12 @@ class ReportEdgeTest(CapitalTestCase):
         ranking = reports.ranking(self.store, programme_code="CP27", on_date=DAY)
         self.assertEqual(ranking["live_candidates"], 1)
         capital.create_programme(
-            self.store, "sam", "CP28", name="Renewals 2029", starts_year=2029, ends_year=2029
+            self.store,
+            "sam",
+            "CP28",
+            name="Renewals 2029",
+            starts_year=2029,
+            ends_year=2029,
         )
         empty = reports.ranking(self.store, programme_code="CP28", on_date=DAY)
         self.assertEqual(empty["live_candidates"], 0)

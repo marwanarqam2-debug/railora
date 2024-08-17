@@ -96,7 +96,9 @@ def apply_voucher(
     }
 
 
-def issue_voucher(store: Store, member_id: int, *, value_cents: int, issued_on: date) -> Voucher:
+def issue_voucher(
+    store: Store, member_id: int, *, value_cents: int, issued_on: date
+) -> Voucher:
     """Mint one live voucher; the caller owns the transaction and audit."""
     reference = records.new_reference(store, "loyalty_vouchers", "L")
     expires = issued_on + timedelta(days=VOUCHER_EXPIRY_DAYS)

@@ -26,7 +26,10 @@ class BlankLabelTests(ServiceTestCase):
 
     def test_seeded_labels_are_all_present(self) -> None:
         self.assertEqual(
-            data_quality.blank_label_checks(self.store, data_quality._schema(self.store)), []
+            data_quality.blank_label_checks(
+                self.store, data_quality._schema(self.store)
+            ),
+            [],
         )
 
 
@@ -45,13 +48,19 @@ class ImplausibleYearTests(ServiceTestCase):
         findings = findings_for(data_quality.report(self.store), "implausible_year")
         self.assertEqual(
             {(finding["table"], finding["column"]) for finding in findings},
-            {("capital_programmes", "starts_year"), ("capital_programmes", "ends_year")},
+            {
+                ("capital_programmes", "starts_year"),
+                ("capital_programmes", "ends_year"),
+            },
         )
 
     def test_plausible_programme_years_pass(self) -> None:
         self.seed_programme(2027)
         self.assertEqual(
-            data_quality.implausible_year_checks(self.store, data_quality._schema(self.store)), []
+            data_quality.implausible_year_checks(
+                self.store, data_quality._schema(self.store)
+            ),
+            [],
         )
         self.assertEqual(data_quality.YEAR_BOUNDS, (1800, 2200))
 

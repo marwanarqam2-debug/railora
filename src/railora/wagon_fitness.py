@@ -32,7 +32,10 @@ def fitness_problems(
             }
         )
     for defect in inspections.list_defects(store, unit_code=profile.unit_code):
-        if defect.status in inspections.OPEN_DEFECT_STATUSES and defect.severity == "critical":
+        if (
+            defect.status in inspections.OPEN_DEFECT_STATUSES
+            and defect.severity == "critical"
+        ):
             problems.append(
                 {
                     "code": "wagon_critical_defect",
@@ -75,7 +78,9 @@ def fitness_board(store: Store, on_date: str) -> values.Report:
                 "fit": not problems and profile.status == "available",
                 "problems": problems,
                 "open_defects": len(defects),
-                "overdue_defects": sum(1 for defect in defects if defect.due_on < day.isoformat()),
+                "overdue_defects": sum(
+                    1 for defect in defects if defect.due_on < day.isoformat()
+                ),
                 "inspection": inspections.inspection_state(store, profile, day),
             }
         )

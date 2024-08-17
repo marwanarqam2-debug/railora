@@ -44,7 +44,9 @@ class BlankActorTests(ServiceTestCase):
         self.corrupt()
         self.store.execute("UPDATE stations SET created_by = '  ' WHERE code = 'ALP'")
         found = findings_for(self, "blank_actor")
-        assert any(f["table"] == "stations" and f["column"] == "created_by" for f in found)
+        assert any(
+            f["table"] == "stations" and f["column"] == "created_by" for f in found
+        )
         whole = data_quality.report(self.store)
         assert whole["errors"] == 0
         assert whole["partial"] is False
@@ -60,13 +62,18 @@ class BlankClassificationTests(ServiceTestCase):
         self.corrupt()
         tables = [
             str(row["name"])
-            for row in self.store.fetchall("SELECT name FROM sqlite_master WHERE type = 'table'")
+            for row in self.store.fetchall(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
         ]
         kinded = [
             table
             for table in tables
             if "kind"
-            in [str(c["name"]) for c in self.store.fetchall(f'PRAGMA table_info("{table}")')]
+            in [
+                str(c["name"])
+                for c in self.store.fetchall(f'PRAGMA table_info("{table}")')
+            ]
             and self.store.fetchone(f'SELECT COUNT(*) AS n FROM "{table}"')["n"] > 0  # noqa: S608
         ]
         assert kinded, "seeded network should hold a kinded register"
@@ -82,12 +89,16 @@ class BlankClassificationTests(ServiceTestCase):
 
 class BlankEnumSpellingTests(ServiceTestCase):
     def test_blank_role_and_channel_are_warnings(self) -> None:
-        self.store.execute("CREATE TABLE scratch_roles (role TEXT, channel TEXT, mode TEXT)")
+        self.store.execute(
+            "CREATE TABLE scratch_roles (role TEXT, channel TEXT, mode TEXT)"
+        )
         self.store.execute(
             "INSERT INTO scratch_roles VALUES (' ', '', 'auto'), (NULL, 'phone', NULL)"
         )
         found = [
-            f for f in findings_for(self, "blank_enum_spelling") if f["table"] == "scratch_roles"
+            f
+            for f in findings_for(self, "blank_enum_spelling")
+            if f["table"] == "scratch_roles"
         ]
         self.assertEqual({f["column"] for f in found}, {"role", "channel"})
 
@@ -97,12 +108,16 @@ class BlankEnumSpellingTests(ServiceTestCase):
 
 class PaddedEnumSpellingTests(ServiceTestCase):
     def test_padded_travel_class_is_an_error(self) -> None:
-        self.store.execute("CREATE TABLE scratch_classes (travel_class TEXT, outcome TEXT)")
+        self.store.execute(
+            "CREATE TABLE scratch_classes (travel_class TEXT, outcome TEXT)"
+        )
         self.store.execute(
             "INSERT INTO scratch_classes VALUES (' first', 'upheld '), ('standard', NULL)"
         )
         found = [
-            f for f in findings_for(self, "padded_enum_spelling") if f["table"] == "scratch_classes"
+            f
+            for f in findings_for(self, "padded_enum_spelling")
+            if f["table"] == "scratch_classes"
         ]
         self.assertEqual({f["column"] for f in found}, {"travel_class", "outcome"})
         self.assertTrue(data_quality.report(self.store)["partial"])
@@ -126,15 +141,23 @@ class PaddedClassificationTests(ServiceTestCase):
     """A padded severity groups in a vocabulary of one."""
 
     def test_padded_kind_and_severity_are_errors(self) -> None:
-        self.store.execute("CREATE TABLE scratch_triage (kind TEXT, severity TEXT, category TEXT)")
-        self.store.execute("INSERT INTO scratch_triage VALUES (' urgent', 'high ', 'signal')")
+        self.store.execute(
+            "CREATE TABLE scratch_triage (kind TEXT, severity TEXT, category TEXT)"
+        )
+        self.store.execute(
+            "INSERT INTO scratch_triage VALUES (' urgent', 'high ', 'signal')"
+        )
         self.store.execute("INSERT INTO scratch_triage VALUES ('routine', NULL, '  ')")
         found = [
-            f for f in findings_for(self, "padded_classification") if f["table"] == "scratch_triage"
+            f
+            for f in findings_for(self, "padded_classification")
+            if f["table"] == "scratch_triage"
         ]
         self.assertEqual({f["column"] for f in found}, {"kind", "severity"})
         self.assertEqual({f["severity"] for f in found}, {"error"})
-        self.assertTrue(data_quality.report(self.store, check="padded_classification")["partial"])
+        self.assertTrue(
+            data_quality.report(self.store, check="padded_classification")["partial"]
+        )
 
     def test_blank_classification_stays_with_the_blank_family(self) -> None:
         self.store.execute("CREATE TABLE scratch_blank_kinds (kind TEXT, note TEXT)")

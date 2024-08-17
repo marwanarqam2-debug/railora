@@ -139,7 +139,9 @@ def request_assistance(
                 utc_now_iso(),
             ),
         )
-        store.audit(who, "assistance.request", "assistance_booking", reference, chosen_kind)
+        store.audit(
+            who, "assistance.request", "assistance_booking", reference, chosen_kind
+        )
     return get_booking(store, reference)
 
 
@@ -170,7 +172,9 @@ def transition_booking(
                 code="assistance_transition",
             )
         if wanted == "confirmed":
-            assigned = values.require_text(staff or "", field="assigned staff", max_length=120)
+            assigned = values.require_text(
+                staff or "", field="assigned staff", max_length=120
+            )
             store.execute(
                 "UPDATE assistance_bookings SET status = 'confirmed', "
                 "assigned_staff = ? WHERE id = ?",
@@ -261,9 +265,13 @@ list_bookings = records.list_factory(
         store_filter(
             "station",
             "from_station OR to_station",
-            lambda store, code: network.require_station_code(store, code) if code else None,
+            lambda store, code: (
+                network.require_station_code(store, code) if code else None
+            ),
         ),
-        records.choice_filter("status", "status", tuple(ASSISTANCE_TRANSITIONS), field="status"),
+        records.choice_filter(
+            "status", "status", tuple(ASSISTANCE_TRANSITIONS), field="status"
+        ),
     ),
 )
 

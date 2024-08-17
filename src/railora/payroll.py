@@ -74,7 +74,9 @@ def add_rate(
 ) -> PayRate:
     """Add a versioned hourly rate for a crew role from a date."""
     chosen_role = values.require_choice(role, crew.CREW_ROLES, field="role")
-    hourly = values.require_int_range(hourly_cents, field="hourly_cents", minimum=1, maximum=10**9)
+    hourly = values.require_int_range(
+        hourly_cents, field="hourly_cents", minimum=1, maximum=10**9
+    )
     overtime = values.require_int_range(
         overtime_percent, field="overtime_percent", minimum=100, maximum=400
     )
@@ -105,7 +107,11 @@ def add_rate(
             effective_from=effective.isoformat(),
         )
     return get_one(
-        store, "SELECT * FROM crew_pay_rates WHERE id = ?", rate_id, _rate_from_row, "pay rate"
+        store,
+        "SELECT * FROM crew_pay_rates WHERE id = ?",
+        rate_id,
+        _rate_from_row,
+        "pay rate",
     )
 
 
@@ -125,7 +131,9 @@ def rate_on(store: Store, role: str, day: date) -> PayRate:
         (role, day.isoformat()),
     )
     if rate_row is None:
-        raise ConflictError(f"no {role} pay rate is in force on {day}", code="pay_rate_missing")
+        raise ConflictError(
+            f"no {role} pay rate is in force on {day}", code="pay_rate_missing"
+        )
     return _rate_from_row(rate_row)
 
 
@@ -204,7 +212,9 @@ def generate_payslip(
                 code="payslip_not_draft",
             )
         duty_minutes = sum(records.as_int(line["minutes"]) for line in lines)
-        overtime_minutes = sum(records.as_int(line["overtime_minutes"]) for line in lines)
+        overtime_minutes = sum(
+            records.as_int(line["overtime_minutes"]) for line in lines
+        )
         gross = sum(records.as_int(line["amount_cents"]) for line in lines)
         if existing is None:
             payslip_id = store.insert_id(
@@ -230,7 +240,9 @@ def generate_payslip(
                 "gross_cents = ?, generated_by = ?, generated_at = ? WHERE id = ?",
                 (duty_minutes, overtime_minutes, gross, who, utc_now_iso(), payslip_id),
             )
-            store.execute("DELETE FROM crew_payslip_lines WHERE payslip_id = ?", (payslip_id,))
+            store.execute(
+                "DELETE FROM crew_payslip_lines WHERE payslip_id = ?", (payslip_id,)
+            )
         for line in lines:
             store.execute(
                 "INSERT INTO crew_payslip_lines(payslip_id, service_code, service_date, "
@@ -258,16 +270,21 @@ def generate_payslip(
     return get_payslip(store, payslip_id)
 
 
-def _transition_payslip(store: Store, actor: str | None, payslip_id: int, target: str) -> Payslip:
+def _transition_payslip(
+    store: Store, actor: str | None, payslip_id: int, target: str
+) -> Payslip:
     with store.mutation(actor) as who:
         slip = get_payslip(store, payslip_id)
         allowed = {"approved": "draft", "paid": "approved", "void": "draft"}
         if slip.status != allowed[target]:
             raise StateError(
-                f"a {slip.status} payslip cannot become {target}", code="payslip_bad_transition"
+                f"a {slip.status} payslip cannot become {target}",
+                code="payslip_bad_transition",
             )
         if target == "approved":
-            second_person(who, slip.generated_by, "the generator cannot approve their own payslip")
+            second_person(
+                who, slip.generated_by, "the generator cannot approve their own payslip"
+            )
         updates = {
             "approved": "UPDATE crew_payslips SET status = 'approved', approved_by = ? "
             "WHERE id = ?",
@@ -342,7 +359,9 @@ def payroll_report(store: Store, start: date, end: date) -> values.Report:
             },
         )
         group["payslips"] = records.as_int(group["payslips"]) + 1
-        group["duty_minutes"] = records.as_int(group["duty_minutes"]) + slip.duty_minutes
+        group["duty_minutes"] = (
+            records.as_int(group["duty_minutes"]) + slip.duty_minutes
+        )
         group["overtime_minutes"] = (
             records.as_int(group["overtime_minutes"]) + slip.overtime_minutes
         )

@@ -26,7 +26,9 @@ class WelfareReportTests(ServiceTestCase):
 
     def test_digest_attention_names_open_items(self) -> None:
         self.seed()
-        digest = welfare_reports.digest(self.store, "2026-12-21", "2026-12-27", on_date=DAY)
+        digest = welfare_reports.digest(
+            self.store, "2026-12-21", "2026-12-27", on_date=DAY
+        )
         self.assertEqual(digest["fatigue_reports"]["filed"], 1)  # type: ignore[index]
         self.assertEqual(digest["fatigue_reports"]["by_severity"], {"critical": 1})  # type: ignore[index]
         self.assertEqual(digest["overdue_welfare_checks"], 1)

@@ -321,4 +321,6 @@ _BASE: dict[str, values.Report] = reference_table.handbook_table(
         ),
     }
 )
-HANDBOOK = reference_table.merge_shelves(_BASE, reference_table.handbook_table(MORE_TOPICS))
+HANDBOOK = reference_table.merge_shelves(
+    _BASE, reference_table.handbook_table(MORE_TOPICS)
+)

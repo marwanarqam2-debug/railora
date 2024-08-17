@@ -60,7 +60,14 @@ def add_note(
         note_id = store.insert_id(
             "INSERT INTO complaint_notes(complaint_id, kind, author, note, "
             "noted_on, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (noted_complaint.id, note_kind, who, text, noted.isoformat(), utc_now_iso()),
+            (
+                noted_complaint.id,
+                note_kind,
+                who,
+                text,
+                noted.isoformat(),
+                utc_now_iso(),
+            ),
         )
         if note_kind == "response" and noted_complaint.first_responded_on is None:
             store.execute(
@@ -75,7 +82,9 @@ def add_note(
 def list_notes(store: Store, reference: str) -> list[ComplaintNote]:
     parent = complaints.get_complaint(store, reference)
     return store.query(
-        _NOTE_SELECT + "WHERE n.complaint_id = ? ORDER BY n.id", (parent.id,), _note_from_row
+        _NOTE_SELECT + "WHERE n.complaint_id = ? ORDER BY n.id",
+        (parent.id,),
+        _note_from_row,
     )
 
 

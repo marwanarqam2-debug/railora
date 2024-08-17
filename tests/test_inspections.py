@@ -29,9 +29,16 @@ class InspectionTests(TicketingTestCase):
         super().setUp()
         self.add_inspector("INS1")
 
-    def add_inspector(self, code: str, *, certify: bool = True, qualify: bool = True) -> None:
+    def add_inspector(
+        self, code: str, *, certify: bool = True, qualify: bool = True
+    ) -> None:
         crew.add_member(
-            self.store, "sam", code, f"Inspector {code}", role="conductor", home_station="ALP"
+            self.store,
+            "sam",
+            code,
+            f"Inspector {code}",
+            role="conductor",
+            home_station="ALP",
         )
         if qualify:
             for station in ("ALP", "BRK", "CRD"):
@@ -56,13 +63,17 @@ class InspectionTests(TicketingTestCase):
         planned = inspections.plan_shift(
             self.store, "sam", "INS1", starts_min=start, ends_min=end, **kwargs
         )
-        return inspections.transition_shift(self.store, "sam", planned.reference, "active")
+        return inspections.transition_shift(
+            self.store, "sam", planned.reference, "active"
+        )
 
     def check(self, shift: inspections.InspectionShift, **kwargs: Any) -> Any:
         kwargs.setdefault("passenger_name", "Jo Bloggs")
         kwargs.setdefault("result", "no_ticket")
         kwargs.setdefault("outcome", "warning")
-        return inspection_checks.record_check(self.store, "sam", shift.reference, **kwargs)
+        return inspection_checks.record_check(
+            self.store, "sam", shift.reference, **kwargs
+        )
 
     def plan(self, code: str = "INS1", **kwargs: Any) -> inspections.InspectionShift:
         kwargs.setdefault("starts_min", 540)
@@ -71,7 +82,9 @@ class InspectionTests(TicketingTestCase):
         kwargs.setdefault("service_date", DAY)
         return inspections.plan_shift(self.store, "sam", code, **kwargs)
 
-    def station_plan(self, code: str = "INS1", **kwargs: Any) -> inspections.InspectionShift:
+    def station_plan(
+        self, code: str = "INS1", **kwargs: Any
+    ) -> inspections.InspectionShift:
         kwargs.setdefault("station_code", "ALP")
         kwargs.setdefault("shift_date", DAY)
         return self.plan(code, service_code=None, service_date=None, **kwargs)
@@ -113,18 +126,25 @@ class InspectionTests(TicketingTestCase):
         self.assertEqual(later.kind, "gateline")
         self.assertEqual(len(inspections.list_shifts(self.store, on_date=DAY)), 2)
         self.assertEqual(
-            inspections.list_shifts(self.store, station_code="ALP")[0].reference, later.reference
+            inspections.list_shifts(self.store, station_code="ALP")[0].reference,
+            later.reference,
         )
 
     def test_shift_lifecycle_and_cancel_with_checks(self) -> None:
         planned = self.station_plan()
         with self.assert_error("inspection_shift_not_active"):
             self.check(planned)
-        active = inspections.transition_shift(self.store, "sam", planned.reference, "active")
+        active = inspections.transition_shift(
+            self.store, "sam", planned.reference, "active"
+        )
         self.check(active)
         with self.assert_error("inspection_shift_has_checks"):
-            inspections.transition_shift(self.store, "sam", planned.reference, "cancelled")
-        done = inspections.transition_shift(self.store, "sam", planned.reference, "completed")
+            inspections.transition_shift(
+                self.store, "sam", planned.reference, "cancelled"
+            )
+        done = inspections.transition_shift(
+            self.store, "sam", planned.reference, "completed"
+        )
         self.assertEqual(done.status, "completed")
         detail = inspection_checks.shift_detail(self.store, planned.reference)
         self.assertEqual((detail["checked"], detail["invalid"]), (1, 1))
@@ -132,7 +152,9 @@ class InspectionTests(TicketingTestCase):
     def test_valid_ticket_and_pass_checks(self) -> None:
         shift = self.shift()
         ticket = self.sell()
-        seen = self.check(shift, result="valid", outcome="none", ticket_reference=ticket.reference)
+        seen = self.check(
+            shift, result="valid", outcome="none", ticket_reference=ticket.reference
+        )
         self.assertEqual(seen.station_code, "ALP")
         season = passes.sell_pass(
             self.store, "sam", "STD", "ALP", "CRD", valid_from=DAY, duration_days=30
@@ -148,7 +170,9 @@ class InspectionTests(TicketingTestCase):
         )
         self.assertEqual(passed.pass_reference, season.reference)
         with self.assert_error("inspection_already_checked"):
-            self.check(shift, result="valid", outcome="none", ticket_reference=ticket.reference)
+            self.check(
+                shift, result="valid", outcome="none", ticket_reference=ticket.reference
+            )
         with self.assert_error("inspection_document"):
             self.check(shift, passenger_name="No Doc", result="valid", outcome="none")
         with self.assert_error("inspection_pass"):
@@ -167,7 +191,8 @@ class InspectionTests(TicketingTestCase):
         caught = self.penalty_check(shift, passenger="Jo Bloggs")
         notice = penalties.get_notice(self.store, caught.penalty_reference or "")
         self.assertEqual(
-            (notice.amount_cents, notice.reason, notice.station_code), (2200, "no_ticket", "BRK")
+            (notice.amount_cents, notice.reason, notice.station_code),
+            (2200, "no_ticket", "BRK"),
         )
         self.assertEqual(caught.prior_offences, 0)
         with self.assert_error("inspection_outcome_shape"):
@@ -185,7 +210,13 @@ class InspectionTests(TicketingTestCase):
             shift_date=DAY,
         )
         with self.assert_error("inspection_penalty_service"):
-            self.check(shift, outcome="penalty", fare_code="STD", origin="ALP", destination="CRD")
+            self.check(
+                shift,
+                outcome="penalty",
+                fare_code="STD",
+                origin="ALP",
+                destination="CRD",
+            )
         caught = self.check(
             shift,
             outcome="penalty",
@@ -208,7 +239,9 @@ class InspectionTests(TicketingTestCase):
         third = self.shift(start=540, end=570)
         with self.assert_error("inspection_repeat_warning"):
             self.check(third, passenger_name="Al Evader")
-        prosecuted = self.check(third, passenger_name="Al Evader", outcome="prosecution")
+        prosecuted = self.check(
+            third, passenger_name="Al Evader", outcome="prosecution"
+        )
         self.assertEqual(prosecuted.prior_offences, 2)
         repeats = inspection_reports.repeat_offenders(self.store, DAY, DAY)
         rows = repeats["repeat_offenders"]
@@ -261,9 +294,15 @@ class InspectionTests(TicketingTestCase):
                 reported_on=DAY,
             )
         with self.assert_error("inspection_fault_date_order"):
-            inspection_faults.repair_fault(self.store, "sam", fault.reference, on_date="2026-12-23")
+            inspection_faults.repair_fault(
+                self.store, "sam", fault.reference, on_date="2026-12-23"
+            )
         repaired = inspection_faults.repair_fault(
-            self.store, "sam", fault.reference, on_date="2026-12-25", note="reader swapped"
+            self.store,
+            "sam",
+            fault.reference,
+            on_date="2026-12-25",
+            note="reader swapped",
         )
         self.assertEqual(repaired.status, "repaired")
         self.assertEqual(inspection_faults.list_faults(self.store, status="open"), [])
@@ -271,7 +310,9 @@ class InspectionTests(TicketingTestCase):
     def test_coverage_report(self) -> None:
         shift = self.shift()
         ticket = self.sell()
-        self.check(shift, result="valid", outcome="none", ticket_reference=ticket.reference)
+        self.check(
+            shift, result="valid", outcome="none", ticket_reference=ticket.reference
+        )
         caught = self.penalty_check(shift, passenger="Al Evader")
         penalties.pay_notice(
             self.store, "pat", caught.penalty_reference or "", on_date="2026-12-25"
@@ -291,7 +332,9 @@ class InspectionTests(TicketingTestCase):
         self.assertEqual(report["penalty_recovery_percent"], 100.0)
         self.assertEqual(report["penalty_paid_cents"], 2200)
         self.assertEqual(report["open_faults"], 1)
-        empty = inspection_reports.coverage_report(self.store, "2026-12-25", "2026-12-25")
+        empty = inspection_reports.coverage_report(
+            self.store, "2026-12-25", "2026-12-25"
+        )
         self.assertIsNone(empty["coverage_percent"])
         self.assertIsNone(empty["invalid_rate_percent"])
 

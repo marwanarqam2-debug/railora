@@ -77,10 +77,17 @@ def row_problems(
     for field in sorted(required):
         if checked_row.get(field) is None:
             add(field, "required field is missing or null")
-    for kind, fields in (("int", int_fields), ("text", text_fields), ("bool", bool_fields)):
+    for kind, fields in (
+        ("int", int_fields),
+        ("text", text_fields),
+        ("bool", bool_fields),
+    ):
         for field in sorted(fields & set(checked_row)):
             if type_problem(checked_row[field], kind):
-                add(field, f"must be a JSON {kind}, got {type(checked_row[field]).__name__}")
+                add(
+                    field,
+                    f"must be a JSON {kind}, got {type(checked_row[field]).__name__}",
+                )
     for field in sorted(set(checked_row)):
         message = semantic_problem(field, checked_row[field])
         if message is not None:
@@ -120,7 +127,17 @@ def semantic_problem(field: str, value: Any) -> str | None:
         # point score names nothing the domain can store.
         if (
             field.endswith(
-                ("_kg", "_litres", "_days", "_count", "_points", "_kmh", "_seats", "_mm", "_hours")
+                (
+                    "_kg",
+                    "_litres",
+                    "_days",
+                    "_count",
+                    "_points",
+                    "_kmh",
+                    "_seats",
+                    "_mm",
+                    "_hours",
+                )
             )
             and value < 0
         ):
@@ -308,12 +325,16 @@ def validate_snapshot_contract(
     found: list[values.Report] = []
 
     def flag(register: str, row: int | None, field: str, problem: str) -> None:
-        found.append({"register": register, "row": row, "field": field, "problem": problem})
+        found.append(
+            {"register": register, "row": row, "field": field, "problem": problem}
+        )
 
     for register, fields in contract.items():
         rows = snapshot.get(register)
         if not isinstance(rows, list):
-            problem = "register missing from snapshot" if rows is None else "must be an array"
+            problem = (
+                "register missing from snapshot" if rows is None else "must be an array"
+            )
             flag(register, None, register, problem)
             continue
         for position, row in enumerate(rows):
@@ -394,7 +415,9 @@ def field_constraints(field: str) -> dict[str, object]:
     return {}
 
 
-def snapshot_json_schema(contract: dict[str, dict[str, str]], *, title: str) -> values.Report:
+def snapshot_json_schema(
+    contract: dict[str, dict[str, str]], *, title: str
+) -> values.Report:
     """A snapshot contract as JSON Schema for outside consumers."""
     register_schemas: dict[str, object] = {}
     for register, fields in contract.items():

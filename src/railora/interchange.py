@@ -69,7 +69,9 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
     if not isinstance(payload, dict):
         raise ValidationError("import payload must be a JSON object")
     if payload.get("format") != EXPORT_FORMAT:
-        raise ValidationError(f"import format must be {EXPORT_FORMAT!r}", code="bad_format")
+        raise ValidationError(
+            f"import format must be {EXPORT_FORMAT!r}", code="bad_format"
+        )
     if payload.get("version") != EXPORT_VERSION:
         raise ValidationError(
             f"unsupported export version {payload.get('version')!r}", code="bad_version"
@@ -126,7 +128,9 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
     # identical to one already present is a retry, not a conflict.
     existing = export_network(store)
 
-    def row_kwargs(row: dict[str, Any], spec: dict[str, tuple[str, Any]]) -> dict[str, Any]:
+    def row_kwargs(
+        row: dict[str, Any], spec: dict[str, tuple[str, Any]]
+    ) -> dict[str, Any]:
         """Coerce import row fields to domain kwargs from one spec table.
 
         Each spec entry is (kind, default): kind text/int/bool/raw,
@@ -276,7 +280,9 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
         )
         electrical_kwargs["voltage_v"] = int(row.get("voltage_v") or 0)
         electrical_kwargs["max_current_a"] = int(row.get("max_current_a") or 0)
-        electrification.register_electrical(store, who, str(row["code"]), **electrical_kwargs)
+        electrification.register_electrical(
+            store, who, str(row["code"]), **electrical_kwargs
+        )
 
     def add_diagram(row: dict[str, Any]) -> None:
         # Diagrams land as drafts: publishing is the receiving
@@ -386,17 +392,24 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
             ("unit_diagram", diagram_rows, _DIAGRAM_FIELDS, add_diagram),
             ("diagram_leg", diagram_leg_rows, _DIAGRAM_LEG_FIELDS, add_diagram_leg),
             ("running_record", running_rows, _RUNNING_FIELDS, add_running),
-            ("passenger_notice", notice_rows, _PASSENGER_NOTICE_FIELDS, add_passenger_notice),
+            (
+                "passenger_notice",
+                notice_rows,
+                _PASSENGER_NOTICE_FIELDS,
+                add_passenger_notice,
+            ),
         ):
             plural = f"{kind}s"
             present = existing.get(plural)
-            imported[plural], skipped[plural], kind_errors = interchange_rows.import_rows(
-                store,
-                kind,
-                rows,
-                fields,
-                add,
-                present if isinstance(present, list) else [],
+            imported[plural], skipped[plural], kind_errors = (
+                interchange_rows.import_rows(
+                    store,
+                    kind,
+                    rows,
+                    fields,
+                    add,
+                    present if isinstance(present, list) else [],
+                )
             )
             errors.extend(kind_errors)
     return {

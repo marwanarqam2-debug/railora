@@ -42,14 +42,25 @@ class StationOpsTestCase(RailoraTestCase):
             ("PLT1", "conductor"),
             ("GAT1", "shunter"),
         ):
-            crew.add_member(self.store, "sam", code, f"Name {code}", role=role, home_station="ALP")
+            crew.add_member(
+                self.store, "sam", code, f"Name {code}", role=role, home_station="ALP"
+            )
             crew.qualify(self.store, "sam", code, "ALP")
         crew.add_member(
-            self.store, "sam", "NEW1", "New Starter", role="conductor", home_station="BRK"
+            self.store,
+            "sam",
+            "NEW1",
+            "New Starter",
+            role="conductor",
+            home_station="BRK",
         )
 
     def plan_shift(
-        self, crew_code: str = "PLT1", duty: str = "platform", station: str = "ALP", **kwargs: Any
+        self,
+        crew_code: str = "PLT1",
+        duty: str = "platform",
+        station: str = "ALP",
+        **kwargs: Any,
     ) -> Any:
         shift_kwargs = {"shift_date": DAY, "starts_min": 360, "ends_min": 840, **kwargs}
         return station_staffing.plan_shift(
@@ -63,7 +74,11 @@ class StationOpsTestCase(RailoraTestCase):
 
     def schedule_drill(self, scheduled_on: str = DAY, station: str = "ALP") -> Any:
         return station_evacuation.schedule_drill(
-            self.store, "sam", station, scheduled_on=scheduled_on, muster_point="Forecourt"
+            self.store,
+            "sam",
+            station,
+            scheduled_on=scheduled_on,
+            muster_point="Forecourt",
         )
 
     def complete_drill(self, reference: str, **kwargs: Any) -> Any:
@@ -74,7 +89,9 @@ class StationOpsTestCase(RailoraTestCase):
             "outcome": "pass",
             **kwargs,
         }
-        return station_evacuation.complete_drill(self.store, "sam", reference, **drill_kwargs)
+        return station_evacuation.complete_drill(
+            self.store, "sam", reference, **drill_kwargs
+        )
 
     def tick_all_steps(self, reference: str) -> Any:
         return station_dispatch.record_checklist(
@@ -118,12 +135,18 @@ class StaffingTests(StationOpsTestCase):
         self.assertEqual(shift.status, "planned")
         self.assertEqual(shift.minutes, 480)
         self.assertEqual(shift.to_dict()["starts"], "06:00")
-        active = station_staffing.transition_shift(self.store, "sam", shift.reference, "active")
+        active = station_staffing.transition_shift(
+            self.store, "sam", shift.reference, "active"
+        )
         self.assertTrue(active.live)
-        done = station_staffing.transition_shift(self.store, "sam", shift.reference, "completed")
+        done = station_staffing.transition_shift(
+            self.store, "sam", shift.reference, "completed"
+        )
         self.assertEqual(done.status, "completed")
         with self.assert_error("illegal_transition"):
-            station_staffing.transition_shift(self.store, "sam", shift.reference, "active")
+            station_staffing.transition_shift(
+                self.store, "sam", shift.reference, "active"
+            )
 
     def test_safety_duty_needs_station_qualification(self) -> None:
         with self.assert_error("station_shift_unqualified"):
@@ -153,9 +176,13 @@ class StaffingTests(StationOpsTestCase):
     def test_double_booking_refused_across_stations(self) -> None:
         self.plan_shift()
         with self.assert_error("station_shift_overlap"):
-            self.plan_shift("PLT1", "gateline", station="BRK", starts_min=780, ends_min=1200)
+            self.plan_shift(
+                "PLT1", "gateline", station="BRK", starts_min=780, ends_min=1200
+            )
         # Back-to-back is not an overlap.
-        later = self.plan_shift("PLT1", "gateline", station="BRK", starts_min=840, ends_min=1200)
+        later = self.plan_shift(
+            "PLT1", "gateline", station="BRK", starts_min=840, ends_min=1200
+        )
         self.assertEqual(later.station_code, "BRK")
 
     def test_coverage_names_missing_duties_and_gaps(self) -> None:
@@ -195,14 +222,23 @@ class DispatchTests(StationOpsTestCase):
         dispatch = self.plan()
         self.assertEqual(dispatch.booked_departure_min, parse_clock("09:00"))
         self.assertEqual(
-            dispatch.missing_steps, ["doors_checked", "platform_clear", "signal_observed"]
+            dispatch.missing_steps,
+            ["doors_checked", "platform_clear", "signal_observed"],
         )
         with self.assert_error("dispatch_checklist_incomplete"):
             station_dispatch.transition_dispatch(
-                self.store, "sam", dispatch.reference, "ready", at_min=parse_clock("08:58")
+                self.store,
+                "sam",
+                dispatch.reference,
+                "ready",
+                at_min=parse_clock("08:58"),
             )
         station_dispatch.record_checklist(
-            self.store, "sam", dispatch.reference, doors_checked=True, platform_clear=True
+            self.store,
+            "sam",
+            dispatch.reference,
+            doors_checked=True,
+            platform_clear=True,
         )
         ready_blocked = station_dispatch.get_dispatch(self.store, dispatch.reference)
         self.assertEqual(ready_blocked.missing_steps, ["signal_observed"])
@@ -214,7 +250,11 @@ class DispatchTests(StationOpsTestCase):
         )
         self.assertTrue(ready.checklist_complete)
         left = station_dispatch.transition_dispatch(
-            self.store, "sam", dispatch.reference, "dispatched", at_min=parse_clock("09:04")
+            self.store,
+            "sam",
+            dispatch.reference,
+            "dispatched",
+            at_min=parse_clock("09:04"),
         )
         self.assertEqual(left.delay_min, 4)
         self.assertEqual(left.to_dict()["dispatched_at"], "09:04")
@@ -227,7 +267,9 @@ class DispatchTests(StationOpsTestCase):
         dispatch = self.plan()
         self.tick_all_steps(dispatch.reference)
         with self.assert_error("dispatch_hold_reason"):
-            station_dispatch.transition_dispatch(self.store, "sam", dispatch.reference, "held")
+            station_dispatch.transition_dispatch(
+                self.store, "sam", dispatch.reference, "held"
+            )
         held = station_dispatch.transition_dispatch(
             self.store, "sam", dispatch.reference, "held", reason="passenger alarm"
         )
@@ -268,7 +310,9 @@ class CrowdTests(StationOpsTestCase):
             "headcount": headcount,
             "capacity": capacity,
         }
-        return station_crowd.record_count(self.store, "sam", "ALP", **{**count_kwargs, **kwargs})
+        return station_crowd.record_count(
+            self.store, "sam", "ALP", **{**count_kwargs, **kwargs}
+        )
 
     def test_levels_follow_capacity_thresholds(self) -> None:
         self.assertEqual(self.count(100).level, "normal")
@@ -331,7 +375,9 @@ class CrowdTests(StationOpsTestCase):
             )
         station_crowd.transition_control(self.store, "sam", control.reference, "active")
         with self.assert_error("crowd_control_no_time"):
-            station_crowd.transition_control(self.store, "sam", control.reference, "lifted")
+            station_crowd.transition_control(
+                self.store, "sam", control.reference, "lifted"
+            )
         lifted = station_crowd.transition_control(
             self.store, "sam", control.reference, "lifted", at_min=parse_clock("10:40")
         )
@@ -361,7 +407,9 @@ class EvacuationTests(StationOpsTestCase):
         with self.assert_error("evacuation_unaccounted"):
             self.complete_drill(drill.reference, evacuated=37, duration_min=9)
         with self.assert_error("evacuation_findings"):
-            self.complete_drill(drill.reference, evacuated=37, duration_min=9, outcome="fail")
+            self.complete_drill(
+                drill.reference, evacuated=37, duration_min=9, outcome="fail"
+            )
         failed = self.complete_drill(
             drill.reference,
             evacuated=37,
@@ -376,7 +424,9 @@ class EvacuationTests(StationOpsTestCase):
         stations = {entry["station"] for entry in due["due"]}  # type: ignore[union-attr]
         self.assertEqual(stations, {"ALP", "BRK", "CRD"})
         drill = self.schedule_drill("2026-01-10")
-        self.complete_drill(drill.reference, participants=10, evacuated=10, duration_min=5)
+        self.complete_drill(
+            drill.reference, participants=10, evacuated=10, duration_min=5
+        )
         due = station_evacuation.drills_due(self.store, DAY)
         alp = next(entry for entry in due["due"] if entry["station"] == "ALP")  # type: ignore[union-attr]
         self.assertGreater(alp["overdue_days"], 100)
@@ -392,7 +442,9 @@ class CareTests(StationOpsTestCase):
             "last_seen": "platform 1 footbridge stairs",
             "age_band": "5_11",
         }
-        return station_care.report_case(self.store, "sam", "ALP", **{**case_kwargs, **kwargs})
+        return station_care.report_case(
+            self.store, "sam", "ALP", **{**case_kwargs, **kwargs}
+        )
 
     def test_reunion_clock_and_evidence(self) -> None:
         case = self.report_case()
@@ -447,7 +499,9 @@ class CleaningTests(StationOpsTestCase):
         )
 
     def test_poor_score_creates_remedial(self) -> None:
-        inspection = self.inspect("toilets", 55, defects="two cubicles out of order, litter")
+        inspection = self.inspect(
+            "toilets", 55, defects="two cubicles out of order, litter"
+        )
         self.assertEqual(inspection.grade, "poor")
         self.assertEqual(inspection.remedial_status, "open")
         self.assertEqual(inspection.remedial_due_on, "2026-12-31")
@@ -468,7 +522,9 @@ class CleaningTests(StationOpsTestCase):
         facilities.add_facility(
             self.store, "sam", "ALP", "WAIT1", kind="waiting_room", name="Waiting room"
         )
-        retail.add_unit(self.store, "sam", "ALP", "CAFE1", "cafe", "Station Cafe", area_sqm=40)
+        retail.add_unit(
+            self.store, "sam", "ALP", "CAFE1", "cafe", "Station Cafe", area_sqm=40
+        )
         facility_score = self.inspect("facility", 92, facility_code="WAIT1")
         self.assertEqual(facility_score.grade, "excellent")
         with self.assert_error("cleaning_retail_area"):
@@ -530,7 +586,9 @@ class GatelineTests(StationOpsTestCase):
 
 class InformationTests(StationOpsTestCase):
     def test_inaccuracy_wrong_for_clock(self) -> None:
-        check = self.info_check(platform=1, accurate=False, discrepancy="board showed platform 2")
+        check = self.info_check(
+            platform=1, accurate=False, discrepancy="board showed platform 2"
+        )
         self.assertTrue(check.uncorrected)
         corrected = station_information.correct_information(
             self.store, "sam", check.reference, corrected_min=parse_clock("09:05")
@@ -585,7 +643,11 @@ class ScorecardTests(StationOpsTestCase):
             self.store, "sam", dispatch.reference, "ready", at_min=parse_clock("08:59")
         )
         station_dispatch.transition_dispatch(
-            self.store, "sam", dispatch.reference, "dispatched", at_min=parse_clock("09:01")
+            self.store,
+            "sam",
+            dispatch.reference,
+            "dispatched",
+            at_min=parse_clock("09:01"),
         )
         station_crowd.record_count(
             self.store,
@@ -598,7 +660,9 @@ class ScorecardTests(StationOpsTestCase):
             capacity=200,
         )
         drill = self.schedule_drill()
-        self.complete_drill(drill.reference, participants=20, evacuated=20, duration_min=5)
+        self.complete_drill(
+            drill.reference, participants=20, evacuated=20, duration_min=5
+        )
         station_cleaning.record_cleaning(
             self.store,
             "sam",
@@ -644,7 +708,9 @@ class ScorecardTests(StationOpsTestCase):
         self.assertEqual(warnings["crowd_risk_gate_failures"], 1)  # type: ignore[index]
         self.assertEqual(warnings["stations_drill_overdue"], 3)  # type: ignore[index]
         metrics = observability.metrics_text(self.store)
-        self.assertIn('railora_vulnerable_cases_by_status{status="reported"} 1', metrics)
+        self.assertIn(
+            'railora_vulnerable_cases_by_status{status="reported"} 1', metrics
+        )
         self.assertIn("railora_gateline_failures_by_status", metrics)
         self.assertEqual(case.status, "reported")
 

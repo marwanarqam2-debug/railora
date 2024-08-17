@@ -29,7 +29,10 @@ def _moved_stop(stop: timetable.Stop, delta: int) -> timetable.Stop | None:
     """One stop shifted by ``delta``, or None if it leaves the day."""
     arrival = None if stop.arrival_min is None else stop.arrival_min + delta
     departure = None if stop.departure_min is None else stop.departure_min + delta
-    if any(moment is not None and not 0 <= moment <= 2879 for moment in (arrival, departure)):
+    if any(
+        moment is not None and not 0 <= moment <= 2879
+        for moment in (arrival, departure)
+    ):
         return None
     return replace(stop, arrival_min=arrival, departure_min=departure)
 
@@ -42,7 +45,9 @@ def _shifted(service: timetable.Service, delta: int) -> timetable.Service | None
     return replace(service, stops=tuple(stop for stop in stops if stop is not None))
 
 
-def _held(service: timetable.Service, station_code: str, delta: int) -> timetable.Service | None:
+def _held(
+    service: timetable.Service, station_code: str, delta: int
+) -> timetable.Service | None:
     """The service held at ``station_code``: dwell grows, later stops slip.
 
     This is the crossing-loop reorder: the train waits in the loop while
@@ -81,7 +86,9 @@ def _remaining(
     """Conflicts a hypothetical timetable would still have, if legal."""
     if hypothetical is None:
         return None
-    found = scheduling.find_conflicts(store, hypothetical, include_drafts=include_drafts)
+    found = scheduling.find_conflicts(
+        store, hypothetical, include_drafts=include_drafts
+    )
     return len(found)
 
 
@@ -162,7 +169,11 @@ def _shift_proposals(
             )
         )
     loops = sorted(
-        {str(c["from"]) for c in conflicts if c["kind"] == "section" and c.get("tracks") == 1}
+        {
+            str(c["from"])
+            for c in conflicts
+            if c["kind"] == "section" and c.get("tracks") == 1
+        }
     )
     for station_code in loops:
         plans.append(
@@ -210,13 +221,17 @@ def _platform_proposals(
     stations = sorted({str(c["station"]) for c in clashes if c["kind"] == "platform"})
     for station_code in stations:
         platform_station = network.get_station(store, station_code)
-        current = next(stop.platform for stop in service.stops if stop.station_code == station_code)
+        current = next(
+            stop.platform for stop in service.stops if stop.station_code == station_code
+        )
         best: tuple[int, int] | None = None
         for platform in range(1, platform_station.platforms + 1):
             if platform == current:
                 continue
             remaining = _remaining(
-                store, _replatformed(service, station_code, platform), include_drafts=include_drafts
+                store,
+                _replatformed(service, station_code, platform),
+                include_drafts=include_drafts,
             )
             if remaining is not None and (best is None or remaining < best[1]):
                 best = platform, remaining
@@ -236,10 +251,14 @@ def _platform_proposals(
 
 
 def _cancel_proposal(
-    store: Store, service: timetable.Service, conflicts: list[conflict_resolution.Report]
+    store: Store,
+    service: timetable.Service,
+    conflicts: list[conflict_resolution.Report],
 ) -> conflict_resolution.Report | None:
     """Cancel the lowest-priority service in the clash, priced honestly."""
-    codes = {service.code} | {str(c["with_service"]) for c in conflicts if c.get("with_service")}
+    codes = {service.code} | {
+        str(c["with_service"]) for c in conflicts if c.get("with_service")
+    }
     dated = [timetable.get_service(store, code, service.service_date) for code in codes]
     cancellable = [item for item in dated if item.status in ("draft", "published")]
     if not cancellable:
@@ -275,23 +294,31 @@ def proposals(
     )
     options: list[conflict_resolution.Report] = []
     if conflicts:
-        options.extend(_shift_proposals(store, service, conflicts, include_drafts=include_drafts))
         options.extend(
-            _platform_proposals(store, service, conflicts, include_drafts=include_drafts)
+            _shift_proposals(store, service, conflicts, include_drafts=include_drafts)
+        )
+        options.extend(
+            _platform_proposals(
+                store, service, conflicts, include_drafts=include_drafts
+            )
         )
         cancel = _cancel_proposal(store, service, conflicts)
         if cancel is not None:
             options.append(cancel)
     options.sort(key=lambda item: (not item["feasible"], -float(str(item["score"]))))
     return {
-        **conflict_resolution.envelope(service, conflicts, include_drafts=include_drafts),
+        **conflict_resolution.envelope(
+            service, conflicts, include_drafts=include_drafts
+        ),
         "proposals": options,
         "feasible_proposals": sum(1 for item in options if item["feasible"]),
         "partial": bool(conflicts) and not any(item["feasible"] for item in options),
     }
 
 
-def _apply_stops(store: Store, service: timetable.Service, changed: timetable.Service) -> None:
+def _apply_stops(
+    store: Store, service: timetable.Service, changed: timetable.Service
+) -> None:
     for stop in changed.stops:
         store.execute(
             "UPDATE stops SET arrival_min = ?, departure_min = ?, platform = ? "
@@ -338,7 +365,9 @@ def apply_proposal(
         action = str(chosen["action"])
         if action == "cancel":
             victim = str(chosen["cancel_service"])
-            scheduling.transition_service(store, who, victim, service.service_date, "cancelled")
+            scheduling.transition_service(
+                store, who, victim, service.service_date, "cancelled"
+            )
         else:
             delta = int(str(chosen.get("delta_minutes", 0)))
             if action == "retime":
@@ -351,7 +380,8 @@ def apply_proposal(
                 )
             if changed is None:  # pragma: no cover - priced feasible above
                 raise ConflictError(
-                    f"proposal {wanted} left the timetable bounds", code="proposal_stale"
+                    f"proposal {wanted} left the timetable bounds",
+                    code="proposal_stale",
                 )
             _apply_stops(store, service, changed)
         store.audit(who, "service.conflict_apply", "service", service.ref, wanted)

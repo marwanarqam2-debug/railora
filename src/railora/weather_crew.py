@@ -72,7 +72,10 @@ def crew_exposure(store: Store, on_date: str) -> values.Report:
         for crew_service, crew_member in _rostered_duties(store, judged_day)
     ]
     crew_duties.sort(
-        key=lambda entry: (-records.as_int(entry["exposure_weight"]), str(entry["crew"]))
+        key=lambda entry: (
+            -records.as_int(entry["exposure_weight"]),
+            str(entry["crew"]),
+        )
     )
     return {
         "on": judged_day,
@@ -82,7 +85,9 @@ def crew_exposure(store: Store, on_date: str) -> values.Report:
         "duties": crew_duties,
         "crew_exposed": len({crew_entry["crew"] for crew_entry in crew_duties}),
         "relief_advised": [
-            crew_entry["crew"] for crew_entry in crew_duties if crew_entry["relief_advised"]
+            crew_entry["crew"]
+            for crew_entry in crew_duties
+            if crew_entry["relief_advised"]
         ],
         "partial": bool(crew_readings and crew_duties and crew_weight >= 9),
     }
@@ -117,7 +122,8 @@ def season_exposure(store: Store, from_date: str, to_date: str) -> values.Report
         "crew": crew_rows,
         "most_exposed": crew_rows[0]["crew"] if crew_rows else None,
         "partial": any(
-            records.as_int(crew_entry["exposure_weight"]) >= 30 for crew_entry in crew_rows
+            records.as_int(crew_entry["exposure_weight"]) >= 30
+            for crew_entry in crew_rows
         ),
     }
 
@@ -127,7 +133,9 @@ def relief_watch(store: Store, on_date: str) -> values.Report:
     judged_day = values.judged_day(on_date)
     crew_readings = _readings_on(store, judged_day)
     temperatures = [
-        crew_row.temp_tenths_c for crew_row in crew_readings if crew_row.temp_tenths_c is not None
+        crew_row.temp_tenths_c
+        for crew_row in crew_readings
+        if crew_row.temp_tenths_c is not None
     ]
     hottest = max(temperatures, default=None)
     coldest = min(temperatures, default=None)
@@ -195,6 +203,7 @@ def phenomenon_crew(store: Store, from_date: str, to_date: str) -> values.Report
         "phenomena": crew_rows,
         "hardest_phenomenon": crew_rows[0]["phenomenon"] if crew_rows else None,
         "partial": any(
-            records.as_int(crew_entry["exposure_weight"]) >= 30 for crew_entry in crew_rows
+            records.as_int(crew_entry["exposure_weight"]) >= 30
+            for crew_entry in crew_rows
         ),
     }

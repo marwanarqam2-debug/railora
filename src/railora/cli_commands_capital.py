@@ -48,7 +48,9 @@ def _programme_create(args: argparse.Namespace, store: Store) -> object:
         starts_year=args.from_year,
         ends_year=args.to_year,
         discount_rate_bp=(
-            capital.DEFAULT_DISCOUNT_RATE_BP if args.discount_bp is None else args.discount_bp
+            capital.DEFAULT_DISCOUNT_RATE_BP
+            if args.discount_bp is None
+            else args.discount_bp
         ),
     ).to_dict()
 
@@ -61,7 +63,9 @@ def _year_budget(args: argparse.Namespace, store: Store) -> object:
         args.year,
         budget_cents=parse_money_cents(args.budget, field="budget"),
         contingency_bp=(
-            capital.DEFAULT_CONTINGENCY_BP if args.contingency_bp is None else args.contingency_bp
+            capital.DEFAULT_CONTINGENCY_BP
+            if args.contingency_bp is None
+            else args.contingency_bp
         ),
     ).to_dict()
 
@@ -198,7 +202,9 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
             risk_points=args.risk_points,
         ),
     ).to_dict(),
-    "deferrals": handlers.listed_kwargs(candidates.list_deferrals, candidate_reference="candidate"),
+    "deferrals": handlers.listed_kwargs(
+        candidates.list_deferrals, candidate_reference="candidate"
+    ),
     "allocate": lambda args, store: delivery.allocate(
         store,
         args.actor,
@@ -265,14 +271,18 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
         args.asset,
         years=args.years,
         discount_rate_bp=(
-            capital.DEFAULT_DISCOUNT_RATE_BP if args.discount_bp is None else args.discount_bp
+            capital.DEFAULT_DISCOUNT_RATE_BP
+            if args.discount_bp is None
+            else args.discount_bp
         ),
     ),
     "sensitivity": handlers.call(lifecycle.sensitivity, "asset"),
     "whole-life-board": lambda args, store: reports.whole_life_board(
         store,
         discount_rate_bp=(
-            capital.DEFAULT_DISCOUNT_RATE_BP if args.discount_bp is None else args.discount_bp
+            capital.DEFAULT_DISCOUNT_RATE_BP
+            if args.discount_bp is None
+            else args.discount_bp
         ),
     ),
     "age-profile": handlers.dated_board(reports.age_profile),
@@ -301,7 +311,9 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
         scale_bp=10000 if args.scale_bp is None else args.scale_bp,
     ),
     "spend-report": handlers.call(reports.spend_report, "from_date", "to_date"),
-    "forecast": lambda args, store: analytics.forecast(store, args.code, on_date=args.on_date),
+    "forecast": lambda args, store: analytics.forecast(
+        store, args.code, on_date=args.on_date
+    ),
     "contract": lambda _args, _store: contract.contract_schema(),
     "contract-check": handlers.call(analytics.contract_check),
     **handlers.analytics_commands(analytics, reference.serving),

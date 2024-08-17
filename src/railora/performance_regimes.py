@@ -119,11 +119,15 @@ def _checked_percent(tenths: int, field: str) -> int:
     return values.int_range(tenths, field, 0, 1000)
 
 
-def create_regime(store: Store, actor: str | None, draft: RegimeDraft) -> PerformanceRegime:
+def create_regime(
+    store: Store, actor: str | None, draft: RegimeDraft
+) -> PerformanceRegime:
     """Draft one regime; activation is where overlaps are refused."""
     name = values.require_text(draft.name, field="name", max_length=120)
     scope = punctuality.checked_scope(store, draft.scope.kind, draft.scope.code)
-    first, last = values.parse_date_range(draft.period_from, draft.period_to, max_days=3660)
+    first, last = values.parse_date_range(
+        draft.period_from, draft.period_to, max_days=3660
+    )
     right_time = _checked_percent(draft.target_right_time_tenths, "target_right_time")
     ppm = _checked_percent(draft.target_ppm_tenths, "target_ppm")
     if ppm < right_time:
@@ -133,10 +137,16 @@ def create_regime(store: Store, actor: str | None, draft: RegimeDraft) -> Perfor
             code="regime_ppm_below_right_time",
         )
     cancellations = _checked_percent(draft.max_cancellation_tenths, "max_cancellations")
-    mean_delay = values.int_range(draft.max_mean_delay_tenths, "max_mean_delay", 0, 6000)
+    mean_delay = values.int_range(
+        draft.max_mean_delay_tenths, "max_mean_delay", 0, 6000
+    )
     threshold = values.int_range(draft.ppm_threshold_min, "ppm_threshold_min", 1, 60)
-    bonus = values.int_range(draft.bonus_cents_per_point, "bonus_per_point", 0, 100_000_000)
-    penalty = values.int_range(draft.penalty_cents_per_point, "penalty_per_point", 0, 100_000_000)
+    bonus = values.int_range(
+        draft.bonus_cents_per_point, "bonus_per_point", 0, 100_000_000
+    )
+    penalty = values.int_range(
+        draft.penalty_cents_per_point, "penalty_per_point", 0, 100_000_000
+    )
     with store.mutation(actor) as who:
         reference = records.new_reference(store, "performance_regimes", "REG")
         insert_register(
@@ -300,7 +310,11 @@ def evaluate_regime(store: Store, reference: str) -> values.Report:
         points = (ppm_tenths - regime.target_ppm_tenths) // 10
         if ppm_tenths < regime.target_ppm_tenths:
             points = -((regime.target_ppm_tenths - ppm_tenths) // 10)
-        rate = regime.bonus_cents_per_point if points >= 0 else regime.penalty_cents_per_point
+        rate = (
+            regime.bonus_cents_per_point
+            if points >= 0
+            else regime.penalty_cents_per_point
+        )
         money_cents = points * rate
     return {
         "regime": regime.to_dict(),
@@ -354,6 +368,8 @@ def regime_board(store: Store, on_date: str) -> values.Report:
         "regimes": entries,
         "active": sum(1 for entry in entries if entry["status"] == "active"),
         "breached": sum(
-            1 for entry in entries if entry["status"] == "active" and entry["overall"] == "breached"
+            1
+            for entry in entries
+            if entry["status"] == "active" and entry["overall"] == "breached"
         ),
     }

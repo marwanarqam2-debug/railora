@@ -29,9 +29,13 @@ from railora.errors import ConflictError, StateError
 from railora.store import Store, utc_now_iso
 
 
-def _refund_headroom(store: Store, complaint: complaints.Complaint) -> tuple[tickets.Ticket, int]:
+def _refund_headroom(
+    store: Store, complaint: complaints.Complaint
+) -> tuple[tickets.Ticket, int]:
     if not complaint.ticket_reference:
-        raise ConflictError("a refund outcome needs a linked ticket", code="complaint_no_ticket")
+        raise ConflictError(
+            "a refund outcome needs a linked ticket", code="complaint_no_ticket"
+        )
     ticket = tickets.get_ticket(store, complaint.ticket_reference)
     if ticket.status == "refunded":
         raise StateError(
@@ -104,7 +108,9 @@ def resolve_complaint(
 ) -> complaints.Complaint:
     """Resolve with one outcome; money outcomes are capped and segregated."""
     wanted = values.require_choice(outcome, complaints.OUTCOMES, field="outcome")
-    amount = values.require_int_range(amount_cents, field="amount_cents", minimum=0, maximum=10**9)
+    amount = values.require_int_range(
+        amount_cents, field="amount_cents", minimum=0, maximum=10**9
+    )
     outcome_note = values.note_text(note, max_length=1000)
     cause_text = values.optional_text(root_cause, field="root_cause", max_length=1000)
     resolved = values.parse_date(on_date, field="resolution date")
@@ -118,18 +124,22 @@ def resolve_complaint(
                 incident_reviews.ROOT_CAUSE_CATEGORIES,
                 field="root cause category",
             )
-        if (complaint.category == "safety" or complaint.severity == "critical") and not cause:
+        if (
+            complaint.category == "safety" or complaint.severity == "critical"
+        ) and not cause:
             raise ConflictError(
                 "safety and critical complaints need a root-cause tag",
                 code="complaint_root_cause_required",
             )
         if wanted in ("apology", "explanation") and amount:
             raise ConflictError(
-                f"an {wanted} outcome carries no payout", code="complaint_outcome_amount"
+                f"an {wanted} outcome carries no payout",
+                code="complaint_outcome_amount",
             )
         if wanted in ("refund", "voucher", "compensation") and not amount:
             raise ConflictError(
-                f"a {wanted} outcome needs a positive amount", code="complaint_outcome_amount"
+                f"a {wanted} outcome needs a positive amount",
+                code="complaint_outcome_amount",
             )
         ticket_changes.second_person(amount, who, complaint.filed_by)
         if complaint.assigned_to:
@@ -147,12 +157,14 @@ def resolve_complaint(
         elif wanted == "voucher":
             if not complaint.loyalty_member_code:
                 raise ConflictError(
-                    "a voucher outcome needs a linked loyalty member", code="complaint_no_member"
+                    "a voucher outcome needs a linked loyalty member",
+                    code="complaint_no_member",
                 )
             member = loyalty.get_member(store, complaint.loyalty_member_code)
             if member.status != "active":
                 raise StateError(
-                    f"loyalty member {member.code} is suspended", code="loyalty_member_suspended"
+                    f"loyalty member {member.code} is suspended",
+                    code="loyalty_member_suspended",
                 )
             voucher = loyalty_vouchers.issue_voucher(
                 store, member.id, value_cents=amount, issued_on=resolved
@@ -181,7 +193,11 @@ def resolve_complaint(
             ),
         )
         complaints.audit_complaint(
-            store, who, "resolve", complaint, f"{wanted} {values.format_money(amount)}".strip()
+            store,
+            who,
+            "resolve",
+            complaint,
+            f"{wanted} {values.format_money(amount)}".strip(),
         )
     return complaints.get_complaint(store, reference)
 
@@ -194,9 +210,12 @@ def close_complaint(
         complaint = complaints.transition_target(store, reference, "closed")
         if complaint.resolved_on and closed.isoformat() < complaint.resolved_on:
             raise ConflictError(
-                "a complaint cannot close before it resolved", code="complaint_date_order"
+                "a complaint cannot close before it resolved",
+                code="complaint_date_order",
             )
-        store.execute("UPDATE complaints SET status = 'closed' WHERE id = ?", (complaint.id,))
+        store.execute(
+            "UPDATE complaints SET status = 'closed' WHERE id = ?", (complaint.id,)
+        )
         complaints.audit_complaint(store, who, "close", complaint, closed.isoformat())
     return complaints.get_complaint(store, reference)
 
@@ -214,14 +233,21 @@ def reopen_complaint(
                 "a complaint resolved with a payout cannot reopen; file a new one",
                 code="complaint_reopen_paid",
             )
-        resolved_on = values.parse_date(complaint.resolved_on or "", field="resolution date")
-        if reopened < resolved_on or (reopened - resolved_on).days > complaints.REOPEN_WINDOW_DAYS:
+        resolved_on = values.parse_date(
+            complaint.resolved_on or "", field="resolution date"
+        )
+        if (
+            reopened < resolved_on
+            or (reopened - resolved_on).days > complaints.REOPEN_WINDOW_DAYS
+        ):
             raise ConflictError(
                 f"complaints reopen within {complaints.REOPEN_WINDOW_DAYS} days of resolution "
                 f"({complaint.resolved_on})",
                 code="complaint_reopen_window",
             )
-        _response_due, resolution_due = complaints.sla_due_dates(complaint.severity, reopened)
+        _response_due, resolution_due = complaints.sla_due_dates(
+            complaint.severity, reopened
+        )
         store.execute(
             "UPDATE complaints SET status = 'reopened', outcome = NULL, "
             "outcome_amount_cents = 0, outcome_note = '', voucher_reference = NULL, "
@@ -234,7 +260,13 @@ def reopen_complaint(
         note_id = store.insert_id(
             "INSERT INTO complaint_notes(complaint_id, kind, author, note, "
             "noted_on, created_at) VALUES (?, 'investigation', ?, ?, ?, ?)",
-            (complaint.id, who, f"reopened: {why}", reopened.isoformat(), utc_now_iso()),
+            (
+                complaint.id,
+                who,
+                f"reopened: {why}",
+                reopened.isoformat(),
+                utc_now_iso(),
+            ),
         )
         _ = note_id
         complaints.audit_complaint(store, who, "reopen", complaint, why)
@@ -243,13 +275,16 @@ def reopen_complaint(
 
 def _breaches(complaint: complaints.Complaint, on: date) -> tuple[bool, bool]:
     response_breach = (
-        complaint.first_responded_on is None and on.isoformat() > complaint.first_response_due_on
+        complaint.first_responded_on is None
+        and on.isoformat() > complaint.first_response_due_on
     )
     resolution_breach = on.isoformat() > complaint.resolution_due_on
     return response_breach, resolution_breach
 
 
-def _breach_entry(complaint: complaints.Complaint, breaches: tuple[bool, bool]) -> values.Report:
+def _breach_entry(
+    complaint: complaints.Complaint, breaches: tuple[bool, bool]
+) -> values.Report:
     """The identity-and-breach shape escalation and the SLA board share."""
     return {
         "reference": complaint.reference,
@@ -273,18 +308,27 @@ def escalate_overdue(store: Store, actor: str | None, *, on_date: str) -> values
                 continue
             if complaint.escalation_level >= complaints.MAX_ESCALATION_LEVEL:
                 continue
-            if complaint.escalated_on is not None and complaint.escalated_on >= on.isoformat():
+            if (
+                complaint.escalated_on is not None
+                and complaint.escalated_on >= on.isoformat()
+            ):
                 continue
             level = complaint.escalation_level + 1
             store.execute(
                 "UPDATE complaints SET escalation_level = ?, escalated_on = ? WHERE id = ?",
                 (level, on.isoformat(), complaint.id),
             )
-            complaints.audit_complaint(store, who, "escalate", complaint, f"level {level}")
+            complaints.audit_complaint(
+                store, who, "escalate", complaint, f"level {level}"
+            )
             entry = _breach_entry(complaint, (response_breach, resolution_breach))
             entry["escalation_level"] = level
             escalated.append(entry)
-    return {"on_date": on.isoformat(), "escalated": escalated, "partial": bool(escalated)}
+    return {
+        "on_date": on.isoformat(),
+        "escalated": escalated,
+        "partial": bool(escalated),
+    }
 
 
 def sla_board(store: Store, *, on_date: str) -> values.Report:
@@ -301,7 +345,9 @@ def sla_board(store: Store, *, on_date: str) -> values.Report:
             category=complaint.category,
             first_response_due_on=complaint.first_response_due_on,
             resolution_due_on=complaint.resolution_due_on,
-            days_overdue=max(0, (on - date.fromisoformat(complaint.resolution_due_on)).days),
+            days_overdue=max(
+                0, (on - date.fromisoformat(complaint.resolution_due_on)).days
+            ),
             escalation_level=complaint.escalation_level,
         )
         board_entries.append(board_entry)

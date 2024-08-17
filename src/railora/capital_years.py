@@ -72,7 +72,9 @@ class ProgrammeYear(records.Record):
         return {
             **super().presentation_extra(),
             "allocatable_cents": self.allocatable_cents,
-            **money_fields(contingency=self.contingency_cents, headroom=self.headroom_cents),
+            **money_fields(
+                contingency=self.contingency_cents, headroom=self.headroom_cents
+            ),
             "over_allocated": self.headroom_cents < 0,
         }
 
@@ -146,7 +148,9 @@ def set_year_budget(
     with store.mutation(actor) as who:
         programme = capital.get_programme(store, programme_code)
         if programme.status == "closed":
-            raise StateError(f"programme {programme.code} is closed", code="programme_closed")
+            raise StateError(
+                f"programme {programme.code} is closed", code="programme_closed"
+            )
         if not programme.covers(wanted_year):
             raise ConflictError(
                 f"{wanted_year} sits outside programme {programme.code} "

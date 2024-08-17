@@ -47,7 +47,10 @@ class Demurrage(records.ReferencedRecord):
     outcome_note: str
 
     presentation_drop_extra = ("rate_cents_per_day", "amount_cents")
-    presentation_money = (("amount", "amount_cents"), ("rate_per_day", "rate_cents_per_day"))
+    presentation_money = (
+        ("amount", "amount_cents"),
+        ("rate_per_day", "rate_cents_per_day"),
+    )
 
 
 _DEMURRAGE_SELECT = (
@@ -61,7 +64,9 @@ _DEMURRAGE_SELECT = (
 )
 _demurrage_from_row = records.row_factory(Demurrage)
 get_demurrage = records.reference_getter(
-    _DEMURRAGE_SELECT + "WHERE d.reference = ?", _demurrage_from_row, "demurrage assessment"
+    _DEMURRAGE_SELECT + "WHERE d.reference = ?",
+    _demurrage_from_row,
+    "demurrage assessment",
 )
 list_demurrage = records.list_factory(
     _DEMURRAGE_SELECT,
@@ -93,12 +98,15 @@ def demurrage_quote(
     end_text = assignment.released_on or as_of
     if end_text is None:
         raise errors.StateError(
-            "demurrage needs a release date or an as-of date", code="demurrage_open_clock"
+            "demurrage needs a release date or an as-of date",
+            code="demurrage_open_clock",
         )
     end = values.parse_date(end_text, field="as-of date")
     arrived = date.fromisoformat(assignment.arrived_on)
     if end < arrived:
-        raise errors.ConflictError("as-of date is before arrival", code="demurrage_dates")
+        raise errors.ConflictError(
+            "as-of date is before arrival", code="demurrage_dates"
+        )
     dwell = (end - arrived).days
     chargeable = max(0, dwell - free)
     return {
@@ -126,7 +134,9 @@ def assess_demurrage(
 ) -> Demurrage:
     """Assess demurrage once, on a released assignment, amount frozen."""
     assessed = (
-        values.parse_date(assessed_on, field="assessed date") if assessed_on else date.today()
+        values.parse_date(assessed_on, field="assessed date")
+        if assessed_on
+        else date.today()
     )
     with store.mutation(actor) as who:
         assignment = wagon_cycles.get_assignment(store, assignment_reference)

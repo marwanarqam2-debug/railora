@@ -113,7 +113,11 @@ class WagonDetention(_WagonRecord):
 # Closed allowlist for the select builder below: the three wagon
 # registers and their aliases. Anything else is refused at import
 # time, when these module-level selects are built.
-_SELECT_TABLES = {"wagon_inspections": "i", "wagon_defects": "d", "wagon_detentions": "t"}
+_SELECT_TABLES = {
+    "wagon_inspections": "i",
+    "wagon_defects": "d",
+    "wagon_detentions": "t",
+}
 
 
 def _select(table: str, alias: str, columns: str, joins: str = "") -> str:
@@ -133,7 +137,9 @@ _INSPECTION_SELECT = _select(
 )
 _inspection_from_row = records.row_factory(WagonInspection)
 get_inspection = records.reference_getter(
-    _INSPECTION_SELECT + "WHERE i.reference = ?", _inspection_from_row, "wagon inspection"
+    _INSPECTION_SELECT + "WHERE i.reference = ?",
+    _inspection_from_row,
+    "wagon inspection",
 )
 list_inspections = records.list_factory(
     _INSPECTION_SELECT,
@@ -142,7 +148,8 @@ list_inspections = records.list_factory(
     (
         wagons.unit_filter("i.unit_id"),
         *choice_filters(
-            ("kind", "i.kind", INSPECTION_KINDS), ("result", "i.result", INSPECTION_RESULTS)
+            ("kind", "i.kind", INSPECTION_KINDS),
+            ("result", "i.result", INSPECTION_RESULTS),
         ),
     ),
 )
@@ -189,7 +196,8 @@ list_detentions = records.list_factory(
     (
         wagons.unit_filter("t.unit_id"),
         *choice_filters(
-            ("status", "t.status", DETENTION_STATUSES), ("reason", "t.reason", DETENTION_REASONS)
+            ("status", "t.status", DETENTION_STATUSES),
+            ("reason", "t.reason", DETENTION_REASONS),
         ),
         records.code_filter("terminal_code", "t.terminal_code", field="terminal code"),
     ),
@@ -233,13 +241,20 @@ def record_inspection(
             else inspected + timedelta(days=profile.inspection_interval_days)
         )
         if due < inspected:
-            raise ConflictError("next due date is before the inspection", code="inspection_due")
+            raise ConflictError(
+                "next due date is before the inspection", code="inspection_due"
+            )
         reference = records.new_reference(store, "wagon_inspections", "WIN")
         insert_register(
             store,
             who,
             "wagon_inspections",
-            ("wagon.inspection", "wagon_inspection", reference, f"{profile.unit_code} {result}"),
+            (
+                "wagon.inspection",
+                "wagon_inspection",
+                reference,
+                f"{profile.unit_code} {result}",
+            ),
             reference,
             unit_id=profile.unit_id,
             kind=kind,
@@ -255,14 +270,17 @@ def record_inspection(
 
 def latest_inspection(store: Store, unit_id: int) -> WagonInspection | None:
     rows = store.query(
-        _INSPECTION_SELECT + "WHERE i.unit_id = ? ORDER BY i.inspected_on DESC, i.id DESC LIMIT 1",
+        _INSPECTION_SELECT
+        + "WHERE i.unit_id = ? ORDER BY i.inspected_on DESC, i.id DESC LIMIT 1",
         (unit_id,),
         _inspection_from_row,
     )
     return rows[0] if rows else None
 
 
-def inspection_state(store: Store, profile: wagons.WagonProfile, on_day: date) -> values.Report:
+def inspection_state(
+    store: Store, profile: wagons.WagonProfile, on_day: date
+) -> values.Report:
     """Current, due soon, overdue, failed or never inspected, as of a day."""
     latest = latest_inspection(store, profile.unit_id)
     if latest is None:
@@ -299,12 +317,22 @@ def report_defect(
     store: Store, actor: str | None, unit_code: str, draft: DefectDraft
 ) -> WagonDefect:
     """Report a defect; its due clock may tighten, never loosen."""
-    category = values.require_choice(draft.category, DEFECT_CATEGORIES, field="category")
-    severity = values.require_choice(draft.severity, DEFECT_SEVERITIES, field="severity")
-    description = values.require_text(draft.description, field="description", max_length=500)
+    category = values.require_choice(
+        draft.category, DEFECT_CATEGORIES, field="category"
+    )
+    severity = values.require_choice(
+        draft.severity, DEFECT_SEVERITIES, field="severity"
+    )
+    description = values.require_text(
+        draft.description, field="description", max_length=500
+    )
     reported = values.parse_date(draft.reported_on, field="reported date")
     latest_due = reported + timedelta(days=DEFECT_DUE_DAYS[severity])
-    due = values.parse_date(draft.due_on, field="due date") if draft.due_on else latest_due
+    due = (
+        values.parse_date(draft.due_on, field="due date")
+        if draft.due_on
+        else latest_due
+    )
     if due < reported or due > latest_due:
         raise ConflictError(
             f"a {severity} defect is due within {DEFECT_DUE_DAYS[severity]} day(s) "
@@ -335,7 +363,12 @@ def report_defect(
             store,
             who,
             "wagon_defects",
-            ("wagon.defect_report", "wagon_defect", reference, f"{unit.code} {severity}"),
+            (
+                "wagon.defect_report",
+                "wagon_defect",
+                reference,
+                f"{unit.code} {severity}",
+            ),
             reference,
             unit_id=unit.id,
             inspection_id=inspection_id,
@@ -459,7 +492,9 @@ def release_detention(
                 code="detention_released",
             )
         if released.isoformat() < detention.detained_on:
-            raise ConflictError("release is before the detention", code="detention_release_date")
+            raise ConflictError(
+                "release is before the detention", code="detention_release_date"
+            )
         records.update_status(
             store,
             who,
@@ -479,7 +514,8 @@ def release_detention(
 
 def live_detentions(store: Store, unit_id: int) -> list[WagonDetention]:
     return store.query(
-        _DETENTION_SELECT + "WHERE t.unit_id = ? AND t.status = 'detained' ORDER BY t.id",
+        _DETENTION_SELECT
+        + "WHERE t.unit_id = ? AND t.status = 'detained' ORDER BY t.id",
         (unit_id,),
         _detention_from_row,
     )

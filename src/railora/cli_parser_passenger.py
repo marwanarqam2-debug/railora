@@ -23,7 +23,9 @@ def _clock_option(parser: argparse.ArgumentParser, flag: str) -> None:
 
 def add_passenger_commands(commands: helpers.SubParsers) -> None:
     """Declare the passenger group: information and real-time running."""
-    passenger = helpers.group(commands, "passenger", "passenger information and real-time running")
+    passenger = helpers.group(
+        commands, "passenger", "passenger information and real-time running"
+    )
 
     record = helpers.leaf(
         passenger, "record", "record an actual arrival or departure", "service", "date"
@@ -31,7 +33,9 @@ def add_passenger_commands(commands: helpers.SubParsers) -> None:
     _event_options(record)
     _clock_option(record, "--actual")
     helpers.option_flags(record, "--reason", "--source", "--note")
-    correct = helpers.leaf(passenger, "correct", "correct a live running record", "reference")
+    correct = helpers.leaf(
+        passenger, "correct", "correct a live running record", "reference"
+    )
     _clock_option(correct, "--actual")
     helpers.option_flags(correct, "--reason", "--source", "--note")
     helpers.int_flags(correct, "--day-offset")
@@ -40,7 +44,13 @@ def add_passenger_commands(commands: helpers.SubParsers) -> None:
     helpers.option_flags(records, "--service", "--station", "--reason", "--source")
     helpers.status(records)
     helpers.leaf(passenger, "record-show", "show one running record", "reference")
-    helpers.leaf(passenger, "running", "planned against actual for one service", "service", "date")
+    helpers.leaf(
+        passenger,
+        "running",
+        "planned against actual for one service",
+        "service",
+        "date",
+    )
     delay = helpers.leaf(passenger, "delay-report", "delay over a range")
     helpers.range_args(delay)
 
@@ -61,13 +71,21 @@ def add_passenger_commands(commands: helpers.SubParsers) -> None:
     helpers.option_flags(predictions, "--service", "--station", "--basis")
     helpers.status(predictions)
     helpers.leaf(passenger, "prediction-show", "show one prediction", "reference")
-    helpers.leaf(passenger, "prediction-withdraw", "expire one live prediction", "reference")
-    expire = helpers.leaf(passenger, "predictions-expire", "expire passed live predictions", "date")
+    helpers.leaf(
+        passenger, "prediction-withdraw", "expire one live prediction", "reference"
+    )
+    expire = helpers.leaf(
+        passenger, "predictions-expire", "expire passed live predictions", "date"
+    )
     _clock_option(expire, "--at")
-    accuracy = helpers.leaf(passenger, "accuracy", "predicted against actual over a range")
+    accuracy = helpers.leaf(
+        passenger, "accuracy", "predicted against actual over a range"
+    )
     helpers.range_args(accuracy)
 
-    board = helpers.leaf(passenger, "board", "departure or arrival board", "station", "date")
+    board = helpers.leaf(
+        passenger, "board", "departure or arrival board", "station", "date"
+    )
     helpers.option_flags(board, "--at", "--kind")
     helpers.int_flags(board, "--platform", "--window", "--limit")
     helpers.leaf(passenger, "alterations", "alterations and cancellations feed", "date")
@@ -109,7 +127,9 @@ def add_passenger_commands(commands: helpers.SubParsers) -> None:
     live = helpers.leaf(passenger, "notices-live", "notices live at a moment", "date")
     _clock_option(live, "--at")
     helpers.option_flags(live, "--station", "--service")
-    helpers.leaf(passenger, "coverage", "disruptions and services without a notice", "date")
+    helpers.leaf(
+        passenger, "coverage", "disruptions and services without a notice", "date"
+    )
 
     def _feed_options(parser: argparse.ArgumentParser) -> None:
         _clock_option(parser, "--generated")
@@ -117,13 +137,19 @@ def add_passenger_commands(commands: helpers.SubParsers) -> None:
 
     export = helpers.leaf(passenger, "feed-export", "build and validate a feed", "date")
     _feed_options(export)
-    publish = helpers.leaf(passenger, "feed-publish", "validate and publish a feed", "date")
+    publish = helpers.leaf(
+        passenger, "feed-publish", "validate and publish a feed", "date"
+    )
     _feed_options(publish)
-    publications = helpers.leaf(passenger, "feed-publications", "list feed publications")
+    publications = helpers.leaf(
+        passenger, "feed-publications", "list feed publications"
+    )
     helpers.on(publications)
     helpers.option_flags(publications, "--kind")
     helpers.status(publications)
-    helpers.leaf(passenger, "feed-publication-show", "show one feed publication", "reference")
+    helpers.leaf(
+        passenger, "feed-publication-show", "show one feed publication", "reference"
+    )
     health = helpers.leaf(passenger, "feed-health", "stale-feed detection", "date")
     _clock_option(health, "--at")
 

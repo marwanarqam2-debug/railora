@@ -45,9 +45,7 @@ _OUTSTANDING_CENTS = (
     "COALESCE(SUM(CASE WHEN p.status IN ('issued', 'appealed', 'upheld') "
     "THEN p.amount_cents ELSE 0 END), 0) AS outstanding_cents "
 )
-_PENALTY_JOIN = (
-    "FROM ticket_inspections c LEFT JOIN penalty_notices p ON p.reference = c.penalty_reference "
-)
+_PENALTY_JOIN = "FROM ticket_inspections c LEFT JOIN penalty_notices p ON p.reference = c.penalty_reference "
 
 
 def _report_range(from_date: str, to_date: str) -> tuple[str, str, values.Report]:
@@ -67,7 +65,9 @@ def repeat_offenders(
 ) -> values.Report:
     """Passengers with repeated offences in a range, appeals fed back."""
     first, last, envelope = _report_range(from_date, to_date)
-    floor = values.require_int_range(min_offences, field="min_offences", minimum=1, maximum=100)
+    floor = values.require_int_range(
+        min_offences, field="min_offences", minimum=1, maximum=100
+    )
     rows = records.dict_rows(
         store,
         "SELECT UPPER(c.passenger_name) AS passenger, COUNT(*) AS offences, "

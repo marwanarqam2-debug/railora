@@ -342,6 +342,6 @@ GLOSSARY: dict[str, values.Report] = {
 }
 
 
-glossary_terms, glossary_entry, glossary, glossary_search = reference_table.glossary_serving(
-    GLOSSARY
+glossary_terms, glossary_entry, glossary, glossary_search = (
+    reference_table.glossary_serving(GLOSSARY)
 )

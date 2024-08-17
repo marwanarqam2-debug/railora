@@ -71,7 +71,9 @@ def get_store(store: Store, station_code: str) -> SandStore:
         (checked,),
     )
     if sand_row is None:
-        raise NotFoundError(f"station {checked} has no sand store", code="sand_store_missing")
+        raise NotFoundError(
+            f"station {checked} has no sand store", code="sand_store_missing"
+        )
     return _store_from_row(sand_row)
 
 
@@ -92,7 +94,9 @@ def register_store(
                 code="sand_capacity",
             )
         if not 0 <= reorder_kg < capacity_kg:
-            raise ValidationError("reorder level must be below capacity", code="sand_reorder")
+            raise ValidationError(
+                "reorder level must be below capacity", code="sand_reorder"
+            )
         existing = store.fetchone(
             "SELECT station_code FROM sand_stores WHERE station_code = ?", (checked,)
         )
@@ -149,15 +153,21 @@ def _record_movement(
             utc_now_iso(),
         ),
     )
-    sand_row = store.fetchone("SELECT * FROM sand_movements WHERE reference = ?", (reference,))
+    sand_row = store.fetchone(
+        "SELECT * FROM sand_movements WHERE reference = ?", (reference,)
+    )
     if sand_row is None:  # pragma: no cover - just inserted
         raise NotFoundError("sand movement vanished", code="sand_movement_missing")
     return _movement_from_row(sand_row)
 
 
-def _checked_store_day(store: Store, station_code: str, moved_on: str) -> tuple[SandStore, str]:
+def _checked_store_day(
+    store: Store, station_code: str, moved_on: str
+) -> tuple[SandStore, str]:
     """The store a movement draws on and its checked movement date."""
-    return get_store(store, station_code), values.parse_date(moved_on, field="moved_on").isoformat()
+    return get_store(store, station_code), values.parse_date(
+        moved_on, field="moved_on"
+    ).isoformat()
 
 
 def _positive_quantity(quantity_kg: int, refusal: str) -> int:
@@ -180,7 +190,9 @@ def deliver(
     with store.mutation(actor) as who:
         sand_store, day = _checked_store_day(store, station_code, moved_on)
         _positive_quantity(quantity_kg, "a delivery must add a positive quantity")
-        return _record_movement(store, who, sand_store, "delivery", quantity_kg, day, None, note)
+        return _record_movement(
+            store, who, sand_store, "delivery", quantity_kg, day, None, note
+        )
 
 
 def issue(
@@ -240,13 +252,17 @@ def adjust(
     with store.mutation(actor) as who:
         sand_store, day = _checked_store_day(store, station_code, moved_on)
         if quantity_kg == 0:
-            raise ValidationError("an adjustment must change the balance", code="sand_quantity")
+            raise ValidationError(
+                "an adjustment must change the balance", code="sand_quantity"
+            )
         if not note.strip():
             raise ValidationError(
                 "an adjustment needs a note saying what the count found",
                 code="sand_adjustment_note",
             )
-        return _record_movement(store, who, sand_store, "adjustment", quantity_kg, day, None, note)
+        return _record_movement(
+            store, who, sand_store, "adjustment", quantity_kg, day, None, note
+        )
 
 
 def list_stores(store: Store) -> list[values.Report]:
@@ -316,7 +332,9 @@ def stock_report(store: Store, on_date: str) -> values.Report:
         "on_date": report_day.isoformat(),
         "stores": stores,
         "stores_below_reorder": [sand_entry["station_code"] for sand_entry in low],
-        "total_balance_kg": sum(records.as_int(sand_entry["balance_kg"]) for sand_entry in stores),
+        "total_balance_kg": sum(
+            records.as_int(sand_entry["balance_kg"]) for sand_entry in stores
+        ),
         "partial": bool(low),
     }
 

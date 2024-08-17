@@ -152,7 +152,9 @@ class TransitionSpec:
     ) -> TransitionSpec:
         """A spec for a code-keyed register; entity is the label underscored."""
         entity = label.replace(" ", "_")
-        return cls(statuses, transitions, table, label, action_prefix, entity, key="code")
+        return cls(
+            statuses, transitions, table, label, action_prefix, entity, key="code"
+        )
 
     def move_code(
         self,
@@ -222,7 +224,13 @@ class TransitionSpec:
                 )
             else:
                 update_status(
-                    store, who, self.table, int(identity_of(record, "id")), wanted, audit, extra
+                    store,
+                    who,
+                    self.table,
+                    int(identity_of(record, "id")),
+                    wanted,
+                    audit,
+                    extra,
                 )
         events.log_mutation(audit[0], self.entity, audit[2], actor, audit[3])
         return get()

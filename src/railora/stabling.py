@@ -63,7 +63,9 @@ _STABLING_SELECT = (
 )
 
 get_allocation = records.reference_getter(
-    _STABLING_SELECT + "WHERE a.reference = ?", _stabling_from_row, "stabling allocation"
+    _STABLING_SELECT + "WHERE a.reference = ?",
+    _stabling_from_row,
+    "stabling allocation",
 )
 
 
@@ -72,7 +74,11 @@ def absolute_moment(day: date, minute: int) -> int:
 
 
 def _check_not_in_service(
-    store: Store, unit: stock.StockUnit, start: int, end: int | None, arrival_service_id: int | None
+    store: Store,
+    unit: stock.StockUnit,
+    start: int,
+    end: int | None,
+    arrival_service_id: int | None,
 ) -> None:
     booked_rows = store.fetchall(
         "SELECT s.id AS id FROM formations f JOIN services s ON s.id = f.service_id "
@@ -83,7 +89,11 @@ def _check_not_in_service(
         if service.id == arrival_service_id:
             continue
         booked_window = stock.service_window(service)
-        if booked_window and booked_window[1] > start and (end is None or booked_window[0] < end):
+        if (
+            booked_window
+            and booked_window[1] > start
+            and (end is None or booked_window[0] < end)
+        ):
             raise ConflictError(
                 f"unit {unit.code} works {service.code} on {service.service_date}; "
                 "it cannot be stabled over that service",
@@ -117,19 +127,25 @@ def _arrival_service(
     arrival_window = stock.service_window(arriving_service)
     if arrival_window and start < arrival_window[1]:
         raise ConflictError(
-            f"stabling starts before {arriving_service.code} arrives", code="depot_arrival_early"
+            f"stabling starts before {arriving_service.code} arrives",
+            code="depot_arrival_early",
         )
     return arriving_service
 
 
 def _check_not_stabled(store: Store, unit: stock.StockUnit) -> None:
     if store.fetchone(
-        "SELECT id FROM stabling_allocations WHERE unit_id = ? AND status = 'stabled'", (unit.id,)
+        "SELECT id FROM stabling_allocations WHERE unit_id = ? AND status = 'stabled'",
+        (unit.id,),
     ):
-        raise ConflictError(f"unit {unit.code} is already stabled", code="unit_already_stabled")
+        raise ConflictError(
+            f"unit {unit.code} is already stabled", code="unit_already_stabled"
+        )
 
 
-def formation_units(store: Store, service: timetable.Service, verb: str) -> list[stock.StockUnit]:
+def formation_units(
+    store: Store, service: timetable.Service, verb: str
+) -> list[stock.StockUnit]:
     units = stock.formation(store, service)
     if not units:
         raise ConflictError(
@@ -193,25 +209,41 @@ def _stable_one(
 
 
 def _window(
-    starts_on: str, starts_min: int, planned_out_on: str | None, planned_out_min: int | None
+    starts_on: str,
+    starts_min: int,
+    planned_out_on: str | None,
+    planned_out_min: int | None,
 ) -> tuple[date, int, date | None, int | None, int | None]:
     start_day = values.parse_date(starts_on, field="starts_on")
-    start_min = values.require_int_range(starts_min, field="starts_min", minimum=0, maximum=1439)
+    start_min = values.require_int_range(
+        starts_min, field="starts_min", minimum=0, maximum=1439
+    )
     if (planned_out_on is None) != (planned_out_min is None):
         raise ConflictError(
-            "a planned departure needs both its date and time", code="depot_planned_out_pair"
+            "a planned departure needs both its date and time",
+            code="depot_planned_out_pair",
         )
-    out_day = values.parse_date(planned_out_on, field="planned_out_on") if planned_out_on else None
+    out_day = (
+        values.parse_date(planned_out_on, field="planned_out_on")
+        if planned_out_on
+        else None
+    )
     out_min = (
-        values.require_int_range(planned_out_min, field="planned_out_min", minimum=0, maximum=1439)
+        values.require_int_range(
+            planned_out_min, field="planned_out_min", minimum=0, maximum=1439
+        )
         if planned_out_min is not None
         else None
     )
     planned_out = (
-        absolute_moment(out_day, out_min) if out_day is not None and out_min is not None else None
+        absolute_moment(out_day, out_min)
+        if out_day is not None and out_min is not None
+        else None
     )
     if planned_out is not None and planned_out <= absolute_moment(start_day, start_min):
-        raise ConflictError("planned departure is not after stabling starts", code="depot_window")
+        raise ConflictError(
+            "planned departure is not after stabling starts", code="depot_window"
+        )
     return start_day, start_min, out_day, out_min, planned_out
 
 
@@ -236,7 +268,11 @@ def stable_unit(
         road = depots.open_road(store, home_depot.code, road_code)
         arriving_unit = stock.get_unit(store, unit_code)
         arrival = _arrival_service(
-            store, home_depot, arrival_code, arrival_date, absolute_moment(start_day, start_min)
+            store,
+            home_depot,
+            arrival_code,
+            arrival_date,
+            absolute_moment(start_day, start_min),
         )
         _check_not_stabled(store, arriving_unit)
         depots.check_road_fits(store, road, [arriving_unit])
@@ -270,7 +306,9 @@ def stable_formation(
             absolute_moment(formation_day, formation_min),
         )
         if arriving_formation is None:  # service pair validated above
-            raise ConflictError("an arrival service is required", code="depot_service_pair")
+            raise ConflictError(
+                "an arrival service is required", code="depot_service_pair"
+            )
         units = formation_units(store, arriving_formation, "stable")
         for unit in units:
             _check_not_stabled(store, unit)
@@ -290,6 +328,8 @@ list_stabling = records.list_factory(
         depots.depot_filter("r.depot_code"),
         records.code_filter("road", "r.code", field="road code"),
         records.code_filter("unit", "u.code", field="unit code"),
-        records.choice_filter("stabling_status", "a.status", STABLING_STATUSES, field="status"),
+        records.choice_filter(
+            "stabling_status", "a.status", STABLING_STATUSES, field="status"
+        ),
     ),
 )

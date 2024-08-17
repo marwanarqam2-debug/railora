@@ -39,7 +39,8 @@ def range_report(build: Callable[..., values.Report]) -> Callable[..., values.Re
     starts = [
         index
         for index, param in enumerate(parameters)
-        if param.name in ("first", "start", "start_day") or param.name.endswith("_start")
+        if param.name in ("first", "start", "start_day")
+        or param.name.endswith("_start")
     ]
     # Fail at decoration time, not at call time: a renamed bound
     # parameter must break import loudly rather than silently
@@ -50,7 +51,10 @@ def range_report(build: Callable[..., values.Report]) -> Callable[..., values.Re
             "adjacent first/last, start/end or *_start/*_end parameter pair"
         )
     bound_index = starts[0]
-    first_name, last_name = parameters[bound_index].name, parameters[bound_index + 1].name
+    first_name, last_name = (
+        parameters[bound_index].name,
+        parameters[bound_index + 1].name,
+    )
     if last_name not in ("last", "end", "end_day") and not last_name.endswith("_end"):
         raise TypeError(
             f"range_report builder {build.__qualname__} bound pair "
@@ -73,19 +77,25 @@ def range_report(build: Callable[..., values.Report]) -> Callable[..., values.Re
             rest = ()
         start_day, end_day = values.year_range(*raw)
         bounds: tuple[object, object] = (
-            (start_day, end_day) if as_dates else (start_day.isoformat(), end_day.isoformat())
+            (start_day, end_day)
+            if as_dates
+            else (start_day.isoformat(), end_day.isoformat())
         )
         if rest or len(args) > bound_index + 1:
             fields = build(*args[:bound_index], *bounds, *rest, **kwargs)
         else:
-            fields = build(*args, **{first_name: bounds[0], last_name: bounds[1]}, **kwargs)
+            fields = build(
+                *args, **{first_name: bounds[0], last_name: bounds[1]}, **kwargs
+            )
         return {"from": start_day.isoformat(), "to": end_day.isoformat(), **fields}
 
     return ranged
 
 
 @overload
-def dated_report(build: Callable[..., values.Report]) -> Callable[..., values.Report]: ...
+def dated_report(
+    build: Callable[..., values.Report],
+) -> Callable[..., values.Report]: ...
 
 
 @overload
@@ -115,7 +125,9 @@ def dated_report(
             lambda builder: dated_report(builder, key=key),
         )
     parameters = _parameters(build)
-    candidates = [p for p in parameters if "date" in str(p.annotation) or p.name.endswith("day")]
+    candidates = [
+        p for p in parameters if "date" in str(p.annotation) or p.name.endswith("day")
+    ]
     if len(candidates) != 1 or str(candidates[0].annotation) not in ("date", "str"):
         raise TypeError(
             f"dated_report builder {build.__qualname__} must declare exactly one "

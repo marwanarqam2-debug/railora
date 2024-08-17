@@ -15,7 +15,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from railora import crew, crew_coverage, crew_roster, duty_rules, records, timetable, values
+from railora import (
+    crew,
+    crew_coverage,
+    crew_roster,
+    duty_rules,
+    records,
+    timetable,
+    values,
+)
 from railora.errors import (
     ConflictError,
     NotFoundError,
@@ -61,7 +69,9 @@ def roster_check(
     checked_service = timetable.get_service(store, service_code, service_date)
     checked_member = crew.get_member(store, crew_code)
     violations = crew_roster.violations_for(store, checked_service, checked_member)
-    rules = duty_rules.rules_for_date(store, date.fromisoformat(checked_service.service_date))
+    rules = duty_rules.rules_for_date(
+        store, date.fromisoformat(checked_service.service_date)
+    )
     return checked_service.entry(
         crew=checked_member.code,
         role=checked_member.role,
@@ -75,7 +85,9 @@ def roster_check(
 def get_swap(store: Store, reference: str) -> DutySwap:
     wanted = values.normalise_reference(reference)
     swap_row = store.fetchone(_SWAP_SELECT + "WHERE s.reference = ?", (wanted,))
-    found = records.require_found(swap_row, f"duty swap {wanted} does not exist", "swap_not_found")
+    found = records.require_found(
+        swap_row, f"duty swap {wanted} does not exist", "swap_not_found"
+    )
     return _swap_from_row(found)
 
 
@@ -116,7 +128,9 @@ def request_swap(
         outgoing = crew.get_member(store, from_crew)
         incoming = crew.get_member(store, to_crew)
         if outgoing.code == incoming.code:
-            raise ValidationError("a duty cannot swap to its own holder", code="swap_with_self")
+            raise ValidationError(
+                "a duty cannot swap to its own holder", code="swap_with_self"
+            )
         if outgoing.role != incoming.role:
             raise ValidationError(
                 f"{outgoing.code} is a {outgoing.role}, {incoming.code} a {incoming.role}",
@@ -125,7 +139,8 @@ def request_swap(
         rostered = {member.code for member in crew.roster_for(store, swap_service)}
         if outgoing.code not in rostered:
             raise NotFoundError(
-                f"{outgoing.code} is not rostered on {swap_service.code}", code="crew_not_rostered"
+                f"{outgoing.code} is not rostered on {swap_service.code}",
+                code="crew_not_rostered",
             )
         if incoming.code in rostered:
             raise ConflictError(
@@ -197,25 +212,38 @@ def _decide_swap(
     with store.mutation(actor) as who:
         swap = get_swap(store, reference)
         if swap.status != "requested":
-            raise StateError(f"duty swap {swap.reference} is {swap.status}", code="swap_closed")
+            raise StateError(
+                f"duty swap {swap.reference} is {swap.status}", code="swap_closed"
+            )
         if decision != "cancelled":
             second_person(
-                who, swap.requested_by, "a duty swap is decided by someone other than its requester"
+                who,
+                swap.requested_by,
+                "a duty swap is decided by someone other than its requester",
             )
         if decision == "approved":
             current = _incoming_violations(store, swap)
             if current:
                 first = current[0]
-                raise ConflictError(f"swap no longer legal: {first.message}", code=first.code)
+                raise ConflictError(
+                    f"swap no longer legal: {first.message}", code=first.code
+                )
             crew_roster.replace_crew(
-                store, who, swap.service_code, swap.service_date, swap.from_crew, swap.to_crew
+                store,
+                who,
+                swap.service_code,
+                swap.service_date,
+                swap.from_crew,
+                swap.to_crew,
             )
         store.execute(
             "UPDATE duty_swap_requests SET status = ?, decided_by = ?, "
             "decision_note = ?, decided_at = ? WHERE id = ?",
             (decision, who, note, utc_now_iso(), swap.id),
         )
-        store.audit(who, f"roster.swap_{decision}", "duty_swap", swap.reference, note or "")
+        store.audit(
+            who, f"roster.swap_{decision}", "duty_swap", swap.reference, note or ""
+        )
     return _swap_view(store, get_swap(store, reference))
 
 
@@ -256,7 +284,9 @@ def fatigue_report(store: Store, start: date, end: date) -> values.Report:
         if not duties:
             continue
         total = sum(window[1] - window[0] for _service, window in duties)
-        nights = sum(1 for _service, window in duties if duty_rules.is_night_window(window))
+        nights = sum(
+            1 for _service, window in duties if duty_rules.is_night_window(window)
+        )
         worked = {date.fromisoformat(service.service_date) for service, _w in duties}
         longest_run = max(duty_rules.consecutive_run(worked, day) for day in worked)
         weekly: dict[tuple[int, int], int] = {}
@@ -264,9 +294,15 @@ def fatigue_report(store: Store, start: date, end: date) -> values.Report:
             key = duty_rules.week_key(date.fromisoformat(service.service_date))
             weekly[key] = weekly.get(key, 0) + window[1] - window[0]
         busiest_week = max(weekly.values())
-        rests = [duties[index + 1][1][0] - duties[index][1][1] for index in range(len(duties) - 1)]
+        rests = [
+            duties[index + 1][1][0] - duties[index][1][1]
+            for index in range(len(duties) - 1)
+        ]
         score = (
-            total // 60 + 4 * nights + 5 * max(0, longest_run - 4) + max(0, busiest_week // 60 - 40)
+            total // 60
+            + 4 * nights
+            + 5 * max(0, longest_run - 4)
+            + max(0, busiest_week // 60 - 40)
         )
         band = (
             "severe"
@@ -303,12 +339,16 @@ def fatigue_report(store: Store, start: date, end: date) -> values.Report:
     )
     return {
         "members": scored_members,
-        "flagged": sum(1 for item in scored_members if item["band"] in ("high", "severe")),
+        "flagged": sum(
+            1 for item in scored_members if item["band"] in ("high", "severe")
+        ),
         "partial": any(item["band"] in ("high", "severe") for item in scored_members),
     }
 
 
-def escalation_report(store: Store, from_date: str, to_date: str, *, on_date: str) -> values.Report:
+def escalation_report(
+    store: Store, from_date: str, to_date: str, *, on_date: str
+) -> values.Report:
     """Uncovered duties ranked by how soon they bite, worst first."""
     judged_on = values.parse_date(on_date, field="on date")
     gaps = crew_coverage.coverage_gaps(store, from_date, to_date)
@@ -333,15 +373,19 @@ def escalation_report(store: Store, from_date: str, to_date: str, *, on_date: st
                 "days_until": days_until,
                 "escalation": level,
                 "fillable": any(
-                    isinstance(role, dict) and records.as_int(role["eligible_candidates"]) > 0
+                    isinstance(role, dict)
+                    and records.as_int(role["eligible_candidates"]) > 0
                     for role in roles
                 ),
             }
         )
     order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-    ranked_gaps.sort(key=lambda item: (order[str(item["escalation"])], str(item["date"])))
+    ranked_gaps.sort(
+        key=lambda item: (order[str(item["escalation"])], str(item["date"]))
+    )
     by_level = {
-        level: sum(1 for item in ranked_gaps if item["escalation"] == level) for level in order
+        level: sum(1 for item in ranked_gaps if item["escalation"] == level)
+        for level in order
     }
     return values.range_entry(
         from_date,

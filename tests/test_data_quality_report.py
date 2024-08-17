@@ -30,7 +30,9 @@ class ByCheckTests(ServiceTestCase):
 
     def test_worst_tables_roll_up_by_register(self) -> None:
         self.corrupt()
-        self.store.execute("UPDATE sections SET to_code = 'ZZZ' WHERE from_code = 'ALP'")
+        self.store.execute(
+            "UPDATE sections SET to_code = 'ZZZ' WHERE from_code = 'ALP'"
+        )
         self.store.execute("UPDATE stops SET departure_min = -5 WHERE seq = 1")
         corrupted_rollup = data_quality.report(self.store)
         worst = corrupted_rollup["worst_tables"]
@@ -50,7 +52,9 @@ class ByCheckTests(ServiceTestCase):
 class CheckFilterTests(ServiceTestCase):
     def corrupt_two_families(self) -> None:
         self.corrupt()
-        self.store.execute("UPDATE sections SET to_code = 'ZZZ' WHERE from_code = 'ALP'")
+        self.store.execute(
+            "UPDATE sections SET to_code = 'ZZZ' WHERE from_code = 'ALP'"
+        )
         self.store.execute("UPDATE stops SET departure_min = -5 WHERE seq = 1")
 
     def test_check_filter_narrows_findings_not_totals(self) -> None:
@@ -58,7 +62,9 @@ class CheckFilterTests(ServiceTestCase):
         filtered = data_quality.report(self.store, check="negative_minutes")
         findings = filtered["findings"]
         self.assertIsInstance(findings, list)
-        self.assertEqual({finding["check"] for finding in findings}, {"negative_minutes"})  # type: ignore[attr-defined]
+        self.assertEqual(
+            {finding["check"] for finding in findings}, {"negative_minutes"}
+        )  # type: ignore[attr-defined]
         self.assertGreaterEqual(int(filtered["errors"]), 1)
         self.assertEqual(filtered["check"], "negative_minutes")
         catalogue = {entry["check"]: entry["issues"] for entry in filtered["by_check"]}  # type: ignore[attr-defined]
@@ -70,7 +76,9 @@ class CheckFilterTests(ServiceTestCase):
 
     def test_cli_check_filter_and_refusal(self) -> None:
         self.corrupt_two_families()
-        status, payload = self.run_cli("data-quality", "--check", "orphan_route_station")
+        status, payload = self.run_cli(
+            "data-quality", "--check", "orphan_route_station"
+        )
         self.assertEqual(status, 1)  # errors exist, so the answer is partial
         findings = payload["findings"]
         self.assertIsInstance(findings, list)

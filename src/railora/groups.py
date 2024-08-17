@@ -74,7 +74,10 @@ _group_from_row = records.row_factory(GroupBooking)
 
 
 get_group = records.reference_getter(
-    _GROUP_SELECT + "WHERE g.reference = ?", _group_from_row, "group booking", "group_not_found"
+    _GROUP_SELECT + "WHERE g.reference = ?",
+    _group_from_row,
+    "group booking",
+    "group_not_found",
 )
 
 
@@ -155,11 +158,15 @@ def group_detail(store: Store, reference: str) -> values.Report:
 def _open_group(store: Store, reference: str) -> GroupBooking:
     group = get_group(store, reference)
     if group.status not in ("enquiry", "confirmed"):
-        raise StateError(f"members cannot change on a {group.status} group", code="group_not_open")
+        raise StateError(
+            f"members cannot change on a {group.status} group", code="group_not_open"
+        )
     return group
 
 
-def add_member(store: Store, actor: str | None, reference: str, traveller: str) -> values.Report:
+def add_member(
+    store: Store, actor: str | None, reference: str, traveller: str
+) -> values.Report:
     """Name one traveller in the block, before payment."""
     name = values.require_passenger_name(traveller)
     with store.mutation(actor) as who:
@@ -190,7 +197,9 @@ def add_member(store: Store, actor: str | None, reference: str, traveller: str) 
     return group_detail(store, reference)
 
 
-def remove_member(store: Store, actor: str | None, reference: str, traveller: str) -> values.Report:
+def remove_member(
+    store: Store, actor: str | None, reference: str, traveller: str
+) -> values.Report:
     """Remove a named traveller before payment."""
     name = values.require_passenger_name(traveller)
     with store.mutation(actor) as who:
@@ -204,7 +213,9 @@ def remove_member(store: Store, actor: str | None, reference: str, traveller: st
                 f"{name} is not named in group {group.reference}",
                 code="group_member_not_found",
             )
-        store.audit(who, "ticket.group_member_remove", "group_booking", group.reference, name)
+        store.audit(
+            who, "ticket.group_member_remove", "group_booking", group.reference, name
+        )
     return group_detail(store, reference)
 
 
@@ -220,7 +231,10 @@ def confirm_group(
                 f"only an enquiry can be confirmed; this group is {confirming.status}",
                 code="group_not_enquiry",
             )
-        if confirming.hold_expires_on and confirmed_on.isoformat() > confirming.hold_expires_on:
+        if (
+            confirming.hold_expires_on
+            and confirmed_on.isoformat() > confirming.hold_expires_on
+        ):
             raise ConflictError(
                 f"group {confirming.reference} hold expired on {confirming.hold_expires_on}",
                 code="group_hold_expired",
@@ -278,11 +292,15 @@ def group_report(store: Store, from_date: str, to_date: str) -> values.Report:
         int_fields=("groups", "seats", "paid_cents"),
         total_fields=("groups", "seats", "paid_cents"),
     )
-    summary["partial"] = any(group["status"] in ("enquiry", "confirmed") for group in groups)
+    summary["partial"] = any(
+        group["status"] in ("enquiry", "confirmed") for group in groups
+    )
     return summary
 
 
-def group_occupancy(store: Store, service_code: str, service_date: str) -> values.Report:
+def group_occupancy(
+    store: Store, service_code: str, service_date: str
+) -> values.Report:
     """Seat occupancy split between individual sales and group blocks.
 
     Confirmed groups reserve seats without tickets; paid groups occupy

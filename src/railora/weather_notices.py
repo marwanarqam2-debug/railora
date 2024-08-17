@@ -83,14 +83,18 @@ def draft_notice(
         start = values.parse_date(valid_from, field="valid_from")
         end = values.parse_date(valid_to, field="valid_to")
         if end < start:
-            raise ValidationError("notice validity runs backwards", code="notice_validity")
+            raise ValidationError(
+                "notice validity runs backwards", code="notice_validity"
+            )
         if (end - start).days > 31:
             raise ValidationError(
                 "a weather notice speaks for at most thirty-one days",
                 code="notice_validity",
             )
         station = (
-            network.require_station_code(store, station_code) if station_code is not None else None
+            network.require_station_code(store, station_code)
+            if station_code is not None
+            else None
         )
         notices_reading = (
             weather.get_reading(store, reading_reference).reference
@@ -129,7 +133,9 @@ def _announces_closure(store: Store, notice: WeatherNotice) -> bool:
     return notices_row.kind == "closure"
 
 
-def publish_notice(store: Store, actor: str, reference: str, *, on_date: str) -> WeatherNotice:
+def publish_notice(
+    store: Store, actor: str, reference: str, *, on_date: str
+) -> WeatherNotice:
     """Publish a draft; closure notices need a second person."""
     with store.mutation(actor) as who:
         notices_notice = get_notice(store, reference)
@@ -141,7 +147,9 @@ def publish_notice(store: Store, actor: str, reference: str, *, on_date: str) ->
             )
         publish_day = values.judged_day(on_date)
         if publish_day > notices_notice.valid_to:
-            raise ValidationError("the notice validity has already passed", code="notice_validity")
+            raise ValidationError(
+                "the notice validity has already passed", code="notice_validity"
+            )
         if _announces_closure(store, notices_notice):
             second_person(who, notices_notice.created_by, "publishing a closure notice")
         store.execute(
@@ -149,11 +157,19 @@ def publish_notice(store: Store, actor: str, reference: str, *, on_date: str) ->
             "published_on = ? WHERE reference = ?",
             (who, publish_day, notices_notice.reference),
         )
-        store.audit(who, "weather.notice_publish", "weather_notice", notices_notice.reference, "")
+        store.audit(
+            who,
+            "weather.notice_publish",
+            "weather_notice",
+            notices_notice.reference,
+            "",
+        )
         return get_notice(store, notices_notice.reference)
 
 
-def withdraw_notice(store: Store, actor: str, reference: str, *, reason: str) -> WeatherNotice:
+def withdraw_notice(
+    store: Store, actor: str, reference: str, *, reason: str
+) -> WeatherNotice:
     """Withdraw a published notice, reason stated."""
     with store.mutation(actor) as who:
         notices_notice = get_notice(store, reference)
@@ -173,7 +189,11 @@ def withdraw_notice(store: Store, actor: str, reference: str, *, reason: str) ->
             (who, reason.strip(), notices_notice.reference),
         )
         store.audit(
-            who, "weather.notice_withdraw", "weather_notice", notices_notice.reference, reason
+            who,
+            "weather.notice_withdraw",
+            "weather_notice",
+            notices_notice.reference,
+            reason,
         )
         return get_notice(store, notices_notice.reference)
 
@@ -223,7 +243,11 @@ def expire_notices(store: Store, actor: str, *, on_date: str) -> values.Report:
                 (notices_notice.reference,),
             )
             store.audit(
-                who, "weather.notice_expire", "weather_notice", notices_notice.reference, ""
+                who,
+                "weather.notice_expire",
+                "weather_notice",
+                notices_notice.reference,
+                "",
             )
         return {
             "on_date": expire_day,
@@ -240,7 +264,9 @@ def notice_digest(store: Store, on_date: str) -> values.Report:
     drafts = list_notices(store, status="draft", on_date=digest_day)
     by_channel: dict[str, int] = {}
     for notices_notice in notices_live:
-        by_channel[notices_notice.channel] = by_channel.get(notices_notice.channel, 0) + 1
+        by_channel[notices_notice.channel] = (
+            by_channel.get(notices_notice.channel, 0) + 1
+        )
     closure_notices = [
         notices_notice.reference
         for notices_notice in notices_live

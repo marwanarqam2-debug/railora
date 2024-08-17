@@ -52,12 +52,16 @@ def catalogue_board(store: Store, *, day: date) -> values.Report:
         "live_entries": [entry.to_dict() for entry in live],
         "expiring_30d": [entry.code for entry in expiring],
         "live_without_rules": [entry.code for entry in live if not entry.active_rules],
-        "live_without_policy": [entry.code for entry in live if not entry.refund_policy_code],
+        "live_without_policy": [
+            entry.code for entry in live if not entry.refund_policy_code
+        ],
         "average_discount_bp": (
             sum(entry.discount_bp for entry in live) // len(live) if live else None
         ),
         "policies_by_status": records.tally(revenue.list_policies(store), "status"),
-        "rules_by_kind": records.tally(pricing.list_rules(store, status="active"), "kind"),
+        "rules_by_kind": records.tally(
+            pricing.list_rules(store, status="active"), "kind"
+        ),
         "partial": bool(expiring),
     }
 
@@ -70,7 +74,9 @@ def yield_board(store: Store, first: date, last: date) -> values.Report:
     share, broken by fare and class so the desk can see which
     products earn and which merely sell.
     """
-    retained = allocation.retained_revenue_cents(store, first.isoformat(), last.isoformat())
+    retained = allocation.retained_revenue_cents(
+        store, first.isoformat(), last.isoformat()
+    )
     tickets = allocation.ticket_count(store, first.isoformat(), last.isoformat())
     by_fare = records.dict_rows(
         store,
@@ -194,7 +200,9 @@ def corporate_board(store: Store, *, day: date) -> values.Report:
     accounts = corporate.list_accounts(store)
     overdue = 0
     for account in accounts:
-        statement = corporate.account_statement(store, account.code, on_date=day.isoformat())
+        statement = corporate.account_statement(
+            store, account.code, on_date=day.isoformat()
+        )
         overdue += int(str(statement["overdue_pending"]))
     return {
         "accounts": len(accounts),
@@ -204,7 +212,9 @@ def corporate_board(store: Store, *, day: date) -> values.Report:
             pending=sum(account.pending_cents for account in accounts),
             headroom=sum(account.headroom_cents for account in accounts),
         ),
-        "over_limit": [account.code for account in accounts if account.headroom_cents < 0],
+        "over_limit": [
+            account.code for account in accounts if account.headroom_cents < 0
+        ],
         "suspended_with_exposure": [
             account.code
             for account in accounts
@@ -228,7 +238,8 @@ def allocation_board(store: Store, *, day: date) -> values.Report:
     covering = [
         agreement
         for agreement in agreements
-        if agreement.network_wide and agreement.valid_from <= day.isoformat() <= agreement.valid_to
+        if agreement.network_wide
+        and agreement.valid_from <= day.isoformat() <= agreement.valid_to
     ]
     share_total = sum(agreement.share_bp for agreement in covering)
     runs = allocation.list_runs(store)
@@ -242,7 +253,9 @@ def allocation_board(store: Store, *, day: date) -> values.Report:
         "runs_by_status": records.tally(runs, "status"),
         **money_fields(
             settled=sum(run.total_cents for run in runs if run.status == "settled"),
-            approved_unsettled=sum(run.total_cents for run in runs if run.status == "approved"),
+            approved_unsettled=sum(
+                run.total_cents for run in runs if run.status == "approved"
+            ),
         ),
         "unbalanced_runs": [run.reference for run in runs if not run.balanced],
         "partial": share_total != 10000,
@@ -258,15 +271,21 @@ def forecast_board(store: Store, *, _day: date) -> values.Report:
     claimed confidence, by reference for follow-up.
     """
     published = allocation.list_forecasts(store, status="published")
-    views = [allocation.forecast_view(store, forecast.reference) for forecast in published]
+    views = [
+        allocation.forecast_view(store, forecast.reference) for forecast in published
+    ]
     accuracies = [
-        int(str(view["accuracy_bp"])) for view in views if view["accuracy_bp"] is not None
+        int(str(view["accuracy_bp"]))
+        for view in views
+        if view["accuracy_bp"] is not None
     ]
     return {
         "published_forecasts": len(published),
         "draft_forecasts": len(allocation.list_forecasts(store, status="draft")),
         "forecasts": views,
-        "mean_accuracy_bp": (sum(accuracies) // len(accuracies) if accuracies else None),
+        "mean_accuracy_bp": (
+            sum(accuracies) // len(accuracies) if accuracies else None
+        ),
         "confidence_missed": [
             str(view["reference"]) for view in views if not view["confidence_met"]
         ],
@@ -299,7 +318,9 @@ def evasion_board(store: Store, first: date, last: date) -> values.Report:
         (first.isoformat(), last.isoformat()),
     )
     observed_checked = sum(int(str(row["n"])) for row in inspections)
-    observed_invalid = sum(int(str(row["n"])) for row in inspections if row["result"] != "valid")
+    observed_invalid = sum(
+        int(str(row["n"])) for row in inspections if row["result"] != "valid"
+    )
     penalties = records.dict_rows(
         store,
         "SELECT status, COUNT(*) AS n, "
@@ -307,13 +328,17 @@ def evasion_board(store: Store, first: date, last: date) -> values.Report:
         "FROM penalty_notices WHERE issued_on BETWEEN ? AND ? GROUP BY status",
         (first.isoformat(), last.isoformat()),
     )
-    recovered = sum(int(str(row["value_cents"])) for row in penalties if row["status"] == "paid")
+    recovered = sum(
+        int(str(row["value_cents"])) for row in penalties if row["status"] == "paid"
+    )
     outstanding = sum(
         int(str(row["value_cents"]))
         for row in penalties
         if row["status"] in ("issued", "appealed", "upheld")
     )
-    retained = allocation.retained_revenue_cents(store, first.isoformat(), last.isoformat())
+    retained = allocation.retained_revenue_cents(
+        store, first.isoformat(), last.isoformat()
+    )
     invalid_rate_bp = invalid * 10000 // checked if checked else None
     estimated_leakage = (
         retained * invalid // max(checked - invalid, 1) if checked and invalid else 0
@@ -335,7 +360,9 @@ def evasion_board(store: Store, first: date, last: date) -> values.Report:
         "observed_invalid_rate_bp": (
             observed_invalid * 10000 // observed_checked if observed_checked else None
         ),
-        "penalties_by_status": {str(row["status"]): int(str(row["n"])) for row in penalties},
+        "penalties_by_status": {
+            str(row["status"]): int(str(row["n"])) for row in penalties
+        },
         "recovery_bp_of_leakage": (
             recovered * 10000 // estimated_leakage if estimated_leakage else None
         ),

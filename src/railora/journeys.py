@@ -19,7 +19,12 @@ from dataclasses import dataclass
 
 from railora import network, timetable, values
 from railora.store import Store
-from railora.values import format_clock, parse_date, require_distinct_stations, require_int_range
+from railora.values import (
+    format_clock,
+    parse_date,
+    require_distinct_stations,
+    require_int_range,
+)
 
 DEFAULT_MIN_CONNECTION_MIN = 10
 MAX_ITINERARIES = 10
@@ -90,20 +95,32 @@ class Itinerary:
         }
 
 
-def published_passenger_services(store: Store, service_date: str) -> list[timetable.Service]:
+def published_passenger_services(
+    store: Store, service_date: str
+) -> list[timetable.Service]:
     """The day's published passenger services with stops, time order."""
-    services = timetable.list_services(store, service_date=service_date, status="published")
-    return [service for service in services if service.kind == "passenger" and service.stops]
+    services = timetable.list_services(
+        store, service_date=service_date, status="published"
+    )
+    return [
+        service for service in services if service.kind == "passenger" and service.stops
+    ]
 
 
 def _leg(service: timetable.Service, origin: str, destination: str) -> Leg | None:
     """The leg of ``service`` from origin to destination, if it serves it."""
     stops = service.stops
-    start = next((i for i, stop in enumerate(stops) if stop.station_code == origin), None)
+    start = next(
+        (i for i, stop in enumerate(stops) if stop.station_code == origin), None
+    )
     if start is None:
         return None
     end = next(
-        (i for i in range(start + 1, len(stops)) if stops[i].station_code == destination),
+        (
+            i
+            for i in range(start + 1, len(stops))
+            if stops[i].station_code == destination
+        ),
         None,
     )
     if end is None:
@@ -139,8 +156,12 @@ def plan_journey(
     end_station = network.get_station(store, destination)
     require_distinct_stations(start_station.code, end_station.code)
     day = parse_date(service_date, field="date").isoformat()
-    earliest = require_int_range(earliest_min, field="earliest", minimum=0, maximum=2879)
-    changes_allowed = require_int_range(max_changes, field="max_changes", minimum=0, maximum=1)
+    earliest = require_int_range(
+        earliest_min, field="earliest", minimum=0, maximum=2879
+    )
+    changes_allowed = require_int_range(
+        max_changes, field="max_changes", minimum=0, maximum=1
+    )
     connection = require_int_range(
         min_connection_min, field="min_connection", minimum=0, maximum=240
     )
@@ -168,7 +189,9 @@ def plan_journey(
                         continue
                     if second_leg.departure_min - first_leg.arrival_min >= connection:
                         itineraries.append(Itinerary((first_leg, second_leg)))
-    itineraries.sort(key=lambda item: (item.arrival_min, item.changes, item.departure_min))
+    itineraries.sort(
+        key=lambda item: (item.arrival_min, item.changes, item.departure_min)
+    )
     shown = itineraries[:cap]
     return {
         "origin": start_station.code,

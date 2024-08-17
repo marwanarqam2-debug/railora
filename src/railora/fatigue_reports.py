@@ -119,7 +119,9 @@ _MITIGATION_SELECT = (
 )
 _mitigation_from_row = records.row_factory(FatigueMitigation)
 get_mitigation = records.reference_getter(
-    _MITIGATION_SELECT + "WHERE g.reference = ?", _mitigation_from_row, "fatigue mitigation"
+    _MITIGATION_SELECT + "WHERE g.reference = ?",
+    _mitigation_from_row,
+    "fatigue mitigation",
 )
 list_mitigations = records.list_factory(
     _MITIGATION_SELECT,
@@ -131,7 +133,9 @@ list_mitigations = records.list_factory(
             "g.report_id",
             lambda store, ref: get_report(store, ref).id if ref else None,
         ),
-        records.choice_filter("status", "g.status", MITIGATION_STATUSES, field="status"),
+        records.choice_filter(
+            "status", "g.status", MITIGATION_STATUSES, field="status"
+        ),
         records.choice_filter("kind", "g.kind", MITIGATION_KINDS, field="kind"),
     ),
 )
@@ -154,7 +158,9 @@ class ReportDraft:
 def file_report(store: Store, actor: str | None, draft: ReportDraft) -> FatigueReport:
     """File one report; duty and incident links are checked, not trusted."""
     source = values.require_choice(draft.source, REPORT_SOURCES, field="source")
-    severity = values.require_choice(draft.severity, REPORT_SEVERITIES, field="severity")
+    severity = values.require_choice(
+        draft.severity, REPORT_SEVERITIES, field="severity"
+    )
     reported = values.parse_date(draft.reported_on, field="reported date")
     text = values.require_text(draft.description, field="description", max_length=500)
     if bool(draft.service_code) != bool(draft.service_date):
@@ -165,7 +171,9 @@ def file_report(store: Store, actor: str | None, draft: ReportDraft) -> FatigueR
         member = crew.get_member(store, draft.crew_code)
         service_id = None
         if draft.service_code and draft.service_date:
-            service_id = timetable.get_service(store, draft.service_code, draft.service_date).id
+            service_id = timetable.get_service(
+                store, draft.service_code, draft.service_date
+            ).id
         if draft.incident_id is not None:
             incidents.get_incident(store, draft.incident_id)
         reference = records.new_reference(store, "fatigue_reports", "FTR")
@@ -190,7 +198,9 @@ def file_report(store: Store, actor: str | None, draft: ReportDraft) -> FatigueR
             reference,
             f"{member.code} {severity}",
         )
-        store.insert_audited(who, report_insert_sql, report_insert_params, report_insert_audit)
+        store.insert_audited(
+            who, report_insert_sql, report_insert_params, report_insert_audit
+        )
     return get_report(store, reference)
 
 
@@ -211,7 +221,8 @@ def report_detail(store: Store, reference: str) -> values.Report:
         **report.to_dict(),
         "mitigations": [step.to_dict() for step in steps],
         "open_mitigations": _open_mitigation_count(store, report.id),
-        "attention": report.status == "reported" and report.severity in ("high", "critical"),
+        "attention": report.status == "reported"
+        and report.severity in ("high", "critical"),
     }
 
 
@@ -231,7 +242,8 @@ def transition_report(
         if move == "closed":
             if not outcome_text:
                 raise ConflictError(
-                    "closing a fatigue report states the outcome", code="fatigue_outcome"
+                    "closing a fatigue report states the outcome",
+                    code="fatigue_outcome",
                 )
             standing = _open_mitigation_count(store, subject_report.id)
             if standing:
@@ -247,7 +259,9 @@ def transition_report(
                 "triaged_at": utc_now_iso(),
                 "triage_note": outcome_text,
             }
-        return records.closing_extra(outcome_text, ("closed", "withdrawn"))(who, _report, move)
+        return records.closing_extra(outcome_text, ("closed", "withdrawn"))(
+            who, _report, move
+        )
 
     fatigue_report_spec = records.TransitionSpec(
         statuses=REPORT_STATUSES,
@@ -320,11 +334,15 @@ def add_mitigation(
             kind,
         )
         store.insert_audited(
-            who, mitigation_insert_sql, mitigation_insert_params, mitigation_insert_audit
+            who,
+            mitigation_insert_sql,
+            mitigation_insert_params,
+            mitigation_insert_audit,
         )
         if parent_report.status == "triaged":
             store.execute(
-                "UPDATE fatigue_reports SET status = 'mitigating' WHERE id = ?", (parent_report.id,)
+                "UPDATE fatigue_reports SET status = 'mitigating' WHERE id = ?",
+                (parent_report.id,),
             )
     return get_mitigation(store, step_reference)
 
@@ -371,7 +389,8 @@ def overdue_mitigations(store: Store, on_date: str) -> values.Report:
     steps = [
         step
         for step in list_mitigations(store)
-        if step.status in ("open", "in_progress") and step.due_on < board_day.isoformat()
+        if step.status in ("open", "in_progress")
+        and step.due_on < board_day.isoformat()
     ]
     waiting = [
         report
@@ -381,13 +400,18 @@ def overdue_mitigations(store: Store, on_date: str) -> values.Report:
     return {
         "on_date": board_day.isoformat(),
         "overdue_mitigations": [
-            {**step.to_dict(), "days_overdue": (board_day - date.fromisoformat(step.due_on)).days}
+            {
+                **step.to_dict(),
+                "days_overdue": (board_day - date.fromisoformat(step.due_on)).days,
+            }
             for step in steps
         ],
         "untriaged_severe_reports": [
             {
                 **report.to_dict(),
-                "days_waiting": (board_day - date.fromisoformat(report.reported_on)).days,
+                "days_waiting": (
+                    board_day - date.fromisoformat(report.reported_on)
+                ).days,
             }
             for report in waiting
         ],

@@ -12,7 +12,9 @@ from railora_fixtures import ServiceTestCase
 class DataQualityMetricsTests(ServiceTestCase):
     def assert_gauges(self, exposition: str, expected: dict[str, int]) -> None:
         for check, value in expected.items():
-            self.assertIn(f'railora_data_quality_by_check{{check="{check}"}} {value}', exposition)
+            self.assertIn(
+                f'railora_data_quality_by_check{{check="{check}"}} {value}', exposition
+            )
 
     def test_clean_database_publishes_zero_series(self) -> None:
         text = metrics_text(self.store)
@@ -21,7 +23,11 @@ class DataQualityMetricsTests(ServiceTestCase):
         for family, _severity, _runner in data_quality.FAMILIES:
             self.assertIn(f'railora_data_quality_by_check{{check="{family}"}} 0', text)
         self.assertIn('railora_data_quality_by_check{check="foreign_key"} 0', text)
-        scanned = [line for line in text.splitlines() if line.startswith("railora_tables_scanned ")]
+        scanned = [
+            line
+            for line in text.splitlines()
+            if line.startswith("railora_tables_scanned ")
+        ]
         self.assertEqual(len(scanned), 1)
         self.assertGreater(int(scanned[0].split()[1]), 200)
 
@@ -56,7 +62,11 @@ class DataQualityMetricsTests(ServiceTestCase):
             "links",
             "CREATE TABLE scratch_gauges (ticket_reference TEXT, priority INTEGER)",
             "INSERT INTO scratch_gauges VALUES (' TKT-1', 0), ('TKT-2', 5)",
-            {"padded_linked_reference": 1, "priority_out_of_range": 1, "malformed_checksum": 0},
+            {
+                "padded_linked_reference": 1,
+                "priority_out_of_range": 1,
+                "malformed_checksum": 0,
+            },
         ),
         (
             "spans",
@@ -68,7 +78,11 @@ class DataQualityMetricsTests(ServiceTestCase):
             "ranges",
             "CREATE TABLE scratch_range_gauges (chainage_m INTEGER, condition_grade TEXT)",
             "INSERT INTO scratch_range_gauges VALUES (5000000, ' poor'), (900, 'fair')",
-            {"chainage_out_of_range": 1, "padded_condition_grade": 1, "blank_condition_grade": 0},
+            {
+                "chainage_out_of_range": 1,
+                "padded_condition_grade": 1,
+                "blank_condition_grade": 0,
+            },
         ),
         (
             "extents",
@@ -80,7 +94,11 @@ class DataQualityMetricsTests(ServiceTestCase):
             "magnitudes",
             "CREATE TABLE scratch_magnitude_gauges (arrival_min INTEGER, required_cert TEXT)",
             "INSERT INTO scratch_magnitude_gauges VALUES (28800, ' traction'), (600, 'medical')",
-            {"service_minute_out_of_range": 1, "padded_required_cert": 1, "blank_required_cert": 0},
+            {
+                "service_minute_out_of_range": 1,
+                "padded_required_cert": 1,
+                "blank_required_cert": 0,
+            },
         ),
         (
             "readings",
@@ -98,7 +116,11 @@ class DataQualityMetricsTests(ServiceTestCase):
             "amounts",
             "CREATE TABLE scratch_amount_gauges (budget_cents INTEGER, target_measure TEXT)",
             "INSERT INTO scratch_amount_gauges VALUES (100000000001, ' ppm'), (900, 'ppm')",
-            {"money_amount_out_of_range": 1, "padded_target_measure": 1, "blank_target_measure": 0},
+            {
+                "money_amount_out_of_range": 1,
+                "padded_target_measure": 1,
+                "blank_target_measure": 0,
+            },
         ),
         (
             "residuals",

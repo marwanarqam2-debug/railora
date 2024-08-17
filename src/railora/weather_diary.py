@@ -90,7 +90,8 @@ def weekly_summary(store: Store, on_date: str) -> values.Report:
     week_end = values.parse_date(on_date, field="on")
     week_start = week_end - timedelta(days=6)
     diaries = [
-        daily_diary(store, (week_start + timedelta(days=offset)).isoformat()) for offset in range(7)
+        daily_diary(store, (week_start + timedelta(days=offset)).isoformat())
+        for offset in range(7)
     ]
     diary_worst = max(
         diaries,
@@ -112,9 +113,15 @@ def weekly_summary(store: Store, on_date: str) -> values.Report:
             for diary in diaries
         ],
         "readings_total": sum(_diary_count(diary, "readings") for diary in diaries),
-        "closures_total": sum(_diary_count(diary, "closures_imposed") for diary in diaries),
-        "treatment_total": sum(_diary_count(diary, "treatment_completed") for diary in diaries),
-        "sand_kg_total": sum(diary_records.as_int(diary["sand_kg_laid"]) for diary in diaries),
+        "closures_total": sum(
+            _diary_count(diary, "closures_imposed") for diary in diaries
+        ),
+        "treatment_total": sum(
+            _diary_count(diary, "treatment_completed") for diary in diaries
+        ),
+        "sand_kg_total": sum(
+            diary_records.as_int(diary["sand_kg_laid"]) for diary in diaries
+        ),
         "weather_delay_total": sum(
             diary_records.as_int(diary["weather_delay_minutes"]) for diary in diaries
         ),
@@ -136,8 +143,12 @@ def season_review(store: Store, plan_code: str) -> values.Report:
         if diary_plan.valid_from <= diary_run.run_on <= diary_plan.valid_to
     ]
     delay = reports.delay_attribution(store, diary_plan.valid_from, diary_plan.valid_to)
-    triggered = [diary_row for diary_row in plan_activations if diary_row.reading_id is not None]
-    manual = [diary_row for diary_row in plan_activations if diary_row.reading_id is None]
+    triggered = [
+        diary_row for diary_row in plan_activations if diary_row.reading_id is not None
+    ]
+    manual = [
+        diary_row for diary_row in plan_activations if diary_row.reading_id is None
+    ]
     return {
         "plan": diary_plan.code,
         "kind": diary_plan.kind,
@@ -170,7 +181,9 @@ def section_history(
     diary_readings = [
         diary_reading
         for diary_reading in weather.list_readings(
-            store, section_from=diary_section.from_code, section_to=diary_section.to_code
+            store,
+            section_from=diary_section.from_code,
+            section_to=diary_section.to_code,
         )
         if history_from.isoformat() <= diary_reading.valid_on <= history_to.isoformat()
         and diary_reading.status != "withdrawn"
@@ -178,7 +191,9 @@ def section_history(
     imposed = [
         diary_row
         for diary_row in restrictions.list_restrictions(
-            store, section_from=diary_section.from_code, section_to=diary_section.to_code
+            store,
+            section_from=diary_section.from_code,
+            section_to=diary_section.to_code,
         )
         if history_from.isoformat() <= diary_row.imposed_on <= history_to.isoformat()
     ]
@@ -199,12 +214,18 @@ def section_history(
         "line_speed_kmh": diary_section.max_speed_kmh,
         "readings": len(diary_readings),
         "critical_readings": sum(
-            1 for diary_reading in diary_readings if diary_reading.severity == "critical"
+            1
+            for diary_reading in diary_readings
+            if diary_reading.severity == "critical"
         ),
-        "phenomena": sorted({diary_reading.phenomenon for diary_reading in diary_readings}),
+        "phenomena": sorted(
+            {diary_reading.phenomenon for diary_reading in diary_readings}
+        ),
         "restrictions": len(imposed) - len(closures),
         "closures": len(closures),
-        "closure_minutes": sum(diary_row.ends_at - diary_row.starts_at for diary_row in closures),
+        "closure_minutes": sum(
+            diary_row.ends_at - diary_row.starts_at for diary_row in closures
+        ),
         "treatment_completed": len(completed),
         "sand_kg": sum(diary_run.sand_kg for diary_run in completed),
         "partial": bool(closures),
@@ -240,10 +261,16 @@ def station_history(
         "name": station.name,
         "readings": len(diary_readings),
         "critical_readings": sum(
-            1 for diary_reading in diary_readings if diary_reading.severity == "critical"
+            1
+            for diary_reading in diary_readings
+            if diary_reading.severity == "critical"
         ),
-        "phenomena": sorted({diary_reading.phenomenon for diary_reading in diary_readings}),
+        "phenomena": sorted(
+            {diary_reading.phenomenon for diary_reading in diary_readings}
+        ),
         "restrictions_touching": len(touching),
-        "closures_touching": sum(1 for diary_row in touching if diary_row.kind == "closure"),
+        "closures_touching": sum(
+            1 for diary_row in touching if diary_row.kind == "closure"
+        ),
         "partial": any(diary_row.kind == "closure" for diary_row in touching),
     }

@@ -49,7 +49,9 @@ class WelfareCliTests(ServiceTestCase):
 
     def test_report_and_mitigation_flow(self) -> None:
         self.seed_driver()
-        filed = self.file_report_cli("high", "Third early after two nights", with_service=True)
+        filed = self.file_report_cli(
+            "high", "Third early after two nights", with_service=True
+        )
         reference = str(filed["reference"])
         code, _payload = self.run_cli("welfare", "report-triage", reference)
         self.assertEqual(code, 1)  # reporter cannot triage their own report
@@ -85,7 +87,9 @@ class WelfareCliTests(ServiceTestCase):
         )
         shown = self.cli_ok("welfare", "report-show", reference)
         self.assertEqual(shown["open_mitigations"], 0)
-        closed = self.cli_ok("welfare", "report-close", reference, "--note", "Member rested")
+        closed = self.cli_ok(
+            "welfare", "report-close", reference, "--note", "Member rested"
+        )
         self.assertEqual(closed["status"], "closed")
         listed = self.cli_ok("welfare", "reports", "--crew", "DRV1")
         self.assertEqual(len(listed), 1)  # type: ignore[arg-type]
@@ -187,7 +191,9 @@ class WelfareCliTests(ServiceTestCase):
             DAY,
         )
         self.assertIn("attention", digest)
-        trend = self.cli_ok("welfare", "trend", "--from", "2026-12-21", "--to", "2026-12-27")
+        trend = self.cli_ok(
+            "welfare", "trend", "--from", "2026-12-21", "--to", "2026-12-27"
+        )
         self.assertEqual(len(trend["weeks"]), 1)  # type: ignore[arg-type]
         snapshot = self.cli_ok("welfare", "snapshot")
         self.assertEqual(snapshot["schema_version"], 64)

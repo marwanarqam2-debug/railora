@@ -31,7 +31,9 @@ def _observed(
     climate_from, climate_to = values.year_range_text(from_date, to_date)
     climate_readings = [
         climate_row
-        for climate_row in weather.list_readings(store, kind="observed", status="active")
+        for climate_row in weather.list_readings(
+            store, kind="observed", status="active"
+        )
         if climate_from <= climate_row.valid_on <= climate_to
     ]
     return climate_from, climate_to, climate_readings
@@ -80,8 +82,12 @@ def degree_days(store: Store, from_date: str, to_date: str) -> values.Report:
         "cooling_degree_days": round(cooling_tenths / 10, 1),
         "frost_days": frost_days,
         "heat_days": heat_days,
-        "coldest_tenths_c": min((cold for cold, _hot in climate_daily.values()), default=None),
-        "hottest_tenths_c": max((hot for _cold, hot in climate_daily.values()), default=None),
+        "coldest_tenths_c": min(
+            (cold for cold, _hot in climate_daily.values()), default=None
+        ),
+        "hottest_tenths_c": max(
+            (hot for _cold, hot in climate_daily.values()), default=None
+        ),
         "partial": frost_days >= 7 or heat_days >= 7,
     }
 
@@ -107,10 +113,13 @@ def precipitation_totals(store: Store, from_date: str, to_date: str) -> values.R
     wet_days = {
         climate_row.valid_on
         for climate_row in climate_readings
-        if climate_row.phenomenon in ("rain", "flood") and (climate_row.precip_tenths_mm or 0) >= 10
+        if climate_row.phenomenon in ("rain", "flood")
+        and (climate_row.precip_tenths_mm or 0) >= 10
     }
     snow_days = {
-        climate_row.valid_on for climate_row in climate_readings if climate_row.phenomenon == "snow"
+        climate_row.valid_on
+        for climate_row in climate_readings
+        if climate_row.phenomenon == "snow"
     }
     heaviest = max(
         (
@@ -228,7 +237,9 @@ def climate_extremes(store: Store, from_date: str, to_date: str) -> values.Repor
         "deepest_snow": extreme("snow_cm", highest=True),
         "lowest_visibility": extreme("visibility_m", highest=False),
         "highest_adhesion_risk": extreme("adhesion_risk", highest=True),
-        "partial": any(climate_row.severity == "critical" for climate_row in climate_readings),
+        "partial": any(
+            climate_row.severity == "critical" for climate_row in climate_readings
+        ),
     }
 
 
@@ -247,7 +258,9 @@ def place_climate(store: Store, from_date: str, to_date: str) -> values.Report:
                 "place": place,
                 "observations": len(climate_entries),
                 "critical": sum(
-                    1 for climate_row in climate_entries if climate_row.severity == "critical"
+                    1
+                    for climate_row in climate_entries
+                    if climate_row.severity == "critical"
                 ),
                 "frost_days": sum(
                     1 for cold, _hot in climate_daily.values() if cold <= FROST_TENTHS
@@ -258,15 +271,20 @@ def place_climate(store: Store, from_date: str, to_date: str) -> values.Report:
                 "rainfall_tenths_mm": sum(
                     climate_row.precip_tenths_mm or 0 for climate_row in climate_entries
                 ),
-                "snowfall_cm": sum(climate_row.snow_cm or 0 for climate_row in climate_entries),
+                "snowfall_cm": sum(
+                    climate_row.snow_cm or 0 for climate_row in climate_entries
+                ),
             }
         )
-    climate_places.sort(key=lambda entry: (-records.as_int(entry["critical"]), str(entry["place"])))
+    climate_places.sort(
+        key=lambda entry: (-records.as_int(entry["critical"]), str(entry["place"]))
+    )
     return {
         **values.range_fields(climate_from, climate_to),
         "places": climate_places,
         "hardest_worked_place": climate_places[0]["place"] if climate_places else None,
         "partial": any(
-            records.as_int(climate_entry["critical"]) > 0 for climate_entry in climate_places
+            records.as_int(climate_entry["critical"]) > 0
+            for climate_entry in climate_places
         ),
     }

@@ -64,12 +64,18 @@ class FreightFlow(records.ReferencedRecord):
         """Distance price plus terminal handling, before dwell."""
         return self.price_cents + self.handling_cents
 
-    presentation_drop_extra = ("rate_cents_per_tonne_km", "price_cents", "handling_cents")
+    presentation_drop_extra = (
+        "rate_cents_per_tonne_km",
+        "price_cents",
+        "handling_cents",
+    )
 
     def presentation_extra(self) -> values.Report:
         return {
             **money_fields(
-                price=self.price_cents, handling=self.handling_cents, total=self.total_cents
+                price=self.price_cents,
+                handling=self.handling_cents,
+                total=self.total_cents,
             ),
             "price_cents": self.price_cents,
             "handling_cents": self.handling_cents,
@@ -133,7 +139,9 @@ def plan_flow(
     """Plan and route one multi-leg flow, freezing its price."""
     cargo = values.require_text(commodity, field="commodity")
     weight = values.int_range(weight_kg, "weight_kg", 1, 2000000)
-    rate = values.int_range(rate_cents_per_tonne_km, "rate_cents_per_tonne_km", 0, 1000000)
+    rate = values.int_range(
+        rate_cents_per_tonne_km, "rate_cents_per_tonne_km", 0, 1000000
+    )
     hazard = values.require_choice(hazard_class, HAZARD_CLASSES, field="hazard_class")
     day = values.parse_date(planned_on, field="planned_on").isoformat()
     with store.mutation(actor) as who:
@@ -141,7 +149,9 @@ def plan_flow(
             store, origin_terminal, destination_terminal
         )
         customer = (
-            invoicing_customers.get_customer(store, customer_code).code if customer_code else None
+            invoicing_customers.get_customer(store, customer_code).code
+            if customer_code
+            else None
         )
         route, price, handling = route_and_price(
             store,
@@ -195,7 +205,8 @@ def reroute_flow(
         flow = get_flow(store, reference)
         if flow.status != "routed":
             raise StateError(
-                f"only a routed flow can reroute; this one is {flow.status}", code="flow_not_routed"
+                f"only a routed flow can reroute; this one is {flow.status}",
+                code="flow_not_routed",
             )
         membership = load_membership(store, flow.id)
         if membership is not None and membership["status"] == "sealed":
@@ -234,7 +245,12 @@ def reroute_flow(
             (route.distance_m, price, handling, flow.id),
         )
         record_flow_event(
-            store, flow.id, "rerouted", who, event_on=flow.planned_on, note=reason.strip()
+            store,
+            flow.id,
+            "rerouted",
+            who,
+            event_on=flow.planned_on,
+            note=reason.strip(),
         )
         store.audit(
             who,
@@ -266,7 +282,9 @@ def flow_events(store: Store, flow_id: int) -> list[values.Report]:
 
 def route_stations(legs: list[values.Report]) -> set[str]:
     """Every station a leg list touches, ends and hubs alike."""
-    return {str(leg["from_code"]) for leg in legs} | {str(leg["to_code"]) for leg in legs}
+    return {str(leg["from_code"]) for leg in legs} | {
+        str(leg["to_code"]) for leg in legs
+    }
 
 
 def load_membership(store: Store, flow_id: int) -> values.Report | None:
@@ -295,7 +313,11 @@ def dwell_cents(store: Store, flow: FreightFlow) -> int:
             arrived = values.parse_date(arrivals.pop(terminal_code), field="event_on")
             departed = values.parse_date(event_on, field="event_on")
             chargeable = max(0, (departed - arrived).days - 1)
-            total += chargeable * tonnes * terminals[terminal_code].dwell_fee_cents_per_tonne_day
+            total += (
+                chargeable
+                * tonnes
+                * terminals[terminal_code].dwell_fee_cents_per_tonne_day
+            )
     return total
 
 
@@ -316,7 +338,8 @@ def record_hub_event(
         flow = get_flow(store, reference)
         if flow.status not in ("in_transit", "arrived"):
             raise StateError(
-                f"hub events need a moving flow; this one is {flow.status}", code="flow_not_moving"
+                f"hub events need a moving flow; this one is {flow.status}",
+                code="flow_not_moving",
             )
         terminal = freight_terminals.get_terminal(store, terminal_code)
         stations = route_stations(flow_legs(store, flow.id))
@@ -341,7 +364,8 @@ def record_hub_event(
             )
         if wanted == "hub_departed" and last != "hub_arrived":
             raise StateError(
-                f"flow {flow.reference} has not arrived at {terminal.code}", code="flow_not_at_hub"
+                f"flow {flow.reference} has not arrived at {terminal.code}",
+                code="flow_not_at_hub",
             )
         if hub_events and day.isoformat() < str(hub_events[-1]["event_on"]):
             raise ValidationError("hub event date must not go backwards")
@@ -354,7 +378,9 @@ def record_hub_event(
             event_on=day.isoformat(),
             note=note.strip(),
         )
-        store.audit(who, f"freight.flow_{wanted}", "freight_flow", flow.reference, terminal.code)
+        store.audit(
+            who, f"freight.flow_{wanted}", "freight_flow", flow.reference, terminal.code
+        )
     return flow_detail(store, reference)
 
 
@@ -387,7 +413,11 @@ def transition_flow(
                 "move the load, not the flow",
                 code="flow_in_load",
             )
-        if membership is not None and membership["status"] == "departed" and wanted == "cancelled":
+        if (
+            membership is not None
+            and membership["status"] == "departed"
+            and wanted == "cancelled"
+        ):
             raise StateError(
                 f"flow {flow.reference} departed in load {membership['reference']}",
                 code="flow_in_load",

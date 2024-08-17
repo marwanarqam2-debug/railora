@@ -45,7 +45,13 @@ class BatchedScanTests(ServiceTestCase):
     def draft_clashing_service(self) -> timetable.Service:
         timetable.create_service(self.store, "sam", "IC2", DAY)
         timetable.add_stop(
-            self.store, "sam", "IC2", DAY, "ALP", departure_min=parse_clock("09:01"), platform=1
+            self.store,
+            "sam",
+            "IC2",
+            DAY,
+            "ALP",
+            departure_min=parse_clock("09:01"),
+            platform=1,
         )
         timetable.add_stop(
             self.store,
@@ -58,7 +64,13 @@ class BatchedScanTests(ServiceTestCase):
             platform=1,
         )
         return timetable.add_stop(
-            self.store, "sam", "IC2", DAY, "CRD", arrival_min=parse_clock("09:33"), platform=2
+            self.store,
+            "sam",
+            "IC2",
+            DAY,
+            "CRD",
+            arrival_min=parse_clock("09:33"),
+            platform=2,
         )
 
     def test_conflict_detection_unchanged_without_per_leg_queries(self) -> None:
@@ -81,13 +93,21 @@ class BatchedScanTests(ServiceTestCase):
             legs = scheduling.traversals(self.store, service)
         self.assertEqual([leg.electrified for leg in legs], [True, False])
         stock.add_unit(
-            self.store, "sam", "EMU1", kind="emu", power="electric", home_station="ALP", seats=90
+            self.store,
+            "sam",
+            "EMU1",
+            kind="emu",
+            power="electric",
+            home_station="ALP",
+            seats=90,
         )
         with self.batched_only(), self.assert_error("section_not_electrified"):
             stock.assign_unit(self.store, "sam", "IC1", DAY, "EMU1")
 
     def test_propagation_impact_and_mileage_stay_batched(self) -> None:
-        incident = self.report("signal", "major", 20, "signal failure", at_station="ALP")
+        incident = self.report(
+            "signal", "major", 20, "signal failure", at_station="ALP"
+        )
         with self.batched_only():
             estimates = incidents.delay_propagation(self.store, incident)
         self.assertEqual([row["station"] for row in estimates], ["ALP", "BRK", "CRD"])
@@ -102,7 +122,13 @@ class BatchedScanTests(ServiceTestCase):
         self.add_dmu()
         self.assign_unit()
         installed = components.install_component(
-            self.store, "sam", "DMU1", "engine", "ENG-9", installed_on="2026-12-20", life_km=1000
+            self.store,
+            "sam",
+            "DMU1",
+            "engine",
+            "ENG-9",
+            installed_on="2026-12-20",
+            life_km=1000,
         )
         component = components.get_component(self.store, int(installed["id"]))  # type: ignore[arg-type]
         with self.batched_only():

@@ -66,7 +66,9 @@ class LayeringTests(unittest.TestCase):
     def test_parser_modules_declare_without_domain_imports(self) -> None:
         for module, imports in self.graph.items():
             if module.startswith("cli_parser"):
-                beyond_parser = {name for name in imports if not name.startswith("cli_parser")}
+                beyond_parser = {
+                    name for name in imports if not name.startswith("cli_parser")
+                }
                 self.assertLessEqual(beyond_parser, {"__version__"}, module)
 
     def test_migrations_import_only_migrations(self) -> None:
@@ -123,7 +125,9 @@ class LayeringTests(unittest.TestCase):
             "data_quality_shapes",
         }
         for leaf in leaves:
-            self.assertLessEqual(self.graph[leaf], leaf_imports | {"store", "values"}, leaf)
+            self.assertLessEqual(
+                self.graph[leaf], leaf_imports | {"store", "values"}, leaf
+            )
         self.assertLessEqual(
             self.graph["diagnostics"],
             {
@@ -194,7 +198,9 @@ class LeafAndWiringTests(unittest.TestCase):
     def test_every_dispatch_module_is_reachable_from_the_table(self) -> None:
         # A dispatch module nobody imports is a command group
         # an operator cannot reach from the CLI at all.
-        dispatch = {module for module in self.graph if module.startswith("cli_commands_")}
+        dispatch = {
+            module for module in self.graph if module.startswith("cli_commands_")
+        }
         self.assertLessEqual(dispatch, self.reachable_from("cli_commands"))
 
     def test_parser_groups_are_reachable_from_the_parser(self) -> None:

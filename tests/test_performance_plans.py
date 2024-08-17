@@ -123,7 +123,9 @@ class PlanTests(ServiceTestCase):
             evidence="roster published, two staff added",
         )
         self.assertEqual(done.closed_by, "pat")
-        completed = plans.transition_plan(self.store, "sam", self.plan.reference, "completed")
+        completed = plans.transition_plan(
+            self.store, "sam", self.plan.reference, "completed"
+        )
         self.assertEqual(completed.status, "completed")
 
     def test_action_due_after_plan_is_refused(self) -> None:
@@ -139,7 +141,11 @@ class PlanTests(ServiceTestCase):
 
     def test_actions_belong_to_live_plans_only(self) -> None:
         plans.transition_plan(
-            self.store, "sam", self.plan.reference, "abandoned", outcome_note="superseded"
+            self.store,
+            "sam",
+            self.plan.reference,
+            "abandoned",
+            outcome_note="superseded",
         )
         with self.assert_error("plan_not_live"):
             plans.add_action(
@@ -153,15 +159,27 @@ class PlanTests(ServiceTestCase):
 
     def test_action_lifecycle_and_listing(self) -> None:
         first = plans.add_action(
-            self.store, "sam", self.plan.reference, title="One", owner="pat", due_on="2026-12-27"
+            self.store,
+            "sam",
+            self.plan.reference,
+            title="One",
+            owner="pat",
+            due_on="2026-12-27",
         )
         plans.add_action(
-            self.store, "sam", self.plan.reference, title="Two", owner="sam", due_on="2026-12-26"
+            self.store,
+            "sam",
+            self.plan.reference,
+            title="Two",
+            owner="sam",
+            due_on="2026-12-26",
         )
         plans.transition_action(self.store, "pat", first.reference, "in_progress")
         listed = plans.list_actions(self.store, self.plan.reference)
         self.assertEqual([action.title for action in listed], ["Two", "One"])
-        self.assertEqual(len(plans.list_actions(self.store, self.plan.reference, status="open")), 1)
+        self.assertEqual(
+            len(plans.list_actions(self.store, self.plan.reference, status="open")), 1
+        )
         with self.assert_error("illegal_transition"):
             plans.transition_action(self.store, "pat", first.reference, "open")
 

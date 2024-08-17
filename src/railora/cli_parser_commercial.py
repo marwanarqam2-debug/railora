@@ -59,12 +59,16 @@ def add_commercial_commands(commands: SubParsers) -> None:
     tclass = ticket_cmd.add_parser("change-class", help="upgrade or downgrade a ticket")
     args(tclass, "reference")
     tclass.add_argument("--class", dest="travel_class", required=True)
-    texchange = ticket_cmd.add_parser("exchange", help="move a ticket to another service")
+    texchange = ticket_cmd.add_parser(
+        "exchange", help="move a ticket to another service"
+    )
     args(texchange, "reference", "service")
     texchange.add_argument("date")
     pissue = ticket_cmd.add_parser("penalty-issue", help="issue a penalty fare notice")
     args(pissue, "service", "date", "fare", "origin", "destination")
-    pissue.add_argument("--station", required=True, help="where the passenger was caught")
+    pissue.add_argument(
+        "--station", required=True, help="where the passenger was caught"
+    )
     pissue.add_argument("--reason", required=True)
     pissue.add_argument("--passenger", required=True)
     pissue.add_argument("--class", dest="travel_class", default="standard")
@@ -88,13 +92,17 @@ def add_commercial_commands(commands: SubParsers) -> None:
     on(ppay, required=True)
     poverdue = ticket_cmd.add_parser("penalty-overdue", help="unpaid notices past due")
     on(poverdue, required=True)
-    preport = ticket_cmd.add_parser("penalty-report", help="penalty notices by reason and status")
+    preport = ticket_cmd.add_parser(
+        "penalty-report", help="penalty notices by reason and status"
+    )
     range_args(preport)
     wjoin = ticket_cmd.add_parser("waitlist-join", help="queue for a full service")
     args(wjoin, "service", "date", "fare", "origin", "destination")
     wjoin.add_argument("--passenger", required=True)
     wjoin.add_argument("--class", dest="travel_class", default="standard")
-    wjoin.add_argument("--expires", default=None, help="expiry date, default service date")
+    wjoin.add_argument(
+        "--expires", default=None, help="expiry date, default service date"
+    )
     on(wjoin)
     wlist = ticket_cmd.add_parser("waitlist-list", help="list waitlist entries")
     status(wlist)
@@ -109,7 +117,9 @@ def add_commercial_commands(commands: SubParsers) -> None:
     on(wpromote, required=True)
     wexpire = ticket_cmd.add_parser("waitlist-expire", help="expire stale entries")
     on(wexpire, required=True)
-    wreport = ticket_cmd.add_parser("waitlist-report", help="waitlist by status and class")
+    wreport = ticket_cmd.add_parser(
+        "waitlist-report", help="waitlist by status and class"
+    )
     range_args(wreport)
     gcreate = ticket_cmd.add_parser("group-create", help="open a group booking enquiry")
     args(gcreate, "service", "date", "fare", "origin", "destination")
@@ -122,11 +132,15 @@ def add_commercial_commands(commands: SubParsers) -> None:
         ticket_cmd, ("group-member-add", "group-member-remove"), "a group traveller"
     ):
         member_leaf.add_argument("--passenger", required=True)
-    gconfirm = ticket_cmd.add_parser("group-confirm", help="reserve the group seat block")
+    gconfirm = ticket_cmd.add_parser(
+        "group-confirm", help="reserve the group seat block"
+    )
     args(gconfirm, "reference")
     on(gconfirm)
     named_leaves(
-        ticket_cmd, ("group-pay", "group-cancel", "group-show", "group-check-in"), "a group booking"
+        ticket_cmd,
+        ("group-pay", "group-cancel", "group-show", "group-check-in"),
+        "a group booking",
     )
     glist = ticket_cmd.add_parser("group-list", help="list group bookings")
     status(glist)
@@ -139,7 +153,9 @@ def add_commercial_commands(commands: SubParsers) -> None:
     bike_cap = ticket_cmd.add_parser("bike-capacity", help="set bicycle spaces")
     args(bike_cap, "service", "date")
     bike_cap.add_argument("--spaces", type=int, required=True)
-    bike_view = ticket_cmd.add_parser("bike-spaces", help="bicycle capacity and bookings")
+    bike_view = ticket_cmd.add_parser(
+        "bike-spaces", help="bicycle capacity and bookings"
+    )
     args(bike_view, "service", "date")
     bike_book = ticket_cmd.add_parser("bike-reserve", help="reserve a bicycle space")
     args(bike_book, "reference")
@@ -150,7 +166,9 @@ def add_commercial_commands(commands: SubParsers) -> None:
         ("bike-check-in", "bike-cancel", "bike-no-show", "bike-show"),
         "a bicycle reservation",
     )
-    bike_summary = ticket_cmd.add_parser("bike-summary", help="bike picture for a service")
+    bike_summary = ticket_cmd.add_parser(
+        "bike-summary", help="bike picture for a service"
+    )
     args(bike_summary, "service", "date")
     bike_leg = ticket_cmd.add_parser("bike-leg", help="free bike spaces for a leg")
     args(bike_leg, "service", "date")
@@ -202,7 +220,9 @@ def add_commercial_commands(commands: SubParsers) -> None:
     citems = catering_cmd.add_parser("item-list", help="list menu items")
     citems.add_argument("--category", default=None)
     citems.add_argument("--active-only", action="store_true")
-    named_leaves(catering_cmd, ("item-deactivate", "item-activate"), "a menu item", "code")
+    named_leaves(
+        catering_cmd, ("item-deactivate", "item-activate"), "a menu item", "code"
+    )
     creprice = catering_cmd.add_parser("item-reprice", help="change a menu price")
     args(creprice, "code")
     creprice.add_argument("--price", required=True)
@@ -235,7 +255,9 @@ def add_commercial_commands(commands: SubParsers) -> None:
     psell = pass_cmd.add_parser("sell", help="sell a season pass")
     args(psell, "fare", "origin")
     psell.add_argument("destination")
-    psell.add_argument("--from", dest="valid_from", required=True, help="first valid date")
+    psell.add_argument(
+        "--from", dest="valid_from", required=True, help="first valid date"
+    )
     psell.add_argument("--days", type=int, required=True, help="7, 30 or 90")
     psell.add_argument("--class", dest="travel_class", default="standard")
     pshow = pass_cmd.add_parser("show", help="show one season pass")
@@ -251,7 +273,9 @@ def add_commercial_commands(commands: SubParsers) -> None:
     args(prefund, "reference")
     pfreeze = pass_cmd.add_parser("freeze", help="freeze a season pass for some days")
     args(pfreeze, "reference")
-    pfreeze.add_argument("--from", dest="from_date", required=True, help="first frozen date")
+    pfreeze.add_argument(
+        "--from", dest="from_date", required=True, help="first frozen date"
+    )
     pfreeze.add_argument("--days", type=int, required=True, help="frozen days, 1 to 90")
     pfreeze.add_argument("--reason", required=True)
     pfreezes = pass_cmd.add_parser("freezes", help="list a pass's freezes")
@@ -276,12 +300,16 @@ def add_commercial_commands(commands: SubParsers) -> None:
     for flag in ("--inspector", "--station", "--service"):
         slist.add_argument(flag, default=None)
     on(slist)
-    named_leaves(insp, ("shift-show", "shift-start", "shift-complete", "shift-cancel"), "a shift")
+    named_leaves(
+        insp, ("shift-show", "shift-start", "shift-complete", "shift-cancel"), "a shift"
+    )
     check = insp.add_parser("check-record", help="record a ticket check on a shift")
     args(check, "shift")
     check.add_argument("--passenger", required=True)
     check.add_argument("--result", required=True, help="valid, invalid or no_ticket")
-    check.add_argument("--outcome", default="none", help="warning, penalty or prosecution")
+    check.add_argument(
+        "--outcome", default="none", help="warning, penalty or prosecution"
+    )
     for flag in (
         "--reason",
         "--ticket",
@@ -294,7 +322,9 @@ def add_commercial_commands(commands: SubParsers) -> None:
         "--date",
         "--detail",
     ):
-        check.add_argument(flag, default=None, dest="pass_reference" if flag == "--pass" else None)
+        check.add_argument(
+            flag, default=None, dest="pass_reference" if flag == "--pass" else None
+        )
     check.add_argument("--class", dest="travel_class", default="standard")
     clist = insp.add_parser("check-list", help="list ticket checks")
     for flag in ("--shift", "--passenger", "--result", "--outcome"):
@@ -317,37 +347,58 @@ def add_commercial_commands(commands: SubParsers) -> None:
     on(repair, required=True)
     note(repair)
     range_args(insp.add_parser("report", help="inspection coverage and recovery"))
-    on(insp.add_parser("board", help="one day's inspection shifts and open faults"), required=True)
+    on(
+        insp.add_parser("board", help="one day's inspection shifts and open faults"),
+        required=True,
+    )
 
     add_freight_commands(commands)
 
     inventory_cmd = group(commands, "inventory", "seat inventory and yield")
-    inv_set = inventory_cmd.add_parser("set", help="set class capacity and overbook allowance")
+    inv_set = inventory_cmd.add_parser(
+        "set", help="set class capacity and overbook allowance"
+    )
     args(inv_set, "service", "date")
     inv_set.add_argument("--class", dest="travel_class", default="standard")
-    inv_set.add_argument("--capacity", type=int, default=None, help="default: formation seats")
+    inv_set.add_argument(
+        "--capacity", type=int, default=None, help="default: formation seats"
+    )
     inv_set.add_argument("--overbook", type=int, default=0)
-    inv_show = inventory_cmd.add_parser("show", help="inventory, buckets and sell-through")
+    inv_show = inventory_cmd.add_parser(
+        "show", help="inventory, buckets and sell-through"
+    )
     args(inv_show, "service", "date")
     inv_show.add_argument("--class", dest="travel_class", default="standard")
     inv_list = inventory_cmd.add_parser("list", help="list seat inventories")
     inv_list.add_argument("--service", default=None)
     inv_list.add_argument("--date", default=None)
     status(inv_list)
-    inv_bucket = inventory_cmd.add_parser("bucket-set", help="set a nested fare bucket limit")
+    inv_bucket = inventory_cmd.add_parser(
+        "bucket-set", help="set a nested fare bucket limit"
+    )
     args(inv_bucket, "service", "date", "bucket")
-    inv_bucket.add_argument("--rank", type=int, required=True, help="1 is the highest fare")
-    inv_bucket.add_argument("--limit", type=int, required=True, help="nested booking limit")
+    inv_bucket.add_argument(
+        "--rank", type=int, required=True, help="1 is the highest fare"
+    )
+    inv_bucket.add_argument(
+        "--limit", type=int, required=True, help="nested booking limit"
+    )
     inv_bucket.add_argument("--class", dest="travel_class", default="standard")
     for name in ("open", "close"):
         sub = inventory_cmd.add_parser(name, help=f"{name} a class inventory")
         args(sub, "service", "date")
         sub.add_argument("--class", dest="travel_class", default="standard")
-        bsub = inventory_cmd.add_parser(f"bucket-{name}", help=f"{name} one fare bucket")
+        bsub = inventory_cmd.add_parser(
+            f"bucket-{name}", help=f"{name} one fare bucket"
+        )
         args(bsub, "service", "date", "bucket")
         bsub.add_argument("--class", dest="travel_class", default="standard")
-    inv_yield = inventory_cmd.add_parser("yield-report", help="load factor and yield by inventory")
+    inv_yield = inventory_cmd.add_parser(
+        "yield-report", help="load factor and yield by inventory"
+    )
     range_args(inv_yield)
-    inv_denied = inventory_cmd.add_parser("denied-board", help="compensate denied boarding")
+    inv_denied = inventory_cmd.add_parser(
+        "denied-board", help="compensate denied boarding"
+    )
     args(inv_denied, "reference")
     inv_denied.add_argument("--compensation", required=True, help="amount, e.g. 75.00")

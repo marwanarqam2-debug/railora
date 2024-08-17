@@ -26,7 +26,12 @@ from railora.store import Store
 
 def _register_summary(table: str, total: int, open_work: int) -> values.Report:
     topics = [topic.code for topic in station_handbook.topics_for_register(table)]
-    return {"register": table, "records": total, "open_work": open_work, "handbook": topics}
+    return {
+        "register": table,
+        "records": total,
+        "open_work": open_work,
+        "handbook": topics,
+    }
 
 
 def _count(items: Sequence[object], statuses: tuple[str, ...]) -> int:
@@ -41,7 +46,9 @@ def _uncorrected(checks: list[information_module.InformationCheck]) -> int:
     return sum(1 for item in checks if not item.accurate and item.corrected_min is None)
 
 
-def station_ops_snapshot(store: Store, station_code: str | None = None) -> values.Report:
+def station_ops_snapshot(
+    store: Store, station_code: str | None = None
+) -> values.Report:
     """Counts and open work across the station-operations registers."""
     station = network.station_code_or_none(store, station_code)
     shifts = staffing_module.list_shifts(store, station_code=station)
@@ -56,8 +63,16 @@ def station_ops_snapshot(store: Store, station_code: str | None = None) -> value
     checks = information_module.list_information_checks(store, station_code=station)
     table: list[tuple[str, int, int]] = [
         ("station_shifts", len(shifts), _count(shifts, ("planned", "active"))),
-        ("platform_dispatches", len(dispatches), _count(dispatches, ("planned", "ready", "held"))),
-        ("crowd_counts", len(counts), sum(1 for item in counts if item.level == "critical")),
+        (
+            "platform_dispatches",
+            len(dispatches),
+            _count(dispatches, ("planned", "ready", "held")),
+        ),
+        (
+            "crowd_counts",
+            len(counts),
+            sum(1 for item in counts if item.level == "critical"),
+        ),
         ("crowd_controls", len(controls), _count(controls, ("planned", "active"))),
         ("evacuation_drills", len(drills), _count(drills, ("scheduled",))),
         ("vulnerable_cases", len(cases), sum(1 for item in cases if item.open)),
@@ -66,7 +81,9 @@ def station_ops_snapshot(store: Store, station_code: str | None = None) -> value
         ("gateline_failures", len(failures), _count(failures, ("open",))),
         ("information_checks", len(checks), _uncorrected(checks)),
     ]
-    registers = [_register_summary(name, total, open_work) for name, total, open_work in table]
+    registers = [
+        _register_summary(name, total, open_work) for name, total, open_work in table
+    ]
     return {
         "station": station,
         "registers": registers,

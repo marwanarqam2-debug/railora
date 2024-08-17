@@ -40,7 +40,9 @@ class CrewCoverageTests(ServiceTestCase):
             self.candidates()
 
     def test_candidates_rank_home_then_lightest_week(self) -> None:
-        crew.add_member(self.store, "sam", "DRV9", "Far Driver", role="driver", home_station="CRD")
+        crew.add_member(
+            self.store, "sam", "DRV9", "Far Driver", role="driver", home_station="CRD"
+        )
         for station in ("ALP", "BRK", "CRD"):
             crew.qualify(self.store, "sam", "DRV9", station)
         self.add_driver("DRV2")
@@ -76,13 +78,17 @@ class CrewCoverageTests(ServiceTestCase):
         self.add_driver("DRV1")
         self.add_crew("CON1", "conductor")
         with self.assert_error("coverage_role_mismatch"):
-            crew_coverage.fill_gap(self.store, "sam", "IC1", DAY, "driver", crew_code="CON1")
+            crew_coverage.fill_gap(
+                self.store, "sam", "IC1", DAY, "driver", crew_code="CON1"
+            )
         with self.assert_error("coverage_role_not_required"):
             crew_coverage.fill_gap(self.store, "sam", "IC1", DAY, "shunter")
         result = crew_coverage.fill_gap(self.store, "sam", "IC1", DAY, "driver")
         self.assertEqual(result["assigned"], "DRV1")
         self.assertEqual(result["remaining_missing_roles"], ["conductor"])
-        named = crew_coverage.fill_gap(self.store, "sam", "IC1", DAY, "conductor", crew_code="CON1")
+        named = crew_coverage.fill_gap(
+            self.store, "sam", "IC1", DAY, "conductor", crew_code="CON1"
+        )
         self.assertEqual(named["remaining_missing_roles"], [])
         self.assertEqual(sorted(named["roster"]), ["CON1", "DRV1"])  # type: ignore[arg-type]
 

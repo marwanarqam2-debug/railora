@@ -91,10 +91,17 @@ class PowerCliTests(PowerTestCase):
             "power", "sections", "--kind", "overhead", "--on", DAY
         )
         self.assertEqual(len(register_leaves_sections), 1)  # type: ignore[arg-type]
-        register_leaves_section = self.cli_ok("power", "section-show", "OLE1", "--on", DAY)
+        register_leaves_section = self.cli_ok(
+            "power", "section-show", "OLE1", "--on", DAY
+        )
         self.assertEqual(register_leaves_section["length_m"], 9000)
         register_leaves_degraded = self.cli_ok(
-            "power", "feeder-status", "FDR1", "degraded", "--reason", "one transformer out"
+            "power",
+            "feeder-status",
+            "FDR1",
+            "degraded",
+            "--reason",
+            "one transformer out",
         )
         self.assertEqual(register_leaves_degraded["status"], "degraded")
         self.cli_ok("power", "feeder-status", "FDR1", "active")
@@ -151,7 +158,9 @@ class PowerCliTests(PowerTestCase):
             "power", "permits", "--electrical", "OLE1", "--status", "active"
         )
         self.assertEqual(len(permit_leaves_permits), 1)  # type: ignore[arg-type]
-        permit_leaves_shown = self.cli_ok("power", "permit-show", permit_leaves_reference)
+        permit_leaves_shown = self.cli_ok(
+            "power", "permit-show", permit_leaves_reference
+        )
         self.assertEqual(permit_leaves_shown["isolated_at"], "22:05")
         permit_leaves_surrendered = self.cli_ok_as(
             "pat",
@@ -221,7 +230,9 @@ class PowerCliTests(PowerTestCase):
         self.record_regen(250_000, 50_000)
         capacity_and_demand = self.cli_ok("power", "feeder-demand", "FDR1", "--on", DAY)
         self.assertEqual(capacity_and_demand["peak_demand_kw"], 3000)
-        capacity_and_section_demand = self.cli_ok("power", "section-demand", "OLE1", "--on", DAY)
+        capacity_and_section_demand = self.cli_ok(
+            "power", "section-demand", "OLE1", "--on", DAY
+        )
         self.assertEqual(capacity_and_section_demand["peak_current_a"], 120)
         capacity_and_board = self.cli_ok("power", "capacity-board", "--on", DAY)
         self.assertEqual(capacity_and_board["count"], 1)
@@ -269,23 +280,33 @@ class PowerCliTests(PowerTestCase):
         self.assertEqual(report_and_snapshot["feeders"], 1)
         report_and_condition = self.cli_ok("power", "condition-profile", "--on", DAY)
         self.assertIn("by_condition", report_and_condition)
-        report_and_plan = self.cli_ok("power", "plan", "--on", DAY, "--horizon-days", "30")
+        report_and_plan = self.cli_ok(
+            "power", "plan", "--on", DAY, "--horizon-days", "30"
+        )
         self.assertEqual(report_and_plan["horizon_days"], 30)
         report_and_report = self.cli_ok("power", "report", "--from", DAY, "--to", DAY)
         self.assertEqual(report_and_report["events"], 0)
-        report_and_profile = self.cli_ok("power", "event-profile", "--from", DAY, "--to", DAY)
+        report_and_profile = self.cli_ok(
+            "power", "event-profile", "--from", DAY, "--to", DAY
+        )
         self.assertEqual(report_and_profile["count"], 0)
         report_and_handbook = self.cli_ok("power", "handbook")
         self.assertIn("isolation_permits", report_and_handbook["topics"])  # type: ignore[operator]
-        report_and_topic = self.cli_ok("power", "handbook", "--topic", "isolation_permits")
+        report_and_topic = self.cli_ok(
+            "power", "handbook", "--topic", "isolation_permits"
+        )
         self.assertIn("guidance", report_and_topic)
         report_and_found = self.cli_ok("power", "handbook", "--search", "earth")
         self.assertGreaterEqual(int(report_and_found["match_count"]), 1)
-        report_and_glossary = self.cli_ok("power", "glossary", "--term", "firm_capacity")
+        report_and_glossary = self.cli_ok(
+            "power", "glossary", "--term", "firm_capacity"
+        )
         self.assertIn("definition", report_and_glossary)
         report_and_searched = self.cli_ok("power", "glossary", "--search", "neutral")
         self.assertGreaterEqual(int(report_and_searched["match_count"]), 1)
-        report_and_standards = self.cli_ok("power", "standards", "--standard", "pantograph_carbon")
+        report_and_standards = self.cli_ok(
+            "power", "standards", "--standard", "pantograph_carbon"
+        )
         self.assertEqual(report_and_standards["fail_below_tenths_mm"], 30)
         report_and_all_standards = self.cli_ok("power", "standards")
         self.assertIn("standards", report_and_all_standards)
@@ -302,7 +323,9 @@ class InterchangePowerTests(PowerTestCase):
         self.assertEqual(len(payload["feeder_stations"]), 1)
         self.assertEqual(len(payload["electrical_sections"]), 2)
         export_carries_answer = interchange.validate_import(payload)
-        self.assertTrue(export_carries_answer["valid"], export_carries_answer["problems"])
+        self.assertTrue(
+            export_carries_answer["valid"], export_carries_answer["problems"]
+        )
         self.assertFalse(export_carries_answer["partial"])
 
     def test_import_round_trip_into_fresh_network(self) -> None:
@@ -315,7 +338,9 @@ class InterchangePowerTests(PowerTestCase):
             import_round_result = interchange.import_network(
                 import_round_fresh.store, "sam", payload
             )
-            self.assertFalse(import_round_result["partial"], import_round_result["errors"])
+            self.assertFalse(
+                import_round_result["partial"], import_round_result["errors"]
+            )
             import_round_imported = import_round_result["imported"]
             self.assertEqual(import_round_imported["feeder_stations"], 1)  # type: ignore[index]
             self.assertEqual(import_round_imported["electrical_sections"], 2)  # type: ignore[index]

@@ -64,7 +64,9 @@ class CrossingProposal(records.Record):
             ),
             "payback_years": self.payback_years,
             "benefit_cost_ratio_10y": self.benefit_cost_ratio_10y,
-            "pays_back_within_10y": (self.payback_years is not None and self.payback_years <= 10),
+            "pays_back_within_10y": (
+                self.payback_years is not None and self.payback_years <= 10
+            ),
         }
 
 
@@ -205,7 +207,9 @@ def complete_proposal(
                 "only an approved proposal can complete",
                 code="crossing_proposal_not_approved",
             )
-        crossing = crossings.live_crossing(store, proposal.crossing_code, "changed by a proposal")
+        crossing = crossings.live_crossing(
+            store, proposal.crossing_code, "changed by a proposal"
+        )
         if proposal.kind == "upgrade":
             fitted = (barriers, lights, bells)
             existing = (crossing.barriers, crossing.lights, crossing.bells)
@@ -236,7 +240,8 @@ def complete_proposal(
                     code="crossing_open_events",
                 )
             store.execute(
-                "UPDATE level_crossings SET status = 'closed' WHERE code = ?", (crossing.code,)
+                "UPDATE level_crossings SET status = 'closed' WHERE code = ?",
+                (crossing.code,),
             )
         store.execute(
             "UPDATE crossing_proposals SET status = 'completed' WHERE reference = ?",

@@ -42,8 +42,12 @@ def add_diagram_commands(commands: helpers.SubParsers) -> None:
         None,
         "reference",
     )
-    leg = helpers.leaf(diagram, "leg", "append a leg to a draft diagram", "reference", "kind")
-    helpers.option_flags(leg, "--service", "--starts", "--ends", "--depot", "--road", "--notes")
+    leg = helpers.leaf(
+        diagram, "leg", "append a leg to a draft diagram", "reference", "kind"
+    )
+    helpers.option_flags(
+        leg, "--service", "--starts", "--ends", "--depot", "--road", "--notes"
+    )
     leg.add_argument("--from", dest="from_station", default=None)
     leg.add_argument("--to", dest="to_station", default=None)
     helpers.int_flags(
@@ -54,14 +58,20 @@ def add_diagram_commands(commands: helpers.SubParsers) -> None:
         "--starts-day-offset",
         "--ends-day-offset",
     )
-    unleg = helpers.leaf(diagram, "unleg", "remove a leg from a draft diagram", "reference")
+    unleg = helpers.leaf(
+        diagram, "unleg", "remove a leg from a draft diagram", "reference"
+    )
     helpers.int_flags(unleg, "--seq", required=True)
-    copy = helpers.leaf(diagram, "copy", "copy a diagram to another date", "reference", "date")
+    copy = helpers.leaf(
+        diagram, "copy", "copy a diagram to another date", "reference", "date"
+    )
     helpers.option_flags(copy, "--unit", "--kind", "--disruption")
     board = helpers.leaf(diagram, "board", "feasibility board for a date")
     helpers.on(board, required=True)
 
-    window = helpers.leaf(diagram, "window", "book a maintenance window", "unit", "depot", "kind")
+    window = helpers.leaf(
+        diagram, "window", "book a maintenance window", "unit", "depot", "kind"
+    )
     helpers.option_flags(
         window,
         "--starts-on",
@@ -101,12 +111,17 @@ def add_diagram_commands(commands: helpers.SubParsers) -> None:
     helpers.leaf(diagram, "swap-show", "show one set swap", "reference")
     helpers.leaf_table(
         diagram,
-        (("swap-apply", "apply a planned swap"), ("swap-cancel", "cancel a planned swap")),
+        (
+            ("swap-apply", "apply a planned swap"),
+            ("swap-cancel", "cancel a planned swap"),
+        ),
         None,
         "reference",
     )
 
-    short = helpers.leaf(diagram, "short", "record a short formation", "service", "date")
+    short = helpers.leaf(
+        diagram, "short", "record a short formation", "service", "date"
+    )
     helpers.option_flags(short, "--cause", required=True)
     helpers.int_flags(short, "--planned-seats", "--actual-seats")
     helpers.option_flags(short, "--mitigation", "--diagram")
@@ -132,7 +147,9 @@ def add_diagram_commands(commands: helpers.SubParsers) -> None:
     detect = helpers.leaf(diagram, "short-detect", "detect short-formation candidates")
     helpers.on(detect, required=True)
 
-    link = helpers.leaf(diagram, "crew-link", "link crew to diagram legs", "reference", "crew")
+    link = helpers.leaf(
+        diagram, "crew-link", "link crew to diagram legs", "reference", "crew"
+    )
     helpers.option_flags(link, "--role", required=True)
     helpers.int_flags(link, "--from-seq", "--to-seq", required=True)
 
@@ -149,4 +166,6 @@ def add_diagram_commands(commands: helpers.SubParsers) -> None:
     helpers.dated_horizon(plan)
     report = helpers.leaf(diagram, "report", "planning activity over a range")
     helpers.range_args(report)
-    helpers.reference_leaves(diagram, "diagram terms as enforced", "enforced limits and intervals")
+    helpers.reference_leaves(
+        diagram, "diagram terms as enforced", "enforced limits and intervals"
+    )

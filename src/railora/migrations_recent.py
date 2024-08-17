@@ -51,7 +51,9 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 commodity TEXT NOT NULL,
                 {
                 ms.checked(
-                    "hazard_class", "'none', 'flammable', 'corrosive', 'toxic', 'explosive'", "none"
+                    "hazard_class",
+                    "'none', 'flammable', 'corrosive', 'toxic', 'explosive'",
+                    "none",
                 )
             }
                 weight_kg INTEGER NOT NULL CHECK (weight_kg BETWEEN 1 AND 2000000),
@@ -161,11 +163,16 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.STATION_FK}
                 {
                 ms.checked(
-                    "kind", "'cafe', 'shop', 'kiosk', 'vending', 'office', 'storage', 'advertising'"
+                    "kind",
+                    "'cafe', 'shop', 'kiosk', 'vending', 'office', 'storage', 'advertising'",
                 )
             }
                 area_sqm INTEGER NOT NULL CHECK (area_sqm BETWEEN 1 AND 100000),
-                {ms.checked("status", "'available', 'maintenance', 'closed'", "available")}
+                {
+                ms.checked(
+                    "status", "'available', 'maintenance', 'closed'", "available"
+                )
+            }
                 {ms.CREATED_BY_AT}
                 UNIQUE (station_code, code)
             )

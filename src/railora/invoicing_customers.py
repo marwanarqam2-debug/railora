@@ -59,11 +59,16 @@ def add_customer(
     limit = values.require_int_range(
         credit_limit_cents, field="credit_limit_cents", minimum=0, maximum=10**12
     )
-    terms = values.require_int_range(terms_days, field="terms_days", minimum=0, maximum=90)
+    terms = values.require_int_range(
+        terms_days, field="terms_days", minimum=0, maximum=90
+    )
     with store.mutation(actor) as who:
-        if store.fetchone("SELECT code FROM freight_customers WHERE code = ?", (customer_code,)):
+        if store.fetchone(
+            "SELECT code FROM freight_customers WHERE code = ?", (customer_code,)
+        ):
             raise ConflictError(
-                f"freight customer {customer_code} already exists", code="customer_exists"
+                f"freight customer {customer_code} already exists",
+                code="customer_exists",
             )
         insert_register(
             store,
@@ -79,18 +84,24 @@ def add_customer(
     return get_customer(store, customer_code)
 
 
-def set_customer_status(store: Store, actor: str | None, code: str, status: str) -> FreightCustomer:
+def set_customer_status(
+    store: Store, actor: str | None, code: str, status: str
+) -> FreightCustomer:
     wanted = values.require_choice(status, CUSTOMER_STATUSES, field="status")
     with store.mutation(actor) as who:
         customer = get_customer(store, code)
         if customer.status == wanted:
             raise StateError(
-                f"customer {customer.code} is already {wanted}", code="customer_status_unchanged"
+                f"customer {customer.code} is already {wanted}",
+                code="customer_status_unchanged",
             )
         store.execute(
-            "UPDATE freight_customers SET status = ? WHERE code = ?", (wanted, customer.code)
+            "UPDATE freight_customers SET status = ? WHERE code = ?",
+            (wanted, customer.code),
         )
-        store.audit(who, f"freight.customer_{wanted}", "freight_customer", customer.code, wanted)
+        store.audit(
+            who, f"freight.customer_{wanted}", "freight_customer", customer.code, wanted
+        )
     return get_customer(store, code)
 
 

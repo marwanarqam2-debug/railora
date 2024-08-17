@@ -65,8 +65,12 @@ class RiskAssessment(records.ReferencedRecord):
 _ASSESSMENT_SELECT = "SELECT * FROM safety_assessments "
 
 
-def _audit_assessment(store: Store, who: str, verb: str, reference: str, detail: str) -> None:
-    store.audit(who, f"safety.assessment_{verb}", "safety_assessment", reference, detail)
+def _audit_assessment(
+    store: Store, who: str, verb: str, reference: str, detail: str
+) -> None:
+    store.audit(
+        who, f"safety.assessment_{verb}", "safety_assessment", reference, detail
+    )
 
 
 _assessment_from_row = records.row_factory(RiskAssessment)
@@ -112,7 +116,8 @@ def create_assessment(
     heading = values.require_text(title, field="assessment title", max_length=200)
     if not hazard_references:
         raise ValidationError(
-            "an assessment must name at least one hazard it judges", code="assessment_no_hazards"
+            "an assessment must name at least one hazard it judges",
+            code="assessment_no_hazards",
         )
     if (chosen_kind == "possession") != (possession_id is not None):
         raise ValidationError(
@@ -123,7 +128,9 @@ def create_assessment(
         residual_likelihood, residual_severity, prefix="residual_"
     )
     detail = values.optional_text(description, field="description", max_length=1000)
-    control_text = values.optional_text(controls, field="assessment controls", max_length=1000)
+    control_text = values.optional_text(
+        controls, field="assessment controls", max_length=1000
+    )
     with store.mutation(actor) as who:
         if possession_id is not None:
             possession = possessions.get_possession(store, possession_id)
@@ -133,9 +140,13 @@ def create_assessment(
                     "assessing it now changes nothing",
                     code="possession_closed",
                 )
-        hazards = [safety.live_hazard(store, ref, "assessed") for ref in hazard_references]
+        hazards = [
+            safety.live_hazard(store, ref, "assessed") for ref in hazard_references
+        ]
         if len({hazard.id for hazard in hazards}) != len(hazards):
-            raise ValidationError("each hazard may be named once", code="assessment_duplicate")
+            raise ValidationError(
+                "each hazard may be named once", code="assessment_duplicate"
+            )
         reference = records.new_reference(store, "safety_assessments", "RA")
         assessment_id = store.insert_id(
             "INSERT INTO safety_assessments(reference, kind, possession_id, title, "
@@ -170,12 +181,15 @@ def create_assessment(
     return get_assessment(store, reference)
 
 
-def submit_assessment(store: Store, actor: str | None, reference: str) -> RiskAssessment:
+def submit_assessment(
+    store: Store, actor: str | None, reference: str
+) -> RiskAssessment:
     with store.mutation(actor) as who:
         assessment = get_assessment(store, reference)
         if assessment.status != "draft":
             raise StateError(
-                f"a {assessment.status} assessment cannot be submitted", code="assessment_not_draft"
+                f"a {assessment.status} assessment cannot be submitted",
+                code="assessment_not_draft",
             )
         store.execute(
             "UPDATE safety_assessments SET status = 'submitted', submitted_by = ?, "
@@ -214,7 +228,10 @@ def decide_assessment(
                 "an assessment is decided by someone other than its author",
                 code="segregation_of_duties",
             )
-        if wanted == "approved" and safety.risk_band(assessment.residual_score) == "extreme":
+        if (
+            wanted == "approved"
+            and safety.risk_band(assessment.residual_score) == "extreme"
+        ):
             raise ConflictError(
                 f"assessment {assessment.reference} leaves extreme residual risk "
                 f"({assessment.residual_score}); strengthen the controls and "
@@ -251,7 +268,9 @@ def list_assessments(
     kind: str | None = None,
     possession_id: int | None = None,
 ) -> list[RiskAssessment]:
-    rows = _list_assessments(store, status=status, kind=kind, possession_id=possession_id)
+    rows = _list_assessments(
+        store, status=status, kind=kind, possession_id=possession_id
+    )
     return [_with_hazards(store, assessment) for assessment in rows]
 
 
@@ -320,5 +339,6 @@ def performance_report(
         "incidents": incidents_in_range,
         "service_km": kilometres,
         "incidents_per_100k_service_km": rate,
-        "partial": bool(overdue) or any(entry["residual_band"] == "extreme" for entry in live),
+        "partial": bool(overdue)
+        or any(entry["residual_band"] == "extreme" for entry in live),
     }

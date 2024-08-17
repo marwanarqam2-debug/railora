@@ -84,7 +84,8 @@ def stress_test(
         )
     )
     total_conflicts = sum(
-        records.as_int(scenarios_entry["conflicts"]) for scenarios_entry in section_entries
+        records.as_int(scenarios_entry["conflicts"])
+        for scenarios_entry in section_entries
     )
     return {
         "on_date": stress_day,
@@ -124,7 +125,9 @@ def morning_briefing(store: Store, on_date: str) -> values.Report:
         if scenarios_row.in_force(briefing_day, 12 * 60)
     ]
     closures = [
-        scenarios_row for scenarios_row in scenarios_in_force if scenarios_row.kind == "closure"
+        scenarios_row
+        for scenarios_row in scenarios_in_force
+        if scenarios_row.kind == "closure"
     ]
     adhesion = reports.adhesion_report(store, briefing_day, at_min=12 * 60)
     heat = reports.heat_watch(store, briefing_day)
@@ -135,9 +138,15 @@ def morning_briefing(store: Store, on_date: str) -> values.Report:
     return {
         "on_date": briefing_day,
         "active_readings": len(active),
-        "readings_by_phenomenon": records.ranked_counter(dict(by_phenomenon), key="phenomenon"),
-        "critical_readings": [scenarios_reading.reference for scenarios_reading in critical],
-        "restrictions_in_force": [scenarios_row.reference for scenarios_row in scenarios_in_force],
+        "readings_by_phenomenon": records.ranked_counter(
+            dict(by_phenomenon), key="phenomenon"
+        ),
+        "critical_readings": [
+            scenarios_reading.reference for scenarios_reading in critical
+        ],
+        "restrictions_in_force": [
+            scenarios_row.reference for scenarios_row in scenarios_in_force
+        ],
         "closures_in_force": [scenarios_row.reference for scenarios_row in closures],
         "untreated_high_risk": adhesion["untreated_high_risk"],
         "inspect_first_assets": heat["inspect_first"],
@@ -167,10 +176,12 @@ def recovery_judging(store: Store, on_date: str, *, at_min: int = 0) -> values.R
             continue
         scenarios_reading = weather.get_reading(store, scenarios_row.reading_reference)
         reading_ended = (
-            weather.moment(scenarios_reading.valid_on, scenarios_reading.end_min) <= judged_at
+            weather.moment(scenarios_reading.valid_on, scenarios_reading.end_min)
+            <= judged_at
         )
         minutes_left = (
-            weather.moment(scenarios_row.expires_on, scenarios_row.expires_min) - judged_at
+            weather.moment(scenarios_row.expires_on, scenarios_row.expires_min)
+            - judged_at
         )
         if scenarios_reading.status != "active" or reading_ended:
             verdict = "ready_to_lift"
@@ -207,7 +218,8 @@ def recovery_judging(store: Store, on_date: str, *, at_min: int = 0) -> values.R
         "closures_holding": sum(
             1
             for scenarios_entry in recovery_entries
-            if scenarios_entry["kind"] == "closure" and scenarios_entry["verdict"] == "holding"
+            if scenarios_entry["kind"] == "closure"
+            and scenarios_entry["verdict"] == "holding"
         ),
         "partial": verdicts["ready_to_lift"] > 0 or verdicts["holding"] > 0,
     }
@@ -240,18 +252,26 @@ def treatment_gap(store: Store, on_date: str) -> values.Report:
     adhesion = reports.adhesion_report(store, gap_day.isoformat(), at_min=12 * 60)
     untreated_raw = adhesion["untreated_high_risk"]
     untreated = (
-        {str(label) for label in untreated_raw} if isinstance(untreated_raw, list) else set()
+        {str(label) for label in untreated_raw}
+        if isinstance(untreated_raw, list)
+        else set()
     )
     gap_entries: list[values.Report] = []
     for scenarios_section in network.list_sections(store):
         label = scenarios_section.label
-        mine = [scenarios_run for scenarios_run in completed if scenarios_run.section == label]
+        mine = [
+            scenarios_run
+            for scenarios_run in completed
+            if scenarios_run.section == label
+        ]
         last = max(mine, key=lambda run: run.ends_at, default=None)
         days_since = None
         if last is not None:
             days_since = (gap_day - values.parse_date(last.run_on, field="on")).days
         planned = any(scenarios_run.section == label for scenarios_run in upcoming)
-        scenarios_overdue = interval is not None and (days_since is None or days_since > interval)
+        scenarios_overdue = interval is not None and (
+            days_since is None or days_since > interval
+        )
         gap_entries.append(
             {
                 "section": label,
@@ -265,7 +285,9 @@ def treatment_gap(store: Store, on_date: str) -> values.Report:
             }
         )
     scenarios_gaps = [
-        str(scenarios_entry["section"]) for scenarios_entry in gap_entries if scenarios_entry["gap"]
+        str(scenarios_entry["section"])
+        for scenarios_entry in gap_entries
+        if scenarios_entry["gap"]
     ]
     return {
         "on_date": gap_day.isoformat(),
@@ -293,7 +315,9 @@ def seasonal_variant(store: Store, on_date: str) -> values.Report:
         if scenarios_row.speed_cap_kmh is not None
     ]
     cap = min(caps) if caps else None
-    extra_per_leg = sum(scenarios_row.extra_minutes_per_leg for scenarios_row in covering)
+    extra_per_leg = sum(
+        scenarios_row.extra_minutes_per_leg for scenarios_row in covering
+    )
     sections = network.sections_by_pair(store)
     variant_services: list[values.Report] = []
     for scenarios_service in timetable.list_services(
@@ -307,7 +331,9 @@ def seasonal_variant(store: Store, on_date: str) -> values.Report:
                 leg_section = sections.get((previous.station_code, stop.station_code))
                 leg_delay = extra_per_leg
                 if cap is not None and leg_section is not None:
-                    scheduled_leg = (stop.arrival_min or 0) - (previous.departure_min or 0)
+                    scheduled_leg = (stop.arrival_min or 0) - (
+                        previous.departure_min or 0
+                    )
                     capped_leg = leg_section.length_m / 1000.0 / cap * 60.0
                     leg_delay += max(0, round(capped_leg - scheduled_leg))
                 cumulative_delay += leg_delay
@@ -363,7 +389,8 @@ def seasonal_variant(store: Store, on_date: str) -> values.Report:
             default=0,
         ),
         "partial": any(
-            scenarios_entry["verdict"] == "severe" for scenarios_entry in variant_services
+            scenarios_entry["verdict"] == "severe"
+            for scenarios_entry in variant_services
         ),
     }
 
@@ -381,7 +408,9 @@ def treatment_proposal(store: Store, on_date: str) -> values.Report:
     run_day = (proposal_day + timedelta(days=1)).isoformat()
     scenarios_gap = treatment_gap(store, proposal_day.isoformat())
     gap_sections = scenarios_gap["gap_sections"]
-    labels = [str(label) for label in gap_sections] if isinstance(gap_sections, list) else []
+    labels = (
+        [str(label) for label in gap_sections] if isinstance(gap_sections, list) else []
+    )
     scenarios_units = [
         scenarios_unit
         for scenarios_unit in stock.list_units(store)
@@ -399,7 +428,12 @@ def treatment_proposal(store: Store, on_date: str) -> values.Report:
     for label in labels:
         from_code, to_code = label.split("-", 1)
         scenarios_unit = next(
-            (candidate for candidate in scenarios_units if candidate.code not in used_units), None
+            (
+                candidate
+                for candidate in scenarios_units
+                if candidate.code not in used_units
+            ),
+            None,
         )
         driver = next(
             (
@@ -438,11 +472,15 @@ def treatment_proposal(store: Store, on_date: str) -> values.Report:
         "run_on": run_day,
         "proposals": proposals,
         "proposals_total": len(proposals),
-        "proposable": sum(1 for scenarios_entry in proposals if scenarios_entry["proposable"]),
+        "proposable": sum(
+            1 for scenarios_entry in proposals if scenarios_entry["proposable"]
+        ),
         "unproposable": [
             scenarios_entry["section"]
             for scenarios_entry in proposals
             if not scenarios_entry["proposable"]
         ],
-        "partial": any(not scenarios_entry["proposable"] for scenarios_entry in proposals),
+        "partial": any(
+            not scenarios_entry["proposable"] for scenarios_entry in proposals
+        ),
     }

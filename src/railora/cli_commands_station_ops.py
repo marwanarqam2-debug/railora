@@ -112,7 +112,10 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
     ),
     "ops-dispatch-show": presented(station_dispatch.get_dispatch, "reference"),
     "ops-dispatch-list": listed_kwargs(
-        station_dispatch.list_dispatches, station_code="station", status=None, service_date="date"
+        station_dispatch.list_dispatches,
+        station_code="station",
+        status=None,
+        service_date="date",
     ),
     "ops-dispatch-report": range_report(station_dispatch.dispatch_report),
     "ops-crowd-count": lambda a, s: station_crowd.record_count(
@@ -148,7 +151,10 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         s, a.actor, a.reference, "lifted", at_min=parse_clock(a.at, field="at")
     ).to_dict(),
     "ops-crowd-controls": listed_kwargs(
-        station_crowd.list_controls, station_code="station", status=None, starts_on="date"
+        station_crowd.list_controls,
+        station_code="station",
+        status=None,
+        starts_on="date",
     ),
     "ops-crowd-report": range_report(station_crowd.crowd_report),
     "ops-drill-schedule": lambda a, s: station_evacuation.schedule_drill(
@@ -171,7 +177,9 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         findings=a.findings or "",
     ).to_dict(),
     "ops-drill-show": presented(station_evacuation.get_drill, "reference"),
-    "ops-drill-cancel": presented(station_evacuation.cancel_drill, "actor", "reference"),
+    "ops-drill-cancel": presented(
+        station_evacuation.cancel_drill, "actor", "reference"
+    ),
     "ops-drills": listed_kwargs(
         station_evacuation.list_drills, station_code="station", status=None, kind=None
     ),
@@ -213,7 +221,10 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
     ),
     "ops-cleaning-show": presented(station_cleaning.get_cleaning, "reference"),
     "ops-cleaning-list": listed_kwargs(
-        station_cleaning.list_cleaning, station_code="station", area=None, remedial_status=None
+        station_cleaning.list_cleaning,
+        station_code="station",
+        area=None,
+        remedial_status=None,
     ),
     "ops-cleaning-report": range_report(station_cleaning.cleaning_report),
     "ops-gateline-count": lambda a, s: station_gateline.record_gateline_count(
@@ -282,7 +293,9 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         checked_on="date",
     ),
     "ops-info-report": range_report(station_information.information_report),
-    "ops-scorecard": call(station_scorecard.station_scorecard, "station", "from_date", "to_date"),
+    "ops-scorecard": call(
+        station_scorecard.station_scorecard, "station", "from_date", "to_date"
+    ),
     "ops-scorecards": range_report(station_scorecard.scorecard_report),
     "ops-digest": call(station_digest.station_day_digest, "station", "on_date"),
     "ops-snapshot": call(station_snapshot.station_ops_snapshot, "station"),
@@ -290,7 +303,9 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
     "ops-handbook": lambda _a, _s: station_handbook.handbook_index(),
     "ops-handbook-show": lambda a, _s: station_handbook.get_topic(a.code).to_dict(),
     "ops-handbook-search": lambda a, _s: dicts(station_handbook.search_topics(a.word)),
-    "ops-handbook-register": lambda a, _s: dicts(station_handbook.topics_for_register(a.register)),
+    "ops-handbook-register": lambda a, _s: dicts(
+        station_handbook.topics_for_register(a.register)
+    ),
 }
 
 STATION_OPS_COMMANDS.update(
@@ -311,7 +326,10 @@ STATION_OPS_COMMANDS.update(
         lambda a, s, status: station_crowd.transition_control(
             s, a.actor, a.reference, status
         ).to_dict(),
-        (("ops-crowd-control-activate", "active"), ("ops-crowd-control-cancel", "cancelled")),
+        (
+            ("ops-crowd-control-activate", "active"),
+            ("ops-crowd-control-cancel", "cancelled"),
+        ),
     )
 )
 STATION_OPS_COMMANDS.update(

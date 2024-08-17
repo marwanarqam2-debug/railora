@@ -62,7 +62,10 @@ class UnitDiagram(records.ReferencedRecord):
     service_legs: int = 0
 
     presentation_drop_extra = ("unit_id", "disruption_id")
-    presentation_rename: ClassVar[dict[str, str]] = {"diagram_date": "date", "unit_code": "unit"}
+    presentation_rename: ClassVar[dict[str, str]] = {
+        "diagram_date": "date",
+        "unit_code": "unit",
+    }
 
 
 @dataclass(frozen=True)
@@ -164,7 +167,9 @@ def list_diagrams(
         "AND (? IS NULL OR d.status = ?) "
         "AND (? IS NULL OR d.kind = ?) "
         "ORDER BY d.diagram_date, u.code, d.reference",
-        records.nullable_params(diagram_day, diagram_unit, diagram_status, diagram_kind),
+        records.nullable_params(
+            diagram_day, diagram_unit, diagram_status, diagram_kind
+        ),
         _diagram_from_row,
     )
 
@@ -212,10 +217,18 @@ def create_diagram(
     with store.mutation(actor) as who:
         diagram_unit = stock.get_unit(store, unit_code)
         diagram_start = network.get_station(store, start_station).code
-        diagram_end = network.get_station(store, end_station).code if end_station else None
-        diagram_depot = depots.active_depot(store, depot_code).code if depot_code else None
+        diagram_end = (
+            network.get_station(store, end_station).code if end_station else None
+        )
+        diagram_depot = (
+            depots.active_depot(store, depot_code).code if depot_code else None
+        )
         disruption_id = records.linked_reference_id(
-            store, "disruptions", disruption_reference, "disruption", "disruption_missing"
+            store,
+            "disruptions",
+            disruption_reference,
+            "disruption",
+            "disruption_missing",
         )
         clash = store.fetchone(
             "SELECT reference FROM unit_diagrams WHERE unit_id = ? "

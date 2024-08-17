@@ -22,7 +22,9 @@ def _range_scope(parser: argparse.ArgumentParser) -> None:
 
 def add_performance_commands(commands: helpers.SubParsers) -> None:
     """Declare the performance group: punctuality management."""
-    performance = helpers.group(commands, "performance", "performance and punctuality management")
+    performance = helpers.group(
+        commands, "performance", "performance and punctuality management"
+    )
 
     measure = helpers.leaf(performance, "measure", "punctuality over a range and scope")
     _range_scope(measure)
@@ -55,13 +57,19 @@ def add_performance_commands(commands: helpers.SubParsers) -> None:
         _attribution_transition,
         "reference",
     )
-    coverage = helpers.leaf(performance, "attribution-coverage", "delay minutes explained, by whom")
+    coverage = helpers.leaf(
+        performance, "attribution-coverage", "delay minutes explained, by whom"
+    )
     helpers.range_args(coverage)
-    unattributed = helpers.leaf(performance, "unattributed", "late records not fully explained")
+    unattributed = helpers.leaf(
+        performance, "unattributed", "late records not fully explained"
+    )
     helpers.range_args(unattributed)
     helpers.int_flags(unattributed, "--minimum")
 
-    regime_create = helpers.leaf(performance, "regime-create", "draft a performance regime")
+    regime_create = helpers.leaf(
+        performance, "regime-create", "draft a performance regime"
+    )
     helpers.option_flags(regime_create, "--name", required=True)
     _range_scope(regime_create)
     helpers.option_flags(
@@ -92,13 +100,17 @@ def add_performance_commands(commands: helpers.SubParsers) -> None:
     helpers.on(board, required=True)
 
     plan_create = helpers.leaf(performance, "plan-create", "open an improvement plan")
-    helpers.option_flags(plan_create, "--title", "--owner", "--measure", "--target", required=True)
+    helpers.option_flags(
+        plan_create, "--title", "--owner", "--measure", "--target", required=True
+    )
     _range_scope(plan_create)
     helpers.option_flags(plan_create, "--regime")
     plans = helpers.leaf(performance, "plans", "list improvement plans")
     helpers.option_flags(plans, "--measure")
     helpers.status(plans)
-    helpers.leaf(performance, "plan-show", "plan progress against its target", "reference")
+    helpers.leaf(
+        performance, "plan-show", "plan progress against its target", "reference"
+    )
     helpers.leaf_table(
         performance,
         (
@@ -108,11 +120,17 @@ def add_performance_commands(commands: helpers.SubParsers) -> None:
         None,
         "reference",
     )
-    abandon = helpers.leaf(performance, "plan-abandon", "abandon a plan, with reason", "reference")
+    abandon = helpers.leaf(
+        performance, "plan-abandon", "abandon a plan, with reason", "reference"
+    )
     helpers.option_flags(abandon, "--note")
-    action_add = helpers.leaf(performance, "action-add", "add a plan action", "reference")
+    action_add = helpers.leaf(
+        performance, "action-add", "add a plan action", "reference"
+    )
     helpers.option_flags(action_add, "--title", "--owner", "--due", required=True)
-    actions = helpers.leaf(performance, "actions", "list one plan's actions", "reference")
+    actions = helpers.leaf(
+        performance, "actions", "list one plan's actions", "reference"
+    )
     helpers.status(actions)
     helpers.leaf(performance, "action-start", "start one action", "reference")
     action_done = helpers.leaf(
@@ -134,7 +152,9 @@ def add_performance_commands(commands: helpers.SubParsers) -> None:
     packs = helpers.leaf(performance, "packs", "list regulatory packs")
     helpers.status(packs)
     helpers.leaf(performance, "pack-show", "show one pack", "reference")
-    helpers.leaf(performance, "pack-drift", "frozen pack against live facts", "reference")
+    helpers.leaf(
+        performance, "pack-drift", "frozen pack against live facts", "reference"
+    )
 
     def _pack_transition(parser: argparse.ArgumentParser) -> None:
         helpers.option_flags(parser, "--note")

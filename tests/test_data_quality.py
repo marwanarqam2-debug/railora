@@ -37,7 +37,9 @@ class DataQualityTests(ServiceTestCase):
         # ignore_check_constraints simulates the restored/hand-edited
         # database the warning family exists to catch.
         self.store.execute("PRAGMA ignore_check_constraints = ON")
-        self.store.execute("UPDATE fare_products SET per_zone_cents = -500 WHERE code = 'ADV'")
+        self.store.execute(
+            "UPDATE fare_products SET per_zone_cents = -500 WHERE code = 'ADV'"
+        )
         self.store.execute("PRAGMA ignore_check_constraints = OFF")
 
     def test_seeded_network_is_coherent(self) -> None:

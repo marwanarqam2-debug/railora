@@ -106,7 +106,9 @@ def request_permit(
     permit_reason = values.require_text(reason, field="reason", max_length=500)
     stated_possession_id = values.int_range(possession_id, "possession_id", 1, 10**9)
     with store.mutation(actor) as who:
-        permit_section = electrification.live_electrical(store, electrical_code, "isolated")
+        permit_section = electrification.live_electrical(
+            store, electrical_code, "isolated"
+        )
         if permit_section.kind == "neutral":
             raise ConflictError(
                 f"{permit_section.code} is a neutral section and already dead; "
@@ -131,7 +133,12 @@ def request_permit(
             store,
             who,
             "isolation_permits",
-            ("power.permit_request", "isolation_permit", permit_reference, permit_section.code),
+            (
+                "power.permit_request",
+                "isolation_permit",
+                permit_reference,
+                permit_section.code,
+            ),
             reference=permit_reference,
             electrical_code=permit_section.code,
             possession_id=permit_possession.id,
@@ -163,10 +170,15 @@ def transition_permit(
     target_status = values.require_choice(target, PERMIT_STATUSES, field="status")
     earth_point_count = values.int_range(earth_points, "earth_points", 0, 100)
     permit_day = values.parse_date(on_date, field="on") if on_date else None
-    permit_minute = values.int_range(at_min, "at_min", 0, 1439) if at_min is not None else None
-    if target_status in ("active", "surrendered") and (permit_day is None or permit_minute is None):
+    permit_minute = (
+        values.int_range(at_min, "at_min", 0, 1439) if at_min is not None else None
+    )
+    if target_status in ("active", "surrendered") and (
+        permit_day is None or permit_minute is None
+    ):
         raise ValidationError(
-            f"marking a permit {target_status} needs a date and time", code="permit_moment"
+            f"marking a permit {target_status} needs a date and time",
+            code="permit_moment",
         )
     with store.mutation(actor) as who:
         moving_permit = get_permit(store, reference)
@@ -176,7 +188,9 @@ def transition_permit(
             target_status,
             _PERMIT_TRANSITIONS,
         )
-        permit_electrical = electrification.get_electrical(store, moving_permit.electrical_code)
+        permit_electrical = electrification.get_electrical(
+            store, moving_permit.electrical_code
+        )
         if target_status == "approved":
             second_person(
                 who,
@@ -194,7 +208,9 @@ def transition_permit(
                     "a permit cannot go active without earth points applied",
                     code="permit_unearthed",
                 )
-            permit_possession = possessions.get_possession(store, moving_permit.possession_id)
+            permit_possession = possessions.get_possession(
+                store, moving_permit.possession_id
+            )
             if permit_possession.status not in ("approved", "active"):
                 raise StateError(
                     f"possession {permit_possession.id} is {permit_possession.status}; a permit "
@@ -212,7 +228,9 @@ def transition_permit(
                     moving_permit.reference,
                 ),
             )
-            electrification.apply_electrical_status(store, permit_electrical.code, "isolated")
+            electrification.apply_electrical_status(
+                store, permit_electrical.code, "isolated"
+            )
         elif target_status == "surrendered":
             second_person(
                 who,
@@ -244,7 +262,9 @@ def transition_permit(
                 (permit_electrical.code,),
                 "n",
             )
-            darkening_events = power_events.open_darkening_events(store, permit_electrical.code)
+            darkening_events = power_events.open_darkening_events(
+                store, permit_electrical.code
+            )
             if not remaining_permits and permit_electrical.status == "isolated":
                 restored_status = "isolated" if darkening_events else "energised"
                 electrification.apply_electrical_status(

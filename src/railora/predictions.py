@@ -42,7 +42,12 @@ class Prediction(running.StopEventRecord):
     service_code: str = ""
     service_date: str = ""
 
-    presentation_drop_extra = ("service_id", "planned_min", "predicted_min", "issued_min")
+    presentation_drop_extra = (
+        "service_id",
+        "planned_min",
+        "predicted_min",
+        "issued_min",
+    )
     presentation_clocks = (
         ("planned", "planned_min"),
         ("predicted", "predicted_min"),
@@ -93,7 +98,9 @@ def _confidence(basis: str, horizon_min: int) -> str:
     if basis == "timetable":
         return "high" if horizon_min <= CONFIDENCE_HORIZON_MIN else "medium"
     if basis == "running":
-        return "high" if horizon_min <= 30 else "medium" if horizon_min <= 120 else "low"
+        return (
+            "high" if horizon_min <= 30 else "medium" if horizon_min <= 120 else "low"
+        )
     return "medium" if horizon_min <= CONFIDENCE_HORIZON_MIN else "low"
 
 
@@ -125,7 +132,12 @@ def _issue(
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             *running.stop_event_values(
-                reference, service.id, stop.seq, stop.station_code, event_kind, planned_min
+                reference,
+                service.id,
+                stop.seq,
+                stop.station_code,
+                event_kind,
+                planned_min,
             ),
             predicted_min,
             predicted_min - planned_min,
@@ -160,7 +172,9 @@ def issue_prediction(
         confidence, PREDICTION_CONFIDENCES, field="confidence"
     )
     issued = values.int_range(issued_min, "issued_min", 0, running.MAX_EVENT_MIN)
-    predicted = values.int_range(predicted_min, "predicted_min", 0, running.MAX_EVENT_MIN)
+    predicted = values.int_range(
+        predicted_min, "predicted_min", 0, running.MAX_EVENT_MIN
+    )
     with store.mutation(actor) as who:
         service = timetable.get_service(store, event.service_code, event.service_date)
         running.require_runnable(service)
@@ -194,7 +208,11 @@ def issue_prediction(
             issued_min=issued,
         )
     observability.log_event(
-        "prediction.issued", entity="prediction", reference=reference, actor=who, detail=basis
+        "prediction.issued",
+        entity="prediction",
+        reference=reference,
+        actor=who,
+        detail=basis,
     )
     return get_prediction(store, reference)
 
@@ -211,7 +229,12 @@ def _alteration_delay(store: Store, service: timetable.Service) -> int | None:
 
 
 def predict_service(
-    store: Store, actor: str | None, service_code: str, service_date: str, *, issued_min: int
+    store: Store,
+    actor: str | None,
+    service_code: str,
+    service_date: str,
+    *,
+    issued_min: int,
 ) -> list[Prediction]:
     """Propagate current running to every unreported stop event.
 
@@ -234,7 +257,8 @@ def predict_service(
         if delay is None:
             delay, basis = 0, "timetable"
         reported = {
-            (record.stop_seq, record.event_kind) for record in running.live_records(store, service)
+            (record.stop_seq, record.event_kind)
+            for record in running.live_records(store, service)
         }
         for stop in service.stops:
             for kind, planned in (
@@ -302,7 +326,9 @@ def withdraw_prediction(store: Store, actor: str | None, reference: str) -> Pred
                 f"prediction {current.reference} is already {current.status}",
                 code="prediction_not_live",
             )
-        store.execute("UPDATE predictions SET status = 'expired' WHERE id = ?", (current.id,))
+        store.execute(
+            "UPDATE predictions SET status = 'expired' WHERE id = ?", (current.id,)
+        )
         store.audit(who, "prediction.withdraw", "prediction", current.reference, "")
     return get_prediction(store, reference)
 

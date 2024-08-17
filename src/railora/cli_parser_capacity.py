@@ -7,9 +7,13 @@ from railora import cli_parser_helpers as helpers
 
 def add_capacity_commands(commands: helpers.SubParsers) -> None:
     """Declare the capacity group: planning, paths, boards, contract."""
-    capacity = helpers.group(commands, "capacity", "network capacity and timetable planning")
+    capacity = helpers.group(
+        commands, "capacity", "network capacity and timetable planning"
+    )
 
-    profile = helpers.leaf(capacity, "profile-create", "draft a capacity profile", "code")
+    profile = helpers.leaf(
+        capacity, "profile-create", "draft a capacity profile", "code"
+    )
     helpers.option_flags(
         profile,
         "--section-from",
@@ -37,7 +41,11 @@ def add_capacity_commands(commands: helpers.SubParsers) -> None:
     helpers.section_pair(profiles)
 
     utilisation = helpers.leaf(
-        capacity, "utilisation", "section utilisation in a window", "from_code", "to_code"
+        capacity,
+        "utilisation",
+        "section utilisation in a window",
+        "from_code",
+        "to_code",
     )
     helpers.option_flags(utilisation, "--date", required=True)
     helpers.option_flags(utilisation, "--period", "--window-start", "--window-end")
@@ -60,8 +68,12 @@ def add_capacity_commands(commands: helpers.SubParsers) -> None:
         required=True,
     )
     helpers.int_flags(request, "--priority")
-    helpers.leaf(capacity, "path-assess", "conflict depth for a path request", "reference")
-    retime = helpers.leaf(capacity, "path-retime", "retime an open path request", "reference")
+    helpers.leaf(
+        capacity, "path-assess", "conflict depth for a path request", "reference"
+    )
+    retime = helpers.leaf(
+        capacity, "path-retime", "retime an open path request", "reference"
+    )
     helpers.option_flags(retime, "--desired", required=True)
     helpers.leaf_table(
         capacity,
@@ -79,9 +91,15 @@ def add_capacity_commands(commands: helpers.SubParsers) -> None:
     helpers.option_flags(requests, "--kind", "--date")
 
     allocation = helpers.leaf(
-        capacity, "allocation-create", "draft a capacity allocation", "from_code", "to_code"
+        capacity,
+        "allocation-create",
+        "draft a capacity allocation",
+        "from_code",
+        "to_code",
     )
-    helpers.option_flags(allocation, "--date", "--window-start", "--window-end", required=True)
+    helpers.option_flags(
+        allocation, "--date", "--window-start", "--window-end", required=True
+    )
     helpers.int_flags(
         allocation, "--passenger", "--freight", "--empty", "--engineering", "--reserve"
     )
@@ -122,10 +140,14 @@ def add_capacity_commands(commands: helpers.SubParsers) -> None:
     helpers.status(assessments)
     helpers.option_flags(assessments, "--rating", "--service")
 
-    proposal = helpers.leaf(capacity, "proposal-create", "propose a capacity enhancement", "code")
+    proposal = helpers.leaf(
+        capacity, "proposal-create", "propose a capacity enhancement", "code"
+    )
     helpers.option_flags(proposal, "--title", "--kind", "--cost", required=True)
     helpers.int_flags(proposal, "--added-paths", required=True)
-    helpers.option_flags(proposal, "--benefit", "--section-from", "--section-to", "--note")
+    helpers.option_flags(
+        proposal, "--benefit", "--section-from", "--section-to", "--note"
+    )
     helpers.leaf_table(
         capacity,
         (
@@ -145,7 +167,9 @@ def add_capacity_commands(commands: helpers.SubParsers) -> None:
     access = helpers.leaf(
         capacity, "access-plan", "plan engineering access", "from_code", "to_code"
     )
-    helpers.option_flags(access, "--date", "--start", "--end", "--reason", required=True)
+    helpers.option_flags(
+        access, "--date", "--start", "--end", "--reason", required=True
+    )
     helpers.int_flags(access, "--possession")
     helpers.leaf_table(
         capacity,
@@ -178,4 +202,6 @@ def add_capacity_commands(commands: helpers.SubParsers) -> None:
     helpers.leaf(capacity, "export", "one capacity register as CSV", "kind")
     helpers.leaf(capacity, "snapshot", "all capacity registers, contract-validated")
     helpers.leaf(capacity, "contract", "capacity contract as JSON Schema")
-    helpers.leaf(capacity, "contract-check", "live snapshot judged against the contract")
+    helpers.leaf(
+        capacity, "contract-check", "live snapshot judged against the contract"
+    )

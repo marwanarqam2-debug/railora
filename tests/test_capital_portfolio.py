@@ -19,7 +19,9 @@ class BundleBoardTest(CapitalTestCase):
         bundle = board["bundles"][0]  # type: ignore[index]
         self.assertEqual(bundle["section"], "ALP-BRK")
         self.assertEqual(bundle["target_year"], 2027)
-        self.assertEqual(sorted(bundle["candidates"]), sorted([first.reference, second.reference]))
+        self.assertEqual(
+            sorted(bundle["candidates"]), sorted([first.reference, second.reference])
+        )
         self.assertEqual(bundle["combined_estimate_cents"], 150_000_00)
         # Eight percent of the smaller estimate is the shared access saving.
         self.assertEqual(bundle["shared_access_saving_cents"], 4_000_00)
@@ -158,7 +160,9 @@ class PortfolioCliTest(CapitalTestCase):
         self.assertEqual(concentration["largest_share_bp"], 10000)
         access = self.cli_partial("capital", "access", "--on", DAY)
         self.assertEqual(access["approved_waiting_for_access_cents"], 100_000_00)
-        scenario = self.cli_ok("capital", "scenario", "CP27", "--on", DAY, "--scale-bp", "5000")
+        scenario = self.cli_ok(
+            "capital", "scenario", "CP27", "--on", DAY, "--scale-bp", "5000"
+        )
         self.assertEqual(scenario["scale_bp"], 5000)
         self.assertEqual(scenario["funded_in_scenario"], 1)
 

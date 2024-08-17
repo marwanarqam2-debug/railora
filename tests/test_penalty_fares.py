@@ -67,11 +67,17 @@ class PenaltyFareTests(TicketingTestCase):
                 on_date="2027-01-08",
             )
         appealed = penalties.appeal_notice(
-            self.store, "jo", appealed_notice.reference, reason="had a pass", on_date="2027-01-07"
+            self.store,
+            "jo",
+            appealed_notice.reference,
+            reason="had a pass",
+            on_date="2027-01-07",
         )
         self.assertEqual(appealed.status, "appealed")
         with self.assert_error("penalty_not_payable"):
-            penalties.pay_notice(self.store, "jo", appealed_notice.reference, on_date="2027-01-07")
+            penalties.pay_notice(
+                self.store, "jo", appealed_notice.reference, on_date="2027-01-07"
+            )
         with self.assert_error("segregation_of_duties"):
             penalties.decide_appeal(
                 self.store,
@@ -108,18 +114,26 @@ class PenaltyFareTests(TicketingTestCase):
 
     def test_pay_on_time_and_late_fee(self) -> None:
         paid_notice = self.issue()
-        paid = penalties.pay_notice(self.store, "jo", paid_notice.reference, on_date="2027-01-14")
-        self.assertEqual((paid.status, paid.late_fee_cents, paid.total_cents), ("paid", 0, 2200))
+        paid = penalties.pay_notice(
+            self.store, "jo", paid_notice.reference, on_date="2027-01-14"
+        )
+        self.assertEqual(
+            (paid.status, paid.late_fee_cents, paid.total_cents), ("paid", 0, 2200)
+        )
         late = self.issue(passenger_name="Late Payer")
         overdue = penalties.overdue_notices(self.store, "2027-01-20")
         self.assertEqual([item["reference"] for item in overdue], [late.reference])
         self.assertEqual(overdue[0]["days_overdue"], 6)
         self.assertEqual(overdue[0]["late_fee_if_paid_cents"], 1100)
-        paid_late = penalties.pay_notice(self.store, "jo", late.reference, on_date="2027-01-20")
+        paid_late = penalties.pay_notice(
+            self.store, "jo", late.reference, on_date="2027-01-20"
+        )
         self.assertEqual(paid_late.total_cents, 3300)
 
     def test_large_payment_needs_second_person(self) -> None:
-        tickets.add_fare(self.store, "sam", "BIG", "Big fare", base_cents=4000, per_zone_cents=0)
+        tickets.add_fare(
+            self.store, "sam", "BIG", "Big fare", base_cents=4000, per_zone_cents=0
+        )
         notice = penalties.issue_notice(
             self.store,
             "sam",
@@ -140,7 +154,9 @@ class PenaltyFareTests(TicketingTestCase):
 
     def test_report_and_revenue_stream(self) -> None:
         reported_notice = self.issue()
-        penalties.pay_notice(self.store, "jo", reported_notice.reference, on_date="2027-01-20")
+        penalties.pay_notice(
+            self.store, "jo", reported_notice.reference, on_date="2027-01-20"
+        )
         self.issue(passenger_name="Still Owes", reason="overstay")
         report = penalties.penalty_report(self.store, DAY, DAY)
         self.assertEqual(report["notices"], 2)

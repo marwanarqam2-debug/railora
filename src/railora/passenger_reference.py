@@ -251,7 +251,8 @@ def _standards() -> dict[str, values.Report]:
         "feed_staleness": {
             "standard": "feed staleness",
             "value": ", ".join(
-                f"{kind} {minutes}m" for kind, minutes in feed_contract.STALE_AFTER_MIN.items()
+                f"{kind} {minutes}m"
+                for kind, minutes in feed_contract.STALE_AFTER_MIN.items()
             ),
             "unit": "minutes",
             "note": "age past which a published feed kind is stale",

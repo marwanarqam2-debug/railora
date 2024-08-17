@@ -44,7 +44,9 @@ class SpeedRestriction(records.ReferencedRecord):
     presentation_drop_extra = ("section_id",)
 
     def in_force_on(self, day: date) -> bool:
-        return self.status == "active" and self.imposed_on <= str(day) <= self.expires_on
+        return (
+            self.status == "active" and self.imposed_on <= str(day) <= self.expires_on
+        )
 
 
 _restriction_from_row = records.row_factory(SpeedRestriction)
@@ -54,7 +56,9 @@ _RESTRICTION_SELECT = (
     "JOIN sections s ON s.id = r.section_id "
 )
 get_restriction = records.reference_getter(
-    _RESTRICTION_SELECT + "WHERE r.reference = ?", _restriction_from_row, "speed restriction"
+    _RESTRICTION_SELECT + "WHERE r.reference = ?",
+    _restriction_from_row,
+    "speed restriction",
 )
 
 
@@ -104,7 +108,9 @@ def impose_on_section(
             code="restriction_not_slower",
         )
     if expires <= imposed:
-        raise ValidationError("a restriction must expire after it is imposed", code="expiry_order")
+        raise ValidationError(
+            "a restriction must expire after it is imposed", code="expiry_order"
+        )
     reference = records.new_reference(store, "speed_restrictions", "SR")
     insert_register(
         store,
@@ -193,7 +199,8 @@ def lift_restriction(
         )
         if lifted.isoformat() < restriction.imposed_on:
             raise ValidationError(
-                "a restriction cannot be lifted before it was imposed", code="lift_order"
+                "a restriction cannot be lifted before it was imposed",
+                code="lift_order",
             )
         store.execute(
             "UPDATE speed_restrictions SET status = 'lifted', lifted_by = ?, "
@@ -201,7 +208,11 @@ def lift_restriction(
             (who, lifted.isoformat(), remark, restriction.id),
         )
         store.audit(
-            who, "asset.restriction_lift", "asset", restriction.asset_code, restriction.reference
+            who,
+            "asset.restriction_lift",
+            "asset",
+            restriction.asset_code,
+            restriction.reference,
         )
     return get_restriction(store, restriction.reference)
 
@@ -211,7 +222,9 @@ _list_restrictions = records.list_factory(
     _restriction_from_row,
     "r.expires_on, r.id",
     (
-        records.choice_filter("status", "r.status", RESTRICTION_STATUSES, field="status"),
+        records.choice_filter(
+            "status", "r.status", RESTRICTION_STATUSES, field="status"
+        ),
         records.section_filter(
             "r.section_id",
             lambda store, section_from, section_to: (

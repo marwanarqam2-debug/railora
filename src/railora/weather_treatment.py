@@ -26,7 +26,13 @@ from railora import weather_restrictions as restrictions
 from railora.errors import ConflictError, StateError, ValidationError, second_person
 from railora.store import Store, utc_now_iso
 
-TREATMENT_KINDS = ("sanding", "railhead_treatment", "de_icing", "snow_clearing", "leaf_clearing")
+TREATMENT_KINDS = (
+    "sanding",
+    "railhead_treatment",
+    "de_icing",
+    "snow_clearing",
+    "leaf_clearing",
+)
 TREATMENT_STATUSES = ("planned", "authorised", "completed", "cancelled")
 # kind -> phenomena it answers, and the adhesion-risk reduction a
 # completed run earns for the following twelve hours.
@@ -112,7 +118,9 @@ def _service_clashes(
     ):
         service_window = stock.service_window(treatment_service)
         if service_window and weather.windows_overlap(service_window, window):
-            clashes.append(f"service {treatment_service.code} on {treatment_service.service_date}")
+            clashes.append(
+                f"service {treatment_service.code} on {treatment_service.service_date}"
+            )
     return clashes
 
 
@@ -145,7 +153,8 @@ def _require_clear(
     clashes = _service_clashes(store, unit_code, driver_code, window, day)
     if clashes:
         raise ConflictError(
-            f"the unit or driver is committed to {clashes[0]} then", code="treatment_committed"
+            f"the unit or driver is committed to {clashes[0]} then",
+            code="treatment_committed",
         )
     for treatment_row in store.fetchall(
         "SELECT id, possession_date, start_min, end_min FROM possessions "
@@ -153,8 +162,12 @@ def _require_clear(
         (section.id,),
     ):
         possession_window = (
-            weather.moment(str(treatment_row["possession_date"]), int(treatment_row["start_min"])),
-            weather.moment(str(treatment_row["possession_date"]), int(treatment_row["end_min"])),
+            weather.moment(
+                str(treatment_row["possession_date"]), int(treatment_row["start_min"])
+            ),
+            weather.moment(
+                str(treatment_row["possession_date"]), int(treatment_row["end_min"])
+            ),
         )
         if weather.windows_overlap(possession_window, window):
             raise ConflictError(
@@ -216,7 +229,8 @@ def plan_run(
         driver = crew.get_member(store, driver_code)
         if driver.role != "driver":
             raise ValidationError(
-                f"{driver.code} is a {driver.role}, not a driver", code="treatment_driver"
+                f"{driver.code} is a {driver.role}, not a driver",
+                code="treatment_driver",
             )
         unqualified = [
             end_code
@@ -230,7 +244,9 @@ def plan_run(
             )
         treatment_reading: weather.WeatherReading | None = None
         if reading_reference:
-            treatment_reading = weather.active_reading(store, reading_reference, "treated under")
+            treatment_reading = weather.active_reading(
+                store, reading_reference, "treated under"
+            )
             answers = _KIND_ANSWERS[run_kind][0]
             if treatment_reading.phenomenon not in answers:
                 raise ValidationError(
@@ -238,7 +254,10 @@ def plan_run(
                     code="treatment_phenomenon",
                 )
             acted = weather.section_for_reading(
-                store, treatment_reading, treatment_section.from_code, treatment_section.to_code
+                store,
+                treatment_reading,
+                treatment_section.from_code,
+                treatment_section.to_code,
             )
             if acted.id != treatment_section.id:
                 raise ConflictError(
@@ -330,7 +349,9 @@ def transition_run(
                 code="treatment_state",
             )
         if wanted == "authorised":
-            second_person(who, treatment_run.planned_by, "authorising needs a second person")
+            second_person(
+                who, treatment_run.planned_by, "authorising needs a second person"
+            )
             treatment_section = network.get_section(store, treatment_run.section_id)
             _require_clear(
                 store,
@@ -348,12 +369,14 @@ def transition_run(
         elif wanted == "completed":
             if completed_end_min is None:
                 raise ValidationError(
-                    "completing a run states when it finished (--end)", code="treatment_window"
+                    "completing a run states when it finished (--end)",
+                    code="treatment_window",
                 )
             finished = values.int_range(completed_end_min, "completed_end_min", 1, 2879)
             if not treatment_run.start_min < finished <= treatment_run.start_min + 720:
                 raise ValidationError(
-                    "a run finishes after it starts, within 12 hours", code="treatment_window"
+                    "a run finishes after it starts, within 12 hours",
+                    code="treatment_window",
                 )
             laid = values.int_range(sand_kg, "sand_kg", 0, 100000)
             if treatment_run.kind in _SAND_KINDS and laid == 0:
@@ -369,7 +392,13 @@ def transition_run(
             store.execute(
                 "UPDATE treatment_runs SET status = 'completed', completed_by = ?, "
                 "completed_end_min = ?, sand_kg = ?, note = ? WHERE id = ?",
-                (who, finished, laid, transition_remark or treatment_run.note, treatment_run.id),
+                (
+                    who,
+                    finished,
+                    laid,
+                    transition_remark or treatment_run.note,
+                    treatment_run.id,
+                ),
             )
         else:
             store.execute(
@@ -392,7 +421,9 @@ list_runs = records.list_factory(
     "t.run_on, t.start_min, t.reference",
     (
         records.choice_filter("status", "t.status", TREATMENT_STATUSES, field="status"),
-        records.choice_filter("kind", "t.kind", TREATMENT_KINDS, field="treatment kind"),
+        records.choice_filter(
+            "kind", "t.kind", TREATMENT_KINDS, field="treatment kind"
+        ),
         records.date_filter("on_date", "t.run_on"),
         records.code_filter("unit_code", "t.unit_code", field="unit code"),
         records.code_filter("driver_code", "t.driver_code", field="driver code"),
@@ -416,10 +447,13 @@ def adhesion_state(
         and treatment_reading.adhesion_risk is not None
         and (
             treatment_reading.section_id == state_section.id
-            or treatment_reading.station_code in (state_section.from_code, state_section.to_code)
+            or treatment_reading.station_code
+            in (state_section.from_code, state_section.to_code)
         )
-        and weather.moment(treatment_reading.valid_on, treatment_reading.start_min) <= judged_at
-        and judged_at < weather.moment(treatment_reading.valid_on, treatment_reading.end_min) + 1440
+        and weather.moment(treatment_reading.valid_on, treatment_reading.start_min)
+        <= judged_at
+        and judged_at
+        < weather.moment(treatment_reading.valid_on, treatment_reading.end_min) + 1440
     ]
     treatment_latest = max(
         treatment_candidates,
@@ -439,7 +473,9 @@ def adhesion_state(
             section_from=state_section.from_code,
             section_to=state_section.to_code,
         )
-        if treatment_run.ends_at <= judged_at < treatment_run.ends_at + _TREATMENT_EFFECT_MIN
+        if treatment_run.ends_at
+        <= judged_at
+        < treatment_run.ends_at + _TREATMENT_EFFECT_MIN
     ]
     treatment = max(recent, key=lambda run: run.ends_at, default=None)
     reduction = _KIND_ANSWERS[treatment.kind][1] if treatment else 0

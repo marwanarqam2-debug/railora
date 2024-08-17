@@ -12,7 +12,11 @@ from __future__ import annotations
 
 from railora import data_quality_implications as implications
 from railora_fixtures import RailoraTestCase
-from test_data_quality_refs import ScratchCase, assert_families_wired, assert_only_error_family
+from test_data_quality_refs import (
+    ScratchCase,
+    assert_families_wired,
+    assert_only_error_family,
+)
 
 # (family, ((ddl, rows, counts), ...)) per shape; severity follows the table.
 WARNING_GROUPS = (
@@ -176,7 +180,9 @@ NEIGHBOUR_SCENARIOS = (
 
 class ImplicationFamilyWiringTests(RailoraTestCase):
     def test_implication_families_reach_the_catalogue_in_order(self) -> None:
-        assert_families_wired(self, implications.IMPLICATION_FAMILIES, "status_reason_missing")
+        assert_families_wired(
+            self, implications.IMPLICATION_FAMILIES, "status_reason_missing"
+        )
 
 
 class ImplicationScenarioTests(ScratchCase):
@@ -380,7 +386,9 @@ class ImplicationGroupScenarioTests(ScratchCase):
                 with self.subTest(family=family, ddl=ddl):
                     self.tearDown()
                     self.setUp()
-                    stated = {column: count for column, count in counts.items() if count}
+                    stated = {
+                        column: count for column, count in counts.items() if count
+                    }
                     self.expect(ddl, rows, family, stated, "warning", partial=False)
 
     def test_stated_groups_and_orders_are_honest(self) -> None:

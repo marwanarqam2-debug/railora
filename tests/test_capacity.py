@@ -115,14 +115,20 @@ class ProfileTest(CapacityStage):
             window_end_min=600,
         )
         # Only published IC1 counts; drafts ask, they do not use.
-        self.assertEqual(board["paths_by_kind"], {"passenger": 1, "freight": 0, "empty": 0})
+        self.assertEqual(
+            board["paths_by_kind"], {"passenger": 1, "freight": 0, "empty": 0}
+        )
         self.assertEqual(board["occupied_minutes"], 15)
         self.assertEqual(board["occupation_bp"], 625)
 
     def test_headway_gaps_named(self) -> None:
         timetable.create_service(self.store, "sam", "IC2", DAY)
-        timetable.add_stop(self.store, "sam", "IC2", DAY, "ALP", departure_min=560, platform=1)
-        timetable.add_stop(self.store, "sam", "IC2", DAY, "BRK", arrival_min=575, platform=2)
+        timetable.add_stop(
+            self.store, "sam", "IC2", DAY, "ALP", departure_min=560, platform=1
+        )
+        timetable.add_stop(
+            self.store, "sam", "IC2", DAY, "BRK", arrival_min=575, platform=2
+        )
         scheduling.transition_service(self.store, "sam", "IC2", DAY, "published")
         analysis = capacity.headway_analysis(self.store, "ALP", "BRK", on_date=DAY)
         self.assert_fields(analysis, traversals=2, gaps_measured=1, min_gap_min=20)
@@ -139,7 +145,9 @@ class PathRequestTest(CapacityStage):
         return paths.submit_request(
             self.store,
             "sam",
-            paths.RequestDraft("freight", "ALP", "CRD", DAY, 480, 720, desired, priority=3),
+            paths.RequestDraft(
+                "freight", "ALP", "CRD", DAY, 480, 720, desired, priority=3
+            ),
         )
 
     def test_blocked_at_submission_with_nearest_yes(self) -> None:
@@ -156,11 +164,15 @@ class PathRequestTest(CapacityStage):
 
     def test_retime_then_accept_second_person(self) -> None:
         request = self.submit()
-        moved = paths.retime_request(self.store, "sam", request.reference, desired_min=528)
+        moved = paths.retime_request(
+            self.store, "sam", request.reference, desired_min=528
+        )
         self.assertEqual(moved.status, "submitted")
         with self.assert_error("segregation_of_duties"):
             paths.decide_request(self.store, "sam", request.reference, "accepted")
-        accepted = paths.decide_request(self.store, "pat", request.reference, "accepted")
+        accepted = paths.decide_request(
+            self.store, "pat", request.reference, "accepted"
+        )
         self.assertEqual(accepted.status, "accepted")
         self.assertEqual(accepted.decided_by, "pat")
 
@@ -174,7 +186,9 @@ class PathRequestTest(CapacityStage):
         )
         self.assertEqual(rejected.decision_note, "no freight path")
         other = self.submit(desired=690)
-        withdrawn = paths.decide_request(self.store, "sam", other.reference, "withdrawn")
+        withdrawn = paths.decide_request(
+            self.store, "sam", other.reference, "withdrawn"
+        )
         self.assertEqual(withdrawn.status, "withdrawn")
 
     def test_request_window_refusals(self) -> None:
@@ -219,18 +233,24 @@ class AllocationTest(CapacityStage):
         self.assertEqual(shares["passenger"]["committed"], 1)
         self.assertEqual(shares["passenger"]["headroom"], 9)
         self.assertEqual(shares["reserve"]["share_bp"], 556)
-        approved = allocation.set_allocation_status(self.store, "pat", item.reference, "approved")
+        approved = allocation.set_allocation_status(
+            self.store, "pat", item.reference, "approved"
+        )
         self.assertEqual(approved.approved_by, "pat")
 
     def test_over_capacity_and_overlap_refused(self) -> None:
         wide = self.draft(passenger_paths=40)
         with self.assert_error("allocation_over_capacity"):
-            allocation.set_allocation_status(self.store, "pat", wide.reference, "approved")
+            allocation.set_allocation_status(
+                self.store, "pat", wide.reference, "approved"
+            )
         first = self.draft(passenger_paths=10)
         allocation.set_allocation_status(self.store, "pat", first.reference, "approved")
         second = self.draft(freight_paths=5)
         with self.assert_error("allocation_overlap"):
-            allocation.set_allocation_status(self.store, "pat", second.reference, "approved")
+            allocation.set_allocation_status(
+                self.store, "pat", second.reference, "approved"
+            )
 
     def test_board_names_unallocated_sections(self) -> None:
         board = allocation.allocation_board(self.store, on_date=DAY)
@@ -243,13 +263,19 @@ class RobustnessTest(CapacityStage):
         measured = robustness.service_robustness(self.store, "IC1", DAY)
         # Legs: 15 scheduled vs 10 fastest, 13 vs 8; dwell 2 vs 1.
         self.assert_fields(
-            measured, total_buffer_min=11, min_buffer_min=1, journey_min=30, rating="tight"
+            measured,
+            total_buffer_min=11,
+            min_buffer_min=1,
+            journey_min=30,
+            rating="tight",
         )
         self.assertEqual(measured["recovery_bp"], 3667)
 
     def test_delay_absorbed_leg_by_leg(self) -> None:
         scenario = robustness.delay_scenario(self.store, "IC1", DAY, delay_min=7)
-        self.assert_fields(scenario, arrival_delay_min=0, absorbed_min=7, fully_absorbed=True)
+        self.assert_fields(
+            scenario, arrival_delay_min=0, absorbed_min=7, fully_absorbed=True
+        )
         self.assertEqual(scenario["absorbed_at"], "BRK-CRD")
         worse = robustness.delay_scenario(self.store, "IC1", DAY, delay_min=20)
         self.assertEqual(worse["arrival_delay_min"], 9)
@@ -261,7 +287,9 @@ class RobustnessTest(CapacityStage):
         )
         self.assertEqual(assessment.rating, "tight")
         with self.assert_error("segregation_of_duties"):
-            robustness.set_assessment_status(self.store, "sam", assessment.reference, "accepted")
+            robustness.set_assessment_status(
+                self.store, "sam", assessment.reference, "accepted"
+            )
         accepted = robustness.set_assessment_status(
             self.store, "pat", assessment.reference, "accepted"
         )
@@ -292,7 +320,9 @@ class EnhancementAccessTest(CapacityStage):
         with self.assert_error("illegal_transition"):
             enhancements.set_proposal_status(self.store, "pat", "LOOP1", "approved")
         enhancements.set_proposal_status(self.store, "sam", "LOOP1", "appraised")
-        approved = enhancements.set_proposal_status(self.store, "pat", "LOOP1", "approved")
+        approved = enhancements.set_proposal_status(
+            self.store, "pat", "LOOP1", "approved"
+        )
         self.assertEqual(approved.status, "approved")
         board = enhancements.proposal_board(self.store)
         self.assertEqual(board["approved_added_paths_per_hour"], 2)
@@ -316,7 +346,9 @@ class EnhancementAccessTest(CapacityStage):
             free_access=False,
         )
         enhancements.set_access_status(self.store, "pat", access.reference, "approved")
-        completed = enhancements.set_access_status(self.store, "sam", access.reference, "completed")
+        completed = enhancements.set_access_status(
+            self.store, "sam", access.reference, "completed"
+        )
         self.assertEqual(completed.status, "completed")
         board = enhancements.access_board(self.store, on_date=DAY)
         self.assert_fields(board, access_minutes=120, paths_displaced=1)

@@ -29,16 +29,25 @@ class FingerprintPropertyTests(unittest.TestCase):
             }
             items = list(payload.items())
             rng.shuffle(items)
-            self.assertEqual(payload_fingerprint(payload), payload_fingerprint(dict(items)))
+            self.assertEqual(
+                payload_fingerprint(payload), payload_fingerprint(dict(items))
+            )
 
     def test_any_value_change_changes_the_fingerprint(self) -> None:
         rng = random.Random(7)
         for _ in range(50):
             payload = {"stations": [{"code": "ALP", "platforms": rng.randint(1, 9)}]}
             changed = {
-                "stations": [{"code": "ALP", "platforms": payload["stations"][0]["platforms"] + 1}]
+                "stations": [
+                    {
+                        "code": "ALP",
+                        "platforms": payload["stations"][0]["platforms"] + 1,
+                    }
+                ]
             }
-            self.assertNotEqual(payload_fingerprint(payload), payload_fingerprint(changed))
+            self.assertNotEqual(
+                payload_fingerprint(payload), payload_fingerprint(changed)
+            )
 
 
 class SplitCentsPropertyTests(unittest.TestCase):
@@ -48,12 +57,15 @@ class SplitCentsPropertyTests(unittest.TestCase):
             shares = [rng.randint(0, 10000) for _ in range(rng.randint(1, 6))]
             total_share = sum(shares) or 1
             normalised = [
-                (f"OP{index}", share * 10000 // total_share) for index, share in enumerate(shares)
+                (f"OP{index}", share * 10000 // total_share)
+                for index, share in enumerate(shares)
             ]
             total = rng.randint(-100000, 100000)
             lines = split_cents(total, normalised)
             self.assertEqual(sum(amount for _code, _share, amount in lines), total)
-            self.assertEqual([code for code, _s, _a in lines], [code for code, _s in normalised])
+            self.assertEqual(
+                [code for code, _s, _a in lines], [code for code, _s in normalised]
+            )
 
 
 class DepartureBoardPropertyTests(ServiceTestCase):
@@ -70,13 +82,16 @@ class DepartureBoardPropertyTests(ServiceTestCase):
         board = reports.departure_board(self.store, "ALP", DAY, limit=100)
         shown = [row for row in board if "service" in row]
         self.assertEqual(
-            [row["departure"] for row in shown], sorted(row["departure"] for row in shown)
+            [row["departure"] for row in shown],
+            sorted(row["departure"] for row in shown),
         )
         for limit in (1, 3, 8):
             capped = reports.departure_board(self.store, "ALP", DAY, limit=limit)
             entries = [row for row in capped if "service" in row]
             self.assertEqual(len(entries), min(limit, len(shown)))
-            self.assertEqual(bool(capped and capped[-1].get("truncated")), limit < len(shown))
+            self.assertEqual(
+                bool(capped and capped[-1].get("truncated")), limit < len(shown)
+            )
 
 
 class OverlapBoundaryTests(ServiceTestCase):

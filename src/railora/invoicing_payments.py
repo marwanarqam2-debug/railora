@@ -16,15 +16,21 @@ from railora.store import Store, utc_now_iso
 PAYMENT_METHODS = ("cash", "card", "bank_transfer")
 
 
-def _open_invoice(store: Store, reference: str, action: str) -> invoicing.FreightInvoice:
+def _open_invoice(
+    store: Store, reference: str, action: str
+) -> invoicing.FreightInvoice:
     invoice = invoicing.get_invoice(store, reference)
     if invoice.status not in invoicing.OPEN_INVOICES:
-        raise StateError(f"cannot {action} a {invoice.status} invoice", code="invoice_not_open")
+        raise StateError(
+            f"cannot {action} a {invoice.status} invoice", code="invoice_not_open"
+        )
     return invoice
 
 
 def _positive_amount(amount_cents: int) -> int:
-    return values.require_int_range(amount_cents, field="amount_cents", minimum=1, maximum=10**12)
+    return values.require_int_range(
+        amount_cents, field="amount_cents", minimum=1, maximum=10**12
+    )
 
 
 def _require_within_balance(
@@ -91,7 +97,9 @@ def credit_note(
     issued = invoicing.day_or_today(issued_on, "issued date")
     with store.mutation(actor) as who:
         invoice = _open_invoice(store, reference, "credit")
-        second_person(who, invoice.created_by, "the invoice creator cannot issue its credit note")
+        second_person(
+            who, invoice.created_by, "the invoice creator cannot issue its credit note"
+        )
         _require_within_balance(invoice, amount, "credit", "invoice_overcredit")
         store.execute(
             "INSERT INTO freight_credit_notes(invoice_id, amount_cents, reason, issued_on, "
@@ -99,7 +107,10 @@ def credit_note(
             (invoice.id, amount, note_reason, issued.isoformat(), who, utc_now_iso()),
         )
         if amount == invoice.balance_cents:
-            store.execute("UPDATE freight_invoices SET status = 'paid' WHERE id = ?", (invoice.id,))
+            store.execute(
+                "UPDATE freight_invoices SET status = 'paid' WHERE id = ?",
+                (invoice.id,),
+            )
         store.audit(
             who,
             "freight.invoice_credit",
@@ -137,5 +148,11 @@ def void_invoice(
             "void_reason = ? WHERE id = ?",
             (who, utc_now_iso(), void_reason, invoice.id),
         )
-        store.audit(who, "freight.invoice_void", "freight_invoice", invoice.reference, void_reason)
+        store.audit(
+            who,
+            "freight.invoice_void",
+            "freight_invoice",
+            invoice.reference,
+            void_reason,
+        )
     return invoicing.get_invoice(store, invoice.reference)

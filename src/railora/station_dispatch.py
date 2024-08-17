@@ -53,7 +53,12 @@ class PlatformDispatch(records.ReferencedRecord):
     hold_reason: str
     created_by: str
 
-    presentation_drop_extra = ("service_id", "ready_min", "dispatched_min", "booked_departure_min")
+    presentation_drop_extra = (
+        "service_id",
+        "ready_min",
+        "dispatched_min",
+        "booked_departure_min",
+    )
 
     @property
     def checklist_complete(self) -> bool:
@@ -106,7 +111,9 @@ def plan_dispatch(
     dispatcher_code: str,
 ) -> PlatformDispatch:
     """Open a dispatch record for a service that stops at this platform."""
-    wanted_platform = require_int_range(platform, field="platform", minimum=1, maximum=40)
+    wanted_platform = require_int_range(
+        platform, field="platform", minimum=1, maximum=40
+    )
     with store.mutation(actor) as who:
         station = network.get_station(store, station_code)
         if wanted_platform > station.platforms:
@@ -157,7 +164,9 @@ def plan_dispatch(
                 utc_now_iso(),
             ),
         )
-        detail = f"{service.code} {service.service_date} {station.code} p{wanted_platform}"
+        detail = (
+            f"{service.code} {service.service_date} {station.code} p{wanted_platform}"
+        )
         store.audit(who, "dispatch.plan", "platform_dispatch", reference, detail)
     return get_dispatch(store, reference)
 
@@ -178,7 +187,9 @@ def record_checklist(
         "signal_observed": signal_observed,
     }
     if not any(steps.values()):
-        raise ConflictError("name at least one checklist step", code="dispatch_no_steps")
+        raise ConflictError(
+            "name at least one checklist step", code="dispatch_no_steps"
+        )
     with store.mutation(actor) as who:
         dispatch = get_dispatch(store, reference)
         if dispatch.status not in ("planned", "held"):
@@ -198,7 +209,9 @@ def record_checklist(
             ),
         )
         done = ", ".join(step for step, ticked in steps.items() if ticked)
-        store.audit(who, "dispatch.checklist", "platform_dispatch", dispatch.reference, done)
+        store.audit(
+            who, "dispatch.checklist", "platform_dispatch", dispatch.reference, done
+        )
     return get_dispatch(store, reference)
 
 
@@ -223,7 +236,8 @@ def transition_dispatch(
         if wanted == "ready":
             if not dispatch.checklist_complete:
                 raise ConflictError(
-                    "train is not ready: still missing " + ", ".join(dispatch.missing_steps),
+                    "train is not ready: still missing "
+                    + ", ".join(dispatch.missing_steps),
                     code="dispatch_checklist_incomplete",
                 )
             if minute is None:
@@ -232,7 +246,9 @@ def transition_dispatch(
                 )
         elif wanted == "held":
             if not why:
-                raise ConflictError("holding a train needs a reason", code="dispatch_hold_reason")
+                raise ConflictError(
+                    "holding a train needs a reason", code="dispatch_hold_reason"
+                )
         elif wanted == "dispatched":
             if minute is None:
                 raise ConflictError(
@@ -240,7 +256,8 @@ def transition_dispatch(
                 )
             if dispatch.ready_min is not None and minute < dispatch.ready_min:
                 raise ConflictError(
-                    "a train cannot leave before it was ready", code="dispatch_before_ready"
+                    "a train cannot leave before it was ready",
+                    code="dispatch_before_ready",
                 )
 
     def extra(_who: str, _dispatch: PlatformDispatch, wanted: str) -> dict[str, object]:
@@ -265,7 +282,9 @@ def transition_dispatch(
         actor,
         target,
         lambda: get_dispatch(store, reference),
-        lambda _row, _move: why or (values.format_clock(minute) if minute is not None else ""),
+        lambda _row, _move: (
+            why or (values.format_clock(minute) if minute is not None else "")
+        ),
         guard,
         extra,
     )
@@ -276,7 +295,11 @@ list_dispatches = records.station_list_factory(
     _dispatch_from_row,
     "s.service_date, st.departure_min, d.station_code, d.platform",
     (
-        ("status", "d.status", values.choice_validator(DISPATCH_STATUSES, field="status")),
+        (
+            "status",
+            "d.status",
+            values.choice_validator(DISPATCH_STATUSES, field="status"),
+        ),
         ("service_date", "s.service_date", values.date_validator(field="service_date")),
     ),
     station_column="d.station_code",

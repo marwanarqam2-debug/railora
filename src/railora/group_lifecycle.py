@@ -66,13 +66,16 @@ def pay_group(store: Store, actor: str | None, reference: str) -> groups.GroupBo
     return groups.get_group(store, reference)
 
 
-def cancel_group(store: Store, actor: str | None, reference: str) -> groups.GroupBooking:
+def cancel_group(
+    store: Store, actor: str | None, reference: str
+) -> groups.GroupBooking:
     """Cancel a group, refunding member tickets when it was paid."""
     with store.mutation(actor) as who:
         cancelling = groups.get_group(store, reference)
         if cancelling.status == "cancelled":
             raise StateError(
-                f"group {cancelling.reference} is already cancelled", code="group_cancelled"
+                f"group {cancelling.reference} is already cancelled",
+                code="group_cancelled",
             )
         if cancelling.status == "paid":
             for member in groups.members(store, cancelling.id):
@@ -85,7 +88,11 @@ def cancel_group(store: Store, actor: str | None, reference: str) -> groups.Grou
             (who, utc_now_iso(), cancelling.id),
         )
         store.audit(
-            who, "ticket.group_cancel", "group_booking", cancelling.reference, cancelling.status
+            who,
+            "ticket.group_cancel",
+            "group_booking",
+            cancelling.reference,
+            cancelling.status,
         )
     return groups.get_group(store, reference)
 

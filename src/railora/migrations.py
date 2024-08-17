@@ -137,7 +137,9 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 home_station TEXT NOT NULL REFERENCES stations(code),
                 {
                 ms.checked(
-                    "status", "'available', 'maintenance', 'failed', 'withdrawn'", "available"
+                    "status",
+                    "'available', 'maintenance', 'failed', 'withdrawn'",
+                    "available",
                 )
             }
                 {ms.CREATED_END}
@@ -227,7 +229,9 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.PRICE_NONNEG}
                 {
                 ms.checked(
-                    "status", "'booked', 'loaded', 'in_transit', 'delivered', 'cancelled'", "booked"
+                    "status",
+                    "'booked', 'loaded', 'in_transit', 'delivered', 'cancelled'",
+                    "booked",
                 )
             }
                 booked_by TEXT NOT NULL,

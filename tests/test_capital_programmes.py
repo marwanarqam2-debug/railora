@@ -88,7 +88,9 @@ class ProgrammeTest(CapitalTestCase):
     def test_close_refuses_open_candidates(self) -> None:
         self.candidate()
         with self.assert_error("programme_open_candidates"):
-            capital.set_programme_status(self.store, "pat", "CP27", "closed", on_date="2028-12-31")
+            capital.set_programme_status(
+                self.store, "pat", "CP27", "closed", on_date="2028-12-31"
+            )
 
     def test_list_filter(self) -> None:
         self.assertEqual(
@@ -145,13 +147,22 @@ class YearBudgetTest(CapitalTestCase):
         )
         self.assertEqual(moved["moved_cents"], 100_000_00)
         self.assertEqual(moved["reason"], "rail renewal slipped")
-        self.assertEqual(capital.get_year(self.store, "CP27", 2027).budget_cents, 400_000_00)
-        self.assertEqual(capital.get_year(self.store, "CP27", 2028).budget_cents, 600_000_00)
+        self.assertEqual(
+            capital.get_year(self.store, "CP27", 2027).budget_cents, 400_000_00
+        )
+        self.assertEqual(
+            capital.get_year(self.store, "CP27", 2028).budget_cents, 600_000_00
+        )
 
     def test_reprofile_refusals(self) -> None:
         with self.assert_error("reprofile_same_year"):
             capital.reprofile_budget(
-                self.store, "sam", "CP27", from_year=2027, to_year=2027, amount_cents=100
+                self.store,
+                "sam",
+                "CP27",
+                from_year=2027,
+                to_year=2027,
+                amount_cents=100,
             )
         candidate = self.approved_candidate()
         self.allocate(candidate, 100_000_00)
@@ -167,7 +178,12 @@ class YearBudgetTest(CapitalTestCase):
         capital.set_year_status(self.store, "sam", "CP27", 2028, "frozen")
         with self.assert_error("programme_year_frozen"):
             capital.reprofile_budget(
-                self.store, "sam", "CP27", from_year=2027, to_year=2028, amount_cents=100
+                self.store,
+                "sam",
+                "CP27",
+                from_year=2027,
+                to_year=2028,
+                amount_cents=100,
             )
 
     def test_missing_year_named(self) -> None:
@@ -184,13 +200,21 @@ class TrancheTest(CapitalTestCase):
         )
         self.assertEqual(tranche.status, "pledged")
         with self.assert_error("segregation_of_duties"):
-            funding.set_tranche_status(self.store, "sam", tranche.reference, "confirmed")
-        confirmed = funding.set_tranche_status(self.store, "pat", tranche.reference, "confirmed")
+            funding.set_tranche_status(
+                self.store, "sam", tranche.reference, "confirmed"
+            )
+        confirmed = funding.set_tranche_status(
+            self.store, "pat", tranche.reference, "confirmed"
+        )
         self.assertEqual(confirmed.confirmed_by, "pat")
-        drawn = funding.set_tranche_status(self.store, "sam", tranche.reference, "drawn")
+        drawn = funding.set_tranche_status(
+            self.store, "sam", tranche.reference, "drawn"
+        )
         self.assertEqual(drawn.status, "drawn")
         with self.assert_error("illegal_transition"):
-            funding.set_tranche_status(self.store, "sam", tranche.reference, "cancelled")
+            funding.set_tranche_status(
+                self.store, "sam", tranche.reference, "cancelled"
+            )
 
     def test_pledge_refusals(self) -> None:
         with self.assert_error("programme_year_not_found"):

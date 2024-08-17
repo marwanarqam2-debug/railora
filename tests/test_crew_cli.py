@@ -17,7 +17,16 @@ class CrewCliTests(ServiceTestCase):
         )
         self.assertEqual(driver["role"], "driver")
         self.assertEqual(driver["home_station"], "ALP")
-        self.cli_ok("crew", "add", "CON1", "Cory Conductor", "--role", "conductor", "--home", "BRK")
+        self.cli_ok(
+            "crew",
+            "add",
+            "CON1",
+            "Cory Conductor",
+            "--role",
+            "conductor",
+            "--home",
+            "BRK",
+        )
 
     def qualify_driver(self) -> None:
         for station in ("ALP", "BRK", "CRD"):

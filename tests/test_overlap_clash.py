@@ -15,7 +15,11 @@ class OverlapClashTests(RailoraTestCase):
             self.store,
             "gateline_counts",
             ("reference",),
-            (("station_code", "ALP"), ("gate_code", gate), ("counted_on", "2026-12-24")),
+            (
+                ("station_code", "ALP"),
+                ("gate_code", gate),
+                ("counted_on", "2026-12-24"),
+            ),
             600,
             660,
         )

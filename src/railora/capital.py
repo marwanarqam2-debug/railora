@@ -83,7 +83,9 @@ def reprofile_budget(
     with store.mutation(actor) as who:
         programme = get_programme(store, programme_code)
         if programme.status == "closed":
-            raise StateError(f"programme {programme.code} is closed", code="programme_closed")
+            raise StateError(
+                f"programme {programme.code} is closed", code="programme_closed"
+            )
         giving = get_year(store, programme.code, from_year)
         receiving = get_year(store, programme.code, to_year)
         for year in (giving, receiving):
@@ -117,7 +119,8 @@ def reprofile_budget(
             "capital.reprofile",
             "capital_programme",
             programme.code,
-            f"{values.format_money(amount)} {from_year}->{to_year}" + (f": {why}" if why else ""),
+            f"{values.format_money(amount)} {from_year}->{to_year}"
+            + (f": {why}" if why else ""),
         )
     return {
         "programme_code": programme_code,
@@ -145,7 +148,9 @@ def present_value_cents(amount_cents: int, years: int, rate_bp: int) -> int:
 
 def annuity_present_value_cents(annual_cents: int, years: int, rate_bp: int) -> int:
     """Present value of ``annual_cents`` received at each year end."""
-    return sum(present_value_cents(annual_cents, year, rate_bp) for year in range(1, years + 1))
+    return sum(
+        present_value_cents(annual_cents, year, rate_bp) for year in range(1, years + 1)
+    )
 
 
 def benefit_cost_tenths(benefit_cents: int, cost_cents: int) -> int:
@@ -244,9 +249,12 @@ def create_programme(
         )
     rate = values.int_range(discount_rate_bp, "discount_rate_bp", 0, 2000)
     with store.mutation(actor) as who:
-        if store.fetchone("SELECT code FROM capital_programmes WHERE code = ?", (programme_code,)):
+        if store.fetchone(
+            "SELECT code FROM capital_programmes WHERE code = ?", (programme_code,)
+        ):
             raise ConflictError(
-                f"capital programme {programme_code} already exists", code="programme_exists"
+                f"capital programme {programme_code} already exists",
+                code="programme_exists",
             )
         store.execute(
             "INSERT INTO capital_programmes(code, name, starts_year, ends_year, "
@@ -268,7 +276,12 @@ def create_programme(
 
 
 def set_programme_status(
-    store: Store, actor: str | None, code: str, target: str, *, on_date: str | None = None
+    store: Store,
+    actor: str | None,
+    code: str,
+    target: str,
+    *,
+    on_date: str | None = None,
 ) -> Programme:
     """Approve a draft programme or close an active one, second person."""
 

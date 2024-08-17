@@ -124,7 +124,12 @@ def report_fault(
             ),
         )
         inspections.audit_inspection(
-            store, who, "fault_report", "validator_fault", reference, f"{fault_station} {device}"
+            store,
+            who,
+            "fault_report",
+            "validator_fault",
+            reference,
+            f"{fault_station} {device}",
         )
     return get_fault(store, reference)
 

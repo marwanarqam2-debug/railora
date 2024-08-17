@@ -149,7 +149,10 @@ PASSENGER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE feed_publications (
                 {ms.REFERENCE_ID}
                 {
-                ms.checked("feed_kind", "'departures', 'alterations', 'notices', 'running', 'full'")
+                ms.checked(
+                    "feed_kind",
+                    "'departures', 'alterations', 'notices', 'running', 'full'",
+                )
             }
                 feed_date TEXT NOT NULL,
                 generated_min INTEGER NOT NULL

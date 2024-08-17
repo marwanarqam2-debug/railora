@@ -84,20 +84,25 @@ class WagonAssignment(records.ReferencedRecord):
     def transit_days(self) -> int | None:
         if not (self.departed_on and self.arrived_on):
             return None
-        return (date.fromisoformat(self.arrived_on) - date.fromisoformat(self.departed_on)).days
+        return (
+            date.fromisoformat(self.arrived_on) - date.fromisoformat(self.departed_on)
+        ).days
 
     @property
     def dwell_days(self) -> int | None:
         if not (self.arrived_on and self.released_on):
             return None
-        return (date.fromisoformat(self.released_on) - date.fromisoformat(self.arrived_on)).days
+        return (
+            date.fromisoformat(self.released_on) - date.fromisoformat(self.arrived_on)
+        ).days
 
     @property
     def late_days(self) -> int | None:
         if not self.arrived_on:
             return None
         return (
-            date.fromisoformat(self.arrived_on) - date.fromisoformat(self.planned_arrive_on)
+            date.fromisoformat(self.arrived_on)
+            - date.fromisoformat(self.planned_arrive_on)
         ).days
 
     def presentation_extra(self) -> values.Report:
@@ -129,10 +134,13 @@ list_assignments = records.list_factory(
     (
         wagons.unit_filter("a.unit_id"),
         *choice_filters(
-            ("status", "a.status", ASSIGNMENT_STATUSES), ("load_state", "a.load_state", LOAD_STATES)
+            ("status", "a.status", ASSIGNMENT_STATUSES),
+            ("load_state", "a.load_state", LOAD_STATES),
         ),
         records.code_filter("customer_code", "a.customer_code", field="customer code"),
-        records.code_filter("origin_terminal", "a.origin_terminal", field="terminal code"),
+        records.code_filter(
+            "origin_terminal", "a.origin_terminal", field="terminal code"
+        ),
         records.code_filter(
             "destination_terminal", "a.destination_terminal", field="terminal code"
         ),
@@ -155,7 +163,9 @@ class AssignmentDraft:
     flow_reference: str | None = None
 
 
-def _overlap(store: Store, unit_id: int, depart: date, arrive: date) -> WagonAssignment | None:
+def _overlap(
+    store: Store, unit_id: int, depart: date, arrive: date
+) -> WagonAssignment | None:
     rows = store.query(
         _SELECT + "WHERE a.unit_id = ? AND a.status IN "
         "('planned', 'loaded', 'in_transit', 'arrived', 'unloading') "
@@ -167,9 +177,13 @@ def _overlap(store: Store, unit_id: int, depart: date, arrive: date) -> WagonAss
     return rows[0] if rows else None
 
 
-def plan_assignment(store: Store, actor: str | None, draft: AssignmentDraft) -> WagonAssignment:
+def plan_assignment(
+    store: Store, actor: str | None, draft: AssignmentDraft
+) -> WagonAssignment:
     """Plan one loaded or empty leg, judging wagon, load and diary."""
-    load_state = values.require_choice(draft.load_state, LOAD_STATES, field="load_state")
+    load_state = values.require_choice(
+        draft.load_state, LOAD_STATES, field="load_state"
+    )
     hazard = values.require_choice(
         draft.hazard_class, freight_flows.HAZARD_CLASSES, field="hazard_class"
     )
@@ -178,15 +192,20 @@ def plan_assignment(store: Store, actor: str | None, draft: AssignmentDraft) -> 
     depart = values.parse_date(draft.planned_depart_on, field="planned departure date")
     arrive = values.parse_date(draft.planned_arrive_on, field="planned arrival date")
     if arrive < depart:
-        raise ConflictError("planned arrival is before departure", code="assignment_dates")
+        raise ConflictError(
+            "planned arrival is before departure", code="assignment_dates"
+        )
     if load_state == "empty" and (weight or hazard != "none" or commodity):
         raise ConflictError(
-            "an empty leg carries no weight, hazard or commodity", code="empty_leg_loaded"
+            "an empty leg carries no weight, hazard or commodity",
+            code="empty_leg_loaded",
         )
     if load_state == "loaded" and not weight:
         raise ConflictError("a loaded leg states its weight", code="loaded_leg_weight")
     if load_state == "loaded" and not commodity:
-        raise ConflictError("a loaded leg states its commodity", code="loaded_leg_commodity")
+        raise ConflictError(
+            "a loaded leg states its commodity", code="loaded_leg_commodity"
+        )
     with store.mutation(actor) as who:
         origin, destination = freight_terminals.terminal_corridor(
             store, draft.origin_terminal, draft.destination_terminal
@@ -210,7 +229,10 @@ def plan_assignment(store: Store, actor: str | None, draft: AssignmentDraft) -> 
         flow_id = None
         if draft.flow_reference:
             flow = freight_flows.get_flow(store, draft.flow_reference)
-            if (flow.origin_terminal, flow.destination_terminal) != (origin.code, destination.code):
+            if (flow.origin_terminal, flow.destination_terminal) != (
+                origin.code,
+                destination.code,
+            ):
                 raise ConflictError(
                     f"flow {flow.reference} runs {flow.origin_terminal}->"
                     f"{flow.destination_terminal}, not this corridor",
@@ -252,7 +274,12 @@ def plan_assignment(store: Store, actor: str | None, draft: AssignmentDraft) -> 
 
 
 def transition_assignment(
-    store: Store, actor: str | None, reference: str, target: str, *, on_date: str | None = None
+    store: Store,
+    actor: str | None,
+    reference: str,
+    target: str,
+    *,
+    on_date: str | None = None,
 ) -> WagonAssignment:
     """Move an assignment, stamping the actual date each step states."""
     wanted = values.require_choice(target, ASSIGNMENT_STATUSES, field="status")
@@ -264,11 +291,15 @@ def transition_assignment(
             and assignment.departed_on
             and day.isoformat() < assignment.departed_on
         ):
-            raise ConflictError("arrival is before departure", code="assignment_arrival_date")
+            raise ConflictError(
+                "arrival is before departure", code="assignment_arrival_date"
+            )
         if move == "released":
             arrived_on = assignment.arrived_on or day.isoformat()
             if day.isoformat() < arrived_on:
-                raise ConflictError("release is before arrival", code="assignment_release_date")
+                raise ConflictError(
+                    "release is before arrival", code="assignment_release_date"
+                )
 
     def extra(_who: str, assignment: WagonAssignment, move: str) -> dict[str, object]:
         stamps: dict[str, object] = {}
@@ -344,7 +375,8 @@ def cycle_times(store: Store, unit_code: str, first: str, last: str) -> values.R
     for previous, following in pairwise(ordered):
         if previous.released_on and following.departed_on:
             gap = (
-                date.fromisoformat(following.departed_on) - date.fromisoformat(previous.released_on)
+                date.fromisoformat(following.departed_on)
+                - date.fromisoformat(previous.released_on)
             ).days
             if gap >= 0:
                 turnarounds.append(gap)
@@ -394,7 +426,10 @@ def flow_balance(store: Store, first: str, last: str) -> values.Report:
             },
         )
         row["loaded_legs" if leg.load_state == "loaded" else "empty_legs"] = (
-            records.as_int(row["loaded_legs" if leg.load_state == "loaded" else "empty_legs"]) + 1
+            records.as_int(
+                row["loaded_legs" if leg.load_state == "loaded" else "empty_legs"]
+            )
+            + 1
         )
         row["weight_kg"] = records.as_int(row["weight_kg"]) + leg.weight_kg
         wagons_seen = row["wagons"]
@@ -410,7 +445,9 @@ def flow_balance(store: Store, first: str, last: str) -> values.Report:
             {
                 **row,
                 "wagons": len(seen) if isinstance(seen, set) else 0,
-                "empty_percent": values.ratio_percent(empty_legs, loaded_legs + empty_legs),
+                "empty_percent": values.ratio_percent(
+                    empty_legs, loaded_legs + empty_legs
+                ),
             }
         )
     loaded_total = sum(records.as_int(row["loaded_legs"]) for row in rows)

@@ -48,7 +48,9 @@ def _age_bucket(days: int) -> str:
 def defect_ageing(store: Store, *, ageing_day: date) -> values.Report:
     """Open defects by age, band and structure, overdue first."""
     open_defects = [
-        defect for defect in structure_inspections.list_defects(store) if defect.status != "closed"
+        defect
+        for defect in structure_inspections.list_defects(store)
+        if defect.status != "closed"
     ]
     buckets: Counter[str] = Counter()
     bands: Counter[str] = Counter()
@@ -57,7 +59,9 @@ def defect_ageing(store: Store, *, ageing_day: date) -> values.Report:
     ageing_entries: list[values.Report] = []
     for defect in open_defects:
         age_days = (ageing_day - date.fromisoformat(defect.reported_on)).days
-        overdue_days = max(0, (ageing_day - date.fromisoformat(defect.remedial_due_on)).days)
+        overdue_days = max(
+            0, (ageing_day - date.fromisoformat(defect.remedial_due_on)).days
+        )
         buckets[_age_bucket(age_days)] += 1
         bands[structure_inspections.defect_band(defect.grade)] += 1
         by_structure[defect.structure_code] += 1
@@ -76,9 +80,14 @@ def defect_ageing(store: Store, *, ageing_day: date) -> values.Report:
             }
         )
     ageing_entries.sort(
-        key=lambda entry: (-records.as_int(entry["days_overdue"]), -records.as_int(entry["grade"]))
+        key=lambda entry: (
+            -records.as_int(entry["days_overdue"]),
+            -records.as_int(entry["grade"]),
+        )
     )
-    overdue = sum(1 for entry in ageing_entries if records.as_int(entry["days_overdue"]) > 0)
+    overdue = sum(
+        1 for entry in ageing_entries if records.as_int(entry["days_overdue"]) > 0
+    )
     return {
         "open_defects": len(open_defects),
         "overdue_defects": overdue,
@@ -86,7 +95,9 @@ def defect_ageing(store: Store, *, ageing_day: date) -> values.Report:
         "by_age_bucket": records.ranked_counter(dict(buckets), key="bucket"),
         "by_band": records.ranked_counter(dict(bands), key="band"),
         "by_structure": records.ranked_counter(dict(by_structure), key="structure"),
-        "overdue_by_structure": records.ranked_counter(dict(overdue_by_structure), key="structure"),
+        "overdue_by_structure": records.ranked_counter(
+            dict(overdue_by_structure), key="structure"
+        ),
         "defects": ageing_entries,
         "partial": overdue > 0,
     }
@@ -104,14 +115,18 @@ def examination_compliance(store: Store, *, compliance_day: date) -> values.Repo
         current = 0
         worst_overdue_days = 0
         for structure in live:
-            latest = structure_inspections.latest_inspection_on(store, structure.code, regime)
+            latest = structure_inspections.latest_inspection_on(
+                store, structure.code, regime
+            )
             if latest is None:
                 never += 1
                 continue
             due = structure_inspections.regime_due_on(latest, regime)
             if due is not None and due < compliance_day:
                 overdue += 1
-                worst_overdue_days = max(worst_overdue_days, (compliance_day - due).days)
+                worst_overdue_days = max(
+                    worst_overdue_days, (compliance_day - due).days
+                )
             else:
                 current += 1
         due_count = never + overdue
@@ -151,7 +166,9 @@ def strike_profile(store: Store, first: str, last: str) -> values.Report:
         "damaging": len(damaging),
         "road_closures": sum(1 for strike in strikes if strike.road_closed),
         "delay_min": sum(strike.delay_min for strike in strikes),
-        "worst_over_height_mm": max((strike.over_height_mm for strike in strikes), default=None),
+        "worst_over_height_mm": max(
+            (strike.over_height_mm for strike in strikes), default=None
+        ),
         "open_strikes": sum(1 for strike in strikes if strike.status != "closed"),
         "by_damage": records.ranked_counter(dict(by_damage), key="damage"),
         "by_vehicle": records.ranked_counter(dict(by_vehicle), key="vehicle_kind"),
@@ -197,7 +214,9 @@ def restriction_burden(store: Store, start_day: date, end_day: date) -> values.R
 def readiness_board(store: Store, *, board_day: date) -> values.Report:
     """Every tunnel ranked by evacuation readiness, unready first."""
     tunnels = [
-        row for row in structures.list_structures(store, kind="tunnel") if row.status != "retired"
+        row
+        for row in structures.list_structures(store, kind="tunnel")
+        if row.status != "retired"
     ]
     board_entries: list[values.Report] = []
     for tunnel in tunnels:
@@ -235,13 +254,18 @@ def readiness_board(store: Store, *, board_day: date) -> values.Report:
 @values.range_report
 def watch_history(store: Store, first: str, last: str) -> values.Report:
     """Scour and weather watches over a range, alarms and lag."""
-    watches = records.in_date_range(structure_events.list_watches(store), "starts_on", first, last)
+    watches = records.in_date_range(
+        structure_events.list_watches(store), "starts_on", first, last
+    )
     by_kind: Counter[str] = Counter(watch.kind for watch in watches)
     by_level: Counter[str] = Counter(watch.level for watch in watches)
     by_structure: Counter[str] = Counter(watch.structure_code for watch in watches)
     stood_down = [watch for watch in watches if watch.stood_down_on]
     lags = [
-        (date.fromisoformat(str(watch.stood_down_on)) - date.fromisoformat(watch.starts_on)).days
+        (
+            date.fromisoformat(str(watch.stood_down_on))
+            - date.fromisoformat(watch.starts_on)
+        ).days
         for watch in stood_down
     ]
     return {

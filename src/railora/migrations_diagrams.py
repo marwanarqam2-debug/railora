@@ -69,7 +69,8 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 seq INTEGER NOT NULL CHECK (seq >= 1),
                 {
                 ms.checked(
-                    "leg_kind", "'service', 'empty', 'turnaround', 'stabling', 'maintenance'"
+                    "leg_kind",
+                    "'service', 'empty', 'turnaround', 'stabling', 'maintenance'",
                 )
             }
                 service_id INTEGER REFERENCES services(id),

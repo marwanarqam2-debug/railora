@@ -31,7 +31,9 @@ def _live_leases(store: Store, day: date) -> list[leases.RetailLease]:
 
 
 @values.dated_report
-def occupancy_report(store: Store, day: date, *, station_code: str | None = None) -> values.Report:
+def occupancy_report(
+    store: Store, day: date, *, station_code: str | None = None
+) -> values.Report:
     """Letting state of every unit on the day, by station and overall."""
     units = retail.list_units(store, station_code=station_code)
     occupied_ids = {lease.unit_id for lease in _live_leases(store, day)}
@@ -80,13 +82,17 @@ def occupancy_report(store: Store, day: date, *, station_code: str | None = None
         "vacant_units": vacant,
         "area_sqm": total_area,
         "occupied_area_sqm": let_area,
-        "occupancy_percent": round(let_area / total_area * 100, 1) if total_area else 0.0,
+        "occupancy_percent": round(let_area / total_area * 100, 1)
+        if total_area
+        else 0.0,
         "partial": bool(vacant),
     }
 
 
 @values.dated_report
-def rent_roll(store: Store, day: date, *, expiring_within_days: int = 90) -> values.Report:
+def rent_roll(
+    store: Store, day: date, *, expiring_within_days: int = 90
+) -> values.Report:
     """Live leases priced at the day's escalated rent, with expiries."""
     horizon = values.int_range(expiring_within_days, "expiring_within_days", 0, 3650)
     rows: list[values.Report] = []

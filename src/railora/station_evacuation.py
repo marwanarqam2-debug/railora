@@ -77,7 +77,9 @@ def schedule_drill(
     chosen_kind = require_choice(kind, DRILL_KINDS, field="kind")
     day = parse_date(scheduled_on, field="scheduled_on").isoformat()
     muster = values.require_text(muster_point, field="muster_point")
-    people = require_int_range(participants, field="participants", minimum=0, maximum=100000)
+    people = require_int_range(
+        participants, field="participants", minimum=0, maximum=100000
+    )
     with store.mutation(actor) as who:
         drill_station = network.require_station_code(store, station_code)
         reference = records.new_reference(store, "evacuation_drills", "EV")
@@ -108,14 +110,19 @@ def complete_drill(
     findings: str = "",
 ) -> EvacuationDrill:
     """Close a drill with muster arithmetic; a pass accounts for everyone."""
-    people = require_int_range(participants, field="participants", minimum=1, maximum=100000)
+    people = require_int_range(
+        participants, field="participants", minimum=1, maximum=100000
+    )
     out = require_int_range(evacuated, field="evacuated", minimum=0, maximum=100000)
-    minutes = require_int_range(duration_min, field="duration_min", minimum=1, maximum=1440)
+    minutes = require_int_range(
+        duration_min, field="duration_min", minimum=1, maximum=1440
+    )
     result = require_choice(outcome, ("pass", "fail"), field="outcome")
     notes = values.note_text(findings)
     if out > people:
         raise ConflictError(
-            "more people reached the muster point than took part", code="evacuation_muster"
+            "more people reached the muster point than took part",
+            code="evacuation_muster",
         )
     if result == "pass" and out < people:
         raise ConflictError(
@@ -206,7 +213,9 @@ def drills_due(store: Store, day: date) -> values.Report:
                     "last_drill_on": row["last_on"] if row is not None else None,
                     "next_due_on": due,
                     "overdue_days": (
-                        (day - parse_date(str(due), field="next_due_on")).days if due else None
+                        (day - parse_date(str(due), field="next_due_on")).days
+                        if due
+                        else None
                     ),
                 }
             )

@@ -241,7 +241,9 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
         store,
         args.actor,
         args.code,
-        amount_cents=(parse_money_cents(args.amount, field="amount") if args.amount else None),
+        amount_cents=(
+            parse_money_cents(args.amount, field="amount") if args.amount else None
+        ),
         ticket_reference=args.ticket,
         charged_on=args.on_date,
         note=args.note,
@@ -249,9 +251,15 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
     "charge-invoice": lambda args, store: corporate.set_charge_status(
         store, args.actor, args.reference, "invoiced", invoice_reference=args.invoice
     ).to_dict(),
-    "charge-pay": handlers.transition_handler(corporate.set_charge_status, "paid", note=True),
-    "charge-void": handlers.transition_handler(corporate.set_charge_status, "void", note=True),
-    "charges": handlers.listed_kwargs(corporate.list_charges, account_code="account", status=None),
+    "charge-pay": handlers.transition_handler(
+        corporate.set_charge_status, "paid", note=True
+    ),
+    "charge-void": handlers.transition_handler(
+        corporate.set_charge_status, "void", note=True
+    ),
+    "charges": handlers.listed_kwargs(
+        corporate.list_charges, account_code="account", status=None
+    ),
     "operator-create": lambda args, store: allocation.create_operator(
         store, args.actor, args.code, name=args.name
     ).to_dict(),
@@ -291,14 +299,18 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
         allocation.set_forecast_status,
         (("forecast-publish", "published"), ("forecast-supersede", "superseded")),
     ),
-    "forecasts": handlers.listed_kwargs(allocation.list_forecasts, status=None, basis=None),
+    "forecasts": handlers.listed_kwargs(
+        allocation.list_forecasts, status=None, basis=None
+    ),
     "forecast": handlers.by_reference(allocation.forecast_view),
     "survey-record": _survey_record,
     **handlers.ref_transitions(
         allocation.set_survey_status,
         (("survey-accept", "accepted"), ("survey-void", "void")),
     ),
-    "surveys": handlers.listed_kwargs(allocation.list_surveys, status=None, station_code="station"),
+    "surveys": handlers.listed_kwargs(
+        allocation.list_surveys, status=None, station_code="station"
+    ),
     "catalogue-board": handlers.dated_board(reports.catalogue_board),
     "refund-exposure": handlers.dated_board(reports.refund_exposure),
     "quota-board": handlers.dated_board(reports.quota_board),
@@ -422,7 +434,9 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
     "method": lambda _args, _store: method.method_table(),
     "method-entry": lambda args, _store: method.method_entry(args.name),
     "worked-examples": handlers.call(method.worked_examples),
-    "audit-trail": lambda args, store: method.audit_trail(store, limit=args.limit or 20),
+    "audit-trail": lambda args, store: method.audit_trail(
+        store, limit=args.limit or 20
+    ),
     "contract": lambda _args, _store: contract.contract_schema(),
     "contract-check": handlers.call(analytics.contract_check),
     **handlers.analytics_commands(analytics, reference.serving),

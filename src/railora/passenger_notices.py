@@ -142,17 +142,25 @@ list_notices = records.list_factory(
 )
 
 
-def create_notice(store: Store, actor: str | None, draft: NoticeDraft) -> PassengerNotice:
+def create_notice(
+    store: Store, actor: str | None, draft: NoticeDraft
+) -> PassengerNotice:
     """Draft one announcement, linked to what it concerns.
 
     Station channels must name their station; a service link
     names code and date together; disruption and weather links
     resolve by reference. An unlinked notice is network-wide.
     """
-    checked_headline = values.require_text(draft.headline, field="headline", max_length=160)
+    checked_headline = values.require_text(
+        draft.headline, field="headline", max_length=160
+    )
     checked_body = values.require_text(draft.body, field="body", max_length=1000)
-    checked_channel = values.require_choice(draft.channel, NOTICE_CHANNELS, field="channel")
-    checked_severity = values.require_choice(draft.severity, NOTICE_SEVERITIES, field="severity")
+    checked_channel = values.require_choice(
+        draft.channel, NOTICE_CHANNELS, field="channel"
+    )
+    checked_severity = values.require_choice(
+        draft.severity, NOTICE_SEVERITIES, field="severity"
+    )
     valid_day = values.judged_day(draft.valid_on)
     valid_from = values.int_range(draft.valid_from_min, "valid_from_min", 0, 2879)
     valid_to = values.int_range(draft.valid_to_min, "valid_to_min", 1, 2879)
@@ -172,15 +180,23 @@ def create_notice(store: Store, actor: str | None, draft: NoticeDraft) -> Passen
         )
     with store.mutation(actor) as who:
         station = (
-            network.require_station_code(store, draft.station_code) if draft.station_code else None
+            network.require_station_code(store, draft.station_code)
+            if draft.station_code
+            else None
         )
         service_id = (
-            timetable.get_service(store, draft.service_code or "", draft.service_date or "").id
+            timetable.get_service(
+                store, draft.service_code or "", draft.service_date or ""
+            ).id
             if draft.service_code
             else None
         )
         disruption_id = records.linked_reference_id(
-            store, "disruptions", draft.disruption_reference, "disruption", "disruption_missing"
+            store,
+            "disruptions",
+            draft.disruption_reference,
+            "disruption",
+            "disruption_missing",
         )
         weather_reference = records.linked_reference(
             store,
@@ -212,7 +228,13 @@ def create_notice(store: Store, actor: str | None, draft: NoticeDraft) -> Passen
 
 
 def transition_notice(
-    store: Store, actor: str | None, reference: str, target: str, *, at_min: int, reason: str = ""
+    store: Store,
+    actor: str | None,
+    reference: str,
+    target: str,
+    *,
+    at_min: int,
+    reason: str = "",
 ) -> PassengerNotice:
     """Publish, expire or withdraw a notice at a stated minute.
 
@@ -220,7 +242,9 @@ def transition_notice(
     passengers cannot be told yesterday's news as if it were
     live. Closing records who took it down and why.
     """
-    wanted = values.require_choice(target, ("published", "expired", "withdrawn"), field="status")
+    wanted = values.require_choice(
+        target, ("published", "expired", "withdrawn"), field="status"
+    )
     moment = values.int_range(at_min, "at_min", 0, 2879)
     close_reason = values.optional_text(reason, field="reason", max_length=300)
 
@@ -258,7 +282,10 @@ def transition_notice(
         extra,
     )
     observability.log_event(
-        f"notice.{wanted}", entity="passenger_notice", reference=reference, actor=moved_by[0]
+        f"notice.{wanted}",
+        entity="passenger_notice",
+        reference=reference,
+        actor=moved_by[0],
     )
     return moved
 
@@ -279,8 +306,12 @@ def live_notices(
     """
     day = values.judged_day(on_date)
     moment = values.int_range(at_min, "at_min", 0, 2879)
-    station = network.require_station_code(store, station_code) if station_code else None
-    service = timetable.get_service(store, service_code, day).id if service_code else None
+    station = (
+        network.require_station_code(store, station_code) if station_code else None
+    )
+    service = (
+        timetable.get_service(store, service_code, day).id if service_code else None
+    )
     return store.query(
         _NOTICE_SELECT + "WHERE n.status = 'published' AND n.valid_on = ? "
         "AND n.valid_from_min <= ? AND ? < n.valid_to_min "

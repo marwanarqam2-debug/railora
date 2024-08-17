@@ -65,7 +65,10 @@ class PowerEvent(records.ReferencedRecord):
     disruption_reference: str | None = None
 
     presentation_drop_extra = ("occurred_min", "restored_min", "disruption_id")
-    presentation_clocks = (("occurred_at", "occurred_min"), ("restored_at", "restored_min"))
+    presentation_clocks = (
+        ("occurred_at", "occurred_min"),
+        ("restored_at", "restored_min"),
+    )
 
     @property
     def outage_minutes(self) -> int | None:
@@ -108,7 +111,9 @@ list_events = records.list_factory(
         ),
         records.choice_filter("status", "p.status", EVENT_STATUSES, field="status"),
         records.choice_filter("kind", "p.kind", EVENT_KINDS, field="kind"),
-        records.choice_filter("severity", "p.severity", EVENT_SEVERITIES, field="severity"),
+        records.choice_filter(
+            "severity", "p.severity", EVENT_SEVERITIES, field="severity"
+        ),
     ),
 )
 
@@ -150,13 +155,17 @@ def record_event(
     event_minute = values.int_range(occurred_min, "occurred_min", 0, 1439)
     event_severity = values.require_choice(severity, EVENT_SEVERITIES, field="severity")
     event_delay_min = values.int_range(delay_min, "delay_min", 0, 10000)
-    event_description = values.optional_text(description, field="description", max_length=1000)
+    event_description = values.optional_text(
+        description, field="description", max_length=1000
+    )
     if event_severity == "critical" and not event_description:
         raise ValidationError(
             "a critical power event must state what happened", code="event_description"
         )
     with store.mutation(actor) as who:
-        event_section = electrification.live_electrical(store, electrical_code, "reported on")
+        event_section = electrification.live_electrical(
+            store, electrical_code, "reported on"
+        )
         if event_kind not in _EVENT_KINDS_BY_SECTION[event_section.kind]:
             raise ConflictError(
                 f"a {event_section.kind} section cannot suffer a {event_kind}",
@@ -170,18 +179,28 @@ def record_event(
             )
             if incident_row is None:
                 raise ConflictError(
-                    f"incident {stated_incident_id} does not exist", code="incident_not_found"
+                    f"incident {stated_incident_id} does not exist",
+                    code="incident_not_found",
                 )
             linked_incident_id = stated_incident_id
         linked_disruption_id = records.linked_reference_id(
-            store, "disruptions", disruption_reference, "disruption", "disruption_not_found"
+            store,
+            "disruptions",
+            disruption_reference,
+            "disruption",
+            "disruption_not_found",
         )
         event_reference = records.new_reference(store, "power_events", "PE")
         insert_register(
             store,
             who,
             "power_events",
-            ("power.event", "power_event", event_reference, f"{event_kind} {event_section.code}"),
+            (
+                "power.event",
+                "power_event",
+                event_reference,
+                f"{event_kind} {event_section.code}",
+            ),
             reference=event_reference,
             electrical_code=event_section.code,
             kind=event_kind,
@@ -197,7 +216,9 @@ def record_event(
         )
         darkened_status = "isolated" if event_kind in _DARKENING else "degraded"
         if event_section.status == "energised" or darkened_status == "isolated":
-            electrification.apply_electrical_status(store, event_section.code, darkened_status)
+            electrification.apply_electrical_status(
+                store, event_section.code, darkened_status
+            )
     return get_event(store, event_reference)
 
 
@@ -219,9 +240,13 @@ def transition_event(
     """
     target_status = values.require_choice(target_status, EVENT_STATUSES, field="status")
     restore_day = values.parse_date(on_date, field="on") if on_date else None
-    restore_minute = values.int_range(at_min, "at_min", 0, 1439) if at_min is not None else None
+    restore_minute = (
+        values.int_range(at_min, "at_min", 0, 1439) if at_min is not None else None
+    )
     if target_status == "restored" and (restore_day is None or restore_minute is None):
-        raise ValidationError("restoring a power event needs a date and time", code="event_moment")
+        raise ValidationError(
+            "restoring a power event needs a date and time", code="event_moment"
+        )
     with store.mutation(actor) as who:
         moving_event = get_event(store, event_reference)
         require_transition(
@@ -231,9 +256,13 @@ def transition_event(
             _EVENT_TRANSITIONS,
         )
         if target_status == "restored":
-            if restore_day is not None and restore_day.isoformat() < moving_event.occurred_on:
+            if (
+                restore_day is not None
+                and restore_day.isoformat() < moving_event.occurred_on
+            ):
                 raise ValidationError(
-                    "a power event cannot be restored before it occurred", code="event_moment"
+                    "a power event cannot be restored before it occurred",
+                    code="event_moment",
                 )
             store.execute(
                 "UPDATE power_events SET status = 'restored', restored_on = ?, "
@@ -244,7 +273,9 @@ def transition_event(
                     moving_event.reference,
                 ),
             )
-            event_electrical = electrification.get_electrical(store, moving_event.electrical_code)
+            event_electrical = electrification.get_electrical(
+                store, moving_event.electrical_code
+            )
             if not event_electrical.active_permits and event_electrical.status in (
                 "isolated",
                 "degraded",
@@ -298,10 +329,15 @@ def degraded_working(store: Store, *, on_date: str | None = None) -> values.Repo
             continue
         if degraded_section.kind == "neutral":
             continue
-        if degraded_section.status == "isolated" or degraded_section.feeder_status == "offline":
+        if (
+            degraded_section.status == "isolated"
+            or degraded_section.feeder_status == "offline"
+        ):
             working_rule_text = "no electric trains; diesel substitution or bustitution"
         else:
-            working_rule_text = "reduced current; stagger departures and cap formation power"
+            working_rule_text = (
+                "reduced current; stagger departures and cap formation power"
+            )
         degraded_entries.append(
             {
                 "electrical": degraded_section.code,

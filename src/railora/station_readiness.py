@@ -49,14 +49,17 @@ def station_readiness(store: Store, on_date: str) -> values.Report:
         key=lambda entry: (-int(str(entry["attention_count"])), str(entry["station"]))
     )
     bands = {
-        band: sum(1 for entry in readiness_entries if entry["band"] == band) for band in _BANDS
+        band: sum(1 for entry in readiness_entries if entry["band"] == band)
+        for band in _BANDS
     }
     return {
         "date": day,
         "stations": readiness_entries,
         "bands": bands,
         "ready": bands["ready"],
-        "partial": any(entry["band"] in ("strained", "critical") for entry in readiness_entries),
+        "partial": any(
+            entry["band"] in ("strained", "critical") for entry in readiness_entries
+        ),
     }
 
 

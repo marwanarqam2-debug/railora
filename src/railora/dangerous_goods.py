@@ -56,7 +56,11 @@ list_rules = records.list_factory(
     "SELECT * FROM dg_segregation_rules ",
     _rule_from_row,
     "hazard_a, hazard_b",
-    (*choice_filters(("status", "status", RULE_STATUSES), ("rule", "rule", RULE_KINDS)),),
+    (
+        *choice_filters(
+            ("status", "status", RULE_STATUSES), ("rule", "rule", RULE_KINDS)
+        ),
+    ),
 )
 
 
@@ -90,11 +94,13 @@ def add_rule(
     separation = values.int_range(separation_wagons, "separation_wagons", 0, 50)
     if kind == "separation" and not separation:
         raise ConflictError(
-            "a separation rule states its barrier wagons", code="separation_wagons_required"
+            "a separation rule states its barrier wagons",
+            code="separation_wagons_required",
         )
     if kind == "forbidden" and separation:
         raise ConflictError(
-            "a forbidden pair takes no separation count", code="separation_not_forbidden"
+            "a forbidden pair takes no separation count",
+            code="separation_not_forbidden",
         )
     remark = values.note_text(note)
     with store.mutation(actor) as who:
@@ -114,7 +120,12 @@ def add_rule(
             store,
             who,
             "dg_segregation_rules",
-            ("wagon.dg_rule_add", "dg_segregation_rule", reference, f"{first}/{second} {kind}"),
+            (
+                "wagon.dg_rule_add",
+                "dg_segregation_rule",
+                reference,
+                f"{first}/{second} {kind}",
+            ),
             reference,
             hazard_a=first,
             hazard_b=second,
@@ -130,7 +141,9 @@ def retire_rule(store: Store, actor: str | None, reference: str) -> SegregationR
     with store.mutation(actor) as who:
         rule = get_rule(store, reference)
         if rule.status != "active":
-            raise StateError(f"rule {rule.reference} is already retired", code="dg_rule_retired")
+            raise StateError(
+                f"rule {rule.reference} is already retired", code="dg_rule_retired"
+            )
         records.update_status(
             store,
             who,
@@ -143,7 +156,10 @@ def retire_rule(store: Store, actor: str | None, reference: str) -> SegregationR
 
 
 def active_rules(store: Store) -> dict[tuple[str, str], SegregationRule]:
-    return {(rule.hazard_a, rule.hazard_b): rule for rule in list_rules(store, status="active")}
+    return {
+        (rule.hazard_a, rule.hazard_b): rule
+        for rule in list_rules(store, status="active")
+    }
 
 
 @dataclass(frozen=True)
@@ -158,7 +174,9 @@ def judge_consist(store: Store, entries: list[ConsistEntry]) -> values.Report:
     """Judge an ordered consist against every active segregation rule."""
     judged = [
         ConsistEntry(
-            values.require_choice(entry.hazard_class, HAZARD_CLASSES, field="hazard_class"),
+            values.require_choice(
+                entry.hazard_class, HAZARD_CLASSES, field="hazard_class"
+            ),
             entry.wagon,
         )
         for entry in entries
@@ -200,7 +218,11 @@ def judge_consist(store: Store, entries: list[ConsistEntry]) -> values.Report:
         "wagons": len(judged),
         "hazards_present": hazards_present,
         "entries": [
-            {"position": at + 1, "wagon": entry.wagon, "hazard_class": entry.hazard_class}
+            {
+                "position": at + 1,
+                "wagon": entry.wagon,
+                "hazard_class": entry.hazard_class,
+            }
             for at, entry in enumerate(judged)
         ],
         "violations": violations,
@@ -217,7 +239,9 @@ def require_segregated(store: Store, hazards: list[str]) -> None:
     """
     verdict = judge_consist(store, [ConsistEntry(hazard) for hazard in hazards])
     forbidden = [
-        row for row in values.report_rows(verdict["violations"]) if row["rule_kind"] == "forbidden"
+        row
+        for row in values.report_rows(verdict["violations"])
+        if row["rule_kind"] == "forbidden"
     ]
     if forbidden:
         first = forbidden[0]
@@ -240,7 +264,8 @@ def check_load(store: Store, load_reference: str) -> values.Report:
     wanted = values.normalise_reference(load_reference)
     load = records.require_found(
         store.fetchone(
-            "SELECT id, reference, status FROM freight_loads WHERE reference = ?", (wanted,)
+            "SELECT id, reference, status FROM freight_loads WHERE reference = ?",
+            (wanted,),
         ),
         f"freight load {wanted} does not exist",
         "load_not_found",
@@ -264,7 +289,9 @@ def check_load(store: Store, load_reference: str) -> values.Report:
         wagon_code = str(assignment["unit_code"]) if assignment is not None else None
         entries.append(ConsistEntry(str(member["hazard_class"]), wagon_code))
         if wagon_code is not None:
-            profile = wagons.profile_or_none(store, wagons.require_wagon(store, wagon_code).id)
+            profile = wagons.profile_or_none(
+                store, wagons.require_wagon(store, wagon_code).id
+            )
             if profile is None:
                 placard_problems.append(
                     {

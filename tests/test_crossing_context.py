@@ -26,7 +26,10 @@ from test_crossings import CrossingTestCase
 
 
 def fog_reading(
-    case: CrossingTestCase, severity: str = "major", start: str = "06:00", end: str = "12:00"
+    case: CrossingTestCase,
+    severity: str = "major",
+    start: str = "06:00",
+    end: str = "12:00",
 ) -> object:
     """An active fog reading over the ALP-BRK section for the test day."""
     return weather.record_reading(
@@ -69,7 +72,9 @@ class WeatherWatchTests(CrossingTestCase):
     def test_withdrawn_reading_stops_blinding(self) -> None:
         self.add_passive()
         reading = fog_reading(self)
-        weather.withdraw_reading(self.store, "jo", reading.reference, note="fog lifted early")  # type: ignore[attr-defined]
+        weather.withdraw_reading(
+            self.store, "jo", reading.reference, note="fog lifted early"
+        )  # type: ignore[attr-defined]
         watch = weather_context.weather_crossing_watch(self.store, DAY)
         self.assertEqual(watch["entries"], [])
         self.assertEqual(watch["readings"], 0)
@@ -87,7 +92,9 @@ class WeatherWatchTests(CrossingTestCase):
 
     def test_effective_sighting_is_the_lesser(self) -> None:
         crossing = self.add_crossing()
-        self.assertEqual(weather_context.effective_sight_distance_m(crossing, None), 150)
+        self.assertEqual(
+            weather_context.effective_sight_distance_m(crossing, None), 150
+        )
         self.assertEqual(weather_context.effective_sight_distance_m(crossing, 90), 90)
         self.assertEqual(weather_context.effective_sight_distance_m(crossing, 900), 150)
 
@@ -139,7 +146,9 @@ class PossessionImpactTests(CrossingTestCase):
         self.add_crossing()
         code, watch = self.run_cli("crossing-context", "weather-watch", "--on", DAY)
         self.assertEqual((code, watch["entries"]), (0, []))  # type: ignore[index]
-        code, impact = self.run_cli("crossing-context", "possession-impact", "--on", DAY)
+        code, impact = self.run_cli(
+            "crossing-context", "possession-impact", "--on", DAY
+        )
         self.assertEqual((code, impact["possessions"]), (0, 0))  # type: ignore[index]
 
 
@@ -175,7 +184,11 @@ class ExportTests(CrossingTestCase):
         self.assertEqual(result["rows"], 1)
         self.assertIn("LC1", target.read_text(encoding="utf-8"))
         code, payload = self.run_cli(
-            "crossing", "export-csv", "events", "--path", str(Path(self.tmp.name) / "events.csv")
+            "crossing",
+            "export-csv",
+            "events",
+            "--path",
+            str(Path(self.tmp.name) / "events.csv"),
         )
         self.assertEqual((code, payload["kind"]), (0, "events"))  # type: ignore[index]
         code, snapshot = self.run_cli("crossing", "snapshot")

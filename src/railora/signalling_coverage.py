@@ -40,7 +40,9 @@ _DUE_BUCKETS = (
 )
 
 
-def _bucket_name(days: int, buckets: tuple[tuple[str, int | None, int | None], ...]) -> str:
+def _bucket_name(
+    days: int, buckets: tuple[tuple[str, int | None, int | None], ...]
+) -> str:
     """Which forecast bucket a day offset falls into."""
     for name, low, high in buckets:
         if (low is None or days >= low) and (high is None or days <= high):
@@ -48,7 +50,9 @@ def _bucket_name(days: int, buckets: tuple[tuple[str, int | None, int | None], .
     return buckets[-1][0]
 
 
-def _unit_entry(fitment: signalling_protection.ProtectionFitment, **extra: object) -> values.Report:
+def _unit_entry(
+    fitment: signalling_protection.ProtectionFitment, **extra: object
+) -> values.Report:
     """One powered unit's fitment as a coverage entry."""
     return {
         "unit": fitment.unit_code,
@@ -74,10 +78,14 @@ def signal_inventory(store: Store, *, on_date: str) -> values.Report:
     by_kind = Counter(signal.kind for signal in signals)
     by_direction = Counter(signal.direction for signal in active)
     by_status = Counter(signal.status for signal in signals)
-    by_place = Counter(signal.section or signal.station_code or "unplaced" for signal in active)
+    by_place = Counter(
+        signal.section or signal.station_code or "unplaced" for signal in active
+    )
     by_level = Counter(str(signal.protection_level) for signal in active)
     by_aspects = Counter(str(signal.aspects) for signal in active)
-    overdue = [signal for signal in active if signal.next_inspection_due_on < inventory_day]
+    overdue = [
+        signal for signal in active if signal.next_inspection_due_on < inventory_day
+    ]
     due_soon = [
         signal
         for signal in active
@@ -86,7 +94,9 @@ def signal_inventory(store: Store, *, on_date: str) -> values.Report:
         <= inventory_day.fromordinal(inventory_day.toordinal() + 30)
     ]
     longest_waiting = (
-        min(overdue, key=lambda signal: signal.next_inspection_due_on) if overdue else None
+        min(overdue, key=lambda signal: signal.next_inspection_due_on)
+        if overdue
+        else None
     )
     cab_zones = [signal for signal in active if signal.kind == "cab_zone"]
     return {
@@ -101,10 +111,14 @@ def signal_inventory(store: Store, *, on_date: str) -> values.Report:
         "by_protection_level": records.ranked_counter(by_level, "level"),
         "by_aspects": records.ranked_counter(by_aspects, "aspects"),
         "section_signals": sum(1 for signal in active if signal.section_id is not None),
-        "station_signals": sum(1 for signal in active if signal.station_code is not None),
+        "station_signals": sum(
+            1 for signal in active if signal.station_code is not None
+        ),
         "asset_linked": sum(1 for signal in active if signal.asset_code is not None),
         "cab_zones": len(cab_zones),
-        "highest_protection_level": max((signal.protection_level for signal in active), default=0),
+        "highest_protection_level": max(
+            (signal.protection_level for signal in active), default=0
+        ),
         "open_failures": sum(signal.open_failures for signal in active),
         "inspection_overdue": [signal.code for signal in overdue],
         "inspection_due_within_30_days": [signal.code for signal in due_soon],
@@ -112,7 +126,9 @@ def signal_inventory(store: Store, *, on_date: str) -> values.Report:
             {
                 "signal": longest_waiting.code,
                 "due_on": longest_waiting.next_inspection_due_on.isoformat(),
-                "overdue_days": (inventory_day - longest_waiting.next_inspection_due_on).days,
+                "overdue_days": (
+                    inventory_day - longest_waiting.next_inspection_due_on
+                ).days,
             }
             if longest_waiting is not None
             else None
@@ -121,7 +137,9 @@ def signal_inventory(store: Store, *, on_date: str) -> values.Report:
     }
 
 
-def inspection_forecast(store: Store, *, on_date: str, horizon_days: int = 90) -> values.Report:
+def inspection_forecast(
+    store: Store, *, on_date: str, horizon_days: int = 90
+) -> values.Report:
     """Signal inspections bucketed by how soon they fall due.
 
     The plan command lists the signals; the forecast counts them
@@ -147,7 +165,9 @@ def inspection_forecast(store: Store, *, on_date: str, horizon_days: int = 90) -
             }
         )
     for entries in buckets.values():
-        entries.sort(key=lambda entry: (cast(int, entry["due_in_days"]), str(entry["signal"])))
+        entries.sort(
+            key=lambda entry: (cast(int, entry["due_in_days"]), str(entry["signal"]))
+        )
     overdue_count = len(buckets["overdue"])
     return values.plan_fields(
         day,
@@ -160,7 +180,9 @@ def inspection_forecast(store: Store, *, on_date: str, horizon_days: int = 90) -
         due_within_horizon=sum(
             len(entries)
             for name, entries in buckets.items()
-            if name != "overdue" and entries and cast(int, entries[0]["due_in_days"]) <= horizon
+            if name != "overdue"
+            and entries
+            and cast(int, entries[0]["due_in_days"]) <= horizon
         ),
         busiest_bucket=max(buckets, key=lambda name: len(buckets[name])),
         partial=bool(overdue_count),
@@ -198,12 +220,16 @@ def protection_coverage(store: Store, *, on_date: str) -> values.Report:
     shortfalls: list[values.Report] = []
     covered = 0
     for fitment in fitments:
-        kind_entry = kinds.setdefault(fitment.unit_kind or "unknown", {"units": 0, "covered": 0})
+        kind_entry = kinds.setdefault(
+            fitment.unit_kind or "unknown", {"units": 0, "covered": 0}
+        )
         kind_entry["units"] += 1
         state = _fitment_state(fitment, coverage_day)
         reasons: list[str] = []
         if fitment.level < demanding:
-            reasons.append(f"level {fitment.level} below the level {demanding} signals demand")
+            reasons.append(
+                f"level {fitment.level} below the level {demanding} signals demand"
+            )
         if state == "expired":
             reasons.append(f"certification expired {fitment.expires_on}")
         if reasons:
@@ -224,11 +250,15 @@ def protection_coverage(store: Store, *, on_date: str) -> values.Report:
                 "kind": kind,
                 "units": entry["units"],
                 "covered": entry["covered"],
-                "coverage_percent": values.ratio_percent(entry["covered"], entry["units"]),
+                "coverage_percent": values.ratio_percent(
+                    entry["covered"], entry["units"]
+                ),
             }
             for kind, entry in sorted(kinds.items())
         ],
-        "unfitted_units": [fitment.unit_code for fitment in fitments if fitment.level == 0],
+        "unfitted_units": [
+            fitment.unit_code for fitment in fitments if fitment.level == 0
+        ],
         "expired_units": [
             fitment.unit_code
             for fitment in fitments
@@ -248,7 +278,9 @@ def expiry_forecast(store: Store, *, on_date: str) -> values.Report:
     the same quarter -- is a planning fact, not a surprise.
     """
     forecast_day = values.on_day(on_date)
-    buckets: dict[str, list[values.Report]] = {name: [] for name, _, _ in _EXPIRY_BUCKETS}
+    buckets: dict[str, list[values.Report]] = {
+        name: [] for name, _, _ in _EXPIRY_BUCKETS
+    }
     no_expiry: list[str] = []
     for fitment in signalling_protection.list_fitments(store):
         if fitment.expires_on is None:
@@ -259,10 +291,16 @@ def expiry_forecast(store: Store, *, on_date: str) -> values.Report:
             _unit_entry(fitment, expires_in_days=expires_in)
         )
     for entries in buckets.values():
-        entries.sort(key=lambda entry: (cast(int, entry["expires_in_days"]), str(entry["unit"])))
+        entries.sort(
+            key=lambda entry: (cast(int, entry["expires_in_days"]), str(entry["unit"]))
+        )
     expired_count = len(buckets["expired"])
     cliff = max(
-        ((name, len(entries)) for name, entries in buckets.items() if name != "expired"),
+        (
+            (name, len(entries))
+            for name, entries in buckets.items()
+            if name != "expired"
+        ),
         key=lambda item: item[1],
         default=("none", 0),
     )
@@ -274,7 +312,8 @@ def expiry_forecast(store: Store, *, on_date: str) -> values.Report:
         ],
         "no_expiry_units": no_expiry,
         "expired": expired_count,
-        "expiring_within_90_days": len(buckets["within_30_days"]) + len(buckets["within_90_days"]),
+        "expiring_within_90_days": len(buckets["within_30_days"])
+        + len(buckets["within_90_days"]),
         "largest_bucket": cliff[0],
         "largest_bucket_units": cliff[1],
         "partial": bool(expired_count),
@@ -407,7 +446,9 @@ def route_utilisation(store: Store, start: date, end: date) -> values.Report:
         sections.values(),
         key=lambda entry: (-cast(int, entry["route_minutes"]), str(entry["section"])),
     )
-    peak_day = max(day_routes.items(), key=lambda item: (item[1], item[0]), default=None)
+    peak_day = max(
+        day_routes.items(), key=lambda item: (item[1], item[0]), default=None
+    )
     total_minutes = sum(status_minutes.values())
     return {
         "routes": len(rows),
@@ -424,7 +465,9 @@ def route_utilisation(store: Store, start: date, end: date) -> values.Report:
         ],
         "by_section": ranked_sections,
         "busiest_section": ranked_sections[0]["section"] if ranked_sections else None,
-        "peak_day": {"date": peak_day[0], "routes": peak_day[1]} if peak_day is not None else None,
+        "peak_day": {"date": peak_day[0], "routes": peak_day[1]}
+        if peak_day is not None
+        else None,
         "busiest_signal_pair": records.ranked_counter(signal_pairs, "pair")[:1],
         "service_linked_routes": linked_to_service,
         "unlinked_routes": len(rows) - linked_to_service,
@@ -463,5 +506,7 @@ def coverage_report(store: Store, *, on_date: str) -> values.Report:
             "uncovered_services": services["uncovered_services"],
             "unformed_services": services["unformed_services"],
         },
-        "partial": bool(inventory["partial"] or protection["partial"] or services["partial"]),
+        "partial": bool(
+            inventory["partial"] or protection["partial"] or services["partial"]
+        ),
     }

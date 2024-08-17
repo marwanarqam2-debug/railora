@@ -33,7 +33,8 @@ _VOCAB_KIND_REST_DAY = ms.checked(
     "'counselling', 'medical_referral', 'monitoring', 'other'",
 )
 _VOCAB_KIND_ROUTINE = ms.checked(
-    "kind", "'routine', 'post_incident', 'return_to_work', 'fatigue_follow_up', 'medical_review'"
+    "kind",
+    "'routine', 'post_incident', 'return_to_work', 'fatigue_follow_up', 'medical_review'",
 )
 
 WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
@@ -101,7 +102,11 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             }
                 {ms.INCIDENT_FK_NULL} {ms.SPAD_FK_NULL}
                 opened_on TEXT NOT NULL, coordinator TEXT NOT NULL,
-                {ms.checked("status", "'open', 'supporting', 'returned', 'closed'", "open")}
+                {
+                ms.checked(
+                    "status", "'open', 'supporting', 'returned', 'closed'", "open"
+                )
+            }
                 return_to_work_on TEXT,
                 phased_return_days INTEGER NOT NULL DEFAULT 0
                     CHECK (phased_return_days BETWEEN 0 AND 365),
@@ -129,7 +134,11 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {_VOCAB_KIND_ROUTINE}
                 {ms.DUE_ON}
                 {
-                ms.checked("status", "'scheduled', 'completed', 'missed', 'cancelled'", "scheduled")
+                ms.checked(
+                    "status",
+                    "'scheduled', 'completed', 'missed', 'cancelled'",
+                    "scheduled",
+                )
             }
                 outcome TEXT CHECK (outcome IS NULL OR outcome IN (
                     'fit', 'fit_with_adjustments',
@@ -153,12 +162,17 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 {ms.CREW_FK}
                 certification_id INTEGER REFERENCES crew_certifications(id),
-                {ms.checked("kind", "'route', 'traction', 'safety', 'rules', 'first_aid'")}
+                {
+                ms.checked(
+                    "kind", "'route', 'traction', 'safety', 'rules', 'first_aid'"
+                )
+            }
                 subject TEXT NOT NULL DEFAULT '', assessed_on TEXT NOT NULL,
                 valid_until TEXT NOT NULL, assessor TEXT NOT NULL,
                 {
                 ms.checked(
-                    "result", "'competent', 'competent_with_development', 'not_yet_competent'"
+                    "result",
+                    "'competent', 'competent_with_development', 'not_yet_competent'",
                 )
             }
                 score_percent INTEGER

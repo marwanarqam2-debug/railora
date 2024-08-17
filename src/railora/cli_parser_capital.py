@@ -18,7 +18,9 @@ def add_capital_commands(commands: helpers.SubParsers) -> None:
     """Declare the capital group: programmes, candidates, delivery."""
     capital = helpers.group(commands, "capital", "asset renewal and capital planning")
 
-    create = helpers.leaf(capital, "programme-create", "open a capital programme", "code")
+    create = helpers.leaf(
+        capital, "programme-create", "open a capital programme", "code"
+    )
     helpers.option_flags(create, "--name", required=True)
     helpers.int_flags(create, "--from-year", "--to-year", required=True)
     helpers.int_flags(create, "--discount-bp")
@@ -35,7 +37,9 @@ def add_capital_commands(commands: helpers.SubParsers) -> None:
     helpers.status(programmes)
     helpers.leaf(capital, "programme", "one programme whole", "code")
 
-    budget = helpers.leaf(capital, "year-budget", "state a programme year budget", "code")
+    budget = helpers.leaf(
+        capital, "year-budget", "state a programme year budget", "code"
+    )
     helpers.int_flags(budget, "--year", required=True)
     helpers.option_flags(budget, "--budget", required=True)
     helpers.int_flags(budget, "--contingency-bp")
@@ -95,7 +99,9 @@ def add_capital_commands(commands: helpers.SubParsers) -> None:
     helpers.int_flags(candidates, "--target-year")
     detail = helpers.leaf(capital, "candidate", "one candidate whole", "reference")
     _dated(detail)
-    score = helpers.leaf(capital, "candidate-score", "live score, unstored", "reference")
+    score = helpers.leaf(
+        capital, "candidate-score", "live score, unstored", "reference"
+    )
     _dated(score)
     assess = helpers.leaf(capital, "candidate-assess", "freeze a score", "reference")
     _dated(assess)
@@ -113,7 +119,10 @@ def add_capital_commands(commands: helpers.SubParsers) -> None:
         "reference",
     )
     complete = helpers.leaf(
-        capital, "candidate-complete", "complete a renewal, renewing the asset", "reference"
+        capital,
+        "candidate-complete",
+        "complete a renewal, renewing the asset",
+        "reference",
     )
     helpers.on(complete)
     defer = helpers.leaf(capital, "candidate-defer", "defer a renewal", "reference")
@@ -168,7 +177,9 @@ def add_capital_commands(commands: helpers.SubParsers) -> None:
         "reference",
     )
 
-    spend = helpers.leaf(capital, "spend-record", "charge spend to a candidate", "candidate")
+    spend = helpers.leaf(
+        capital, "spend-record", "charge spend to a candidate", "candidate"
+    )
     helpers.option_flags(spend, "--kind", "--amount", required=True)
     _dated(spend)
     helpers.option_flags(spend, "--invoice")
@@ -185,16 +196,25 @@ def add_capital_commands(commands: helpers.SubParsers) -> None:
         "reference",
     )
 
-    profile = helpers.leaf(capital, "profile-set", "state a whole-life profile", "asset")
+    profile = helpers.leaf(
+        capital, "profile-set", "state a whole-life profile", "asset"
+    )
     helpers.option_flags(
-        profile, "--maintenance", "--inspection", "--failure", "--residual", "--disposal"
+        profile,
+        "--maintenance",
+        "--inspection",
+        "--failure",
+        "--residual",
+        "--disposal",
     )
     profiles = helpers.leaf(capital, "profiles", "list whole-life profiles")
     helpers.option_flags(profiles, "--asset")
     whole_life = helpers.leaf(capital, "whole-life", "renew or stand still", "asset")
     helpers.int_flags(whole_life, "--years", "--discount-bp")
     helpers.leaf(capital, "sensitivity", "verdict across discount rates", "asset")
-    board = helpers.leaf(capital, "whole-life-board", "profiled assets ranked by saving")
+    board = helpers.leaf(
+        capital, "whole-life-board", "profiled assets ranked by saving"
+    )
     helpers.int_flags(board, "--discount-bp")
 
     helpers.leaf_table(
@@ -214,7 +234,9 @@ def add_capital_commands(commands: helpers.SubParsers) -> None:
     helpers.option_flags(ranking, "--programme")
     readiness = helpers.leaf(capital, "readiness", "delivery readiness by candidate")
     _dated(readiness)
-    plan = helpers.leaf(capital, "funding-plan", "approved candidates against year money", "code")
+    plan = helpers.leaf(
+        capital, "funding-plan", "approved candidates against year money", "code"
+    )
     _dated(plan)
     wave = helpers.leaf(capital, "wave", "renewal wave by expiry year")
     _dated(wave)
@@ -225,7 +247,9 @@ def add_capital_commands(commands: helpers.SubParsers) -> None:
     _dated(concentration)
     access = helpers.leaf(capital, "access", "possession access by target year")
     _dated(access)
-    scenario = helpers.leaf(capital, "scenario", "funding plan at scaled budgets", "code")
+    scenario = helpers.leaf(
+        capital, "scenario", "funding plan at scaled budgets", "code"
+    )
     _dated(scenario)
     helpers.int_flags(scenario, "--scale-bp")
     spend_report = helpers.leaf(capital, "spend-report", "spend in a window")

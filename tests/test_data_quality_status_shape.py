@@ -17,9 +17,13 @@ from test_data_quality_shapes import findings_for
 class PaddedStatusTests(ServiceTestCase):
     def test_padded_service_status_is_an_error(self) -> None:
         self.corrupt()
-        self.store.execute("UPDATE services SET status = ' published' WHERE code = 'IC1'")
+        self.store.execute(
+            "UPDATE services SET status = ' published' WHERE code = 'IC1'"
+        )
         found = findings_for(self, "padded_status")
-        self.assertTrue(any(f["table"] == "services" and f["column"] == "status" for f in found))
+        self.assertTrue(
+            any(f["table"] == "services" and f["column"] == "status" for f in found)
+        )
         whole = data_quality.report(self.store, check="padded_status")
         self.assertTrue(whole["partial"])
         self.assertGreaterEqual(whole["errors"], 1)

@@ -12,7 +12,13 @@ from pathlib import Path
 
 from railora.cli import main
 from railora.errors import RailoraError
-from railora.values import parse_clock, parse_date, parse_money_cents, percent_of, require_code
+from railora.values import (
+    parse_clock,
+    parse_date,
+    parse_money_cents,
+    percent_of,
+    require_code,
+)
 
 
 class FuzzTests(unittest.TestCase):

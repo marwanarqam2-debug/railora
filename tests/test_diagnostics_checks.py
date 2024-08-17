@@ -27,11 +27,15 @@ class DiagnosticsCheckTests(ServiceTestCase):
             entry = verdict(clean_bundle, name)
             self.assertTrue(entry["ok"], entry)
             self.assertTrue(str(entry["detail"]), entry)
-        self.assertIn("0 coherence errors", str(verdict(clean_bundle, "data_quality")["detail"]))
+        self.assertIn(
+            "0 coherence errors", str(verdict(clean_bundle, "data_quality")["detail"])
+        )
 
     def test_coherence_error_fails_its_verdict_and_the_bundle(self) -> None:
         self.corrupt()
-        self.store.execute("UPDATE sections SET to_code = 'ZZZ' WHERE from_code = 'ALP'")
+        self.store.execute(
+            "UPDATE sections SET to_code = 'ZZZ' WHERE from_code = 'ALP'"
+        )
         corrupted_bundle = diagnostics.report(self.store, on_date=DAY)
         self.assertFalse(verdict(corrupted_bundle, "data_quality")["ok"])
         self.assertTrue(corrupted_bundle["partial"])
@@ -44,7 +48,9 @@ class DiagnosticsCheckTests(ServiceTestCase):
         self.store.execute("UPDATE stops SET departure_min = -5 WHERE seq = 1")
         warned_bundle = diagnostics.report(self.store, on_date=DAY)
         self.assertTrue(verdict(warned_bundle, "data_quality")["ok"])
-        self.assertIn("1 warnings", str(verdict(warned_bundle, "data_quality")["detail"]))
+        self.assertIn(
+            "1 warnings", str(verdict(warned_bundle, "data_quality")["detail"])
+        )
 
     def test_storage_verdict_states_size_and_freelist(self) -> None:
         storage_bundle = diagnostics.report(self.store, on_date=DAY)
@@ -69,7 +75,9 @@ class DiagnosticsCheckTests(ServiceTestCase):
         assert isinstance(health, dict) and isinstance(tables, dict)
         assert isinstance(export, dict)
         names = [entry["check"] for entry in diagnostics.checks(health, tables, export)]
-        self.assertEqual(names, ["integrity", "schema", "tables", "export_identity", "warnings"])
+        self.assertEqual(
+            names, ["integrity", "schema", "tables", "export_identity", "warnings"]
+        )
 
 
 if __name__ == "__main__":

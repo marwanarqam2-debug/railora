@@ -81,7 +81,9 @@ DIAGRAM_COMMANDS: dict[str, handlers.Handler] = {
         distance_m=args.distance_m or 0,
         notes=args.notes or "",
     ).to_dict(),
-    "unleg": lambda args, store: legs.remove_leg(store, args.actor, args.reference, args.seq),
+    "unleg": lambda args, store: legs.remove_leg(
+        store, args.actor, args.reference, args.seq
+    ),
     "copy": lambda args, store: legs.copy_diagram(
         store,
         args.actor,
@@ -145,7 +147,9 @@ DIAGRAM_COMMANDS: dict[str, handlers.Handler] = {
         notice_issued=args.notice,
         diagram_reference=args.diagram,
     ).to_dict(),
-    "shorts": handlers.listed_kwargs(swaps.list_short_formations, status=None, on_date=None),
+    "shorts": handlers.listed_kwargs(
+        swaps.list_short_formations, status=None, on_date=None
+    ),
     "short-show": handlers.presented(swaps.get_short_formation, "reference"),
     "short-mitigate": _short_transition("mitigated"),
     "short-close": _short_transition("closed"),

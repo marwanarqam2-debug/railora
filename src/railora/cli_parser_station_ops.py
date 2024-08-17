@@ -61,11 +61,15 @@ def add_station_ops_commands(station: SubParsers) -> None:
     staffing = station.add_parser("ops-staffing-report", help="staffing by duty")
     range_args(staffing)
 
-    dispatch_plan = station.add_parser("ops-dispatch-plan", help="plan a platform dispatch")
+    dispatch_plan = station.add_parser(
+        "ops-dispatch-plan", help="plan a platform dispatch"
+    )
     args(dispatch_plan, "station", "service", "date")
     _ints(dispatch_plan, "--platform", required=True)
     _options(dispatch_plan, "--dispatcher", required=True)
-    checklist = station.add_parser("ops-dispatch-checklist", help="tick dispatch checklist")
+    checklist = station.add_parser(
+        "ops-dispatch-checklist", help="tick dispatch checklist"
+    )
     _reference(checklist)
     for flag in ("--doors-checked", "--platform-clear", "--signal-observed"):
         checklist.add_argument(flag, action="store_true")
@@ -84,11 +88,15 @@ def add_station_ops_commands(station: SubParsers) -> None:
         lambda leaf: _options(leaf, "--at", "--reason"),
         "reference",
     )
-    dispatch_list = station.add_parser("ops-dispatch-list", help="list platform dispatches")
+    dispatch_list = station.add_parser(
+        "ops-dispatch-list", help="list platform dispatches"
+    )
     station_option(dispatch_list)
     status(dispatch_list)
     _options(dispatch_list, "--date")
-    dispatch_report = station.add_parser("ops-dispatch-report", help="dispatch punctuality")
+    dispatch_report = station.add_parser(
+        "ops-dispatch-report", help="dispatch punctuality"
+    )
     range_args(dispatch_report)
 
     count = station.add_parser("ops-crowd-count", help="record a crowd count")
@@ -121,12 +129,16 @@ def add_station_ops_commands(station: SubParsers) -> None:
     crowd_report = station.add_parser("ops-crowd-report", help="crowd pressure by area")
     range_args(crowd_report)
 
-    drill = station.add_parser("ops-drill-schedule", help="schedule an evacuation drill")
+    drill = station.add_parser(
+        "ops-drill-schedule", help="schedule an evacuation drill"
+    )
     args(drill, "station")
     _options(drill, "--date", "--muster-point", required=True)
     _options(drill, "--kind")
     _ints(drill, "--participants")
-    drill_done = station.add_parser("ops-drill-complete", help="complete an evacuation drill")
+    drill_done = station.add_parser(
+        "ops-drill-complete", help="complete an evacuation drill"
+    )
     _reference(drill_done)
     _ints(drill_done, "--participants", "--evacuated", "--duration-min", required=True)
     _options(drill_done, "--outcome", required=True)
@@ -140,10 +152,14 @@ def add_station_ops_commands(station: SubParsers) -> None:
     station_option(drill_list)
     status(drill_list)
     _options(drill_list, "--kind")
-    drills_due = station.add_parser("ops-drills-due", help="stations past drill due date")
+    drills_due = station.add_parser(
+        "ops-drills-due", help="stations past drill due date"
+    )
     on(drills_due, required=True)
 
-    case = station.add_parser("ops-case-report", help="report a vulnerable-passenger case")
+    case = station.add_parser(
+        "ops-case-report", help="report a vulnerable-passenger case"
+    )
     args(case, "station")
     _options(case, "--kind", "--date", "--at", "--description", required=True)
     _options(case, "--last-seen", "--age-band", "--assistance", "--lost-property")
@@ -157,11 +173,15 @@ def add_station_ops_commands(station: SubParsers) -> None:
         lambda leaf: leaf.add_argument("--safeguarding-referral", action="store_true"),
         "reference",
     )
-    reunite = station.add_parser("ops-case-reunited", help="reunite a vulnerable passenger")
+    reunite = station.add_parser(
+        "ops-case-reunited", help="reunite a vulnerable passenger"
+    )
     _reference(reunite)
     _options(reunite, "--found-at", "--reunited-with", required=True)
     reunite.add_argument("--safeguarding-referral", action="store_true")
-    escalate = station.add_parser("ops-case-escalate", help="escalate a vulnerable case")
+    escalate = station.add_parser(
+        "ops-case-escalate", help="escalate a vulnerable case"
+    )
     _reference(escalate)
     _options(escalate, "--reason", required=True)
     escalate.add_argument("--safeguarding-referral", action="store_true")
@@ -171,26 +191,40 @@ def add_station_ops_commands(station: SubParsers) -> None:
     _options(case_list, "--kind")
     case_open = station.add_parser("ops-cases-open", help="open cases, oldest first")
     station_option(case_open)
-    care_report = station.add_parser("ops-care-report", help="reunion speed and escalations")
+    care_report = station.add_parser(
+        "ops-care-report", help="reunion speed and escalations"
+    )
     range_args(care_report)
 
-    cleaning = station.add_parser("ops-cleaning-record", help="record a cleaning inspection")
+    cleaning = station.add_parser(
+        "ops-cleaning-record", help="record a cleaning inspection"
+    )
     args(cleaning, "station")
     _options(cleaning, "--area", "--inspector", "--date", required=True)
     _ints(cleaning, "--score", required=True)
     _options(cleaning, "--facility", "--retail-unit", "--defects")
     _ints(cleaning, "--remedial-days")
-    remedial = station.add_parser("ops-cleaning-remedial-done", help="complete a remedial")
+    remedial = station.add_parser(
+        "ops-cleaning-remedial-done", help="complete a remedial"
+    )
     _reference(remedial)
     on(remedial, required=True)
-    _reference(station.add_parser("ops-cleaning-show", help="show one cleaning inspection"))
-    cleaning_list = station.add_parser("ops-cleaning-list", help="list cleaning inspections")
+    _reference(
+        station.add_parser("ops-cleaning-show", help="show one cleaning inspection")
+    )
+    cleaning_list = station.add_parser(
+        "ops-cleaning-list", help="list cleaning inspections"
+    )
     station_option(cleaning_list)
     _options(cleaning_list, "--area", "--remedial-status")
-    cleaning_report = station.add_parser("ops-cleaning-report", help="presentation by station")
+    cleaning_report = station.add_parser(
+        "ops-cleaning-report", help="presentation by station"
+    )
     range_args(cleaning_report)
 
-    gate_count = station.add_parser("ops-gateline-count", help="count gateline throughput")
+    gate_count = station.add_parser(
+        "ops-gateline-count", help="count gateline throughput"
+    )
     args(gate_count, "station", "gate")
     _options(gate_count, "--date", required=True)
     _window(gate_count)
@@ -209,21 +243,29 @@ def add_station_ops_commands(station: SubParsers) -> None:
     _reference(repair)
     _options(repair, "--at", required=True)
     _options(repair, "--note")
-    _reference(station.add_parser("ops-gate-failure-show", help="show one gate failure"))
+    _reference(
+        station.add_parser("ops-gate-failure-show", help="show one gate failure")
+    )
     failures = station.add_parser("ops-gate-failures", help="list gate failures")
     station_option(failures)
     status(failures)
     _options(failures, "--kind")
-    gateline_report = station.add_parser("ops-gateline-report", help="gateline by station")
+    gateline_report = station.add_parser(
+        "ops-gateline-report", help="gateline by station"
+    )
     range_args(gateline_report)
 
-    info = station.add_parser("ops-info-check", help="check passenger-information accuracy")
+    info = station.add_parser(
+        "ops-info-check", help="check passenger-information accuracy"
+    )
     args(info, "station")
     _options(info, "--channel", "--date", "--at", "--subject", required=True)
     info.add_argument("--inaccurate", action="store_true")
     _ints(info, "--platform")
     _options(info, "--discrepancy", "--corrected-at")
-    correct = station.add_parser("ops-info-correct", help="correct an inaccurate message")
+    correct = station.add_parser(
+        "ops-info-correct", help="correct an inaccurate message"
+    )
     _reference(correct)
     _options(correct, "--at", required=True)
     _reference(station.add_parser("ops-info-show", help="show one information check"))
@@ -233,7 +275,9 @@ def add_station_ops_commands(station: SubParsers) -> None:
     info_report = station.add_parser("ops-info-report", help="information accuracy")
     range_args(info_report)
 
-    scorecard = station.add_parser("ops-scorecard", help="one station performance scorecard")
+    scorecard = station.add_parser(
+        "ops-scorecard", help="one station performance scorecard"
+    )
     args(scorecard, "station")
     range_args(scorecard)
     scorecards = station.add_parser("ops-scorecards", help="all stations ranked")
@@ -241,14 +285,22 @@ def add_station_ops_commands(station: SubParsers) -> None:
     station.add_parser("ops-handbook", help="station operations handbook index")
     handbook_show = station.add_parser("ops-handbook-show", help="one handbook topic")
     args(handbook_show, "code")
-    handbook_search = station.add_parser("ops-handbook-search", help="search the handbook")
+    handbook_search = station.add_parser(
+        "ops-handbook-search", help="search the handbook"
+    )
     args(handbook_search, "word")
-    digest = station.add_parser("ops-digest", help="one station-day across every ops register")
+    digest = station.add_parser(
+        "ops-digest", help="one station-day across every ops register"
+    )
     args(digest, "station")
     on(digest, required=True)
-    snapshot = station.add_parser("ops-snapshot", help="station operations registers snapshot")
+    snapshot = station.add_parser(
+        "ops-snapshot", help="station operations registers snapshot"
+    )
     station_option(snapshot)
-    readiness = station.add_parser("ops-readiness", help="stations ranked by attention needed")
+    readiness = station.add_parser(
+        "ops-readiness", help="stations ranked by attention needed"
+    )
     on(readiness, required=True)
     handbook_register = station.add_parser(
         "ops-handbook-register", help="handbook topics governing one register"

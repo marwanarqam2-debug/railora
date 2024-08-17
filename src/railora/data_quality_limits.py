@@ -49,7 +49,9 @@ def speed_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     speed cannot be trusted, and only the owning register
     can say whether a unit conversion was dropped.
     """
-    return core._shaped_family(store, schema, _is_speed, core._below_floor_or_past(5, 400))
+    return core._shaped_family(
+        store, schema, _is_speed, core._below_floor_or_past(5, 400)
+    )
 
 
 _is_voltage = core._named("voltage_v", "supply_voltage_v")
@@ -126,13 +128,17 @@ def order_quantity_checks(store: Store, schema: core.Schema) -> list[values.Repo
     and only the catering register can say whether a group
     booking was flattened into one line.
     """
-    return core._shaped_family(store, schema, _is_order_quantity, core._outside_span(1, 10))
+    return core._shaped_family(
+        store, schema, _is_order_quantity, core._outside_span(1, 10)
+    )
 
 
 _is_step_free_route = core._named("step_free_route")
 
 
-def blank_step_free_route_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+def blank_step_free_route_checks(
+    store: Store, schema: core.Schema
+) -> list[values.Report]:
     """Step-free route columns filled in with blank text.
 
     A station accessibility profile states its step-free
@@ -148,7 +154,9 @@ def blank_step_free_route_checks(store: Store, schema: core.Schema) -> list[valu
     return core._shaped_family(store, schema, _is_step_free_route, core._blank_text)
 
 
-def padded_step_free_route_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+def padded_step_free_route_checks(
+    store: Store, schema: core.Schema
+) -> list[values.Report]:
     """Step-free route spellings padded with whitespace.
 
     A ``' full'`` route passes presence, yet no planner

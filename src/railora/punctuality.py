@@ -144,7 +144,9 @@ def _trains(store: Store, first: str, last: str) -> list[_Train]:
         live = records.get(sid, [])
         by_event = {(seq, kind): delay for seq, _st, kind, delay in live}
         arrival_seqs = [seq for seq, _st, arr, _dep in service_stops if arr is not None]
-        departure_seqs = [seq for seq, _st, _arr, dep in service_stops if dep is not None]
+        departure_seqs = [
+            seq for seq, _st, _arr, dep in service_stops if dep is not None
+        ]
         trains.append(
             _Train(
                 service_id=sid,
@@ -156,19 +158,29 @@ def _trains(store: Store, first: str, last: str) -> list[_Train]:
                 destination=service_stops[-1][1] if service_stops else None,
                 stations=tuple(station for _seq, station, _a, _d in service_stops),
                 final_delay=(
-                    by_event.get((max(arrival_seqs), "arrival")) if arrival_seqs else None
+                    by_event.get((max(arrival_seqs), "arrival"))
+                    if arrival_seqs
+                    else None
                 ),
                 origin_delay=(
-                    by_event.get((min(departure_seqs), "departure")) if departure_seqs else None
+                    by_event.get((min(departure_seqs), "departure"))
+                    if departure_seqs
+                    else None
                 ),
                 origin_planned_min=(
-                    next(dep for seq, _st, _arr, dep in service_stops if seq == min(departure_seqs))
+                    next(
+                        dep
+                        for seq, _st, _arr, dep in service_stops
+                        if seq == min(departure_seqs)
+                    )
                     if departure_seqs
                     else None
                 ),
                 event_delays=tuple(delay for _seq, _st, _kind, delay in live),
                 station_arrivals=tuple(
-                    (station, delay) for _seq, station, kind, delay in live if kind == "arrival"
+                    (station, delay)
+                    for _seq, station, kind, delay in live
+                    if kind == "arrival"
                 ),
             )
         )
@@ -200,7 +212,9 @@ def _delay_table(delays: list[int], ppm_threshold_min: int) -> values.Report:
                 "within_min": threshold,
                 "trains": sum(1 for delay in delays if delay <= threshold),
                 "percent": tenths_percent(
-                    percent_tenths(sum(1 for delay in delays if delay <= threshold), measured)
+                    percent_tenths(
+                        sum(1 for delay in delays if delay <= threshold), measured
+                    )
                 ),
             }
             for threshold in THRESHOLDS_MIN
@@ -297,14 +311,18 @@ def _ordered_breakdown(
     return rows
 
 
-def _weekday_breakdown(trains: list[_Train], ppm_threshold_min: int) -> list[values.Report]:
+def _weekday_breakdown(
+    trains: list[_Train], ppm_threshold_min: int
+) -> list[values.Report]:
     """Final-arrival measures per weekday, Monday first."""
     return _ordered_breakdown(
         trains, "weekday", lambda t: t.weekday, _WEEKDAY_ORDER, ppm_threshold_min
     )
 
 
-def _band_breakdown(trains: list[_Train], ppm_threshold_min: int) -> list[values.Report]:
+def _band_breakdown(
+    trains: list[_Train], ppm_threshold_min: int
+) -> list[values.Report]:
     """Final-arrival measures per origin-departure time band."""
     return _ordered_breakdown(
         trains, "time_band", lambda t: t.time_band, _BAND_ORDER, ppm_threshold_min
@@ -432,7 +450,9 @@ def final_table(summary: values.Report) -> values.Report:
     return final if isinstance(final, dict) else {}
 
 
-def range_scope_fields(first: date | str, last: date | str, scope: Scope) -> values.Report:
+def range_scope_fields(
+    first: date | str, last: date | str, scope: Scope
+) -> values.Report:
     """Range and scope envelope every scoped report carries."""
     return {**values.range_fields(first, last), **scope.entry()}
 

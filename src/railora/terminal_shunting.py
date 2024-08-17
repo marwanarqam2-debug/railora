@@ -48,7 +48,9 @@ class ShuntLink(records.ReferencedRecord):
 
 _link_from_row = records.row_factory(ShuntLink)
 get_link = records.reference_getter(
-    "SELECT * FROM terminal_shunt_links WHERE reference = ?", _link_from_row, "shunt link"
+    "SELECT * FROM terminal_shunt_links WHERE reference = ?",
+    _link_from_row,
+    "shunt link",
 )
 list_links = records.list_factory(
     "SELECT * FROM terminal_shunt_links ",
@@ -86,7 +88,8 @@ def add_link(
         )
         if clash is not None:
             raise errors.ConflictError(
-                f"link {link_code} already exists at {terminal.code}", code="shunt_link_exists"
+                f"link {link_code} already exists at {terminal.code}",
+                code="shunt_link_exists",
             )
         reference = records.new_reference(store, "terminal_shunt_links", "TSH")
         insert_register(
@@ -105,7 +108,9 @@ def add_link(
     return get_link(store, reference)
 
 
-def set_link_status(store: Store, actor: str | None, reference: str, status: str) -> ShuntLink:
+def set_link_status(
+    store: Store, actor: str | None, reference: str, status: str
+) -> ShuntLink:
     wanted = values.require_choice(status, LINK_STATUSES, field="status")
     with store.mutation(actor) as who:
         link = get_link(store, reference)
@@ -199,7 +204,8 @@ def _require_crew(store: Store, code: str, role: str, station: str) -> crew.Crew
         )
     if station not in member.qualifications:
         raise errors.ConflictError(
-            f"{member.code} is not qualified at {station}", code="shunt_crew_unqualified"
+            f"{member.code} is not qualified at {station}",
+            code="shunt_crew_unqualified",
         )
     return member
 
@@ -209,9 +215,13 @@ class JobDraft(JobShape):
     reason: str = ""
 
 
-def plan_job(store: Store, actor: str | None, link_reference: str, draft: JobDraft) -> ShuntJob:
+def plan_job(
+    store: Store, actor: str | None, link_reference: str, draft: JobDraft
+) -> ShuntJob:
     """Plan one wagon shunt over a link, crew and capacity judged."""
-    direction = values.require_choice(draft.direction, SHUNT_DIRECTIONS, field="direction")
+    direction = values.require_choice(
+        draft.direction, SHUNT_DIRECTIONS, field="direction"
+    )
     day = values.parse_date(draft.planned_on, field="planned date")
     start, end = values.validated_window(
         draft.starts_min, draft.ends_min, field="shunt job", minimum=5, maximum=240
@@ -220,7 +230,9 @@ def plan_job(store: Store, actor: str | None, link_reference: str, draft: JobDra
     with store.mutation(actor) as who:
         link = get_link(store, link_reference)
         if link.status != "open":
-            raise errors.StateError(f"link {link.reference} is closed", code="shunt_link_closed")
+            raise errors.StateError(
+                f"link {link.reference} is closed", code="shunt_link_closed"
+            )
         terminal = freight_terminals.get_terminal(store, link.terminal_code)
         unit = wagons.require_wagon(store, draft.unit_code)
         if link.max_length_m and unit.length_m > link.max_length_m:
@@ -229,8 +241,12 @@ def plan_job(store: Store, actor: str | None, link_reference: str, draft: JobDra
                 f"takes {link.max_length_m}m",
                 code="shunt_link_length",
             )
-        driver = _require_crew(store, draft.driver_code, "driver", terminal.station_code)
-        shunter = _require_crew(store, draft.shunter_code, "shunter", terminal.station_code)
+        driver = _require_crew(
+            store, draft.driver_code, "driver", terminal.station_code
+        )
+        shunter = _require_crew(
+            store, draft.shunter_code, "shunter", terminal.station_code
+        )
         live = store.fetchall(
             "SELECT reference, unit_id, driver_code, shunter_code "
             "FROM terminal_shunt_jobs WHERE link_id = ? AND planned_on = ? "
@@ -249,7 +265,10 @@ def plan_job(store: Store, actor: str | None, link_reference: str, draft: JobDra
                     f"wagon {unit.code} already shunts in {row['reference']} over this window",
                     code="shunt_wagon_overlap",
                 )
-            if driver.code in (row["driver_code"], row["shunter_code"]) or shunter.code in (
+            if driver.code in (
+                row["driver_code"],
+                row["shunter_code"],
+            ) or shunter.code in (
                 row["driver_code"],
                 row["shunter_code"],
             ):
@@ -262,7 +281,12 @@ def plan_job(store: Store, actor: str | None, link_reference: str, draft: JobDra
             store,
             who,
             "terminal_shunt_jobs",
-            ("wagon.shunt_plan", "terminal_shunt_job", reference, f"{unit.code} {direction}"),
+            (
+                "wagon.shunt_plan",
+                "terminal_shunt_job",
+                reference,
+                f"{unit.code} {direction}",
+            ),
             reference,
             link_id=link.id,
             unit_id=unit.id,
@@ -277,7 +301,9 @@ def plan_job(store: Store, actor: str | None, link_reference: str, draft: JobDra
     return get_job(store, reference)
 
 
-def transition_job(store: Store, actor: str | None, reference: str, target: str) -> ShuntJob:
+def transition_job(
+    store: Store, actor: str | None, reference: str, target: str
+) -> ShuntJob:
     """Authorise (second person), complete or cancel a shunt job."""
 
     def guard(who: str, job: ShuntJob, wanted: str) -> None:

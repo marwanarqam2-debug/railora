@@ -66,7 +66,9 @@ class SignallingCliTests(ServiceTestCase):
         self.assertEqual({row["code"] for row in listed}, {"UPS1", "UPS2"})
         shown = self.cli_ok("signal", "show", "UPS1", "--on", DAY)
         self.assertEqual(shown["failures"], [])
-        inspected = self.cli_ok("signal", "inspect", "UPS1", "--on", DAY, "--inspector", "ivy")
+        inspected = self.cli_ok(
+            "signal", "inspect", "UPS1", "--on", DAY, "--inspector", "ivy"
+        )
         signal = inspected["signal"]
         self.assertIsInstance(signal, dict)
         self.assertEqual(signal["last_inspected_on"], DAY)  # type: ignore[index]

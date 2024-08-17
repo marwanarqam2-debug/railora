@@ -65,7 +65,8 @@ def _rest_rows(facts: list[fatigue_risk.DutyFact]) -> list[values.Report]:
                     "breach"
                     if deficit > 0
                     else "near_miss"
-                    if fact.rest_before_min < fact.min_rest_min + fatigue_risk.NEAR_MISS_REST_MIN
+                    if fact.rest_before_min
+                    < fact.min_rest_min + fatigue_risk.NEAR_MISS_REST_MIN
                     else "compliant"
                 ),
             }
@@ -73,7 +74,9 @@ def _rest_rows(facts: list[fatigue_risk.DutyFact]) -> list[values.Report]:
     return rest_rows
 
 
-def rest_compliance(store: Store, crew_code: str, from_date: str, to_date: str) -> values.Report:
+def rest_compliance(
+    store: Store, crew_code: str, from_date: str, to_date: str
+) -> values.Report:
     """Every rest in the window judged, with weekly recovery depth."""
     member, start, end, facts = _window_facts(store, crew_code, from_date, to_date)
     rows = _rest_rows(facts)
@@ -94,9 +97,13 @@ def rest_compliance(store: Store, crew_code: str, from_date: str, to_date: str) 
             continue
         iso = date.fromisoformat(fact.service_date).isocalendar()
         week_label = f"{iso.year}-W{iso.week:02d}"
-        weekly_longest[week_label] = max(weekly_longest.get(week_label, 0), fact.rest_before_min)
+        weekly_longest[week_label] = max(
+            weekly_longest.get(week_label, 0), fact.rest_before_min
+        )
     short_weeks = [
-        week for week, longest in sorted(weekly_longest.items()) if longest < WEEKLY_REST_TARGET_MIN
+        week
+        for week, longest in sorted(weekly_longest.items())
+        if longest < WEEKLY_REST_TARGET_MIN
     ]
     judged = len(rows)
     return {
@@ -158,7 +165,9 @@ def rest_board(store: Store, from_date: str, to_date: str) -> values.Report:
         "members": board_rows,
         "member_count": len(board_rows),
         "total_breaches": total_breaches,
-        "members_in_breach": sum(1 for row in board_rows if records.as_int(row["breach_count"])),
+        "members_in_breach": sum(
+            1 for row in board_rows if records.as_int(row["breach_count"])
+        ),
         "partial": bool(total_breaches),
     }
 
@@ -182,7 +191,9 @@ def _class_runs(facts: list[fatigue_risk.DutyFact], wanted: str) -> int:
     return best
 
 
-def shift_pattern(store: Store, crew_code: str, from_date: str, to_date: str) -> values.Report:
+def shift_pattern(
+    store: Store, crew_code: str, from_date: str, to_date: str
+) -> values.Report:
     """The sequence shape of one member's shifts and its risk flags."""
     member, start, end, facts = _window_facts(store, crew_code, from_date, to_date)
     kinds = [shift_kind(fact) for fact in facts]
@@ -194,12 +205,14 @@ def shift_pattern(store: Store, crew_code: str, from_date: str, to_date: str) ->
     backward = sum(
         1
         for earlier, later in pairwise(facts)
-        if earlier.start_clock_min - later.start_clock_min >= fatigue_risk.BACKWARD_ROTATION_MIN
+        if earlier.start_clock_min - later.start_clock_min
+        >= fatigue_risk.BACKWARD_ROTATION_MIN
     )
     forward = sum(
         1
         for earlier, later in pairwise(facts)
-        if later.start_clock_min - earlier.start_clock_min >= fatigue_risk.BACKWARD_ROTATION_MIN
+        if later.start_clock_min - earlier.start_clock_min
+        >= fatigue_risk.BACKWARD_ROTATION_MIN
     )
     quick = fatigue_risk.quick_return_count(facts)
     night_run = _class_runs(facts, "night")
@@ -209,7 +222,9 @@ def shift_pattern(store: Store, crew_code: str, from_date: str, to_date: str) ->
 
     def flag(name: str, count: int, level: str, detail: str) -> None:
         if count:
-            flags.append({"flag": name, "count": count, "level": level, "detail": detail})
+            flags.append(
+                {"flag": name, "count": count, "level": level, "detail": detail}
+            )
 
     flag(
         "backward_rotation",
@@ -229,7 +244,12 @@ def shift_pattern(store: Store, crew_code: str, from_date: str, to_date: str) ->
         "severe" if night_run >= 5 else "high",
         "consecutive night duties",
     )
-    flag("early_run", early_run if early_run >= 4 else 0, "moderate", "consecutive early starts")
+    flag(
+        "early_run",
+        early_run if early_run >= 4 else 0,
+        "moderate",
+        "consecutive early starts",
+    )
     spread = (max(starts) - min(starts)) if starts else 0
     flag(
         "start_spread",
@@ -238,7 +258,9 @@ def shift_pattern(store: Store, crew_code: str, from_date: str, to_date: str) ->
         "start times span twelve hours or more",
     )
     level_order = ("low", "moderate", "high", "severe")
-    verdict = max((str(item["level"]) for item in flags), key=level_order.index, default="low")
+    verdict = max(
+        (str(item["level"]) for item in flags), key=level_order.index, default="low"
+    )
     return {
         **values.range_fields(start, end),
         "duties": len(facts),

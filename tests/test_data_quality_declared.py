@@ -146,8 +146,11 @@ class DeclaredFamilyWiringTests(RailoraTestCase):
 
         declared = [entry[0] for entry in DECLARED_FAMILIES]
         self.assertEqual(
-            (declared[0], declared[-1], len(declared)), ("blank_suffixed_status", "blank_serial", 6)
+            (declared[0], declared[-1], len(declared)),
+            ("blank_suffixed_status", "blank_serial", 6),
         )
         catalogue = list(data_quality.check_names())
         self.assertTrue(set(declared) <= set(catalogue))
-        self.assertLess(catalogue.index("malformed_checksum"), catalogue.index(declared[0]))
+        self.assertLess(
+            catalogue.index("malformed_checksum"), catalogue.index(declared[0])
+        )

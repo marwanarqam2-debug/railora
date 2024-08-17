@@ -124,7 +124,9 @@ def ref_transitions(
     return {name: transition_handler(fn, status, note=note) for name, status in pairs}
 
 
-def code_transitions(fn: object, pairs: tuple[tuple[str, str], ...]) -> dict[str, Handler]:
+def code_transitions(
+    fn: object, pairs: tuple[tuple[str, str], ...]
+) -> dict[str, Handler]:
     """Lifecycle leaves for a code-keyed register, as name/status pairs."""
 
     def leaf(status: str) -> Handler:
@@ -190,7 +192,9 @@ def handbook_handler(module: HandbookModule) -> Handler:
 
 def glossary_handler(module: GlossaryModule) -> Handler:
     """The glossary leaf for a domain module serving one glossary."""
-    return reference_handler(module.glossary_search, module.glossary_entry, module.glossary, "term")
+    return reference_handler(
+        module.glossary_search, module.glossary_entry, module.glossary, "term"
+    )
 
 
 class ReferenceModule(HandbookModule, GlossaryModule, Protocol):
@@ -217,7 +221,9 @@ def reference_commands(module: ReferenceModule) -> dict[str, Handler]:
 class AnalyticsModule(Protocol):
     """A reports module serving digest, trend, export and snapshot."""
 
-    def digest(self, store: Store, from_date: str, to_date: str, *, on_date: str) -> object: ...
+    def digest(
+        self, store: Store, from_date: str, to_date: str, *, on_date: str
+    ) -> object: ...
 
     def trend(self, store: Store, from_date: str, to_date: str) -> object: ...
 
@@ -260,7 +266,8 @@ def clock_or_none(text: str | None, *, field: str) -> int | None:
 
 
 def transitions(
-    fn: Callable[[argparse.Namespace, Store, str], object], pairs: tuple[tuple[str, str], ...]
+    fn: Callable[[argparse.Namespace, Store, str], object],
+    pairs: tuple[tuple[str, str], ...],
 ) -> dict[str, Handler]:
     """Handlers for one transition function under several command names.
 
@@ -269,7 +276,10 @@ def transitions(
     so investigate/resolve-style groups are declared once instead of
     as a closure-capturing dict comprehension per group.
     """
-    return {name: (lambda target: lambda a, s: fn(a, s, target))(status) for name, status in pairs}
+    return {
+        name: (lambda target: lambda a, s: fn(a, s, target))(status)
+        for name, status in pairs
+    }
 
 
 class SectionPair(TypedDict):
@@ -320,7 +330,9 @@ class InspectionKwargs(TypedDict):
     findings: str
 
 
-def inspection_kwargs(args: argparse.Namespace, *, condition_default: str = "") -> InspectionKwargs:
+def inspection_kwargs(
+    args: argparse.Namespace, *, condition_default: str = ""
+) -> InspectionKwargs:
     """Inspection options as domain keywords, condition defaulted per group."""
     return {
         "inspected_on": args.on_date,
@@ -364,7 +376,9 @@ def horizon_plan(fn: Callable[..., values.Report], *, default_days: int) -> Hand
     """A dated-plan handler: ``--on`` plus ``--horizon-days`` defaulted."""
 
     def handler(args: argparse.Namespace, store: Store) -> values.Report:
-        return fn(store, on_date=args.on_date, horizon_days=args.horizon_days or default_days)
+        return fn(
+            store, on_date=args.on_date, horizon_days=args.horizon_days or default_days
+        )
 
     return handler
 

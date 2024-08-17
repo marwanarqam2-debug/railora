@@ -23,7 +23,9 @@ class AllocationTest(CapitalTestCase):
         candidate = self.approved_candidate()
         with self.assert_error("allocation_beyond_estimate"):
             self.allocate_from(candidate, self.tranche(), 100_001_00)
-        big = self.approved_candidate("PTS1", reason="condition", estimated_cost_cents=500_000_00)
+        big = self.approved_candidate(
+            "PTS1", reason="condition", estimated_cost_cents=500_000_00
+        )
         with self.assert_error("allocation_beyond_tranche"):
             delivery.allocate(
                 self.store,
@@ -73,7 +75,9 @@ class AllocationTest(CapitalTestCase):
         tranche = funding.get_tranche(self.store, self.tranche().reference)
         self.assertEqual(tranche.allocated_cents, 0)
         with self.assert_error("illegal_transition"):
-            delivery.set_allocation_status(self.store, "sam", allocation.reference, "spent")
+            delivery.set_allocation_status(
+                self.store, "sam", allocation.reference, "spent"
+            )
 
 
 class PossessionLinkTest(CapitalTestCase):
@@ -85,12 +89,16 @@ class PossessionLinkTest(CapitalTestCase):
         self.assertEqual(link.status, "planned")
         with self.assert_error("link_exists"):
             self.link(candidate, possession.id)
-        confirmed = delivery.set_link_status(self.store, "sam", link.reference, "confirmed")
+        confirmed = delivery.set_link_status(
+            self.store, "sam", link.reference, "confirmed"
+        )
         self.assertEqual(confirmed.status, "confirmed")
 
     def test_wrong_section_refused(self) -> None:
         candidate = self.approved_candidate()
-        possession = self.propose_possession(day="2027-03-01", from_code="BRK", to_code="CRD")
+        possession = self.propose_possession(
+            day="2027-03-01", from_code="BRK", to_code="CRD"
+        )
         with self.assert_error("link_section_mismatch"):
             self.link(candidate, possession.id)
 
@@ -108,11 +116,14 @@ class SpendTest(CapitalTestCase):
     def test_record_approve_reverse(self) -> None:
         candidate = self.approved_candidate()
         spend = self.spend(
-            candidate, delivery.SpendDraft("2027-03-02", "materials", 90_000_00, "INV-1")
+            candidate,
+            delivery.SpendDraft("2027-03-02", "materials", 90_000_00, "INV-1"),
         )
         with self.assert_error("segregation_of_duties"):
             delivery.set_spend_status(self.store, "sam", spend.reference, "approved")
-        approved = delivery.set_spend_status(self.store, "pat", spend.reference, "approved")
+        approved = delivery.set_spend_status(
+            self.store, "pat", spend.reference, "approved"
+        )
         self.assertEqual(approved.approved_by, "pat")
         reversed_row = delivery.set_spend_status(
             self.store, "sam", spend.reference, "reversed", note="wrong invoice"

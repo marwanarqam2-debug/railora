@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import unittest
 
-from railora import freight, freight_changes, invoicing, invoicing_payments, invoicing_reports
+from railora import (
+    freight,
+    freight_changes,
+    invoicing,
+    invoicing_payments,
+    invoicing_reports,
+)
 from railora_fixtures import DAY, FreightTestCase
 
 
@@ -16,8 +22,12 @@ class FreightInvoicingTests(FreightTestCase):
 
     def delivered(self) -> freight.Consignment:
         consignment = self.booked()
-        freight.transition_consignment(self.store, "sam", consignment.reference, "loaded")
-        freight.transition_consignment(self.store, "sam", consignment.reference, "in_transit")
+        freight.transition_consignment(
+            self.store, "sam", consignment.reference, "loaded"
+        )
+        freight.transition_consignment(
+            self.store, "sam", consignment.reference, "in_transit"
+        )
         return freight_changes.deliver_consignment(
             self.store,
             "sam",
@@ -27,9 +37,16 @@ class FreightInvoicingTests(FreightTestCase):
             on_date=DAY,
         )
 
-    def customer(self, limit: int = 100000, terms: int = 30) -> invoicing.FreightCustomer:
+    def customer(
+        self, limit: int = 100000, terms: int = 30
+    ) -> invoicing.FreightCustomer:
         return invoicing.add_customer(
-            self.store, "sam", "ACME", "Acme Haulage", credit_limit_cents=limit, terms_days=terms
+            self.store,
+            "sam",
+            "ACME",
+            "Acme Haulage",
+            credit_limit_cents=limit,
+            terms_days=terms,
         )
 
     def draft_invoice(
@@ -41,10 +58,16 @@ class FreightInvoicingTests(FreightTestCase):
     def issued_invoice(self, limit: int = 100000) -> invoicing.FreightInvoice:
         self.customer(limit=limit)
         draft = self.draft_invoice()
-        return invoicing.issue_invoice(self.store, "sam", draft.reference, issued_on=DAY)
+        return invoicing.issue_invoice(
+            self.store, "sam", draft.reference, issued_on=DAY
+        )
 
     def pay(
-        self, invoice: invoicing.FreightInvoice, amount: int, actor: str = "sam", on: str = DAY
+        self,
+        invoice: invoicing.FreightInvoice,
+        amount: int,
+        actor: str = "sam",
+        on: str = DAY,
     ) -> invoicing.FreightInvoice:
         return invoicing_payments.record_payment(
             self.store, actor, invoice.reference, amount_cents=amount, paid_on=on
@@ -57,11 +80,17 @@ class FreightInvoicingTests(FreightTestCase):
         self, invoice: invoicing.FreightInvoice, amount: int, actor: str
     ) -> invoicing.FreightInvoice:
         return invoicing_payments.credit_note(
-            self.store, actor, invoice.reference, amount_cents=amount, reason="damaged sacks"
+            self.store,
+            actor,
+            invoice.reference,
+            amount_cents=amount,
+            reason="damaged sacks",
         )
 
     def issue(self, draft: invoicing.FreightInvoice) -> invoicing.FreightInvoice:
-        return invoicing.issue_invoice(self.store, "sam", draft.reference, issued_on=DAY)
+        return invoicing.issue_invoice(
+            self.store, "sam", draft.reference, issued_on=DAY
+        )
 
     def test_customer_lifecycle(self) -> None:
         customer = self.customer()
@@ -72,7 +101,9 @@ class FreightInvoicingTests(FreightTestCase):
         self.assertEqual(suspended.status, "suspended")
         with self.assert_error("customer_status_unchanged"):
             self.suspend()
-        self.assertEqual(len(invoicing.list_customers(self.store, status="suspended")), 1)
+        self.assertEqual(
+            len(invoicing.list_customers(self.store, status="suspended")), 1
+        )
 
     def test_invoice_only_delivered_and_once(self) -> None:
         self.customer()
@@ -120,7 +151,9 @@ class FreightInvoicingTests(FreightTestCase):
         with self.assert_error("invoice_overcredit"):
             self.credit(credited_invoice, 10001, "pat")
         credited = self.credit(credited_invoice, 2500, "pat")
-        self.assertEqual((credited.credited_cents, credited.balance_cents), (2500, 7500))
+        self.assertEqual(
+            (credited.credited_cents, credited.balance_cents), (2500, 7500)
+        )
 
     def test_void_releases_consignment(self) -> None:
         self.customer()
@@ -135,7 +168,9 @@ class FreightInvoicingTests(FreightTestCase):
             self.store, "pat", issued.reference, reason="wrong customer"
         )
         self.assertEqual(voided.status, "void")
-        again = invoicing.create_invoice(self.store, "sam", "ACME", [voided_consignment.reference])
+        again = invoicing.create_invoice(
+            self.store, "sam", "ACME", [voided_consignment.reference]
+        )
         self.assertEqual(again.status, "draft")
 
     def test_overdue_statement_and_report(self) -> None:

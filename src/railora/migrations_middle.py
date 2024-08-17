@@ -123,7 +123,8 @@ MIDDLE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 id INTEGER PRIMARY KEY, unit_id INTEGER NOT NULL REFERENCES stock_units(id),
                 {
                 ms.checked(
-                    "kind", "'engine', 'bogie', 'brake', 'wheelset', 'door', 'hvac', 'battery'"
+                    "kind",
+                    "'engine', 'bogie', 'brake', 'wheelset', 'door', 'hvac', 'battery'",
                 )
             }
                 serial TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'installed'

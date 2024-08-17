@@ -41,7 +41,9 @@ _IMPLIED_VISIBILITY_M = {
 }
 
 
-def effective_sight_distance_m(crossing: crossings.LevelCrossing, visibility_m: int | None) -> int:
+def effective_sight_distance_m(
+    crossing: crossings.LevelCrossing, visibility_m: int | None
+) -> int:
     """Sighting a road user really gets: register or visibility, lesser."""
     if visibility_m is None:
         return crossing.sight_distance_m
@@ -61,7 +63,9 @@ def _crossing_weather_entry(
     """One weather_crossing judged under one reading, shortfall made explicit."""
     visibility = _reading_visibility(reading)
     effective = effective_sight_distance_m(weather_crossing, visibility)
-    required = crossings.required_sight_distance_m(weather_crossing.section_max_speed_kmh)
+    required = crossings.required_sight_distance_m(
+        weather_crossing.section_max_speed_kmh
+    )
     shortfall = max(0, required - effective)
     blind = weather_crossing.kind == "passive" and shortfall * 2 > required
     return {
@@ -80,7 +84,8 @@ def _crossing_weather_entry(
         "required_sight_distance_m": required,
         "effective_shortfall_m": shortfall,
         "treat_as_blind": blind,
-        "attendant_advised": blind or (weather_crossing.status == "degraded" and shortfall > 0),
+        "attendant_advised": blind
+        or (weather_crossing.status == "degraded" and shortfall > 0),
     }
 
 
@@ -98,7 +103,9 @@ def weather_crossing_watch(store: Store, on_date: str) -> values.Report:
     weather_day = values.judged_day(on_date)
     readings = [
         reading
-        for reading in weather.list_readings(store, status="active", on_date=weather_day)
+        for reading in weather.list_readings(
+            store, status="active", on_date=weather_day
+        )
         if reading.phenomenon in _SIGHTING_PHENOMENA
     ]
     section_ids, station_codes = weather.touched_places(store, readings)
@@ -119,7 +126,9 @@ def weather_crossing_watch(store: Store, on_date: str) -> values.Report:
             str(entry["crossing"]),
         )
     )
-    blind = sorted({str(entry["crossing"]) for entry in watch_entries if entry["treat_as_blind"]})
+    blind = sorted(
+        {str(entry["crossing"]) for entry in watch_entries if entry["treat_as_blind"]}
+    )
     return {
         "on": weather_day,
         "readings": len(readings),
@@ -128,7 +137,11 @@ def weather_crossing_watch(store: Store, on_date: str) -> values.Report:
         "entries": watch_entries,
         "blind_crossings": blind,
         "attendant_advised": sorted(
-            {str(entry["crossing"]) for entry in watch_entries if entry["attendant_advised"]}
+            {
+                str(entry["crossing"])
+                for entry in watch_entries
+                if entry["attendant_advised"]
+            }
         ),
     }
 
@@ -164,7 +177,9 @@ def crossing_weather_history(
         touched_days.add(reading.valid_on)
         phenomena[reading.phenomenon] = phenomena.get(reading.phenomenon, 0) + 1
         visibility = _reading_visibility(reading)
-        if visibility is not None and (worst_visibility is None or visibility < worst_visibility):
+        if visibility is not None and (
+            worst_visibility is None or visibility < worst_visibility
+        ):
             worst_visibility = visibility
         entry = _crossing_weather_entry(weather_subject, reading)
         if entry["treat_as_blind"]:

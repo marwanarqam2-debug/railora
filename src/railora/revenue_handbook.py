@@ -109,7 +109,9 @@ _BASE: dict[str, values.Report] = reference_table.handbook_table(
                 "inventory capacity or formation seats; a quote that cannot "
                 "judge load says partial and demand rules do not fire."
             ),
-            ("revenue quote ADV21 ALP CRD --travel 2027-02-01 --purchase 2027-01-01 --service IC1"),
+            (
+                "revenue quote ADV21 ALP CRD --travel 2027-02-01 --purchase 2027-01-01 --service IC1"
+            ),
         ),
         "seeing_the_price_curve": (
             "Seeing the price curve",

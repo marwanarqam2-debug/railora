@@ -79,7 +79,9 @@ def temperature_checks(store: Store, schema: core.Schema) -> list[values.Report]
     compared, and only the weather register can say
     whether the scale or the season was wrong.
     """
-    return _family(store, schema, _is_temperature, core._outside_span(*TEMPERATURE_SPAN))
+    return _family(
+        store, schema, _is_temperature, core._outside_span(*TEMPERATURE_SPAN)
+    )
 
 
 # Precipitation readings in tenths of a millimetre, by
@@ -110,7 +112,10 @@ def precipitation_checks(store: Store, schema: core.Schema) -> list[values.Repor
     stated rain cannot be thresholded against.
     """
     return _family(
-        store, schema, _is_precipitation, core._past_named_ceilings(PRECIPITATION_CEILINGS)
+        store,
+        schema,
+        _is_precipitation,
+        core._past_named_ceilings(PRECIPITATION_CEILINGS),
     )
 
 
@@ -141,7 +146,10 @@ def ground_cover_checks(store: Store, schema: core.Schema) -> list[values.Report
     only its stated cover cannot be cleared against.
     """
     return _family(
-        store, schema, _is_ground_cover, core._past_named_ceilings(GROUND_COVER_CEILINGS)
+        store,
+        schema,
+        _is_ground_cover,
+        core._past_named_ceilings(GROUND_COVER_CEILINGS),
     )
 
 
@@ -173,7 +181,9 @@ def visibility_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     addressable, only its stated visibility cannot be
     restricted against.
     """
-    return _family(store, schema, _is_visibility, core._past_named_ceilings(VISIBILITY_CEILINGS))
+    return _family(
+        store, schema, _is_visibility, core._past_named_ceilings(VISIBILITY_CEILINGS)
+    )
 
 
 # Adhesion risk, by the span each column declares: an
@@ -229,7 +239,9 @@ def water_level_checks(store: Store, schema: core.Schema) -> list[values.Report]
     addressable, only its stated level cannot be
     margined against its threshold.
     """
-    return _family(store, schema, _is_water_level, core._past_named_ceilings(WATER_LEVEL_CEILINGS))
+    return _family(
+        store, schema, _is_water_level, core._past_named_ceilings(WATER_LEVEL_CEILINGS)
+    )
 
 
 # Carbon readings, by the ceiling each column declares:
@@ -258,7 +270,9 @@ def carbon_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     scaled measure: the strip stays addressable, only
     its stated wear cannot be renewed against.
     """
-    return _family(store, schema, _is_carbon, core._past_named_ceilings(CARBON_CEILINGS))
+    return _family(
+        store, schema, _is_carbon, core._past_named_ceilings(CARBON_CEILINGS)
+    )
 
 
 _is_mitigation = core._named("mitigation")

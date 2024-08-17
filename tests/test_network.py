@@ -12,7 +12,9 @@ from railora_fixtures import RailoraTestCase
 class NetworkTests(RailoraTestCase):
     def setUp(self) -> None:
         super().setUp()
-        network.add_station(self.store, "sam", "ALP", "Alpine Central", platforms=4, zone=1)
+        network.add_station(
+            self.store, "sam", "ALP", "Alpine Central", platforms=4, zone=1
+        )
         network.add_station(self.store, "sam", "BRK", "Brookfield", platforms=2, zone=1)
         network.add_station(self.store, "sam", "CRD", "Carden", platforms=3, zone=2)
         network.add_station(self.store, "sam", "DUN", "Dunmore", platforms=1, zone=3)
@@ -37,7 +39,9 @@ class NetworkTests(RailoraTestCase):
         with self.assertRaises(ValidationError):
             network.add_station(self.store, "  ", "EAST", "East", platforms=1)
         with self.assertRaises(ValidationError):
-            network.add_station(self.store, "sam", "EAST", "East", platforms=1, opened_on="x")
+            network.add_station(
+                self.store, "sam", "EAST", "East", platforms=1, opened_on="x"
+            )
         with self.assertRaises(NotFoundError):
             network.get_station(self.store, "ZZZ")
 
@@ -60,9 +64,15 @@ class NetworkTests(RailoraTestCase):
             network.add_section(self.store, "sam", "ALP", "ALP", length_m=1000)
 
     def test_route_prefers_shorter_distance(self) -> None:
-        network.add_section(self.store, "sam", "ALP", "BRK", length_m=10000, max_speed_kmh=100)
-        network.add_section(self.store, "sam", "BRK", "CRD", length_m=10000, max_speed_kmh=100)
-        network.add_section(self.store, "sam", "ALP", "CRD", length_m=30000, max_speed_kmh=100)
+        network.add_section(
+            self.store, "sam", "ALP", "BRK", length_m=10000, max_speed_kmh=100
+        )
+        network.add_section(
+            self.store, "sam", "BRK", "CRD", length_m=10000, max_speed_kmh=100
+        )
+        network.add_section(
+            self.store, "sam", "ALP", "CRD", length_m=30000, max_speed_kmh=100
+        )
         route = network.find_route(self.store, "ALP", "CRD")
         self.assertEqual(route.stations, ("ALP", "BRK", "CRD"))
         self.assertEqual(route.distance_m, 20000)

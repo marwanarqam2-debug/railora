@@ -13,7 +13,9 @@ class CertificationTests(TicketingTestCase):
         self.add_crew("DRV1", "driver")
         self.add_crew("CON1", "conductor")
 
-    def grant(self, code: str, kind: str, **overrides: object) -> certifications.Certification:
+    def grant(
+        self, code: str, kind: str, **overrides: object
+    ) -> certifications.Certification:
         options: dict[str, object] = {
             "issued_on": "2026-01-01",
             "valid_days": 365,
@@ -38,7 +40,9 @@ class CertificationTests(TicketingTestCase):
     def test_grant_expiry_and_live_duplicate_refused(self) -> None:
         medical_cert = self.grant("DRV1", "medical")
         self.assertEqual(medical_cert.expires_on, "2027-01-01")
-        self.assertEqual(medical_cert.state_on(certifications.date(2026, 12, 24)), "due_soon")
+        self.assertEqual(
+            medical_cert.state_on(certifications.date(2026, 12, 24)), "due_soon"
+        )
         with self.assertRaises(RailoraError) as caught:
             self.grant("DRV1", "medical", issued_on="2026-06-01")
         self.assertEqual(caught.exception.code, "certification_live")
@@ -94,7 +98,9 @@ class CertificationTests(TicketingTestCase):
         blocked_census = certifications.compliance_gaps(self.store, on_date=DAY)
         self.assertEqual(blocked_census["blocked"], 1)
         self.assertEqual(blocked_census["gaps"][0]["crew"], "CON1")  # type: ignore[index]
-        expiry_window = certifications.expiry_horizon(self.store, on_date=DAY, within_days=30)
+        expiry_window = certifications.expiry_horizon(
+            self.store, on_date=DAY, within_days=30
+        )
         self.assertEqual(expiry_window["count"], 3)
         cert_summary = certifications.certification_report(self.store, on_date=DAY)
         self.assertEqual(cert_summary["members_blocked"], 1)
@@ -108,7 +114,9 @@ class CertificationTests(TicketingTestCase):
         with self.assertRaises(RailoraError):
             self.grant("DRV1", "telepathy")
         self.grant("CON1", "first_aid", issuer="St John Ambulance")
-        listed = certifications.list_certifications(self.store, crew_code="CON1", on_date=DAY)
+        listed = certifications.list_certifications(
+            self.store, crew_code="CON1", on_date=DAY
+        )
         self.assertEqual([row["kind"] for row in listed], ["first_aid"])
         self.assertEqual(listed[0]["issuer"], "St John Ambulance")
         self.assertEqual(listed[0]["days_left"], 8)

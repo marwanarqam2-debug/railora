@@ -28,7 +28,9 @@ from railora.store import Store
 def method_table() -> values.Report:
     """Every stated method with its worked example and guard."""
     return {
-        "methods": [{"method": name, **statement} for name, statement in METHODS.items()],
+        "methods": [
+            {"method": name, **statement} for name, statement in METHODS.items()
+        ],
         "method_count": len(METHODS),
         "partial": False,
     }

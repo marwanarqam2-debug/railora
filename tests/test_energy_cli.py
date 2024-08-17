@@ -49,7 +49,9 @@ class EnergyCliTests(ServiceTestCase):
             "BRK",
         )
         self.assert_fields(meter, code="MTR9", kind="section", status="active")
-        self.cli_ok("energy", "reading-add", "MTR9", "--on", "2026-12-20", "--kwh", "1000.5")
+        self.cli_ok(
+            "energy", "reading-add", "MTR9", "--on", "2026-12-20", "--kwh", "1000.5"
+        )
         self.cli_ok(
             "energy",
             "reading-add",
@@ -63,7 +65,9 @@ class EnergyCliTests(ServiceTestCase):
         )
         readings = self.cli_list("energy", "reading-list", "MTR9")
         self.assertEqual(len(readings), 2)
-        usage = self.cli_ok("energy", "meter-usage", "MTR9", "--from", "2026-12-20", "--to", DAY)
+        usage = self.cli_ok(
+            "energy", "meter-usage", "MTR9", "--from", "2026-12-20", "--to", DAY
+        )
         self.assertIn("227", str(usage))
         retired = self.cli_ok("energy", "meter-retire", "MTR9")
         self.assertEqual(retired["status"], "retired")
@@ -73,7 +77,14 @@ class EnergyCliTests(ServiceTestCase):
     def test_consumption_record_list_and_report(self) -> None:
         self.assign_unit("DMU3")
         recorded = self.cli_ok(
-            "energy", "consumption-record", "IC1", DAY, "--unit", "DMU3", "--quantity", "76.5"
+            "energy",
+            "consumption-record",
+            "IC1",
+            DAY,
+            "--unit",
+            "DMU3",
+            "--quantity",
+            "76.5",
         )
         self.assertEqual(recorded["kind"], "diesel")
         self.assertEqual(recorded["quantity_milli"], 76500)
@@ -110,7 +121,15 @@ class EnergyCliTests(ServiceTestCase):
         )
         self.assertEqual(delivered["quantity_milli_litres"], 3000000)
         issued = self.cli_ok(
-            "energy", "fuel-issue", "FDEP", "--unit", "DMU3", "--litres", "250.5", "--on", DAY
+            "energy",
+            "fuel-issue",
+            "FDEP",
+            "--unit",
+            "DMU3",
+            "--litres",
+            "250.5",
+            "--on",
+            DAY,
         )
         self.assertEqual(issued["quantity_milli_litres"], 250500)
         movements = self.cli_list("energy", "fuel-movements", "--depot", "FDEP")

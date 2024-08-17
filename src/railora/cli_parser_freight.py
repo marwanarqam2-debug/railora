@@ -36,7 +36,13 @@ def add_freight_commands(commands: helpers.SubParsers) -> None:
     freight = helpers.group(commands, "freight", "freight consignments")
 
     book = helpers.leaf(
-        freight, "book", "book a consignment", "service", "date", "origin", "destination"
+        freight,
+        "book",
+        "book a consignment",
+        "service",
+        "date",
+        "origin",
+        "destination",
     )
     helpers.option_flags(book, "--commodity", "--rate-per-kg", required=True)
     helpers.int_flags(book, "--weight-kg", required=True)
@@ -50,7 +56,9 @@ def add_freight_commands(commands: helpers.SubParsers) -> None:
         _note,
         "reference",
     )
-    deliver = helpers.leaf(freight, "deliver", "deliver against proof of receipt", "reference")
+    deliver = helpers.leaf(
+        freight, "deliver", "deliver against proof of receipt", "reference"
+    )
     helpers.option_flags(deliver, "--received-by", "--proof", required=True)
     helpers.on(deliver)
     _note(deliver)
@@ -70,15 +78,23 @@ def add_freight_commands(commands: helpers.SubParsers) -> None:
         "reference",
     )
     merge = helpers.leaf(
-        freight, "merge", "merge two identical booked consignments", "reference", "other_reference"
+        freight,
+        "merge",
+        "merge two identical booked consignments",
+        "reference",
+        "other_reference",
     )
     _note(merge)
     report = helpers.leaf(freight, "report", "freight by commodity and status")
     helpers.range_args(report)
-    listing = helpers.leaf(freight, "list", "list consignments for a service", "service", "date")
+    listing = helpers.leaf(
+        freight, "list", "list consignments for a service", "service", "date"
+    )
     helpers.status(listing)
 
-    customer_add = helpers.leaf(freight, "customer-add", "add a freight customer", "code", "name")
+    customer_add = helpers.leaf(
+        freight, "customer-add", "add a freight customer", "code", "name"
+    )
     helpers.option_flags(customer_add, "--credit-limit", required=True)
     customer_add.add_argument("--terms-days", type=int, default=30)
     customer_list = helpers.leaf(freight, "customer-list", "list freight customers")
@@ -93,28 +109,44 @@ def add_freight_commands(commands: helpers.SubParsers) -> None:
         "code",
     )
 
-    invoice_create = helpers.leaf(freight, "invoice-create", "draft an invoice", "customer")
-    invoice_create.add_argument("references", nargs="+", help="delivered consignment references")
-    invoice_issue = helpers.leaf(freight, "invoice-issue", "issue a draft invoice", "reference")
+    invoice_create = helpers.leaf(
+        freight, "invoice-create", "draft an invoice", "customer"
+    )
+    invoice_create.add_argument(
+        "references", nargs="+", help="delivered consignment references"
+    )
+    invoice_issue = helpers.leaf(
+        freight, "invoice-issue", "issue a draft invoice", "reference"
+    )
     helpers.on(invoice_issue)
     helpers.leaf(freight, "invoice-show", "show an invoice in full", "reference")
     invoice_list = helpers.leaf(freight, "invoice-list", "list freight invoices")
     helpers.status(invoice_list)
     helpers.option_flags(invoice_list, "--customer")
-    invoice_void = helpers.leaf(freight, "invoice-void", "void an unpaid invoice", "reference")
+    invoice_void = helpers.leaf(
+        freight, "invoice-void", "void an unpaid invoice", "reference"
+    )
     helpers.option_flags(invoice_void, "--reason", required=True)
-    invoice_pay = helpers.leaf(freight, "invoice-pay", "record an invoice payment", "reference")
+    invoice_pay = helpers.leaf(
+        freight, "invoice-pay", "record an invoice payment", "reference"
+    )
     helpers.option_flags(invoice_pay, "--amount", required=True)
     invoice_pay.add_argument("--method", default="bank_transfer")
     helpers.on(invoice_pay)
-    invoice_credit = helpers.leaf(freight, "invoice-credit", "credit an open invoice", "reference")
+    invoice_credit = helpers.leaf(
+        freight, "invoice-credit", "credit an open invoice", "reference"
+    )
     helpers.option_flags(invoice_credit, "--amount", "--reason", required=True)
     helpers.on(invoice_credit)
     overdue = helpers.leaf(freight, "invoice-overdue", "open invoices past due")
     helpers.on(overdue, required=True)
-    statement = helpers.leaf(freight, "customer-statement", "customer statement", "customer")
+    statement = helpers.leaf(
+        freight, "customer-statement", "customer statement", "customer"
+    )
     helpers.range_args(statement)
-    invoice_report = helpers.leaf(freight, "invoice-report", "invoices by customer/status")
+    invoice_report = helpers.leaf(
+        freight, "invoice-report", "invoices by customer/status"
+    )
     helpers.range_args(invoice_report)
     aging = helpers.leaf(freight, "invoice-aging", "open balances by age")
     helpers.on(aging, required=True)
@@ -136,7 +168,11 @@ def add_freight_commands(commands: helpers.SubParsers) -> None:
         "code",
     )
     section_capacity = helpers.leaf(
-        freight, "section-capacity", "set daily freight kg on a section", "origin", "destination"
+        freight,
+        "section-capacity",
+        "set daily freight kg on a section",
+        "origin",
+        "destination",
     )
     helpers.int_flags(section_capacity, "--capacity-kg", required=True)
 
@@ -153,11 +189,16 @@ def add_freight_commands(commands: helpers.SubParsers) -> None:
     helpers.on(flow_list)
     helpers.leaf_table(
         freight,
-        (("flow-show", "show a freight flow"), ("flow-invoice", "invoice a freight flow")),
+        (
+            ("flow-show", "show a freight flow"),
+            ("flow-invoice", "invoice a freight flow"),
+        ),
         None,
         "reference",
     )
-    flow_reroute = helpers.leaf(freight, "flow-reroute", "reroute around closures", "reference")
+    flow_reroute = helpers.leaf(
+        freight, "flow-reroute", "reroute around closures", "reference"
+    )
     _note(flow_reroute)
     helpers.leaf_table(
         freight,
@@ -184,11 +225,17 @@ def add_freight_commands(commands: helpers.SubParsers) -> None:
     helpers.range_args(flow_report)
 
     load_create = helpers.leaf(
-        freight, "load-create", "open a wagonload consolidation", "origin", "destination"
+        freight,
+        "load-create",
+        "open a wagonload consolidation",
+        "origin",
+        "destination",
     )
     helpers.int_flags(load_create, "--capacity-kg", required=True)
     helpers.on(load_create, required=True)
-    helpers.leaf(freight, "load-add", "consolidate a flow into a load", "reference", "flow")
+    helpers.leaf(
+        freight, "load-add", "consolidate a flow into a load", "reference", "flow"
+    )
     helpers.leaf_table(
         freight,
         (

@@ -26,7 +26,9 @@ _MEASURES = ("temp_tenths_c", "gust_kmh", "precip_tenths_mm", "snow_cm", "visibi
 
 def _paired(
     store: Store, from_date: str, to_date: str
-) -> tuple[str, str, list[tuple[weather.WeatherReading, weather.WeatherReading | None]]]:
+) -> tuple[
+    str, str, list[tuple[weather.WeatherReading, weather.WeatherReading | None]]
+]:
     """Each forecast in range with its worst matching observation."""
     verify_from, verify_to = values.year_range_text(from_date, to_date)
     verification_readings = [
@@ -45,7 +47,9 @@ def _paired(
         for verification_row in verification_readings
         if verification_row.kind == "observed" and verification_row.status == "active"
     ]
-    verification_pairs: list[tuple[weather.WeatherReading, weather.WeatherReading | None]] = []
+    verification_pairs: list[
+        tuple[weather.WeatherReading, weather.WeatherReading | None]
+    ] = []
     for verification_forecast in verification_forecasts:
         matching = [
             verification_row
@@ -60,7 +64,9 @@ def _paired(
             )
         ]
         verification_worst = (
-            max(matching, key=lambda row: weather.severity_rank(row.severity)) if matching else None
+            max(matching, key=lambda row: weather.severity_rank(row.severity))
+            if matching
+            else None
         )
         verification_pairs.append((verification_forecast, verification_worst))
     return verify_from, verify_to, verification_pairs
@@ -121,12 +127,15 @@ def measure_bias(store: Store, from_date: str, to_date: str) -> values.Report:
             {
                 "measure": measure,
                 "pairs": len(verification_errors),
-                "mean_bias": round(sum(verification_errors) / len(verification_errors), 1)
+                "mean_bias": round(
+                    sum(verification_errors) / len(verification_errors), 1
+                )
                 if verification_errors
                 else None,
                 "mean_absolute_error": (
                     round(
-                        sum(abs(error) for error in verification_errors) / len(verification_errors),
+                        sum(abs(error) for error in verification_errors)
+                        / len(verification_errors),
                         1,
                     )
                     if verification_errors
@@ -219,9 +228,12 @@ def _skill_answer(
     return {
         **values.range_fields(verify_from, verify_to),
         plural: verification_rows,
-        f"worst_{singular}": verification_rows[0][singular] if verification_rows else None,
+        f"worst_{singular}": verification_rows[0][singular]
+        if verification_rows
+        else None,
         "partial": any(
-            verification_entry["under_forecast"] for verification_entry in verification_rows
+            verification_entry["under_forecast"]
+            for verification_entry in verification_rows
         ),
     }
 
@@ -229,7 +241,12 @@ def _skill_answer(
 def phenomenon_skill(store: Store, from_date: str, to_date: str) -> values.Report:
     """Which phenomena verify worst, under-forecasts named."""
     return _skill_answer(
-        store, from_date, to_date, "phenomena", "phenomenon", lambda forecast: forecast.phenomenon
+        store,
+        from_date,
+        to_date,
+        "phenomena",
+        "phenomenon",
+        lambda forecast: forecast.phenomenon,
     )
 
 

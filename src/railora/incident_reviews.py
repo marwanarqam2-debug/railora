@@ -64,7 +64,9 @@ get_review = records.key_getter(
 def review_for_incident(store: Store, incident_id: int) -> IncidentReview | None:
     incidents.get_incident(store, incident_id)
     return store.optional(
-        "SELECT * FROM incident_reviews WHERE incident_id = ?", (incident_id,), _from_row
+        "SELECT * FROM incident_reviews WHERE incident_id = ?",
+        (incident_id,),
+        _from_row,
     )
 
 
@@ -113,7 +115,9 @@ def record_findings(
     )
     cause = values.require_text(root_cause, field="root_cause", max_length=1000)
     factors = (
-        values.require_text(contributing_factors, field="contributing_factors", max_length=1000)
+        values.require_text(
+            contributing_factors, field="contributing_factors", max_length=1000
+        )
         if contributing_factors.strip()
         else ""
     )
@@ -131,7 +135,9 @@ def record_findings(
             "submitted_by = NULL, submitted_at = NULL WHERE id = ?",
             (category, cause, factors or None, learned, review.id),
         )
-        store.audit(who, "incident.review_findings", "incident_review", str(review.id), category)
+        store.audit(
+            who, "incident.review_findings", "incident_review", str(review.id), category
+        )
     return get_review(store, review_id)
 
 
@@ -141,7 +147,8 @@ def submit_review(store: Store, actor: str | None, review_id: int) -> IncidentRe
         review = get_review(store, review_id)
         if review.status not in ("draft", "returned"):
             raise StateError(
-                f"a {review.status} review cannot be submitted", code="review_not_submittable"
+                f"a {review.status} review cannot be submitted",
+                code="review_not_submittable",
             )
         if not review.findings_complete:
             raise ConflictError(
@@ -181,14 +188,20 @@ def decide_review(
                 f"only a submitted review can be decided; this one is {review.status}",
                 code="review_not_submitted",
             )
-        second_person(who, review.submitted_by, "the submitter cannot decide their own review")
+        second_person(
+            who, review.submitted_by, "the submitter cannot decide their own review"
+        )
         store.execute(
             "UPDATE incident_reviews SET status = ?, decided_by = ?, decided_at = ?, "
             "decision_note = ? WHERE id = ?",
             (wanted, who, utc_now_iso(), decision_note or None, review.id),
         )
         store.audit(
-            who, f"incident.review_{wanted}", "incident_review", str(review.id), decision_note
+            who,
+            f"incident.review_{wanted}",
+            "incident_review",
+            str(review.id),
+            decision_note,
         )
     return get_review(store, review_id)
 
@@ -227,7 +240,9 @@ def review_queue(store: Store) -> values.Report:
     return {
         "entries": entries,
         "queued": len(entries),
-        "critical_queued": sum(1 for entry in entries if entry["severity"] == "critical"),
+        "critical_queued": sum(
+            1 for entry in entries if entry["severity"] == "critical"
+        ),
         "partial": bool(entries),
     }
 
@@ -260,6 +275,8 @@ def recurrence_report(store: Store, from_date: str, to_date: str) -> values.Repo
         cause = str(group["root_cause_category"])
         by_cause[cause] = by_cause.get(cause, 0) + records.as_int(group["reviews"])
     summary["by_root_cause"] = by_cause
-    summary["recurring_causes"] = sorted(cause for cause, count in by_cause.items() if count >= 2)
+    summary["recurring_causes"] = sorted(
+        cause for cause, count in by_cause.items() if count >= 2
+    )
     summary["partial"] = bool(summary["recurring_causes"])
     return summary

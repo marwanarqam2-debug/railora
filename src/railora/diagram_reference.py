@@ -11,7 +11,13 @@ and refused behaviour cannot drift apart.
 
 from __future__ import annotations
 
-from railora import diagram_feasibility, diagram_swaps, diagrams, reference_table, values
+from railora import (
+    diagram_feasibility,
+    diagram_swaps,
+    diagrams,
+    reference_table,
+    values,
+)
 
 HANDBOOK: dict[str, values.Report] = {
     "building_a_diagram": {

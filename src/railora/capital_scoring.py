@@ -38,7 +38,10 @@ def defect_points(store: Store, asset: assets.Asset, on_day: date) -> int:
         "WHERE asset_code = ? AND status IN ('open', 'planned') GROUP BY severity",
         (asset.code,),
     )
-    points = sum(values.severity_weight(str(row["severity"])) * 10 * int(row["n"]) for row in rows)
+    points = sum(
+        values.severity_weight(str(row["severity"])) * 10 * int(row["n"])
+        for row in rows
+    )
     if asset.next_inspection_due_on < on_day:
         points += 25
     return min(100, points)
@@ -57,7 +60,9 @@ def evidence_points(store: Store, asset: assets.Asset, on_day: date) -> int:
     )
 
 
-def score_candidate(store: Store, candidate: candidates.Candidate, on_day: date) -> values.Report:
+def score_candidate(
+    store: Store, candidate: candidates.Candidate, on_day: date
+) -> values.Report:
     """A candidate's score from live evidence, nothing stored.
 
     Condition, age and defect evidence earn up to 100 each, the
@@ -76,7 +81,9 @@ def score_candidate(store: Store, candidate: candidates.Candidate, on_day: date)
     discounted_benefit = capital.annuity_present_value_cents(
         candidate.annual_benefit_cents, horizon, rate
     )
-    ratio_tenths = capital.benefit_cost_tenths(discounted_benefit, candidate.estimated_cost_cents)
+    ratio_tenths = capital.benefit_cost_tenths(
+        discounted_benefit, candidate.estimated_cost_cents
+    )
     condition = candidates.CONDITION_POINTS[asset.condition_grade]
     age = age_points(asset, on_day)
     defects = defect_points(store, asset, on_day)
@@ -143,7 +150,9 @@ list_assessments = records.list_factory(
     "s.assessed_on DESC, s.id DESC",
     (
         store_filter("candidate_reference", "s.candidate_id", _candidate_filter),
-        records.choice_filter("verdict", "s.verdict", candidates.VERDICTS, field="verdict"),
+        records.choice_filter(
+            "verdict", "s.verdict", candidates.VERDICTS, field="verdict"
+        ),
     ),
 )
 
@@ -209,7 +218,9 @@ def candidate_detail(store: Store, reference: str, *, on_date: str) -> values.Re
         ],
         "deferrals": [
             row.to_dict()
-            for row in candidates.list_deferrals(store, candidate_reference=candidate.reference)
+            for row in candidates.list_deferrals(
+                store, candidate_reference=candidate.reference
+            )
         ],
         "allocations": records.dict_rows(
             store,

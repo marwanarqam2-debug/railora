@@ -58,7 +58,9 @@ def set_inventory(
         seats = (
             stock.formation_seats(store, target_service)
             if capacity is None
-            else values.require_int_range(capacity, field="capacity", minimum=0, maximum=10000)
+            else values.require_int_range(
+                capacity, field="capacity", minimum=0, maximum=10000
+            )
         )
         if allowance * 5 > seats:
             raise ValidationError(
@@ -100,7 +102,11 @@ def set_inventory(
 
 
 def inventory_view(
-    store: Store, service_code: str, service_date: str, *, travel_class: str = "standard"
+    store: Store,
+    service_code: str,
+    service_date: str,
+    *,
+    travel_class: str = "standard",
 ) -> values.Report:
     view_class = travel_class_of(travel_class)
     viewed = timetable.get_service(store, service_code, service_date)
@@ -130,7 +136,9 @@ def inventory_view(
         "status": str(row["status"]) if row is not None else None,
         **yield_fields(capacity, sold, revenue),
         "overbook_allowance": allowance if row is not None else None,
-        "available": max(capacity + allowance - sold, 0) if capacity is not None else None,
+        "available": max(capacity + allowance - sold, 0)
+        if capacity is not None
+        else None,
         "oversold_by": max(sold - capacity, 0) if capacity is not None else 0,
         "buckets": bucket_views,
         "partial": row is None,
@@ -151,14 +159,17 @@ def set_bucket(
     bucket_class = travel_class_of(travel_class)
     bucket_name = values.require_code(bucket_code, field="bucket code")
     bucket_rank = values.require_int_range(rank, field="rank", minimum=1, maximum=20)
-    limit = values.require_int_range(booking_limit, field="booking_limit", minimum=0, maximum=10000)
+    limit = values.require_int_range(
+        booking_limit, field="booking_limit", minimum=0, maximum=10000
+    )
     with store.mutation(actor) as who:
         bucket_service = timetable.get_service(store, service_code, service_date)
         row = require_inventory_row(store, bucket_service, bucket_class)
         ceiling = int(row["capacity"]) + int(row["overbook_allowance"])
         if limit > ceiling:
             raise ConflictError(
-                f"limit {limit} exceeds ceiling {ceiling}", code="bucket_limit_above_capacity"
+                f"limit {limit} exceeds ceiling {ceiling}",
+                code="bucket_limit_above_capacity",
             )
         for other in bucket_rows(store, bucket_service, bucket_class):
             if str(other["bucket_code"]) == bucket_name:
@@ -232,10 +243,18 @@ def set_status(
             bucket_cursor = store.execute(
                 "UPDATE fare_buckets SET status = ? WHERE service_code = ? "
                 "AND service_date = ? AND travel_class = ? AND bucket_code = ?",
-                (wanted, status_service.code, status_service.service_date, status_class, code),
+                (
+                    wanted,
+                    status_service.code,
+                    status_service.service_date,
+                    status_class,
+                    code,
+                ),
             )
             if bucket_cursor.rowcount == 0:
-                raise StateError(f"no bucket {code} on {status_service.ref}", code="bucket_unknown")
+                raise StateError(
+                    f"no bucket {code} on {status_service.ref}", code="bucket_unknown"
+                )
             detail = f"bucket {code} {wanted}"
         store.audit(who, "inventory.status", "service", status_service.ref, detail)
     return inventory_view(store, service_code, service_date, travel_class=status_class)
@@ -258,7 +277,8 @@ def check_sale(
         return False
     if str(existing["status"]) != "open":
         raise StateError(
-            f"{travel_class} inventory for {service.ref} is closed", code="inventory_closed"
+            f"{travel_class} inventory for {service.ref} is closed",
+            code="inventory_closed",
         )
     sales = sales_by_bucket(store, service, travel_class)
     sale_ceiling = int(existing["capacity"]) + int(existing["overbook_allowance"])
@@ -271,13 +291,17 @@ def check_sale(
         named_code = values.require_code(bucket_code, field="bucket code")
         named = [b for b in buckets if str(b["bucket_code"]) == named_code]
         if not named:
-            raise StateError(f"no bucket {named_code} on {service.ref}", code="bucket_unknown")
+            raise StateError(
+                f"no bucket {named_code} on {service.ref}", code="bucket_unknown"
+            )
         bucket = named[0]
         if str(bucket["status"]) != "open":
             raise StateError(
                 f"bucket {named_code} on {service.ref} is closed", code="bucket_closed"
             )
-        if nested_sold(sales, buckets, int(bucket["rank"])) >= int(bucket["booking_limit"]):
+        if nested_sold(sales, buckets, int(bucket["rank"])) >= int(
+            bucket["booking_limit"]
+        ):
             raise ConflictError(
                 f"bucket {named_code} booking limit {bucket['booking_limit']} is reached",
                 code="bucket_full",
@@ -310,7 +334,9 @@ def record_denied_boarding(
         if ticket is None:
             raise StateError(f"ticket {reference} not found", code="ticket_not_found")
         if str(ticket["status"]) != "sold":
-            raise StateError(f"ticket {reference} is {ticket['status']}", code="ticket_not_sold")
+            raise StateError(
+                f"ticket {reference} is {ticket['status']}", code="ticket_not_sold"
+            )
         service = timetable.get_service(
             store, str(ticket["service_code"]), str(ticket["service_date"])
         )
@@ -318,7 +344,8 @@ def record_denied_boarding(
         sold = sold_count(sales_by_bucket(store, service, str(ticket["travel_class"])))
         if row is None or sold <= int(row["capacity"]):
             raise ConflictError(
-                f"{service.code} is not oversold; no denied boarding", code="not_oversold"
+                f"{service.code} is not oversold; no denied boarding",
+                code="not_oversold",
             )
         if store.fetchone(
             "SELECT id FROM denied_boardings WHERE ticket_reference = ?", (reference,)

@@ -139,7 +139,9 @@ class AllocationScenarioTest(RevenueTestCase):
 
     def test_forecast_growth_restated(self) -> None:
         forecast = december_forecast(self, tickets=100, cents=100000, confidence=8000)
-        result = scenarios.forecast_scenario(self.store, forecast.reference, growth_bp=1000)
+        result = scenarios.forecast_scenario(
+            self.store, forecast.reference, growth_bp=1000
+        )
         self.assertEqual(result["expected_tickets_after"], 110)
         self.assertEqual(result["expected_after_cents"], 110000)
 
@@ -172,7 +174,9 @@ class ScenarioBoardTest(RevenueTestCase):
         self.assertTrue(board["partial"])
 
     def test_concentration_board(self) -> None:
-        corporate.raise_charge(self.store, "sam", "ACME", amount_cents=900, charged_on=DAY)
+        corporate.raise_charge(
+            self.store, "sam", "ACME", amount_cents=900, charged_on=DAY
+        )
         board = scenarios.concentration_board(self.store)
         self.assertEqual(board["exposed_accounts"], 1)
         largest = board["largest"]
@@ -306,7 +310,9 @@ class RevenueLinksTest(RevenueTestCase):
         from railora import revenue_links as links
 
         journey = links.Journey("ADV21", "ALP", "CRD", "2027-01-25", "2027-01-02")
-        result = links.pass_comparison(self.store, journey, duration_days=30, trips_per_week=5)
+        result = links.pass_comparison(
+            self.store, journey, duration_days=30, trips_per_week=5
+        )
         # Pass: 1100 leg x24. Singles at 880 need 30 trips to match.
         self.assertEqual(result["season_pass_cents"], 26400)
         self.assertEqual(result["break_even_trips"], 30)
@@ -329,7 +335,9 @@ class RevenueLinksTest(RevenueTestCase):
             self.store, "sam", quotas.QuotaDraft("ADV21", "IC1", DAY, quota_seats=2)
         )
         journey = links.Journey("ADV21", "ALP", "CRD", DAY, "2026-12-01")
-        result = links.group_quote(self.store, journey, party_size=4, service_code="IC1")
+        result = links.group_quote(
+            self.store, journey, party_size=4, service_code="IC1"
+        )
         self.assertTrue(result["partial"])
         verdict = result["quota"]
         assert isinstance(verdict, dict)
@@ -379,7 +387,9 @@ class RevenueLinksTest(RevenueTestCase):
             else None
         )
         self.assertIsNone(preview)
-        breakeven = self.cli_ok("revenue", "scenario-breakeven", "--price-change-bp", "1000")
+        breakeven = self.cli_ok(
+            "revenue", "scenario-breakeven", "--price-change-bp", "1000"
+        )
         self.assertEqual(breakeven["breakeven_elasticity_bp"], 9090)
 
 
@@ -441,11 +451,15 @@ class ComparisonTest(RevenueTestCase):
         self.sell()
         run = allocation.build_run(self.store, "sam", "2026-12-01", "2026-12-31")
         allocation.set_run_status(self.store, "pat", run.reference, "approved")
-        allocation.set_run_status(self.store, "sam", run.reference, "settled", on_date=DAY)
+        allocation.set_run_status(
+            self.store, "sam", run.reference, "settled", on_date=DAY
+        )
         history = scenarios.operator_history(self.store, "HOME")
         self.assertEqual(history["settled_total_cents"], 770)
         forecast = december_forecast(self, tickets=1, cents=1100, confidence=9000)
-        allocation.set_forecast_status(self.store, "sam", forecast.reference, "published")
+        allocation.set_forecast_status(
+            self.store, "sam", forecast.reference, "published"
+        )
         calibration = scenarios.forecast_calibration(self.store)
         self.assertEqual(calibration["published_forecasts"], 1)
         self.assertEqual(calibration["mean_gap_bp"], -1000)
@@ -479,7 +493,9 @@ class RevenueMethodTest(RevenueTestCase):
         self.assertGreater(int(str(trail["action_count"])), 0)
         actions = trail["actions"]
         assert isinstance(actions, list)
-        self.assertTrue(all(str(row["action"]).startswith("revenue.") for row in actions))
+        self.assertTrue(
+            all(str(row["action"]).startswith("revenue.") for row in actions)
+        )
 
     def test_method_cli_leaves(self) -> None:
         table = self.cli_ok("revenue", "method")

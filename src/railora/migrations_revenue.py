@@ -56,9 +56,13 @@ _RULE_KIND = ms.checked(
 _RULE_STATUS = ms.checked("status", "'draft', 'active', 'retired'", "draft")
 _QUOTA_STATUS = ms.checked("status", "'open', 'closed'", "open")
 _ACCOUNT_STATUS = ms.checked("status", "'active', 'suspended', 'closed'", "active")
-_CHARGE_STATUS = ms.checked("status", "'pending', 'invoiced', 'paid', 'void'", "pending")
+_CHARGE_STATUS = ms.checked(
+    "status", "'pending', 'invoiced', 'paid', 'void'", "pending"
+)
 _OPERATOR_STATUS = ms.checked("status", "'active', 'inactive'", "active")
-_AGREEMENT_STATUS = ms.checked("status", "'draft', 'active', 'expired', 'cancelled'", "draft")
+_AGREEMENT_STATUS = ms.checked(
+    "status", "'draft', 'active', 'expired', 'cancelled'", "draft"
+)
 _RUN_STATUS = ms.checked("status", "'draft', 'approved', 'settled', 'void'", "draft")
 _FORECAST_BASIS = ms.checked("basis", "'trend', 'seasonal', 'timetable', 'manual'")
 _FORECAST_STATUS = ms.checked("status", "'draft', 'published', 'superseded'", "draft")

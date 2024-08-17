@@ -164,7 +164,9 @@ def _standards() -> dict[str, values.Report]:
                 ),
                 "tier_discounts": (
                     "loyalty tier discounts",
-                    ", ".join(f"{tier} {bp}bp" for tier, bp in links.TIER_DISCOUNT_BP.items()),
+                    ", ".join(
+                        f"{tier} {bp}bp" for tier, bp in links.TIER_DISCOUNT_BP.items()
+                    ),
                     "basis points off the quoted price",
                     "the standing offer beside any loyalty rule",
                 ),

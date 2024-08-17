@@ -8,13 +8,20 @@ Handlers remain one expression each -- translation only.
 
 from __future__ import annotations
 
-from railora import inspection_checks, inspection_faults, inspection_reports, inspections
+from railora import (
+    inspection_checks,
+    inspection_faults,
+    inspection_reports,
+    inspections,
+)
 from railora.cli_handlers import Handler, call, listed_kwargs, presented
 from railora.values import parse_clock
 
 
 def _shift_transition(target: str) -> Handler:
-    return lambda a, s: inspections.transition_shift(s, a.actor, a.reference, target).to_dict()
+    return lambda a, s: inspections.transition_shift(
+        s, a.actor, a.reference, target
+    ).to_dict()
 
 
 INSPECTION_COMMANDS: dict[str, Handler] = {
@@ -70,7 +77,9 @@ INSPECTION_COMMANDS: dict[str, Handler] = {
         outcome=None,
     ),
     "check-show": presented(inspection_checks.get_check, "reference"),
-    "repeat": call(inspection_reports.repeat_offenders, "from_date", "to_date", min_offences=None),
+    "repeat": call(
+        inspection_reports.repeat_offenders, "from_date", "to_date", min_offences=None
+    ),
     "fault-report": presented(
         inspection_faults.report_fault,
         "actor",
@@ -81,7 +90,9 @@ INSPECTION_COMMANDS: dict[str, Handler] = {
         reported_on="on_date",
         shift_reference="shift",
     ),
-    "fault-list": listed_kwargs(inspection_faults.list_faults, status=None, station_code="station"),
+    "fault-list": listed_kwargs(
+        inspection_faults.list_faults, status=None, station_code="station"
+    ),
     "fault-repair": lambda a, s: inspection_faults.repair_fault(
         s, a.actor, a.reference, on_date=a.on_date, note=a.note or ""
     ).to_dict(),

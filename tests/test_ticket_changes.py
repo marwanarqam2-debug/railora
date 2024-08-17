@@ -11,7 +11,12 @@ from railora_fixtures import DAY, IC1_DEPARTURE, TicketingTestCase
 
 class TicketChangeTests(TicketingTestCase):
     def change(
-        self, ticket: tickets.Ticket, new_class: str, *, hours_before: int, actor: str = "sam"
+        self,
+        ticket: tickets.Ticket,
+        new_class: str,
+        *,
+        hours_before: int,
+        actor: str = "sam",
     ) -> tickets.Ticket:
         return ticket_changes.change_ticket_class(
             self.store,

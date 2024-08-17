@@ -22,9 +22,23 @@ from railora.records import insert_register
 from railora.store import Store, utc_now_iso
 from railora.values import parse_date, require_choice, require_int_range
 
-CROWD_AREAS = ("concourse", "platform", "gateline", "subway", "footbridge", "ticket_hall")
+CROWD_AREAS = (
+    "concourse",
+    "platform",
+    "gateline",
+    "subway",
+    "footbridge",
+    "ticket_hall",
+)
 COUNT_SOURCES = ("manual", "sensor", "gateline", "cctv_estimate")
-CONTROL_KINDS = ("queue", "one_way", "holding", "entry_metering", "platform_closure", "exit_only")
+CONTROL_KINDS = (
+    "queue",
+    "one_way",
+    "holding",
+    "entry_metering",
+    "platform_closure",
+    "exit_only",
+)
 CONTROL_STATUSES = ("planned", "active", "lifted", "cancelled")
 # Occupancy thresholds, percent of stated capacity.
 _BUSY_PERCENT = 60
@@ -102,8 +116,12 @@ class CrowdControl(records.ReferencedRecord):
 
     def presentation_extra(self) -> values.Report:
         return {
-            **records.clock_presentation(self.starts_min, self.ends_min, self.starts_on),
-            "lifted_at": values.format_clock(self.lifted_min) if self.lifted_min else None,
+            **records.clock_presentation(
+                self.starts_min, self.ends_min, self.starts_on
+            ),
+            "lifted_at": values.format_clock(self.lifted_min)
+            if self.lifted_min
+            else None,
         }
 
 
@@ -130,7 +148,9 @@ def _platform_for_area(
             )
         return None
     if platform is None:
-        raise ConflictError("a platform count must name its platform", code="crowd_platform_area")
+        raise ConflictError(
+            "a platform count must name its platform", code="crowd_platform_area"
+        )
     wanted = require_int_range(platform, field="platform", minimum=1, maximum=40)
     if wanted > station.platforms:
         raise ConflictError(
@@ -165,7 +185,11 @@ def record_count(
         count_station = network.require_station_code(store, station_code)
         platform_no = _platform_for_area(store, count_station, chosen_area, platform)
         disruption = records.linked_reference_id(
-            store, "disruptions", disruption_reference, "disruption", "disruption_not_found"
+            store,
+            "disruptions",
+            disruption_reference,
+            "disruption",
+            "disruption_not_found",
         )
         reference = records.new_reference(store, "crowd_counts", "CC")
         store.execute(
@@ -227,7 +251,11 @@ def plan_control(
     with store.mutation(actor) as who:
         control_station = network.require_station_code(store, station_code)
         disruption = records.linked_reference_id(
-            store, "disruptions", disruption_reference, "disruption", "disruption_not_found"
+            store,
+            "disruptions",
+            disruption_reference,
+            "disruption",
+            "disruption_not_found",
         )
         clash = records.overlap_clash(
             store,
@@ -269,7 +297,12 @@ def plan_control(
 
 
 def transition_control(
-    store: Store, actor: str | None, reference: str, target: str, *, at_min: int | None = None
+    store: Store,
+    actor: str | None,
+    reference: str,
+    target: str,
+    *,
+    at_min: int | None = None,
 ) -> CrowdControl:
     """Activate, lift (with the minute) or cancel a crowd control."""
     wanted = require_choice(target, CONTROL_STATUSES, field="status")
@@ -352,6 +385,8 @@ def crowd_report(store: Store, from_date: str, to_date: str) -> values.Report:
         "WHERE starts_on BETWEEN ? AND ? GROUP BY station_code, kind, status "
         "ORDER BY station_code, kind, status",
         (first, last),
-        records.dict_factory("station", "kind", "status", "controls", int_fields=("controls",)),
+        records.dict_factory(
+            "station", "kind", "status", "controls", int_fields=("controls",)
+        ),
     )
     return {**values.range_fields(first, last), "areas": areas, "controls": controls}

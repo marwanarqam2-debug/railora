@@ -9,7 +9,9 @@ from railora_fixtures import DAY, ServiceTestCase
 
 
 class CompetenceTests(ServiceTestCase):
-    def grant(self, crew_code: str, kind: str, days: int = 730, issued: str = "2026-01-01"):  # type: ignore[no-untyped-def]
+    def grant(
+        self, crew_code: str, kind: str, days: int = 730, issued: str = "2026-01-01"
+    ):  # type: ignore[no-untyped-def]
         return certifications.grant_certification(
             self.store,
             "sam",
@@ -59,7 +61,9 @@ class CompetenceTests(ServiceTestCase):
         )
         self.assertEqual(revoked.status, "revoked")
         with self.assert_error("competence_not_live"):
-            competence.revoke_assessment(self.store, "pat", second.reference, reason="Again")
+            competence.revoke_assessment(
+                self.store, "pat", second.reference, reason="Again"
+            )
 
     def test_certificate_link_checked(self) -> None:
         self.add_driver()

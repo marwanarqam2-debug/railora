@@ -31,7 +31,9 @@ def _dated(asset: assets.Asset, on_day: date) -> values.Report:
     return {**asset.dated_dict(on_day), "risk_score": _risk_score(asset, on_day)}
 
 
-def inspection_plan(store: Store, *, on_date: str, horizon_days: int = 30) -> values.Report:
+def inspection_plan(
+    store: Store, *, on_date: str, horizon_days: int = 30
+) -> values.Report:
     """Inspections overdue now and falling due inside the horizon."""
     plan_day, horizon = values.plan_window(on_date, horizon_days)
     live = assets.list_assets(store, status="active")
@@ -53,7 +55,9 @@ def inspection_plan(store: Store, *, on_date: str, horizon_days: int = 30) -> va
     }
 
 
-def renewal_plan(store: Store, *, on_date: str, horizon_days: int = 1825) -> values.Report:
+def renewal_plan(
+    store: Store, *, on_date: str, horizon_days: int = 1825
+) -> values.Report:
     """Assets past life or expiring in the horizon, riskiest first."""
     day, horizon = values.plan_window(on_date, horizon_days, max_days=36500)
     cutoff = day + timedelta(days=horizon)
@@ -90,7 +94,9 @@ def asset_detail(store: Store, code: str, *, on_date: str) -> values.Report:
     asset, day = assets.get_asset(store, code), values.on_day(on_date)
     orders = asset_work_orders.list_work_orders(store, asset_code=asset.code)
     restrictions = [
-        row for row in asset_restrictions.list_restrictions(store) if row.asset_code == asset.code
+        row
+        for row in asset_restrictions.list_restrictions(store)
+        if row.asset_code == asset.code
     ]
     return {
         **_dated(asset, day),

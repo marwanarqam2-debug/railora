@@ -43,12 +43,22 @@ class DimensionSemanticsTests(unittest.TestCase):
         self.assertEqual(field_constraints("tracks"), {"minimum": 1, "maximum": 4})
 
     def test_out_of_span_dimensions_are_refused(self) -> None:
-        for field, value in (("platforms", 0), ("platforms", 41), ("zone", 100), ("tracks", 9)):
+        for field, value in (
+            ("platforms", 0),
+            ("platforms", 41),
+            ("zone", 100),
+            ("tracks", 9),
+        ):
             with self.subTest(field=field, value=value):
                 self.assertIsNotNone(semantic_problem(field, value))
 
     def test_boundary_dimensions_pass(self) -> None:
-        for field, value in (("platforms", 1), ("platforms", 40), ("zone", 99), ("tracks", 4)):
+        for field, value in (
+            ("platforms", 1),
+            ("platforms", 40),
+            ("zone", 99),
+            ("tracks", 4),
+        ):
             with self.subTest(field=field, value=value):
                 self.assertIsNone(semantic_problem(field, value))
 

@@ -21,7 +21,9 @@ from railora import values
 from railora.errors import ValidationError
 from railora.store import Store
 
-RegisterTable = Mapping[str, tuple[tuple[str, ...], Callable[[Store], list[values.Report]]]]
+RegisterTable = Mapping[
+    str, tuple[tuple[str, ...], Callable[[Store], list[values.Report]]]
+]
 
 
 def formula_safe(cell: object) -> object:
@@ -61,7 +63,9 @@ def snapshot(store: Store, format_name: str, registers: RegisterTable) -> values
     return gathered
 
 
-def write_csv(store: Store, registers: RegisterTable, kind: str, path: str) -> values.Report:
+def write_csv(
+    store: Store, registers: RegisterTable, kind: str, path: str
+) -> values.Report:
     """Write one register CSV to a path, refusing an unknown kind first."""
     text = export_csv(store, registers, kind)
     if not path.strip():

@@ -12,7 +12,11 @@ from __future__ import annotations
 
 from railora import data_quality_conditions as conditions
 from railora_fixtures import RailoraTestCase
-from test_data_quality_refs import ScratchCase, assert_families_wired, assert_only_error_family
+from test_data_quality_refs import (
+    ScratchCase,
+    assert_families_wired,
+    assert_only_error_family,
+)
 
 # (family, ((ddl, rows, counts), ...)) per shape; severity follows the table.
 WARNING_GROUPS = (
@@ -77,7 +81,10 @@ WARNING_GROUPS = (
                 "INSERT INTO scratch_inspections_remedial VALUES ('none', '2027-04-01', NULL), "
                 "('done', '2027-04-01', NULL), ('none', NULL, NULL), ('done', '2027-04-01', "
                 "'2027-03-30')",
-                {"remedial_status..remedial_done_on": 1, "remedial_status..remedial_due_on": 1},
+                {
+                    "remedial_status..remedial_done_on": 1,
+                    "remedial_status..remedial_due_on": 1,
+                },
             ),
         ),
     ),
@@ -283,7 +290,9 @@ NEIGHBOUR_SCENARIOS = (
 
 class ConditionFamilyWiringTests(RailoraTestCase):
     def test_condition_families_reach_the_catalogue_in_order(self) -> None:
-        assert_families_wired(self, conditions.CONDITION_FAMILIES, "status_date_mismatch")
+        assert_families_wired(
+            self, conditions.CONDITION_FAMILIES, "status_date_mismatch"
+        )
 
 
 class ConditionScenarioTests(ScratchCase):
@@ -328,10 +337,14 @@ class ConditionContractTests(RailoraTestCase):
             self.assertNotEqual(start, end)
 
     def test_only_either_or_and_approval_are_errors(self) -> None:
-        severities = {name: severity for name, severity, _r in conditions.CONDITION_FAMILIES}
+        severities = {
+            name: severity for name, severity, _r in conditions.CONDITION_FAMILIES
+        }
         self.assertEqual(severities["either_or_missing"], "error")
         assert_only_error_family(
             self,
-            tuple(f for f in conditions.CONDITION_FAMILIES if f[0] != "either_or_missing"),
+            tuple(
+                f for f in conditions.CONDITION_FAMILIES if f[0] != "either_or_missing"
+            ),
             "approval_without_approver",
         )

@@ -41,11 +41,15 @@ def _defect_transition(target: str) -> Handler:
 
 
 def _work_transition(target: str) -> Handler:
-    return lambda a, s: inspections.transition_work(s, a.actor, a.reference, target).to_dict()
+    return lambda a, s: inspections.transition_work(
+        s, a.actor, a.reference, target
+    ).to_dict()
 
 
 def _strike_transition(target: str) -> Handler:
-    return lambda a, s: events.transition_strike(s, a.actor, a.reference, target).to_dict()
+    return lambda a, s: events.transition_strike(
+        s, a.actor, a.reference, target
+    ).to_dict()
 
 
 STRUCTURE_COMMANDS: dict[str, Handler] = {
@@ -83,7 +87,9 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
         a.on_date,
     ),
     "show": lambda a, s: (
-        structures.get_structure(s, a.code).dated_dict(date_or_today(a.on_date, field="on"))
+        structures.get_structure(s, a.code).dated_dict(
+            date_or_today(a.on_date, field="on")
+        )
         if a.on_date
         else structures.get_structure(s, a.code).to_dict()
     ),
@@ -106,7 +112,10 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
         defect_grade=a.defect_grade,
     ).to_dict(),
     "inspections": listed_kwargs(
-        inspections.list_inspections, structure_code="structure", regime=None, severity=None
+        inspections.list_inspections,
+        structure_code="structure",
+        regime=None,
+        severity=None,
     ),
     "inspection-show": presented(inspections.get_inspection, "reference"),
     "inspections-due": dated_report(inspections.inspection_due),
@@ -145,7 +154,9 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
         planned_on=a.date,
         defect_reference=a.defect,
         possession_id=a.possession,
-        estimated_cents=(parse_money_cents(a.estimate, field="estimate") if a.estimate else 0),
+        estimated_cents=(
+            parse_money_cents(a.estimate, field="estimate") if a.estimate else 0
+        ),
         contractor=a.contractor or "",
     ).to_dict(),
     "works": listed_kwargs(
@@ -176,7 +187,9 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
         capacity_note=a.capacity_note or "",
     ).to_dict(),
     "systems": lambda a, s: dated_list(
-        systems.list_systems(s, structure_code=a.structure, system=a.system, status=a.status),
+        systems.list_systems(
+            s, structure_code=a.structure, system=a.system, status=a.status
+        ),
         a.on_date,
     ),
     "system-show": presented(systems.get_system, "code", "system", "name"),
@@ -196,7 +209,9 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
         measured_unit=a.measured_unit or "",
         findings=a.findings or "",
     ).to_dict(),
-    "system-tests": listed_kwargs(systems.list_tests, structure_code="structure", result=None),
+    "system-tests": listed_kwargs(
+        systems.list_tests, structure_code="structure", result=None
+    ),
     "evacuation": call(systems.evacuation_readiness, "code", on_date=None),
     "strike": lambda a, s: events.record_strike(
         s,
@@ -233,10 +248,16 @@ STRUCTURE_COMMANDS: dict[str, Handler] = {
         threshold_mm=None,
     ),
     "watches": listed_kwargs(
-        events.list_watches, structure_code="structure", status=None, kind=None, on_date=None
+        events.list_watches,
+        structure_code="structure",
+        status=None,
+        kind=None,
+        on_date=None,
     ),
     "watch-show": presented(events.get_watch, "reference"),
-    "watch-stand-down": presented(events.stand_down_watch, "actor", "reference", on_date=None),
+    "watch-stand-down": presented(
+        events.stand_down_watch, "actor", "reference", on_date=None
+    ),
     "watch-board": dated_report(events.watch_board),
     "restrict": presented(
         restrictions.impose_restriction,

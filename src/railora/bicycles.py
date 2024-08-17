@@ -59,7 +59,9 @@ def set_capacity(
     *,
     spaces: int,
 ) -> values.Report:
-    requested_spaces = values.require_int_range(spaces, field="spaces", minimum=0, maximum=100)
+    requested_spaces = values.require_int_range(
+        spaces, field="spaces", minimum=0, maximum=100
+    )
     with store.mutation(actor) as who:
         target_service = timetable.get_service(store, service_code, service_date)
         if target_service.kind != "passenger":
@@ -67,7 +69,9 @@ def set_capacity(
                 f"service {target_service.code} is {target_service.kind}; no bicycle spaces",
                 code="bike_not_passenger",
             )
-        existing_live = _live_reservations(store, target_service.code, target_service.service_date)
+        existing_live = _live_reservations(
+            store, target_service.code, target_service.service_date
+        )
         if requested_spaces < len(existing_live):
             raise ConflictError(
                 f"{len(existing_live)} live reservations already exceed {requested_spaces} spaces",
@@ -97,7 +101,9 @@ def capacity_of(store: Store, service_code: str, service_date: str) -> int | Non
     return int(capacity_row["spaces"]) if capacity_row is not None else None
 
 
-def _live_reservations(store: Store, service_code: str, service_date: str) -> list[BikeReservation]:
+def _live_reservations(
+    store: Store, service_code: str, service_date: str
+) -> list[BikeReservation]:
     return store.query(
         _RESERVATION_SELECT + "WHERE service_code = ? AND service_date = ? "
         "AND status IN ('reserved', 'checked_in') ORDER BY reference",
@@ -118,13 +124,17 @@ def _overlaps(
 ) -> bool:
     return _stop_index(service, first.origin_code) < _stop_index(
         service, destination_code
-    ) and _stop_index(service, origin_code) < _stop_index(service, first.destination_code)
+    ) and _stop_index(service, origin_code) < _stop_index(
+        service, first.destination_code
+    )
 
 
 def capacity_view(store: Store, service_code: str, service_date: str) -> values.Report:
     viewed_service = timetable.get_service(store, service_code, service_date)
     viewed_spaces = capacity_of(store, viewed_service.code, viewed_service.service_date)
-    viewed_live = _live_reservations(store, viewed_service.code, viewed_service.service_date)
+    viewed_live = _live_reservations(
+        store, viewed_service.code, viewed_service.service_date
+    )
     return {
         **viewed_service.identity_fields(),
         "spaces": viewed_spaces,
@@ -143,7 +153,9 @@ def reserve_bike(
     fee_cents: int = DEFAULT_FEE_CENTS,
 ) -> BikeReservation:
     booked = values.parse_date(booked_on, field="booked date")
-    fee = values.require_int_range(fee_cents, field="fee_cents", minimum=0, maximum=10**6)
+    fee = values.require_int_range(
+        fee_cents, field="fee_cents", minimum=0, maximum=10**6
+    )
     with store.mutation(actor) as who:
         held_ticket = tickets.get_ticket(store, ticket_reference)
         if held_ticket.status == "refunded":
@@ -156,19 +168,26 @@ def reserve_bike(
         booked_service = timetable.get_service(
             store, held_ticket.service_code, held_ticket.service_date
         )
-        available_spaces = capacity_of(store, booked_service.code, booked_service.service_date)
+        available_spaces = capacity_of(
+            store, booked_service.code, booked_service.service_date
+        )
         if available_spaces is None:
             raise StateError(
                 f"no bicycle capacity set for {booked_service.code} "
                 f"on {booked_service.service_date}",
                 code="bike_capacity_unset",
             )
-        current_live = _live_reservations(store, booked_service.code, booked_service.service_date)
+        current_live = _live_reservations(
+            store, booked_service.code, booked_service.service_date
+        )
         overlapping = [
             booking
             for booking in current_live
             if _overlaps(
-                booked_service, booking, held_ticket.origin_code, held_ticket.destination_code
+                booked_service,
+                booking,
+                held_ticket.origin_code,
+                held_ticket.destination_code,
             )
         ]
         if len(overlapping) >= available_spaces:
@@ -176,7 +195,10 @@ def reserve_bike(
                 f"all {available_spaces} bicycle spaces are taken on that leg",
                 code="bike_full",
             )
-        if any(booking.ticket_reference == held_ticket.reference for booking in current_live):
+        if any(
+            booking.ticket_reference == held_ticket.reference
+            for booking in current_live
+        ):
             raise ConflictError(
                 f"ticket {held_ticket.reference} already holds a bike space",
                 code="bike_duplicate",
@@ -198,12 +220,16 @@ def reserve_bike(
                 utc_now_iso(),
             ),
         )
-        store.audit(who, "bike.reserve", "bike_reservation", reference, held_ticket.reference)
+        store.audit(
+            who, "bike.reserve", "bike_reservation", reference, held_ticket.reference
+        )
     return get_reservation(store, reference)
 
 
 get_reservation = records.reference_getter(
-    _RESERVATION_SELECT + "WHERE reference = ?", _reservation_from_row, "bicycle reservation"
+    _RESERVATION_SELECT + "WHERE reference = ?",
+    _reservation_from_row,
+    "bicycle reservation",
 )
 
 
@@ -242,7 +268,9 @@ list_reservations = records.list_factory(
     (
         records.code_filter("service_code", "service_code", field="service code"),
         records.date_filter("service_date", "service_date", field="service date"),
-        records.choice_filter("status", "status", tuple(BIKE_TRANSITIONS), field="status"),
+        records.choice_filter(
+            "status", "status", tuple(BIKE_TRANSITIONS), field="status"
+        ),
     ),
 )
 
@@ -277,7 +305,9 @@ def bike_report(store: Store, from_date: str, to_date: str) -> values.Report:
 def full_services(store: Store, *, on_date: str, within_days: int = 7) -> values.Report:
     """Services in the horizon whose bike spaces are all taken somewhere."""
     horizon_from = values.parse_date(on_date, field="on date")
-    horizon_span = values.require_int_range(within_days, field="within_days", minimum=0, maximum=90)
+    horizon_span = values.require_int_range(
+        within_days, field="within_days", minimum=0, maximum=90
+    )
     horizon_to = date.fromordinal(horizon_from.toordinal() + horizon_span)
     capacity_rows = store.fetchall(
         "SELECT service_code, service_date, spaces FROM bike_capacity "
@@ -293,12 +323,14 @@ def full_services(store: Store, *, on_date: str, within_days: int = 7) -> values
         "AND status IN ('reserved', 'checked_in') GROUP BY service_code, service_date",
         (horizon_from.isoformat(), horizon_to.isoformat()),
     ):
-        live_counts[(str(live_row["service_code"]), str(live_row["service_date"]))] = int(
-            live_row["n"]
+        live_counts[(str(live_row["service_code"]), str(live_row["service_date"]))] = (
+            int(live_row["n"])
         )
     full: list[values.Report] = []
     for row in capacity_rows:
-        live_here = live_counts.get((str(row["service_code"]), str(row["service_date"])), 0)
+        live_here = live_counts.get(
+            (str(row["service_code"]), str(row["service_date"])), 0
+        )
         if live_here and live_here >= int(row["spaces"]):
             full.append(
                 {
@@ -329,7 +361,9 @@ def leg_availability(
     leg_spaces = capacity_of(store, leg_service.code, leg_service.service_date)
     leg_live = _live_reservations(store, leg_service.code, leg_service.service_date)
     leg_taken = sum(
-        1 for booking in leg_live if _overlaps(leg_service, booking, origin_code, destination_code)
+        1
+        for booking in leg_live
+        if _overlaps(leg_service, booking, origin_code, destination_code)
     )
     return {
         **leg_service.identity_fields(),
@@ -342,10 +376,14 @@ def leg_availability(
     }
 
 
-def service_bike_summary(store: Store, service_code: str, service_date: str) -> values.Report:
+def service_bike_summary(
+    store: Store, service_code: str, service_date: str
+) -> values.Report:
     """One service's bike picture: capacity, states and live fees."""
     summary_service = timetable.get_service(store, service_code, service_date)
-    summary_spaces = capacity_of(store, summary_service.code, summary_service.service_date)
+    summary_spaces = capacity_of(
+        store, summary_service.code, summary_service.service_date
+    )
     summary_bookings = list_reservations(
         store,
         service_code=summary_service.code,

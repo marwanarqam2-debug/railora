@@ -121,7 +121,9 @@ def quota_sizing(
     }
 
 
-def corporate_limit_scenario(store: Store, account_code: str, *, cover_days: int) -> values.Report:
+def corporate_limit_scenario(
+    store: Store, account_code: str, *, cover_days: int
+) -> values.Report:
     """A credit limit sized from the account's own charge history.
 
     Average daily charging over the account's live charges,
@@ -167,7 +169,9 @@ def corporate_limit_scenario(store: Store, account_code: str, *, cover_days: int
     }
 
 
-def allocation_preview(store: Store, *, period_from: str, period_to: str) -> values.Report:
+def allocation_preview(
+    store: Store, *, period_from: str, period_to: str
+) -> values.Report:
     """A run's split previewed without freezing anything.
 
     The same agreements and retained revenue a run would freeze,
@@ -260,7 +264,12 @@ def fare_calendar(
     for notice in sorted(set(notice_days), reverse=True):
         checked = _bounded(notice, "notice_days", 0, 365)
         purchase_day = travel_day - timedelta(days=checked)
-        dated_leg = (origin, destination, travel_day.isoformat(), purchase_day.isoformat())
+        dated_leg = (
+            origin,
+            destination,
+            travel_day.isoformat(),
+            purchase_day.isoformat(),
+        )
         quote = _entry_quote(store, entry, dated_leg, departure_hour=8)
         rungs.append(
             {
@@ -297,7 +306,9 @@ def entry_comparison(
     origin, destination, travel_date, purchase_date = leg
     for code in codes:
         entry = revenue.get_entry(store, code)
-        quote = _entry_quote(store, entry, (origin, destination, travel_date, purchase_date))
+        quote = _entry_quote(
+            store, entry, (origin, destination, travel_date, purchase_date)
+        )
         rows.append(
             {
                 "catalogue": entry.code,
@@ -313,7 +324,8 @@ def entry_comparison(
     return {
         "entries": rows,
         "cheaper": cheaper["catalogue"],
-        "saving_cents": int(str(dearer["price_cents"])) - int(str(cheaper["price_cents"])),
+        "saving_cents": int(str(dearer["price_cents"]))
+        - int(str(cheaper["price_cents"])),
         "partial": False,
     }
 
@@ -329,7 +341,9 @@ def policy_comparison(
     """
     rows = []
     for code in (first_code, second_code):
-        quote = revenue.refund_quote(store, code, amount_cents=amount_cents, hours_before=hours)
+        quote = revenue.refund_quote(
+            store, code, amount_cents=amount_cents, hours_before=hours
+        )
         rows.append(
             {
                 "policy": quote["policy"],
@@ -411,7 +425,9 @@ def forecast_calibration(store: Store) -> values.Report:
                 "confidence_bp": forecast.confidence_bp,
                 "accuracy_bp": accuracy,
                 "gap_bp": (
-                    forecast.confidence_bp - int(str(accuracy)) if accuracy is not None else None
+                    forecast.confidence_bp - int(str(accuracy))
+                    if accuracy is not None
+                    else None
                 ),
             }
         )

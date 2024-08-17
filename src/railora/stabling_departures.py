@@ -26,7 +26,8 @@ def _departure_service(
 ) -> timetable.Service | None:
     if bool(departure_code) != bool(departure_date):
         raise ConflictError(
-            "a departure service needs both its code and date", code="depot_service_pair"
+            "a departure service needs both its code and date",
+            code="depot_service_pair",
         )
     if not departure_code or not departure_date:
         return None
@@ -44,7 +45,8 @@ def _departure_service(
     departure_window = stock.service_window(departing_service)
     if departure_window and departed > departure_window[0]:
         raise ConflictError(
-            f"departure is after {departing_service.code} leaves", code="depot_departure_late"
+            f"departure is after {departing_service.code} leaves",
+            code="depot_departure_late",
         )
     return departing_service
 
@@ -61,13 +63,22 @@ def _depart_one(
     store.execute(
         "UPDATE stabling_allocations SET status = 'departed', departed_on = ?, "
         "departed_min = ?, departure_service_id = ? WHERE id = ?",
-        (departed_on.isoformat(), departed_min, service.id if service else None, allocation.id),
+        (
+            departed_on.isoformat(),
+            departed_min,
+            service.id if service else None,
+            allocation.id,
+        ),
     )
-    depots.audit_depot(store, who, "depart", "stabling", allocation.reference, allocation.unit_code)
+    depots.audit_depot(
+        store, who, "depart", "stabling", allocation.reference, allocation.unit_code
+    )
 
 
 def _departed_minute(departed_min: int) -> int:
-    return values.require_int_range(departed_min, field="departed_min", minimum=0, maximum=1439)
+    return values.require_int_range(
+        departed_min, field="departed_min", minimum=0, maximum=1439
+    )
 
 
 def depart_unit(
@@ -86,13 +97,16 @@ def depart_unit(
         allocation = stabling.get_allocation(store, reference)
         if allocation.status != "stabled":
             raise StateError(
-                f"allocation {allocation.reference} has already departed", code="stabling_departed"
+                f"allocation {allocation.reference} has already departed",
+                code="stabling_departed",
             )
         started = stabling.absolute_moment(
             date.fromisoformat(allocation.starts_on), allocation.starts_min
         )
         if stabling.absolute_moment(day, minute) < started:
-            raise ConflictError("departure is before stabling starts", code="depot_window")
+            raise ConflictError(
+                "departure is before stabling starts", code="depot_window"
+            )
         departure_depot = depots.get_depot(store, allocation.depot_code)
         departing_unit = stock.get_unit(store, allocation.unit_code)
         service = _departure_service(
@@ -103,7 +117,14 @@ def depart_unit(
             departure_date,
             stabling.absolute_moment(day, minute),
         )
-        _depart_one(store, who, allocation, departed_on=day, departed_min=minute, service=service)
+        _depart_one(
+            store,
+            who,
+            allocation,
+            departed_on=day,
+            departed_min=minute,
+            service=service,
+        )
     return stabling.get_allocation(store, reference)
 
 
@@ -127,12 +148,15 @@ def depart_formation(
         for unit in units:
             live = [
                 row
-                for row in stabling.list_stabling(store, depot=depot.code, unit=unit.code)
+                for row in stabling.list_stabling(
+                    store, depot=depot.code, unit=unit.code
+                )
                 if row.status == "stabled"
             ]
             if not live:
                 raise ConflictError(
-                    f"unit {unit.code} is not stabled at {depot.code}", code="unit_not_stabled"
+                    f"unit {unit.code} is not stabled at {depot.code}",
+                    code="unit_not_stabled",
                 )
             allocations.append(live[0])
         if len({row.road_code for row in allocations}) != 1:

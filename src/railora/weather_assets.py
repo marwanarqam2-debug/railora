@@ -46,15 +46,17 @@ def phenomenon_watch(store: Store, phenomenon: str, on_date: str) -> values.Repo
     )
     touched_sections, touched_stations = weather.touched_places(store, assets_readings)
     worst_severity = max(
-        (weather.severity_rank(assets_row.severity) for assets_row in assets_readings), default=None
+        (weather.severity_rank(assets_row.severity) for assets_row in assets_readings),
+        default=None,
     )
     severity_score = (worst_severity + 1) * 2 if worst_severity is not None else 0
     assets_entries: list[values.Report] = []
     for assets_asset in assets.list_assets(store, status="active"):
         if assets_asset.kind not in THREATENED_KINDS[watched]:
             continue
-        if assets_asset.section_id not in touched_sections and assets_asset.station_code not in (
-            touched_stations
+        if (
+            assets_asset.section_id not in touched_sections
+            and assets_asset.station_code not in (touched_stations)
         ):
             continue
         assets_overdue = _inspection_overdue(assets_asset, judged_day)
@@ -82,7 +84,9 @@ def phenomenon_watch(store: Store, phenomenon: str, on_date: str) -> values.Repo
         key=lambda entry: (-records.as_int(entry["risk_score"]), str(entry["asset"]))
     )
     inspect_first = [
-        assets_entry["asset"] for assets_entry in assets_entries if assets_entry["inspect_first"]
+        assets_entry["asset"]
+        for assets_entry in assets_entries
+        if assets_entry["inspect_first"]
     ]
     return {
         "phenomenon": watched,
@@ -99,18 +103,25 @@ def asset_weather_watch(store: Store, on_date: str) -> values.Report:
     """Every phenomenon's asset watch for the day, combined."""
     judged_day = values.judged_day(on_date)
     assets_watches = [
-        phenomenon_watch(store, phenomenon, judged_day) for phenomenon in weather.PHENOMENA
+        phenomenon_watch(store, phenomenon, judged_day)
+        for phenomenon in weather.PHENOMENA
     ]
     assets_live = [watch for watch in assets_watches if watch["readings"]]
     inspect_first = sorted(
-        {str(code) for watch in assets_live for code in values.text_rows(watch["inspect_first"])}
+        {
+            str(code)
+            for watch in assets_live
+            for code in values.text_rows(watch["inspect_first"])
+        }
     )
     return {
         "on": judged_day,
         "phenomena_live": [watch["phenomenon"] for watch in assets_live],
         "watches": assets_live,
         "inspect_first": inspect_first,
-        "assets_at_risk": sum(len(values.report_rows(watch["assets"])) for watch in assets_live),
+        "assets_at_risk": sum(
+            len(values.report_rows(watch["assets"])) for watch in assets_live
+        ),
         "partial": bool(inspect_first),
     }
 
@@ -146,8 +157,12 @@ def patrol_plan(store: Store, on_date: str) -> values.Report:
     for watch_row in values.report_rows(combined_watch["watches"]):
         for asset_row in values.report_rows(watch_row["assets"]):
             if asset_row["inspect_first"]:
-                place_name = str(asset_row["section"] or asset_row["station"] or "unplaced")
-                bucket = places.setdefault(place_name, {"codes": [], "kinds": set(), "worst": 0})
+                place_name = str(
+                    asset_row["section"] or asset_row["station"] or "unplaced"
+                )
+                bucket = places.setdefault(
+                    place_name, {"codes": [], "kinds": set(), "worst": 0}
+                )
                 codes = values.text_rows(bucket["codes"])
                 codes.append(str(asset_row["asset"]))
                 bucket["codes"] = codes
@@ -156,7 +171,8 @@ def patrol_plan(store: Store, on_date: str) -> values.Report:
                     kinds.append(str(watch_row["phenomenon"]))
                 bucket["kinds"] = kinds
                 bucket["worst"] = max(
-                    records.as_int(bucket["worst"]), records.as_int(asset_row["risk_score"])
+                    records.as_int(bucket["worst"]),
+                    records.as_int(asset_row["risk_score"]),
                 )
     patrol_rows = [
         {
@@ -168,12 +184,16 @@ def patrol_plan(store: Store, on_date: str) -> values.Report:
         }
         for place_name, bucket in places.items()
     ]
-    patrol_rows.sort(key=lambda row: (-records.as_int(row["worst_risk_score"]), str(row["place"])))
+    patrol_rows.sort(
+        key=lambda row: (-records.as_int(row["worst_risk_score"]), str(row["place"]))
+    )
     return {
         "on": judged_day,
         "patrols": patrol_rows,
         "places_to_patrol": len(patrol_rows),
-        "assets_to_inspect": sum(len(values.text_rows(row["assets"])) for row in patrol_rows),
+        "assets_to_inspect": sum(
+            len(values.text_rows(row["assets"])) for row in patrol_rows
+        ),
         "estimated_minutes_total": sum(
             records.as_int(row["estimated_minutes"]) for row in patrol_rows
         ),

@@ -9,7 +9,13 @@ from __future__ import annotations
 
 from railora import network, records, stock, timetable, values
 from railora.store import Store
-from railora.values import format_clock, format_money, parse_date, parse_date_range, range_entry
+from railora.values import (
+    format_clock,
+    format_money,
+    parse_date,
+    parse_date_range,
+    range_entry,
+)
 
 
 def daily_summary(store: Store, service_date: str) -> values.Report:
@@ -77,7 +83,12 @@ def daily_summary(store: Store, service_date: str) -> values.Report:
 
 
 def departure_board(
-    store: Store, station_code: str, service_date: str, *, after_min: int = 0, limit: int = 50
+    store: Store,
+    station_code: str,
+    service_date: str,
+    *,
+    after_min: int = 0,
+    limit: int = 50,
 ) -> list[values.Report]:
     """Published departures from a station, in time order, capped loudly.
 
@@ -122,7 +133,9 @@ def departure_board(
     return board
 
 
-def revenue_by_fare(store: Store, *, service_date: str | None = None) -> list[values.Report]:
+def revenue_by_fare(
+    store: Store, *, service_date: str | None = None
+) -> list[values.Report]:
     day = parse_date(service_date, field="date").isoformat() if service_date else None
     return store.query(
         "SELECT f.code AS fare, COUNT(*) AS tickets, "
@@ -224,7 +237,9 @@ def punctuality(store: Store, from_date: str, to_date: str) -> values.Report:
         end,
         services_affected=len(services),
         incidents=sum(records.as_int(item["incidents"]) for item in services),
-        total_delay_min=sum(records.as_int(item["total_delay_min"]) for item in services),
+        total_delay_min=sum(
+            records.as_int(item["total_delay_min"]) for item in services
+        ),
         services=services,
     )
 
@@ -245,7 +260,9 @@ def possession_calendar(store: Store, from_date: str, to_date: str) -> values.Re
     minutes_by_status: dict[str, int] = {}
     for row in possession_rows:
         duration = int(row["end_min"]) - int(row["start_min"])
-        minutes_by_status[row["status"]] = minutes_by_status.get(row["status"], 0) + duration
+        minutes_by_status[row["status"]] = (
+            minutes_by_status.get(row["status"], 0) + duration
+        )
         days.setdefault(row["date"], []).append(
             {
                 "id": row["id"],
@@ -262,7 +279,10 @@ def possession_calendar(store: Store, from_date: str, to_date: str) -> values.Re
         end,
         possessions=len(possession_rows),
         minutes_by_status=minutes_by_status,
-        days=[{"date": day, "possessions": entries} for day, entries in sorted(days.items())],
+        days=[
+            {"date": day, "possessions": entries}
+            for day, entries in sorted(days.items())
+        ],
     )
 
 

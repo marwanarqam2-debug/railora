@@ -17,8 +17,19 @@ NEXT = "2026-12-25"
 
 class DepotCliTests(ServiceTestCase):
     def seed_depot(self) -> None:
-        self.cli_ok("depot", "add", "ALPD", "--station", "ALP", "--name", "Alpine Depot")
-        self.cli_ok("depot", "road-add", "ALPD", "RD1", "--kind", "stabling", "--length-m", "100")
+        self.cli_ok(
+            "depot", "add", "ALPD", "--station", "ALP", "--name", "Alpine Depot"
+        )
+        self.cli_ok(
+            "depot",
+            "road-add",
+            "ALPD",
+            "RD1",
+            "--kind",
+            "stabling",
+            "--length-m",
+            "100",
+        )
         self.cli_ok(
             "depot",
             "road-add",
@@ -53,7 +64,9 @@ class DepotCliTests(ServiceTestCase):
             "depot", "stable", "ALPD", "RD1", "DMU1", "--on", NEXT, "--at", "22:00"
         )
         self.assert_fields(stabled, unit_code="DMU1", road_code="RD1", status="stabled")
-        live = self.cli_list("depot", "stabling-list", "--depot", "ALPD", "--status", "stabled")
+        live = self.cli_list(
+            "depot", "stabling-list", "--depot", "ALPD", "--status", "stabled"
+        )
         self.assertEqual([row["unit_code"] for row in live], ["DMU1"])
         report = self.cli_ok("depot", "report", "--depot", "ALPD", "--on", NEXT)
         self.assertIn("ALPD", str(report))
@@ -67,7 +80,9 @@ class DepotCliTests(ServiceTestCase):
         self.add_dmu("DMU7")
         self.add_driver("DRV9")
         self.add_crew("SHU9", "shunter")
-        self.cli_ok("depot", "stable", "ALPD", "RD2", "DMU7", "--on", NEXT, "--at", "21:45")
+        self.cli_ok(
+            "depot", "stable", "ALPD", "RD2", "DMU7", "--on", NEXT, "--at", "21:45"
+        )
         planned = self.cli_ok(
             "depot",
             "shunt-plan",
@@ -94,13 +109,17 @@ class DepotCliTests(ServiceTestCase):
         reference = str(planned["reference"])
         moves = self.cli_list("depot", "shunt-list", "--depot", "ALPD", "--on", NEXT)
         self.assertIn(reference, {row["reference"] for row in moves})
-        status, authorised = self.run_cli("depot", "shunt-authorise", reference, actor="jo")
+        status, authorised = self.run_cli(
+            "depot", "shunt-authorise", reference, actor="jo"
+        )
         self.assertEqual(status, 0, authorised)
         self.assertEqual(authorised["status"], "authorised")
         completed = self.cli_ok("depot", "shunt-complete", reference)
         self.assert_fields(completed, status="completed", to_road="RD1")
         live = self.cli_list("depot", "stabling-list", "--status", "stabled")
-        self.assertEqual([(row["unit_code"], row["road_code"]) for row in live], [("DMU7", "RD1")])
+        self.assertEqual(
+            [(row["unit_code"], row["road_code"]) for row in live], [("DMU7", "RD1")]
+        )
 
     def test_close_depot_and_unknown_depot_refused(self) -> None:
         self.seed_depot()

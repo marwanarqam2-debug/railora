@@ -59,7 +59,8 @@ def handbook_table(
 def glossary_table(spec: dict[str, tuple[str, str]]) -> Table:
     """A glossary declared as (term, definition) tuples."""
     return {
-        key: {"term": term, "definition": definition} for key, (term, definition) in spec.items()
+        key: {"term": term, "definition": definition}
+        for key, (term, definition) in spec.items()
     }
 
 
@@ -111,7 +112,9 @@ def search(
         if any(needle in str(row[name]).lower() for name in search_fields)
     ]
     if not matches:
-        raise ValidationError(f"no {noun} entry mentions {word!r}", code=f"{noun}_search")
+        raise ValidationError(
+            f"no {noun} entry mentions {word!r}", code=f"{noun}_search"
+        )
     return {"word": needle, "matches": matches, "match_count": len(matches)}
 
 
@@ -183,7 +186,9 @@ def standards_serving(table_fn: Callable[[], Table]) -> Serving:
     return (
         lambda: list(table_fn()),
         lambda name: entry(table_fn(), name, field="standard", key_name="key"),
-        lambda: whole(table_fn(), field="standard", key_name="key", list_name="standards"),
+        lambda: whole(
+            table_fn(), field="standard", key_name="key", list_name="standards"
+        ),
         lambda word: search(
             table_fn(),
             word,

@@ -10,10 +10,12 @@ _VOCAB_KIND_RAIL = ms.checked(
     "'bridge', 'tunnel', 'overhead_line'",
 )
 _VOCAB_MODE_DARK = ms.checked(
-    "mode", "'dark', 'aspect_failure', 'intermittent', 'track_circuit', 'power', 'wrong_side'"
+    "mode",
+    "'dark', 'aspect_failure', 'intermittent', 'track_circuit', 'power', 'wrong_side'",
 )
 _VOCAB_KIND_SANDING = ms.checked(
-    "kind", "'sanding', 'railhead_treatment', 'de_icing', 'snow_clearing', 'leaf_clearing'"
+    "kind",
+    "'sanding', 'railhead_treatment', 'de_icing', 'snow_clearing', 'leaf_clearing'",
 )
 
 NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
@@ -85,7 +87,11 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.WINDOW_START}
                 {ms.WINDOW_END}
                 {
-                ms.checked("status", "'planned', 'authorised', 'completed', 'cancelled'", "planned")
+                ms.checked(
+                    "status",
+                    "'planned', 'authorised', 'completed', 'cancelled'",
+                    "planned",
+                )
             }
                 driver_code TEXT NOT NULL REFERENCES crew_members(code),
                 shunter_code TEXT NOT NULL REFERENCES crew_members(code),
@@ -421,7 +427,11 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 unit_code TEXT NOT NULL REFERENCES stock_units(code),
                 driver_code TEXT NOT NULL REFERENCES crew_members(code),
                 {
-                ms.checked("status", "'planned', 'authorised', 'completed', 'cancelled'", "planned")
+                ms.checked(
+                    "status",
+                    "'planned', 'authorised', 'completed', 'cancelled'",
+                    "planned",
+                )
             }
                 planned_by TEXT NOT NULL, authorised_by TEXT, completed_by TEXT,
                 completed_end_min INTEGER CHECK (

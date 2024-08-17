@@ -59,13 +59,17 @@ def _staffing(store: Store, station: str, first: str, last: str) -> values.Repor
         for shift in list_shifts(store, station_code=station)
         if first <= shift.shift_date <= last
     ]
-    worked = [shift for shift in shifts if shift.status in ("planned", "active", "completed")]
+    worked = [
+        shift for shift in shifts if shift.status in ("planned", "active", "completed")
+    ]
     if not shifts:
         return _component(None, shifts=0)
     absent = sum(1 for shift in shifts if shift.status == "absent")
     days = {shift.shift_date for shift in worked}
     covered_days = sum(
-        1 for day in days if not station_day_coverage(store, station, day)["minimum_duties_missing"]
+        1
+        for day in days
+        if not station_day_coverage(store, station, day)["minimum_duties_missing"]
     )
     absence_score = 100 * (1 - absent / len(shifts))
     coverage_score = 100 * covered_days / len(days) if days else absence_score
@@ -94,7 +98,9 @@ def _dispatch(store: Store, station: str, first: str, last: str) -> values.Repor
         dispatched=len(left),
         held=sum(1 for item in dispatches if item.status == "held"),
         on_time=on_time,
-        mean_delay_min=values.mean_or_none(sum(item.delay_min or 0 for item in left), len(left)),
+        mean_delay_min=values.mean_or_none(
+            sum(item.delay_min or 0 for item in left), len(left)
+        ),
     )
 
 
@@ -223,7 +229,9 @@ def _information(store: Store, station: str, first: str, last: str) -> values.Re
 
 
 @values.range_report
-def station_scorecard(store: Store, station_code: str, first: str, last: str) -> values.Report:
+def station_scorecard(
+    store: Store, station_code: str, first: str, last: str
+) -> values.Report:
     """One station's judged components and weighted overall for a period."""
     scorecard_station = network.require_station_code(store, station_code)
     components = {
@@ -272,7 +280,11 @@ def scorecard_report(store: Store, first: str, last: str) -> values.Report:
     cards.sort(
         key=lambda card: (
             card["overall_score"] is None,
-            -(cast(float, card["overall_score"]) if card["overall_score"] is not None else 0.0),
+            -(
+                cast(float, card["overall_score"])
+                if card["overall_score"] is not None
+                else 0.0
+            ),
             str(card["station"]),
         )
     )

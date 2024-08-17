@@ -63,7 +63,9 @@ def _expiry_error(message: str) -> ValidationError:
 
 def _unit_row(store: Store, unit_code: str) -> values.Report:
     code = values.require_code(unit_code, field="unit code")
-    row = store.fetchone("SELECT code, kind, status FROM stock_units WHERE code = ?", (code,))
+    row = store.fetchone(
+        "SELECT code, kind, status FROM stock_units WHERE code = ?", (code,)
+    )
     if row is None:
         raise ConflictError(f"unit {code} does not exist", code="unit_not_found")
     return dict(row)
@@ -85,7 +87,9 @@ def fit_unit(
     if fitted_system == "none" and expires is not None:
         raise _expiry_error("an unfitted unit has no protection expiry to state")
     if fitted_system != "none" and expires is None:
-        raise _expiry_error(f"{fitted_system} fitment needs a certification expiry date")
+        raise _expiry_error(
+            f"{fitted_system} fitment needs a certification expiry date"
+        )
     if expires is not None and expires <= fitted:
         raise _expiry_error("protection expiry must be after the fitting date")
     with store.mutation(actor) as who:
@@ -114,7 +118,9 @@ def fit_unit(
             ),
         )
         detail = f"{fitted_system} level {SYSTEM_LEVELS[fitted_system]}"
-        store.audit(who, "signal.protection_fit", "stock_unit", str(unit["code"]), detail)
+        store.audit(
+            who, "signal.protection_fit", "stock_unit", str(unit["code"]), detail
+        )
     return get_fitment(store, str(unit["code"]))
 
 
@@ -136,7 +142,9 @@ def get_fitment(store: Store, unit_code: str) -> ProtectionFitment:
     )
 
 
-def list_fitments(store: Store, *, system: str | None = None) -> list[ProtectionFitment]:
+def list_fitments(
+    store: Store, *, system: str | None = None
+) -> list[ProtectionFitment]:
     """Every powered unit with its fitment, unfitted ones included."""
     wanted = values.choice_or_none(system, PROTECTION_SYSTEMS, field="system")
     unit_rows = store.fetchall(
@@ -189,7 +197,9 @@ def required_level(store: Store, service: timetable.Service) -> values.Report:
     return {"required_level": level, "demanding_signals": demanding}
 
 
-def check_unit(store: Store, service: timetable.Service, unit_code: str) -> values.Report:
+def check_unit(
+    store: Store, service: timetable.Service, unit_code: str
+) -> values.Report:
     """Whether one unit may work a service, protection-wise, and why not."""
     fitment = get_fitment(store, unit_code)
     requirement = required_level(store, service)
@@ -200,7 +210,11 @@ def check_unit(store: Store, service: timetable.Service, unit_code: str) -> valu
             f"unit {fitment.unit_code} carries {fitment.system} (level "
             f"{fitment.level}) but the route requires level {needed}"
         )
-    if needed > 0 and fitment.expires_on is not None and fitment.expires_on < service.service_date:
+    if (
+        needed > 0
+        and fitment.expires_on is not None
+        and fitment.expires_on < service.service_date
+    ):
         problems.append(
             f"unit {fitment.unit_code} {fitment.system} certification expired "
             f"{fitment.expires_on}, before {service.service_date}"
@@ -229,7 +243,9 @@ def formation_problems(store: Store, service: timetable.Service) -> list[str]:
     return formation
 
 
-def require_unit_protection(store: Store, service: timetable.Service, unit_code: str) -> None:
+def require_unit_protection(
+    store: Store, service: timetable.Service, unit_code: str
+) -> None:
     """Refuse an assignment the unit's protection cannot cover."""
     verdict = check_unit(store, service, unit_code)
     if not verdict["ok"]:
@@ -273,7 +289,9 @@ get_spad = records.reference_getter(
 )
 
 
-def _signal_on_service(store: Store, signal: signalling.Signal, service: timetable.Service) -> bool:
+def _signal_on_service(
+    store: Store, signal: signalling.Signal, service: timetable.Service
+) -> bool:
     if signal.station_code is not None:
         return signal.station_code in {stop.station_code for stop in service.stops}
     return signal.section_id in _route_section_ids(store, service)
@@ -402,7 +420,9 @@ def expiry_plan(store: Store, *, on_date: str, horizon_days: int = 90) -> values
     for fitment in list_fitments(store):
         if fitment.expires_on is None:
             continue
-        expires_in = (values.parse_date(fitment.expires_on, field="expires_on") - day).days
+        expires_in = (
+            values.parse_date(fitment.expires_on, field="expires_on") - day
+        ).days
         entry = _fitment_entry(fitment, expires_in_days=expires_in)
         if expires_in < 0:
             expired.append(entry)

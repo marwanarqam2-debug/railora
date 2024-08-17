@@ -120,7 +120,9 @@ def create_plan(
     starts = values.parse_date(valid_from, field="valid_from")
     ends = values.parse_date(valid_to, field="valid_to")
     if ends < starts or (ends - starts).days > 200:
-        raise ValidationError("a season runs forward at most 200 days", code="season_validity")
+        raise ValidationError(
+            "a season runs forward at most 200 days", code="season_validity"
+        )
     phenomenon = values.require_choice(
         trigger_phenomenon, weather.PHENOMENA, field="trigger phenomenon"
     )
@@ -149,13 +151,18 @@ def create_plan(
     }
     for field_name, stated in thresholds.items():
         if stated is not None:
-            thresholds[field_name] = values.int_range(stated, field_name, *bounds[field_name])
+            thresholds[field_name] = values.int_range(
+                stated, field_name, *bounds[field_name]
+            )
     if thresholds[required_field] is None:
         raise ValidationError(
-            f"a {plan_kind} plan states its {required_field} threshold", code="season_threshold"
+            f"a {plan_kind} plan states its {required_field} threshold",
+            code="season_threshold",
         )
     if plan_kind == "heat" and (temp_at_least_tenths or 0) < 300:
-        raise ValidationError("a heat plan triggers at 30.0C or above", code="season_threshold")
+        raise ValidationError(
+            "a heat plan triggers at 30.0C or above", code="season_threshold"
+        )
     cap = (
         values.int_range(speed_cap_kmh, "speed_cap_kmh", 5, 350)
         if speed_cap_kmh is not None
@@ -173,8 +180,12 @@ def create_plan(
             code="season_response",
         )
     with store.mutation(actor) as who:
-        if store.fetchone("SELECT code FROM seasonal_plans WHERE code = ?", (plan_code,)):
-            raise ConflictError(f"seasonal plan {plan_code} already exists", code="season_exists")
+        if store.fetchone(
+            "SELECT code FROM seasonal_plans WHERE code = ?", (plan_code,)
+        ):
+            raise ConflictError(
+                f"seasonal plan {plan_code} already exists", code="season_exists"
+            )
         insert_register(
             store,
             who,
@@ -200,7 +211,9 @@ def create_plan(
     return get_plan(store, plan_code)
 
 
-def transition_plan(store: Store, actor: str | None, code: str, target: str) -> SeasonalPlan:
+def transition_plan(
+    store: Store, actor: str | None, code: str, target: str
+) -> SeasonalPlan:
     """Approve a draft (a second person) or retire a plan with nothing live."""
     wanted = values.require_choice(target, ("active", "retired"), field="status")
     with store.mutation(actor) as who:
@@ -211,7 +224,9 @@ def transition_plan(store: Store, actor: str | None, code: str, target: str) -> 
                     f"plan {seasons_plan.code} is {seasons_plan.status}, not draft to approve",
                     code="season_state",
                 )
-            second_person(who, seasons_plan.created_by, "approval needs a second person")
+            second_person(
+                who, seasons_plan.created_by, "approval needs a second person"
+            )
             store.execute(
                 "UPDATE seasonal_plans SET status = 'active', approved_by = ? WHERE code = ?",
                 (who, seasons_plan.code),
@@ -227,10 +242,15 @@ def transition_plan(store: Store, actor: str | None, code: str, target: str) -> 
                     code="season_live",
                 )
             store.execute(
-                "UPDATE seasonal_plans SET status = 'retired' WHERE code = ?", (seasons_plan.code,)
+                "UPDATE seasonal_plans SET status = 'retired' WHERE code = ?",
+                (seasons_plan.code,),
             )
         store.audit(
-            who, f"weather.season_{wanted}", "seasonal_plan", seasons_plan.code, seasons_plan.kind
+            who,
+            f"weather.season_{wanted}",
+            "seasonal_plan",
+            seasons_plan.code,
+            seasons_plan.kind,
         )
     return get_plan(store, code)
 
@@ -257,7 +277,9 @@ def list_plans(
     )
     if on_date is not None:
         day = values.parse_date(on_date, field="on")
-        seasons_rows = [seasons_row for seasons_row in seasons_rows if seasons_row.covers(day)]
+        seasons_rows = [
+            seasons_row for seasons_row in seasons_rows if seasons_row.covers(day)
+        ]
     return seasons_rows
 
 
@@ -277,7 +299,9 @@ class ChecklistItem(records.ReferencedRecord):
 
     def dated_dict(self, on_day: date) -> values.Report:
         seasons_entry = self.to_dict()
-        seasons_entry["overdue"] = self.status == "open" and self.due_on < on_day.isoformat()
+        seasons_entry["overdue"] = (
+            self.status == "open" and self.due_on < on_day.isoformat()
+        )
         seasons_entry["days_overdue"] = (
             max(0, (on_day - date.fromisoformat(self.due_on)).days)
             if seasons_entry["overdue"]
@@ -288,12 +312,20 @@ class ChecklistItem(records.ReferencedRecord):
 
 _item_from_row = records.row_factory(ChecklistItem)
 get_item = records.reference_getter(
-    "SELECT * FROM seasonal_checklist_items WHERE reference = ?", _item_from_row, "checklist item"
+    "SELECT * FROM seasonal_checklist_items WHERE reference = ?",
+    _item_from_row,
+    "checklist item",
 )
 
 
 def add_checklist_item(
-    store: Store, actor: str | None, plan_code: str, *, title: str, owner: str, due_on: str
+    store: Store,
+    actor: str | None,
+    plan_code: str,
+    *,
+    title: str,
+    owner: str,
+    due_on: str,
 ) -> ChecklistItem:
     """One readiness task for a plan, due in the run-up or the season."""
     heading = values.require_text(title, field="title", max_length=200)
@@ -302,7 +334,9 @@ def add_checklist_item(
     with store.mutation(actor) as who:
         seasons_plan = get_plan(store, plan_code)
         if seasons_plan.status == "retired":
-            raise StateError(f"plan {seasons_plan.code} is retired", code="season_state")
+            raise StateError(
+                f"plan {seasons_plan.code} is retired", code="season_state"
+            )
         season_start = date.fromisoformat(seasons_plan.valid_from)
         if due.isoformat() > seasons_plan.valid_to or (season_start - due).days > 90:
             raise ValidationError(
@@ -336,7 +370,13 @@ def add_checklist_item(
 
 
 def settle_checklist_item(
-    store: Store, actor: str | None, reference: str, target: str, *, on_date: str, note: str = ""
+    store: Store,
+    actor: str | None,
+    reference: str,
+    target: str,
+    *,
+    on_date: str,
+    note: str = "",
 ) -> ChecklistItem:
     """Mark readiness work done, or waive it over its owner's head.
 
@@ -348,7 +388,9 @@ def settle_checklist_item(
     settled = values.parse_date(on_date, field="on_date").isoformat()
     settle_remark = values.note_text(note)
     if wanted == "waived" and not settle_remark:
-        raise ValidationError("waiving readiness work states why", code="season_checklist_waive")
+        raise ValidationError(
+            "waiving readiness work states why", code="season_checklist_waive"
+        )
     with store.mutation(actor) as who:
         seasons_item = get_item(store, reference)
         if seasons_item.status != "open":
@@ -357,7 +399,9 @@ def settle_checklist_item(
                 code="season_checklist_state",
             )
         if wanted == "waived":
-            second_person(who, seasons_item.owner, "waiving needs someone other than the owner")
+            second_person(
+                who, seasons_item.owner, "waiving needs someone other than the owner"
+            )
         store.execute(
             "UPDATE seasonal_checklist_items SET status = ?, completed_by = ?, "
             "completed_on = ?, note = ? WHERE id = ?",
@@ -393,9 +437,17 @@ def checklist_counts(
 ) -> values.Report:
     """One plan's checklist judged in counts, readiness included."""
     seasons_items = list_checklist(store, plan_code=plan_code)
-    open_items = [seasons_item for seasons_item in seasons_items if seasons_item.status == "open"]
-    done = [seasons_item for seasons_item in seasons_items if seasons_item.status == "done"]
-    waived = [seasons_item for seasons_item in seasons_items if seasons_item.status == "waived"]
+    open_items = [
+        seasons_item for seasons_item in seasons_items if seasons_item.status == "open"
+    ]
+    done = [
+        seasons_item for seasons_item in seasons_items if seasons_item.status == "done"
+    ]
+    waived = [
+        seasons_item
+        for seasons_item in seasons_items
+        if seasons_item.status == "waived"
+    ]
     seasons_overdue = [
         seasons_item
         for seasons_item in open_items
@@ -460,7 +512,9 @@ def clone_plan(
         for seasons_item in list_checklist(store, plan_code=source.code):
             offset = (date.fromisoformat(seasons_item.due_on) - source_start).days
             shifted = clone_start + timedelta(days=offset)
-            if (clone_start - shifted).days > 90 or shifted.isoformat() > clone.valid_to:
+            if (
+                clone_start - shifted
+            ).days > 90 or shifted.isoformat() > clone.valid_to:
                 continue
             copied.append(
                 add_checklist_item(

@@ -17,7 +17,14 @@ class CateringCliTests(TicketingTestCase):
 
     def stock_menu(self) -> None:
         tea = self.cli_ok(
-            "catering", "item-add", "TEA", "Tea", "--category", "drink", "--price", "2.50"
+            "catering",
+            "item-add",
+            "TEA",
+            "Tea",
+            "--category",
+            "drink",
+            "--price",
+            "2.50",
         )
         self.assertEqual(tea["price_cents"], 250)
         self.cli_ok(
@@ -34,7 +41,9 @@ class CateringCliTests(TicketingTestCase):
     def place_stocked_order(self) -> str:
         self.stock_menu()
         sold_ticket = self.sell()
-        placed = self.cli_ok("catering", "order-place", sold_ticket.reference, "--placed-on", DAY)
+        placed = self.cli_ok(
+            "catering", "order-place", sold_ticket.reference, "--placed-on", DAY
+        )
         reference = str(placed["reference"])
         self.cli_ok("catering", "line-add", reference, "TEA", "--qty", "2")
         detail = self.cli_ok("catering", "line-add", reference, "SAND")

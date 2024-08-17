@@ -223,9 +223,12 @@ def add_tenant(
     limit = values.int_range(credit_limit_cents, "credit_limit_cents", 0, 10**12)
     terms = values.int_range(terms_days, "terms_days", 0, 90)
     with store.mutation(actor) as who:
-        if store.fetchone("SELECT code FROM retail_tenants WHERE code = ?", (tenant_code,)):
+        if store.fetchone(
+            "SELECT code FROM retail_tenants WHERE code = ?", (tenant_code,)
+        ):
             raise ConflictError(
-                f"retail tenant {tenant_code} already exists", code="retail_tenant_exists"
+                f"retail tenant {tenant_code} already exists",
+                code="retail_tenant_exists",
             )
         store.execute(
             "INSERT INTO retail_tenants(code, name, contact, status, created_by, created_at) "
@@ -265,7 +268,9 @@ list_tenants = records.list_factory(
 )
 
 
-def set_tenant_status(store: Store, actor: str | None, code: str, status: str) -> RetailTenant:
+def set_tenant_status(
+    store: Store, actor: str | None, code: str, status: str
+) -> RetailTenant:
     """Suspend or reactivate a tenant; suspension blocks new leases.
 
     The billing customer is deliberately untouched: a tenant suspended
@@ -279,8 +284,12 @@ def set_tenant_status(store: Store, actor: str | None, code: str, status: str) -
                 f"tenant {tenant.code} is already {wanted}",
                 code="retail_tenant_status_unchanged",
             )
-        store.execute("UPDATE retail_tenants SET status = ? WHERE code = ?", (wanted, tenant.code))
-        store.audit(who, f"retail.tenant_{wanted}", "retail_tenant", tenant.code, wanted)
+        store.execute(
+            "UPDATE retail_tenants SET status = ? WHERE code = ?", (wanted, tenant.code)
+        )
+        store.audit(
+            who, f"retail.tenant_{wanted}", "retail_tenant", tenant.code, wanted
+        )
     return get_tenant(store, code)
 
 

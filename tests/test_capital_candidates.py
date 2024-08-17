@@ -61,8 +61,12 @@ class ScoringTest(CapitalTestCase):
         second = scoring.assess_candidate(
             self.store, "pat", candidate.reference, on_date="2026-12-25"
         )
-        rows = scoring.list_assessments(self.store, candidate_reference=candidate.reference)
-        self.assertEqual([row.reference for row in rows], [second.reference, first.reference])
+        rows = scoring.list_assessments(
+            self.store, candidate_reference=candidate.reference
+        )
+        self.assertEqual(
+            [row.reference for row in rows], [second.reference, first.reference]
+        )
         refreshed = candidates.get_candidate(self.store, candidate.reference)
         self.assertEqual(refreshed.latest_verdict, "fund")
         self.assertEqual(refreshed.latest_total_points, second.total_points)
@@ -72,10 +76,14 @@ class ApprovalTest(CapitalTestCase):
     def test_approval_needs_assessment_and_second_person(self) -> None:
         candidate = self.candidate()
         with self.assert_error("candidate_unassessed"):
-            candidates.set_candidate_status(self.store, "pat", candidate.reference, "approved")
+            candidates.set_candidate_status(
+                self.store, "pat", candidate.reference, "approved"
+            )
         scoring.assess_candidate(self.store, "sam", candidate.reference, on_date=DAY)
         with self.assert_error("segregation_of_duties"):
-            candidates.set_candidate_status(self.store, "sam", candidate.reference, "approved")
+            candidates.set_candidate_status(
+                self.store, "sam", candidate.reference, "approved"
+            )
         approved = candidates.set_candidate_status(
             self.store, "pat", candidate.reference, "approved"
         )
@@ -85,7 +93,9 @@ class ApprovalTest(CapitalTestCase):
         candidate = self.defer_verdict_candidate()
         scoring.assess_candidate(self.store, "sam", candidate.reference, on_date=DAY)
         with self.assert_error("candidate_defer_verdict"):
-            candidates.set_candidate_status(self.store, "pat", candidate.reference, "approved")
+            candidates.set_candidate_status(
+                self.store, "pat", candidate.reference, "approved"
+            )
 
     def test_completion_renews_the_asset(self) -> None:
         candidate = self.approved_candidate()
@@ -101,7 +111,9 @@ class ApprovalTest(CapitalTestCase):
         self.assertEqual(asset.last_renewed_on, "2027-03-05")
         self.assertEqual(asset.condition_grade, "good")
         with self.assert_error("illegal_transition"):
-            candidates.set_candidate_status(self.store, "sam", candidate.reference, "cancelled")
+            candidates.set_candidate_status(
+                self.store, "sam", candidate.reference, "cancelled"
+            )
 
 
 class DeferralTest(CapitalTestCase):
@@ -110,7 +122,9 @@ class DeferralTest(CapitalTestCase):
         deferred = self.defer(candidate)
         self.assertEqual(deferred.status, "deferred")
         self.assertEqual(deferred.target_year, 2028)
-        rows = candidates.list_deferrals(self.store, candidate_reference=candidate.reference)
+        rows = candidates.list_deferrals(
+            self.store, candidate_reference=candidate.reference
+        )
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0].risk_points, 45)
         self.assertEqual(rows[0].approved_by, "pat")
@@ -122,14 +136,18 @@ class DeferralTest(CapitalTestCase):
                 self.store,
                 "sam",
                 candidate.reference,
-                candidates.DeferralDraft(to_year=2028, on_date=DAY, reason="later", risk_points=10),
+                candidates.DeferralDraft(
+                    to_year=2028, on_date=DAY, reason="later", risk_points=10
+                ),
             )
         with self.assert_error("deferral_not_later"):
             candidates.defer_candidate(
                 self.store,
                 "pat",
                 candidate.reference,
-                candidates.DeferralDraft(to_year=2027, on_date=DAY, reason="same", risk_points=10),
+                candidates.DeferralDraft(
+                    to_year=2027, on_date=DAY, reason="same", risk_points=10
+                ),
             )
         with self.assert_error("candidate_target_outside"):
             candidates.defer_candidate(

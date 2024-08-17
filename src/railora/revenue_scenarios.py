@@ -33,7 +33,9 @@ from railora.revenue_scenario_base import _bounded, _entry_quote
 from railora.revenue_scenario_base import elasticity_scenario as elasticity_scenario
 from railora.revenue_scenario_more import allocation_preview as allocation_preview
 from railora.revenue_scenario_more import breakeven_elasticity as breakeven_elasticity
-from railora.revenue_scenario_more import corporate_limit_scenario as corporate_limit_scenario
+from railora.revenue_scenario_more import (
+    corporate_limit_scenario as corporate_limit_scenario,
+)
 from railora.revenue_scenario_more import discount_scenario as discount_scenario
 from railora.revenue_scenario_more import entry_comparison as entry_comparison
 from railora.revenue_scenario_more import fare_calendar as fare_calendar
@@ -168,7 +170,9 @@ def quota_scenario(
     }
 
 
-def corporate_scenario(store: Store, account_code: str, *, extra_cents: int) -> values.Report:
+def corporate_scenario(
+    store: Store, account_code: str, *, extra_cents: int
+) -> values.Report:
     """An account after one more stated charge, before raising it.
 
     Headroom is judged against the account limit, and the
@@ -214,7 +218,8 @@ def allocation_scenario(
     live = [
         agreement
         for agreement in allocation.list_agreements(store, status="active")
-        if agreement.network_wide and agreement.valid_from <= day.isoformat() <= agreement.valid_to
+        if agreement.network_wide
+        and agreement.valid_from <= day.isoformat() <= agreement.valid_to
     ]
     shares = [(a.operator_code, a.share_bp) for a in live]
     covering = sum(share for _code, share in shares)
@@ -237,8 +242,12 @@ def allocation_scenario(
         shifted.append((code, share - take))
         moved += take
     shifted.append((largest, dict(shares)[largest] + moved))
-    before = {code: amount for code, _s, amount in allocation.split_cents(total, shares)}
-    after = {code: amount for code, _s, amount in allocation.split_cents(total, shifted)}
+    before = {
+        code: amount for code, _s, amount in allocation.split_cents(total, shares)
+    }
+    after = {
+        code: amount for code, _s, amount in allocation.split_cents(total, shifted)
+    }
     lines = [
         {
             "operator_code": code,
@@ -277,7 +286,9 @@ def forecast_scenario(store: Store, reference: str, *, growth_bp: int) -> values
         "growth_bp": growth,
         "expected_tickets_before": forecast.expected_tickets,
         "expected_tickets_after": tickets_after,
-        **money_fields(expected_before=forecast.expected_cents, expected_after=cents_after),
+        **money_fields(
+            expected_before=forecast.expected_cents, expected_after=cents_after
+        ),
         "confidence_bp": forecast.confidence_bp,
         "partial": forecast.status != "published",
     }

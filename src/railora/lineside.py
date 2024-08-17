@@ -115,7 +115,9 @@ def record_inspection(
     remedial_due_on: str | None = None,
 ) -> LinesideInspection:
     """Record one lineside inspection over a measured stretch."""
-    chosen_kind = values.require_choice(inspection_kind, INSPECTION_KINDS, field="inspection kind")
+    chosen_kind = values.require_choice(
+        inspection_kind, INSPECTION_KINDS, field="inspection kind"
+    )
     chosen_side = values.require_choice(side, SIDES, field="side")
     grade = assets.require_condition(condition_grade)
     start_m = values.int_range(from_m, "from_m", 0, 500000)
@@ -158,7 +160,9 @@ def record_inspection(
             code="lineside_sighting_crossing",
         )
     stated_due = (
-        values.parse_date(remedial_due_on, field="remedial_due_on") if remedial_due_on else None
+        values.parse_date(remedial_due_on, field="remedial_due_on")
+        if remedial_due_on
+        else None
     )
     if grade == "good" and stated_due is not None:
         raise ValidationError(
@@ -278,7 +282,9 @@ def list_inspections(
 ) -> list[LinesideInspection]:
     """Lineside inspections, open remedial debt first, optionally filtered."""
     filters = (
-        values.choice_or_none(inspection_kind, INSPECTION_KINDS, field="inspection kind"),
+        values.choice_or_none(
+            inspection_kind, INSPECTION_KINDS, field="inspection kind"
+        ),
         values.choice_or_none(remedial, REMEDIAL_STATUSES, field="remedial status"),
         network.section_filter_id(store, section_from, section_to),
         crossings.crossing_code_or_none(store, inspection_crossing),

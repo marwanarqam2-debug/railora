@@ -23,7 +23,9 @@ class FreightSplitTests(FreightTestCase):
         self.assertEqual(
             [
                 event.status
-                for event in freight_reports.consignment_events(self.store, kept.reference)
+                for event in freight_reports.consignment_events(
+                    self.store, kept.reference
+                )
             ],
             ["booked", "amended"],
         )
@@ -50,14 +52,20 @@ class FreightSplitTests(FreightTestCase):
         first = self.book_freight(weight_kg=1000)
         steel = self.book_freight(weight_kg=1000, commodity="steel")
         with self.assert_error("merge_mismatch"):
-            freight_changes.merge_consignments(self.store, "pat", first.reference, steel.reference)
+            freight_changes.merge_consignments(
+                self.store, "pat", first.reference, steel.reference
+            )
         with self.assert_error("merge_with_self"):
-            freight_changes.merge_consignments(self.store, "pat", first.reference, first.reference)
+            freight_changes.merge_consignments(
+                self.store, "pat", first.reference, first.reference
+            )
         freight.transition_consignment(self.store, "sam", first.reference, "loaded")
         with self.assert_error("consignment_not_booked"):
             freight_changes.split_consignment(self.store, "pat", first.reference, 100)
         with self.assert_error("consignment_not_booked"):
-            freight_changes.merge_consignments(self.store, "pat", steel.reference, first.reference)
+            freight_changes.merge_consignments(
+                self.store, "pat", steel.reference, first.reference
+            )
 
 
 if __name__ == "__main__":

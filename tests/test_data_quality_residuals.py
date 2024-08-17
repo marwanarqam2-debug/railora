@@ -17,7 +17,9 @@ from test_data_quality_refs import ScratchCase, assert_families_wired
 
 class ResidualFamilyWiringTests(RailoraTestCase):
     def test_residual_families_reach_the_catalogue_in_order(self) -> None:
-        assert_families_wired(self, residuals.RESIDUAL_FAMILIES, "adjustment_bp_out_of_range")
+        assert_families_wired(
+            self, residuals.RESIDUAL_FAMILIES, "adjustment_bp_out_of_range"
+        )
 
 
 class AdjustmentBpTests(ScratchCase):
@@ -373,6 +375,8 @@ class ResidualContractTests(RailoraTestCase):
                     self.assertNotEqual(start, end)
 
     def test_residual_severities_are_stated_per_family(self) -> None:
-        severities = {name: severity for name, severity, _runner in residuals.RESIDUAL_FAMILIES}
+        severities = {
+            name: severity for name, severity, _runner in residuals.RESIDUAL_FAMILIES
+        }
         errors = {name for name, severity in severities.items() if severity == "error"}
         self.assertEqual(errors, {"padded_vocabulary_spelling", "identical_pair_ends"})

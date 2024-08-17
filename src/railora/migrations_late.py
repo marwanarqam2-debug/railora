@@ -235,7 +235,9 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 late_fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (late_fee_cents >= 0),
                 {
                 ms.checked(
-                    "status", "'issued', 'appealed', 'upheld', 'cancelled', 'paid'", "issued"
+                    "status",
+                    "'issued', 'appealed', 'upheld', 'cancelled', 'paid'",
+                    "issued",
                 )
             }
                 issued_on TEXT NOT NULL,

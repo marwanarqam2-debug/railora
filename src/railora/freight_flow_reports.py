@@ -21,7 +21,8 @@ def flow_report(store: Store, from_date: str, to_date: str) -> values.Report:
     flows = [
         flow
         for flow in freight_flows.list_flows(store)
-        if flow.status != "cancelled" and start.isoformat() <= flow.planned_on <= end.isoformat()
+        if flow.status != "cancelled"
+        and start.isoformat() <= flow.planned_on <= end.isoformat()
     ]
     corridors: dict[tuple[str, str], values.Report] = {}
     hub_kg: dict[str, int] = {}
@@ -40,13 +41,17 @@ def flow_report(store: Store, from_date: str, to_date: str) -> values.Report:
         )
         corridor["flows"] = records.as_int(corridor["flows"]) + 1
         corridor["weight_kg"] = records.as_int(corridor["weight_kg"]) + flow.weight_kg
-        corridor["revenue_cents"] = records.as_int(corridor["revenue_cents"]) + flow.total_cents
+        corridor["revenue_cents"] = (
+            records.as_int(corridor["revenue_cents"]) + flow.total_cents
+        )
         legs = freight_flows.flow_legs(store, flow.id)
         stations = freight_flows.route_stations(legs)
         for station_code in stations:
             hub_terminal = terminals.get(station_code)
             if hub_terminal is not None:
-                hub_kg[hub_terminal.code] = hub_kg.get(hub_terminal.code, 0) + flow.weight_kg
+                hub_kg[hub_terminal.code] = (
+                    hub_kg.get(hub_terminal.code, 0) + flow.weight_kg
+                )
         for leg in legs:
             section_id = records.as_int(leg["section_id"])
             section_kg[section_id] = section_kg.get(section_id, 0) + flow.weight_kg
@@ -90,5 +95,7 @@ def flow_report(store: Store, from_date: str, to_date: str) -> values.Report:
         "revenue_cents": flow_revenue,
         "revenue": values.format_money(flow_revenue),
         "dwell_cents": sum(freight_flows.dwell_cents(store, flow) for flow in flows),
-        "partial": any(float(str(entry["utilization_percent"])) > 100 for entry in bottlenecks),
+        "partial": any(
+            float(str(entry["utilization_percent"])) > 100 for entry in bottlenecks
+        ),
     }

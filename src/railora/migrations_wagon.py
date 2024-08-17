@@ -52,14 +52,17 @@ _HAZARD = (
 
 
 _OUTCOME = "outcome_note TEXT NOT NULL DEFAULT '',"
-_CAPACITY = "capacity_wagons INTEGER NOT NULL CHECK (capacity_wagons BETWEEN 1 AND 500),"
+_CAPACITY = (
+    "capacity_wagons INTEGER NOT NULL CHECK (capacity_wagons BETWEEN 1 AND 500),"
+)
 _WINDOW = (
     "starts_min INTEGER NOT NULL CHECK (starts_min BETWEEN 0 AND 1439),\n"
     "                ends_min INTEGER NOT NULL CHECK (ends_min BETWEEN 1 AND 1440),"
 )
 _WINDOW_CHECK = "CHECK (ends_min > starts_min)"
 _INSPECTION_KIND = ms.checked(
-    "kind", "'periodic', 'pre_departure', 'brake_test', 'damage', 'overhaul', 'acceptance'"
+    "kind",
+    "'periodic', 'pre_departure', 'brake_test', 'damage', 'overhaul', 'acceptance'",
 )
 _INSPECTION_RESULT = ms.checked("result", "'pass', 'conditional', 'fail'")
 _DEFECT_CATEGORY = ms.checked(
@@ -67,9 +70,12 @@ _DEFECT_CATEGORY = ms.checked(
     "'brake', 'wheel', 'body', 'coupler', 'door', 'load_securing', 'lighting', 'other'",
 )
 _DEFECT_SEVERITY = ms.checked("severity", "'minor', 'major', 'critical'")
-_DEFECT_STATUS = ms.checked("status", "'open', 'repairing', 'rectified', 'deferred'", "open")
+_DEFECT_STATUS = ms.checked(
+    "status", "'open', 'repairing', 'rectified', 'deferred'", "open"
+)
 _DETENTION_REASON = ms.checked(
-    "reason", "'defect', 'inspection', 'customs', 'loading', 'damage', 'documentation', 'other'"
+    "reason",
+    "'defect', 'inspection', 'customs', 'loading', 'damage', 'documentation', 'other'",
 )
 _DETENTION_STATUS = ms.checked("status", "'detained', 'released'", "detained")
 _LOAD_STATE = ms.checked("load_state", "'loaded', 'empty'")
@@ -80,16 +86,24 @@ _ASSIGNMENT_STATUS = ms.checked(
 )
 _SLOT_KIND = ms.checked("kind", "'loading', 'unloading', 'inspection', 'shunting'")
 _SLOT_STATUS = ms.checked("status", "'open', 'closed', 'cancelled'", "open")
-_BOOKING_STATUS = ms.checked("status", "'booked', 'completed', 'cancelled', 'no_show'", "booked")
+_BOOKING_STATUS = ms.checked(
+    "status", "'booked', 'completed', 'cancelled', 'no_show'", "booked"
+)
 _LINK_STATUS = ms.checked("status", "'open', 'closed'", "open")
 _DIRECTION = ms.checked("direction", "'inbound', 'outbound', 'internal'")
-_JOB_STATUS = ms.checked("status", "'planned', 'authorised', 'completed', 'cancelled'", "planned")
-_DEMURRAGE_STATUS = ms.checked("status", "'assessed', 'waived', 'disputed', 'settled'", "assessed")
+_JOB_STATUS = ms.checked(
+    "status", "'planned', 'authorised', 'completed', 'cancelled'", "planned"
+)
+_DEMURRAGE_STATUS = ms.checked(
+    "status", "'assessed', 'waived', 'disputed', 'settled'", "assessed"
+)
 _HAZARD_A = ms.checked("hazard_a", "'flammable', 'corrosive', 'toxic', 'explosive'")
 _HAZARD_B = ms.checked("hazard_b", "'flammable', 'corrosive', 'toxic', 'explosive'")
 _RULE_KIND = ms.checked("rule", "'forbidden', 'separation'")
 _RULE_STATUS = ms.checked("status", "'active', 'retired'", "active")
-_SLA_METRIC = ms.checked("metric", "'on_time_percent', 'transit_days', 'wagon_supply_percent'")
+_SLA_METRIC = ms.checked(
+    "metric", "'on_time_percent', 'transit_days', 'wagon_supply_percent'"
+)
 _SLA_STATUS = ms.checked("status", "'active', 'suspended', 'ended'", "active")
 _ASSESSMENT_STATUS = ms.checked(
     "status", "'assessed', 'acknowledged', 'disputed', 'settled'", "assessed"

@@ -13,7 +13,14 @@ from __future__ import annotations
 
 from datetime import date
 
-from railora import asset_reports, capital, capital_contract, records, register_export, values
+from railora import (
+    asset_reports,
+    capital,
+    capital_contract,
+    records,
+    register_export,
+    values,
+)
 from railora import capital_candidates as candidates
 from railora import capital_delivery as delivery
 from railora import capital_funding as funding
@@ -67,7 +74,9 @@ def digest(store: Store, from_date: str, to_date: str, *, day: date) -> values.R
         **values.range_fields(from_date, to_date),
         "programmes": len(capital.list_programmes(store)),
         "live_candidates": len(live),
-        "candidates_by_status": records.tally(candidates.list_candidates(store), "status"),
+        "candidates_by_status": records.tally(
+            candidates.list_candidates(store), "status"
+        ),
         "past_life_assets": profile["past_life_assets"],
         "derived_candidates": derived["candidate_count"],
         "deferred_risk_points": deferred["total_risk_points"],
@@ -87,10 +96,14 @@ def trend(store: Store, first: date, last: date) -> values.Report:
     for month_start, month_end in values.month_windows(first, last):
         low, high = month_start.isoformat(), month_end.isoformat()
         assessed = [
-            row for row in scoring.list_assessments(store) if low <= row.assessed_on <= high
+            row
+            for row in scoring.list_assessments(store)
+            if low <= row.assessed_on <= high
         ]
         deferred = [
-            row for row in candidates.list_deferrals(store) if low <= row.deferred_on <= high
+            row
+            for row in candidates.list_deferrals(store)
+            if low <= row.deferred_on <= high
         ]
         spent = [
             row
@@ -110,7 +123,9 @@ def trend(store: Store, first: date, last: date) -> values.Report:
     return {
         "months": months,
         "total_spend_cents": sum(int(str(m["spend_cents"])) for m in months),
-        "total_risk_points_accepted": sum(int(str(m["risk_points_accepted"])) for m in months),
+        "total_risk_points_accepted": sum(
+            int(str(m["risk_points_accepted"])) for m in months
+        ),
         "partial": any(int(str(m["deferrals"])) for m in months),
     }
 
@@ -132,7 +147,9 @@ def forecast(store: Store, programme_code: str, *, day: date) -> values.Report:
     year = capital.get_year(store, programme.code, day.year)
     programme_candidates = {
         candidate.reference
-        for candidate in candidates.list_candidates(store, programme_code=programme.code)
+        for candidate in candidates.list_candidates(
+            store, programme_code=programme.code
+        )
     }
     spent_ytd = sum(
         row.amount_cents
@@ -142,11 +159,17 @@ def forecast(store: Store, programme_code: str, *, day: date) -> values.Report:
         and row.spent_on <= day.isoformat()
     )
     elapsed_days = (day - day.replace(month=1, day=1)).days + 1
-    year_days = 366 if day.year % 4 == 0 and (day.year % 100 != 0 or day.year % 400 == 0) else 365
+    year_days = (
+        366
+        if day.year % 4 == 0 and (day.year % 100 != 0 or day.year % 400 == 0)
+        else 365
+    )
     projected = spent_ytd * year_days // elapsed_days if spent_ytd else 0
     monthly_burn = spent_ytd * 30 // elapsed_days if spent_ytd else 0
     remaining = year.allocatable_cents - spent_ytd
-    headroom_months = remaining * 10 // monthly_burn if monthly_burn and remaining > 0 else None
+    headroom_months = (
+        remaining * 10 // monthly_burn if monthly_burn and remaining > 0 else None
+    )
     return {
         "programme_code": programme.code,
         "year": day.year,
@@ -169,7 +192,15 @@ def forecast(store: Store, programme_code: str, *, day: date) -> values.Report:
 
 REGISTERS: register_export.RegisterTable = {
     "programmes": (
-        ("code", "name", "starts_year", "ends_year", "discount_rate_bp", "status", "budget_cents"),
+        (
+            "code",
+            "name",
+            "starts_year",
+            "ends_year",
+            "discount_rate_bp",
+            "status",
+            "budget_cents",
+        ),
         lambda store: register_export.rows_of(capital.list_programmes, store),
     ),
     "programme_years": (

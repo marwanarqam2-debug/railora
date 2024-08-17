@@ -108,31 +108,54 @@ def add_unit(
     unit_kind = require_choice(kind, UNIT_KINDS, field="kind")
     unit_power = require_choice(power, POWER_TYPES, field="power")
     if unit_kind in _POWERED and unit_power == "none":
-        raise ConflictError(f"a {unit_kind} needs a power type", code="unit_needs_power")
+        raise ConflictError(
+            f"a {unit_kind} needs a power type", code="unit_needs_power"
+        )
     if unit_kind in ("coach", "wagon") and unit_power != "none":
-        raise ConflictError(f"a {unit_kind} is unpowered; power must be none", code="unit_powered")
+        raise ConflictError(
+            f"a {unit_kind} is unpowered; power must be none", code="unit_powered"
+        )
     if unit_kind == "emu" and unit_power != "electric":
-        raise ConflictError("an emu is electric by definition", code="unit_power_mismatch")
+        raise ConflictError(
+            "an emu is electric by definition", code="unit_power_mismatch"
+        )
     seat_count = require_int_range(seats, field="seats", minimum=0, maximum=1000)
-    capacity = require_int_range(capacity_kg, field="capacity_kg", minimum=0, maximum=200000)
+    capacity = require_int_range(
+        capacity_kg, field="capacity_kg", minimum=0, maximum=200000
+    )
     if unit_kind != "wagon" and capacity:
-        raise ConflictError("only wagons carry freight capacity", code="capacity_not_wagon")
-    speed = require_int_range(max_speed_kmh, field="max_speed_kmh", minimum=10, maximum=350)
+        raise ConflictError(
+            "only wagons carry freight capacity", code="capacity_not_wagon"
+        )
+    speed = require_int_range(
+        max_speed_kmh, field="max_speed_kmh", minimum=10, maximum=350
+    )
     length = require_int_range(length_m, field="length_m", minimum=5, maximum=400)
-    axle = require_int_range(axle_load_tenths_t, field="axle_load_tenths_t", minimum=0, maximum=400)
+    axle = require_int_range(
+        axle_load_tenths_t, field="axle_load_tenths_t", minimum=0, maximum=400
+    )
     gauge = require_int_range(gauge_mm, field="gauge_mm", minimum=600, maximum=3000)
     height = require_int_range(height_mm, field="height_mm", minimum=0, maximum=6000)
     collector = require_choice(collector_kind, COLLECTOR_KINDS, field="collector_kind")
     voltage = require_int_range(
         supply_voltage_v, field="supply_voltage_v", minimum=0, maximum=50000
     )
-    current = require_int_range(max_current_a, field="max_current_a", minimum=0, maximum=10000)
-    rated = require_int_range(rated_power_kw, field="rated_power_kw", minimum=0, maximum=20000)
+    current = require_int_range(
+        max_current_a, field="max_current_a", minimum=0, maximum=10000
+    )
+    rated = require_int_range(
+        rated_power_kw, field="rated_power_kw", minimum=0, maximum=20000
+    )
     if collector != "none" and unit_power != "electric":
         raise ConflictError(
-            "only an electric unit collects traction current", code="collector_not_electric"
+            "only an electric unit collects traction current",
+            code="collector_not_electric",
         )
-    if unit_power == "electric" and collector == "none" and (voltage or current or rated):
+    if (
+        unit_power == "electric"
+        and collector == "none"
+        and (voltage or current or rated)
+    ):
         raise ConflictError(
             "traction figures need a collector kind to judge them against",
             code="traction_without_collector",
@@ -182,7 +205,9 @@ get_unit = records.key_getter(
 def unit_filter(column: str, keyword: str = "unit_code") -> records.StoreFilterSpec:
     """A list filter naming a stock unit, validated against the register."""
     return store_filter(
-        keyword, column, lambda store, code: get_unit(store, code).code if code else None
+        keyword,
+        column,
+        lambda store, code: get_unit(store, code).code if code else None,
     )
 
 
@@ -197,10 +222,14 @@ list_units = records.list_factory(
 def apply_status_change(store: Store, who: str, unit: StockUnit, wanted: str) -> None:
     require_transition(f"unit {unit.code}", unit.status, wanted, _UNIT_TRANSITIONS)
     store.execute("UPDATE stock_units SET status = ? WHERE id = ?", (wanted, unit.id))
-    store.audit(who, f"stock.{wanted}", "stock_unit", unit.code, f"{unit.status}->{wanted}")
+    store.audit(
+        who, f"stock.{wanted}", "stock_unit", unit.code, f"{unit.status}->{wanted}"
+    )
 
 
-def set_unit_status(store: Store, actor: str | None, code: str, status: str) -> StockUnit:
+def set_unit_status(
+    store: Store, actor: str | None, code: str, status: str
+) -> StockUnit:
     wanted = require_choice(status, UNIT_STATUSES, field="status")
     with store.mutation(actor) as who:
         apply_status_change(store, who, get_unit(store, code), wanted)
@@ -242,11 +271,15 @@ def formation_seats(store: Store, service: timetable.Service) -> int:
     return _formation_total(store, service, "seats")
 
 
-def _formation_after(store: Store, service_code: str, service_date: str) -> list[StockUnit]:
+def _formation_after(
+    store: Store, service_code: str, service_date: str
+) -> list[StockUnit]:
     return formation(store, timetable.get_service(store, service_code, service_date))
 
 
-def _check_assignable(store: Store, service: timetable.Service, unit: StockUnit) -> None:
+def _check_assignable(
+    store: Store, service: timetable.Service, unit: StockUnit
+) -> None:
     """Availability, protection, structure fit, electrification, overlap."""
     if unit.status != "available":
         raise StateError(
@@ -312,7 +345,9 @@ def _check_assignable(store: Store, service: timetable.Service, unit: StockUnit)
             )
 
 
-def _open_maintenance_due(store: Store, unit: StockUnit, service_date: str) -> values.Report | None:
+def _open_maintenance_due(
+    store: Store, unit: StockUnit, service_date: str
+) -> values.Report | None:
     return store.optional(
         "SELECT kind, description, due_date FROM maintenance_records "
         "WHERE unit_id = ? AND status IN ('scheduled', 'in_progress') "
@@ -322,7 +357,9 @@ def _open_maintenance_due(store: Store, unit: StockUnit, service_date: str) -> v
     )
 
 
-def maintenance_warnings(store: Store, service: timetable.Service) -> list[values.Report]:
+def maintenance_warnings(
+    store: Store, service: timetable.Service
+) -> list[values.Report]:
     """Open maintenance due on/before the service date for formed units."""
     return store.query(
         "SELECT u.code AS unit, m.kind AS kind, m.description AS description, "
@@ -337,13 +374,18 @@ def maintenance_warnings(store: Store, service: timetable.Service) -> list[value
 
 
 def assign_unit(
-    store: Store, actor: str | None, service_code: str, service_date: str, unit_code: str
+    store: Store,
+    actor: str | None,
+    service_code: str,
+    service_date: str,
+    unit_code: str,
 ) -> list[StockUnit]:
     with store.mutation(actor) as who:
         assign_service = timetable.get_service(store, service_code, service_date)
         if assign_service.status in ("completed", "cancelled"):
             raise StateError(
-                f"cannot assign stock to a {assign_service.status} service", code="service_closed"
+                f"cannot assign stock to a {assign_service.status} service",
+                code="service_closed",
             )
         unit = get_unit(store, unit_code)
         _check_assignable(store, assign_service, unit)
@@ -362,7 +404,11 @@ def assign_unit(
 
 
 def unassign_unit(
-    store: Store, actor: str | None, service_code: str, service_date: str, unit_code: str
+    store: Store,
+    actor: str | None,
+    service_code: str,
+    service_date: str,
+    unit_code: str,
 ) -> list[StockUnit]:
     with store.mutation(actor) as who:
         unassign_service = timetable.get_service(store, service_code, service_date)
@@ -376,7 +422,9 @@ def unassign_unit(
                 f"unit {unit.code} is not in the formation of {unassign_service.code}",
                 code="unit_not_assigned",
             )
-        store.audit(who, "formation.unassign", "service", unassign_service.ref, unit.code)
+        store.audit(
+            who, "formation.unassign", "service", unassign_service.ref, unit.code
+        )
     return _formation_after(store, service_code, service_date)
 
 
@@ -400,7 +448,14 @@ def unit_history(store: Store, unit_code: str, *, limit: int = 100) -> values.Re
         "ORDER BY id DESC LIMIT ?",
         (unit.code, unit.code, capped),
         records.dict_factory(
-            "id", "actor", "action", "entity", "entity_id", "detail", "at", int_fields=("id",)
+            "id",
+            "actor",
+            "action",
+            "entity",
+            "entity_id",
+            "detail",
+            "at",
+            int_fields=("id",),
         ),
     )
     return {"unit": unit.code, "status": unit.status, "entries": entries}
