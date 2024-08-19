@@ -108,11 +108,7 @@ def power_problems(payload: dict[str, Any]) -> list[values.Report]:
             add("end_chainage_m", "end chainage must be after start chainage")
         kind = row.get("kind")
         if kind == "neutral":
-            if (
-                row.get("feeder_code")
-                or row.get("voltage_v")
-                or row.get("max_current_a")
-            ):
+            if row.get("feeder_code") or row.get("voltage_v") or row.get("max_current_a"):
                 add("kind", "a neutral section is dead: no feeder, voltage or current")
             continue
         if kind in ("overhead", "third_rail"):
@@ -128,9 +124,7 @@ def power_problems(payload: dict[str, Any]) -> list[values.Report]:
                         f"{feeder.get('supply_voltage_v')}V",
                     )
             if kind == "overhead" and row.get("contact_height_mm") is None:
-                add(
-                    "contact_height_mm", "an overhead section must state contact height"
-                )
+                add("contact_height_mm", "an overhead section must state contact height")
             if kind == "third_rail" and row.get("contact_height_mm") is not None:
                 add("contact_height_mm", "a third-rail section has no contact height")
     return power_problems
@@ -242,9 +236,7 @@ def passenger_problems(payload: dict[str, Any]) -> list[values.Report]:
         def add(field: str, message: str, at: int = index) -> None:
             found.append(problem("passenger_notices", at, field, message))
 
-        if row.get("channel") in ("station", "pa", "display") and not row.get(
-            "station_code"
-        ):
+        if row.get("channel") in ("station", "pa", "display") and not row.get("station_code"):
             add("station_code", f"a {row.get('channel')} notice must name its station")
         if bool(row.get("service_code")) != bool(row.get("service_date")):
             add("service_code", "a service link names code and date together")

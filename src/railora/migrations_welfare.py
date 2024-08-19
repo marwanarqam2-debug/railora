@@ -62,10 +62,14 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 closed_by TEXT, closed_at TEXT, outcome_note TEXT NOT NULL DEFAULT ''
             )
             """,
-            "CREATE INDEX fatigue_reports_crew_idx "
-            "ON fatigue_reports(crew_id, status, reported_on)",
-            "CREATE INDEX fatigue_reports_status_idx "
-            "ON fatigue_reports(status, severity, reported_on)",
+            (
+                "CREATE INDEX fatigue_reports_crew_idx "
+                "ON fatigue_reports(crew_id, status, reported_on)"
+            ),
+            (
+                "CREATE INDEX fatigue_reports_status_idx "
+                "ON fatigue_reports(status, severity, reported_on)"
+            ),
             # One owned mitigation against a report: a rest day, a
             # shortened duty, a referral. Done requires evidence in
             # the domain layer, for the same reason plan actions do.
@@ -82,8 +86,10 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 closed_by TEXT, closed_at TEXT
             )
             """,
-            "CREATE INDEX fatigue_mitigations_report_idx "
-            "ON fatigue_mitigations(report_id, status, due_on)",
+            (
+                "CREATE INDEX fatigue_mitigations_report_idx "
+                "ON fatigue_mitigations(report_id, status, due_on)"
+            ),
             # Support after the bad day: an incident, a SPAD, an
             # assault, a fatality. The case tracks the human
             # response -- coordinator, phased return -- separately
@@ -102,11 +108,7 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             }
                 {ms.INCIDENT_FK_NULL} {ms.SPAD_FK_NULL}
                 opened_on TEXT NOT NULL, coordinator TEXT NOT NULL,
-                {
-                ms.checked(
-                    "status", "'open', 'supporting', 'returned', 'closed'", "open"
-                )
-            }
+                {ms.checked("status", "'open', 'supporting', 'returned', 'closed'", "open")}
                 return_to_work_on TEXT,
                 phased_return_days INTEGER NOT NULL DEFAULT 0
                     CHECK (phased_return_days BETWEEN 0 AND 365),
@@ -119,8 +121,10 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     OR incident_id IS NOT NULL)
             )
             """,
-            "CREATE INDEX crew_support_cases_crew_idx "
-            "ON crew_support_cases(crew_id, status, opened_on)",
+            (
+                "CREATE INDEX crew_support_cases_crew_idx "
+                "ON crew_support_cases(crew_id, status, opened_on)"
+            ),
             # A scheduled welfare conversation and what it found.
             # Outcome is only stated once completed; a missed check
             # stays visible as missed rather than quietly vanishing,
@@ -162,11 +166,7 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 {ms.CREW_FK}
                 certification_id INTEGER REFERENCES crew_certifications(id),
-                {
-                ms.checked(
-                    "kind", "'route', 'traction', 'safety', 'rules', 'first_aid'"
-                )
-            }
+                {ms.checked("kind", "'route', 'traction', 'safety', 'rules', 'first_aid'")}
                 subject TEXT NOT NULL DEFAULT '', assessed_on TEXT NOT NULL,
                 valid_until TEXT NOT NULL, assessor TEXT NOT NULL,
                 {
@@ -185,10 +185,14 @@ WELFARE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (valid_until > assessed_on)
             )
             """,
-            "CREATE INDEX competence_assessments_crew_idx "
-            "ON competence_assessments(crew_id, kind, status, valid_until)",
-            "CREATE INDEX competence_assessments_expiry_idx "
-            "ON competence_assessments(status, valid_until)",
+            (
+                "CREATE INDEX competence_assessments_crew_idx "
+                "ON competence_assessments(crew_id, kind, status, valid_until)"
+            ),
+            (
+                "CREATE INDEX competence_assessments_expiry_idx "
+                "ON competence_assessments(status, valid_until)"
+            ),
         ),
     ),
 )

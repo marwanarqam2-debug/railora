@@ -70,9 +70,7 @@ class ImprovementPlan(records.ReferencedRecord, punctuality.ScopedRecord):
     def presentation_extra(self) -> values.Report:
         return {
             "scope": self.scope.label,
-            "baseline": (
-                None if self.baseline_tenths is None else self.baseline_tenths / 10
-            ),
+            "baseline": (None if self.baseline_tenths is None else self.baseline_tenths / 10),
             "target": self.target_tenths / 10,
         }
 
@@ -157,9 +155,7 @@ def create_plan(store: Store, actor: str | None, draft: PlanDraft) -> Improvemen
     title = values.require_text(draft.title, field="title", max_length=160)
     owner = values.require_text(draft.owner, field="owner", max_length=80)
     scope = punctuality.checked_scope(store, draft.scope.kind, draft.scope.code)
-    measure = values.require_choice(
-        draft.target_measure, TARGET_MEASURES, field="measure"
-    )
+    measure = values.require_choice(draft.target_measure, TARGET_MEASURES, field="measure")
     target = values.int_range(draft.target_tenths, "target", 0, 100000)
     if measure in ("right_time", "ppm", "cancellations") and target > 1000:
         raise ConflictError(
@@ -202,22 +198,14 @@ def create_plan(store: Store, actor: str | None, draft: PlanDraft) -> Improvemen
 def plan_progress(store: Store, reference: str) -> values.Report:
     """Live measure against baseline and target, with action counts."""
     plan = get_plan(store, reference)
-    current = _measure_tenths(
-        store, plan.scope, plan.starts_on, plan.due_on, plan.target_measure
-    )
+    current = _measure_tenths(store, plan.scope, plan.starts_on, plan.due_on, plan.target_measure)
     ceiling = plan.target_measure in _CEILING_MEASURES
     if current is None:
         reached = None
         gap = None
     else:
-        reached = (
-            current <= plan.target_tenths if ceiling else current >= plan.target_tenths
-        )
-        gap = (
-            (current - plan.target_tenths)
-            if ceiling
-            else (plan.target_tenths - current)
-        )
+        reached = current <= plan.target_tenths if ceiling else current >= plan.target_tenths
+        gap = (current - plan.target_tenths) if ceiling else (plan.target_tenths - current)
     counts = store.fetchall(
         "SELECT status, COUNT(*) AS n FROM improvement_actions WHERE plan_id = ? GROUP BY status",
         (plan.id,),

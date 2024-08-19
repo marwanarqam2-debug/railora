@@ -94,9 +94,7 @@ list_slas = records.list_factory(
     "customer_code, reference",
     (
         records.code_filter("customer_code", "customer_code", field="customer code"),
-        *choice_filters(
-            ("status", "status", SLA_STATUSES), ("metric", "metric", METRICS)
-        ),
+        *choice_filters(("status", "status", SLA_STATUSES), ("metric", "metric", METRICS)),
     ),
 )
 
@@ -125,9 +123,7 @@ def create_sla(store: Store, actor: str | None, draft: SlaDraft) -> ServiceLevel
     penalty = values.int_range(
         draft.penalty_cents_per_point, "penalty_cents_per_point", 0, 10000000
     )
-    bonus = values.int_range(
-        draft.bonus_cents_per_point, "bonus_cents_per_point", 0, 10000000
-    )
+    bonus = values.int_range(draft.bonus_cents_per_point, "bonus_cents_per_point", 0, 10000000)
     starts = values.parse_date(draft.starts_on, field="start date")
     ends = values.parse_date(draft.ends_on, field="end date")
     if ends < starts:
@@ -135,9 +131,7 @@ def create_sla(store: Store, actor: str | None, draft: SlaDraft) -> ServiceLevel
     with store.mutation(actor) as who:
         customer = invoicing_customers.get_customer(store, draft.customer_code)
         if customer.status != "active":
-            raise StateError(
-                f"customer {customer.code} is suspended", code="customer_suspended"
-            )
+            raise StateError(f"customer {customer.code} is suspended", code="customer_suspended")
         origin = (
             freight_terminals.get_terminal(store, draft.origin_terminal).code
             if draft.origin_terminal
@@ -149,9 +143,7 @@ def create_sla(store: Store, actor: str | None, draft: SlaDraft) -> ServiceLevel
             else None
         )
         if origin is not None and origin == destination:
-            raise ConflictError(
-                "service level corridor is one terminal", code="sla_corridor"
-            )
+            raise ConflictError("service level corridor is one terminal", code="sla_corridor")
         clash = store.fetchone(
             "SELECT reference FROM freight_service_levels WHERE customer_code = ? "
             "AND metric = ? AND status = 'active' "
@@ -198,9 +190,7 @@ def create_sla(store: Store, actor: str | None, draft: SlaDraft) -> ServiceLevel
     return get_sla(store, reference)
 
 
-def set_sla_status(
-    store: Store, actor: str | None, reference: str, status: str
-) -> ServiceLevel:
+def set_sla_status(store: Store, actor: str | None, reference: str, status: str) -> ServiceLevel:
     wanted = values.require_choice(status, SLA_STATUSES, field="status")
     with store.mutation(actor) as who:
         sla = get_sla(store, reference)
@@ -210,9 +200,7 @@ def set_sla_status(
                 code="sla_unchanged",
             )
         if sla.status == "ended":
-            raise StateError(
-                f"service level {sla.reference} has ended", code="sla_ended"
-            )
+            raise StateError(f"service level {sla.reference} has ended", code="sla_ended")
         records.update_status(
             store,
             who,
@@ -234,32 +222,25 @@ def _sample(
         and first.isoformat() <= leg.planned_arrive_on <= last.isoformat()
         and (sla.origin_terminal is None or leg.origin_terminal == sla.origin_terminal)
         and (
-            sla.destination_terminal is None
-            or leg.destination_terminal == sla.destination_terminal
+            sla.destination_terminal is None or leg.destination_terminal == sla.destination_terminal
         )
     ]
 
 
-def measure(
-    store: Store, sla: ServiceLevel, from_date: str, to_date: str
-) -> values.Report:
+def measure(store: Store, sla: ServiceLevel, from_date: str, to_date: str) -> values.Report:
     """Measured tenths, sample and breaches for a period, unassessed."""
     first, last = values.year_range(from_date, to_date)
     legs = _sample(store, sla, first, last)
     if sla.metric == "on_time_percent":
         judged = [leg for leg in legs if leg.arrived_on is not None]
         breaches = [leg for leg in judged if (leg.late_days or 0) > 0]
-        measured = (
-            round((len(judged) - len(breaches)) * 1000 / len(judged)) if judged else 0
-        )
+        measured = round((len(judged) - len(breaches)) * 1000 / len(judged)) if judged else 0
         sample = len(judged)
     elif sla.metric == "transit_days":
         judged = [leg for leg in legs if leg.transit_days is not None]
         total = sum(leg.transit_days or 0 for leg in judged)
         measured = round(total * 10 / len(judged)) if judged else 0
-        breaches = [
-            leg for leg in judged if (leg.transit_days or 0) * 10 > sla.target_tenths
-        ]
+        breaches = [leg for leg in judged if (leg.transit_days or 0) * 10 > sla.target_tenths]
         sample = len(judged)
     else:
         judged = legs
@@ -268,9 +249,7 @@ def measure(
         measured = round(len(supplied) * 1000 / len(legs)) if legs else 0
         sample = len(legs)
     higher = _HIGHER_BETTER[sla.metric]
-    gap_tenths = (
-        (sla.target_tenths - measured) if higher else (measured - sla.target_tenths)
-    )
+    gap_tenths = (sla.target_tenths - measured) if higher else (measured - sla.target_tenths)
     whole_points = max(0, gap_tenths) // 10
     beat_points = max(0, -gap_tenths) // 10
     return {
@@ -337,9 +316,7 @@ list_assessments = records.list_factory(
     _assessment_from_row,
     "a.period_from DESC, a.reference",
     (
-        records.choice_filter(
-            "status", "a.status", ASSESSMENT_STATUSES, field="status"
-        ),
+        records.choice_filter("status", "a.status", ASSESSMENT_STATUSES, field="status"),
         records.code_filter("customer_code", "s.customer_code", field="customer code"),
     ),
 )
@@ -353,9 +330,7 @@ def assess_sla(
     with store.mutation(actor) as who:
         sla = get_sla(store, reference)
         if sla.status == "ended":
-            raise StateError(
-                f"service level {sla.reference} has ended", code="sla_ended"
-            )
+            raise StateError(f"service level {sla.reference} has ended", code="sla_ended")
         if first.isoformat() < sla.starts_on or last.isoformat() > sla.ends_on:
             raise ConflictError(
                 f"period sits outside the promise {sla.starts_on} to {sla.ends_on}",
@@ -376,9 +351,7 @@ def assess_sla(
                 f"{existing['reference']} already assesses this period",
                 code="sla_already_assessed",
             )
-        assessment_reference = records.new_reference(
-            store, "freight_sla_assessments", "SLM"
-        )
+        assessment_reference = records.new_reference(store, "freight_sla_assessments", "SLM")
         insert_register(
             store,
             who,
@@ -435,9 +408,7 @@ def sla_board(store: Store, on_date: str) -> values.Report:
             continue
         period_to = min(day, date.fromisoformat(sla.ends_on))
         measured = measure(store, sla, sla.starts_on, period_to.isoformat())
-        any_partial = any_partial or (
-            bool(measured["partial"]) and bool(measured["sample_count"])
-        )
+        any_partial = any_partial or (bool(measured["partial"]) and bool(measured["sample_count"]))
         rows.append({**sla.to_dict(), "measured_so_far": measured})
     outstanding = [
         row

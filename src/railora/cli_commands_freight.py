@@ -101,25 +101,13 @@ FREIGHT_COMMANDS: dict[str, Handler] = {
         terms_days=a.terms_days,
     ).to_dict(),
     "customer-list": listed_kwargs(invoicing_customers.list_customers, status=None),
-    "customer-suspend": _status(
-        invoicing_customers.set_customer_status, "suspended", "code"
-    ),
-    "customer-reactivate": _status(
-        invoicing_customers.set_customer_status, "active", "code"
-    ),
-    "invoice-create": presented(
-        invoicing.create_invoice, "actor", "customer", "references"
-    ),
-    "invoice-issue": presented(
-        invoicing.issue_invoice, "actor", "reference", issued_on="on_date"
-    ),
+    "customer-suspend": _status(invoicing_customers.set_customer_status, "suspended", "code"),
+    "customer-reactivate": _status(invoicing_customers.set_customer_status, "active", "code"),
+    "invoice-create": presented(invoicing.create_invoice, "actor", "customer", "references"),
+    "invoice-issue": presented(invoicing.issue_invoice, "actor", "reference", issued_on="on_date"),
     "invoice-show": call(invoicing.invoice_detail, "reference"),
-    "invoice-list": listed_kwargs(
-        invoicing.list_invoices, customer_code="customer", status=None
-    ),
-    "invoice-void": presented(
-        invoicing_payments.void_invoice, "actor", "reference", reason=None
-    ),
+    "invoice-list": listed_kwargs(invoicing.list_invoices, customer_code="customer", status=None),
+    "invoice-void": presented(invoicing_payments.void_invoice, "actor", "reference", reason=None),
     "invoice-pay": lambda a, s: invoicing_payments.record_payment(
         s, a.actor, a.reference, **amount_cents(a), paid_on=a.on_date, method=a.method
     ).to_dict(),
@@ -159,16 +147,12 @@ FREIGHT_COMMANDS: dict[str, Handler] = {
         a.destination,
         commodity=a.commodity,
         weight_kg=a.weight_kg,
-        rate_cents_per_tonne_km=parse_money_cents(
-            a.rate_per_tonne_km, field="rate-per-tonne-km"
-        ),
+        rate_cents_per_tonne_km=parse_money_cents(a.rate_per_tonne_km, field="rate-per-tonne-km"),
         planned_on=a.on_date,
         hazard_class=a.hazard,
         customer_code=a.customer,
     ).to_dict(),
-    "flow-list": listed_kwargs(
-        freight_flows.list_flows, status=None, planned_on="on_date"
-    ),
+    "flow-list": listed_kwargs(freight_flows.list_flows, status=None, planned_on="on_date"),
     "flow-show": call(freight_flows.flow_detail, "reference"),
     "flow-reroute": lambda a, s: freight_flows.reroute_flow(
         s, a.actor, a.reference, reason=a.note or ""

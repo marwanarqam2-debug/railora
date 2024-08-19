@@ -81,9 +81,7 @@ class ReleaseManifestTests(unittest.TestCase):
         self.assertEqual(manifest.main(["--check", str(self.dist)]), 0)
 
     def test_release_workflow_publishes_with_manifest(self) -> None:
-        workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(
-            encoding="utf-8"
-        )
+        workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         self.assertIn("tools/release_manifest.py dist", workflow)
         self.assertIn("tools/release_manifest.py --check dist", workflow)
         self.assertIn("gh release", workflow)

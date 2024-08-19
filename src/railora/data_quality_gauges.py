@@ -49,9 +49,7 @@ def tally_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     the count stays addressable, only its stated crowd
     cannot be staffed against.
     """
-    return _family(
-        store, schema, _is_tally_gauge, core._past_named_ceilings(TALLY_CEILINGS)
-    )
+    return _family(store, schema, _is_tally_gauge, core._past_named_ceilings(TALLY_CEILINGS))
 
 
 # Forces, by the ceiling each column declares: a wagon's

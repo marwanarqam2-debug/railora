@@ -8,9 +8,10 @@ import json
 import unittest
 from unittest import mock
 
+from railora_fixtures import RailoraTestCase
+
 from railora import cli, events, observability
 from railora.cli import main
-from railora_fixtures import RailoraTestCase
 
 
 class StructuredLoggingTests(RailoraTestCase):
@@ -21,9 +22,7 @@ class StructuredLoggingTests(RailoraTestCase):
     def run_cli(self, *argv: str) -> tuple[int, list[dict[str, object]]]:
         out, err, log = io.StringIO(), io.StringIO(), io.StringIO()
         with contextlib.redirect_stderr(log):
-            status = main(
-                ["--db", self.db, "--log-level", "info", *argv], out=out, err=err
-            )
+            status = main(["--db", self.db, "--log-level", "info", *argv], out=out, err=err)
         lines = [json.loads(line) for line in log.getvalue().splitlines() if line]
         return status, lines
 
@@ -59,13 +58,9 @@ class StructuredLoggingTests(RailoraTestCase):
             mock.patch.object(cli, "_dispatch", side_effect=RuntimeError("boom")),
             contextlib.redirect_stderr(log),
         ):
-            status = main(
-                ["--db", self.db, "--log-level", "info", "health"], out=out, err=err
-            )
+            status = main(["--db", self.db, "--log-level", "info", "health"], out=out, err=err)
         self.assertEqual(status, 2)
-        self.assertIn(
-            "error[internal_error]: unexpected RuntimeError: boom", err.getvalue()
-        )
+        self.assertIn("error[internal_error]: unexpected RuntimeError: boom", err.getvalue())
         self.assertNotIn("Traceback", err.getvalue())
         lines = [json.loads(line) for line in log.getvalue().splitlines() if line]
         self.assertEqual(lines[0]["error_code"], "internal_error")
@@ -80,9 +75,7 @@ class StructuredLoggingTests(RailoraTestCase):
                 events.log_event("thing.changed", entity="thing", reference="T1")
             command_id = outcome["command_id"]
         lines = [json.loads(line) for line in log.getvalue().splitlines() if line]
-        self.assertEqual(
-            [line["command_id"] for line in lines], [command_id, command_id]
-        )
+        self.assertEqual([line["command_id"] for line in lines], [command_id, command_id])
         self.assertIsNone(events.current_command_id())
 
 

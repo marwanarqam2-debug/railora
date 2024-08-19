@@ -34,8 +34,10 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 closed_at TEXT
             )
             """,
-            "CREATE INDEX maintenance_records_idx "
-            "ON maintenance_records(unit_id, status, due_date)",
+            (
+                "CREATE INDEX maintenance_records_idx "
+                "ON maintenance_records(unit_id, status, due_date)"
+            ),
         ),
     ),
     (
@@ -58,8 +60,10 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (to_date >= from_date)
             )
             """,
-            "CREATE INDEX crew_unavailability_idx "
-            "ON crew_unavailability(crew_id, status, from_date, to_date)",
+            (
+                "CREATE INDEX crew_unavailability_idx "
+                "ON crew_unavailability(crew_id, status, from_date, to_date)"
+            ),
         ),
     ),
     (
@@ -94,12 +98,18 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         14,
         (
-            "ALTER TABLE maintenance_records ADD COLUMN estimated_cents"
-            " INTEGER NOT NULL DEFAULT 0 CHECK (estimated_cents >= 0)",
-            "ALTER TABLE maintenance_records ADD COLUMN actual_cents"
-            " INTEGER CHECK (actual_cents IS NULL OR actual_cents >= 0)",
-            "ALTER TABLE maintenance_records ADD COLUMN parts_cents"
-            " INTEGER NOT NULL DEFAULT 0 CHECK (parts_cents >= 0)",
+            (
+                "ALTER TABLE maintenance_records ADD COLUMN estimated_cents"
+                " INTEGER NOT NULL DEFAULT 0 CHECK (estimated_cents >= 0)"
+            ),
+            (
+                "ALTER TABLE maintenance_records ADD COLUMN actual_cents"
+                " INTEGER CHECK (actual_cents IS NULL OR actual_cents >= 0)"
+            ),
+            (
+                "ALTER TABLE maintenance_records ADD COLUMN parts_cents"
+                " INTEGER NOT NULL DEFAULT 0 CHECK (parts_cents >= 0)"
+            ),
         ),
     ),
     (
@@ -125,8 +135,10 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             "CREATE INDEX compensation_claims_idx ON compensation_claims(incident_id, status)",
-            "CREATE UNIQUE INDEX compensation_live_ticket_idx "
-            "ON compensation_claims(ticket_id) WHERE status <> 'rejected'",
+            (
+                "CREATE UNIQUE INDEX compensation_live_ticket_idx "
+                "ON compensation_claims(ticket_id) WHERE status <> 'rejected'"
+            ),
         ),
     ),
     (
@@ -147,10 +159,14 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             "CREATE INDEX pass_freezes_idx ON pass_freezes(pass_id, from_date, to_date)",
-            "ALTER TABLE season_passes ADD COLUMN extension_cents"
-            " INTEGER NOT NULL DEFAULT 0 CHECK (extension_cents >= 0)",
-            "ALTER TABLE season_passes ADD COLUMN extended_days"
-            " INTEGER NOT NULL DEFAULT 0 CHECK (extended_days >= 0)",
+            (
+                "ALTER TABLE season_passes ADD COLUMN extension_cents"
+                " INTEGER NOT NULL DEFAULT 0 CHECK (extension_cents >= 0)"
+            ),
+            (
+                "ALTER TABLE season_passes ADD COLUMN extended_days"
+                " INTEGER NOT NULL DEFAULT 0 CHECK (extended_days >= 0)"
+            ),
         ),
     ),
     (
@@ -159,21 +175,27 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ALTER TABLE consignments ADD COLUMN delivered_on TEXT",
             "ALTER TABLE consignments ADD COLUMN delivered_to TEXT",
             "ALTER TABLE consignments ADD COLUMN delivery_proof TEXT",
-            "ALTER TABLE consignments ADD COLUMN demurrage_cents"
-            " INTEGER NOT NULL DEFAULT 0 CHECK (demurrage_cents >= 0)",
+            (
+                "ALTER TABLE consignments ADD COLUMN demurrage_cents"
+                " INTEGER NOT NULL DEFAULT 0 CHECK (demurrage_cents >= 0)"
+            ),
         ),
     ),
     (
         18,
         (
-            "ALTER TABLE tickets ADD COLUMN exchange_fee_cents"
-            " INTEGER NOT NULL DEFAULT 0 CHECK (exchange_fee_cents >= 0)",
+            (
+                "ALTER TABLE tickets ADD COLUMN exchange_fee_cents"
+                " INTEGER NOT NULL DEFAULT 0 CHECK (exchange_fee_cents >= 0)"
+            ),
             "ALTER TABLE tickets ADD COLUMN exchanged_from TEXT",
             "ALTER TABLE tickets ADD COLUMN exchanged_by TEXT",
             "ALTER TABLE tickets ADD COLUMN exchanged_at TEXT",
-            "CREATE VIEW ticket_paid AS SELECT id, "
-            "price_cents + class_change_cents + exchange_fee_cents AS paid_cents "
-            "FROM tickets",
+            (
+                "CREATE VIEW ticket_paid AS SELECT id, "
+                "price_cents + class_change_cents + exchange_fee_cents AS paid_cents "
+                "FROM tickets"
+            ),
         ),
     ),
     (
@@ -206,8 +228,10 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             "CREATE INDEX station_facilities_idx ON station_facilities(station_code, status, kind)",
-            "CREATE INDEX station_facilities_due_idx "
-            "ON station_facilities(next_inspection_due, status)",
+            (
+                "CREATE INDEX station_facilities_due_idx "
+                "ON station_facilities(next_inspection_due, status)"
+            ),
         ),
     ),
     (
@@ -275,8 +299,10 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 approved_at TEXT
             )
             """,
-            "CREATE INDEX possession_estimates_idx "
-            "ON possession_estimates(possession_id, category, status)",
+            (
+                "CREATE INDEX possession_estimates_idx "
+                "ON possession_estimates(possession_id, category, status)"
+            ),
             f"""
             CREATE TABLE possession_cost_entries (
                 {ms.ID_PK}
@@ -290,8 +316,10 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 recorded_at TEXT NOT NULL
             )
             """,
-            "CREATE INDEX possession_cost_entries_idx "
-            "ON possession_cost_entries(possession_id, category)",
+            (
+                "CREATE INDEX possession_cost_entries_idx "
+                "ON possession_cost_entries(possession_id, category)"
+            ),
         ),
     ),
     (
@@ -346,8 +374,10 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 decision_note TEXT
             )
             """,
-            "CREATE INDEX incident_reviews_status_idx "
-            "ON incident_reviews(status, root_cause_category)",
+            (
+                "CREATE INDEX incident_reviews_status_idx "
+                "ON incident_reviews(status, root_cause_category)"
+            ),
         ),
     ),
     (
@@ -407,8 +437,10 @@ LATE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             "CREATE INDEX freight_invoices_customer_idx ON freight_invoices(customer_code, status)",
-            "CREATE INDEX freight_invoice_lines_consignment_idx "
-            "ON freight_invoice_lines(consignment_id)",
+            (
+                "CREATE INDEX freight_invoice_lines_consignment_idx "
+                "ON freight_invoice_lines(consignment_id)"
+            ),
         ),
     ),
 )

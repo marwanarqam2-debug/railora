@@ -5,15 +5,14 @@ from __future__ import annotations
 import unittest
 from datetime import date
 
+from railora_fixtures import DAY, ServiceTestCase
+
 from railora import crew_roster, payroll, timetable
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase
 
 
 class CrewPayrollTests(ServiceTestCase):
-    def rate(
-        self, hourly: int = 2000, effective: str = "2026-12-01"
-    ) -> payroll.PayRate:
+    def rate(self, hourly: int = 2000, effective: str = "2026-12-01") -> payroll.PayRate:
         return payroll.add_rate(
             self.store, "sam", "driver", hourly_cents=hourly, effective_from=effective
         )
@@ -72,9 +71,7 @@ class CrewPayrollTests(ServiceTestCase):
         self.assertEqual(
             payroll.rate_on(self.store, "driver", date(2026, 12, 24)).hourly_cents, 2000
         )
-        self.assertEqual(
-            payroll.rate_on(self.store, "driver", date(2027, 1, 2)).hourly_cents, 2200
-        )
+        self.assertEqual(payroll.rate_on(self.store, "driver", date(2027, 1, 2)).hourly_cents, 2200)
         with self.assert_error("pay_rate_missing"):
             payroll.rate_on(self.store, "conductor", date(2026, 12, 24))
         self.assertEqual(len(payroll.list_rates(self.store, role="driver")), 2)

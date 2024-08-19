@@ -13,33 +13,23 @@ DESK_TERMS: dict[str, values.Report] = reference_table.glossary_table(
     {
         "deepening": (
             "deepening",
-            (
-                "Increasing a catalogue discount further, judged from the fare passengers pay now."
-            ),
+            ("Increasing a catalogue discount further, judged from the fare passengers pay now."),
         ),
         "holding_a_cap": (
             "holding a cap",
-            (
-                "Keeping a quota where spill buys dearer seats instead of leaving trains empty."
-            ),
+            ("Keeping a quota where spill buys dearer seats instead of leaving trains empty."),
         ),
         "raising_a_cap": (
             "raising a cap",
-            (
-                "Increasing quota seats by the sizing change implied at target utilisation."
-            ),
+            ("Increasing quota seats by the sizing change implied at target utilisation."),
         ),
         "retiring_a_rule": (
             "retiring a rule",
-            (
-                "Ending a pricing rule's life while keeping its row for audit and quote history."
-            ),
+            ("Ending a pricing rule's life while keeping its row for audit and quote history."),
         ),
         "restating_a_forecast": (
             "restating a forecast",
-            (
-                "Superseding openly before the period on new evidence; after actuals it is fitting."
-            ),
+            ("Superseding openly before the period on new evidence; after actuals it is fitting."),
         ),
         "refusing_a_charge": (
             "refusing a charge",
@@ -50,15 +40,11 @@ DESK_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "suspending_an_account": (
             "suspending an account",
-            (
-                "Stopping new charges while exposure and its invoice path remain exactly as owed."
-            ),
+            ("Stopping new charges while exposure and its invoice path remain exactly as owed."),
         ),
         "shifting_shares": (
             "shifting shares",
-            (
-                "Moving basis points between operators with every counterparty delta priced."
-            ),
+            ("Moving basis points between operators with every counterparty delta priced."),
         ),
         "resurveying": (
             "resurveying",
@@ -76,21 +62,15 @@ DESK_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "opening_a_channel": (
             "opening a channel",
-            (
-                "Drafting and activating entries where passengers were offered nothing managed."
-            ),
+            ("Drafting and activating entries where passengers were offered nothing managed."),
         ),
         "rewarding_members": (
             "rewarding members",
-            (
-                "Sizing loyalty rules to rewarded tiers, or tiers to the rules already promised."
-            ),
+            ("Sizing loyalty rules to rewarded tiers, or tiers to the rules already promised."),
         ),
         "trusting_elasticity": (
             "trusting elasticity",
-            (
-                "Believing a demand claim measured on this leg and fare, bounded by break-even."
-            ),
+            ("Believing a demand claim measured on this leg and fare, bounded by break-even."),
         ),
         "desk_judgement": (
             "desk judgement",

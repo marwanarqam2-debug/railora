@@ -75,9 +75,7 @@ def _require_estimable(possession: possessions.Possession) -> None:
         )
 
 
-def _draft_estimate(
-    store: Store, possession_id: int, category: str
-) -> CostEstimate | None:
+def _draft_estimate(store: Store, possession_id: int, category: str) -> CostEstimate | None:
     return store.optional(
         "SELECT * FROM possession_estimates WHERE possession_id = ? "
         "AND category = ? AND status = 'draft'",
@@ -106,9 +104,7 @@ get_estimate = records.key_getter(
 )
 
 
-def _approved_estimate(
-    store: Store, possession_id: int, category: str
-) -> CostEstimate | None:
+def _approved_estimate(store: Store, possession_id: int, category: str) -> CostEstimate | None:
     return store.optional(
         "SELECT * FROM possession_estimates WHERE possession_id = ? "
         "AND category = ? AND status = 'approved'",
@@ -274,16 +270,12 @@ def _list_for_possession(
 
 
 def list_estimates(store: Store, possession_id: int) -> list[CostEstimate]:
-    rows = _list_for_possession(
-        store, possession_id, "possession_estimates", _estimate_from_row
-    )
+    rows = _list_for_possession(store, possession_id, "possession_estimates", _estimate_from_row)
     return cast("list[CostEstimate]", rows)
 
 
 def list_entries(store: Store, possession_id: int) -> list[CostEntry]:
-    rows = _list_for_possession(
-        store, possession_id, "possession_cost_entries", _entry_from_row
-    )
+    rows = _list_for_possession(store, possession_id, "possession_cost_entries", _entry_from_row)
     return cast("list[CostEntry]", rows)
 
 
@@ -357,12 +349,8 @@ def cost_report(store: Store, first: str, last: str) -> values.Report:
         "cents",
         int_fields=("cents",),
     )
-    estimates = {
-        str(row["category"]): records.as_int(row["cents"]) for row in estimate_rows
-    }
-    actuals = {
-        str(row["category"]): records.as_int(row["cents"]) for row in actual_rows
-    }
+    estimates = {str(row["category"]): records.as_int(row["cents"]) for row in estimate_rows}
+    actuals = {str(row["category"]): records.as_int(row["cents"]) for row in actual_rows}
     groups = [
         {
             "category": category,
@@ -376,7 +364,5 @@ def cost_report(store: Store, first: str, last: str) -> values.Report:
     return {
         "groups": groups,
         **_totals(total_estimate, total_actual),
-        "possessions_costed": sum(
-            records.as_int(row["possessions"]) for row in estimate_rows
-        ),
+        "possessions_costed": sum(records.as_int(row["possessions"]) for row in estimate_rows),
     }

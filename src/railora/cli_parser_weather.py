@@ -57,34 +57,20 @@ def _dated_leaf(
 
 def add_weather_commands(commands: SubParsers) -> None:
     """Declare the weather group: readings to reports in one table."""
-    weather = helpers.group(
-        commands, "weather", "weather, adhesion and seasonal operations"
-    )
+    weather = helpers.group(commands, "weather", "weather, adhesion and seasonal operations")
     _reading_leaf(weather, "forecast", "record a weather forecast")
     _reading_leaf(weather, "observe", "record a weather observation")
-    readings = helpers.leaf(
-        weather, "readings", "weather readings, optionally filtered"
-    )
+    readings = helpers.leaf(weather, "readings", "weather readings, optionally filtered")
     helpers.status(readings)
     helpers.on(readings)
-    helpers.optional_options(
-        readings, "--kind", "--phenomenon", "--severity", "--station"
-    )
+    helpers.optional_options(readings, "--kind", "--phenomenon", "--severity", "--station")
     helpers.section_pair(readings)
-    helpers.named_leaves(
-        weather, ("reading-show", "assess"), "a weather reading", "reference"
-    )
-    withdraw = helpers.leaf(
-        weather, "reading-withdraw", "withdraw a reading as wrong", "reference"
-    )
+    helpers.named_leaves(weather, ("reading-show", "assess"), "a weather reading", "reference")
+    withdraw = helpers.leaf(weather, "reading-withdraw", "withdraw a reading as wrong", "reference")
     helpers.required_options(withdraw, "--note")
-    restrict = helpers.leaf(
-        weather, "restrict", "impose a restriction or closure", "reference"
-    )
+    restrict = helpers.leaf(weather, "restrict", "impose a restriction or closure", "reference")
     helpers.on(restrict, required=True)
-    helpers.required_options(
-        restrict, "--at", "--expires-on", "--expires-at", "--reason"
-    )
+    helpers.required_options(restrict, "--at", "--expires-on", "--expires-at", "--reason")
     restrict.add_argument("--declare-disruption", action="store_true")
     restrict.add_argument("--propose-possession", action="store_true")
     helpers.section_pair(restrict)
@@ -95,9 +81,7 @@ def add_weather_commands(commands: SubParsers) -> None:
     helpers.required_options(lift, "--at")
     helpers.note(lift)
     lift.add_argument("--resolve-disruption", action="store_true")
-    restrictions = helpers.leaf(
-        weather, "restrictions", "weather restrictions, closures first"
-    )
+    restrictions = helpers.leaf(weather, "restrictions", "weather restrictions, closures first")
     helpers.status(restrictions)
     helpers.on(restrictions)
     helpers.optional_options(restrictions, "--kind", "--phenomenon", "--at")
@@ -134,9 +118,7 @@ def add_weather_commands(commands: SubParsers) -> None:
         "a treatment run",
         "reference",
     )
-    complete = helpers.leaf(
-        weather, "treatment-complete", "complete a treatment run", "reference"
-    )
+    complete = helpers.leaf(weather, "treatment-complete", "complete a treatment run", "reference")
     helpers.required_options(complete, "--end")
     helpers.int_options(complete, optional=("--sand-kg",))
     helpers.note(complete)
@@ -154,21 +136,15 @@ def add_weather_commands(commands: SubParsers) -> None:
     )
     helpers.optional_options(adhesion_state, "--at")
     season = helpers.leaf(weather, "season-add", "draft a seasonal plan", "code")
-    helpers.required_options(
-        season, "--kind", "--name", "--valid-from", "--valid-to", "--trigger"
-    )
+    helpers.required_options(season, "--kind", "--name", "--valid-from", "--valid-to", "--trigger")
     helpers.optional_options(season, "--trigger-severity")
     helpers.int_options(season, optional=_THRESHOLD_FLAGS)
-    helpers.named_leaves(
-        weather, ("season-approve", "season-retire"), "a seasonal plan", "code"
-    )
+    helpers.named_leaves(weather, ("season-approve", "season-retire"), "a seasonal plan", "code")
     seasons = helpers.leaf(weather, "seasons", "seasonal plans")
     helpers.status(seasons)
     helpers.on(seasons)
     helpers.optional_options(seasons, "--kind")
-    checklist_add = helpers.leaf(
-        weather, "checklist-add", "add readiness work to a plan", "code"
-    )
+    checklist_add = helpers.leaf(weather, "checklist-add", "add readiness work to a plan", "code")
     helpers.required_options(checklist_add, "--title", "--owner", "--due")
     for name in ("checklist-done", "checklist-waive"):
         settle = helpers.leaf(weather, name, f"{name} a checklist item", "reference")
@@ -178,9 +154,7 @@ def add_weather_commands(commands: SubParsers) -> None:
     helpers.status(checklist)
     helpers.on(checklist)
     helpers.optional_options(checklist, "--plan")
-    activate = helpers.leaf(
-        weather, "season-activate", "activate a seasonal plan", "code"
-    )
+    activate = helpers.leaf(weather, "season-activate", "activate a seasonal plan", "code")
     helpers.on(activate, required=True)
     helpers.required_options(activate, "--at")
     helpers.optional_options(activate, "--reading", "--authorised-by", "--reason")
@@ -212,13 +186,9 @@ def add_weather_commands(commands: SubParsers) -> None:
     _dated_leaf(weather, "readiness", "seasonal readiness against the checklist")
     _dated_leaf(weather, "coverage", "sections a day's readings cover")
     _dated_leaf(weather, "seasonal-coverage", "seasonal plans covering a day")
-    _dated_leaf(
-        weather, "treatment-coverage", "treatment around a day, high risk untreated"
-    )
+    _dated_leaf(weather, "treatment-coverage", "treatment around a day, high risk untreated")
     _dated_leaf(weather, "coverage-report", "reading, seasonal and treatment coverage")
-    stress = _dated_leaf(
-        weather, "stress-test", "a hypothetical phenomenon priced by day"
-    )
+    stress = _dated_leaf(weather, "stress-test", "a hypothetical phenomenon priced by day")
     helpers.required_options(stress, "--phenomenon", "--severity")
     helpers.int_options(stress, optional=_MEASURE_FLAGS)
     _dated_leaf(weather, "briefing", "the morning weather briefing")
@@ -228,15 +198,11 @@ def add_weather_commands(commands: SubParsers) -> None:
     _dated_leaf(weather, "seasonal-variant", "the day re-timed by running seasons")
     _dated_leaf(weather, "treatment-proposal", "proposed runs for gap sections")
     _dated_leaf(weather, "alerts", "passenger weather alerts for the day")
-    template = helpers.leaf(
-        weather, "checklist-template", "seed standard readiness work", "code"
-    )
+    template = helpers.leaf(weather, "checklist-template", "seed standard readiness work", "code")
     helpers.required_options(template, "--owner")
     _dated_leaf(weather, "station-digest", "weather by station for the day")
     helpers.leaf(weather, "export-csv", "a weather register as CSV", "kind")
-    clone = helpers.leaf(
-        weather, "season-clone", "clone a seasonal plan", "code", "new_code"
-    )
+    clone = helpers.leaf(weather, "season-clone", "clone a seasonal plan", "code", "new_code")
     helpers.required_options(clone, "--valid-from", "--valid-to")
     helpers.named_leaves(weather, ("reading-chain",), "a weather reading", "reference")
     expiry = _dated_leaf(weather, "expiry", "restrictions and seasons expiring soon")
@@ -254,22 +220,16 @@ def add_weather_commands(commands: SubParsers) -> None:
     helpers.range_args(station_history)
     sand_store = helpers.leaf(weather, "sand-store", "register a sand store", "station")
     helpers.int_options(sand_store, required=("--capacity-kg", "--reorder-kg"))
-    sand_deliver = helpers.leaf(
-        weather, "sand-deliver", "record a sand delivery", "station"
-    )
+    sand_deliver = helpers.leaf(weather, "sand-deliver", "record a sand delivery", "station")
     helpers.int_options(sand_deliver, required=("--quantity-kg",))
     helpers.on(sand_deliver, required=True)
     helpers.note(sand_deliver)
-    sand_issue = helpers.leaf(
-        weather, "sand-issue", "draw sand from a store", "station"
-    )
+    sand_issue = helpers.leaf(weather, "sand-issue", "draw sand from a store", "station")
     helpers.int_options(sand_issue, required=("--quantity-kg",))
     helpers.on(sand_issue, required=True)
     helpers.optional_options(sand_issue, "--run")
     helpers.note(sand_issue)
-    sand_adjust = helpers.leaf(
-        weather, "sand-adjust", "correct a counted sand balance", "station"
-    )
+    sand_adjust = helpers.leaf(weather, "sand-adjust", "correct a counted sand balance", "station")
     helpers.int_options(sand_adjust, required=("--quantity-kg",))
     helpers.on(sand_adjust, required=True)
     helpers.required_options(sand_adjust, "--note")
@@ -286,9 +246,7 @@ def add_weather_commands(commands: SubParsers) -> None:
     ):
         review_leaf = helpers.leaf(weather, review_name, review_help)
         helpers.range_args(review_leaf)
-    profile = helpers.leaf(
-        weather, "phenomenon-profile", "one phenomenon in profile", "phenomenon"
-    )
+    profile = helpers.leaf(weather, "phenomenon-profile", "one phenomenon in profile", "phenomenon")
     helpers.range_args(profile)
     annual = helpers.leaf(weather, "annual-review", "the weather year closed")
     helpers.int_options(annual, required=("--year",))
@@ -316,9 +274,7 @@ def add_weather_commands(commands: SubParsers) -> None:
     helpers.optional_options(notice, "--station", "--reading", "--restriction")
     publish = helpers.leaf(weather, "notice-publish", "publish a notice", "reference")
     helpers.on(publish, required=True)
-    withdraw = helpers.leaf(
-        weather, "notice-withdraw", "withdraw a notice", "reference"
-    )
+    withdraw = helpers.leaf(weather, "notice-withdraw", "withdraw a notice", "reference")
     helpers.required_options(withdraw, "--reason")
     notices = helpers.leaf(weather, "notices", "passenger weather notices")
     helpers.optional_options(notices, "--status", "--channel", "--station")
@@ -337,9 +293,7 @@ def add_weather_commands(commands: SubParsers) -> None:
     drills = helpers.leaf(weather, "drills", "weather drills")
     helpers.optional_options(drills, "--status", "--scenario")
     _dated_leaf(weather, "drill-coverage", "scenarios rehearsed in the last year")
-    equipment = helpers.leaf(
-        weather, "equipment-check", "check a unit's weather kit", "unit"
-    )
+    equipment = helpers.leaf(weather, "equipment-check", "check a unit's weather kit", "unit")
     helpers.required_options(equipment, "--kind", "--result")
     helpers.on(equipment, required=True)
     helpers.int_options(equipment, optional=("--valid-days",))
@@ -348,9 +302,7 @@ def add_weather_commands(commands: SubParsers) -> None:
     helpers.optional_options(equipment_list, "--unit", "--kind", "--result")
     _dated_leaf(weather, "fleet-readiness", "powered units whose weather kit is ready")
     _dated_leaf(weather, "unit-readiness", "one unit's weather kit judged", "unit")
-    equipment_expiry = _dated_leaf(
-        weather, "equipment-expiry", "weather kit checks expiring soon"
-    )
+    equipment_expiry = _dated_leaf(weather, "equipment-expiry", "weather kit checks expiring soon")
     helpers.horizon_days(equipment_expiry)
     for verify_name, verify_help in (
         ("calibration", "forecast severity against observed severity"),
@@ -373,9 +325,7 @@ def add_weather_commands(commands: SubParsers) -> None:
     monthly = helpers.leaf(weather, "monthly-climate", "climate by month for a year")
     helpers.int_options(monthly, required=("--year",))
     _dated_leaf(weather, "passenger-impact", "passengers on services weather catches")
-    _dated_leaf(
-        weather, "station-exposure", "passengers booked by station, notices checked"
-    )
+    _dated_leaf(weather, "station-exposure", "passengers booked by station, notices checked")
     compensation = helpers.leaf(
         weather, "compensation-exposure", "weather delay compensation exposure"
     )
@@ -384,9 +334,7 @@ def add_weather_commands(commands: SubParsers) -> None:
     _dated_leaf(weather, "frost-watch", "assets a frost day threatens")
     _dated_leaf(weather, "flood-watch", "assets a flood day threatens")
     _dated_leaf(weather, "wind-watch", "assets a wind day threatens")
-    _dated_leaf(
-        weather, "phenomenon-watch", "assets one phenomenon threatens", "phenomenon"
-    )
+    _dated_leaf(weather, "phenomenon-watch", "assets one phenomenon threatens", "phenomenon")
     for energy_name, energy_help in (
         ("consumption-variance", "traction variance on weather days against quiet"),
         ("degree-day-energy", "degree-days priced at the electric rate"),

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import RailoraTestCase
+
 from railora import interchange
 from railora.interchange_contract import payload_fingerprint
-from railora_fixtures import RailoraTestCase
 
 PAYLOAD = {
     "format": "railora-export",

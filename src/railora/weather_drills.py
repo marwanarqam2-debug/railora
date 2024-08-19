@@ -65,9 +65,7 @@ def schedule_drill(
         drill_scenario = values.require_choice(scenario, SCENARIOS, field="scenario")
         drill_kind = values.require_choice(kind, DRILL_KINDS, field="kind")
         if not title.strip() or not lead.strip():
-            raise ValidationError(
-                "a drill needs a title and a named lead", code="drill_text"
-            )
+            raise ValidationError("a drill needs a title and a named lead", code="drill_text")
         day = values.parse_date(scheduled_on, field="scheduled_on").isoformat()
         reference = records.new_reference(store, "weather_drills", "WD")
         insert_register(
@@ -108,9 +106,7 @@ def complete_drill(
                 "a drill nobody attended rehearsed nothing", code="drill_participants"
             )
         if not findings.strip():
-            raise ValidationError(
-                "a completed drill states its findings", code="drill_findings"
-            )
+            raise ValidationError("a completed drill states its findings", code="drill_findings")
         day = values.parse_date(on_date, field="on")
         if day.isoformat() < drills_drill.scheduled_on:
             raise ValidationError(
@@ -127,9 +123,7 @@ def complete_drill(
                 drills_drill.reference,
             ),
         )
-        store.audit(
-            who, "weather.drill_complete", "weather_drill", drills_drill.reference, ""
-        )
+        store.audit(who, "weather.drill_complete", "weather_drill", drills_drill.reference, "")
         return get_drill(store, drills_drill.reference)
 
 
@@ -146,9 +140,7 @@ def cancel_drill(store: Store, actor: str, reference: str) -> WeatherDrill:
             "UPDATE weather_drills SET status = 'cancelled' WHERE reference = ?",
             (drills_drill.reference,),
         )
-        store.audit(
-            who, "weather.drill_cancel", "weather_drill", drills_drill.reference, ""
-        )
+        store.audit(who, "weather.drill_cancel", "weather_drill", drills_drill.reference, "")
         return get_drill(store, drills_drill.reference)
 
 
@@ -191,33 +183,21 @@ def drill_coverage(store: Store, on_date: str) -> values.Report:
     by_scenario: list[values.Report] = []
     for scenario in SCENARIOS:
         rehearsed = [
-            drills_drill
-            for drills_drill in completed
-            if drills_drill.scenario == scenario
+            drills_drill for drills_drill in completed if drills_drill.scenario == scenario
         ]
-        upcoming = [
-            drills_drill
-            for drills_drill in scheduled
-            if drills_drill.scenario == scenario
-        ]
+        upcoming = [drills_drill for drills_drill in scheduled if drills_drill.scenario == scenario]
         by_scenario.append(
             {
                 "scenario": scenario,
                 "completed_last_year": len(rehearsed),
-                "live_drills": sum(
-                    1 for drills_drill in rehearsed if drills_drill.kind == "live"
-                ),
-                "participants_total": sum(
-                    drills_drill.participants for drills_drill in rehearsed
-                ),
+                "live_drills": sum(1 for drills_drill in rehearsed if drills_drill.kind == "live"),
+                "participants_total": sum(drills_drill.participants for drills_drill in rehearsed),
                 "next_scheduled": upcoming[0].scheduled_on if upcoming else None,
                 "rehearsed": bool(rehearsed),
             }
         )
     unrehearsed = [
-        drills_entry["scenario"]
-        for drills_entry in by_scenario
-        if not drills_entry["rehearsed"]
+        drills_entry["scenario"] for drills_entry in by_scenario if not drills_entry["rehearsed"]
     ]
     return {
         "on_date": coverage_day.isoformat(),

@@ -129,9 +129,7 @@ def optional_options(parser: argparse.ArgumentParser, *flags: str) -> None:
         parser.add_argument(flag, default=None)
 
 
-def option_flags(
-    parser: argparse.ArgumentParser, *flags: str, required: bool = False
-) -> None:
+def option_flags(parser: argparse.ArgumentParser, *flags: str, required: bool = False) -> None:
     """Text options sharing one required-ness, declared as a flag run.
 
     Command groups state runs like ``--kind --date --reason`` as data;
@@ -139,14 +137,10 @@ def option_flags(
     of each group restating its own two-line loop.
     """
     for flag in flags:
-        parser.add_argument(
-            flag, required=required, default="" if flag == "--note" else None
-        )
+        parser.add_argument(flag, required=required, default="" if flag == "--note" else None)
 
 
-def int_flags(
-    parser: argparse.ArgumentParser, *flags: str, required: bool = False
-) -> None:
+def int_flags(parser: argparse.ArgumentParser, *flags: str, required: bool = False) -> None:
     """Integer options sharing one required-ness; see option_flags."""
     for flag in flags:
         parser.add_argument(flag, type=int, required=required, default=None)
@@ -208,9 +202,7 @@ def dated_horizon(parser: argparse.ArgumentParser) -> None:
     horizon_days(parser)
 
 
-def reference_leaves(
-    group: SubParsers, glossary_help: str, standards_help: str
-) -> None:
+def reference_leaves(group: SubParsers, glossary_help: str, standards_help: str) -> None:
     """The handbook/glossary/standards trio every reference group ends with.
 
     Each domain states only its glossary and standards help text;

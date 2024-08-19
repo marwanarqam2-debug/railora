@@ -8,6 +8,9 @@ stores at their limits, and audit joins with no findings.
 
 from __future__ import annotations
 
+from railora_fixtures import DAY
+from test_weather import WeatherTestCase
+
 from railora import weather_audit as audit
 from railora import weather_diary as diary
 from railora import weather_notices as notices
@@ -16,8 +19,6 @@ from railora import weather_planning as planning
 from railora import weather_review as review
 from railora import weather_sand as sand
 from railora.errors import RailoraError
-from railora_fixtures import DAY
-from test_weather import WeatherTestCase
 
 RANGE = ("2026-12-01", DAY)
 
@@ -25,9 +26,7 @@ RANGE = ("2026-12-01", DAY)
 class EmptyAnswerTests(WeatherTestCase):
     def test_diary_and_weekly_on_a_quiet_day(self) -> None:
         depth_entry = diary.daily_diary(self.store, DAY)
-        self.assert_fields(
-            depth_entry, readings=[], restrictions_imposed=[], sand_kg_laid=0
-        )
+        self.assert_fields(depth_entry, readings=[], restrictions_imposed=[], sand_kg_laid=0)
         self.assertFalse(depth_entry["partial"])
         weekly = diary.weekly_summary(self.store, DAY)
         self.assertEqual(weekly["readings_total"], 0)
@@ -49,19 +48,13 @@ class EmptyAnswerTests(WeatherTestCase):
         depth_digest = audit.audit_digest(self.store, *RANGE)
         self.assertEqual(depth_digest["findings_total"], 0)
         self.assertFalse(depth_digest["partial"])
-        self.assertEqual(
-            audit.unanswered_critical(self.store, *RANGE)["unanswered"], []
-        )
+        self.assertEqual(audit.unanswered_critical(self.store, *RANGE)["unanswered"], [])
         self.assertEqual(
             audit.restrictions_without_treatment(self.store, *RANGE)["untreated_total"],
             0,
         )
-        self.assertEqual(
-            audit.closures_without_inspection(self.store, *RANGE)["closures"], []
-        )
-        self.assertEqual(
-            audit.unjustified_treatment(self.store, *RANGE)["unjustified"], []
-        )
+        self.assertEqual(audit.closures_without_inspection(self.store, *RANGE)["closures"], [])
+        self.assertEqual(audit.unjustified_treatment(self.store, *RANGE)["unjustified"], [])
         self.assertEqual(audit.withdrawn_triggers(self.store)["withdrawn_total"], 0)
 
     def test_review_and_planning_without_history(self) -> None:
@@ -105,32 +98,22 @@ class NoticeRefusalTests(WeatherTestCase):
     def test_notice_state_refusals(self) -> None:
         depth_notice = self.draft()
         with self.assert_error("notice_state"):
-            notices.withdraw_notice(
-                self.store, "pat", depth_notice.reference, reason="early"
-            )
+            notices.withdraw_notice(self.store, "pat", depth_notice.reference, reason="early")
         notices.publish_notice(self.store, "sam", depth_notice.reference, on_date=DAY)
         with self.assert_error("notice_state"):
-            notices.publish_notice(
-                self.store, "pat", depth_notice.reference, on_date=DAY
-            )
+            notices.publish_notice(self.store, "pat", depth_notice.reference, on_date=DAY)
         with self.assert_error("notice_reason"):
-            notices.withdraw_notice(
-                self.store, "pat", depth_notice.reference, reason=" "
-            )
+            notices.withdraw_notice(self.store, "pat", depth_notice.reference, reason=" ")
         depth_stale = self.draft(valid_from="2026-12-20", valid_to="2026-12-21")
         with self.assert_error("notice_validity"):
-            notices.publish_notice(
-                self.store, "sam", depth_stale.reference, on_date=DAY
-            )
+            notices.publish_notice(self.store, "sam", depth_stale.reference, on_date=DAY)
 
     def test_notice_listing_filters(self) -> None:
         first = self.draft(channel="station", station_code="ALP")
         self.draft(channel="website", headline="Network advice")
         notices.publish_notice(self.store, "sam", first.reference, on_date=DAY)
         by_channel = notices.list_notices(self.store, channel="station")
-        self.assertEqual(
-            [depth_notice.reference for depth_notice in by_channel], [first.reference]
-        )
+        self.assertEqual([depth_notice.reference for depth_notice in by_channel], [first.reference])
         by_station = notices.list_notices(self.store, station_code="ALP")
         self.assertEqual(len(by_station), 1)
         depth_live = notices.list_notices(self.store, status="published", on_date=DAY)
@@ -144,13 +127,9 @@ class SandBoundaryTests(WeatherTestCase):
         with self.assert_error("sand_capacity"):
             sand.register_store(self.store, "sam", "ALP", capacity_kg=50, reorder_kg=10)
         with self.assert_error("sand_reorder"):
-            sand.register_store(
-                self.store, "sam", "ALP", capacity_kg=1000, reorder_kg=1000
-            )
+            sand.register_store(self.store, "sam", "ALP", capacity_kg=1000, reorder_kg=1000)
         with self.assertRaises(RailoraError):
-            sand.register_store(
-                self.store, "sam", "ZZZ", capacity_kg=1000, reorder_kg=100
-            )
+            sand.register_store(self.store, "sam", "ZZZ", capacity_kg=1000, reorder_kg=100)
         with self.assertRaises(RailoraError):
             sand.get_store(self.store, "ALP")
 
@@ -161,9 +140,7 @@ class SandBoundaryTests(WeatherTestCase):
         with self.assert_error("sand_quantity"):
             sand.issue(self.store, "sam", "BRK", quantity_kg=-5, moved_on=DAY)
         with self.assert_error("sand_quantity"):
-            sand.adjust(
-                self.store, "sam", "BRK", quantity_kg=0, moved_on=DAY, note="count"
-            )
+            sand.adjust(self.store, "sam", "BRK", quantity_kg=0, moved_on=DAY, note="count")
         with self.assert_error("sand_adjustment_note"):
             sand.adjust(self.store, "sam", "BRK", quantity_kg=10, moved_on=DAY, note="")
         with self.assertRaises(RailoraError):
@@ -183,9 +160,7 @@ class GateBlockerTests(WeatherTestCase):
         depth_plan = self.draft_plan("GATE26")
         depth_gate = planning.readiness_gate(self.store, depth_plan.code, DAY)
         self.assertFalse(depth_gate["ready"])
-        self.assertTrue(
-            any("not approved" in blocker for blocker in depth_gate["blockers"])
-        )  # type: ignore[union-attr]
+        self.assertTrue(any("not approved" in blocker for blocker in depth_gate["blockers"]))  # type: ignore[union-attr]
         outside = planning.readiness_gate(self.store, depth_plan.code, "2027-06-01")
         self.assertTrue(any("outside validity" in b for b in outside["blockers"]))  # type: ignore[union-attr]
 
@@ -413,13 +388,9 @@ class NewLeafCliTests(WeatherTestCase):
             "counted",
         )
         self.assertEqual(adjusted["quantity_kg"], -100)
-        depth_rota = self.cli_partial(
-            "weather", "treatment-rota", "--on", DAY, "--days", "2"
-        )
+        depth_rota = self.cli_partial("weather", "treatment-rota", "--on", DAY, "--days", "2")
         self.assertEqual(depth_rota["days"], 2)
-        depth_calendar = self.cli_ok(
-            "weather", "restriction-calendar", "--on", DAY, "--days", "7"
-        )
+        depth_calendar = self.cli_ok("weather", "restriction-calendar", "--on", DAY, "--days", "7")
         self.assertEqual(depth_calendar["entries"], [])
         depth_digest = self.cli_partial("weather", "planning", "--on", DAY)
         self.assertEqual(depth_digest["plans_ready"], 0)
@@ -438,9 +409,7 @@ class ObservabilityDepthTests(WeatherTestCase):
             valid_from=DAY,
             valid_to=DAY,
         )
-        weather_notices.publish_notice(
-            self.store, "sam", depth_notice.reference, on_date=DAY
-        )
+        weather_notices.publish_notice(self.store, "sam", depth_notice.reference, on_date=DAY)
         weather_drills.schedule_drill(
             self.store,
             "sam",

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import unittest
 
+from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
+
 from railora import (
     crew,
     depot_reports,
@@ -16,7 +18,6 @@ from railora import (
     stock,
 )
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
 
 NEXT = "2026-12-25"
 
@@ -26,9 +27,7 @@ class DepotTestCase(ServiceTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        depots.add_depot(
-            self.store, "sam", "ALPD", station_code="ALP", name="Alpine Depot"
-        )
+        depots.add_depot(self.store, "sam", "ALPD", station_code="ALP", name="Alpine Depot")
         depots.add_road(self.store, "sam", "ALPD", "RD1", kind="stabling", length_m=100)
         depots.add_road(
             self.store,
@@ -51,12 +50,8 @@ class DepotTestCase(ServiceTestCase):
         return stabling.stable_unit(self.store, "sam", depot, road, unit, **args)  # type: ignore[arg-type]
 
     def add_carden_depot(self, road_length_m: int = 100) -> None:
-        depots.add_depot(
-            self.store, "sam", "CRDD", station_code="CRD", name="Carden Depot"
-        )
-        depots.add_road(
-            self.store, "sam", "CRDD", "RD1", kind="stabling", length_m=road_length_m
-        )
+        depots.add_depot(self.store, "sam", "CRDD", station_code="CRD", name="Carden Depot")
+        depots.add_road(self.store, "sam", "CRDD", "RD1", kind="stabling", length_m=road_length_m)
 
     def add_shunter(self, code: str = "SHU1") -> crew.CrewMember:
         return self.add_crew(code, "shunter")
@@ -67,13 +62,9 @@ class DepotRoadTests(DepotTestCase):
         self.assertEqual([d.code for d in depots.list_depots(self.store)], ["ALPD"])
         self.assertEqual(depots.list_depots(self.store, station_code="BRK"), [])
         with self.assert_error("depot_exists"):
-            depots.add_depot(
-                self.store, "sam", "ALPD", station_code="ALP", name="Again"
-            )
+            depots.add_depot(self.store, "sam", "ALPD", station_code="ALP", name="Again")
         with self.assert_error("station_not_found"):
-            depots.add_depot(
-                self.store, "sam", "XXXX", station_code="ZZZ", name="Nowhere"
-            )
+            depots.add_depot(self.store, "sam", "XXXX", station_code="ZZZ", name="Nowhere")
         with self.assert_error("road_exists"):
             depots.add_road(self.store, "sam", "ALPD", "RD1", kind="wash", length_m=50)
         with self.assert_error("road_not_found"):
@@ -269,9 +260,7 @@ class StablingTests(DepotTestCase):
             self.store, "sam", "CRDD", "IC9", NEXT, departed_min=parse_clock("06:30")
         )
         self.assertEqual([a.departure_service for a in gone], ["IC9", "IC9"])
-        self.assertEqual(
-            stabling.list_stabling(self.store, stabling_status="stabled"), []
-        )
+        self.assertEqual(stabling.list_stabling(self.store, stabling_status="stabled"), [])
 
 
 class ShuntMoveTests(DepotTestCase):
@@ -302,9 +291,7 @@ class ShuntMoveTests(DepotTestCase):
         with self.assert_error("illegal_transition"):
             shunt_moves.transition_move(self.store, "jo", move.reference, "completed")
         shunt_moves.transition_move(self.store, "jo", move.reference, "authorised")
-        done = shunt_moves.transition_move(
-            self.store, "sam", move.reference, "completed"
-        )
+        done = shunt_moves.transition_move(self.store, "sam", move.reference, "completed")
         self.assertEqual((done.status, done.to_road), ("completed", "RD2"))
         self.assertEqual(done.to_dict()["minutes"], 20)
         live = stabling.list_stabling(self.store, stabling_status="stabled")
@@ -351,9 +338,7 @@ class ShuntMoveTests(DepotTestCase):
             self.plan(starts_min=60, ends_min=62)
         moves = shunt_moves.list_moves(self.store, depot="ALPD", move_on=NEXT)
         self.assertEqual(len(moves), 2)
-        cancelled = shunt_moves.transition_move(
-            self.store, "sam", moves[0].reference, "cancelled"
-        )
+        cancelled = shunt_moves.transition_move(self.store, "sam", moves[0].reference, "cancelled")
         self.assertEqual((cancelled.status, cancelled.unit_code), ("cancelled", "DMU1"))
 
 
@@ -361,9 +346,7 @@ class ReportTests(DepotTestCase):
     def test_occupancy_due_maintenance_and_forecast(self) -> None:
         self.add_dmu()
         self.add_dmu("DMU9")
-        self.stable(
-            "DMU1", planned_out_on="2026-12-27", planned_out_min=parse_clock("06:00")
-        )
+        self.stable("DMU1", planned_out_on="2026-12-27", planned_out_min=parse_clock("06:00"))
         self.stable("DMU9", road="RD2")
         maintenance.schedule_maintenance(
             self.store,
@@ -376,9 +359,7 @@ class ReportTests(DepotTestCase):
         report = depot_reports.stabling_report(self.store, depot="ALPD", on=NEXT)
         self.assertTrue(report["partial"])  # overdue maintenance stabled
         depot = report["depots"][0]  # type: ignore[index]
-        self.assertEqual(
-            (depot["capacity_m"], depot["used_m"], depot["free_m"]), (160, 40, 120)
-        )
+        self.assertEqual((depot["capacity_m"], depot["used_m"], depot["free_m"]), (160, 40, 120))
         self.assertEqual(depot["occupancy_percent"], 25.0)
         self.assertEqual(depot["roads"][0]["units"], ["DMU1"])
         due = depot["maintenance_due"]

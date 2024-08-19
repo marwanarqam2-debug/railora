@@ -92,7 +92,7 @@ class AdvanceQuota(records.ReferencedRecord):
 
 
 # The sold subquery is a literal above; no caller input reaches the SQL.
-_QUOTA_SELECT = f"SELECT q.*, {_SOLD_SQL} AS sold FROM advance_quotas q "  # noqa: S608
+_QUOTA_SELECT = f"SELECT q.*, {_SOLD_SQL} AS sold FROM advance_quotas q "
 _quota_from_row = records.row_factory(AdvanceQuota)
 
 get_quota = records.reference_getter(
@@ -104,9 +104,7 @@ list_quotas = records.list_factory(
     _quota_from_row,
     "q.service_date, q.service_code, q.catalogue_code",
     (
-        store_filter(
-            "catalogue_code", "q.catalogue_code", revenue.catalogue_code_or_none
-        ),
+        store_filter("catalogue_code", "q.catalogue_code", revenue.catalogue_code_or_none),
         records.code_filter("service_code", "q.service_code", field="service code"),
         records.date_filter("service_date", "q.service_date", field="service_date"),
         *choice_filters(
@@ -137,9 +135,7 @@ def create_quota(store: Store, actor: str | None, draft: QuotaDraft) -> AdvanceQ
     arguing with the first.
     """
     seats = values.int_range(draft.quota_seats, "quota_seats", 0, MAX_QUOTA_SEATS)
-    travel_class = values.require_choice(
-        draft.travel_class, tickets.TRAVEL_CLASSES, field="class"
-    )
+    travel_class = values.require_choice(draft.travel_class, tickets.TRAVEL_CLASSES, field="class")
     with store.mutation(actor) as who:
         entry = revenue.get_entry(store, draft.catalogue_code)
         if entry.status == "retired":
@@ -159,9 +155,7 @@ def create_quota(store: Store, actor: str | None, draft: QuotaDraft) -> AdvanceQ
                 f"service {service.code} is a {service.kind} service; no quota",
                 code="quota_not_passenger",
             )
-        if not entry.covers(
-            values.parse_date(service.service_date, field="service_date")
-        ):
+        if not entry.covers(values.parse_date(service.service_date, field="service_date")):
             raise ConflictError(
                 f"service {service.ref} travels outside entry {entry.code} "
                 f"validity {entry.valid_from}..{entry.valid_to}",
@@ -200,9 +194,7 @@ def create_quota(store: Store, actor: str | None, draft: QuotaDraft) -> AdvanceQ
     return get_quota(store, reference)
 
 
-def set_quota_status(
-    store: Store, actor: str | None, reference: str, target: str
-) -> AdvanceQuota:
+def set_quota_status(store: Store, actor: str | None, reference: str, target: str) -> AdvanceQuota:
     """Close a quota to further managed sales, or reopen it."""
     spec = records.TransitionSpec(
         statuses=QUOTA_STATUSES,
@@ -233,9 +225,7 @@ def check_quota(store: Store, sale: QuotaSale) -> values.Report:
     can offer the next fare instead of guessing.
     """
     wanted_seats = values.int_range(sale.seats, "seats", 1, 500)
-    chosen = values.require_choice(
-        sale.travel_class, tickets.TRAVEL_CLASSES, field="class"
-    )
+    chosen = values.require_choice(sale.travel_class, tickets.TRAVEL_CLASSES, field="class")
     entry = revenue.get_entry(store, sale.catalogue_code)
     service = timetable.get_service(store, sale.service_code, sale.service_date)
     matches = [

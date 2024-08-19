@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import DAY, TicketingTestCase, build_freight_service
+
 from railora import (
     freight,
     incidents,
@@ -12,7 +14,6 @@ from railora import (
     reports,
     tickets,
 )
-from railora_fixtures import DAY, TicketingTestCase, build_freight_service
 
 
 class RangeReportTests(TicketingTestCase):
@@ -44,9 +45,7 @@ class RangeReportTests(TicketingTestCase):
 
     def test_revenue_range_attributes_each_stream(self) -> None:
         tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", "ALP", "CRD")
-        passes.sell_pass(
-            self.store, "sam", "STD", "ALP", "BRK", valid_from=DAY, duration_days=7
-        )
+        passes.sell_pass(self.store, "sam", "STD", "ALP", "BRK", valid_from=DAY, duration_days=7)
         build_freight_service(self.store)
         freight.book_consignment(
             self.store,

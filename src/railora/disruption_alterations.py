@@ -108,9 +108,7 @@ def _check_alteration_shape(
     return None, via_code, 0
 
 
-def _check_retime_possessions(
-    store: Store, service: timetable.Service, delay_min: int
-) -> None:
+def _check_retime_possessions(store: Store, service: timetable.Service, delay_min: int) -> None:
     """A retimed service must not be pushed into an approved possession."""
     possession_rows = scheduling.approved_possessions(store, service.service_date)
     if not possession_rows:
@@ -157,9 +155,7 @@ def add_alteration(
 ) -> Alteration:
     """Plan one alteration of a published, affected service."""
     alteration_kind = values.require_choice(kind, ALTERATION_KINDS, field="kind")
-    alteration_note = (
-        values.require_text(note, field="note", max_length=300) if note else ""
-    )
+    alteration_note = values.require_text(note, field="note", max_length=300) if note else ""
     with store.mutation(actor) as who:
         parent = get_disruption(store, reference)
         require_live_disruption(parent)
@@ -172,9 +168,7 @@ def add_alteration(
             )
         if altered_service.service_date < parent.declared_on:
             raise ValidationError("an alteration cannot predate its disruption")
-        if not service_affected(
-            parent, altered_service, network.sections_by_pair(store)
-        ):
+        if not service_affected(parent, altered_service, network.sections_by_pair(store)):
             raise ConflictError(
                 f"service {altered_service.code} does not touch the disruption location",
                 code="alteration_service_unaffected",
@@ -193,9 +187,7 @@ def add_alteration(
         shaped_at, shaped_via, shaped_delay = _check_alteration_shape(
             store, altered_service, alteration_kind, at_station, via_station, delay_min
         )
-        alteration_reference = records.new_reference(
-            store, "disruption_alterations", "A"
-        )
+        alteration_reference = records.new_reference(store, "disruption_alterations", "A")
         insert_register(
             store,
             who,
@@ -235,9 +227,7 @@ list_alterations = records.list_factory(
             lambda _store, ref: values.normalise_reference(ref) if ref else None,
         ),
         records.code_filter("service_code", "a.service_code", field="service code"),
-        records.choice_filter(
-            "status", "a.status", ALTERATION_STATUSES, field="status"
-        ),
+        records.choice_filter("status", "a.status", ALTERATION_STATUSES, field="status"),
     ),
 )
 

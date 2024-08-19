@@ -65,9 +65,7 @@ def discounted_payback_years(
     return None
 
 
-def _discounted_value(
-    proposal: CrossingProposal, discount_percent: int, horizon_years: int
-) -> int:
+def _discounted_value(proposal: CrossingProposal, discount_percent: int, horizon_years: int) -> int:
     return net_present_value_cents(
         proposal.cost_cents,
         proposal.annual_benefit_cents,

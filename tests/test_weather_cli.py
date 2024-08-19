@@ -45,12 +45,8 @@ class WeatherCliTests(ServiceTestCase):
 
     def test_effective_speed_without_restriction(self) -> None:
         self.observe_leaf_fall()
-        effective = self.cli_ok(
-            "weather", "effective", "ALP", "BRK", "--on", DAY, "--at", "09:00"
-        )
-        self.assert_fields(
-            effective, section="ALP-BRK", effective_kmh=120, closed=False
-        )
+        effective = self.cli_ok("weather", "effective", "ALP", "BRK", "--on", DAY, "--at", "09:00")
+        self.assert_fields(effective, section="ALP-BRK", effective_kmh=120, closed=False)
         self.assertEqual(effective["weather_restrictions"], [])
 
     def test_impact_prices_a_limit_against_the_timetable(self) -> None:
@@ -102,9 +98,7 @@ class WeatherCliTests(ServiceTestCase):
             "2",
         )
         self.assert_fields(plan, code="LEAF26", kind="leaf_fall", speed_cap_kmh=65)
-        status, approved = self.run_cli(
-            "weather", "season-approve", "LEAF26", actor="pat"
-        )
+        status, approved = self.run_cli("weather", "season-approve", "LEAF26", actor="pat")
         self.assertEqual(status, 0, approved)
         self.assertEqual(approved["approved_by"], "pat")
         seasons = self.cli_list("weather", "seasons", "--on", DAY)

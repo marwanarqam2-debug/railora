@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import unittest
 
-from railora import data_quality, diagnostics, observability
 from railora_fixtures import ServiceTestCase
+
+from railora import data_quality, diagnostics, observability
 
 
 class DiagnosticsCatalogueTests(ServiceTestCase):

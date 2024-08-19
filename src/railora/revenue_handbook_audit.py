@@ -8,8 +8,7 @@ the method table's worked examples keep arithmetic honest.
 
 from __future__ import annotations
 
-import railora.reference_table as reference_table
-import railora.values as values
+from railora import reference_table, values
 
 AUDIT_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
     {

@@ -118,9 +118,7 @@ def schema_shape(store: Store) -> values.Report:
     widths: dict[str, int] = {}
     keyed = {"code": 0, "reference": 0, "status": 0}
     for table in store.table_names():
-        columns = [
-            str(col["name"]) for col in store.fetchall(f'PRAGMA table_info("{table}")')
-        ]
+        columns = [str(col["name"]) for col in store.fetchall(f'PRAGMA table_info("{table}")')]
         widths[table] = len(columns)
         for marker in keyed:
             if marker in columns:
@@ -132,9 +130,7 @@ def schema_shape(store: Store) -> values.Report:
         "tables_with_code": keyed["code"],
         "tables_with_reference": keyed["reference"],
         "tables_with_status": keyed["status"],
-        "widest_tables": [
-            {"table": table, "columns": count} for table, count in widest
-        ],
+        "widest_tables": [{"table": table, "columns": count} for table, count in widest],
     }
 
 

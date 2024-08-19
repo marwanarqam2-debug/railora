@@ -43,8 +43,10 @@ def _orphan_checks(
             table,
             column,
             # Identifiers are declared above / from the schema.
-            f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '  # noqa: S608
-            f'AND "{column}" NOT IN (SELECT code FROM "{target}")',
+            (
+                f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
+                f'AND "{column}" NOT IN (SELECT code FROM "{target}")'
+            ),
         )
         for column, declared in references.items()
         for table, columns in schema.items()
@@ -76,9 +78,7 @@ STATION_REFERENCE_COLUMNS = {
 }
 
 
-def orphan_route_station_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def orphan_route_station_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Role-spelled station references naming no station."""
     return _orphan_checks(store, schema, STATION_REFERENCE_COLUMNS)
 
@@ -129,13 +129,9 @@ REGISTER_REFERENCE_COLUMNS = {
 REGISTER_REFERENCE_OVERRIDES = {("fuel_movements", "depot_code"): "fuel_depots"}
 
 
-def orphan_register_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def orphan_register_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Register references naming no row in their own register."""
-    return _orphan_checks(
-        store, schema, REGISTER_REFERENCE_COLUMNS, REGISTER_REFERENCE_OVERRIDES
-    )
+    return _orphan_checks(store, schema, REGISTER_REFERENCE_COLUMNS, REGISTER_REFERENCE_OVERRIDES)
 
 
 def orphan_code_checks(

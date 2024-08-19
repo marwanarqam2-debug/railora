@@ -61,9 +61,7 @@ def reading_coverage(store: Store, on_date: str) -> values.Report:
         "uncovered_sections": uncovered,
         "stations_total": len(coverage_stations),
         "stations_covered": len(covered_stations),
-        "coverage_percent": values.ratio_percent(
-            len(sections) - len(uncovered), len(sections)
-        ),
+        "coverage_percent": values.ratio_percent(len(sections) - len(uncovered), len(sections)),
         "partial": bool(uncovered) and bool(active),
     }
 
@@ -83,9 +81,7 @@ def threshold_exceedances(store: Store, from_date: str, to_date: str) -> values.
         if coverage_reading.status == "withdrawn":
             continue
         assessed = coverage_reading.assessment
-        if assessed.closure or (
-            assessed.limit_kmh is not None and assessed.limit_kmh <= 60
-        ):
+        if assessed.closure or (assessed.limit_kmh is not None and assessed.limit_kmh <= 60):
             by_phenomenon[coverage_reading.phenomenon] += 1
             hard.append(
                 {
@@ -107,9 +103,7 @@ def threshold_exceedances(store: Store, from_date: str, to_date: str) -> values.
         ),
         "by_phenomenon": records.ranked_counter(dict(by_phenomenon), key="phenomenon"),
         "readings": hard,
-        "partial": any(
-            coverage_entry["closure_recommended"] for coverage_entry in hard
-        ),
+        "partial": any(coverage_entry["closure_recommended"] for coverage_entry in hard),
     }
 
 
@@ -148,9 +142,7 @@ def seasonal_coverage(store: Store, on_date: str) -> values.Report:
         "kinds_covered": sorted(kinds),
         "kinds_missing": [kind for kind in seasons.PLAN_KINDS if kind not in kinds],
         "live_activations": sum(
-            1
-            for coverage_entry in coverage_entries
-            if coverage_entry["live_activation"]
+            1 for coverage_entry in coverage_entries if coverage_entry["live_activation"]
         ),
         "partial": any(
             coverage_entry["status"] == "active" and not coverage_entry["ready"]
@@ -180,9 +172,7 @@ def treatment_coverage(store: Store, on_date: str) -> values.Report:
     return {
         "on_date": treatment_day.isoformat(),
         "completed_last_7_days": len(recent),
-        "sections_treated_recently": sorted(
-            {coverage_run.section for coverage_run in recent}
-        ),
+        "sections_treated_recently": sorted({coverage_run.section for coverage_run in recent}),
         "planned_next_7_days": len(upcoming),
         "sections_planned": sorted({coverage_run.section for coverage_run in upcoming}),
         "untreated_high_risk": untreated,
@@ -197,11 +187,7 @@ def forecast_coverage(store: Store, from_date: str, to_date: str) -> values.Repo
     coverage_forecasts: Counter[str] = Counter()
     observations: Counter[str] = Counter()
     for coverage_reading in weather.list_readings(store):
-        if (
-            not forecast_from.isoformat()
-            <= coverage_reading.valid_on
-            <= forecast_to.isoformat()
-        ):
+        if not forecast_from.isoformat() <= coverage_reading.valid_on <= forecast_to.isoformat():
             continue
         if coverage_reading.status == "withdrawn":
             continue
@@ -260,9 +246,7 @@ def coverage_report(store: Store, on_date: str) -> values.Report:
     }
 
 
-def expiry_digest(
-    store: Store, on_date: str, *, horizon_days: int = 7
-) -> values.Report:
+def expiry_digest(store: Store, on_date: str, *, horizon_days: int = 7) -> values.Report:
     """Restrictions and activations expiring inside the horizon.
 
     Control plans lifts and season ends ahead: every active
@@ -283,14 +267,10 @@ def expiry_digest(
                     "phenomenon": coverage_row.phenomenon,
                     "expires_on": coverage_row.expires_on,
                     "expires_at": values.format_clock(coverage_row.expires_min),
-                    "days_left": (
-                        date.fromisoformat(coverage_row.expires_on) - digest_day
-                    ).days,
+                    "days_left": (date.fromisoformat(coverage_row.expires_on) - digest_day).days,
                 }
             )
-    coverage_expiring.sort(
-        key=lambda entry: (str(entry["expires_on"]), str(entry["reference"]))
-    )
+    coverage_expiring.sort(key=lambda entry: (str(entry["expires_on"]), str(entry["reference"])))
     ending: list[values.Report] = []
     for activation in activations.list_activations(store, status="active"):
         coverage_plan = seasons.get_plan(store, activation.plan_code)
@@ -301,14 +281,10 @@ def expiry_digest(
                     "plan": activation.plan_code,
                     "kind": activation.plan_kind,
                     "plan_valid_to": coverage_plan.valid_to,
-                    "days_left": (
-                        date.fromisoformat(coverage_plan.valid_to) - digest_day
-                    ).days,
+                    "days_left": (date.fromisoformat(coverage_plan.valid_to) - digest_day).days,
                 }
             )
-    ending.sort(
-        key=lambda entry: (str(entry["plan_valid_to"]), str(entry["reference"]))
-    )
+    ending.sort(key=lambda entry: (str(entry["plan_valid_to"]), str(entry["reference"])))
     return {
         "on_date": digest_day.isoformat(),
         "horizon_days": horizon,

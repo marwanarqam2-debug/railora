@@ -24,9 +24,7 @@ def _require_row_object(row: Any, kind: str, index: int) -> dict[str, Any]:
     return row
 
 
-def _reject_unknown(
-    row: dict[str, Any], allowed: set[str], kind: str, index: int
-) -> None:
+def _reject_unknown(row: dict[str, Any], allowed: set[str], kind: str, index: int) -> None:
     unknown = sorted(set(row) - allowed)
     if unknown:
         raise ValidationError(

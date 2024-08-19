@@ -94,10 +94,7 @@ def _check_station(
     )
     station = network.require_station_code(
         store,
-        station_code
-        or shift.station_code
-        or (service.origin if service else None)
-        or "",
+        station_code or shift.station_code or (service.origin if service else None) or "",
     )
     if service and station not in {stop.station_code for stop in service.stops}:
         raise ConflictError(
@@ -149,9 +146,7 @@ def _valid_document(
             )
         return
     if not origin or not destination:
-        raise ConflictError(
-            "a pass check names the leg travelled", code="inspection_pass_leg"
-        )
+        raise ConflictError("a pass check names the leg travelled", code="inspection_pass_leg")
     verdict = passes.validate_pass(
         store,
         pass_reference or "",
@@ -162,9 +157,7 @@ def _valid_document(
     if not verdict["valid"]:
         reason_rows = cast("list[str]", verdict["reasons"])
         reasons = "; ".join(reason_rows)
-        raise ConflictError(
-            f"pass does not cover this journey: {reasons}", code="inspection_pass"
-        )
+        raise ConflictError(f"pass does not cover this journey: {reasons}", code="inspection_pass")
 
 
 def record_check(
@@ -203,13 +196,9 @@ def record_check(
         )
     chosen_reason: str | None = None
     if seen == "no_ticket":
-        chosen_reason = values.require_choice(
-            reason or "no_ticket", ("no_ticket",), field="reason"
-        )
+        chosen_reason = values.require_choice(reason or "no_ticket", ("no_ticket",), field="reason")
         if ticket_reference or pass_reference:
-            raise ConflictError(
-                "a no-ticket check names no document", code="inspection_document"
-            )
+            raise ConflictError("a no-ticket check names no document", code="inspection_document")
     elif seen == "invalid":
         chosen_reason = values.require_choice(
             reason or "",
@@ -250,9 +239,7 @@ def record_check(
                 code="inspection_already_checked",
             )
         day = date.fromisoformat(shift.shift_date)
-        priors = (
-            inspections.prior_offences(store, passenger, day) if seen != "valid" else 0
-        )
+        priors = inspections.prior_offences(store, passenger, day) if seen != "valid" else 0
         if ending == "warning" and priors >= inspections.WARNING_LIMIT:
             raise ConflictError(
                 f"{passenger} has {priors} offences in {inspections.REPEAT_WINDOW_DAYS} days; "
@@ -273,9 +260,7 @@ def record_check(
                         "a station penalty names the service travelled",
                         code="inspection_penalty_service",
                     )
-                penalty_service = timetable.get_service(
-                    store, service_code, service_date
-                )
+                penalty_service = timetable.get_service(store, service_code, service_date)
             if not fare_code or not origin or not destination:
                 raise ConflictError(
                     "a penalty check names fare, origin and destination",

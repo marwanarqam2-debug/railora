@@ -5,8 +5,9 @@ from __future__ import annotations
 import unittest
 from datetime import date
 
-from railora import freight, freight_changes, freight_reports
 from railora_fixtures import DAY, FreightTestCase
+
+from railora import freight, freight_changes, freight_reports
 
 
 class DemurrageTests(FreightTestCase):
@@ -41,20 +42,14 @@ class DemurrageTests(FreightTestCase):
 
     def test_tonnes_round_up_and_free_period_is_free(self) -> None:
         self.assertEqual(freight_changes.demurrage_cents(1, DAY, date(2026, 12, 26)), 0)
-        self.assertEqual(
-            freight_changes.demurrage_cents(1001, DAY, date(2026, 12, 27)), 300
-        )
-        delivered = self.deliver(
-            self.in_transit(weight_kg=1000).reference, "2026-12-26"
-        )
+        self.assertEqual(freight_changes.demurrage_cents(1001, DAY, date(2026, 12, 27)), 300)
+        delivered = self.deliver(self.in_transit(weight_kg=1000).reference, "2026-12-26")
         self.assertEqual(delivered.demurrage_cents, 0)
 
     def test_proof_required_and_no_early_delivery(self) -> None:
         consignment = self.in_transit()
         with self.assert_error("delivery_proof_required"):
-            freight.transition_consignment(
-                self.store, "sam", consignment.reference, "delivered"
-            )
+            freight.transition_consignment(self.store, "sam", consignment.reference, "delivered")
         with self.assert_error("delivery_before_service"):
             self.deliver(consignment.reference, "2026-12-23")
         with self.assertRaises(Exception) as caught:

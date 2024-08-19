@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from datetime import date
 
-from railora import stock, wagon_fitness, wagon_inspections, wagons
 from railora_fixtures import WagonTestCase
+
+from railora import stock, wagon_fitness, wagon_inspections, wagons
 
 
 class RegisterTest(WagonTestCase):
@@ -16,9 +17,7 @@ class RegisterTest(WagonTestCase):
         self.assertEqual(profile.gross_kg, 80000)
         self.assertEqual(profile.hazards, ("none", "flammable", "corrosive"))
         presented = profile.to_dict()
-        self.assertEqual(
-            presented["permitted_hazards"], ["none", "flammable", "corrosive"]
-        )
+        self.assertEqual(presented["permitted_hazards"], ["none", "flammable", "corrosive"])
         self.assertEqual(presented["volume_m3"], 60.0)
         self.assertNotIn("unit_id", presented)
 
@@ -36,9 +35,7 @@ class RegisterTest(WagonTestCase):
 
     def test_unprofiled_wagon_named(self) -> None:
         self.add_wagon("WAG9")
-        self.assertEqual(
-            [unit.code for unit in wagons.unprofiled_wagons(self.store)], ["WAG9"]
-        )
+        self.assertEqual([unit.code for unit in wagons.unprofiled_wagons(self.store)], ["WAG9"])
         summary = wagons.fleet_summary(self.store)
         self.assertTrue(summary["partial"])
         with self.assert_error("wagon_profile_not_found"):
@@ -68,13 +65,9 @@ class RegisterTest(WagonTestCase):
                 "DMU1",
                 wagons.ProfileDraft(wagon_type="covered", volume_litres=1),
             )
-        stock.add_unit(
-            self.store, "sam", "WAG8", kind="wagon", power="none", home_station="ALP"
-        )
+        stock.add_unit(self.store, "sam", "WAG8", kind="wagon", power="none", home_station="ALP")
         with self.assert_error("wagon_no_capacity"):
-            wagons.register_wagon(
-                self.store, "sam", "WAG8", wagons.ProfileDraft(wagon_type="open")
-            )
+            wagons.register_wagon(self.store, "sam", "WAG8", wagons.ProfileDraft(wagon_type="open"))
 
     def test_type_bounds_hazard_permit(self) -> None:
         with self.assert_error("hazard_type_unsuitable"):
@@ -94,9 +87,7 @@ class RegisterTest(WagonTestCase):
             capacity_kg=30000,
         )
         with self.assert_error("wagon_volume_required"):
-            wagons.register_wagon(
-                self.store, "sam", "WAG7", wagons.ProfileDraft(wagon_type="tank")
-            )
+            wagons.register_wagon(self.store, "sam", "WAG7", wagons.ProfileDraft(wagon_type="tank"))
 
     def test_update_profile_restates_whole(self) -> None:
         updated = wagons.update_profile(
@@ -156,9 +147,7 @@ class CompatibilityTest(WagonTestCase):
         self.assertTrue(verdict["partial"])
 
     def test_permit_narrows_type(self) -> None:
-        verdict = wagons.compatibility(
-            self.store, "WAG2", hazard_class="toxic", weight_kg=1000
-        )
+        verdict = wagons.compatibility(self.store, "WAG2", hazard_class="toxic", weight_kg=1000)
         self.assertEqual(verdict["problems"][0]["code"], "hazard_not_permitted")  # type: ignore[index]
 
     def test_brake_and_coupler_mating(self) -> None:
@@ -208,9 +197,7 @@ class FitnessTest(WagonTestCase):
         )
         self.assertEqual(state["state"], "overdue")
         self.add_wagon("WAG6")
-        wagons.register_wagon(
-            self.store, "sam", "WAG6", wagons.ProfileDraft(wagon_type="open")
-        )
+        wagons.register_wagon(self.store, "sam", "WAG6", wagons.ProfileDraft(wagon_type="open"))
         state = wagon_inspections.inspection_state(
             self.store, wagons.get_profile(self.store, "WAG6"), date(2026, 12, 24)
         )
@@ -230,12 +217,8 @@ class FitnessTest(WagonTestCase):
         )
         self.assertEqual(defect.due_on, "2026-12-25")
         with self.assert_error("defect_evidence_required"):
-            wagon_inspections.transition_defect(
-                self.store, "sam", defect.reference, "rectified"
-            )
-        wagon_inspections.transition_defect(
-            self.store, "sam", defect.reference, "repairing"
-        )
+            wagon_inspections.transition_defect(self.store, "sam", defect.reference, "rectified")
+        wagon_inspections.transition_defect(self.store, "sam", defect.reference, "repairing")
         closed = wagon_inspections.transition_defect(
             self.store,
             "pat",

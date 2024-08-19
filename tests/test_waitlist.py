@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import unittest
 
-from railora import ticket_changes, tickets, waitlist
 from railora_fixtures import DAY, TicketingTestCase
+
+from railora import ticket_changes, tickets, waitlist
 
 
 class WaitlistTests(TicketingTestCase):
@@ -16,9 +17,7 @@ class WaitlistTests(TicketingTestCase):
         ticket_changes.refund_ticket(self.store, "sam", ticket.reference)
         return waitlist.promote_available(self.store, "sam", "IC1", DAY, on_date=DAY)
 
-    def join(
-        self, passenger: str = "Jo Bloggs", **kwargs: object
-    ) -> waitlist.WaitlistEntry:
+    def join(self, passenger: str = "Jo Bloggs", **kwargs: object) -> waitlist.WaitlistEntry:
         return waitlist.join_waitlist(
             self.store,
             "sam",
@@ -67,9 +66,7 @@ class WaitlistTests(TicketingTestCase):
         self.assertEqual(result["expired_count"], 0)
         result = waitlist.expire_entries(self.store, "sam", on_date="2026-12-25")
         self.assertEqual(result["expired"], [entry.reference])
-        self.assertEqual(
-            waitlist.get_entry(self.store, entry.reference).status, "expired"
-        )
+        self.assertEqual(waitlist.get_entry(self.store, entry.reference).status, "expired")
         with self.assert_error("waitlist_not_waiting"):
             waitlist.cancel_entry(self.store, "sam", entry.reference)
 
@@ -105,17 +102,11 @@ class WaitlistTests(TicketingTestCase):
         stale = self.join(expires_on=DAY)
         live = self.join("Kim Park")
         ticket_changes.refund_ticket(self.store, "sam", sold[0].reference)
-        result = waitlist.promote_available(
-            self.store, "sam", "IC1", DAY, on_date="2026-12-25"
-        )
+        result = waitlist.promote_available(self.store, "sam", "IC1", DAY, on_date="2026-12-25")
         # Both entries expired on the service date, so nobody promotes.
         self.assertEqual(result["promoted_count"], 0)
-        self.assertEqual(
-            waitlist.get_entry(self.store, stale.reference).status, "expired"
-        )
-        self.assertEqual(
-            waitlist.get_entry(self.store, live.reference).status, "expired"
-        )
+        self.assertEqual(waitlist.get_entry(self.store, stale.reference).status, "expired")
+        self.assertEqual(waitlist.get_entry(self.store, live.reference).status, "expired")
 
     def test_report_conversion_and_partial(self) -> None:
         sold = self.fill()

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import DAY, TicketingTestCase
+
 from railora import assistance, assistance_reports, ticket_changes
 from railora.errors import RailoraError
-from railora_fixtures import DAY, TicketingTestCase
 
 
 class AssistanceTests(TicketingTestCase):
@@ -47,9 +48,7 @@ class AssistanceTests(TicketingTestCase):
         self.assertEqual(booking.status, "requested")
         self.assertTrue(booking.reference.startswith("A"))
         with self.assertRaises(RailoraError):
-            assistance.transition_booking(
-                self.store, "pat", booking.reference, status="confirmed"
-            )
+            assistance.transition_booking(self.store, "pat", booking.reference, status="confirmed")
         confirmed = assistance.transition_booking(
             self.store,
             "pat",
@@ -101,9 +100,7 @@ class AssistanceTests(TicketingTestCase):
             status="confirmed",
             staff="Sam",
         )
-        assistance.transition_booking(
-            self.store, "pat", served.reference, status="completed"
-        )
+        assistance.transition_booking(self.store, "pat", served.reference, status="completed")
         summary = assistance_reports.assistance_report(self.store, DAY, DAY)
         self.assertEqual(summary["completed"], 1)
         self.assertEqual(summary["completion_rate_percent"], 100.0)

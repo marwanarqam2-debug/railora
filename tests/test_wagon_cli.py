@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import tempfile
 
-from railora import observability, record_lists, wagon_reports
 from railora_fixtures import WagonTestCase, table_names, upgraded_store
+
+from railora import observability, record_lists, wagon_reports
 
 
 class WagonCliTest(WagonTestCase):
@@ -60,19 +61,13 @@ class WagonCliTest(WagonTestCase):
         reference = str(leg["reference"])
         self.cli_ok("wagon", "assignment-depart", reference, "--on", "2026-12-24")
         self.cli_ok("wagon", "assignment-arrive", reference, "--on", "2026-12-25")
-        released = self.cli_ok(
-            "wagon", "assignment-release", reference, "--on", "2026-12-30"
-        )
+        released = self.cli_ok("wagon", "assignment-release", reference, "--on", "2026-12-30")
         self.assertEqual(released["dwell_days"], 5)
         quote = self.cli_ok("wagon", "demurrage-quote", reference)
         self.assertEqual(quote["amount_cents"], 7500)
-        assessed = self.cli_ok(
-            "wagon", "demurrage-assess", reference, "--on", "2026-12-31"
-        )
+        assessed = self.cli_ok("wagon", "demurrage-assess", reference, "--on", "2026-12-31")
         self.assertEqual(assessed["amount"], "75.00")
-        cycle = self.cli_ok(
-            "wagon", "cycle", "WAG1", "--from", "2026-12-01", "--to", "2026-12-31"
-        )
+        cycle = self.cli_ok("wagon", "cycle", "WAG1", "--from", "2026-12-01", "--to", "2026-12-31")
         self.assertEqual(cycle["legs"], 1)
 
     def test_slot_and_shunt_flow(self) -> None:
@@ -165,9 +160,7 @@ class WagonCliTest(WagonTestCase):
         self.assign()
         metrics = observability.metrics_text(self.store)
         self.assertIn('railora_wagons_by_type{status="tank"} 1', metrics)
-        self.assertIn(
-            'railora_wagon_assignments_by_status{status="planned"} 1', metrics
-        )
+        self.assertIn('railora_wagon_assignments_by_status{status="planned"} 1', metrics)
         payload = self.cli_ok("health", "--on", "2026-12-24")
         self.assertEqual(payload["schema_version"], 64)
 
@@ -190,16 +183,12 @@ class WagonReportTest(WagonTestCase):
         wagons = {row["wagon"]: row for row in report["wagons"]}  # type: ignore[union-attr]
         self.assertFalse(wagons["WAG1"]["available"])
         self.assertEqual(wagons["WAG1"]["problems"][0]["code"], "wagon_assigned")
-        typed = wagon_reports.availability(
-            self.store, "2026-12-24", wagon_type="covered"
-        )
+        typed = wagon_reports.availability(self.store, "2026-12-24", wagon_type="covered")
         self.assertEqual(typed["available"], 1)
 
     def test_digest_and_trend(self) -> None:
         self.run_assignment(release="2026-12-30")
-        digest = wagon_reports.digest(
-            self.store, "2026-12-01", "2026-12-31", on_date="2026-12-31"
-        )
+        digest = wagon_reports.digest(self.store, "2026-12-01", "2026-12-31", on_date="2026-12-31")
         self.assertEqual(digest["loaded_legs"], 1)
         self.assertEqual(digest["fit_wagons"], 3)
         trend = wagon_reports.trend(self.store, "2026-12-01", "2026-12-31")
@@ -214,9 +203,7 @@ class WagonReportTest(WagonTestCase):
                 names = table_names(upgraded)
                 expected = ("wagon_profiles", *record_lists.REFERENCE_TABLES[-19:-7])
                 self.assertEqual(len(expected), 13)
-                self.assertEqual(
-                    [table for table in expected if table not in names], []
-                )
+                self.assertEqual([table for table in expected if table not in names], [])
                 seeded = upgraded.scalar_int(
                     "SELECT COUNT(*) AS n FROM dg_segregation_rules WHERE status = 'active'",
                     (),

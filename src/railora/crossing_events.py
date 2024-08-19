@@ -112,9 +112,7 @@ def record_event(
     occurred_day = values.parse_date(occurred_on, field="occurred_on")
     minute = values.int_range(occurred_min, "occurred_min", 0, 1439)
     text = values.require_text(description, field="description", max_length=500)
-    cover = values.optional_text(
-        degraded_working, field="degraded_working", max_length=500
-    )
+    cover = values.optional_text(degraded_working, field="degraded_working", max_length=500)
     if event_kind in KIT_FAILURES and not cover:
         raise ValidationError(
             f"a {event_kind} must state the degraded working covering the road meanwhile",

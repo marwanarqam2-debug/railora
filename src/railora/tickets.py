@@ -47,9 +47,7 @@ def leg_price_cents(
     return zones, fare.price_cents(zones, travel_class)
 
 
-def stop_datetime(
-    service: timetable.Service, station_code: str, *, arrival: bool
-) -> datetime:
+def stop_datetime(service: timetable.Service, station_code: str, *, arrival: bool) -> datetime:
     """Scheduled instant a service is at a station, as an aware datetime.
 
     One home for the minutes-since-midnight to instant conversion that
@@ -144,9 +142,7 @@ def add_fare(
     fare_code = require_code(code, field="fare code")
     fare_name = require_text(name, field="fare name")
     base = require_int_range(base_cents, field="base_cents", minimum=0, maximum=1000000)
-    per_zone = require_int_range(
-        per_zone_cents, field="per_zone_cents", minimum=0, maximum=1000000
-    )
+    per_zone = require_int_range(per_zone_cents, field="per_zone_cents", minimum=0, maximum=1000000)
     percent = require_int_range(
         first_class_percent, field="first_class_percent", minimum=100, maximum=400
     )
@@ -327,12 +323,8 @@ def sell_ticket(
 ) -> Ticket:
     chosen = require_choice(travel_class, TRAVEL_CLASSES, field="class")
     with store.mutation(actor) as who:
-        service = published_passenger_service(
-            store, service_code, service_date, "tickets"
-        )
-        fare, start, end, price = priced_leg(
-            store, service, fare_code, origin, destination, chosen
-        )
+        service = published_passenger_service(store, service_code, service_date, "tickets")
+        fare, start, end, price = priced_leg(store, service, fare_code, origin, destination, chosen)
         # Inventory, when set for this class, is the seat control (it may
         # deliberately overbook the formation); otherwise formation seats.
         if not inventory.check_sale(store, service, chosen, bucket_code):
@@ -357,8 +349,7 @@ def list_tickets(
     store: Store, service: timetable.Service, *, status: str | None = None
 ) -> list[Ticket]:
     return store.query(
-        _TICKET_SELECT
-        + "WHERE t.service_id = ? AND (? IS NULL OR t.status = ?) ORDER BY t.id",
+        _TICKET_SELECT + "WHERE t.service_id = ? AND (? IS NULL OR t.status = ?) ORDER BY t.id",
         (service.id, status, status),
         _ticket_from_row,
     )

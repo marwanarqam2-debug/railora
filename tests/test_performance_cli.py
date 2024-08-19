@@ -5,8 +5,9 @@ from __future__ import annotations
 import tempfile
 import unittest
 
-from railora import observability
 from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
+
+from railora import observability
 
 
 class PerformanceCliTests(ServiceTestCase):
@@ -100,13 +101,9 @@ class PerformanceCliTests(ServiceTestCase):
         )
         self.assertEqual(code, 0, agreed)
         self.assertEqual(agreed["status"], "agreed")
-        coverage = self.cli_ok(
-            "performance", "attribution-coverage", "--from", DAY, "--to", DAY
-        )
+        coverage = self.cli_ok("performance", "attribution-coverage", "--from", DAY, "--to", DAY)
         self.assert_fields(coverage, attributed_minutes=12, unattributed_minutes=0)
-        unattributed = self.cli_ok(
-            "performance", "unattributed", "--from", DAY, "--to", DAY
-        )
+        unattributed = self.cli_ok("performance", "unattributed", "--from", DAY, "--to", DAY)
         self.assertEqual(unattributed, [])
 
     def test_regime_plan_pack_flow(self) -> None:
@@ -123,9 +120,7 @@ class PerformanceCliTests(ServiceTestCase):
         )
         self.assertEqual(regime["target_ppm_percent"], 90.0)
         self.cli_ok("performance", "regime-activate", str(regime["reference"]))
-        evaluation = self.cli_ok(
-            "performance", "regime-evaluate", str(regime["reference"])
-        )
+        evaluation = self.cli_ok("performance", "regime-evaluate", str(regime["reference"]))
         self.assertEqual(evaluation["overall"], "met")
         board = self.cli_ok("performance", "regime-board", "--on", DAY)
         self.assertEqual(board["active"], 1)
@@ -186,9 +181,7 @@ class PerformanceCliTests(ServiceTestCase):
 
     def test_compensation_trend_and_reference_leaves(self) -> None:
         self.record_actual(3, "arrival", "09:27")
-        compensation = self.cli_ok(
-            "performance", "compensation", "--from", DAY, "--to", DAY
-        )
+        compensation = self.cli_ok("performance", "compensation", "--from", DAY, "--to", DAY)
         self.assert_fields(compensation, claims_checked=0, eligible_tickets=0)
         trend = self.cli_ok(
             "performance",
@@ -209,9 +202,7 @@ class PerformanceCliTests(ServiceTestCase):
         self.assertEqual(handbook["topic"], "holding_a_regime")
         glossary = self.cli_ok("performance", "glossary", "--term", "ppm")
         self.assertEqual(glossary["term"], "PPM")
-        standards = self.cli_ok(
-            "performance", "standards", "--standard", "ppm_threshold"
-        )
+        standards = self.cli_ok("performance", "standards", "--standard", "ppm_threshold")
         self.assertEqual(standards["value"], 5)
         searched = self.cli_ok("performance", "handbook", "--search", "delay")
         self.assertGreaterEqual(searched["match_count"], 1)
@@ -304,9 +295,7 @@ class PerformanceCliTests(ServiceTestCase):
         settled = self._digest_cli()
         settled_attention = settled["attention"]
         assert isinstance(settled_attention, list)
-        self.assertNotIn(
-            "delay_unattributed", [entry["kind"] for entry in settled_attention]
-        )
+        self.assertNotIn("delay_unattributed", [entry["kind"] for entry in settled_attention])
 
 
 if __name__ == "__main__":

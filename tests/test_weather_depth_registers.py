@@ -7,18 +7,17 @@ shared with the first shelf.
 
 from __future__ import annotations
 
-from railora.errors import RailoraError
-from railora.values import parse_clock
 from railora_fixtures import DAY
 from test_weather import WeatherTestCase
+
+from railora.errors import RailoraError
+from railora.values import parse_clock
 
 RANGE = ("2026-12-01", DAY)
 
 
 class EquipmentTests(WeatherTestCase):
-    def check_all_kinds(
-        self, unit: str = "DMU1", checked_on: str = "2026-12-01"
-    ) -> None:
+    def check_all_kinds(self, unit: str = "DMU1", checked_on: str = "2026-12-01") -> None:
         from railora import weather_equipment as equipment
 
         for equipment_kind in equipment.EQUIPMENT_KINDS:
@@ -57,16 +56,12 @@ class EquipmentTests(WeatherTestCase):
             defect="one saloon heater trips on full load",
         )
         fleet = equipment.fleet_readiness(self.store, DAY)
-        self.assert_fields(
-            fleet, powered_units=2, ready_units=1, unready_units=["DMU2"]
-        )
+        self.assert_fields(fleet, powered_units=2, ready_units=1, unready_units=["DMU2"])
         self.assertTrue(fleet["partial"])
         depth_unit = equipment.unit_readiness(self.store, "DMU2", DAY)
         self.assertEqual(depth_unit["failed_kinds"], ["sander"])
         self.assertEqual(depth_unit["conditional_kinds"], ["heating"])
-        self.assertEqual(
-            depth_unit["stale_kinds"], ["wiper", "demister", "cooling", "de_icer"]
-        )
+        self.assertEqual(depth_unit["stale_kinds"], ["wiper", "demister", "cooling", "de_icer"])
         health, metrics = self.health_and_metrics()
         self.assertEqual(health["warnings"]["failed_weather_equipment"], 1)
         self.assertIn("railora_weather_equipment_by_result", metrics)
@@ -147,9 +142,7 @@ class EquipmentTests(WeatherTestCase):
 
 class VerificationTests(WeatherTestCase):
     def seed_forecast_pairs(self) -> None:
-        self.reading(
-            kind="forecast", severity="critical", adhesion_risk=90, source="met office"
-        )
+        self.reading(kind="forecast", severity="critical", adhesion_risk=90, source="met office")
         self.reading(severity="major", adhesion_risk=75)
         self.reading(
             kind="forecast",
@@ -213,13 +206,9 @@ class VerificationTests(WeatherTestCase):
         self.assert_fields(empty, forecasts=0, worst_phenomenon=None)
         self.assertFalse(empty["partial"])
         self.seed_forecast_pairs()
-        payload = self.cli_partial(
-            "weather", "verification", "--from", "2026-12-01", "--to", DAY
-        )
+        payload = self.cli_partial("weather", "verification", "--from", "2026-12-01", "--to", DAY)
         self.assertEqual(payload["forecasts"], 2)
-        calibrated = self.cli_partial(
-            "weather", "calibration", "--from", "2026-12-01", "--to", DAY
-        )
+        calibrated = self.cli_partial("weather", "calibration", "--from", "2026-12-01", "--to", DAY)
         self.assertEqual(calibrated["critical_reliability_percent"], 0.0)
 
 
@@ -268,9 +257,7 @@ class ClimateTests(WeatherTestCase):
         self.assertGreater(degrees["heating_degree_days"], 0)
         self.assertGreater(degrees["cooling_degree_days"], 0)
         precipitation = climate.precipitation_totals(self.store, *RANGE)
-        self.assert_fields(
-            precipitation, rainfall_tenths_mm=400, snowfall_cm=25, wet_days=1
-        )
+        self.assert_fields(precipitation, rainfall_tenths_mm=400, snowfall_cm=25, wet_days=1)
         self.assertEqual(precipitation["snow_days"], 1)
 
     def test_monthly_extremes_and_place_climate(self) -> None:
@@ -296,9 +283,7 @@ class ClimateTests(WeatherTestCase):
         self.assert_fields(empty, days_with_temperature=0, frost_days=0)
         self.assertFalse(empty["partial"])
         self.seed_climate()
-        degrees = self.cli_ok(
-            "weather", "degree-days", "--from", "2026-12-01", "--to", DAY
-        )
+        degrees = self.cli_ok("weather", "degree-days", "--from", "2026-12-01", "--to", DAY)
         self.assertEqual(degrees["frost_days"], 2)
         monthly = self.cli_ok("weather", "monthly-climate", "--year", "2026")
         self.assertEqual(monthly["coldest_month"], "2026-12")
@@ -413,12 +398,10 @@ class WeatherEnergyTests(WeatherTestCase):
 
         self.add_dmu()
         stock.assign_unit(self.store, "sam", "IC1", DAY, "DMU1")
-        energy.record_consumption(
-            self.store, "sam", "IC1", DAY, "DMU1", quantity_milli=90000
-        )
+        energy.record_consumption(self.store, "sam", "IC1", DAY, "DMU1", quantity_milli=90000)
 
     def test_consumption_variance_and_slip_energy(self) -> None:
-        from railora import weather_energy as weather_energy
+        from railora import weather_energy
 
         self.seed_consumption()
         self.reading(severity="major", adhesion_risk=84)
@@ -431,7 +414,7 @@ class WeatherEnergyTests(WeatherTestCase):
         self.assertEqual(slip["services"], ["IC1"])
 
     def test_degree_day_energy_and_preheat_plan(self) -> None:
-        from railora import weather_energy as weather_energy
+        from railora import weather_energy
 
         self.add_dmu()
         self.reading(
@@ -453,9 +436,7 @@ class WeatherEnergyTests(WeatherTestCase):
             end_min=parse_clock("18:00"),
         )
         depth_plan = weather_energy.preheat_plan(self.store, DAY)
-        self.assert_fields(
-            depth_plan, degrees_below_zero=6, preheat_minutes_per_unit=36
-        )
+        self.assert_fields(depth_plan, degrees_below_zero=6, preheat_minutes_per_unit=36)
         self.assertTrue(depth_plan["partial"])
 
     def test_weather_energy_cli(self) -> None:
@@ -465,9 +446,7 @@ class WeatherEnergyTests(WeatherTestCase):
             "weather", "consumption-variance", "--from", "2026-12-01", "--to", DAY
         )
         self.assertEqual(variance["weather"]["records"], 1)
-        priced = self.cli_ok(
-            "weather", "degree-day-energy", "--from", "2026-12-01", "--to", DAY
-        )
+        priced = self.cli_ok("weather", "degree-day-energy", "--from", "2026-12-01", "--to", DAY)
         self.assertEqual(priced["heating_milli_kwh"], 0)
         depth_plan = self.cli_ok("weather", "preheat-plan", "--on", DAY)
         self.assertEqual(depth_plan["preheat_minutes_per_unit"], 0)
@@ -532,9 +511,7 @@ class PatrolPlanTests(WeatherTestCase):
 
         self.rail_asset("PTS1", "points", "poor", "2010-01-01")
         self.rail_asset("BAL1", "ballast", "critical", "2010-01-01")
-        self.reading(
-            phenomenon="ice", severity="critical", adhesion_risk=None, temp_tenths_c=-60
-        )
+        self.reading(phenomenon="ice", severity="critical", adhesion_risk=None, temp_tenths_c=-60)
         self.flood()
         plan = asset_watch.patrol_plan(self.store, DAY)
         assert plan["places_to_patrol"] == 1 and plan["assets_to_inspect"] == 2
@@ -564,9 +541,7 @@ class PatrolOrderingTests(WeatherTestCase):
             condition_grade="critical",
             installed_on="2010-01-01",
         )
-        self.reading(
-            phenomenon="ice", severity="critical", adhesion_risk=None, temp_tenths_c=-60
-        )
+        self.reading(phenomenon="ice", severity="critical", adhesion_risk=None, temp_tenths_c=-60)
         self.reading(
             phenomenon="wind",
             severity="critical",

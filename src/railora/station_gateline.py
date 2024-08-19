@@ -61,9 +61,7 @@ class GatelineCount(records.ReferencedRecord):
 
     def presentation_extra(self) -> values.Report:
         return {
-            **records.clock_presentation(
-                self.starts_min, self.ends_min, self.counted_on
-            ),
+            **records.clock_presentation(self.starts_min, self.ends_min, self.counted_on),
             "passengers": self.passengers,
             "per_minute": self.per_minute,
             "rejection_percent": self.rejection_percent,
@@ -286,9 +284,7 @@ def repair_failure(
     repaired_min: int,
     note: str = "",
 ) -> GatelineFailure:
-    minute = require_int_range(
-        repaired_min, field="repaired_at", minimum=0, maximum=2879
-    )
+    minute = require_int_range(repaired_min, field="repaired_at", minimum=0, maximum=2879)
     repair_note = values.note_text(note)
     with store.mutation(actor) as who:
         failure = get_failure(store, reference)
@@ -335,8 +331,7 @@ def gateline_report(store: Store, from_date: str, to_date: str) -> values.Report
     )
     failures = records.in_date_range(list_failures(store), "failed_on", first, last)
     stations = sorted(
-        {item.station_code for item in counts}
-        | {item.station_code for item in failures}
+        {item.station_code for item in counts} | {item.station_code for item in failures}
     )
     rows: list[values.Report] = []
     for station in stations:
@@ -350,19 +345,11 @@ def gateline_report(store: Store, from_date: str, to_date: str) -> values.Report
                 "station": station,
                 "passengers": passengers,
                 "per_minute": round(passengers / windows, 2) if windows else None,
-                "rejection_percent": values.ratio_percent(
-                    rejected, passengers + rejected
-                ),
+                "rejection_percent": values.ratio_percent(rejected, passengers + rejected),
                 "failures": len(gate_failures),
-                "failures_open": sum(
-                    1 for item in gate_failures if item.status == "open"
-                ),
-                "crowd_risk_failures": sum(
-                    1 for item in gate_failures if item.crowd_risk
-                ),
-                "passengers_affected": sum(
-                    item.passengers_affected for item in gate_failures
-                ),
+                "failures_open": sum(1 for item in gate_failures if item.status == "open"),
+                "crowd_risk_failures": sum(1 for item in gate_failures if item.crowd_risk),
+                "passengers_affected": sum(item.passengers_affected for item in gate_failures),
             }
         )
     return {**values.range_fields(first, last), "stations": rows}

@@ -12,9 +12,10 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import RailoraTestCase
+
 from railora import crossing_handbook as handbook_module
 from railora import crossing_standards as standards
-from railora_fixtures import RailoraTestCase
 
 
 class ProtectionStandardTests(unittest.TestCase):
@@ -107,9 +108,7 @@ class HandbookTests(RailoraTestCase):
             "lights_and_bells",
         )
         self.assertEqual((code, answer["gap_steps"]), (0, 1))  # type: ignore[index]
-        code, entry = self.run_cli(
-            "crossing-reference", "handbook", "--topic", "barrier_failure"
-        )
+        code, entry = self.run_cli("crossing-reference", "handbook", "--topic", "barrier_failure")
         self.assertEqual(code, 0)
         self.assertIn("attendant", str(entry["guidance"]))  # type: ignore[index]
         code, fencing = self.run_cli(
@@ -200,13 +199,9 @@ class GlossaryAndChecklistTests(RailoraTestCase):
             checklists_module.checklist("airport")
 
     def test_cli_glossary_and_checklist_leaves(self) -> None:
-        code, entry = self.run_cli(
-            "crossing-reference", "glossary", "--term", "hotspot"
-        )
+        code, entry = self.run_cli("crossing-reference", "glossary", "--term", "hotspot")
         self.assertEqual((code, entry["key"]), (0, "hotspot"))  # type: ignore[index]
-        code, checklist = self.run_cli(
-            "crossing-reference", "checklist", "--kind", "vegetation"
-        )
+        code, checklist = self.run_cli("crossing-reference", "checklist", "--kind", "vegetation")
         self.assertEqual((code, checklist["kind"]), (0, "vegetation"))  # type: ignore[index]
 
 
@@ -239,9 +234,7 @@ class TrainingStandardTests(RailoraTestCase):
             training_module.exercise_standard("earthquake")
 
     def test_cli_training_leaves(self) -> None:
-        code, role = self.run_cli(
-            "crossing-reference", "training", "--role", "assessor"
-        )
+        code, role = self.run_cli("crossing-reference", "training", "--role", "assessor")
         self.assertEqual((code, role["role"]), (0, "assessor"))  # type: ignore[index]
         code, exercise = self.run_cli(
             "crossing-reference", "training", "--exercise", "power_failure"
@@ -293,8 +286,6 @@ class WinterAndNewReferenceTests(RailoraTestCase):
             self.assertTrue(str(exercise["pass_standard"]))
 
     def test_cli_winter_checklist_leaf(self) -> None:
-        code, checklist = self.run_cli(
-            "crossing-reference", "checklist", "--kind", "winter"
-        )
+        code, checklist = self.run_cli("crossing-reference", "checklist", "--kind", "winter")
         self.assertEqual((code, checklist["kind"]), (0, "winter"))  # type: ignore[index]
         self.assertEqual(checklist["item_count"], 6)  # type: ignore[index]

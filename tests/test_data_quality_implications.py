@@ -10,7 +10,6 @@ judged by the shared scratch case.
 
 from __future__ import annotations
 
-from railora import data_quality_implications as implications
 from railora_fixtures import RailoraTestCase
 from test_data_quality_refs import (
     ScratchCase,
@@ -18,23 +17,31 @@ from test_data_quality_refs import (
     assert_only_error_family,
 )
 
+from railora import data_quality_implications as implications
+
 # (family, ((ddl, rows, counts), ...)) per shape; severity follows the table.
 WARNING_GROUPS = (
     (
         "status_reason_missing",
         (
             (
-                "CREATE TABLE scratch_cases_escalated (status TEXT, escalation_reason TEXT, "
-                "reunited_with TEXT)",
-                "INSERT INTO scratch_cases_escalated VALUES ('escalated', NULL, NULL), "
-                "('escalated', ' ', NULL), ('escalated', 'risk', NULL), ('open', NULL, NULL), "
-                "('reunited', NULL, '')",
+                (
+                    "CREATE TABLE scratch_cases_escalated (status TEXT, escalation_reason TEXT, "
+                    "reunited_with TEXT)"
+                ),
+                (
+                    "INSERT INTO scratch_cases_escalated VALUES ('escalated', NULL, NULL), "
+                    "('escalated', ' ', NULL), ('escalated', 'risk', NULL), ('open', NULL, NULL), "
+                    "('reunited', NULL, '')"
+                ),
                 {"status..escalation_reason": 2, "status..reunited_with": 1},
             ),
             (
                 "CREATE TABLE scratch_dispatches_held (status TEXT, hold_reason TEXT)",
-                "INSERT INTO scratch_dispatches_held VALUES ('held', NULL), ('held', 'crew'), "
-                "('dispatched', NULL)",
+                (
+                    "INSERT INTO scratch_dispatches_held VALUES ('held', NULL), ('held', 'crew'), "
+                    "('dispatched', NULL)"
+                ),
                 {"status..hold_reason": 1},
             ),
         ),
@@ -43,20 +50,28 @@ WARNING_GROUPS = (
         "status_evidence_missing",
         (
             (
-                "CREATE TABLE scratch_permits_surrendered (status TEXT, surrendered_on TEXT, "
-                "dispatched_min INTEGER)",
-                "INSERT INTO scratch_permits_surrendered VALUES ('surrendered', NULL, NULL), "
-                "('surrendered', '2027-01-05', NULL), ('active', '2027-01-06', NULL), "
-                "('dispatched', NULL, NULL)",
+                (
+                    "CREATE TABLE scratch_permits_surrendered (status TEXT, surrendered_on TEXT, "
+                    "dispatched_min INTEGER)"
+                ),
+                (
+                    "INSERT INTO scratch_permits_surrendered VALUES ('surrendered', NULL, NULL), "
+                    "('surrendered', '2027-01-05', NULL), ('active', '2027-01-06', NULL), "
+                    "('dispatched', NULL, NULL)"
+                ),
                 {"status..dispatched_min": 1, "status..surrendered_on": 1},
             ),
             (
-                "CREATE TABLE scratch_charges_invoiced (status TEXT, invoice_reference TEXT, "
-                "confirmed_by TEXT, duration_min INTEGER, found_min INTEGER)",
-                "INSERT INTO scratch_charges_invoiced VALUES ('invoiced', NULL, NULL, NULL, "
-                "NULL), ('paid', 'INV-1', NULL, NULL, NULL), ('confirmed', NULL, NULL, NULL, "
-                "NULL), ('completed', NULL, NULL, NULL, NULL), ('reunited', NULL, NULL, NULL, "
-                "NULL)",
+                (
+                    "CREATE TABLE scratch_charges_invoiced (status TEXT, invoice_reference TEXT, "
+                    "confirmed_by TEXT, duration_min INTEGER, found_min INTEGER)"
+                ),
+                (
+                    "INSERT INTO scratch_charges_invoiced VALUES ('invoiced', NULL, NULL, NULL, "
+                    "NULL), ('paid', 'INV-1', NULL, NULL, NULL), ('confirmed', NULL, NULL, NULL, "
+                    "NULL), ('completed', NULL, NULL, NULL, NULL), ('reunited', NULL, NULL, NULL, "
+                    "NULL)"
+                ),
                 {
                     "status..confirmed_by": 1,
                     "status..duration_min": 1,
@@ -70,19 +85,27 @@ WARNING_GROUPS = (
         "kind_requirement_missing",
         (
             (
-                "CREATE TABLE scratch_structures_kind (kind TEXT, height_m INTEGER, span_m "
-                "INTEGER, clearance_mm INTEGER)",
-                "INSERT INTO scratch_structures_kind VALUES ('retaining_wall', NULL, NULL, "
-                "NULL), ('bridge', NULL, NULL, NULL), ('viaduct', NULL, 40, 6000), "
-                "('tunnel', NULL, NULL, NULL), ('culvert', NULL, NULL, NULL)",
+                (
+                    "CREATE TABLE scratch_structures_kind (kind TEXT, height_m INTEGER, span_m "
+                    "INTEGER, clearance_mm INTEGER)"
+                ),
+                (
+                    "INSERT INTO scratch_structures_kind VALUES ('retaining_wall', NULL, NULL, "
+                    "NULL), ('bridge', NULL, NULL, NULL), ('viaduct', NULL, 40, 6000), "
+                    "('tunnel', NULL, NULL, NULL), ('culvert', NULL, NULL, NULL)"
+                ),
                 {"kind..clearance_mm": 2, "kind..height_m": 1, "kind..span_m": 1},
             ),
             (
-                "CREATE TABLE scratch_watches_kind (kind TEXT, river_level_mm INTEGER, "
-                "threshold_mm INTEGER, feeder_code TEXT)",
-                "INSERT INTO scratch_watches_kind VALUES ('scour', NULL, 900, NULL), "
-                "('flood', 1200, NULL, NULL), ('neutral', NULL, NULL, ' '), "
-                "('neutral', NULL, NULL, NULL)",
+                (
+                    "CREATE TABLE scratch_watches_kind (kind TEXT, river_level_mm INTEGER, "
+                    "threshold_mm INTEGER, feeder_code TEXT)"
+                ),
+                (
+                    "INSERT INTO scratch_watches_kind VALUES ('scour', NULL, 900, NULL), "
+                    "('flood', 1200, NULL, NULL), ('neutral', NULL, NULL, ' '), "
+                    "('neutral', NULL, NULL, NULL)"
+                ),
                 {
                     "kind..feeder_code": 1,
                     "kind..river_level_mm": 1,
@@ -95,16 +118,22 @@ WARNING_GROUPS = (
         "trigger_link_missing",
         (
             (
-                "CREATE TABLE scratch_support_trigger (trigger_kind TEXT, incident_id INTEGER, "
-                "spad_id INTEGER)",
-                "INSERT INTO scratch_support_trigger VALUES ('incident', NULL, NULL), "
-                "('spad', NULL, NULL), ('incident', 4, NULL), ('welfare', NULL, NULL)",
+                (
+                    "CREATE TABLE scratch_support_trigger (trigger_kind TEXT, incident_id INTEGER, "
+                    "spad_id INTEGER)"
+                ),
+                (
+                    "INSERT INTO scratch_support_trigger VALUES ('incident', NULL, NULL), "
+                    "('spad', NULL, NULL), ('incident', 4, NULL), ('welfare', NULL, NULL)"
+                ),
                 {"trigger_kind..incident_id": 1, "trigger_kind..spad_id": 1},
             ),
             (
                 "CREATE TABLE scratch_legs_trigger (leg_kind TEXT, depot_code TEXT)",
-                "INSERT INTO scratch_legs_trigger VALUES ('stabling', NULL), "
-                "('maintenance', ' '), ('service', NULL)",
+                (
+                    "INSERT INTO scratch_legs_trigger VALUES ('stabling', NULL), "
+                    "('maintenance', ' '), ('service', NULL)"
+                ),
                 {"leg_kind..depot_code": 1},
             ),
         ),
@@ -114,14 +143,18 @@ WARNING_GROUPS = (
         (
             (
                 "CREATE TABLE scratch_tests_result (result TEXT, findings TEXT)",
-                "INSERT INTO scratch_tests_result VALUES ('fail', ''), ('fail', 'crack'), "
-                "('pass', ''), ('pass', 'noted')",
+                (
+                    "INSERT INTO scratch_tests_result VALUES ('fail', ''), ('fail', 'crack'), "
+                    "('pass', ''), ('pass', 'noted')"
+                ),
                 {"result..findings": 1},
             ),
             (
                 "CREATE TABLE scratch_strikes_damage (damage TEXT, description TEXT)",
-                "INSERT INTO scratch_strikes_damage VALUES ('major', NULL), "
-                "('minor', 'scuffed'), ('none', NULL)",
+                (
+                    "INSERT INTO scratch_strikes_damage VALUES ('major', NULL), "
+                    "('minor', 'scuffed'), ('none', NULL)"
+                ),
                 {"damage..description": 1},
             ),
         ),
@@ -135,8 +168,10 @@ HONEST_SCENARIOS = (
         # A surrender date beside a reinstated permit is
         # history; the implication judges one direction.
         "CREATE TABLE scratch_permits_history (status TEXT, surrendered_on TEXT)",
-        "INSERT INTO scratch_permits_history VALUES ('active', '2027-01-05'), "
-        "('surrendered', '2027-01-06')",
+        (
+            "INSERT INTO scratch_permits_history VALUES ('active', '2027-01-05'), "
+            "('surrendered', '2027-01-06')"
+        ),
         "status_evidence_missing",
     ),
     (
@@ -180,9 +215,7 @@ NEIGHBOUR_SCENARIOS = (
 
 class ImplicationFamilyWiringTests(RailoraTestCase):
     def test_implication_families_reach_the_catalogue_in_order(self) -> None:
-        assert_families_wired(
-            self, implications.IMPLICATION_FAMILIES, "status_reason_missing"
-        )
+        assert_families_wired(self, implications.IMPLICATION_FAMILIES, "status_reason_missing")
 
 
 class ImplicationScenarioTests(ScratchCase):
@@ -236,10 +269,14 @@ ERROR_GROUPS = (
         "exactly_one_link",
         (
             (
-                "CREATE TABLE scratch_lines_billed (consignment_id INTEGER, flow_id INTEGER, "
-                "lease_id INTEGER)",
-                "INSERT INTO scratch_lines_billed VALUES (NULL, NULL, NULL), (1, 2, NULL), "
-                "(1, NULL, NULL), (NULL, NULL, 3)",
+                (
+                    "CREATE TABLE scratch_lines_billed (consignment_id INTEGER, flow_id INTEGER, "
+                    "lease_id INTEGER)"
+                ),
+                (
+                    "INSERT INTO scratch_lines_billed VALUES (NULL, NULL, NULL), (1, 2, NULL), "
+                    "(1, NULL, NULL), (NULL, NULL, 3)"
+                ),
                 {"consignment_id+flow_id+lease_id": 2},
             ),
         ),
@@ -248,20 +285,28 @@ ERROR_GROUPS = (
         "at_least_one_link",
         (
             (
-                "CREATE TABLE scratch_actions_answered (hazard_id INTEGER, incident_id "
-                "INTEGER, review_id INTEGER)",
-                "INSERT INTO scratch_actions_answered VALUES (NULL, NULL, NULL), "
-                "(1, NULL, NULL), (NULL, NULL, 2)",
+                (
+                    "CREATE TABLE scratch_actions_answered (hazard_id INTEGER, incident_id "
+                    "INTEGER, review_id INTEGER)"
+                ),
+                (
+                    "INSERT INTO scratch_actions_answered VALUES (NULL, NULL, NULL), "
+                    "(1, NULL, NULL), (NULL, NULL, 2)"
+                ),
                 {"hazard_id+incident_id+review_id": 1},
             ),
             (
-                "CREATE TABLE scratch_plans_threshold (adhesion_risk_at_least INTEGER, "
-                "temp_at_least_tenths INTEGER, temp_at_most_tenths INTEGER, "
-                "gust_at_least_kmh INTEGER, precip_at_least_tenths_mm INTEGER, "
-                "speed_cap_kmh INTEGER, extra_minutes_per_leg INTEGER, "
-                "treatment_interval_days INTEGER)",
-                "INSERT INTO scratch_plans_threshold VALUES (NULL, NULL, NULL, NULL, NULL, "
-                "NULL, NULL, NULL), (80, NULL, NULL, NULL, NULL, 60, NULL, NULL)",
+                (
+                    "CREATE TABLE scratch_plans_threshold (adhesion_risk_at_least INTEGER, "
+                    "temp_at_least_tenths INTEGER, temp_at_most_tenths INTEGER, "
+                    "gust_at_least_kmh INTEGER, precip_at_least_tenths_mm INTEGER, "
+                    "speed_cap_kmh INTEGER, extra_minutes_per_leg INTEGER, "
+                    "treatment_interval_days INTEGER)"
+                ),
+                (
+                    "INSERT INTO scratch_plans_threshold VALUES (NULL, NULL, NULL, NULL, NULL, "
+                    "NULL, NULL, NULL), (80, NULL, NULL, NULL, NULL, 60, NULL, NULL)"
+                ),
                 {
                     "adhesion_risk_at_least+temp_at_least_tenths+temp_at_most_tenths+"
                     "gust_at_least_kmh+precip_at_least_tenths_mm": 1,
@@ -277,19 +322,27 @@ ORDER_GROUPS = (
         "inverted_window_minute",
         (
             (
-                "CREATE TABLE scratch_facilities_hours (opens_min INTEGER, closes_min INTEGER, "
-                "staffed_from_min INTEGER, staffed_to_min INTEGER)",
-                "INSERT INTO scratch_facilities_hours VALUES (1080, 480, 360, 360), "
-                "(480, 1080, 360, 1320), (NULL, 1080, NULL, NULL)",
+                (
+                    "CREATE TABLE scratch_facilities_hours (opens_min INTEGER, closes_min INTEGER, "
+                    "staffed_from_min INTEGER, staffed_to_min INTEGER)"
+                ),
+                (
+                    "INSERT INTO scratch_facilities_hours VALUES (1080, 480, 360, 360), "
+                    "(480, 1080, 360, 1320), (NULL, 1080, NULL, NULL)"
+                ),
                 {"opens_min..closes_min": 1, "staffed_from_min..staffed_to_min": 1},
             ),
             (
-                "CREATE TABLE scratch_dispatches_window (earliest_min INTEGER, latest_min "
-                "INTEGER, checked_min INTEGER, corrected_min INTEGER, reported_min INTEGER, "
-                "found_min INTEGER, failed_min INTEGER, repaired_min INTEGER, ready_min "
-                "INTEGER, dispatched_min INTEGER)",
-                "INSERT INTO scratch_dispatches_window VALUES (700, 600, 500, 500, 400, 300, "
-                "200, 100, 900, 800), (600, 700, 500, 510, 300, 400, 100, 200, 800, 900)",
+                (
+                    "CREATE TABLE scratch_dispatches_window (earliest_min INTEGER, latest_min "
+                    "INTEGER, checked_min INTEGER, corrected_min INTEGER, reported_min INTEGER, "
+                    "found_min INTEGER, failed_min INTEGER, repaired_min INTEGER, ready_min "
+                    "INTEGER, dispatched_min INTEGER)"
+                ),
+                (
+                    "INSERT INTO scratch_dispatches_window VALUES (700, 600, 500, 500, 400, 300, "
+                    "200, 100, 900, 800), (600, 700, 500, 510, 300, 400, 100, 200, 800, 900)"
+                ),
                 {
                     "checked_min..corrected_min": 0,
                     "earliest_min..latest_min": 1,
@@ -304,22 +357,30 @@ ORDER_GROUPS = (
         "inverted_event_date",
         (
             (
-                "CREATE TABLE scratch_defects_closed (reported_on TEXT, closed_on TEXT, "
-                "planned_on TEXT, completed_on TEXT, proposed_on TEXT, decided_on TEXT)",
-                "INSERT INTO scratch_defects_closed VALUES ('2027-02-01', '2027-01-01', "
-                "'2027-03-01', '2027-03-01', '2027-04-02', '2027-04-01'), "
-                "('2027-01-01', '2027-02-01', '2027-03-01', '2027-03-02', '2027-04-01', "
-                "'2027-04-02')",
+                (
+                    "CREATE TABLE scratch_defects_closed (reported_on TEXT, closed_on TEXT, "
+                    "planned_on TEXT, completed_on TEXT, proposed_on TEXT, decided_on TEXT)"
+                ),
+                (
+                    "INSERT INTO scratch_defects_closed VALUES ('2027-02-01', '2027-01-01', "
+                    "'2027-03-01', '2027-03-01', '2027-04-02', '2027-04-01'), "
+                    "('2027-01-01', '2027-02-01', '2027-03-01', '2027-03-02', '2027-04-01', "
+                    "'2027-04-02')"
+                ),
                 {"proposed_on..decided_on": 1, "reported_on..closed_on": 1},
             ),
             (
-                "CREATE TABLE scratch_components_event (installed_on TEXT, "
-                "last_inspected_on TEXT, last_renewed_on TEXT, removed_on TEXT, occurred_on "
-                "TEXT, restored_on TEXT, started_on TEXT, detained_on TEXT, arrived_on TEXT, "
-                "released_on TEXT)",
-                "INSERT INTO scratch_components_event VALUES ('2027-01-10', '2027-01-01', "
-                "'2027-01-02', '2027-01-03', '2027-02-05', '2027-02-01', '2027-02-06', "
-                "'2027-03-05', '2027-03-06', '2027-03-01')",
+                (
+                    "CREATE TABLE scratch_components_event (installed_on TEXT, "
+                    "last_inspected_on TEXT, last_renewed_on TEXT, removed_on TEXT, occurred_on "
+                    "TEXT, restored_on TEXT, started_on TEXT, detained_on TEXT, arrived_on TEXT, "
+                    "released_on TEXT)"
+                ),
+                (
+                    "INSERT INTO scratch_components_event VALUES ('2027-01-10', '2027-01-01', "
+                    "'2027-01-02', '2027-01-03', '2027-02-05', '2027-02-01', '2027-02-06', "
+                    "'2027-03-05', '2027-03-06', '2027-03-01')"
+                ),
                 {
                     "arrived_on..released_on": 1,
                     "detained_on..released_on": 1,
@@ -336,11 +397,15 @@ ORDER_GROUPS = (
         "measure_order_inverted",
         (
             (
-                "CREATE TABLE scratch_readings_order (wind_kmh INTEGER, gust_kmh INTEGER, "
-                "advance_min_days INTEGER, advance_max_days INTEGER, "
-                "target_right_time_tenths INTEGER, target_ppm_tenths INTEGER)",
-                "INSERT INTO scratch_readings_order VALUES (80, 60, 30, 7, 950, 900), "
-                "(60, 80, 7, 30, 900, 950), (NULL, 80, NULL, NULL, NULL, NULL)",
+                (
+                    "CREATE TABLE scratch_readings_order (wind_kmh INTEGER, gust_kmh INTEGER, "
+                    "advance_min_days INTEGER, advance_max_days INTEGER, "
+                    "target_right_time_tenths INTEGER, target_ppm_tenths INTEGER)"
+                ),
+                (
+                    "INSERT INTO scratch_readings_order VALUES (80, 60, 30, 7, 950, 900), "
+                    "(60, 80, 7, 30, 900, 950), (NULL, 80, NULL, NULL, NULL, NULL)"
+                ),
                 {
                     "advance_min_days..advance_max_days": 1,
                     "target_right_time_tenths..target_ppm_tenths": 1,
@@ -361,13 +426,17 @@ ORDER_CLEAN = (
     ),
     (
         "CREATE TABLE scratch_events_same_day (reported_on TEXT, closed_on TEXT)",
-        "INSERT INTO scratch_events_same_day VALUES ('2027-01-05', '2027-01-05'), "
-        "('2027-01-05', NULL)",
+        (
+            "INSERT INTO scratch_events_same_day VALUES ('2027-01-05', '2027-01-05'), "
+            "('2027-01-05', NULL)"
+        ),
         "inverted_event_date",
     ),
     (
-        "CREATE TABLE scratch_lines_stated (consignment_id INTEGER, flow_id INTEGER, "
-        "lease_id INTEGER)",
+        (
+            "CREATE TABLE scratch_lines_stated (consignment_id INTEGER, flow_id INTEGER, "
+            "lease_id INTEGER)"
+        ),
         "INSERT INTO scratch_lines_stated VALUES (1, NULL, NULL), (NULL, 2, NULL)",
         "exactly_one_link",
     ),
@@ -386,9 +455,7 @@ class ImplicationGroupScenarioTests(ScratchCase):
                 with self.subTest(family=family, ddl=ddl):
                     self.tearDown()
                     self.setUp()
-                    stated = {
-                        column: count for column, count in counts.items() if count
-                    }
+                    stated = {column: count for column, count in counts.items() if count}
                     self.expect(ddl, rows, family, stated, "warning", partial=False)
 
     def test_stated_groups_and_orders_are_honest(self) -> None:

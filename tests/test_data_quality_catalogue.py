@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import ClassVar
 
+from railora_fixtures import RailoraTestCase, ServiceTestCase
+
 from railora import data_quality
 from railora.data_quality_amounts import AMOUNT_FAMILIES
 from railora.data_quality_bounds import BOUNDS_FAMILIES
@@ -25,7 +27,6 @@ from railora.data_quality_ranges import RANGES_FAMILIES
 from railora.data_quality_readings import READING_FAMILIES
 from railora.data_quality_residuals import RESIDUAL_FAMILIES
 from railora.data_quality_spans import SPANS_FAMILIES
-from railora_fixtures import RailoraTestCase, ServiceTestCase
 
 
 class CatalogueTests(ServiceTestCase):
@@ -90,9 +91,7 @@ class CatalogueWiringTests(ServiceTestCase):
         report = data_quality.report(self.store)
         by_check = report["by_check"]
         assert isinstance(by_check, list)
-        self.assertEqual(
-            [entry["check"] for entry in by_check], list(data_quality.check_names())
-        )
+        self.assertEqual([entry["check"] for entry in by_check], list(data_quality.check_names()))
         self.assertEqual(report["checks_run"], len(by_check))
         severities = {entry["check"]: entry["severity"] for entry in by_check}
         self.assertEqual(severities["blank_annotation"], "warning")
@@ -312,20 +311,14 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         return entries
 
     def test_catalogue_severities_match_the_stated_table(self) -> None:
-        stated = {
-            entry["check"]: entry["severity"] for entry in self.catalogue_entries()
-        }
+        stated = {entry["check"]: entry["severity"] for entry in self.catalogue_entries()}
         self.assertEqual(stated, self.EXPECTED)
 
     def test_error_families_are_exactly_the_partial_makers(self) -> None:
         partial_makers = {
-            entry["check"]
-            for entry in self.catalogue_entries()
-            if entry["makes_partial"]
+            entry["check"] for entry in self.catalogue_entries() if entry["makes_partial"]
         }
-        expected_errors = {
-            name for name, sev in self.EXPECTED.items() if sev == "error"
-        }
+        expected_errors = {name for name, sev in self.EXPECTED.items() if sev == "error"}
         self.assertEqual(partial_makers, expected_errors)
         self.assertEqual(data_quality.catalogue()["errors"], len(expected_errors))
         self.assertEqual(
@@ -344,24 +337,15 @@ def family_entries(families: object) -> list[dict[str, object]]:
 
 def partial_makers(families: object) -> set[str]:
     """Which of one family tuple makes the answer partial."""
-    return {
-        str(entry["check"])
-        for entry in family_entries(families)
-        if entry["makes_partial"]
-    }
+    return {str(entry["check"]) for entry in family_entries(families) if entry["makes_partial"]}
 
 
 def descriptions(families: object) -> dict[str, str]:
     """One family tuple's catalogue descriptions, by family."""
-    return {
-        str(entry["check"]): str(entry["description"])
-        for entry in family_entries(families)
-    }
+    return {str(entry["check"]): str(entry["description"]) for entry in family_entries(families)}
 
 
-def assert_families_contiguous(
-    case: RailoraTestCase, families: object, following: str
-) -> None:
+def assert_families_contiguous(case: RailoraTestCase, families: object, following: str) -> None:
     """One family tuple sits contiguous, before the named family."""
     entries = data_quality.catalogue()["checks"]
     assert isinstance(entries, list)

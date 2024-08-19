@@ -8,10 +8,8 @@ import railora.departure_boards as boards
 import railora.feed_export as feed
 import railora.passenger_notices as notices
 import railora.passenger_reference as reference
-import railora.predictions as predictions
-import railora.running as running
-import railora.running_reports as running_reports
 from railora import cli_handlers as handlers
+from railora import predictions, running, running_reports
 from railora.values import parse_clock
 
 
@@ -49,9 +47,7 @@ def _stop_event(args: argparse.Namespace) -> running.StopEvent:
 def _feed_handler(*, publish: bool) -> handlers.Handler:
     """Export and publish leaves differ only in the domain call."""
     if publish:
-        return lambda args, store: feed.publish_feed(
-            store, args.actor, _feed_request(args)
-        )
+        return lambda args, store: feed.publish_feed(store, args.actor, _feed_request(args))
     return lambda args, store: feed.export_feed(store, _feed_request(args))
 
 

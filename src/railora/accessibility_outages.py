@@ -50,9 +50,7 @@ _OUTAGE_SELECT = (
 )
 
 
-def _affected_bookings(
-    store: Store, outage: AccessibilityOutage
-) -> list[values.Report]:
+def _affected_bookings(store: Store, outage: AccessibilityOutage) -> list[values.Report]:
     """Live assistance at the outage station inside its window."""
     window_end = outage.restored_on or outage.expected_restore_on
     booking_rows = store.fetchall(
@@ -165,9 +163,7 @@ def open_outage(
             "UPDATE station_facilities SET status = ?, closure_reason = ? WHERE id = ?",
             (closed_as, f"accessibility outage {reference}: {reason}", facility.id),
         )
-        store.audit(
-            who, "accessibility.outage_open", "facility", facility.ref, reference
-        )
+        store.audit(who, "accessibility.outage_open", "facility", facility.ref, reference)
     return outage_detail(store, reference)
 
 

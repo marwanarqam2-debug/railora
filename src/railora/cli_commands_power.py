@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import railora.electrification as electrification
 import railora.power_capacity as capacity
 import railora.power_compatibility as compatibility
 import railora.power_events as events
@@ -13,6 +12,7 @@ import railora.power_permits as permits
 import railora.power_reference as reference
 import railora.power_reports as reports
 from railora import cli_handlers as handlers
+from railora import electrification
 from railora.values import date_or_today, parse_clock
 
 if TYPE_CHECKING:
@@ -23,9 +23,7 @@ def _moment_kwargs(args: argparse.Namespace) -> dict[str, object]:
     """The --on/--at pair permit and event transitions share."""
     return {
         "on_date": getattr(args, "on_date", None),
-        "at_min": parse_clock(args.at, field="at")
-        if getattr(args, "at", None)
-        else None,
+        "at_min": parse_clock(args.at, field="at") if getattr(args, "at", None) else None,
     }
 
 
@@ -166,9 +164,7 @@ POWER_COMMANDS: dict[str, handlers.Handler] = {
         result=args.result,
         findings=args.findings or "",
     ).to_dict(),
-    "pantographs": handlers.listed_kwargs(
-        capacity.list_pantographs, unit_code="unit", result=None
-    ),
+    "pantographs": handlers.listed_kwargs(capacity.list_pantographs, unit_code="unit", result=None),
     "pantograph-show": handlers.presented(capacity.get_pantograph, "reference"),
     "pantograph-due": handlers.dated_report(capacity.pantograph_due),
     "health-index": handlers.call(reports.health_index, "code", on_date=None),

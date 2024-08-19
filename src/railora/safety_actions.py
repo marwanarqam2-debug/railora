@@ -114,14 +114,10 @@ def _linked_review(store: Store, review_id: int | None) -> None:
     if review_id is None:
         return
     row = store.fetchone("SELECT id FROM incident_reviews WHERE id = ?", (review_id,))
-    records.require_found(
-        row, f"incident review {review_id} does not exist", "review_not_found"
-    )
+    records.require_found(row, f"incident review {review_id} does not exist", "review_not_found")
 
 
-def transition_action(
-    store: Store, actor: str | None, reference: str, target: str
-) -> SafetyAction:
+def transition_action(store: Store, actor: str | None, reference: str, target: str) -> SafetyAction:
     wanted = values.require_choice(target, ("done", "cancelled"), field="status")
     with store.mutation(actor) as who:
         action = get_action(store, reference)
@@ -183,8 +179,5 @@ def _overdue_entry(action: SafetyAction, as_of: date) -> values.Report | None:
 def overdue_actions(store: Store, on_date: str) -> list[values.Report]:
     """Open safety actions past due, oldest first, escalation derived."""
     overdue_day = values.on_day(on_date)
-    entries = [
-        _overdue_entry(action, overdue_day)
-        for action in list_actions(store, status="open")
-    ]
+    entries = [_overdue_entry(action, overdue_day) for action in list_actions(store, status="open")]
     return [entry for entry in entries if entry is not None]

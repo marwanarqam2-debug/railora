@@ -70,15 +70,11 @@ def _depart_one(
             allocation.id,
         ),
     )
-    depots.audit_depot(
-        store, who, "depart", "stabling", allocation.reference, allocation.unit_code
-    )
+    depots.audit_depot(store, who, "depart", "stabling", allocation.reference, allocation.unit_code)
 
 
 def _departed_minute(departed_min: int) -> int:
-    return values.require_int_range(
-        departed_min, field="departed_min", minimum=0, maximum=1439
-    )
+    return values.require_int_range(departed_min, field="departed_min", minimum=0, maximum=1439)
 
 
 def depart_unit(
@@ -104,9 +100,7 @@ def depart_unit(
             date.fromisoformat(allocation.starts_on), allocation.starts_min
         )
         if stabling.absolute_moment(day, minute) < started:
-            raise ConflictError(
-                "departure is before stabling starts", code="depot_window"
-            )
+            raise ConflictError("departure is before stabling starts", code="depot_window")
         departure_depot = depots.get_depot(store, allocation.depot_code)
         departing_unit = stock.get_unit(store, allocation.unit_code)
         service = _departure_service(
@@ -148,9 +142,7 @@ def depart_formation(
         for unit in units:
             live = [
                 row
-                for row in stabling.list_stabling(
-                    store, depot=depot.code, unit=unit.code
-                )
+                for row in stabling.list_stabling(store, depot=depot.code, unit=unit.code)
                 if row.status == "stabled"
             ]
             if not live:

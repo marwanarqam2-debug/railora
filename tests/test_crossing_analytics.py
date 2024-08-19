@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import DAY
+from test_crossings import CrossingTestCase
+
 from railora import crossing_analytics as analytics
 from railora import crossing_audit as audit_module
 from railora import crossing_events as events
@@ -11,17 +14,13 @@ from railora import crossing_proposals as proposals
 from railora import crossing_risk as risk
 from railora import crossings, lineside
 from railora.values import parse_clock
-from railora_fixtures import DAY
-from test_crossings import CrossingTestCase
 
 
 class AnalyticsTests(CrossingTestCase):
     def seed_events(self) -> None:
         self.add_crossing()
         self.record()
-        self.record(
-            kind="near_miss", severity="major", occurred_min=parse_clock("17:30")
-        )
+        self.record(kind="near_miss", severity="major", occurred_min=parse_clock("17:30"))
         failure = self.record(
             kind="light_failure", severity="major", degraded_working="attendant posted"
         )
@@ -192,9 +191,7 @@ class AuditTests(CrossingTestCase):
 
     def test_degraded_without_failure_and_stale_critical(self) -> None:
         self.add_crossing()
-        crossings.degrade_crossing(
-            self.store, "sam", "LC1", reason="lights intermittent"
-        )
+        crossings.degrade_crossing(self.store, "sam", "LC1", reason="lights intermittent")
         self.record(kind="collision", severity="critical", occurred_on="2026-11-01")
         found = self.rules()
         self.assertIn("degraded_without_open_kit_failure", found)

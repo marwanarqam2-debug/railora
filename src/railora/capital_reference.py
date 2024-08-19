@@ -11,15 +11,13 @@ so guidance and refusal stay aligned.
 
 from __future__ import annotations
 
-import railora.capital as capital
 import railora.capital_candidates as candidates
 import railora.capital_delivery as delivery
 import railora.capital_funding as funding
 import railora.capital_portfolio as portfolio
-import railora.reference_table as reference_table
-import railora.values as values
-from railora.capital_glossary import GLOSSARY as GLOSSARY
-from railora.capital_handbook import HANDBOOK as HANDBOOK
+from railora import capital, reference_table, values
+from railora.capital_glossary import GLOSSARY
+from railora.capital_handbook import HANDBOOK
 
 
 def _standards() -> dict[str, values.Report]:
@@ -58,8 +56,7 @@ def _standards() -> dict[str, values.Report]:
         "condition_points": {
             "standard": "condition evidence points",
             "value": ", ".join(
-                f"{grade} {points}"
-                for grade, points in candidates.CONDITION_POINTS.items()
+                f"{grade} {points}" for grade, points in candidates.CONDITION_POINTS.items()
             ),
             "unit": "points",
             "note": "age and defect evidence earn 100 each beside them",

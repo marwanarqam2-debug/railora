@@ -39,9 +39,7 @@ def _attention(
     notes: list[str] = []
     missing = coverage["minimum_duties_missing"]
     if isinstance(missing, list) and missing:
-        notes.append(
-            f"minimum duties unstaffed: {', '.join(str(duty) for duty in missing)}"
-        )
+        notes.append(f"minimum duties unstaffed: {', '.join(str(duty) for duty in missing)}")
     held = [dispatch for dispatch in dispatches if dispatch.status == "held"]
     for dispatch in held:
         notes.append(
@@ -55,9 +53,7 @@ def _attention(
         )
     for control in controls:
         if control.status == "active":
-            notes.append(
-                f"{control.kind} control live in {control.area}: {control.reason}"
-            )
+            notes.append(f"{control.kind} control live in {control.area}: {control.reason}")
     for case in cases:
         if case.status in ("reported", "searching", "escalated"):
             notes.append(f"{case.kind} case {case.reference} is {case.status}")
@@ -67,9 +63,7 @@ def _attention(
                 f"gate {failure.gate_code} {failure.kind} is a crowd risk "
                 f"({failure.passengers_affected} passengers affected)"
             )
-    uncorrected = [
-        check for check in checks if not check.accurate and check.corrected_min is None
-    ]
+    uncorrected = [check for check in checks if not check.accurate and check.corrected_min is None]
     for check in uncorrected:
         notes.append(f"{check.channel} still inaccurate: {check.discrepancy}")
     if drill_overdue:
@@ -82,9 +76,7 @@ def station_day_digest(store: Store, station_code: str, on_date: str) -> values.
     digest_station = network.require_station_code(store, station_code)
     day = parse_date(on_date, field="date").isoformat()
     coverage = staffing.station_day_coverage(store, digest_station, day)
-    dispatches = dispatching.list_dispatches(
-        store, station_code=digest_station, service_date=day
-    )
+    dispatches = dispatching.list_dispatches(store, station_code=digest_station, service_date=day)
     counts = crowd.list_counts(store, station_code=digest_station, counted_on=day)
     controls = crowd.list_controls(store, station_code=digest_station, starts_on=day)
     cases = [
@@ -92,17 +84,13 @@ def station_day_digest(store: Store, station_code: str, on_date: str) -> values.
         for case in care.list_cases(store, station_code=digest_station)
         if case.reported_on == day
     ]
-    gate_counts = gateline.list_gateline_counts(
-        store, station_code=digest_station, counted_on=day
-    )
+    gate_counts = gateline.list_gateline_counts(store, station_code=digest_station, counted_on=day)
     failures = [
         failure
         for failure in gateline.list_failures(store, station_code=digest_station)
         if failure.failed_on == day
     ]
-    checks = information.list_information_checks(
-        store, station_code=digest_station, checked_on=day
-    )
+    checks = information.list_information_checks(store, station_code=digest_station, checked_on=day)
     inspections = [
         inspection
         for inspection in cleaning.list_cleaning(store, station_code=digest_station)
@@ -111,12 +99,9 @@ def station_day_digest(store: Store, station_code: str, on_date: str) -> values.
     due = evacuation.drills_due(store, day)
     due_entries = due["due"] if isinstance(due["due"], list) else []
     drill_overdue = any(
-        isinstance(entry, dict) and entry.get("station") == digest_station
-        for entry in due_entries
+        isinstance(entry, dict) and entry.get("station") == digest_station for entry in due_entries
     )
-    dispatched = [
-        dispatch for dispatch in dispatches if dispatch.status == "dispatched"
-    ]
+    dispatched = [dispatch for dispatch in dispatches if dispatch.status == "dispatched"]
     passengers = sum(count.passengers for count in gate_counts)
     attention = _attention(
         coverage,
@@ -140,8 +125,7 @@ def station_day_digest(store: Store, station_code: str, on_date: str) -> values.
             "held": sum(1 for dispatch in dispatches if dispatch.status == "held"),
             "mean_delay_min": (
                 round(
-                    sum(dispatch.delay_min or 0 for dispatch in dispatched)
-                    / len(dispatched),
+                    sum(dispatch.delay_min or 0 for dispatch in dispatched) / len(dispatched),
                     1,
                 )
                 if dispatched
@@ -155,16 +139,12 @@ def station_day_digest(store: Store, station_code: str, on_date: str) -> values.
             ),
             "critical_counts": sum(1 for count in counts if count.level == "critical"),
             "controls": len(controls),
-            "active_controls": sum(
-                1 for control in controls if control.status == "active"
-            ),
+            "active_controls": sum(1 for control in controls if control.status == "active"),
         },
         "care": {
             "cases": len(cases),
             "open": sum(
-                1
-                for case in cases
-                if case.status in ("reported", "searching", "escalated")
+                1 for case in cases if case.status in ("reported", "searching", "escalated")
             ),
             "reunited": sum(1 for case in cases if case.status == "reunited"),
         },
@@ -178,9 +158,7 @@ def station_day_digest(store: Store, station_code: str, on_date: str) -> values.
             "checks": len(checks),
             "inaccurate": sum(1 for check in checks if not check.accurate),
             "uncorrected": sum(
-                1
-                for check in checks
-                if not check.accurate and check.corrected_min is None
+                1 for check in checks if not check.accurate and check.corrected_min is None
             ),
         },
         "presentation": {

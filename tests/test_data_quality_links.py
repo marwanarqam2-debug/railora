@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import unittest
 
-from railora import data_quality
-from railora.data_quality_links import LINK_FAMILIES
 from railora_fixtures import RailoraTestCase
 from test_data_quality_refs import ScratchCase, findings_for
+
+from railora import data_quality
+from railora.data_quality_links import LINK_FAMILIES
 
 
 class LinkFamilyWiringTests(RailoraTestCase):
@@ -100,9 +101,7 @@ class PaddedLinkedReferenceTests(ScratchCase):
             "INSERT INTO scratch_own_ref VALUES (' R1', 'TKT-1')",
             "padded_linked_reference",
         )
-        self.assertEqual(
-            (found, len(findings_for(own_ref, "padded_identifier"))), ([], 1)
-        )
+        self.assertEqual((found, len(findings_for(own_ref, "padded_identifier"))), ([], 1))
 
 
 class BlankLinkedReferenceTests(ScratchCase):
@@ -192,12 +191,8 @@ class MalformedChecksumTests(ScratchCase):
 
     def test_null_checksum_is_an_unfrozen_row_not_a_bad_digest(self) -> None:
         self.store.execute("CREATE TABLE scratch_unfrozen (checksum TEXT)")
-        self.store.execute(
-            "INSERT INTO scratch_unfrozen VALUES (NULL), (?)", ("0" * 64,)
-        )
-        self.assertEqual(
-            findings_for(data_quality.report(self.store), "malformed_checksum"), []
-        )
+        self.store.execute("INSERT INTO scratch_unfrozen VALUES (NULL), (?)", ("0" * 64,))
+        self.assertEqual(findings_for(data_quality.report(self.store), "malformed_checksum"), [])
 
 
 class LinkReportDepthTests(ScratchCase):
@@ -211,23 +206,15 @@ class LinkReportDepthTests(ScratchCase):
         self.assertEqual(report["checks_run"], len(by_check))
 
     def test_worst_tables_roll_link_errors_and_warnings_apart(self) -> None:
-        self.store.execute(
-            "CREATE TABLE scratch_rollup (ticket_reference TEXT, owner TEXT)"
-        )
-        self.store.execute(
-            "INSERT INTO scratch_rollup VALUES (' TKT-1', ' '), ('TKT-2', ' ')"
-        )
+        self.store.execute("CREATE TABLE scratch_rollup (ticket_reference TEXT, owner TEXT)")
+        self.store.execute("INSERT INTO scratch_rollup VALUES (' TKT-1', ' '), ('TKT-2', ' ')")
         report = data_quality.report(self.store)
         worst = report["worst_tables"][0]  # type: ignore[index]
         self.assertEqual(worst["table"], "scratch_rollup")
-        self.assertEqual(
-            (worst["errors"], worst["warnings"], worst["issues"]), (1, 2, 3)
-        )
+        self.assertEqual((worst["errors"], worst["warnings"], worst["issues"]), (1, 2, 3))
 
     def test_error_filter_hides_link_warnings_but_keeps_totals(self) -> None:
-        self.store.execute(
-            "CREATE TABLE scratch_filter (priority INTEGER, checksum TEXT)"
-        )
+        self.store.execute("CREATE TABLE scratch_filter (priority INTEGER, checksum TEXT)")
         self.store.execute("INSERT INTO scratch_filter VALUES (0, 'short')")
         filtered = data_quality.report(self.store, min_severity="error")
         visible = {finding["check"] for finding in filtered["findings"]}  # type: ignore[union-attr]
@@ -246,28 +233,20 @@ class LinkCatalogueDepthTests(RailoraTestCase):
 
     def test_link_descriptions_name_the_shape_they_judge(self) -> None:
         catalogued = self.link_entries()
-        self.assertIn(
-            "code references", str(catalogued["padded_code_reference"]["description"])
-        )
+        self.assertIn("code references", str(catalogued["padded_code_reference"]["description"]))
         self.assertIn(
             "linked references",
             str(catalogued["blank_linked_reference"]["description"]),
         )
-        self.assertIn(
-            "hex digest", str(catalogued["malformed_checksum"]["description"])
-        )
+        self.assertIn("hex digest", str(catalogued["malformed_checksum"]["description"]))
         self.assertIn("0 to 3", str(catalogued["level_out_of_range"]["description"]))
 
     def test_only_padded_links_make_the_answer_partial(self) -> None:
         catalogued = self.link_entries()
         partial_makers = {
-            name
-            for name, _severity, _runner in LINK_FAMILIES
-            if catalogued[name]["makes_partial"]
+            name for name, _severity, _runner in LINK_FAMILIES if catalogued[name]["makes_partial"]
         }
-        self.assertEqual(
-            partial_makers, {"padded_code_reference", "padded_linked_reference"}
-        )
+        self.assertEqual(partial_makers, {"padded_code_reference", "padded_linked_reference"})
 
 
 if __name__ == "__main__":

@@ -5,19 +5,18 @@ from __future__ import annotations
 import unittest
 from datetime import date
 
+from railora_fixtures import DAY, ServiceTestCase
+
 from railora import assets, crossings, incidents, observability
 from railora import crossing_events as events
 from railora import crossing_proposals as proposals
 from railora import crossing_reports as reports
 from railora import crossing_risk as risk
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase
 
 
 class CrossingTestCase(ServiceTestCase):
-    def add_crossing(
-        self, code: str = "LC1", **overrides: object
-    ) -> crossings.LevelCrossing:
+    def add_crossing(self, code: str = "LC1", **overrides: object) -> crossings.LevelCrossing:
         crossing_options: dict[str, object] = {
             "name": f"Crossing {code}",
             "section_from": "ALP",
@@ -36,9 +35,7 @@ class CrossingTestCase(ServiceTestCase):
         }
         return crossings.register_crossing(self.store, "sam", code, **crossing_options)  # type: ignore[arg-type]
 
-    def add_passive(
-        self, code: str = "LC2", **overrides: object
-    ) -> crossings.LevelCrossing:
+    def add_passive(self, code: str = "LC2", **overrides: object) -> crossings.LevelCrossing:
         passive: dict[str, object] = {
             "kind": "passive",
             "lights": False,
@@ -108,9 +105,7 @@ class RegisterTests(CrossingTestCase):
         self.assertEqual([entry.code for entry in listed], ["LC1", "LC2"])
         passive = crossings.list_crossings(self.store, crossing_kind="passive")
         self.assertEqual([entry.code for entry in passive], ["LC2"])
-        on_section = crossings.list_crossings(
-            self.store, section_from="BRK", section_to="CRD"
-        )
+        on_section = crossings.list_crossings(self.store, section_from="BRK", section_to="CRD")
         self.assertEqual(on_section, [])
 
     def test_asset_link_rules_and_inspection_clock(self) -> None:
@@ -196,9 +191,7 @@ class RegisterTests(CrossingTestCase):
             cleared_min=parse_clock("09:00"),
             note="driver traced",
         )
-        closed = crossings.close_crossing(
-            self.store, "sam", "LC1", reason="road diverted"
-        )
+        closed = crossings.close_crossing(self.store, "sam", "LC1", reason="road diverted")
         self.assertEqual(closed.status, "closed")
         with self.assert_error("crossing_closed"):
             crossings.inspect_crossing(
@@ -284,9 +277,7 @@ class EventTests(CrossingTestCase):
         self.assertEqual(history["open_events"], 2)
         self.assertEqual(history["near_misses"], 1)
         self.assertEqual(history["misuse_events"], 1)
-        listed = events.list_events(
-            self.store, event_status="open", event_kind="near_miss"
-        )
+        listed = events.list_events(self.store, event_status="open", event_kind="near_miss")
         self.assertEqual(len(listed), 1)
         self.assertEqual(listed[0].incident_id, incident.id)
 
@@ -340,9 +331,7 @@ class RiskTests(CrossingTestCase):
     def test_high_band_needs_recommendation(self) -> None:
         self.add_crossing()
         with self.assert_error("assessment_recommendation"):
-            risk.assess_crossing(
-                self.store, "sam", "LC1", assessed_on=DAY, assessor="jo"
-            )
+            risk.assess_crossing(self.store, "sam", "LC1", assessed_on=DAY, assessor="jo")
 
     def test_preview_what_if(self) -> None:
         self.add_crossing()
@@ -355,9 +344,7 @@ class RiskTests(CrossingTestCase):
 
 
 class ProposalTests(CrossingTestCase):
-    def propose(
-        self, code: str = "LC1", **overrides: object
-    ) -> proposals.CrossingProposal:
+    def propose(self, code: str = "LC1", **overrides: object) -> proposals.CrossingProposal:
         proposal_options: dict[str, object] = {
             "kind": "upgrade",
             "title": "Fit barriers at Mill Lane",
@@ -396,9 +383,7 @@ class ProposalTests(CrossingTestCase):
                 decided_on=DAY,
             )
         with self.assert_error("crossing_proposal_not_approved"):
-            proposals.complete_proposal(
-                self.store, "sam", proposal.reference, barriers=True
-            )
+            proposals.complete_proposal(self.store, "sam", proposal.reference, barriers=True)
         proposals.decide_proposal(
             self.store,
             "jo",
@@ -413,9 +398,7 @@ class ProposalTests(CrossingTestCase):
             self.store, "sam", proposal.reference, barriers=True
         )
         self.assertEqual(completed.status, "completed")
-        self.assertEqual(
-            crossings.get_crossing(self.store, "LC1").protection, "barriers"
-        )
+        self.assertEqual(crossings.get_crossing(self.store, "LC1").protection, "barriers")
 
     def test_closure_proposal_closes_crossing(self) -> None:
         self.add_passive()

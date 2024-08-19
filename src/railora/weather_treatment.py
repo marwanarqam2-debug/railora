@@ -118,9 +118,7 @@ def _service_clashes(
     ):
         service_window = stock.service_window(treatment_service)
         if service_window and weather.windows_overlap(service_window, window):
-            clashes.append(
-                f"service {treatment_service.code} on {treatment_service.service_date}"
-            )
+            clashes.append(f"service {treatment_service.code} on {treatment_service.service_date}")
     return clashes
 
 
@@ -162,12 +160,8 @@ def _require_clear(
         (section.id,),
     ):
         possession_window = (
-            weather.moment(
-                str(treatment_row["possession_date"]), int(treatment_row["start_min"])
-            ),
-            weather.moment(
-                str(treatment_row["possession_date"]), int(treatment_row["end_min"])
-            ),
+            weather.moment(str(treatment_row["possession_date"]), int(treatment_row["start_min"])),
+            weather.moment(str(treatment_row["possession_date"]), int(treatment_row["end_min"])),
         )
         if weather.windows_overlap(possession_window, window):
             raise ConflictError(
@@ -244,9 +238,7 @@ def plan_run(
             )
         treatment_reading: weather.WeatherReading | None = None
         if reading_reference:
-            treatment_reading = weather.active_reading(
-                store, reading_reference, "treated under"
-            )
+            treatment_reading = weather.active_reading(store, reading_reference, "treated under")
             answers = _KIND_ANSWERS[run_kind][0]
             if treatment_reading.phenomenon not in answers:
                 raise ValidationError(
@@ -349,9 +341,7 @@ def transition_run(
                 code="treatment_state",
             )
         if wanted == "authorised":
-            second_person(
-                who, treatment_run.planned_by, "authorising needs a second person"
-            )
+            second_person(who, treatment_run.planned_by, "authorising needs a second person")
             treatment_section = network.get_section(store, treatment_run.section_id)
             _require_clear(
                 store,
@@ -421,9 +411,7 @@ list_runs = records.list_factory(
     "t.run_on, t.start_min, t.reference",
     (
         records.choice_filter("status", "t.status", TREATMENT_STATUSES, field="status"),
-        records.choice_filter(
-            "kind", "t.kind", TREATMENT_KINDS, field="treatment kind"
-        ),
+        records.choice_filter("kind", "t.kind", TREATMENT_KINDS, field="treatment kind"),
         records.date_filter("on_date", "t.run_on"),
         records.code_filter("unit_code", "t.unit_code", field="unit code"),
         records.code_filter("driver_code", "t.driver_code", field="driver code"),
@@ -447,13 +435,10 @@ def adhesion_state(
         and treatment_reading.adhesion_risk is not None
         and (
             treatment_reading.section_id == state_section.id
-            or treatment_reading.station_code
-            in (state_section.from_code, state_section.to_code)
+            or treatment_reading.station_code in (state_section.from_code, state_section.to_code)
         )
-        and weather.moment(treatment_reading.valid_on, treatment_reading.start_min)
-        <= judged_at
-        and judged_at
-        < weather.moment(treatment_reading.valid_on, treatment_reading.end_min) + 1440
+        and weather.moment(treatment_reading.valid_on, treatment_reading.start_min) <= judged_at
+        and judged_at < weather.moment(treatment_reading.valid_on, treatment_reading.end_min) + 1440
     ]
     treatment_latest = max(
         treatment_candidates,
@@ -473,9 +458,7 @@ def adhesion_state(
             section_from=state_section.from_code,
             section_to=state_section.to_code,
         )
-        if treatment_run.ends_at
-        <= judged_at
-        < treatment_run.ends_at + _TREATMENT_EFFECT_MIN
+        if treatment_run.ends_at <= judged_at < treatment_run.ends_at + _TREATMENT_EFFECT_MIN
     ]
     treatment = max(recent, key=lambda run: run.ends_at, default=None)
     reduction = _KIND_ANSWERS[treatment.kind][1] if treatment else 0

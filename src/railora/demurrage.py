@@ -12,8 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-import railora.errors as errors
-from railora import records, values, wagon_cycles
+from railora import errors, records, values, wagon_cycles
 from railora.records import insert_register, money_fields
 from railora.store import Store
 
@@ -104,9 +103,7 @@ def demurrage_quote(
     end = values.parse_date(end_text, field="as-of date")
     arrived = date.fromisoformat(assignment.arrived_on)
     if end < arrived:
-        raise errors.ConflictError(
-            "as-of date is before arrival", code="demurrage_dates"
-        )
+        raise errors.ConflictError("as-of date is before arrival", code="demurrage_dates")
     dwell = (end - arrived).days
     chargeable = max(0, dwell - free)
     return {
@@ -134,9 +131,7 @@ def assess_demurrage(
 ) -> Demurrage:
     """Assess demurrage once, on a released assignment, amount frozen."""
     assessed = (
-        values.parse_date(assessed_on, field="assessed date")
-        if assessed_on
-        else date.today()
+        values.parse_date(assessed_on, field="assessed date") if assessed_on else date.today()
     )
     with store.mutation(actor) as who:
         assignment = wagon_cycles.get_assignment(store, assignment_reference)

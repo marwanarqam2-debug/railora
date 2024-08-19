@@ -8,10 +8,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from railora_fixtures import DAY, TicketingTestCase, build_service
+
 from railora import interchange, network, reports, timetable, weather, weather_seasons
 from railora.errors import StorageError, ValidationError
 from railora.store import Store
-from railora_fixtures import DAY, TicketingTestCase, build_service
 
 
 class ReportInterchangeTests(TicketingTestCase):
@@ -33,9 +34,7 @@ class ReportInterchangeTests(TicketingTestCase):
         board = reports.departure_board(self.store, "ALP", DAY)
         self.assertEqual(board[0]["service"], "IC1")
         self.assertEqual(board[0]["destination"], "CRD")
-        load = reports.service_load(
-            self.store, timetable.get_service(self.store, "IC1", DAY)
-        )
+        load = reports.service_load(self.store, timetable.get_service(self.store, "IC1", DAY))
         self.assertEqual(load["sold"], 2)
         self.assertEqual(load["remaining"], 8)
         self.assertEqual(load["load_percent"], 20.0)
@@ -156,9 +155,7 @@ class ReportInterchangeTests(TicketingTestCase):
 
     def test_import_rejects_wrong_format(self) -> None:
         with self.assertRaises(ValidationError):
-            interchange.import_network(
-                self.store, "pat", {"format": "other", "version": 1}
-            )
+            interchange.import_network(self.store, "pat", {"format": "other", "version": 1})
 
     def test_csv_export_escapes_formulas(self) -> None:
         network.add_station(self.store, "sam", "EVL", "=2+2", platforms=1)

@@ -10,17 +10,16 @@ from __future__ import annotations
 
 import unittest
 
-from railora import data_quality
 from railora_fixtures import ServiceTestCase
 from test_data_quality_refs import findings_for
+
+from railora import data_quality
 
 
 class InvalidDateTests(ServiceTestCase):
     def test_impossible_service_date_is_an_error(self) -> None:
         self.corrupt()
-        self.store.execute(
-            "UPDATE services SET service_date = '2026-02-30' WHERE code = 'IC1'"
-        )
+        self.store.execute("UPDATE services SET service_date = '2026-02-30' WHERE code = 'IC1'")
         impossible_date = data_quality.report(self.store)
         invalid = findings_for(impossible_date, "invalid_date")
         self.assertEqual(len(invalid), 1)
@@ -39,9 +38,7 @@ class InvalidDateTests(ServiceTestCase):
 
     def test_seeded_dates_are_all_real(self) -> None:
         self.assertEqual(
-            data_quality.invalid_date_checks(
-                self.store, data_quality._schema(self.store)
-            ),
+            data_quality.invalid_date_checks(self.store, data_quality._schema(self.store)),
             [],
         )
 
@@ -61,9 +58,7 @@ class NegativeMinutesTests(ServiceTestCase):
     def test_delay_min_is_signed_and_unflagged(self) -> None:
         self.assertIn("delay_min", data_quality.SIGNED_MINUTE_COLUMNS)
         self.assertEqual(
-            data_quality.negative_minutes_checks(
-                self.store, data_quality._schema(self.store)
-            ),
+            data_quality.negative_minutes_checks(self.store, data_quality._schema(self.store)),
             [],
         )
 
@@ -78,9 +73,7 @@ class BasisPointTests(ServiceTestCase):
             "VALUES ('AA-BAD', 'HOME', 14000, '2026-01-01', '2027-12-31', 'draft', 'sam', "
             "'2026-12-24T08:00:00+00:00')"
         )
-        warnings = findings_for(
-            data_quality.report(self.store), "basis_points_out_of_range"
-        )
+        warnings = findings_for(data_quality.report(self.store), "basis_points_out_of_range")
         self.assertEqual(len(warnings), 1)
         self.assertEqual(warnings[0]["column"], "share_bp")
         self.assertEqual(warnings[0]["severity"], "warning")
@@ -88,9 +81,7 @@ class BasisPointTests(ServiceTestCase):
     def test_adjustment_bp_is_signed_and_unflagged(self) -> None:
         self.assertIn("adjustment_bp", data_quality.SIGNED_BP_COLUMNS)
         self.assertEqual(
-            data_quality.basis_point_checks(
-                self.store, data_quality._schema(self.store)
-            ),
+            data_quality.basis_point_checks(self.store, data_quality._schema(self.store)),
             [],
         )
 

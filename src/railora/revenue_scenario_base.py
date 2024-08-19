@@ -91,10 +91,6 @@ def elasticity_scenario(
             revenue_delta=after - before,
         ),
         "revenue_delta_cents": after - before,
-        "verdict": "earns"
-        if after > before
-        else "costs"
-        if after < before
-        else "neutral",
+        "verdict": "earns" if after > before else "costs" if after < before else "neutral",
         "partial": after < before,
     }

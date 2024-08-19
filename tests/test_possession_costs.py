@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import unittest
 
-from railora import possession_costs, possession_reports, possessions
 from railora_fixtures import DAY, ServiceTestCase
+
+from railora import possession_costs, possession_reports, possessions
 
 
 class PossessionCostTests(ServiceTestCase):
@@ -28,16 +29,12 @@ class PossessionCostTests(ServiceTestCase):
         return draft
 
     def approve_possession(self) -> None:
-        possessions.transition_possession(
-            self.store, "pat", self.possession.id, "approved"
-        )
+        possessions.transition_possession(self.store, "pat", self.possession.id, "approved")
 
     def summary(self) -> dict[str, object]:
         return possession_costs.cost_summary(self.store, self.possession.id)
 
-    def record(
-        self, category: str = "labour", amount: int = 40000
-    ) -> possession_costs.CostEntry:
+    def record(self, category: str = "labour", amount: int = 40000) -> possession_costs.CostEntry:
         return possession_costs.record_cost(
             self.store,
             "sam",
@@ -125,20 +122,14 @@ class PossessionCostTests(ServiceTestCase):
     def test_completed_possession_still_records_costs(self) -> None:
         self.estimate()
         self.approve_possession()
-        possessions.transition_possession(
-            self.store, "sam", self.possession.id, "active"
-        )
-        possessions.transition_possession(
-            self.store, "sam", self.possession.id, "completed"
-        )
+        possessions.transition_possession(self.store, "sam", self.possession.id, "active")
+        possessions.transition_possession(self.store, "sam", self.possession.id, "completed")
         self.assertEqual(self.record().amount_cents, 40000)
         with self.assert_error("possession_not_estimable"):
             self.estimate(category="plant", approve=False)
 
     def test_cancelled_possession_refuses_costs(self) -> None:
-        possessions.transition_possession(
-            self.store, "sam", self.possession.id, "cancelled"
-        )
+        possessions.transition_possession(self.store, "sam", self.possession.id, "cancelled")
         with self.assert_error("possession_not_estimable"):
             self.estimate(approve=False)
         with self.assert_error("possession_not_recordable"):

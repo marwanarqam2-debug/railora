@@ -21,14 +21,6 @@ from datetime import date, timedelta
 from railora import assets, records, structures, values
 from railora.errors import ConflictError, Transitions
 from railora.store import Store, utc_now_iso
-from railora.structure_works import WORK_KINDS as WORK_KINDS
-from railora.structure_works import WORK_STATUSES as WORK_STATUSES
-from railora.structure_works import StructureWork as StructureWork
-from railora.structure_works import get_work as get_work
-from railora.structure_works import list_works as list_works
-from railora.structure_works import plan_work as plan_work
-from railora.structure_works import transition_work as transition_work
-from railora.structures import linked_defect_id as linked_defect_id
 
 REGIMES = ("principal", "detailed", "general")
 # Examination cycles in days: principal every six years, detailed
@@ -109,12 +101,8 @@ class StructureDefect(structures.ReferencedStructureRecord):
 
     def dated_dict(self, on_day: date) -> values.Report:
         entry = self.to_dict()
-        entry["overdue"] = self.status != "closed" and self.remedial_due_on < str(
-            on_day
-        )
-        entry["days_overdue"] = max(
-            0, (on_day - date.fromisoformat(self.remedial_due_on)).days
-        )
+        entry["overdue"] = self.status != "closed" and self.remedial_due_on < str(on_day)
+        entry["days_overdue"] = max(0, (on_day - date.fromisoformat(self.remedial_due_on)).days)
         return entry
 
 
@@ -203,16 +191,12 @@ def record_inspection(
             code="structure_inspection_findings",
         )
     category = (
-        values.require_choice(
-            defect_category, DEFECT_CATEGORIES, field="defect_category"
-        )
+        values.require_choice(defect_category, DEFECT_CATEGORIES, field="defect_category")
         if defect_category
         else None
     )
     defect_level = (
-        values.int_range(defect_grade, "defect_grade", 1, 5)
-        if defect_grade is not None
-        else None
+        values.int_range(defect_grade, "defect_grade", 1, 5) if defect_grade is not None else None
     )
     if (category is None) != (defect_level is None):
         raise ConflictError(
@@ -389,9 +373,7 @@ def report_defect(
                     "the linked inspection examined another structure",
                     code="structure_defect_inspection",
                 )
-        possession = structures.possession_for_section(
-            store, possession_id, structure.section_id
-        )
+        possession = structures.possession_for_section(store, possession_id, structure.section_id)
         return insert_defect(
             store,
             who,
@@ -468,11 +450,7 @@ def transition_defect(
             possession = structures.possession_for_section(
                 store, possession_id, structure.section_id
             )
-            return {
-                "possession_id": possession
-                if possession is not None
-                else defect.possession_id
-            }
+            return {"possession_id": possession if possession is not None else defect.possession_id}
         return {}
 
     defect_spec = records.TransitionSpec(

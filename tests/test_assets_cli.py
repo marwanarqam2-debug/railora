@@ -71,9 +71,7 @@ class AssetsCliTests(ServiceTestCase):
             "asset", "inspection-plan", "--on", DAY, "--horizon-days", "365"
         )
         assert "RAIL9" in str(inspection_plan)
-        renewal_plan = self.cli_ok(
-            "asset", "renewal-plan", "--on", DAY, "--horizon-days", "3650"
-        )
+        renewal_plan = self.cli_ok("asset", "renewal-plan", "--on", DAY, "--horizon-days", "3650")
         assert isinstance(renewal_plan, dict) and renewal_plan
 
     def test_inspect_and_inspection_history(self) -> None:
@@ -98,14 +96,9 @@ class AssetsCliTests(ServiceTestCase):
             "--estimate",
             "42000.75",
         )
-        assert (
-            raised["asset_code"] == "RAIL9"
-            and raised["estimated_cost_cents"] == 4200075
-        )
+        assert raised["asset_code"] == "RAIL9" and raised["estimated_cost_cents"] == 4200075
         reference = str(raised["reference"])
-        listed = self.cli_list(
-            "asset", "work-list", "--asset", "RAIL9", "--status", "open"
-        )
+        listed = self.cli_list("asset", "work-list", "--asset", "RAIL9", "--status", "open")
         assert [row["reference"] for row in listed] == [reference]
         completed = self.cli_ok(
             "asset",

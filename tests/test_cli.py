@@ -81,9 +81,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(route["distance_m"], 18400)
 
     def test_missing_actor_is_exit_2_with_stable_code(self) -> None:
-        code, _, err = self.run_cli(
-            "--json", "station", "add", "ALP", "Alpine", "--platforms", "4"
-        )
+        code, _, err = self.run_cli("--json", "station", "add", "ALP", "Alpine", "--platforms", "4")
         self.assertEqual(code, 2)
         self.assertEqual(json.loads(err)["error"], "actor_required")
 

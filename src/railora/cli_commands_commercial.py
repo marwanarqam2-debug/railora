@@ -76,9 +76,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
         "change-class": presented(
             ticket_changes.change_ticket_class, "actor", "reference", "travel_class"
         ),
-        "exchange": presented(
-            exchanges.exchange_ticket, "actor", "reference", "service", "date"
-        ),
+        "exchange": presented(exchanges.exchange_ticket, "actor", "reference", "service", "date"),
         "penalty-issue": lambda a, s: penalties.issue_notice(
             s,
             a.actor,
@@ -108,9 +106,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             on_date=a.on_date,
             note=a.note or "",
         ).to_dict(),
-        "penalty-pay": presented(
-            penalties.pay_notice, "actor", "reference", on_date=None
-        ),
+        "penalty-pay": presented(penalties.pay_notice, "actor", "reference", on_date=None),
         "penalty-overdue": call(penalties.overdue_notices, "on_date"),
         "penalty-report": call(penalties.penalty_report, "from_date", "to_date"),
         "waitlist-join": lambda a, s: waitlist.join_waitlist(
@@ -127,9 +123,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             expires_on=a.expires,
         ).to_dict(),
         "waitlist-list": lambda a, s: dicts(
-            waitlist.list_entries(
-                s, service_code=a.service, service_date=a.date, status=a.status
-            )
+            waitlist.list_entries(s, service_code=a.service, service_date=a.date, status=a.status)
         ),
         "waitlist-show": presented(waitlist.get_entry, "reference"),
         "waitlist-cancel": presented(waitlist.cancel_entry, "actor", "reference"),
@@ -153,12 +147,8 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             hold_expires_on="hold_expires",
         ),
         "group-member-add": call(groups.add_member, "actor", "reference", "passenger"),
-        "group-member-remove": call(
-            groups.remove_member, "actor", "reference", "passenger"
-        ),
-        "group-confirm": presented(
-            groups.confirm_group, "actor", "reference", on_date=None
-        ),
+        "group-member-remove": call(groups.remove_member, "actor", "reference", "passenger"),
+        "group-confirm": presented(groups.confirm_group, "actor", "reference", on_date=None),
         "group-pay": presented(group_lifecycle.pay_group, "actor", "reference"),
         "group-cancel": presented(group_lifecycle.cancel_group, "actor", "reference"),
         "group-show": call(groups.group_detail, "reference"),
@@ -168,9 +158,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
         ),
         "group-report": call(groups.group_report, "from_date", "to_date"),
         "group-occupancy": call(groups.group_occupancy, "service", "date"),
-        "bike-capacity": call(
-            bicycles.set_capacity, "actor", "service", "date", spaces=None
-        ),
+        "bike-capacity": call(bicycles.set_capacity, "actor", "service", "date", spaces=None),
         "bike-spaces": call(bicycles.capacity_view, "service", "date"),
         "bike-reserve": lambda a, s: bicycles.reserve_bike(
             s,
@@ -178,9 +166,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             a.reference,
             booked_on=a.booked_on,
             fee_cents=(
-                parse_money_cents(a.fee, field="fee")
-                if a.fee
-                else bicycles.DEFAULT_FEE_CENTS
+                parse_money_cents(a.fee, field="fee") if a.fee else bicycles.DEFAULT_FEE_CENTS
             ),
         ).to_dict(),
         "bike-check-in": _bike_transition("checked_in"),
@@ -188,9 +174,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
         "bike-no-show": _bike_transition("no_show"),
         "bike-show": presented(bicycles.get_reservation, "reference"),
         "bike-summary": call(bicycles.service_bike_summary, "service", "date"),
-        "bike-leg": call(
-            bicycles.leg_availability, "service", "date", "origin", "destination"
-        ),
+        "bike-leg": call(bicycles.leg_availability, "service", "date", "origin", "destination"),
         "bike-list": lambda a, s: dicts(
             bicycles.list_reservations(
                 s, service_code=a.service, service_date=a.date, status=a.status
@@ -211,9 +195,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
         ).to_dict(),
         "balance": call(loyalty.points_balance, "code", on_date=None),
         "earn": call(loyalty.earn_points, "actor", "code", "reference", earned_on=None),
-        "redeem": presented(
-            loyalty.redeem_points, "actor", "code", points=None, redeemed_on=None
-        ),
+        "redeem": presented(loyalty.redeem_points, "actor", "code", points=None, redeemed_on=None),
         "voucher-apply": call(
             loyalty_vouchers.apply_voucher,
             "actor",
@@ -249,9 +231,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             a.code,
             price_cents=parse_money_cents(a.price, field="price"),
         ).to_dict(),
-        "order-place": presented(
-            catering.place_order, "actor", "reference", placed_on=None
-        ),
+        "order-place": presented(catering.place_order, "actor", "reference", placed_on=None),
         "line-add": call(catering.add_line, "actor", "reference", "code", qty=None),
         "line-remove": call(catering.remove_line, "actor", "reference", "code"),
         "order-prepare": lambda a, s: catering.transition_order(
@@ -286,9 +266,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             **_travel_class(a),
         ).to_dict(),
         "show": presented(passes.get_pass, "reference"),
-        "list": lambda a, s: dicts(
-            passes.list_passes(s, status=a.status, valid_on=a.valid_on)
-        ),
+        "list": lambda a, s: dicts(passes.list_passes(s, status=a.status, valid_on=a.valid_on)),
         "validate": call(
             passes.validate_pass,
             "reference",
@@ -306,9 +284,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             reason=None,
         ),
         "freezes": lambda a, s: dicts(pass_changes.list_freezes(s, a.reference)),
-        "extend": presented(
-            pass_changes.extend_pass, "actor", "reference", duration_days="days"
-        ),
+        "extend": presented(pass_changes.extend_pass, "actor", "reference", duration_days="days"),
         "report": call(passes.pass_report, "from_date", "to_date"),
     },
     "inspection": INSPECTION_COMMANDS,
@@ -323,9 +299,7 @@ COMMERCIAL_COMMANDS: dict[str, dict[str, Handler]] = {
             overbook_allowance=a.overbook,
             **_travel_class(a),
         ),
-        "show": lambda a, s: inventory.inventory_view(
-            s, a.service, a.date, **_travel_class(a)
-        ),
+        "show": lambda a, s: inventory.inventory_view(s, a.service, a.date, **_travel_class(a)),
         "list": call(
             inventory_reports.list_inventory,
             service_code="service",

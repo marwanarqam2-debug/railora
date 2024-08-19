@@ -50,16 +50,12 @@ class SeasonalActivation(records.ReferencedRecord):
         return weather.moment(self.activated_on, self.activated_min)
 
     def covers_day(self, day: str) -> bool:
-        return self.activated_on <= day and (
-            self.ended_on is None or day <= self.ended_on
-        )
+        return self.activated_on <= day and (self.ended_on is None or day <= self.ended_on)
 
     def presentation_extra(self) -> values.Report:
         return {
             "activated_at": values.format_clock(self.activated_min),
-            "ended_at": values.format_clock(self.ended_min)
-            if self.ended_min is not None
-            else None,
+            "ended_at": values.format_clock(self.ended_min) if self.ended_min is not None else None,
             "manual": self.reading_id is None,
         }
 
@@ -79,18 +75,14 @@ get_activation = records.reference_getter(
 )
 
 
-def threshold_failures(
-    plan: SeasonalPlan, reading: weather.WeatherReading
-) -> list[str]:
+def threshold_failures(plan: SeasonalPlan, reading: weather.WeatherReading) -> list[str]:
     """Every stated threshold a reading fails, named for the refusal."""
     failures = []
     if reading.phenomenon != plan.trigger_phenomenon:
         failures.append(
             f"phenomenon {reading.phenomenon} is not the plan's {plan.trigger_phenomenon}"
         )
-    if weather.severity_rank(reading.severity) < weather.severity_rank(
-        plan.trigger_severity
-    ):
+    if weather.severity_rank(reading.severity) < weather.severity_rank(plan.trigger_severity):
         failures.append(f"severity {reading.severity} is under {plan.trigger_severity}")
     activations_checks = (
         (
@@ -189,9 +181,7 @@ def activate_plan(
                 )
         else:
             if not why:
-                raise ValidationError(
-                    "manual activation states its reason", code="season_manual"
-                )
+                raise ValidationError("manual activation states its reason", code="season_manual")
             second_person(who, authorised_by, "manual activation needs an authoriser")
         reference = records.new_reference(store, "seasonal_activations", "SA")
         store.execute(
@@ -241,9 +231,7 @@ def end_activation(
                 code="season_state",
             )
         if weather.moment(finish_day, finish_min) <= activation.starts_at:
-            raise ValidationError(
-                "an activation ends after it starts", code="season_window"
-            )
+            raise ValidationError("an activation ends after it starts", code="season_window")
         store.execute(
             "UPDATE seasonal_activations SET status = 'ended', ended_on = ?, "
             "ended_min = ?, ended_by = ?, reason = ? WHERE id = ?",
@@ -255,9 +243,7 @@ def end_activation(
                 activation.id,
             ),
         )
-        store.audit(
-            who, "weather.season_end", "seasonal_plan", activation.plan_code, reference
-        )
+        store.audit(who, "weather.season_end", "seasonal_plan", activation.plan_code, reference)
     return get_activation(store, reference)
 
 
@@ -271,9 +257,7 @@ list_activations = records.list_factory(
             "a.plan_code",
             lambda store, code: get_plan(store, code).code if code else None,
         ),
-        records.choice_filter(
-            "status", "a.status", ACTIVATION_STATUSES, field="status"
-        ),
+        records.choice_filter("status", "a.status", ACTIVATION_STATUSES, field="status"),
     ),
 )
 
@@ -304,9 +288,7 @@ def seasonal_impact(store: Store, on_date: str) -> values.Report:
         if activations_row.speed_cap_kmh is not None
     ]
     cap = min(caps) if caps else None
-    extra_per_leg = sum(
-        activations_row.extra_minutes_per_leg for activations_row in covering
-    )
+    extra_per_leg = sum(activations_row.extra_minutes_per_leg for activations_row in covering)
     sections = network.sections_by_pair(store)
     leg_entries: list[values.Report] = []
     for activations_service in timetable.list_services(
@@ -342,16 +324,12 @@ def seasonal_impact(store: Store, on_date: str) -> values.Report:
         "extra_minutes_per_leg": extra_per_leg,
         "services": leg_entries,
         "extra_minutes_total": sum(
-            records.as_int(activations_entry["extra_minutes"])
-            for activations_entry in leg_entries
+            records.as_int(activations_entry["extra_minutes"]) for activations_entry in leg_entries
         ),
         "conflicts": sum(
-            1
-            for activations_entry in leg_entries
-            if activations_entry["verdict"] == "conflict"
+            1 for activations_entry in leg_entries if activations_entry["verdict"] == "conflict"
         ),
         "partial": any(
-            activations_entry["verdict"] == "conflict"
-            for activations_entry in leg_entries
+            activations_entry["verdict"] == "conflict" for activations_entry in leg_entries
         ),
     }

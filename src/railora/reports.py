@@ -133,9 +133,7 @@ def departure_board(
     return board
 
 
-def revenue_by_fare(
-    store: Store, *, service_date: str | None = None
-) -> list[values.Report]:
+def revenue_by_fare(store: Store, *, service_date: str | None = None) -> list[values.Report]:
     day = parse_date(service_date, field="date").isoformat() if service_date else None
     return store.query(
         "SELECT f.code AS fare, COUNT(*) AS tickets, "
@@ -237,9 +235,7 @@ def punctuality(store: Store, from_date: str, to_date: str) -> values.Report:
         end,
         services_affected=len(services),
         incidents=sum(records.as_int(item["incidents"]) for item in services),
-        total_delay_min=sum(
-            records.as_int(item["total_delay_min"]) for item in services
-        ),
+        total_delay_min=sum(records.as_int(item["total_delay_min"]) for item in services),
         services=services,
     )
 
@@ -260,9 +256,7 @@ def possession_calendar(store: Store, from_date: str, to_date: str) -> values.Re
     minutes_by_status: dict[str, int] = {}
     for row in possession_rows:
         duration = int(row["end_min"]) - int(row["start_min"])
-        minutes_by_status[row["status"]] = (
-            minutes_by_status.get(row["status"], 0) + duration
-        )
+        minutes_by_status[row["status"]] = minutes_by_status.get(row["status"], 0) + duration
         days.setdefault(row["date"], []).append(
             {
                 "id": row["id"],
@@ -279,10 +273,7 @@ def possession_calendar(store: Store, from_date: str, to_date: str) -> values.Re
         end,
         possessions=len(possession_rows),
         minutes_by_status=minutes_by_status,
-        days=[
-            {"date": day, "possessions": entries}
-            for day, entries in sorted(days.items())
-        ],
+        days=[{"date": day, "possessions": entries} for day, entries in sorted(days.items())],
     )
 
 

@@ -27,9 +27,7 @@ REVIEW_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "rule_spread": (
             "rule spread",
-            (
-                "Deepest discount to steepest surcharge across the live pricing rule set as a whole."
-            ),
+            ("Deepest discount to steepest surcharge across the live pricing rule set as a whole."),
         ),
         "credit_review_term": (
             "credit review",
@@ -40,27 +38,19 @@ REVIEW_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "settlement_review_term": (
             "settlement review",
-            (
-                "Runs settled dated through a quarter, traced to frozen lines per operator."
-            ),
+            ("Runs settled dated through a quarter, traced to frozen lines per operator."),
         ),
         "recovery_review_term": (
             "recovery review",
-            (
-                "Survey leakage beside penalty recovery, inspection planned to a target rate."
-            ),
+            ("Survey leakage beside penalty recovery, inspection planned to a target rate."),
         ),
         "member_value_term": (
             "member value",
-            (
-                "Tier standing, points liability and loyalty rules sized to rewarded travellers."
-            ),
+            ("Tier standing, points liability and loyalty rules sized to rewarded travellers."),
         ),
         "mix_shift": (
             "mix shift",
-            (
-                "Revenue shares moving between streams, named when penalties replace fare income."
-            ),
+            ("Revenue shares moving between streams, named when penalties replace fare income."),
         ),
     }
 )

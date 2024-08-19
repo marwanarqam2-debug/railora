@@ -4,17 +4,16 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import ServiceTestCase
+
 from railora import data_quality
 from railora.observability_metrics import metrics_text
-from railora_fixtures import ServiceTestCase
 
 
 class DataQualityMetricsTests(ServiceTestCase):
     def assert_gauges(self, exposition: str, expected: dict[str, int]) -> None:
         for check, value in expected.items():
-            self.assertIn(
-                f'railora_data_quality_by_check{{check="{check}"}} {value}', exposition
-            )
+            self.assertIn(f'railora_data_quality_by_check{{check="{check}"}} {value}', exposition)
 
     def test_clean_database_publishes_zero_series(self) -> None:
         text = metrics_text(self.store)
@@ -23,11 +22,7 @@ class DataQualityMetricsTests(ServiceTestCase):
         for family, _severity, _runner in data_quality.FAMILIES:
             self.assertIn(f'railora_data_quality_by_check{{check="{family}"}} 0', text)
         self.assertIn('railora_data_quality_by_check{check="foreign_key"} 0', text)
-        scanned = [
-            line
-            for line in text.splitlines()
-            if line.startswith("railora_tables_scanned ")
-        ]
+        scanned = [line for line in text.splitlines() if line.startswith("railora_tables_scanned ")]
         self.assertEqual(len(scanned), 1)
         self.assertGreater(int(scanned[0].split()[1]), 200)
 
@@ -140,10 +135,14 @@ class DataQualityMetricsTests(ServiceTestCase):
         ),
         (
             "implications",
-            "CREATE TABLE scratch_implication_gauges (status TEXT, escalation_reason TEXT, "
-            "consignment_id INTEGER, flow_id INTEGER, lease_id INTEGER)",
-            "INSERT INTO scratch_implication_gauges VALUES ('escalated', NULL, 1, 2, NULL), "
-            "('open', NULL, 1, NULL, NULL)",
+            (
+                "CREATE TABLE scratch_implication_gauges (status TEXT, escalation_reason TEXT, "
+                "consignment_id INTEGER, flow_id INTEGER, lease_id INTEGER)"
+            ),
+            (
+                "INSERT INTO scratch_implication_gauges VALUES ('escalated', NULL, 1, 2, NULL), "
+                "('open', NULL, 1, NULL, NULL)"
+            ),
             {
                 "status_reason_missing": 1,
                 "exactly_one_link": 1,
@@ -152,10 +151,14 @@ class DataQualityMetricsTests(ServiceTestCase):
         ),
         (
             "correspondences",
-            "CREATE TABLE scratch_correspondence_gauges (kind TEXT, voltage_v INTEGER, "
-            "quantity_kg INTEGER)",
-            "INSERT INTO scratch_correspondence_gauges VALUES ('delivery', 0, -5), "
-            "('neutral', 0, 800)",
+            (
+                "CREATE TABLE scratch_correspondence_gauges (kind TEXT, voltage_v INTEGER, "
+                "quantity_kg INTEGER)"
+            ),
+            (
+                "INSERT INTO scratch_correspondence_gauges VALUES ('delivery', 0, -5), "
+                "('neutral', 0, 800)"
+            ),
             {
                 "neutral_voltage_mismatch": 1,
                 "movement_sign_mismatch": 1,
@@ -165,8 +168,10 @@ class DataQualityMetricsTests(ServiceTestCase):
         (
             "conditions",
             "CREATE TABLE scratch_condition_gauges (status TEXT, closed_on TEXT, approved_by TEXT)",
-            "INSERT INTO scratch_condition_gauges VALUES ('closed', NULL, NULL), "
-            "('approved', NULL, NULL)",
+            (
+                "INSERT INTO scratch_condition_gauges VALUES ('closed', NULL, NULL), "
+                "('approved', NULL, NULL)"
+            ),
             {
                 "status_date_mismatch": 1,
                 "approval_without_approver": 1,

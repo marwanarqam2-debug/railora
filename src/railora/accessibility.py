@@ -91,12 +91,8 @@ def set_profile(
     notes: str = "",
 ) -> AccessibilityProfile:
     """Record or replace a station's accessibility profile."""
-    route = values.require_choice(
-        step_free_route, STEP_FREE_ROUTES, field="step_free_route"
-    )
-    staffed_from, staffed_to = facilities.validated_hours(
-        staffed_from_min, staffed_to_min
-    )
+    route = values.require_choice(step_free_route, STEP_FREE_ROUTES, field="step_free_route")
+    staffed_from, staffed_to = facilities.validated_hours(staffed_from_min, staffed_to_min)
     point = values.optional_text(assistance_point, field="assistance_point")
     note_text = values.optional_text(notes, field="notes", max_length=500)
     with store.mutation(actor) as who:
@@ -130,9 +126,7 @@ def set_profile(
         )
     profile = profile_for(store, profile_station)
     if profile is None:  # pragma: no cover - just written above
-        raise StateError(
-            f"profile for {profile_station} was not stored", code="profile_missing"
-        )
+        raise StateError(f"profile for {profile_station} was not stored", code="profile_missing")
     return profile
 
 
@@ -268,21 +262,13 @@ def list_audits(
 def audits_due(store: Store, on_date: str, *, within_days: int = 90) -> values.Report:
     """Active audits expired or expiring inside the horizon, oldest first."""
     audits_day = values.parse_date(on_date, field="date")
-    horizon = values.require_int_range(
-        within_days, field="within_days", minimum=0, maximum=730
-    )
+    horizon = values.require_int_range(within_days, field="within_days", minimum=0, maximum=730)
     cutoff = (audits_day + timedelta(days=horizon)).isoformat()
-    due = [
-        audit
-        for audit in list_audits(store, status="active")
-        if audit.expires_on <= cutoff
-    ]
+    due = [audit for audit in list_audits(store, status="active") if audit.expires_on <= cutoff]
     entries = []
     for audit in sorted(due, key=lambda item: (item.expires_on, item.station_code)):
         entry = audit.to_dict()
-        entry["days_until_expiry"] = (
-            date.fromisoformat(audit.expires_on) - audits_day
-        ).days
+        entry["days_until_expiry"] = (date.fromisoformat(audit.expires_on) - audits_day).days
         entry["expired"] = audit.expires_on < audits_day.isoformat()
         entries.append(entry)
     return {

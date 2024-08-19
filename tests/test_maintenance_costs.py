@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import unittest
 
-from railora import maintenance, maintenance_reports
 from railora_fixtures import DAY, ServiceTestCase
+
+from railora import maintenance, maintenance_reports
 
 
 class MaintenanceCostTests(ServiceTestCase):
-    def schedule(
-        self, estimate: int = 40000, unit: str = "DMU1"
-    ) -> maintenance.MaintenanceRecord:
+    def schedule(self, estimate: int = 40000, unit: str = "DMU1") -> maintenance.MaintenanceRecord:
         return maintenance.schedule_maintenance(
             self.store,
             "sam",

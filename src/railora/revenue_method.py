@@ -21,16 +21,14 @@ from __future__ import annotations
 from railora import records, revenue, values
 from railora import revenue_allocation as allocation
 from railora import revenue_scenarios as scenarios
-from railora.revenue_method_table import METHODS as METHODS
+from railora.revenue_method_table import METHODS
 from railora.store import Store
 
 
 def method_table() -> values.Report:
     """Every stated method with its worked example and guard."""
     return {
-        "methods": [
-            {"method": name, **statement} for name, statement in METHODS.items()
-        ],
+        "methods": [{"method": name, **statement} for name, statement in METHODS.items()],
         "method_count": len(METHODS),
         "partial": False,
     }

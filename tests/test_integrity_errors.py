@@ -6,9 +6,10 @@ import io
 import unittest
 from pathlib import Path
 
+from railora_fixtures import RailoraTestCase
+
 from railora import cli
 from railora.errors import ConflictError, IntegrityConflictError
-from railora_fixtures import RailoraTestCase
 
 INSERT = (
     "INSERT INTO stations(code, name, platforms, zone, step_free, created_by, "

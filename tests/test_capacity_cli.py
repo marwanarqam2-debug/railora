@@ -6,6 +6,8 @@ import json
 import tempfile
 from pathlib import Path
 
+from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
+
 from railora import (
     capacity_contract,
     capacity_reports,
@@ -14,7 +16,6 @@ from railora import (
     values,
 )
 from railora.errors import ValidationError
-from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
 
 
 class CapacityCliTest(ServiceTestCase):
@@ -52,9 +53,7 @@ class CapacityCliTest(ServiceTestCase):
             "10",
         )
         self.assert_fields(created, code="PEAK1", status="draft", section="ALP-BRK")
-        code, payload = self.run_cli(
-            "capacity", "profile-activate", "PEAK1", actor="pat"
-        )
+        code, payload = self.run_cli("capacity", "profile-activate", "PEAK1", actor="pat")
         self.assertEqual(code, 0, payload)
         board = self.cli_ok(
             "capacity", "utilisation", "ALP", "BRK", "--date", DAY, "--period", "peak"
@@ -71,9 +70,7 @@ class CapacityCliTest(ServiceTestCase):
         reference = str(submitted["reference"])
         assessed = self.cli_partial("capacity", "path-assess", reference)
         self.assertEqual(assessed["verdict"], "blocked")
-        retimed = self.cli_ok(
-            "capacity", "path-retime", reference, "--desired", "08:48"
-        )
+        retimed = self.cli_ok("capacity", "path-retime", reference, "--desired", "08:48")
         self.assertEqual(retimed["status"], "submitted")
         code, accepted = self.run_cli("capacity", "path-accept", reference, actor="pat")
         self.assertEqual(code, 0, accepted)
@@ -103,15 +100,11 @@ class CapacityCliTest(ServiceTestCase):
         reference = str(allocation["reference"])
         detail = self.cli_ok("capacity", "allocation", reference)
         self.assertEqual(detail["unallocated_paths"], 44)
-        code, approved = self.run_cli(
-            "capacity", "allocation-approve", reference, actor="pat"
-        )
+        code, approved = self.run_cli("capacity", "allocation-approve", reference, actor="pat")
         self.assertEqual(code, 0, approved)
         robustness = self.cli_ok("capacity", "robustness", "IC1", DAY)
         self.assert_fields(robustness, rating="tight", total_buffer_min=11)
-        delayed = self.cli_partial(
-            "capacity", "robustness", "IC1", DAY, "--delay", "20"
-        )
+        delayed = self.cli_partial("capacity", "robustness", "IC1", DAY, "--delay", "20")
         self.assertEqual(delayed["arrival_delay_min"], 9)
         proposal = self.cli_ok(
             "capacity",
@@ -134,9 +127,7 @@ class CapacityCliTest(ServiceTestCase):
         )
         self.assertEqual(proposal["benefit_cost_bp"], 1600)
         self.cli_ok("capacity", "proposal-appraise", "LOOP1")
-        code, approved_proposal = self.run_cli(
-            "capacity", "proposal-approve", "LOOP1", actor="pat"
-        )
+        code, approved_proposal = self.run_cli("capacity", "proposal-approve", "LOOP1", actor="pat")
         self.assertEqual(code, 0, approved_proposal)
         access = self.cli_ok(
             "capacity",
@@ -170,16 +161,10 @@ class CapacityCliTest(ServiceTestCase):
         self.assertIn("capacity_profiles", json.dumps(contract))
         code, _payload = self.run_cli("capacity", "export", "path_requests")
         self.assertEqual(code, 0)
-        self.assertIn(
-            "reference,kind", capacity_reports.export_csv(self.store, "path_requests")
-        )
+        self.assertIn("reference,kind", capacity_reports.export_csv(self.store, "path_requests"))
 
     def test_contract_schema_file_matches(self) -> None:
-        path = (
-            Path(__file__).resolve().parent.parent
-            / "schemas"
-            / "railora-capacity.schema.json"
-        )
+        path = Path(__file__).resolve().parent.parent / "schemas" / "railora-capacity.schema.json"
         on_disk = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual(on_disk, capacity_contract.contract_schema())
 

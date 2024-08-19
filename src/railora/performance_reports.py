@@ -90,9 +90,7 @@ class RegulatoryPack(records.ReferencedRecord, punctuality.ScopedRecord):
 
 _SELECT = "SELECT * FROM regulatory_packs "
 _from_row = records.row_factory(RegulatoryPack)
-get_pack = records.reference_getter(
-    _SELECT + "WHERE reference = ?", _from_row, "regulatory pack"
-)
+get_pack = records.reference_getter(_SELECT + "WHERE reference = ?", _from_row, "regulatory pack")
 list_packs = records.list_factory(
     _SELECT,
     _from_row,
@@ -304,9 +302,7 @@ def trend(
                 "date": day,
                 "value": None if tenths is None else tenths / 10,
                 "trailing_mean": (
-                    None
-                    if not trailing
-                    else round(sum(trailing) / len(trailing) / 10, 1)
+                    None if not trailing else round(sum(trailing) / len(trailing) / 10, 1)
                 ),
                 "trailing_measured_days": len(trailing),
             }
@@ -353,9 +349,7 @@ def forecast(
         chosen_measure,
     )
     points = [
-        (index, tenths / 10)
-        for index, (_day, tenths) in enumerate(series)
-        if tenths is not None
+        (index, tenths / 10) for index, (_day, tenths) in enumerate(series) if tenths is not None
     ]
     if len(points) < 3:
         raise ConflictError(
@@ -368,9 +362,7 @@ def forecast(
     mean_y = sum(y for _x, y in points) / count
     denominator = sum((x - mean_x) ** 2 for x, _y in points)
     slope = (
-        sum((x - mean_x) * (y - mean_y) for x, y in points) / denominator
-        if denominator
-        else 0.0
+        sum((x - mean_x) * (y - mean_y) for x, y in points) / denominator if denominator else 0.0
     )
     intercept = mean_y - slope * mean_x
     percent_measure = chosen_measure != "mean_delay"
@@ -389,9 +381,7 @@ def forecast(
                 "projected": round(value, 1),
             }
         )
-    direction = (
-        "improving" if slope > 0.05 else "worsening" if slope < -0.05 else "flat"
-    )
+    direction = "improving" if slope > 0.05 else "worsening" if slope < -0.05 else "flat"
     if chosen_measure in ("cancellations", "mean_delay") and direction != "flat":
         direction = "worsening" if direction == "improving" else "improving"
     return {

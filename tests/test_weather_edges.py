@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import DAY
+from test_weather import WeatherTestCase
+
 from railora import interchange, weather
 from railora import weather_analytics as analytics
 from railora import weather_coverage as coverage
@@ -14,50 +17,28 @@ from railora import weather_scenarios as scenarios
 from railora import weather_seasons as seasons
 from railora.errors import RailoraError
 from railora.values import parse_clock
-from railora_fixtures import DAY
-from test_weather import WeatherTestCase
 
 RANGE = ("2026-12-01", DAY)
 
 
 class AssessmentBandTests(unittest.TestCase):
     def test_wind_bands_and_closure_threshold(self) -> None:
-        self.assertEqual(
-            weather.assess("wind", "minor", {"gust_kmh": 59}).limit_kmh, None
-        )
-        self.assertEqual(
-            weather.assess("wind", "minor", {"gust_kmh": 60}).limit_kmh, 100
-        )
-        self.assertEqual(
-            weather.assess("wind", "minor", {"gust_kmh": 75}).limit_kmh, 80
-        )
-        self.assertEqual(
-            weather.assess("wind", "minor", {"gust_kmh": 90}).limit_kmh, 60
-        )
-        self.assertEqual(
-            weather.assess("wind", "minor", {"gust_kmh": 110}).limit_kmh, 40
-        )
+        self.assertEqual(weather.assess("wind", "minor", {"gust_kmh": 59}).limit_kmh, None)
+        self.assertEqual(weather.assess("wind", "minor", {"gust_kmh": 60}).limit_kmh, 100)
+        self.assertEqual(weather.assess("wind", "minor", {"gust_kmh": 75}).limit_kmh, 80)
+        self.assertEqual(weather.assess("wind", "minor", {"gust_kmh": 90}).limit_kmh, 60)
+        self.assertEqual(weather.assess("wind", "minor", {"gust_kmh": 110}).limit_kmh, 40)
         extreme = weather.assess("wind", "critical", {"gust_kmh": 140})
         self.assertTrue(extreme.closure)
         self.assertIsNone(extreme.limit_kmh)
         self.assertFalse(weather.assess("wind", "major", {"gust_kmh": 140}).closure)
 
     def test_fog_bands_by_visibility(self) -> None:
-        self.assertEqual(
-            weather.assess("fog", "minor", {"visibility_m": 1000}).limit_kmh, 80
-        )
-        self.assertEqual(
-            weather.assess("fog", "minor", {"visibility_m": 500}).limit_kmh, 65
-        )
-        self.assertEqual(
-            weather.assess("fog", "minor", {"visibility_m": 200}).limit_kmh, 50
-        )
-        self.assertEqual(
-            weather.assess("fog", "minor", {"visibility_m": 50}).limit_kmh, 30
-        )
-        self.assertEqual(
-            weather.assess("fog", "minor", {"visibility_m": 49}).limit_kmh, 30
-        )
+        self.assertEqual(weather.assess("fog", "minor", {"visibility_m": 1000}).limit_kmh, 80)
+        self.assertEqual(weather.assess("fog", "minor", {"visibility_m": 500}).limit_kmh, 65)
+        self.assertEqual(weather.assess("fog", "minor", {"visibility_m": 200}).limit_kmh, 50)
+        self.assertEqual(weather.assess("fog", "minor", {"visibility_m": 50}).limit_kmh, 30)
+        self.assertEqual(weather.assess("fog", "minor", {"visibility_m": 49}).limit_kmh, 30)
 
     def test_snow_bands_and_deep_snow_closure(self) -> None:
         self.assertEqual(weather.assess("snow", "minor", {"snow_cm": 1}).limit_kmh, 80)
@@ -68,76 +49,34 @@ class AssessmentBandTests(unittest.TestCase):
         self.assertFalse(weather.assess("snow", "critical", {"snow_cm": 39}).closure)
 
     def test_ice_and_heat_temperature_bands(self) -> None:
-        self.assertEqual(
-            weather.assess("ice", "minor", {"temp_tenths_c": 20}).limit_kmh, 80
-        )
-        self.assertEqual(
-            weather.assess("ice", "minor", {"temp_tenths_c": 0}).limit_kmh, 65
-        )
-        self.assertEqual(
-            weather.assess("ice", "minor", {"temp_tenths_c": -50}).limit_kmh, 50
-        )
-        self.assertEqual(
-            weather.assess("heat", "minor", {"temp_tenths_c": 320}).limit_kmh, 85
-        )
-        self.assertEqual(
-            weather.assess("heat", "minor", {"temp_tenths_c": 350}).limit_kmh, 70
-        )
-        self.assertEqual(
-            weather.assess("heat", "minor", {"temp_tenths_c": 400}).limit_kmh, 55
-        )
-        self.assertEqual(
-            weather.assess("heat", "minor", {"temp_tenths_c": 450}).limit_kmh, 40
-        )
+        self.assertEqual(weather.assess("ice", "minor", {"temp_tenths_c": 20}).limit_kmh, 80)
+        self.assertEqual(weather.assess("ice", "minor", {"temp_tenths_c": 0}).limit_kmh, 65)
+        self.assertEqual(weather.assess("ice", "minor", {"temp_tenths_c": -50}).limit_kmh, 50)
+        self.assertEqual(weather.assess("heat", "minor", {"temp_tenths_c": 320}).limit_kmh, 85)
+        self.assertEqual(weather.assess("heat", "minor", {"temp_tenths_c": 350}).limit_kmh, 70)
+        self.assertEqual(weather.assess("heat", "minor", {"temp_tenths_c": 400}).limit_kmh, 55)
+        self.assertEqual(weather.assess("heat", "minor", {"temp_tenths_c": 450}).limit_kmh, 40)
 
     def test_leaf_fall_and_rain_bands(self) -> None:
         self.assertEqual(
             weather.assess("leaf_fall", "minor", {"adhesion_risk": 24}).limit_kmh, None
         )
-        self.assertEqual(
-            weather.assess("leaf_fall", "minor", {"adhesion_risk": 25}).limit_kmh, 95
-        )
-        self.assertEqual(
-            weather.assess("leaf_fall", "minor", {"adhesion_risk": 40}).limit_kmh, 80
-        )
-        self.assertEqual(
-            weather.assess("leaf_fall", "minor", {"adhesion_risk": 55}).limit_kmh, 65
-        )
-        self.assertEqual(
-            weather.assess("leaf_fall", "minor", {"adhesion_risk": 85}).limit_kmh, 45
-        )
-        self.assertEqual(
-            weather.assess("rain", "minor", {"precip_tenths_mm": 99}).limit_kmh, None
-        )
-        self.assertEqual(
-            weather.assess("rain", "minor", {"precip_tenths_mm": 100}).limit_kmh, 85
-        )
-        self.assertEqual(
-            weather.assess("rain", "minor", {"precip_tenths_mm": 250}).limit_kmh, 70
-        )
-        self.assertEqual(
-            weather.assess("rain", "minor", {"precip_tenths_mm": 500}).limit_kmh, 55
-        )
-        self.assertEqual(
-            weather.assess("rain", "minor", {"precip_tenths_mm": 1000}).limit_kmh, 40
-        )
+        self.assertEqual(weather.assess("leaf_fall", "minor", {"adhesion_risk": 25}).limit_kmh, 95)
+        self.assertEqual(weather.assess("leaf_fall", "minor", {"adhesion_risk": 40}).limit_kmh, 80)
+        self.assertEqual(weather.assess("leaf_fall", "minor", {"adhesion_risk": 55}).limit_kmh, 65)
+        self.assertEqual(weather.assess("leaf_fall", "minor", {"adhesion_risk": 85}).limit_kmh, 45)
+        self.assertEqual(weather.assess("rain", "minor", {"precip_tenths_mm": 99}).limit_kmh, None)
+        self.assertEqual(weather.assess("rain", "minor", {"precip_tenths_mm": 100}).limit_kmh, 85)
+        self.assertEqual(weather.assess("rain", "minor", {"precip_tenths_mm": 250}).limit_kmh, 70)
+        self.assertEqual(weather.assess("rain", "minor", {"precip_tenths_mm": 500}).limit_kmh, 55)
+        self.assertEqual(weather.assess("rain", "minor", {"precip_tenths_mm": 1000}).limit_kmh, 40)
 
     def test_flood_and_severity_floors(self) -> None:
-        self.assertEqual(
-            weather.assess("flood", "minor", {"precip_tenths_mm": 100}).limit_kmh, 50
-        )
-        self.assertEqual(
-            weather.assess("flood", "major", {"precip_tenths_mm": 100}).limit_kmh, 30
-        )
-        self.assertTrue(
-            weather.assess("flood", "minor", {"precip_tenths_mm": 1500}).closure
-        )
-        self.assertEqual(
-            weather.assess("rain", "major", {"precip_tenths_mm": 10}).limit_kmh, 90
-        )
-        self.assertEqual(
-            weather.assess("rain", "critical", {"precip_tenths_mm": 10}).limit_kmh, 60
-        )
+        self.assertEqual(weather.assess("flood", "minor", {"precip_tenths_mm": 100}).limit_kmh, 50)
+        self.assertEqual(weather.assess("flood", "major", {"precip_tenths_mm": 100}).limit_kmh, 30)
+        self.assertTrue(weather.assess("flood", "minor", {"precip_tenths_mm": 1500}).closure)
+        self.assertEqual(weather.assess("rain", "major", {"precip_tenths_mm": 10}).limit_kmh, 90)
+        self.assertEqual(weather.assess("rain", "critical", {"precip_tenths_mm": 10}).limit_kmh, 60)
         noted = weather.assess("rain", "minor", {"precip_tenths_mm": 10})
         self.assertIn("no restriction warranted", noted.rationale)
 
@@ -180,9 +119,7 @@ class EmptyAnswerTests(WeatherTestCase):
         self.assertEqual(hard["closures_warranted"], 0)
         edges_seasonal = coverage.seasonal_coverage(self.store, DAY)
         self.assertEqual(edges_seasonal["kinds_covered"], [])
-        self.assertEqual(
-            edges_seasonal["kinds_missing"], ["leaf_fall", "winter", "heat", "flood"]
-        )
+        self.assertEqual(edges_seasonal["kinds_missing"], ["leaf_fall", "winter", "heat", "flood"])
         edges_treated = coverage.treatment_coverage(self.store, DAY)
         self.assertEqual(edges_treated["completed_last_7_days"], 0)
         self.assertEqual(edges_treated["planned_next_7_days"], 0)
@@ -211,9 +148,7 @@ class EmptyAnswerTests(WeatherTestCase):
         self.assertEqual(edges_briefing["active_readings"], 0)
         self.assertEqual(edges_briefing["critical_readings"], [])
         self.assertFalse(edges_briefing["partial"])
-        edges_recovery = scenarios.recovery_judging(
-            self.store, DAY, at_min=parse_clock("09:00")
-        )
+        edges_recovery = scenarios.recovery_judging(self.store, DAY, at_min=parse_clock("09:00"))
         self.assertEqual(edges_recovery["in_force"], 0)
         self.assertEqual(edges_recovery["ready_to_lift"], 0)
         edges_gap = scenarios.treatment_gap(self.store, DAY)
@@ -227,13 +162,9 @@ class EmptyAnswerTests(WeatherTestCase):
 class RefusalEdgeTests(WeatherTestCase):
     def test_reading_measure_refusals_name_the_measure(self) -> None:
         with self.assert_error("weather_measure"):
-            self.reading(
-                phenomenon="wind", adhesion_risk=None, wind_kmh=50, gust_kmh=40
-            )
+            self.reading(phenomenon="wind", adhesion_risk=None, wind_kmh=50, gust_kmh=40)
         with self.assert_error("weather_measure"):
-            self.reading(
-                phenomenon="snow", adhesion_risk=None, snow_cm=5, temp_tenths_c=80
-            )
+            self.reading(phenomenon="snow", adhesion_risk=None, snow_cm=5, temp_tenths_c=80)
         with self.assert_error("weather_measure"):
             self.reading(phenomenon="heat", adhesion_risk=None, temp_tenths_c=250)
         with self.assert_error("weather_measure"):
@@ -275,9 +206,7 @@ class ScenarioCliEdgeTests(WeatherTestCase):
         self.assertGreaterEqual(edges_alerts["alerts_total"], 1)
         edges_briefing = self.cli_partial("weather", "briefing", "--on", DAY)
         self.assertEqual(edges_briefing["restrictions_in_force"] != [], True)
-        code, edges_recovery = self.run_cli(
-            "weather", "recovery", "--on", DAY, "--at", "16:30"
-        )
+        code, edges_recovery = self.run_cli("weather", "recovery", "--on", DAY, "--at", "16:30")
         self.assertEqual(edges_recovery["expires_soon"], 1)
         code, edges_gap = self.run_cli("weather", "treatment-gap", "--on", DAY)
         self.assertEqual((code, edges_gap["gap_sections"]), (1, ["ALP-BRK"]))
@@ -293,9 +222,7 @@ class ScenarioCliEdgeTests(WeatherTestCase):
 class ChecklistTemplateTests(WeatherTestCase):
     def test_template_seeds_and_skips_duplicates(self) -> None:
         edges_plan = self.draft_plan("TEMPLATE26")
-        applied = planning.apply_checklist_template(
-            self.store, "sam", edges_plan.code, owner="sam"
-        )
+        applied = planning.apply_checklist_template(self.store, "sam", edges_plan.code, owner="sam")
         self.assertEqual(applied["created_total"], 6)
         self.assertEqual(applied["skipped"], [])
         self.assertFalse(applied["partial"])
@@ -303,9 +230,7 @@ class ChecklistTemplateTests(WeatherTestCase):
         self.assertEqual(len(edges_items), 6)
         self.assertEqual(edges_items[0].title, "Stock sand at every depot")
         self.assertEqual(edges_items[0].due_on, "2026-08-17")
-        again = planning.apply_checklist_template(
-            self.store, "sam", edges_plan.code, owner="sam"
-        )
+        again = planning.apply_checklist_template(self.store, "sam", edges_plan.code, owner="sam")
         self.assertEqual(again["created_total"], 0)
         self.assertEqual(len(again["skipped"]), 6)  # type: ignore[arg-type]
         self.assertTrue(again["partial"])
@@ -318,12 +243,9 @@ class ChecklistTemplateTests(WeatherTestCase):
         for kind in ("leaf_fall", "winter", "heat", "flood"):
             template = planning.checklist_template(kind)
             self.assertEqual(len(template), 6)
-            self.assertTrue(
-                all(edges_entry["due_days_before_season"] for edges_entry in template)
-            )
+            self.assertTrue(all(edges_entry["due_days_before_season"] for edges_entry in template))
         winter_titles = [
-            edges_entry["title"]
-            for edges_entry in planning.checklist_template("winter")
+            edges_entry["title"] for edges_entry in planning.checklist_template("winter")
         ]
         self.assertIn("Test point heaters on every route", winter_titles)
         flood_titles = [
@@ -371,8 +293,7 @@ class CsvAndStationDigestTests(WeatherTestCase):
         edges_digest = outlook.station_digest(self.store, DAY)
         self.assertTrue(edges_digest["partial"])
         edges_stations = {
-            edges_entry["station"]: edges_entry
-            for edges_entry in edges_digest["stations"]
+            edges_entry["station"]: edges_entry for edges_entry in edges_digest["stations"]
         }  # type: ignore[union-attr]
         self.assertEqual(edges_stations["BRK"]["active_readings"], 1)
         self.assertEqual(edges_stations["BRK"]["phenomena"], ["heat"])

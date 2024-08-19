@@ -21,12 +21,9 @@ from datetime import date, timedelta
 
 from railora import freight, records, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.invoicing_customers import CUSTOMER_STATUSES as CUSTOMER_STATUSES
-from railora.invoicing_customers import FreightCustomer as FreightCustomer
-from railora.invoicing_customers import add_customer as add_customer
-from railora.invoicing_customers import get_customer
-from railora.invoicing_customers import list_customers as list_customers
-from railora.invoicing_customers import set_customer_status as set_customer_status
+from railora.invoicing_customers import (
+    get_customer,
+)
 from railora.store import Store, utc_now_iso
 
 INVOICE_STATUSES = ("draft", "issued", "part_paid", "paid", "void")
@@ -126,12 +123,8 @@ def open_balance_cents(
     )
 
 
-def outstanding_cents(
-    store: Store, customer_code: str, *, excluding_id: int = 0
-) -> int:
-    return open_balance_cents(
-        store, customer_code=customer_code, excluding_id=excluding_id
-    )
+def outstanding_cents(store: Store, customer_code: str, *, excluding_id: int = 0) -> int:
+    return open_balance_cents(store, customer_code=customer_code, excluding_id=excluding_id)
 
 
 def draft_invoice(store: Store, actor: str, customer_code: str) -> tuple[int, str]:
@@ -162,9 +155,7 @@ def create_invoice(
         raise ValidationError("a consignment may appear only once on an invoice")
     with store.mutation(actor) as who:
         customer = get_customer(store, customer_code)
-        consignments = [
-            freight.get_consignment(store, ref) for ref in consignment_references
-        ]
+        consignments = [freight.get_consignment(store, ref) for ref in consignment_references]
         for consignment in consignments:
             if consignment.status != "delivered":
                 raise StateError(
@@ -193,8 +184,10 @@ def create_invoice(
                     invoice_id,
                     consignment.id,
                     consignment.total_cents,
-                    f"{consignment.commodity} {consignment.origin_code}->"
-                    f"{consignment.destination_code} {consignment.weight_kg}kg",
+                    (
+                        f"{consignment.commodity} {consignment.origin_code}->"
+                        f"{consignment.destination_code} {consignment.weight_kg}kg"
+                    ),
                 ),
             )
         store.audit(
@@ -255,9 +248,7 @@ def day_or_today(value: str | None, field: str) -> date:
 def _invoice_rows(
     store: Store, select: str, invoice_id: int, *, order_by: str = "id"
 ) -> list[values.Report]:
-    line_rows = store.fetchall(
-        select + f" WHERE invoice_id = ? ORDER BY {order_by}", (invoice_id,)
-    )
+    line_rows = store.fetchall(select + f" WHERE invoice_id = ? ORDER BY {order_by}", (invoice_id,))
     return [dict(row) for row in line_rows]
 
 

@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import argparse
 
-import railora.capacity as capacity
 import railora.capacity_allocation as allocation
 import railora.capacity_contract as contract
 import railora.capacity_enhancements as enhancements
 import railora.capacity_paths as paths
 import railora.capacity_reports as reports
 import railora.capacity_robustness as robustness
+from railora import capacity
 from railora import cli_handlers as handlers
 from railora.store import Store
 from railora.values import parse_clock, parse_money_cents
@@ -104,9 +104,7 @@ def _access_plan(args: argparse.Namespace, store: Store) -> object:
 
 def _robustness(args: argparse.Namespace, store: Store) -> object:
     if args.delay is not None:
-        return robustness.delay_scenario(
-            store, args.code, args.date, delay_min=args.delay
-        )
+        return robustness.delay_scenario(store, args.code, args.date, delay_min=args.delay)
     return robustness.service_robustness(store, args.code, args.date)
 
 
@@ -151,9 +149,7 @@ CAPACITY_COMMANDS: dict[str, handlers.Handler] = {
         paths.decide_request,
         (("path-accept", "accepted"), ("path-withdraw", "withdrawn")),
     ),
-    "path-reject": handlers.transition_handler(
-        paths.decide_request, "rejected", note=True
-    ),
+    "path-reject": handlers.transition_handler(paths.decide_request, "rejected", note=True),
     "paths": handlers.listed_kwargs(
         paths.list_requests, status=None, kind=None, travel_date="date"
     ),

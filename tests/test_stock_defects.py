@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from railora import defects, stock
 from railora_fixtures import ServiceTestCase
+
+from railora import defects, stock
 
 
 class StockDefectTests(ServiceTestCase):
@@ -12,9 +13,7 @@ class StockDefectTests(ServiceTestCase):
         defect = self.report_defect("major", "brake wear")
         with self.assert_error("unit_defect_open"):
             self.assign_unit()
-        resolved = defects.resolve_defect(
-            self.store, "pat", defect.id, resolution="pads replaced"
-        )
+        resolved = defects.resolve_defect(self.store, "pat", defect.id, resolution="pads replaced")
         self.assertEqual(resolved.status, "resolved")
         self.assertEqual([unit.code for unit in self.assign_unit()], ["DMU1"])
         with self.assert_error("illegal_transition"):

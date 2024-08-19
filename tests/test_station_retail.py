@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from railora_fixtures import RailoraTestCase, build_network
+
 from railora import (
     invoicing,
     invoicing_payments,
@@ -22,22 +24,15 @@ from railora import (
 from railora.cli import main
 from railora.migrations import MIGRATIONS
 from railora.store import Store
-from railora_fixtures import RailoraTestCase, build_network
 
 
 class RetailTestCase(RailoraTestCase):
     def setUp(self) -> None:
         super().setUp()
         build_network(self.store)
-        retail.add_unit(
-            self.store, "sam", "ALP", "U1", "cafe", "Platform Cafe", area_sqm=80
-        )
-        retail.add_unit(
-            self.store, "sam", "ALP", "U2", "kiosk", "News Kiosk", area_sqm=20
-        )
-        retail.add_tenant(
-            self.store, "sam", "ACME", "Acme Retail", contact="ops@acme.example"
-        )
+        retail.add_unit(self.store, "sam", "ALP", "U1", "cafe", "Platform Cafe", area_sqm=80)
+        retail.add_unit(self.store, "sam", "ALP", "U2", "kiosk", "News Kiosk", area_sqm=20)
+        retail.add_tenant(self.store, "sam", "ACME", "Acme Retail", contact="ops@acme.example")
 
     def lease(self, **overrides: object) -> leases.RetailLease:
         terms: dict[str, object] = {
@@ -52,9 +47,7 @@ class RetailTestCase(RailoraTestCase):
         terms.update(overrides)
         return self.lease_at("ALP", "U1", "ACME", **terms)
 
-    def lease_at(
-        self, station: str, unit: str, tenant: str, **terms: object
-    ) -> leases.RetailLease:
+    def lease_at(self, station: str, unit: str, tenant: str, **terms: object) -> leases.RetailLease:
         return leases.create_lease(
             self.store,
             "sam",
@@ -104,13 +97,9 @@ class RetailTestCase(RailoraTestCase):
 class UnitAndTenantTests(RetailTestCase):
     def test_unit_lifecycle_and_filters(self) -> None:
         unit = retail.get_unit(self.store, "ALP", "U1")
-        self.assertEqual(
-            (unit.kind, unit.area_sqm, unit.status), ("cafe", 80, "available")
-        )
+        self.assertEqual((unit.kind, unit.area_sqm, unit.status), ("cafe", 80, "available"))
         with self.assert_error("retail_unit_exists"):
-            retail.add_unit(
-                self.store, "sam", "ALP", "U1", "shop", "Again", area_sqm=10
-            )
+            retail.add_unit(self.store, "sam", "ALP", "U1", "shop", "Again", area_sqm=10)
         with self.assert_error("retail_unit_not_found"):
             retail.get_unit(self.store, "ALP", "U9")
         closed = retail.transition_unit(self.store, "sam", "ALP", "U2", "maintenance")
@@ -118,16 +107,12 @@ class UnitAndTenantTests(RetailTestCase):
         self.assertEqual(
             [u.code for u in retail.list_units(self.store, status="available")], ["U1"]
         )
-        self.assertEqual(
-            len(retail.list_units(self.store, station_code="ALP", kind="kiosk")), 1
-        )
+        self.assertEqual(len(retail.list_units(self.store, station_code="ALP", kind="kiosk")), 1)
 
     def test_tenant_registers_billing_customer_and_suspension(self) -> None:
         billing = retail.tenant_billing(self.store, "ACME")
         customer = billing["billing_customer"]
-        self.assertEqual(
-            customer["credit_limit_cents"], retail.DEFAULT_CREDIT_LIMIT_CENTS
-        )  # type: ignore[index]
+        self.assertEqual(customer["credit_limit_cents"], retail.DEFAULT_CREDIT_LIMIT_CENTS)  # type: ignore[index]
         with self.assert_error("retail_tenant_exists"):
             retail.add_tenant(self.store, "sam", "ACME", "Acme Again")
         retail.set_tenant_status(self.store, "sam", "ACME", "suspended")
@@ -147,9 +132,7 @@ class UnitAndTenantTests(RetailTestCase):
             credit_limit_cents=5000,
             terms_days=7,
         )
-        retail.add_tenant(
-            self.store, "sam", "GLOBEX", "Globex Retail", credit_limit_cents=999999
-        )
+        retail.add_tenant(self.store, "sam", "GLOBEX", "Globex Retail", credit_limit_cents=999999)
         customer = invoicing.get_customer(self.store, "GLOBEX")
         self.assertEqual((customer.credit_limit_cents, customer.terms_days), (5000, 7))
 
@@ -186,9 +169,7 @@ class LeaseRuleTests(RetailTestCase):
             zone=3,
             opened_on="2028-06-01",
         )
-        retail.add_unit(
-            self.store, "sam", "NEW", "U1", "shop", "Future Shop", area_sqm=40
-        )
+        retail.add_unit(self.store, "sam", "NEW", "U1", "shop", "Future Shop", area_sqm=40)
         with self.assert_error("station_not_open"):
             self.lease_at(
                 "NEW",
@@ -229,9 +210,7 @@ class LeaseRuleTests(RetailTestCase):
                 reason="tenant leaving",
             )
         ended = self.break_lease(cafe_lease)
-        self.assertEqual(
-            (ended.status, ended.effective_end), ("terminated", "2028-12-31")
-        )
+        self.assertEqual((ended.status, ended.effective_end), ("terminated", "2028-12-31"))
         successor = self.lease(
             starts_on="2029-01-01", ends_on="2030-12-31", break_on=None, deposit_cents=0
         )
@@ -307,9 +286,7 @@ class RentBillingTests(RetailTestCase):
             period="2027-03",
             issued_on="2027-03-01",
         )
-        invoicing_payments.void_invoice(
-            self.store, "pat", invoice.reference, reason="wrong period"
-        )
+        invoicing_payments.void_invoice(self.store, "pat", invoice.reference, reason="wrong period")
         rebilled = lease_billing.invoice_rent(
             self.store,
             "sam",
@@ -369,9 +346,7 @@ class RentBillingTests(RetailTestCase):
             self.apply(arrears_lease, invoice, "pat", 400000)
         applied = self.apply(arrears_lease, invoice, "pat", 120000)
         self.assertEqual(applied.deposit_held_cents, 240000)
-        self.assertEqual(
-            invoicing.get_invoice(self.store, invoice.reference).status, "paid"
-        )
+        self.assertEqual(invoicing.get_invoice(self.store, invoice.reference).status, "paid")
         with self.assert_error("lease_still_active"):
             lease_billing.return_deposit(
                 self.store,
@@ -411,13 +386,9 @@ class RetailReportTests(RetailTestCase):
     def test_occupancy_and_rent_roll(self) -> None:
         open_rent_lease = self.lease()
         occupancy = retail_reports.occupancy_report(self.store, "2027-06-01")
-        self.assertEqual(
-            (occupancy["occupied"], occupancy["occupancy_percent"]), (1, 80.0)
-        )
+        self.assertEqual((occupancy["occupied"], occupancy["occupancy_percent"]), (1, 80.0))
         self.assertEqual(occupancy["vacant_units"][0]["code"], "U2")  # type: ignore[index]
-        roll = retail_reports.rent_roll(
-            self.store, "2029-11-01", expiring_within_days=90
-        )
+        roll = retail_reports.rent_roll(self.store, "2029-11-01", expiring_within_days=90)
         self.assertEqual(roll["monthly_rent_cents"], 145200)
         self.assertEqual(roll["annualised_cents"], 145200 * 12)
         self.assertEqual(roll["expiring"][0]["lease"], open_rent_lease.reference)  # type: ignore[index]
@@ -500,9 +471,7 @@ class RetailCliAndMigrationTests(unittest.TestCase):
                 self.assertGreaterEqual(store.schema_version, 41)
                 tables = {
                     str(row["name"])
-                    for row in store.fetchall(
-                        "SELECT name FROM sqlite_master WHERE type = 'table'"
-                    )
+                    for row in store.fetchall("SELECT name FROM sqlite_master WHERE type = 'table'")
                 }
                 self.assertTrue(
                     {

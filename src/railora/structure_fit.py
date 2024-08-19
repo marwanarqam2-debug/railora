@@ -13,9 +13,7 @@ from railora.errors import ConflictError
 from railora.store import Store
 
 
-def unit_fit_problems(
-    structure: structures.Structure, unit: values.Report
-) -> list[str]:
+def unit_fit_problems(structure: structures.Structure, unit: values.Report) -> list[str]:
     """Why one unit may not pass this structure, limit by limit.
 
     ``unit`` carries code, axle_load_tenths_t, gauge_mm and

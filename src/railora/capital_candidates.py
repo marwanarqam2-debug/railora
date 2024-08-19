@@ -106,9 +106,7 @@ class Candidate(records.ReferencedRecord):
     @property
     def benefit_cost_tenths(self) -> int:
         """One year of benefit against the whole cost, in tenths."""
-        return capital.benefit_cost_tenths(
-            self.annual_benefit_cents, self.estimated_cost_cents
-        )
+        return capital.benefit_cost_tenths(self.annual_benefit_cents, self.estimated_cost_cents)
 
     def presentation_extra(self) -> values.Report:
         return {
@@ -150,9 +148,7 @@ list_candidates = records.list_factory(
     "c.target_year, c.reference",
     (
         store_filter("asset_code", "c.asset_code", assets.asset_code_or_none),
-        store_filter(
-            "programme_code", "c.programme_code", capital.programme_code_or_none
-        ),
+        store_filter("programme_code", "c.programme_code", capital.programme_code_or_none),
         *choice_filters(
             ("status", "c.status", CANDIDATE_STATUSES),
             ("reason", "c.reason", CANDIDATE_REASONS),
@@ -182,9 +178,7 @@ def _points(value: int, field: str) -> int:
     return values.int_range(value, field, 0, 100)
 
 
-def propose_candidate(
-    store: Store, actor: str | None, draft: CandidateDraft
-) -> Candidate:
+def propose_candidate(store: Store, actor: str | None, draft: CandidateDraft) -> Candidate:
     """Propose one renewal candidate against a live asset.
 
     An unstated estimate falls back to the asset register's own
@@ -194,23 +188,17 @@ def propose_candidate(
     """
     title = values.require_text(draft.title, field="title", max_length=200)
     reason = values.require_choice(draft.reason, CANDIDATE_REASONS, field="reason")
-    benefit = values.int_range(
-        draft.annual_benefit_cents, "annual_benefit_cents", 0, 10**11
-    )
+    benefit = values.int_range(draft.annual_benefit_cents, "annual_benefit_cents", 0, 10**11)
     safety = _points(draft.safety_points, "safety_points")
     reliability = _points(draft.reliability_points, "reliability_points")
     capacity = _points(draft.capacity_points, "capacity_points")
     with store.mutation(actor) as who:
         asset = assets.live_asset(store, draft.asset_code, "proposed for renewal")
         programme = (
-            capital.get_programme(store, draft.programme_code)
-            if draft.programme_code
-            else None
+            capital.get_programme(store, draft.programme_code) if draft.programme_code else None
         )
         if programme is not None and programme.status == "closed":
-            raise StateError(
-                f"programme {programme.code} is closed", code="programme_closed"
-            )
+            raise StateError(f"programme {programme.code} is closed", code="programme_closed")
         estimate = draft.estimated_cost_cents or asset.renewal_cost_cents
         estimate = values.int_range(estimate, "estimated_cost_cents", 1, 10**11)
         target = draft.target_year or asset.life_expires_on.year

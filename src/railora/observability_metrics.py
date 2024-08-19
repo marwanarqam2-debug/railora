@@ -47,9 +47,7 @@ def _data_quality_lines(store: Store) -> list[str]:
                 check = str(finding["check"])
                 by_check[check] = by_check.get(check, 0) + _finding_issues(finding)
     for check in sorted(by_check):
-        lines.append(
-            f'railora_data_quality_by_check{{check="{check}"}} {by_check[check]}'
-        )
+        lines.append(f'railora_data_quality_by_check{{check="{check}"}} {by_check[check]}')
     lines.append("# HELP railora_tables_scanned Registers covered by coherence checks.")
     lines.append("# TYPE railora_tables_scanned gauge")
     lines.append(f"railora_tables_scanned {quality['tables_scanned']}")
@@ -260,9 +258,7 @@ def metrics_text(store: Store) -> str:
             "rating",
         ),
     )
-    template = (
-        "SELECT ? AS metric, COLUMN AS status, COUNT(*) AS n FROM TABLE GROUP BY COLUMN"
-    )
+    template = "SELECT ? AS metric, COLUMN AS status, COUNT(*) AS n FROM TABLE GROUP BY COLUMN"
     status_rows = store.fetchall(
         " UNION ALL ".join(
             template.replace("TABLE", table).replace("COLUMN", column)

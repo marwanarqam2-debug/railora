@@ -34,9 +34,7 @@ def sight_distance_checks(store: Store, schema: core.Schema) -> list[values.Repo
     cannot be trusted, and only the owning register can
     say whether the survey or the unit was wrong.
     """
-    return core._shaped_family(
-        store, schema, _is_sight_distance, core._past_ceiling(5000)
-    )
+    return core._shaped_family(store, schema, _is_sight_distance, core._past_ceiling(5000))
 
 
 # Daily traffic volumes, by the ceiling each column
@@ -73,9 +71,7 @@ def traffic_volume_checks(store: Store, schema: core.Schema) -> list[values.Repo
 _is_inspection_interval = core._named("inspection_interval_days", "test_interval_days")
 
 
-def inspection_interval_checks(
-    store: Store, schema: core.Schema
-) -> list[values.Report]:
+def inspection_interval_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Inspection intervals outside the declared 1..3650 days.
 
     Facility, crossing, structure and test intervals are
@@ -89,9 +85,7 @@ def inspection_interval_checks(
     the asset stays addressable, only its stated cycle
     cannot be trusted to schedule the next visit.
     """
-    return core._shaped_family(
-        store, schema, _is_inspection_interval, core._zero_or_past(3650)
-    )
+    return core._shaped_family(store, schema, _is_inspection_interval, core._zero_or_past(3650))
 
 
 _is_clearance = core._named("clearance_mm")
@@ -112,9 +106,7 @@ def clearance_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     be read, and only the owning register can say whether
     the survey or the unit was wrong.
     """
-    return core._shaped_family(
-        store, schema, _is_clearance, core._below_floor_or_past(2000, 10000)
-    )
+    return core._shaped_family(store, schema, _is_clearance, core._below_floor_or_past(2000, 10000))
 
 
 _is_contact_height = core._named("contact_height_mm")
@@ -255,8 +247,7 @@ def implausible_year_checks(store: Store, schema: core.Schema) -> list[values.Re
         store,
         schema,
         lambda column: (
-            (column == "year" or column.endswith("_year"))
-            and not column.endswith("_per_year")
+            (column == "year" or column.endswith("_year")) and not column.endswith("_per_year")
         ),
         core._outside_span(*YEAR_BOUNDS),
     )

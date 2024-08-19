@@ -8,8 +8,7 @@ and scenarios that inform each call.
 
 from __future__ import annotations
 
-import railora.reference_table as reference_table
-import railora.values as values
+from railora import reference_table, values
 
 DESK_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
     {
@@ -20,8 +19,10 @@ DESK_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
                 "spill shows demand waiting. Deepening into a full "
                 "train buys nothing but cheaper full trains."
             ),
-            "revenue scenario-discount ADV21 --fare 8.80 "
-            "--extra-discount-bp 500 --tickets 400 --elasticity-bp 12000",
+            (
+                "revenue scenario-discount ADV21 --fare 8.80 "
+                "--extra-discount-bp 500 --tickets 400 --elasticity-bp 12000"
+            ),
         ),
         "when_to_hold_a_cap": (
             "When to hold a quota cap",

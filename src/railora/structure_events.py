@@ -147,9 +147,7 @@ def record_strike(
     delay = values.int_range(delay_min, "delay_min", 0, 10000)
     text = values.optional_text(description, field="description", max_length=1000)
     if harm != "none" and not text:
-        raise ConflictError(
-            "a damaging strike must describe the damage", code="strike_description"
-        )
+        raise ConflictError("a damaging strike must describe the damage", code="strike_description")
     with store.mutation(actor) as who:
         structure = structures.live_structure(store, structure_code, "struck")
         if structure.kind not in ("bridge", "viaduct"):
@@ -163,9 +161,7 @@ def record_strike(
             wanted = values.int_range(incident_id, "incident_id", 1, 10**9)
             row = store.fetchone("SELECT id FROM incidents WHERE id = ?", (wanted,))
             if row is None:
-                raise ConflictError(
-                    f"incident {wanted} does not exist", code="incident_not_found"
-                )
+                raise ConflictError(f"incident {wanted} does not exist", code="incident_not_found")
             incident = wanted
         crossing = None
         if crossing_code:
@@ -242,9 +238,7 @@ list_strikes = structures.structure_list_factory(
 )
 
 
-def transition_strike(
-    store: Store, actor: str | None, reference: str, target: str
-) -> BridgeStrike:
+def transition_strike(store: Store, actor: str | None, reference: str, target: str) -> BridgeStrike:
     """Investigate or close a strike; closing needs its defect settled."""
     wanted = values.require_choice(target, STRIKE_STATUSES, field="status")
 
@@ -421,9 +415,7 @@ def stand_down_watch(
                 f"watch {watch.reference} is already stood down", code="watch_state"
             )
         if stand_down_day.isoformat() < watch.starts_on:
-            raise ConflictError(
-                "a watch cannot stand down before it starts", code="watch_order"
-            )
+            raise ConflictError("a watch cannot stand down before it starts", code="watch_order")
         store.execute(
             "UPDATE structure_watches SET status = 'stood_down', "
             "stood_down_on = ?, stood_down_by = ? WHERE id = ?",
@@ -443,9 +435,7 @@ def stand_down_watch(
 def watch_board(store: Store, board_day: date) -> values.Report:
     """Every watch in force on a board_day, worst effective level first."""
     live = list_watches(store, on_date=board_day.isoformat())
-    live.sort(
-        key=lambda watch: (-_LEVEL_RANK[watch.effective_level], watch.structure_code)
-    )
+    live.sort(key=lambda watch: (-_LEVEL_RANK[watch.effective_level], watch.structure_code))
     return {
         "watches": [watch.to_dict() for watch in live],
         "alarms": sum(1 for watch in live if watch.effective_level == "alarm"),

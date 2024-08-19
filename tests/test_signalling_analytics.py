@@ -5,6 +5,8 @@ from __future__ import annotations
 import unittest
 from typing import cast
 
+from railora_fixtures import DAY, ServiceTestCase
+
 from railora import signalling, signalling_analytics, stock
 from railora import signalling_coverage as coverage
 from railora import signalling_degraded as degraded
@@ -13,7 +15,6 @@ from railora import signalling_protection as protection
 from railora import signalling_reliability as reliability
 from railora import signalling_routes as routes
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase
 
 analytics = signalling_analytics
 DECEMBER = ("2026-12-01", "2026-12-31")
@@ -22,9 +23,7 @@ DECEMBER = ("2026-12-01", "2026-12-31")
 class AnalyticsTestCase(ServiceTestCase):
     """A small signalling estate with failures, routes and fitments."""
 
-    def add_signal(
-        self, code: str, position: int, **overrides: object
-    ) -> signalling.Signal:
+    def add_signal(self, code: str, position: int, **overrides: object) -> signalling.Signal:
         options: dict[str, object] = {
             "kind": "colour_light",
             "name": f"Analytics signal {code}",
@@ -139,16 +138,12 @@ class AnalyticsTestCase(ServiceTestCase):
             driver_code=driver,
         )
 
-    def buckets_by_name(
-        self, forecast: dict[str, object]
-    ) -> dict[str, dict[str, object]]:
+    def buckets_by_name(self, forecast: dict[str, object]) -> dict[str, dict[str, object]]:
         buckets = cast(list[dict[str, object]], forecast["buckets"])
         return {str(bucket["bucket"]): bucket for bucket in buckets}
 
     def inspect_sig1(self) -> None:
-        signalling.inspect_signal(
-            self.store, "sam", "SIG1", inspected_on=DAY, inspector="ivy"
-        )
+        signalling.inspect_signal(self.store, "sam", "SIG1", inspected_on=DAY, inspector="ivy")
 
     def fit_unit(self, unit: str, system: str, fitted: str, expires: str) -> None:
         protection.fit_unit(
@@ -205,9 +200,7 @@ class ReliabilityTests(AnalyticsTestCase):
         self.assertEqual(report["signals_affected"], 3)
         self.assertEqual(report["failures"], 4)
         entries = cast(list[dict[str, object]], report["signals"])
-        self.assertEqual(
-            [entry["signal"] for entry in entries], ["SIG1", "SIG2", "SIG3"]
-        )
+        self.assertEqual([entry["signal"] for entry in entries], ["SIG1", "SIG2", "SIG3"])
         sig1 = entries[0]
         self.assertEqual(sig1["failures"], 2)
         self.assertEqual(sig1["critical"], 1)
@@ -236,9 +229,7 @@ class ReliabilityTests(AnalyticsTestCase):
         self.assertEqual(entries[0]["availability_percent"], 13.58)
 
     def test_empty_range_reliability_is_quiet(self) -> None:
-        quiet_report = reliability.reliability_report(
-            self.store, "2026-01-01", "2026-01-31"
-        )
+        quiet_report = reliability.reliability_report(self.store, "2026-01-01", "2026-01-31")
         self.assertEqual(quiet_report["failures"], 0)
         self.assertIsNone(quiet_report["worst_signal"])
         self.assertIsNone(quiet_report["mean_outage_minutes"])
@@ -316,9 +307,7 @@ class ReliabilityTests(AnalyticsTestCase):
         self.seed_failures("inventory")
         trend = reliability.monthly_trend(self.store, "2026-10-01", "2026-12-31")
         months = cast(list[dict[str, object]], trend["months"])
-        self.assertEqual(
-            [month["month"] for month in months], ["2026-10", "2026-11", "2026-12"]
-        )
+        self.assertEqual([month["month"] for month in months], ["2026-10", "2026-11", "2026-12"])
         self.assertEqual(months[0]["failures"], 0)
         self.assertEqual(months[2]["failures"], 4)
         self.assertEqual(months[2]["restored"], 3)
@@ -355,9 +344,7 @@ class CoverageTests(AnalyticsTestCase):
         self.add_first()
         self.add_second()
         self.inspect_sig1()
-        forecast = coverage.inspection_forecast(
-            self.store, on_date=DAY, horizon_days=90
-        )
+        forecast = coverage.inspection_forecast(self.store, on_date=DAY, horizon_days=90)
         by_name = self.buckets_by_name(forecast)
         self.assertEqual(by_name["overdue"]["signals"], 1)
         self.assertEqual(by_name["due_within_30_days"]["signals"], 1)
@@ -638,12 +625,8 @@ class EdgeAnalyticsTests(AnalyticsTestCase):
 
     def test_monthly_trend_improving_direction(self) -> None:
         self.add_first()
-        self.fail(
-            "SIG1", "dark", "major", "2026-10-03", "08:00", ("2026-10-03", "09:00")
-        )
-        self.fail(
-            "SIG1", "power", "major", "2026-10-20", "08:00", ("2026-10-20", "09:00")
-        )
+        self.fail("SIG1", "dark", "major", "2026-10-03", "08:00", ("2026-10-03", "09:00"))
+        self.fail("SIG1", "power", "major", "2026-10-20", "08:00", ("2026-10-20", "09:00"))
         trend = reliability.monthly_trend(self.store, "2026-10-01", "2026-12-31")
         self.assertEqual(trend["direction"], "improving")
         self.assertEqual(trend["busiest_month"], "2026-10")
@@ -708,9 +691,7 @@ class AnalyticsCliTests(AnalyticsTestCase):
         code, payload = self.run_cli("signal", "protection-coverage", "--on", DAY)
         self.assertEqual(code, 1)
         self.assertTrue(payload["partial"])
-        matrix_code, matrix_payload = self.run_cli(
-            "signal", "level-matrix", "--on", DAY
-        )
+        matrix_code, matrix_payload = self.run_cli("signal", "level-matrix", "--on", DAY)
         self.assertEqual(matrix_code, 1)
         self.assertTrue(matrix_payload["demand_without_supply"])
         quiet_code, quiet_payload = self.run_cli(

@@ -34,15 +34,11 @@ def _planned_out(args: argparse.Namespace) -> values.Report:
 
 
 def _shunt_transition(target: str) -> Handler:
-    return lambda a, s: shunt_moves.transition_move(
-        s, a.actor, a.reference, target
-    ).to_dict()
+    return lambda a, s: shunt_moves.transition_move(s, a.actor, a.reference, target).to_dict()
 
 
 DEPOT_COMMANDS: dict[str, Handler] = {
-    "add": presented(
-        depots.add_depot, "actor", "code", station_code="station", name=None
-    ),
+    "add": presented(depots.add_depot, "actor", "code", station_code="station", name=None),
     "list": listed_kwargs(depots.list_depots, status=None, station_code="station"),
     "show": lambda a, s: {
         **depots.get_depot(s, a.code).to_dict(),
@@ -62,9 +58,7 @@ DEPOT_COMMANDS: dict[str, Handler] = {
     "road-close": lambda a, s: depots.set_road_status(
         s, a.actor, a.depot, a.code, "closed"
     ).to_dict(),
-    "road-open": lambda a, s: depots.set_road_status(
-        s, a.actor, a.depot, a.code, "open"
-    ).to_dict(),
+    "road-open": lambda a, s: depots.set_road_status(s, a.actor, a.depot, a.code, "open").to_dict(),
     "stable": lambda a, s: stabling.stable_unit(
         s,
         a.actor,
@@ -88,9 +82,7 @@ DEPOT_COMMANDS: dict[str, Handler] = {
             starts_min=parse_clock(a.at, field="at"),
             formation_out_on=a.planned_out_on,
             formation_out_min=(
-                parse_clock(a.planned_out_at, field="planned-out-at")
-                if a.planned_out_at
-                else None
+                parse_clock(a.planned_out_at, field="planned-out-at") if a.planned_out_at else None
             ),
         )
     ),

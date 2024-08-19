@@ -40,13 +40,9 @@ def build_parser() -> argparse.ArgumentParser:
         "tickets, freight, possessions and incidents.",
     )
     parser.add_argument("--version", action="version", version=f"railora {__version__}")
-    parser.add_argument(
-        "--db", default="railora.db", help="database file (default railora.db)"
-    )
+    parser.add_argument("--db", default="railora.db", help="database file (default railora.db)")
     parser.add_argument("--actor", default=None, help="who is making changes (audited)")
-    parser.add_argument(
-        "--json", action="store_true", help="machine-readable JSON output"
-    )
+    parser.add_argument("--json", action="store_true", help="machine-readable JSON output")
     parser.add_argument(
         "--log-level",
         default="warning",
@@ -124,9 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
     sstop.add_argument("station")
     sstop.add_argument("--arr", default=None, help="arrival HH:MM")
     sstop.add_argument("--dep", default=None, help="departure HH:MM")
-    sstop.add_argument(
-        "--day-offset", type=int, default=0, help="1 for times after midnight"
-    )
+    sstop.add_argument("--day-offset", type=int, default=0, help="1 for times after midnight")
     sstop.add_argument("--platform", type=int, default=1)
     slist = service.add_parser("list", help="list services")
     slist.add_argument("--date", default=None)
@@ -144,9 +138,7 @@ def build_parser() -> argparse.ArgumentParser:
     srepeat.add_argument("--from", dest="start_date", required=True)
     srepeat.add_argument("--to", dest="end_date", required=True)
     _weekdays(srepeat)
-    spattern = service.add_parser(
-        "pattern-create", help="create a weekday service pattern"
-    )
+    spattern = service.add_parser("pattern-create", help="create a weekday service pattern")
     spattern.add_argument("code")
     spattern.add_argument("--kind", default="passenger")
     _weekdays(spattern)
@@ -166,9 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("pattern-activate", "pattern-deactivate", "pattern-coverage"):
         sub = service.add_parser(name, help=f"{name} a service pattern")
         sub.add_argument("code")
-    spclone = service.add_parser(
-        "pattern-clone", help="clone a pattern under a new code"
-    )
+    spclone = service.add_parser("pattern-clone", help="clone a pattern under a new code")
     _args(spclone, "code", "new_code")
     spclone.add_argument("--valid-from", required=True)
     spclone.add_argument("--valid-to", required=True)
@@ -183,26 +173,18 @@ def build_parser() -> argparse.ArgumentParser:
         sub = service.add_parser(name, help=help_text)
         _args(sub, "code", "date")
         if name == "publish-check":
-            sub.add_argument(
-                "--strict", action="store_true", help="count draft services too"
-            )
+            sub.add_argument("--strict", action="store_true", help="count draft services too")
         else:
             sub.add_argument(
                 "--include-drafts", action="store_true", help="count draft services too"
             )
     capply = service.add_parser("conflict-apply", help="apply a feasible proposal")
     _args(capply, "code", "date", "proposal")
-    capply.add_argument(
-        "--include-drafts", action="store_true", help="count draft services too"
-    )
+    capply.add_argument("--include-drafts", action="store_true", help="count draft services too")
     cday = service.add_parser("conflict-day", help="whole-day conflict diagnosis")
     cday.add_argument("date")
-    cday.add_argument(
-        "--published-only", action="store_true", help="ignore draft services"
-    )
-    crecur = service.add_parser(
-        "conflict-recurring", help="recurring conflicts by code"
-    )
+    cday.add_argument("--published-only", action="store_true", help="ignore draft services")
+    crecur = service.add_parser("conflict-recurring", help="recurring conflicts by code")
     crecur.add_argument("code")
     _range_args(crecur)
 

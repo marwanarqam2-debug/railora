@@ -98,9 +98,7 @@ def _confidence(basis: str, horizon_min: int) -> str:
     if basis == "timetable":
         return "high" if horizon_min <= CONFIDENCE_HORIZON_MIN else "medium"
     if basis == "running":
-        return (
-            "high" if horizon_min <= 30 else "medium" if horizon_min <= 120 else "low"
-        )
+        return "high" if horizon_min <= 30 else "medium" if horizon_min <= 120 else "low"
     return "medium" if horizon_min <= CONFIDENCE_HORIZON_MIN else "low"
 
 
@@ -172,9 +170,7 @@ def issue_prediction(
         confidence, PREDICTION_CONFIDENCES, field="confidence"
     )
     issued = values.int_range(issued_min, "issued_min", 0, running.MAX_EVENT_MIN)
-    predicted = values.int_range(
-        predicted_min, "predicted_min", 0, running.MAX_EVENT_MIN
-    )
+    predicted = values.int_range(predicted_min, "predicted_min", 0, running.MAX_EVENT_MIN)
     with store.mutation(actor) as who:
         service = timetable.get_service(store, event.service_code, event.service_date)
         running.require_runnable(service)
@@ -257,8 +253,7 @@ def predict_service(
         if delay is None:
             delay, basis = 0, "timetable"
         reported = {
-            (record.stop_seq, record.event_kind)
-            for record in running.live_records(store, service)
+            (record.stop_seq, record.event_kind) for record in running.live_records(store, service)
         }
         for stop in service.stops:
             for kind, planned in (
@@ -326,9 +321,7 @@ def withdraw_prediction(store: Store, actor: str | None, reference: str) -> Pred
                 f"prediction {current.reference} is already {current.status}",
                 code="prediction_not_live",
             )
-        store.execute(
-            "UPDATE predictions SET status = 'expired' WHERE id = ?", (current.id,)
-        )
+        store.execute("UPDATE predictions SET status = 'expired' WHERE id = ?", (current.id,))
         store.audit(who, "prediction.withdraw", "prediction", current.reference, "")
     return get_prediction(store, reference)
 

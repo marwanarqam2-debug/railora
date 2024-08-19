@@ -46,25 +46,17 @@ class DisruptionCliTests(ServiceTestCase):
         activated = self.cli_ok("disruption", "activate", reference)
         assert activated["status"] == "active"
         status, shown = self.run_cli("disruption", "show", reference)
-        assert (
-            status == 1 and shown["partial"] is True
-        )  # live disruption, partial answer
+        assert status == 1 and shown["partial"] is True  # live disruption, partial answer
         assert reference in str(shown) and "Broken rail" in str(shown)
         _status, summary = self.run_cli("disruption", "summary", reference)
         assert summary["reference"] == reference and summary["status"] == "active"
-        listed = self.cli_list(
-            "disruption", "list", "--cause", "track_defect", "--date", DAY
-        )
+        listed = self.cli_list("disruption", "list", "--cause", "track_defect", "--date", DAY)
         assert [row["reference"] for row in listed] == [reference]
-        _status, affected = self.run_cli(
-            "disruption", "affected", reference, "--date", DAY
-        )
+        _status, affected = self.run_cli("disruption", "affected", reference, "--date", DAY)
         assert affected["count"] == 1 and "IC1" in str(affected)
         _status, eligibility = self.run_cli("disruption", "eligibility", reference)
         assert isinstance(eligibility, dict) and eligibility
-        resolved = self.cli_ok(
-            "disruption", "resolve", reference, "--on", DAY, "--at", "12:05"
-        )
+        resolved = self.cli_ok("disruption", "resolve", reference, "--on", DAY, "--at", "12:05")
         assert resolved["status"] == "resolved"
         report = self.cli_ok("disruption", "report", "--from", DAY, "--to", DAY)
         assert "track_defect" in str(report)
@@ -105,9 +97,7 @@ class DisruptionCliTests(ServiceTestCase):
             "--kind",
             "short_turn",
         )
-        applied = self.cli_ok(
-            "disruption", "alteration-apply", str(second["reference"])
-        )
+        applied = self.cli_ok("disruption", "alteration-apply", str(second["reference"]))
         assert applied["status"] == "applied" and applied["kind"] == "short_turn"
 
     def test_notice_publish_board_and_withdraw(self) -> None:
@@ -128,20 +118,13 @@ class DisruptionCliTests(ServiceTestCase):
             "BRK",
         )
         assert notice["channel"] == "station" and notice["status"] == "issued"
-        notices = self.cli_list(
-            "disruption", "notices", reference, "--status", "issued"
-        )
+        notices = self.cli_list("disruption", "notices", reference, "--status", "issued")
         assert [row["reference"] for row in notices] == [notice["reference"]]
         _status, board = self.run_cli("disruption", "board", "BRK", "--on", DAY)
         assert board["count"] == 1 and "track defect" in str(board)
-        withdrawn = self.cli_ok(
-            "disruption", "notice-withdraw", str(notice["reference"])
-        )
+        withdrawn = self.cli_ok("disruption", "notice-withdraw", str(notice["reference"]))
         assert withdrawn["status"] == "withdrawn"
-        assert (
-            self.cli_list("disruption", "notices", reference, "--status", "issued")
-            == []
-        )
+        assert self.cli_list("disruption", "notices", reference, "--status", "issued") == []
 
     def test_cancel_a_declared_disruption(self) -> None:
         declared = self.cli_ok(

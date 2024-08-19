@@ -42,7 +42,9 @@ class UnitComponent(records.Record):
 
 
 _component_from_row = records.row_factory(UnitComponent)
-_COMPONENT_SELECT = "SELECT c.*, u.code AS unit_code FROM unit_components c JOIN stock_units u ON u.id = c.unit_id "
+_COMPONENT_SELECT = (
+    "SELECT c.*, u.code AS unit_code FROM unit_components c JOIN stock_units u ON u.id = c.unit_id "
+)
 
 
 get_component = records.key_getter(
@@ -62,16 +64,12 @@ def _unit_distance_m(store: Store, unit_code: str, start: str, end: str | None) 
     # Batched: services with stops in two queries, sections in one,
     # however many formations the window holds -- no query per service
     # or per leg.
-    worked_services = timetable.services_by_ids(
-        store, [row["service_id"] for row in service_rows]
-    )
+    worked_services = timetable.services_by_ids(store, [row["service_id"] for row in service_rows])
     mileage_sections = network.sections_by_pair(store)
     total = 0
     for worked in worked_services:
         for first, second in zip(worked.stops, worked.stops[1:], strict=False):
-            leg_section = mileage_sections.get(
-                (first.station_code, second.station_code)
-            )
+            leg_section = mileage_sections.get((first.station_code, second.station_code))
             if leg_section is not None:
                 total += leg_section.length_m
     return total
@@ -87,12 +85,8 @@ def component_view(
     )
     worked_km = worked_m // 1000
     age_days = (day - date.fromisoformat(component.installed_on)).days
-    remaining_km = (
-        component.life_km - worked_km if component.life_km is not None else None
-    )
-    remaining_days = (
-        component.life_days - age_days if component.life_days is not None else None
-    )
+    remaining_km = component.life_km - worked_km if component.life_km is not None else None
+    remaining_days = component.life_days - age_days if component.life_days is not None else None
     overdue = (remaining_km is not None and remaining_km < 0) or (
         remaining_days is not None and remaining_days < 0
     )
@@ -156,9 +150,7 @@ def install_component(
     serial_text = values.require_text(serial, field="serial", max_length=64)
     installed = values.parse_date(installed_on, field="installed date")
     if life_km is None and life_days is None:
-        raise ValidationError(
-            "a component needs a life limit in kilometres, days, or both"
-        )
+        raise ValidationError("a component needs a life limit in kilometres, days, or both")
     km_limit = (
         values.require_int_range(life_km, field="life_km", minimum=1, maximum=10**9)
         if life_km is not None
@@ -241,17 +233,13 @@ def inspect_component(
 ) -> values.Report:
     """Record a passed inspection, optionally extending calendar life."""
     inspected = values.parse_date(inspected_on, field="inspected date")
-    extension = values.require_int_range(
-        extend_days, field="extend_days", minimum=0, maximum=3650
-    )
+    extension = values.require_int_range(extend_days, field="extend_days", minimum=0, maximum=3650)
     with store.mutation(actor) as who:
         component = _installed_component(store, component_id)
         if inspected.isoformat() < component.installed_on:
             raise ValidationError("inspection date must not be before installation")
         if extension and component.life_days is None:
-            raise ValidationError(
-                "calendar extension needs a component with a day life limit"
-            )
+            raise ValidationError("calendar extension needs a component with a day life limit")
         store.execute(
             "UPDATE unit_components SET inspected_on = ?, "
             "life_days = CASE WHEN life_days IS NULL THEN NULL ELSE life_days + ? END "
@@ -265,9 +253,7 @@ def inspect_component(
             component.unit_code,
             f"{component.kind} {component.serial} +{extension}d",
         )
-    return component_view(
-        store, get_component(store, component_id), on_date=inspected_on
-    )
+    return component_view(store, get_component(store, component_id), on_date=inspected_on)
 
 
 def replace_component(

@@ -320,19 +320,14 @@ def attribution_coverage(store: Store, first: str, last: str) -> values.Report:
         "proposed_minutes": by_status.get("proposed", 0),
         "by_cause": [
             {"cause": cause, "minutes": minutes}
-            for cause, minutes in sorted(
-                by_cause.items(), key=lambda kv: (-kv[1], kv[0])
-            )
+            for cause, minutes in sorted(by_cause.items(), key=lambda kv: (-kv[1], kv[0]))
         ],
         "by_responsibility": [
             {"responsibility": party, "minutes": minutes}
-            for party, minutes in sorted(
-                by_responsibility.items(), key=lambda kv: (-kv[1], kv[0])
-            )
+            for party, minutes in sorted(by_responsibility.items(), key=lambda kv: (-kv[1], kv[0]))
         ],
         "by_status": [
-            {"status": status, "minutes": by_status.get(status, 0)}
-            for status in _LIVE_STATUSES
+            {"status": status, "minutes": by_status.get(status, 0)} for status in _LIVE_STATUSES
         ],
     }
 

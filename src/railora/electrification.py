@@ -141,21 +141,14 @@ def _checked_electrical_shape(
         else None
     )
     if kind == "neutral":
-        if (
-            feeder_code
-            or stated_voltage_v
-            or stated_current_a
-            or stated_contact_mm is not None
-        ):
+        if feeder_code or stated_voltage_v or stated_current_a or stated_contact_mm is not None:
             raise ValidationError(
                 "a neutral section is dead: no feeder, voltage, current or contact height",
                 code="neutral_supply",
             )
         return 0, 0, None
     if not feeder_code:
-        raise ValidationError(
-            f"a {kind} section must name its feeder", code="electrical_feeder"
-        )
+        raise ValidationError(f"a {kind} section must name its feeder", code="electrical_feeder")
     if not stated_voltage_v or not stated_current_a:
         raise ValidationError(
             f"a {kind} section must state voltage and current limit",
@@ -249,10 +242,7 @@ def register_electrical(
         linked_asset_code = None
         if asset_code:
             linked_asset = assets.get_asset(store, asset_code)
-            if (
-                linked_asset.kind != "overhead_line"
-                or linked_asset.section_id != track_section.id
-            ):
+            if linked_asset.kind != "overhead_line" or linked_asset.section_id != track_section.id:
                 raise ConflictError(
                     f"asset {linked_asset.code} is not overhead line "
                     f"equipment on {track_section.label}",
@@ -353,9 +343,7 @@ def apply_electrical_status(store: Store, code: str, status: str) -> None:
     their own records; the write lives here so no other register
     updates this table directly.
     """
-    store.execute(
-        "UPDATE electrical_sections SET status = ? WHERE code = ?", (status, code)
-    )
+    store.execute("UPDATE electrical_sections SET status = ? WHERE code = ?", (status, code))
 
 
 def set_electrical_status(

@@ -5,9 +5,10 @@ from __future__ import annotations
 import unittest
 from typing import Any
 
+from railora_fixtures import DAY, ServiceTestCase
+
 from railora import patterns, timetable
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase
 
 
 class ServicePatternTests(ServiceTestCase):
@@ -49,9 +50,7 @@ class ServicePatternTests(ServiceTestCase):
     def test_create_and_stop_rules(self) -> None:
         pattern = patterns.get_pattern(self.store, "IC9")
         self.assertEqual(pattern.weekday_set, (0, 1, 2, 3, 4))
-        self.assertEqual(
-            [stop.station_code for stop in pattern.stops], ["ALP", "BRK", "CRD"]
-        )
+        self.assertEqual([stop.station_code for stop in pattern.stops], ["ALP", "BRK", "CRD"])
         with self.assert_error("pattern_exists"):
             self.weekday_pattern()
         with self.assert_error("running_time_too_short"):
@@ -108,9 +107,7 @@ class ServicePatternTests(ServiceTestCase):
             valid_to="2027-01-10",
         )
         self.assertEqual(clone.weekday_set, (0, 1, 2, 3, 4))
-        self.assertEqual(
-            [stop.station_code for stop in clone.stops], ["ALP", "BRK", "CRD"]
-        )
+        self.assertEqual([stop.station_code for stop in clone.stops], ["ALP", "BRK", "CRD"])
         result = self.generate("IC12", "2027-01-04", "2027-01-10")
         self.assertEqual(result["created_count"], 5)
 

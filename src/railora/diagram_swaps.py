@@ -151,8 +151,7 @@ def list_swaps(
     swap_status = values.choice_or_none(status, SWAP_STATUSES, field="status")
     swap_day = values.date_or_none(on_date, field="date")
     return store.query(
-        _SWAP_SELECT
-        + "WHERE (? IS NULL OR w.status = ?) AND (? IS NULL OR s.service_date = ?) "
+        _SWAP_SELECT + "WHERE (? IS NULL OR w.status = ?) AND (? IS NULL OR s.service_date = ?) "
         "ORDER BY s.service_date, s.code, w.reference",
         records.nullable_params(swap_status, swap_day),
         _swap_from_row,
@@ -189,9 +188,7 @@ def plan_swap(
         out_unit = stock.get_unit(store, out_unit_code)
         in_unit = stock.get_unit(store, in_unit_code)
         if out_unit.id == in_unit.id:
-            raise ConflictError(
-                "a swap needs two different units", code="swap_same_unit"
-            )
+            raise ConflictError("a swap needs two different units", code="swap_same_unit")
         formation_units = stock.formation(store, swap_service)
         formation_ids = {formed.id for formed in formation_units}
         if out_unit.id not in formation_ids:
@@ -243,9 +240,7 @@ def plan_swap(
     return get_swap(store, swap_reference)
 
 
-def transition_swap(
-    store: Store, actor: str | None, reference: str, target: str
-) -> DiagramSwap:
+def transition_swap(store: Store, actor: str | None, reference: str, target: str) -> DiagramSwap:
     """Apply or cancel a planned swap.
 
     Applying exchanges the formation in the same transaction:
@@ -258,12 +253,8 @@ def transition_swap(
     def extra(who: str, swap: DiagramSwap, wanted: str) -> dict[str, object]:
         if wanted != "applied":
             return {}
-        stock.unassign_unit(
-            store, who, swap.service_code, swap.service_date, swap.out_unit_code
-        )
-        stock.assign_unit(
-            store, who, swap.service_code, swap.service_date, swap.in_unit_code
-        )
+        stock.unassign_unit(store, who, swap.service_code, swap.service_date, swap.out_unit_code)
+        stock.assign_unit(store, who, swap.service_code, swap.service_date, swap.in_unit_code)
         return {"applied_by": who, "applied_at": utc_now_iso()}
 
     diagram_swap_spec = records.TransitionSpec(
@@ -292,8 +283,7 @@ def list_short_formations(
     short_status = values.choice_or_none(status, SHORT_STATUSES, field="status")
     short_day = values.date_or_none(on_date, field="date")
     return store.query(
-        _SHORT_SELECT
-        + "WHERE (? IS NULL OR f.status = ?) AND (? IS NULL OR s.service_date = ?) "
+        _SHORT_SELECT + "WHERE (? IS NULL OR f.status = ?) AND (? IS NULL OR s.service_date = ?) "
         "ORDER BY (f.planned_seats - f.actual_seats) DESC, s.service_date, s.code",
         records.nullable_params(short_status, short_day),
         _short_from_row,
@@ -342,9 +332,7 @@ def record_short_formation(
     not a short formation however it was formed.
     """
     short_cause = values.require_choice(cause, SHORT_CAUSES, field="cause")
-    short_mitigation = values.require_choice(
-        mitigation, SHORT_MITIGATIONS, field="mitigation"
-    )
+    short_mitigation = values.require_choice(mitigation, SHORT_MITIGATIONS, field="mitigation")
     with store.mutation(actor) as who:
         short_service = timetable.get_service(store, service_code, service_date)
         short_diagram = diagrams.diagram_or_none(store, diagram_reference)
@@ -406,9 +394,7 @@ def transition_short_formation(
 ) -> ShortFormation:
     """Mitigate or close a short formation, stating what was done."""
     wanted = values.require_choice(target, SHORT_STATUSES, field="status")
-    chosen_mitigation = values.choice_or_none(
-        mitigation, SHORT_MITIGATIONS, field="mitigation"
-    )
+    chosen_mitigation = values.choice_or_none(mitigation, SHORT_MITIGATIONS, field="mitigation")
 
     def guard(_who: str, short: ShortFormation, move: str) -> None:
         if move == "mitigated" and (chosen_mitigation or short.mitigation) == "none":
@@ -420,9 +406,7 @@ def transition_short_formation(
     def extra(who: str, short: ShortFormation, move: str) -> dict[str, object]:
         return {
             "mitigation": chosen_mitigation or short.mitigation,
-            "notice_issued": int(
-                short.notice_issued if notice_issued is None else notice_issued
-            ),
+            "notice_issued": int(short.notice_issued if notice_issued is None else notice_issued),
             "closed_by": who if move == "closed" else None,
             "closed_at": utc_now_iso() if move == "closed" else None,
         }

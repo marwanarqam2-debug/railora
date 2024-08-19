@@ -5,6 +5,8 @@ from __future__ import annotations
 import tempfile
 import unittest
 
+from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
+
 from railora import (
     depots,
     diagram_feasibility,
@@ -20,7 +22,6 @@ from railora import (
     timetable,
 )
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
 
 
 class DiagramTestCase(ServiceTestCase):
@@ -46,9 +47,7 @@ class DiagramTestCase(ServiceTestCase):
                 platform=ic2_platform,
             )
         scheduling.transition_service(self.store, "sam", "IC2", DAY, "published")
-        depots.add_depot(
-            self.store, "sam", "DEP1", station_code="ALP", name="Alpine depot"
-        )
+        depots.add_depot(self.store, "sam", "DEP1", station_code="ALP", name="Alpine depot")
         depots.add_road(
             self.store,
             "sam",
@@ -138,9 +137,7 @@ class DiagramRegisterTests(DiagramTestCase):
             station="BRK",
         )
         with self.assert_error("diagram_base_disruption"):
-            self.diagram(
-                disruption_reference=contingency_needs_disruption_disruption.reference
-            )
+            self.diagram(disruption_reference=contingency_needs_disruption_disruption.reference)
         contingency_needs_disruption_contingency = self.diagram(
             kind="contingency",
             disruption_reference=contingency_needs_disruption_disruption.reference,
@@ -191,9 +188,7 @@ class DiagramRegisterTests(DiagramTestCase):
         assert isinstance(empty_move_and_legs, list)
         self.assertEqual([leg["seq"] for leg in empty_move_and_legs], [1])
         with self.assert_error("diagram_leg_missing"):
-            diagram_legs.remove_leg(
-                self.store, "sam", empty_move_and_diagram.reference, 9
-            )
+            diagram_legs.remove_leg(self.store, "sam", empty_move_and_diagram.reference, 9)
 
     def test_publish_refuses_short_turnaround(self) -> None:
         publish_refuses_short_diagram = self.diagram(min_turnaround_min=30)
@@ -240,9 +235,7 @@ class DiagramRegisterTests(DiagramTestCase):
         self.assertEqual(copy_to_next_copied.status, "draft")
         self.assertEqual(copy_to_next_copied.leg_count, 3)
         self.assertEqual(copy_to_next_copied.diagram_date, next_day)
-        copied_detail = diagram_legs.diagram_detail(
-            self.store, copy_to_next_copied.reference
-        )
+        copied_detail = diagram_legs.diagram_detail(self.store, copy_to_next_copied.reference)
         self.assertEqual(copied_detail["problems"], [])
         self.assertEqual(copied_detail["unit"], "DMU1")
 
@@ -259,16 +252,11 @@ class FeasibilityTests(DiagramTestCase):
         feasible_diagram_with_verdict = diagram_feasibility.feasibility(
             self.store, feasible_diagram_with_diagram.reference
         )
-        self.assertTrue(
-            feasible_diagram_with_verdict["feasible"], feasible_diagram_with_verdict
-        )
+        self.assertTrue(feasible_diagram_with_verdict["feasible"], feasible_diagram_with_verdict)
         feasible_diagram_with_warnings = feasible_diagram_with_verdict["warnings"]
         assert isinstance(feasible_diagram_with_warnings, list)
         self.assertTrue(
-            any(
-                "not in the formation" in warning
-                for warning in feasible_diagram_with_warnings
-            )
+            any("not in the formation" in warning for warning in feasible_diagram_with_warnings)
         )
         self.assign_unit("DMU1")
         stock.assign_unit(self.store, "sam", "IC2", DAY, "DMU1")
@@ -300,9 +288,7 @@ class FeasibilityTests(DiagramTestCase):
         self.assertFalse(electric_unit_over_verdict["feasible"])
         electric_unit_over_problems = electric_unit_over_verdict["problems"]
         assert isinstance(electric_unit_over_problems, list)
-        self.assertTrue(
-            any("unelectrified" in problem for problem in electric_unit_over_problems)
-        )
+        self.assertTrue(any("unelectrified" in problem for problem in electric_unit_over_problems))
         self.assertTrue(
             any("supply unstated" in problem for problem in electric_unit_over_problems)
         )
@@ -373,9 +359,7 @@ class FeasibilityTests(DiagramTestCase):
         )
         stabling_on_short_problems = stabling_on_short_verdict["problems"]
         assert isinstance(stabling_on_short_problems, list)
-        self.assertTrue(
-            any("free" in problem for problem in stabling_on_short_problems)
-        )
+        self.assertTrue(any("free" in problem for problem in stabling_on_short_problems))
 
     def test_day_board(self) -> None:
         self.chained()
@@ -405,23 +389,17 @@ class SwapAndShortTests(DiagramTestCase):
             self.store, "sam", swap_plan_apply_swap.reference, "applied"
         )
         self.assertEqual(swap_plan_apply_applied.status, "applied")
-        formation = stock.formation(
-            self.store, timetable.get_service(self.store, "IC1", DAY)
-        )
+        formation = stock.formation(self.store, timetable.get_service(self.store, "IC1", DAY))
         self.assertEqual([unit.code for unit in formation], ["DMU2"])
 
     def test_swap_refuses_unformed_outgoing(self) -> None:
         with self.assert_error("swap_out_not_formed"):
-            diagram_swaps.plan_swap(
-                self.store, "sam", "IC1", DAY, "DMU1", "DMU2", reason="step_up"
-            )
+            diagram_swaps.plan_swap(self.store, "sam", "IC1", DAY, "DMU1", "DMU2", reason="step_up")
 
     def test_short_formation_record_mitigate_close(self) -> None:
         short_formation_record_diagram = self.chained()
         stock.assign_unit(self.store, "sam", "IC1", DAY, "DMU2")
-        short_formation_record_detected = diagram_swaps.detect_short_formations(
-            self.store, DAY
-        )
+        short_formation_record_detected = diagram_swaps.detect_short_formations(self.store, DAY)
         self.assertEqual(short_formation_record_detected["count"], 2)
         short_formation_record_short = diagram_swaps.record_short_formation(
             self.store,
@@ -541,18 +519,14 @@ class ReportTests(DiagramTestCase):
         self.leg(snapshot_plan_report_contingency, "service", service_code="IC1")
         snapshot_plan_report_board = diagram_reports.contingency_board(self.store, DAY)
         self.assertEqual(snapshot_plan_report_board["count"], 1)
-        snapshot_plan_report_snapshot = diagram_reports.snapshot(
-            self.store, on_date=DAY
-        )
+        snapshot_plan_report_snapshot = diagram_reports.snapshot(self.store, on_date=DAY)
         self.assertEqual(snapshot_plan_report_snapshot["diagrams"], 2)
         self.assertEqual(snapshot_plan_report_snapshot["contingency"], 1)
         snapshot_plan_report_plan = diagram_reports.diagram_plan(
             self.store, on_date=DAY, horizon_days=7
         )
         self.assertEqual(len(snapshot_plan_report_plan["draft_diagrams"]), 1)  # type: ignore[arg-type]
-        snapshot_plan_report_report = diagram_reports.diagram_report(
-            self.store, DAY, DAY
-        )
+        snapshot_plan_report_report = diagram_reports.diagram_report(self.store, DAY, DAY)
         self.assertEqual(snapshot_plan_report_report["diagrams"], 2)
         self.assertEqual(snapshot_plan_report_report["service_legs"], 3)
 
@@ -588,12 +562,8 @@ class ReportTests(DiagramTestCase):
         self.assertEqual(health_warnings_and_warnings["draft_diagrams_on_day"], 0)
         self.assertEqual(health_warnings_and_warnings["open_short_formations"], 0)
         health_warnings_and_text = observability.metrics_text(self.store)
-        self.assertIn(
-            'railora_diagrams_by_status{status="published"} 1', health_warnings_and_text
-        )
-        self.assertIn(
-            'railora_diagram_legs_by_kind{status="service"} 2', health_warnings_and_text
-        )
+        self.assertIn('railora_diagrams_by_status{status="published"} 1', health_warnings_and_text)
+        self.assertIn('railora_diagram_legs_by_kind{status="service"} 2', health_warnings_and_text)
 
     def test_v56_database_upgrades_to_v57(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

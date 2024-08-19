@@ -18,7 +18,6 @@ from __future__ import annotations
 
 from railora import records, stock, ticket_changes, timetable, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.inventory_sales import CLASSES as CLASSES
 from railora.inventory_sales import (
     bucket_rows,
     inventory_row,
@@ -58,9 +57,7 @@ def set_inventory(
         seats = (
             stock.formation_seats(store, target_service)
             if capacity is None
-            else values.require_int_range(
-                capacity, field="capacity", minimum=0, maximum=10000
-            )
+            else values.require_int_range(capacity, field="capacity", minimum=0, maximum=10000)
         )
         if allowance * 5 > seats:
             raise ValidationError(
@@ -136,9 +133,7 @@ def inventory_view(
         "status": str(row["status"]) if row is not None else None,
         **yield_fields(capacity, sold, revenue),
         "overbook_allowance": allowance if row is not None else None,
-        "available": max(capacity + allowance - sold, 0)
-        if capacity is not None
-        else None,
+        "available": max(capacity + allowance - sold, 0) if capacity is not None else None,
         "oversold_by": max(sold - capacity, 0) if capacity is not None else 0,
         "buckets": bucket_views,
         "partial": row is None,
@@ -159,9 +154,7 @@ def set_bucket(
     bucket_class = travel_class_of(travel_class)
     bucket_name = values.require_code(bucket_code, field="bucket code")
     bucket_rank = values.require_int_range(rank, field="rank", minimum=1, maximum=20)
-    limit = values.require_int_range(
-        booking_limit, field="booking_limit", minimum=0, maximum=10000
-    )
+    limit = values.require_int_range(booking_limit, field="booking_limit", minimum=0, maximum=10000)
     with store.mutation(actor) as who:
         bucket_service = timetable.get_service(store, service_code, service_date)
         row = require_inventory_row(store, bucket_service, bucket_class)
@@ -252,9 +245,7 @@ def set_status(
                 ),
             )
             if bucket_cursor.rowcount == 0:
-                raise StateError(
-                    f"no bucket {code} on {status_service.ref}", code="bucket_unknown"
-                )
+                raise StateError(f"no bucket {code} on {status_service.ref}", code="bucket_unknown")
             detail = f"bucket {code} {wanted}"
         store.audit(who, "inventory.status", "service", status_service.ref, detail)
     return inventory_view(store, service_code, service_date, travel_class=status_class)
@@ -291,17 +282,13 @@ def check_sale(
         named_code = values.require_code(bucket_code, field="bucket code")
         named = [b for b in buckets if str(b["bucket_code"]) == named_code]
         if not named:
-            raise StateError(
-                f"no bucket {named_code} on {service.ref}", code="bucket_unknown"
-            )
+            raise StateError(f"no bucket {named_code} on {service.ref}", code="bucket_unknown")
         bucket = named[0]
         if str(bucket["status"]) != "open":
             raise StateError(
                 f"bucket {named_code} on {service.ref} is closed", code="bucket_closed"
             )
-        if nested_sold(sales, buckets, int(bucket["rank"])) >= int(
-            bucket["booking_limit"]
-        ):
+        if nested_sold(sales, buckets, int(bucket["rank"])) >= int(bucket["booking_limit"]):
             raise ConflictError(
                 f"bucket {named_code} booking limit {bucket['booking_limit']} is reached",
                 code="bucket_full",
@@ -334,9 +321,7 @@ def record_denied_boarding(
         if ticket is None:
             raise StateError(f"ticket {reference} not found", code="ticket_not_found")
         if str(ticket["status"]) != "sold":
-            raise StateError(
-                f"ticket {reference} is {ticket['status']}", code="ticket_not_sold"
-            )
+            raise StateError(f"ticket {reference} is {ticket['status']}", code="ticket_not_sold")
         service = timetable.get_service(
             store, str(ticket["service_code"]), str(ticket["service_date"])
         )

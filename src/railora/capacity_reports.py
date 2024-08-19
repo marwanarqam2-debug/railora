@@ -31,9 +31,7 @@ from railora import (
 from railora.store import Store
 
 
-def bottleneck_board(
-    store: Store, *, on_date: str, period_kind: str = "peak"
-) -> values.Report:
+def bottleneck_board(store: Store, *, on_date: str, period_kind: str = "peak") -> values.Report:
     """Every section ranked by utilisation in one period, fullest first."""
     day = values.parse_date(on_date, field="date").isoformat()
     period = values.require_choice(period_kind, capacity.PERIOD_KINDS, field="period")
@@ -43,9 +41,7 @@ def bottleneck_board(
         )
         for section in network.list_sections(store)
     ]
-    rows.sort(
-        key=lambda row: (-(values.as_int(row["utilisation_bp"])), str(row["section"]))
-    )
+    rows.sort(key=lambda row: (-(values.as_int(row["utilisation_bp"])), str(row["section"])))
     return {
         "date": day,
         "period": period,
@@ -63,12 +59,8 @@ def request_board(store: Store, *, on_date: str) -> values.Report:
         "date": day,
         "requests": [request.to_dict() for request in requests],
         "open": [request.reference for request in requests if request.open],
-        "conflicted": [
-            request.reference for request in requests if request.status == "conflicted"
-        ],
-        "accepted_paths": sum(
-            1 for request in requests if request.status == "accepted"
-        ),
+        "conflicted": [request.reference for request in requests if request.status == "conflicted"],
+        "accepted_paths": sum(1 for request in requests if request.status == "accepted"),
         "partial": any(request.status == "conflicted" for request in requests),
     }
 
@@ -84,9 +76,7 @@ def digest(store: Store, *, on_date: str) -> values.Report:
     proposals = capacity_enhancements.proposal_board(store)
     attention: list[str] = []
     if bottlenecks["over_ceiling"]:
-        attention.append(
-            f"sections over ceiling: {', '.join(bottlenecks['over_ceiling'])}"
-        )  # type: ignore[arg-type]
+        attention.append(f"sections over ceiling: {', '.join(bottlenecks['over_ceiling'])}")  # type: ignore[arg-type]
     if requests["conflicted"]:
         attention.append(f"conflicted path requests: {len(requests['conflicted'])}")  # type: ignore[arg-type]
     if robustness["fragile"]:
@@ -153,15 +143,11 @@ REGISTERS: register_export.RegisterTable = {
     ),
     "capacity_allocations": (
         ("reference", "section", "alloc_date", "total_paths", "status"),
-        lambda store: register_export.rows_of(
-            capacity_allocation.list_allocations, store
-        ),
+        lambda store: register_export.rows_of(capacity_allocation.list_allocations, store),
     ),
     "enhancement_proposals": (
         ("code", "title", "kind", "added_paths_per_hour", "cost", "status"),
-        lambda store: register_export.rows_of(
-            capacity_enhancements.list_proposals, store
-        ),
+        lambda store: register_export.rows_of(capacity_enhancements.list_proposals, store),
     ),
     "engineering_access": (
         ("reference", "section", "access_date", "paths_displaced", "status"),
@@ -169,9 +155,7 @@ REGISTERS: register_export.RegisterTable = {
     ),
     "robustness_assessments": (
         ("reference", "service", "date", "rating", "recovery_bp", "status"),
-        lambda store: register_export.rows_of(
-            capacity_robustness.list_assessments, store
-        ),
+        lambda store: register_export.rows_of(capacity_robustness.list_assessments, store),
     ),
 }
 

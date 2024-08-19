@@ -20,15 +20,11 @@ AUDIT_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "actor": (
             "actor",
-            (
-                "The named person or desk performing a mutation; every revenue act carries one."
-            ),
+            ("The named person or desk performing a mutation; every revenue act carries one."),
         ),
         "second_person": (
             "second person",
-            (
-                "An approver who is not the creator, required for activation and run approval acts."
-            ),
+            ("An approver who is not the creator, required for activation and run approval acts."),
         ),
         "segregation_of_duties": (
             "segregation of duties",
@@ -53,9 +49,7 @@ AUDIT_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "frozen_register": (
             "frozen register",
-            (
-                "Rows that never restate after activation or settlement; corrections are new acts."
-            ),
+            ("Rows that never restate after activation or settlement; corrections are new acts."),
         ),
         "contract_drift": (
             "contract drift",
@@ -66,9 +60,7 @@ AUDIT_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "worked_example": (
             "worked example",
-            (
-                "A method figure recomputed live from domain functions beside its stated arithmetic."
-            ),
+            ("A method figure recomputed live from domain functions beside its stated arithmetic."),
         ),
         "method_guard": (
             "method guard",
@@ -107,9 +99,7 @@ AUDIT_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "entity_key": (
             "entity key",
-            (
-                "The code or reference an audit action names, joining the act to its register row."
-            ),
+            ("The code or reference an audit action names, joining the act to its register row."),
         ),
         "mutation_transaction": (
             "mutation transaction",

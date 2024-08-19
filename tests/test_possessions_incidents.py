@@ -4,21 +4,18 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import DAY, ServiceTestCase
+
 from railora import incidents, possessions
 from railora.errors import StateError
-from railora_fixtures import DAY, ServiceTestCase
 
 
 class PossessionIncidentTests(ServiceTestCase):
     def test_approval_needs_second_person(self) -> None:
         possession = self.propose_possession()
         with self.assert_error("segregation_of_duties"):
-            possessions.transition_possession(
-                self.store, "sam", possession.id, "approved"
-            )
-        approved = possessions.transition_possession(
-            self.store, "pat", possession.id, "approved"
-        )
+            possessions.transition_possession(self.store, "sam", possession.id, "approved")
+        approved = possessions.transition_possession(self.store, "pat", possession.id, "approved")
         self.assertEqual(approved.approved_by, "pat")
 
     def test_possession_over_service_is_refused_at_approval(self) -> None:
@@ -26,21 +23,15 @@ class PossessionIncidentTests(ServiceTestCase):
         conflicts = possessions.possession_conflicts(self.store, possession)
         self.assertTrue(any(c["kind"] == "service" for c in conflicts))
         with self.assert_error("possession_conflict"):
-            possessions.transition_possession(
-                self.store, "pat", possession.id, "approved"
-            )
+            possessions.transition_possession(self.store, "pat", possession.id, "approved")
 
     def test_possession_lifecycle(self) -> None:
         possession = self.propose_possession()
         with self.assertRaises(StateError):
-            possessions.transition_possession(
-                self.store, "pat", possession.id, "active"
-            )
+            possessions.transition_possession(self.store, "pat", possession.id, "active")
         possessions.transition_possession(self.store, "pat", possession.id, "approved")
         possessions.transition_possession(self.store, "pat", possession.id, "active")
-        done = possessions.transition_possession(
-            self.store, "pat", possession.id, "completed"
-        )
+        done = possessions.transition_possession(self.store, "pat", possession.id, "completed")
         self.assertEqual(done.status, "completed")
 
     def test_overlapping_approved_possessions_conflict(self) -> None:
@@ -60,9 +51,7 @@ class PossessionIncidentTests(ServiceTestCase):
     def test_incident_delay_absorbed_by_slack(self) -> None:
         # IC1: ALP dep 09:00, BRK arr 09:15 (min 9.2, slack 5.8),
         # BRK dep 09:17, CRD arr 09:30 (min 7.2, slack 5.8).
-        incident = self.report(
-            "signal", "major", 20, "signal failure", at_station="ALP"
-        )
+        incident = self.report("signal", "major", 20, "signal failure", at_station="ALP")
         estimates = incidents.delay_propagation(self.store, incident)
         delays = [entry["delay_min"] for entry in estimates]
         self.assertEqual(delays[0], 20)
@@ -73,15 +62,11 @@ class PossessionIncidentTests(ServiceTestCase):
     def test_incident_lifecycle_and_listing(self) -> None:
         incident = self.report("weather", "minor", 5, "leaf fall")
         incidents.transition_incident(self.store, "pat", incident.id, "investigating")
-        resolved = incidents.transition_incident(
-            self.store, "pat", incident.id, "resolved"
-        )
+        resolved = incidents.transition_incident(self.store, "pat", incident.id, "resolved")
         self.assertEqual(resolved.status, "resolved")
         with self.assertRaises(StateError):
             incidents.transition_incident(self.store, "pat", incident.id, "open")
-        self.assertEqual(
-            len(incidents.list_incidents(self.store, status="resolved")), 1
-        )
+        self.assertEqual(len(incidents.list_incidents(self.store, status="resolved")), 1)
         self.assertEqual(len(incidents.list_incidents(self.store, status="open")), 0)
 
     def test_incident_actions_block_resolution_until_closed(self) -> None:
@@ -105,9 +90,7 @@ class PossessionIncidentTests(ServiceTestCase):
         self.assertEqual(done.closed_by, "pat")
         with self.assert_error("incident_action_closed"):
             incidents.transition_action(self.store, "pat", action.id, "cancelled")
-        resolved = incidents.transition_incident(
-            self.store, "pat", incident.id, "resolved"
-        )
+        resolved = incidents.transition_incident(self.store, "pat", incident.id, "resolved")
         self.assertEqual(resolved.status, "resolved")
         with self.assert_error("incident_resolved"):
             incidents.add_action(
@@ -119,9 +102,7 @@ class PossessionIncidentTests(ServiceTestCase):
                 due_date="2026-12-31",
             )
         self.assertEqual(len(incidents.list_actions(self.store, incident.id)), 1)
-        self.assertEqual(
-            len(incidents.list_actions(self.store, incident.id, status="open")), 0
-        )
+        self.assertEqual(len(incidents.list_actions(self.store, incident.id, status="open")), 0)
 
     def test_incident_summary_groups_delay_and_open_actions(self) -> None:
         first = self.report("signal", "major", 20, "signal failure")

@@ -11,24 +11,21 @@ quietly in one register.
 
 from __future__ import annotations
 
+from railora_fixtures import DAY, CapitalTestCase
+
 from railora import capital_delivery as delivery
 from railora import capital_funding as funding
-from railora_fixtures import DAY, CapitalTestCase
 
 
 class TransitionSpecTest(CapitalTestCase):
     def actions(self, entity: str) -> list[str]:
-        return [
-            str(entry["action"]) for entry in self.store.audit_entries(entity=entity)
-        ]
+        return [str(entry["action"]) for entry in self.store.audit_entries(entity=entity)]
 
     def test_tranche_transition_audits_and_stamps_confirmer(self) -> None:
         pledged = funding.pledge_tranche(
             self.store, "sam", funding.TrancheDraft("CP27", 2028, "reserve", 50_000_00)
         )
-        confirmed = funding.set_tranche_status(
-            self.store, "pat", pledged.reference, "confirmed"
-        )
+        confirmed = funding.set_tranche_status(self.store, "pat", pledged.reference, "confirmed")
         self.assertEqual(confirmed.status, "confirmed")
         self.assertEqual(confirmed.confirmed_by, "pat")
         self.assertIn("capital.tranche_confirmed", self.actions("funding_tranche"))
@@ -61,30 +58,20 @@ class TransitionSpecTest(CapitalTestCase):
         candidate = self.approved_candidate()
         possession = self.propose_possession(day="2027-03-01")
         link = self.link(candidate, possession.id)
-        confirmed = delivery.set_link_status(
-            self.store, "sam", link.reference, "confirmed"
-        )
+        confirmed = delivery.set_link_status(self.store, "sam", link.reference, "confirmed")
         self.assertEqual(confirmed.status, "confirmed")
         self.assertIn("capital.link_confirmed", self.actions("renewal_possession_link"))
 
     def test_spend_approval_stamps_approver_and_audits(self) -> None:
         candidate = self.approved_candidate()
-        spend = self.spend(
-            candidate, delivery.SpendDraft(DAY, "design", 10_000_00, "INV-2")
-        )
-        approved = delivery.set_spend_status(
-            self.store, "pat", spend.reference, "approved"
-        )
+        spend = self.spend(candidate, delivery.SpendDraft(DAY, "design", 10_000_00, "INV-2"))
+        approved = delivery.set_spend_status(self.store, "pat", spend.reference, "approved")
         self.assertEqual(approved.approved_by, "pat")
         self.assertIn("capital.spend_approved", self.actions("capital_spend"))
 
     def test_guard_refusal_leaves_status_unchanged(self) -> None:
         candidate = self.approved_candidate()
-        spend = self.spend(
-            candidate, delivery.SpendDraft(DAY, "design", 10_000_00, "INV-3")
-        )
+        spend = self.spend(candidate, delivery.SpendDraft(DAY, "design", 10_000_00, "INV-3"))
         with self.assert_error("segregation_of_duties"):
             delivery.set_spend_status(self.store, "sam", spend.reference, "approved")
-        self.assertEqual(
-            delivery.get_spend(self.store, spend.reference).status, "recorded"
-        )
+        self.assertEqual(delivery.get_spend(self.store, spend.reference).status, "recorded")

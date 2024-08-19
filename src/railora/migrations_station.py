@@ -170,11 +170,7 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CREATE TABLE vulnerable_cases (
                 {ms.REFERENCE_ID}
                 {ms.STATION_FK}
-                {
-                ms.checked(
-                    "kind", "'lost_child', 'vulnerable_adult', 'separated_group'"
-                )
-            }
+                {ms.checked("kind", "'lost_child', 'vulnerable_adult', 'separated_group'")}
                 {
                 ms.checked(
                     "status",
@@ -285,29 +281,51 @@ STATION_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (corrected_min IS NULL OR corrected_min >= checked_min)
                 )
             """,
-            "CREATE INDEX station_shifts_station_idx "
-            "ON station_shifts(station_code, shift_date, starts_min)",
-            "CREATE INDEX station_shifts_crew_idx "
-            "ON station_shifts(crew_code, shift_date, starts_min)",
-            "CREATE INDEX platform_dispatches_station_idx "
-            "ON platform_dispatches(station_code, status, platform)",
+            (
+                "CREATE INDEX station_shifts_station_idx "
+                "ON station_shifts(station_code, shift_date, starts_min)"
+            ),
+            (
+                "CREATE INDEX station_shifts_crew_idx "
+                "ON station_shifts(crew_code, shift_date, starts_min)"
+            ),
+            (
+                "CREATE INDEX platform_dispatches_station_idx "
+                "ON platform_dispatches(station_code, status, platform)"
+            ),
             "CREATE INDEX platform_dispatches_service_idx ON platform_dispatches(service_id)",
-            "CREATE INDEX crowd_counts_station_idx "
-            "ON crowd_counts(station_code, counted_on, counted_min)",
-            "CREATE INDEX crowd_controls_station_idx "
-            "ON crowd_controls(station_code, status, starts_on)",
-            "CREATE INDEX evacuation_drills_station_idx "
-            "ON evacuation_drills(station_code, scheduled_on, status)",
-            "CREATE INDEX vulnerable_cases_station_idx "
-            "ON vulnerable_cases(station_code, status, reported_on)",
-            "CREATE INDEX cleaning_inspections_station_idx "
-            "ON cleaning_inspections(station_code, inspected_on, score)",
-            "CREATE INDEX gateline_counts_station_idx "
-            "ON gateline_counts(station_code, counted_on, gate_code)",
-            "CREATE INDEX gateline_failures_station_idx "
-            "ON gateline_failures(station_code, status, failed_on)",
-            "CREATE INDEX information_checks_station_idx "
-            "ON information_checks(station_code, checked_on, accurate)",
+            (
+                "CREATE INDEX crowd_counts_station_idx "
+                "ON crowd_counts(station_code, counted_on, counted_min)"
+            ),
+            (
+                "CREATE INDEX crowd_controls_station_idx "
+                "ON crowd_controls(station_code, status, starts_on)"
+            ),
+            (
+                "CREATE INDEX evacuation_drills_station_idx "
+                "ON evacuation_drills(station_code, scheduled_on, status)"
+            ),
+            (
+                "CREATE INDEX vulnerable_cases_station_idx "
+                "ON vulnerable_cases(station_code, status, reported_on)"
+            ),
+            (
+                "CREATE INDEX cleaning_inspections_station_idx "
+                "ON cleaning_inspections(station_code, inspected_on, score)"
+            ),
+            (
+                "CREATE INDEX gateline_counts_station_idx "
+                "ON gateline_counts(station_code, counted_on, gate_code)"
+            ),
+            (
+                "CREATE INDEX gateline_failures_station_idx "
+                "ON gateline_failures(station_code, status, failed_on)"
+            ),
+            (
+                "CREATE INDEX information_checks_station_idx "
+                "ON information_checks(station_code, checked_on, accurate)"
+            ),
         ),
     ),
 )

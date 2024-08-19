@@ -70,9 +70,7 @@ def clock_minute_checks(store: Store, schema: core.Schema) -> list[values.Report
     be read, and only the owning register can say whether
     a duration was written into a clock column by mistake.
     """
-    return core._shaped_family(
-        store, schema, _is_clock_minute, core._past_ceiling(1439)
-    )
+    return core._shaped_family(store, schema, _is_clock_minute, core._past_ceiling(1439))
 
 
 _is_aspects = core._named("aspects")

@@ -6,6 +6,16 @@ import unittest
 from datetime import date
 from typing import Any
 
+from railora_fixtures import (
+    DAY,
+    RailoraTestCase,
+    build_crossing,
+    build_network,
+    build_service,
+    table_names,
+    upgraded_store,
+)
+
 from railora import (
     assets,
     incidents,
@@ -23,15 +33,6 @@ from railora import (
     weather,
 )
 from railora.values import parse_clock
-from railora_fixtures import (
-    DAY,
-    RailoraTestCase,
-    build_crossing,
-    build_network,
-    build_service,
-    table_names,
-    upgraded_store,
-)
 
 
 class StructureTestCase(RailoraTestCase):
@@ -53,9 +54,7 @@ class StructureTestCase(RailoraTestCase):
             "watercourse": "River Test",
             "built_on": "1960-05-01",
         }
-        return structures.register_structure(
-            self.store, "sam", code, **{**fields, **kwargs}
-        )
+        return structures.register_structure(self.store, "sam", code, **{**fields, **kwargs})
 
     def tunnel(self, code: str = "TUN1", **kwargs: Any) -> structures.Structure:
         fields: dict[str, Any] = {
@@ -69,9 +68,7 @@ class StructureTestCase(RailoraTestCase):
             "width_mm": 9000,
             "max_axle_tenths_t": 250,
         }
-        return structures.register_structure(
-            self.store, "sam", code, **{**fields, **kwargs}
-        )
+        return structures.register_structure(self.store, "sam", code, **{**fields, **kwargs})
 
     def unit(self, code: str = "DMU1", **kwargs: Any) -> stock.StockUnit:
         fields: dict[str, Any] = {
@@ -119,9 +116,7 @@ class StructureTestCase(RailoraTestCase):
             "damage": "major",
             "description": "Parapet bent and deck edge spalled",
         }
-        return structure_events.record_strike(
-            self.store, "sam", "BRG1", **{**fields, **kwargs}
-        )
+        return structure_events.record_strike(self.store, "sam", "BRG1", **{**fields, **kwargs})
 
     def speed_restriction(self, reason: str, **kwargs: Any) -> Any:
         fields: dict[str, Any] = {
@@ -204,9 +199,7 @@ class RegisterTests(StructureTestCase):
         self.assertEqual(wall.height_m, 7)
         kinds = {entry.kind for entry in structures.list_structures(self.store)}
         self.assertEqual(kinds, {"tunnel", "viaduct", "culvert", "retaining_wall"})
-        bridges = structures.list_structures(
-            self.store, section_from="BRK", section_to="CRD"
-        )
+        bridges = structures.list_structures(self.store, section_from="BRK", section_to="CRD")
         self.assertEqual([entry.code for entry in bridges], ["CUL1", "VIA1"])
 
     def test_shape_rules_refused(self) -> None:
@@ -289,9 +282,7 @@ class InspectionTests(StructureTestCase):
         self.bridge()
         examination = self.examine()
         self.assertEqual(examination.next_due_on, "2028-11-30")
-        self.assertEqual(
-            structures.get_structure(self.store, "BRG1").condition_grade, "poor"
-        )
+        self.assertEqual(structures.get_structure(self.store, "BRG1").condition_grade, "poor")
         defects = structure_inspections.list_defects(self.store, structure_code="BRG1")
         self.assertEqual(len(defects), 1)
         self.assertEqual(defects[0].grade, 4)
@@ -340,15 +331,9 @@ class InspectionTests(StructureTestCase):
             "remedial_planned",
         )
         with self.assert_error("segregation_of_duties"):
-            structure_inspections.transition_work(
-                self.store, "sam", work.reference, "approved"
-            )
-        structure_inspections.transition_work(
-            self.store, "pat", work.reference, "approved"
-        )
-        structure_inspections.transition_work(
-            self.store, "pat", work.reference, "in_progress"
-        )
+            structure_inspections.transition_work(self.store, "sam", work.reference, "approved")
+        structure_inspections.transition_work(self.store, "pat", work.reference, "approved")
+        structure_inspections.transition_work(self.store, "pat", work.reference, "in_progress")
         done = structure_inspections.transition_work(
             self.store,
             "pat",
@@ -380,9 +365,7 @@ class InspectionTests(StructureTestCase):
         )
         self.assertEqual(monitored.status, "monitoring")
         with self.assert_error("structure_defect_close_date"):
-            structure_inspections.transition_defect(
-                self.store, "sam", defect.reference, "closed"
-            )
+            structure_inspections.transition_defect(self.store, "sam", defect.reference, "closed")
         closed = structure_inspections.transition_defect(
             self.store,
             "sam",
@@ -453,9 +436,7 @@ class TunnelSystemTests(StructureTestCase):
             measured_unit="m3/s",
         )
         self.assertEqual(test.result, "pass")
-        system = structure_systems.get_system(
-            self.store, "TUN1", "ventilation", "Main fans"
-        )
+        system = structure_systems.get_system(self.store, "TUN1", "ventilation", "Main fans")
         self.assertEqual(system.status, "operational")
         self.assertEqual(system.next_test_due_on, "2027-03-01")
         structure_systems.record_test(
@@ -474,15 +455,11 @@ class TunnelSystemTests(StructureTestCase):
 
     def test_evacuation_readiness_blockers(self) -> None:
         self.tunnel()
-        verdict = structure_systems.evacuation_readiness(
-            self.store, "TUN1", on_date=DAY
-        )
+        verdict = structure_systems.evacuation_readiness(self.store, "TUN1", on_date=DAY)
         self.assertFalse(verdict["ready"])
         self.assertIn("ventilation", verdict["required_missing"])
         self.fit_systems("2026-12-01")
-        verdict = structure_systems.evacuation_readiness(
-            self.store, "TUN1", on_date=DAY
-        )
+        verdict = structure_systems.evacuation_readiness(self.store, "TUN1", on_date=DAY)
         self.assertTrue(verdict["ready"])
         self.assertEqual(verdict["longest_walk_m"], 250)
         self.assertTrue(verdict["warnings"])
@@ -558,9 +535,7 @@ class EventTests(StructureTestCase):
         defects = structure_inspections.list_defects(self.store, structure_code="BRG1")
         self.assertEqual(defects[0].grade, 4)
         with self.assert_error("strike_open_defects"):
-            structure_events.transition_strike(
-                self.store, "sam", strike.reference, "closed"
-            )
+            structure_events.transition_strike(self.store, "sam", strike.reference, "closed")
         structure_inspections.transition_defect(
             self.store,
             "sam",
@@ -569,9 +544,7 @@ class EventTests(StructureTestCase):
             on_date=DAY,
             note="Parapet made safe",
         )
-        closed = structure_events.transition_strike(
-            self.store, "sam", strike.reference, "closed"
-        )
+        closed = structure_events.transition_strike(self.store, "sam", strike.reference, "closed")
         self.assertEqual(closed.status, "closed")
 
     def test_strike_crossing_link(self) -> None:
@@ -658,12 +631,8 @@ class RestrictionTests(StructureTestCase):
     def test_speed_restriction_blocks_publication(self) -> None:
         self.bridge(condition_grade="poor")
         restriction = self.speed_restriction("Deck defect over the river span")
-        self.assertEqual(
-            structures.get_structure(self.store, "BRG1").status, "restricted"
-        )
-        limits = structure_restrictions.effective_limits(
-            self.store, "ALP", "BRK", on_date=DAY
-        )
+        self.assertEqual(structures.get_structure(self.store, "BRG1").status, "restricted")
+        limits = structure_restrictions.effective_limits(self.store, "ALP", "BRK", on_date=DAY)
         self.assertEqual(limits["effective_kmh"], 40)
         build_service(self.store, "IC1", dep="09:00")
         service = timetable.get_service(self.store, "IC1", DAY)
@@ -677,9 +646,7 @@ class RestrictionTests(StructureTestCase):
         )
         self.assertEqual(lifted.status, "lifted")
         self.assertEqual(structures.get_structure(self.store, "BRG1").status, "active")
-        published = scheduling.transition_service(
-            self.store, "sam", "IC1", DAY, "published"
-        )
+        published = scheduling.transition_service(self.store, "sam", "IC1", DAY, "published")
         self.assertEqual(published.status, "published")
 
     def test_axle_restriction_blocks_assignment(self) -> None:
@@ -708,14 +675,10 @@ class RestrictionTests(StructureTestCase):
             self.closure("Just in case")
         self.examine()
         defect = structure_inspections.list_defects(self.store)[0]
-        closure = self.closure(
-            "Bearing failure risk", defect_reference=defect.reference
-        )
+        closure = self.closure("Bearing failure risk", defect_reference=defect.reference)
         self.assertEqual(closure.kind, "closure")
         self.assertEqual(structures.get_structure(self.store, "BRG1").status, "closed")
-        limits = structure_restrictions.effective_limits(
-            self.store, "ALP", "BRK", on_date=DAY
-        )
+        limits = structure_restrictions.effective_limits(self.store, "ALP", "BRK", on_date=DAY)
         self.assertTrue(limits["closed"])
 
     def test_gauge_restriction_height_cap(self) -> None:
@@ -754,14 +717,10 @@ class ReportTests(StructureTestCase):
         self.examine()
         register = structure_reports.health_register(self.store, on_date=DAY)
         self.assertEqual(register["structures"][0]["structure"], "BRG1")
-        plan = structure_reports.structure_plan(
-            self.store, on_date=DAY, horizon_days=365
-        )
+        plan = structure_reports.structure_plan(self.store, on_date=DAY, horizon_days=365)
         self.assertTrue(plan["examinations"])
         self.assertTrue(plan["defects"])
-        report = structure_reports.structure_report(
-            self.store, "2026-12-01", "2026-12-31"
-        )
+        report = structure_reports.structure_report(self.store, "2026-12-01", "2026-12-31")
         self.assertEqual(report["examinations"][0]["examinations"], 1)
         snapshot = structure_reports.snapshot(self.store, on_date=DAY)
         self.assertEqual(snapshot["structures"], 2)
@@ -799,10 +758,7 @@ class MigrationTests(StructureTestCase):
                 "structure_restrictions",
             ):
                 self.assertIn(table, names)
-            columns = {
-                row["name"]
-                for row in upgraded.fetchall("PRAGMA table_info(stock_units)")
-            }
+            columns = {row["name"] for row in upgraded.fetchall("PRAGMA table_info(stock_units)")}
             self.assertTrue({"axle_load_tenths_t", "gauge_mm", "height_mm"} <= columns)
         finally:
             upgraded.close()
@@ -823,9 +779,7 @@ class HandbookTests(StructureTestCase):
             entry = structure_handbook.handbook_entry(topic)
             self.assertTrue(entry["commands"])
             for command in entry["commands"]:  # type: ignore[union-attr]
-                self.assertTrue(
-                    command.startswith(("structure ", "stock ", "service ")), command
-                )
+                self.assertTrue(command.startswith(("structure ", "stock ", "service ")), command)
         found = structure_handbook.handbook_search("scour")
         self.assertGreaterEqual(found["match_count"], 1)
         with self.assert_error("validation_error"):
@@ -846,9 +800,7 @@ class HandbookTests(StructureTestCase):
         from railora import structure_standards
 
         examinations = structure_standards.standard("examinations")
-        cycles = {
-            row["regime"]: row["interval_days"] for row in examinations["regimes"]
-        }
+        cycles = {row["regime"]: row["interval_days"] for row in examinations["regimes"]}
         self.assertEqual(cycles, {"principal": 2190, "detailed": 730, "general": 182})
         defects = structure_standards.standard("defects")
         clocks = {row["grade"]: row["remedial_due_days"] for row in defects["grades"]}
@@ -890,21 +842,15 @@ class AnalyticsTests(StructureTestCase):
             expires_on="2026-12-31",
             defect_reference=defect.reference,
         )
-        profile = structure_analytics.strike_profile(
-            self.store, "2026-12-01", "2026-12-31"
-        )
+        profile = structure_analytics.strike_profile(self.store, "2026-12-01", "2026-12-31")
         self.assertEqual(profile["strikes"], 1)
         self.assertEqual(profile["damaging"], 1)
-        burden = structure_analytics.restriction_burden(
-            self.store, "2026-12-01", "2026-12-31"
-        )
+        burden = structure_analytics.restriction_burden(self.store, "2026-12-01", "2026-12-31")
         self.assertEqual(burden["restriction_days"], 12)
         board = structure_analytics.readiness_board(self.store, on_date=DAY)
         self.assertEqual(board["tunnels"], 1)
         self.assertEqual(board["unready"], 1)
-        history = structure_analytics.watch_history(
-            self.store, "2026-12-01", "2026-12-31"
-        )
+        history = structure_analytics.watch_history(self.store, "2026-12-01", "2026-12-31")
         self.assertEqual(history["watches"], 0)
 
     def test_recurrence_variance_and_findings(self) -> None:
@@ -921,19 +867,13 @@ class AnalyticsTests(StructureTestCase):
             description="Second corrosion patch on the same bearing shelf",
             reported_on="2026-12-20",
         )
-        recurrence = structure_analytics.defect_recurrence(
-            self.store, "2026-12-01", "2026-12-31"
-        )
+        recurrence = structure_analytics.defect_recurrence(self.store, "2026-12-01", "2026-12-31")
         self.assertEqual(recurrence["defects"], 2)
         self.assertEqual(recurrence["repeat_pairs"], 1)
         self.assertTrue(recurrence["partial"])
-        variance = structure_analytics.works_variance(
-            self.store, "2026-12-01", "2027-06-30"
-        )
+        variance = structure_analytics.works_variance(self.store, "2026-12-01", "2027-06-30")
         self.assertEqual(variance["completed"], 0)
-        findings = structure_analytics.findings_trend(
-            self.store, "2026-12-01", "2026-12-31"
-        )
+        findings = structure_analytics.findings_trend(self.store, "2026-12-01", "2026-12-31")
         self.assertEqual(findings["inspections"], 1)
         self.assertEqual(findings["structures_examined"], 1)
 
@@ -949,9 +889,7 @@ class AnalyticsTests(StructureTestCase):
             expires_on="2026-12-31",
             defect_reference=defect.reference,
         )
-        reliability = structure_analytics.system_reliability(
-            self.store, "2026-12-01", "2026-12-31"
-        )
+        reliability = structure_analytics.system_reliability(self.store, "2026-12-01", "2026-12-31")
         self.assertEqual(reliability["tests"], 0)
         ages = structure_analytics.age_profile(self.store, on_date=DAY)
         self.assertEqual(ages["structures"], 2)

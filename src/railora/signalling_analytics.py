@@ -48,9 +48,7 @@ def severity_summary(store: Store, sev_start: date, sev_end: date) -> values.Rep
                 "outage_minutes": outage,
                 "mean_outage_minutes": values.mean_or_none(outage, len(named)),
                 "signals_affected": len({str(row["signal_code"]) for row in named}),
-                "modes": records.ranked_counter(
-                    Counter(str(row["mode"]) for row in named), "mode"
-                ),
+                "modes": records.ranked_counter(Counter(str(row["mode"]) for row in named), "mode"),
             }
         )
     open_critical = severities[0]["open"]
@@ -58,9 +56,9 @@ def severity_summary(store: Store, sev_start: date, sev_end: date) -> values.Rep
         "failures": total,
         "weighted_score": total_weight,
         "severities": severities,
-        "dominant_severity": max(
-            severities, key=lambda entry: cast(int, entry["failures"])
-        )["severity"]
+        "dominant_severity": max(severities, key=lambda entry: cast(int, entry["failures"]))[
+            "severity"
+        ]
         if total
         else None,
         "partial": bool(open_critical),
@@ -96,9 +94,7 @@ def restoration_summary(store: Store, res_start: date, res_end: date) -> values.
     within_day = sum(1 for minutes in durations if minutes <= 1440)
     by_mode: dict[str, list[int]] = {}
     for row in restored:
-        by_mode.setdefault(str(row["mode"]), []).append(
-            reliability._outage_minutes(row, res_end)
-        )
+        by_mode.setdefault(str(row["mode"]), []).append(reliability._outage_minutes(row, res_end))
     return {
         "failures": len(rows),
         "restored": len(restored),
@@ -125,9 +121,7 @@ def restoration_summary(store: Store, res_start: date, res_end: date) -> values.
             {
                 "mode": mode,
                 "restored": len(minutes_list),
-                "mean_minutes": values.mean_or_none(
-                    sum(minutes_list), len(minutes_list)
-                ),
+                "mean_minutes": values.mean_or_none(sum(minutes_list), len(minutes_list)),
                 "slowest_minutes": max(minutes_list),
             }
             for mode, minutes_list in sorted(by_mode.items())
@@ -174,20 +168,14 @@ def demand_map(store: Store, *, on_date: str) -> values.Report:
         ranked.append(
             {
                 **entry,
-                "kinds": records.ranked_counter(
-                    dict(cast(Counter[str], entry["kinds"])), "kind"
-                ),
+                "kinds": records.ranked_counter(dict(cast(Counter[str], entry["kinds"])), "kind"),
             }
         )
-    ranked.sort(
-        key=lambda entry: (-cast(int, entry["highest_level"]), str(entry["place"]))
-    )
+    ranked.sort(key=lambda entry: (-cast(int, entry["highest_level"]), str(entry["place"])))
     return {
         "on": demand_day.isoformat(),
         "places": ranked,
-        "places_with_demand": sum(
-            1 for entry in ranked if cast(int, entry["highest_level"]) > 0
-        ),
+        "places_with_demand": sum(1 for entry in ranked if cast(int, entry["highest_level"]) > 0),
         "highest_level_anywhere": max(
             (cast(int, entry["highest_level"]) for entry in ranked), default=0
         ),

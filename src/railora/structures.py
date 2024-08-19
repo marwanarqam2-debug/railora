@@ -182,37 +182,23 @@ def _checked_shape(
 ) -> tuple[int | None, int | None, int | None, int | None]:
     """Kind-specific dimensions, refused rather than silently dropped."""
     span = values.int_range(span_m, "span_m", 1, 10000) if span_m is not None else None
-    height = (
-        values.int_range(height_m, "height_m", 1, 1000)
-        if height_m is not None
-        else None
-    )
+    height = values.int_range(height_m, "height_m", 1, 1000) if height_m is not None else None
     clearance = (
         values.int_range(clearance_mm, "clearance_mm", 2000, 10000)
         if clearance_mm is not None
         else None
     )
-    width = (
-        values.int_range(width_mm, "width_mm", 1000, 30000)
-        if width_mm is not None
-        else None
-    )
+    width = values.int_range(width_mm, "width_mm", 1000, 30000) if width_mm is not None else None
     if kind in _SPAN_KINDS and span is None:
         raise ValidationError(f"a {kind} must state its span", code="structure_span")
     if kind not in _SPAN_KINDS and span is not None:
         raise ValidationError(f"a {kind} has no span to state", code="structure_span")
     if kind == "retaining_wall" and height is None:
-        raise ValidationError(
-            "a retaining wall must state its height", code="structure_height"
-        )
+        raise ValidationError("a retaining wall must state its height", code="structure_height")
     if kind in _CLEARANCE_KINDS and clearance is None:
-        raise ValidationError(
-            f"a {kind} must state its clearance", code="structure_clearance"
-        )
+        raise ValidationError(f"a {kind} must state its clearance", code="structure_clearance")
     if kind == "tunnel" and width is None:
-        raise ValidationError(
-            "a tunnel must state its bore width", code="structure_width"
-        )
+        raise ValidationError("a tunnel must state its bore width", code="structure_width")
     return span, height, clearance, width
 
 
@@ -290,9 +276,7 @@ def register_structure(
                 code="structure_chainage",
             )
         linked = _checked_asset_link(store, chosen_kind, asset_code, section.id)
-        if store.fetchone(
-            "SELECT code FROM structures WHERE code = ?", (structure_code,)
-        ):
+        if store.fetchone("SELECT code FROM structures WHERE code = ?", (structure_code,)):
             raise ConflictError(
                 f"structure {structure_code} already exists", code="structure_exists"
             )
@@ -347,9 +331,7 @@ def list_structures(
         (
             values.choice_or_none(kind, STRUCTURE_KINDS, field="kind"),
             values.choice_or_none(status, STRUCTURE_STATUSES, field="status"),
-            values.choice_or_none(
-                condition_grade, assets.CONDITION_GRADES, field="condition"
-            ),
+            values.choice_or_none(condition_grade, assets.CONDITION_GRADES, field="condition"),
             section_id,
         ),
         "CASE st.condition_grade WHEN 'critical' THEN 0 WHEN 'poor' THEN 1 "
@@ -398,9 +380,7 @@ def set_structure_status(
                 "open defect(s); close them before retiring it",
                 code="structure_open_defects",
             )
-        store.execute(
-            "UPDATE structures SET status = ? WHERE code = ?", (wanted, structure.code)
-        )
+        store.execute("UPDATE structures SET status = ? WHERE code = ?", (wanted, structure.code))
         detail = why or f"{structure.status}->{wanted}"
         store.audit(who, f"structure.{wanted}", "structure", structure.code, detail)
     return get_structure(store, code)
@@ -436,20 +416,14 @@ def structure_list_factory(
     )
 
 
-def possession_for_section(
-    store: Store, possession_id: int | None, section_id: int
-) -> int | None:
+def possession_for_section(store: Store, possession_id: int | None, section_id: int) -> int | None:
     """A linked possession must exist and close the structure's section."""
     if possession_id is None:
         return None
     wanted = values.int_range(possession_id, "possession_id", 1, 10**9)
-    row = store.fetchone(
-        "SELECT section_id, status FROM possessions WHERE id = ?", (wanted,)
-    )
+    row = store.fetchone("SELECT section_id, status FROM possessions WHERE id = ?", (wanted,))
     if row is None:
-        raise ConflictError(
-            f"possession {wanted} does not exist", code="possession_not_found"
-        )
+        raise ConflictError(f"possession {wanted} does not exist", code="possession_not_found")
     if int(row["section_id"]) != section_id:
         raise ConflictError(
             f"possession {wanted} does not close the structure's section",
@@ -463,9 +437,7 @@ def possession_for_section(
     return wanted
 
 
-def linked_defect_id(
-    store: Store, defect_reference: str | None, structure_code: str
-) -> int | None:
+def linked_defect_id(store: Store, defect_reference: str | None, structure_code: str) -> int | None:
     """Resolve a defect link, refusing another structure's defect."""
     defect_id = records.linked_reference_id(
         store,
@@ -487,5 +459,3 @@ def linked_defect_id(
 
 
 # Unit-fit judgement lives in structure_fit; re-exported here.
-from railora.structure_fit import check_unit as check_unit  # noqa: E402
-from railora.structure_fit import unit_fit_problems as unit_fit_problems  # noqa: E402

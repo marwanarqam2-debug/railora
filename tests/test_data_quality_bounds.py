@@ -19,17 +19,13 @@ class MetreBoundTests(ServiceTestCase):
         self.corrupt()
         self.store.execute("UPDATE sections SET length_m = -1 WHERE from_code = 'ALP'")
         found = findings_for(self, "negative_measure")
-        self.assertTrue(
-            any(f["table"] == "sections" and f["column"] == "length_m" for f in found)
-        )
+        self.assertTrue(any(f["table"] == "sections" and f["column"] == "length_m" for f in found))
 
 
 class SequenceBoundTests(ServiceTestCase):
     def test_zero_sequence_cannot_be_ordered(self) -> None:
         self.corrupt()
-        self.store.execute(
-            "UPDATE stops SET seq = 0 WHERE id = (SELECT MIN(id) FROM stops)"
-        )
+        self.store.execute("UPDATE stops SET seq = 0 WHERE id = (SELECT MIN(id) FROM stops)")
         found = findings_for(self, "non_positive_sequence")
         self.assertTrue(any(f["column"] == "seq" for f in found))
 
@@ -79,14 +75,10 @@ class NonPositivePositionTests(ServiceTestCase):
         )
 
     def test_unallocated_platform_stays_unflagged(self) -> None:
-        self.store.execute(
-            "CREATE TABLE scratch_ranks (platform INTEGER, rank INTEGER)"
-        )
+        self.store.execute("CREATE TABLE scratch_ranks (platform INTEGER, rank INTEGER)")
         self.store.execute("INSERT INTO scratch_ranks VALUES (NULL, 1), (2, -4)")
         found = [
-            f
-            for f in findings_for(self, "non_positive_position")
-            if f["table"] == "scratch_ranks"
+            f for f in findings_for(self, "non_positive_position") if f["table"] == "scratch_ranks"
         ]
         self.assertEqual([f["column"] for f in found], ["rank"])
 

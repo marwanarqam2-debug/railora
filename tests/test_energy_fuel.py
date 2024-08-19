@@ -7,6 +7,8 @@ from io import StringIO
 from json import loads as json_loads
 from pathlib import Path
 
+from railora_fixtures import DAY, ServiceTestCase
+
 from railora import (
     energy,
     energy_meters,
@@ -18,7 +20,6 @@ from railora import (
 )
 from railora.cli import main
 from railora.values import format_milli, parse_clock, parse_milli
-from railora_fixtures import DAY, ServiceTestCase
 
 
 class EnergyTestCase(ServiceTestCase):
@@ -83,9 +84,7 @@ class EnergyTestCase(ServiceTestCase):
             regenerated_milli=regenerated,
         )
 
-    def deliver(
-        self, quantity: int, price: int = 100, on: str = DAY
-    ) -> fuel.FuelMovement:
+    def deliver(self, quantity: int, price: int = 100, on: str = DAY) -> fuel.FuelMovement:
         return fuel.deliver_fuel(
             self.store,
             "sam",
@@ -105,9 +104,7 @@ class EnergyTestCase(ServiceTestCase):
             moved_on=DAY,
         )
 
-    def reading(
-        self, day: str, cumulative: int, regenerated: int = 0
-    ) -> dict[str, object]:
+    def reading(self, day: str, cumulative: int, regenerated: int = 0) -> dict[str, object]:
         return energy_meters.record_reading(
             self.store,
             "sam",
@@ -140,9 +137,7 @@ class RateTests(EnergyTestCase):
         )
         frozen = energy.get_consumption(self.store, before.id)
         self.assertEqual(frozen.cost_cents, before.cost_cents)
-        self.assertEqual(
-            energy.get_rate(self.store, "diesel").price_cents_per_unit, 130
-        )
+        self.assertEqual(energy.get_rate(self.store, "diesel").price_cents_per_unit, 130)
 
     def test_unknown_rate_kind_is_refused(self) -> None:
         with self.assert_error("validation_error"):
@@ -208,9 +203,7 @@ class MeterTests(EnergyTestCase):
                 unit_code="DMU1",
             )
         with self.assert_error("meter_target"):
-            energy_meters.add_meter(
-                self.store, "sam", "MTR7", kind="unit", installed_on=DAY
-            )
+            energy_meters.add_meter(self.store, "sam", "MTR7", kind="unit", installed_on=DAY)
         with self.assert_error("meter_duplicate"):
             energy_meters.add_meter(
                 self.store,
@@ -350,9 +343,7 @@ class FuelTests(EnergyTestCase):
         self.assertEqual(closed.status, "closed")
         with self.assert_error("depot_closed"):
             self.deliver(1000, price=100, on=DAY)
-        self.assertEqual(
-            [d.code for d in fuel.list_depots(self.store, status="closed")], ["DEP1"]
-        )
+        self.assertEqual([d.code for d in fuel.list_depots(self.store, status="closed")], ["DEP1"])
 
 
 class ReportTests(EnergyTestCase):
@@ -587,9 +578,7 @@ class EdgeCaseTests(EnergyTestCase):
             "--regenerated-kwh",
             "50",
         )
-        usage = cli(
-            "energy", "meter-usage", "MTR1", "--from", "2026-12-01", "--to", DAY
-        )
+        usage = cli("energy", "meter-usage", "MTR1", "--from", "2026-12-01", "--to", DAY)
         self.assertEqual(usage["net_kwh"], "400.000")  # type: ignore[index]
         meters = cli("energy", "meter-list", "--status", "active")
         self.assertEqual(len(meters), 1)  # type: ignore[arg-type]

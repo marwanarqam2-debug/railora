@@ -35,15 +35,11 @@ from railora import (
     weather_seasons,
 )
 from railora.errors import ValidationError, require_actor
-from railora.interchange_files import EXPORT_FORMAT as EXPORT_FORMAT
-from railora.interchange_files import EXPORT_VERSION as EXPORT_VERSION
-from railora.interchange_files import backup as backup
-from railora.interchange_files import export_network as export_network
-from railora.interchange_files import export_stations_csv as export_stations_csv
-from railora.interchange_files import export_weather_csv as export_weather_csv
-from railora.interchange_files import read_import as read_import
-from railora.interchange_files import restore as restore
-from railora.interchange_files import write_export as write_export
+from railora.interchange_files import (
+    EXPORT_FORMAT,
+    EXPORT_VERSION,
+    export_network,
+)
 from railora.store import Store
 
 _STATION_FIELDS = interchange_contract.STATION_FIELDS
@@ -69,9 +65,7 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
     if not isinstance(payload, dict):
         raise ValidationError("import payload must be a JSON object")
     if payload.get("format") != EXPORT_FORMAT:
-        raise ValidationError(
-            f"import format must be {EXPORT_FORMAT!r}", code="bad_format"
-        )
+        raise ValidationError(f"import format must be {EXPORT_FORMAT!r}", code="bad_format")
     if payload.get("version") != EXPORT_VERSION:
         raise ValidationError(
             f"unsupported export version {payload.get('version')!r}", code="bad_version"
@@ -128,9 +122,7 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
     # identical to one already present is a retry, not a conflict.
     existing = export_network(store)
 
-    def row_kwargs(
-        row: dict[str, Any], spec: dict[str, tuple[str, Any]]
-    ) -> dict[str, Any]:
+    def row_kwargs(row: dict[str, Any], spec: dict[str, tuple[str, Any]]) -> dict[str, Any]:
         """Coerce import row fields to domain kwargs from one spec table.
 
         Each spec entry is (kind, default): kind text/int/bool/raw,
@@ -280,9 +272,7 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
         )
         electrical_kwargs["voltage_v"] = int(row.get("voltage_v") or 0)
         electrical_kwargs["max_current_a"] = int(row.get("max_current_a") or 0)
-        electrification.register_electrical(
-            store, who, str(row["code"]), **electrical_kwargs
-        )
+        electrification.register_electrical(store, who, str(row["code"]), **electrical_kwargs)
 
     def add_diagram(row: dict[str, Any]) -> None:
         # Diagrams land as drafts: publishing is the receiving
@@ -401,15 +391,13 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
         ):
             plural = f"{kind}s"
             present = existing.get(plural)
-            imported[plural], skipped[plural], kind_errors = (
-                interchange_rows.import_rows(
-                    store,
-                    kind,
-                    rows,
-                    fields,
-                    add,
-                    present if isinstance(present, list) else [],
-                )
+            imported[plural], skipped[plural], kind_errors = interchange_rows.import_rows(
+                store,
+                kind,
+                rows,
+                fields,
+                add,
+                present if isinstance(present, list) else [],
             )
             errors.extend(kind_errors)
     return {

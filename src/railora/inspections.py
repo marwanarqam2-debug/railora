@@ -95,18 +95,14 @@ def audit_inspection(
     store.audit(who, f"inspection.{action}", entity, ref, detail)
 
 
-def _require_inspector(
-    store: Store, code: str, day: date, station: str
-) -> crew.CrewMember:
+def _require_inspector(store: Store, code: str, day: date, station: str) -> crew.CrewMember:
     member = crew.get_member(store, code)
     if member.role != "conductor":
         raise ConflictError(
             f"{member.code} is a {member.role}; inspectors are conductors",
             code="inspector_not_conductor",
         )
-    standing = certifications.member_compliance(
-        store, member.code, on_date=day.isoformat()
-    )
+    standing = certifications.member_compliance(store, member.code, on_date=day.isoformat())
     if not standing["compliant"]:
         gap_rows = cast("list[values.Report]", standing["gaps"])
         gaps = ", ".join(str(gap["kind"]) for gap in gap_rows)
@@ -137,31 +133,23 @@ def plan_shift(
     note: str = "",
 ) -> InspectionShift:
     """Plan one onboard or station shift for a certified conductor."""
-    start = values.require_int_range(
-        starts_min, field="starts_min", minimum=0, maximum=1439
-    )
+    start = values.require_int_range(starts_min, field="starts_min", minimum=0, maximum=1439)
     end = values.require_int_range(ends_min, field="ends_min", minimum=1, maximum=1440)
     if not 15 <= end - start <= 720:
         raise ConflictError(
             "an inspection shift runs between 15 minutes and 12 hours",
             code="inspection_shift_window",
         )
-    if bool(service_code) == bool(station_code) or bool(service_code) != bool(
-        service_date
-    ):
+    if bool(service_code) == bool(station_code) or bool(service_code) != bool(service_date):
         raise ConflictError(
             "a shift targets one dated service or one station, not both",
             code="inspection_shift_target",
         )
     chosen_kind = values.choice_or_none(kind, SHIFT_KINDS, field="kind")
     if service_code and chosen_kind not in (None, "onboard"):
-        raise ConflictError(
-            "a service shift is onboard work", code="inspection_shift_kind"
-        )
+        raise ConflictError("a service shift is onboard work", code="inspection_shift_kind")
     if station_code and chosen_kind == "onboard":
-        raise ConflictError(
-            "a station shift is not onboard work", code="inspection_shift_kind"
-        )
+        raise ConflictError("a station shift is not onboard work", code="inspection_shift_kind")
     remark = values.note_text(note, max_length=500)
     with store.mutation(actor) as who:
         service_id: int | None = None
@@ -214,9 +202,7 @@ def plan_shift(
                 utc_now_iso(),
             ),
         )
-        audit_inspection(
-            store, who, "shift_plan", "inspection_shift", reference, inspector.code
-        )
+        audit_inspection(store, who, "shift_plan", "inspection_shift", reference, inspector.code)
     return get_shift(store, reference)
 
 
@@ -226,9 +212,7 @@ list_shifts = records.list_factory(
     "h.shift_date, h.starts_min, h.reference",
     (
         records.choice_filter("status", "h.status", SHIFT_STATUSES, field="status"),
-        records.code_filter(
-            "inspector_code", "h.inspector_code", field="inspector code"
-        ),
+        records.code_filter("inspector_code", "h.inspector_code", field="inspector code"),
         records.date_filter("on_date", "h.shift_date", field="date"),
         records.station_filter("h.station_code"),
         records.code_filter("service_code", "s.code", field="service code"),

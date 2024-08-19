@@ -7,6 +7,8 @@ import json
 import unittest
 from pathlib import Path
 
+from railora_fixtures import DAY, TicketingTestCase, build_service
+
 from railora import (
     disruption_alterations,
     disruption_notices,
@@ -19,7 +21,6 @@ from railora import (
 )
 from railora.cli import main
 from railora.values import parse_clock
-from railora_fixtures import DAY, TicketingTestCase, build_service
 
 
 class DisruptionTests(TicketingTestCase):
@@ -88,15 +89,11 @@ class DisruptionTests(TicketingTestCase):
         self.assertEqual(presented["declared_at"], "08:30")
         self.assertEqual(presented["expected_end"], "11:00")
         with self.assert_error("illegal_transition"):
-            disruptions.transition_disruption(
-                self.store, "pat", signal_event.reference, "active"
-            )
+            disruptions.transition_disruption(self.store, "pat", signal_event.reference, "active")
         # The same cause at the same station may be declared again once resolved.
         again = self.declare(title="Signal failure returns")
         self.assertNotEqual(again.reference, signal_event.reference)
-        listed = disruptions.list_disruptions(
-            self.store, cause="signal_failure", on_date=DAY
-        )
+        listed = disruptions.list_disruptions(self.store, cause="signal_failure", on_date=DAY)
         self.assertEqual(len(listed), 2)
         live_only = disruptions.list_disruptions(self.store, status="declared")
         self.assertEqual([item.reference for item in live_only], [again.reference])
@@ -126,9 +123,7 @@ class DisruptionTests(TicketingTestCase):
     def test_retime_apply_and_compensation_eligibility(self) -> None:
         held = self.sell()
         retime_event = self.declare()
-        disruptions.transition_disruption(
-            self.store, "sam", retime_event.reference, "active"
-        )
+        disruptions.transition_disruption(self.store, "sam", retime_event.reference, "active")
         retime = self.alter(retime_event.reference, "retime", delay_min=45)
         self.assertEqual(retime.status, "planned")
         with self.assert_error("alteration_conflict"):
@@ -143,9 +138,7 @@ class DisruptionTests(TicketingTestCase):
             self.store, "pat", retime.reference, "applied"
         )
         self.assertEqual(applied.status, "applied")
-        retime_summary = disruption_reports.disruption_summary(
-            self.store, retime_event.reference
-        )
+        retime_summary = disruption_reports.disruption_summary(self.store, retime_event.reference)
         self.assertEqual(retime_summary["alterations_by_kind"], {"retime": 1})
         self.assertEqual(retime_summary["services_affected"], 1)
         self.assertEqual(retime_summary["cancellations"], 0)
@@ -154,9 +147,7 @@ class DisruptionTests(TicketingTestCase):
     def test_cancel_alteration_cancels_service_and_pays_in_full(self) -> None:
         held = self.sell()
         cancel_event = self.declare()
-        cancellation = self.alter(
-            cancel_event.reference, "cancel", note="no crew to run it"
-        )
+        cancellation = self.alter(cancel_event.reference, "cancel", note="no crew to run it")
         disruption_alterations.transition_alteration(
             self.store, "pat", cancellation.reference, "applied"
         )
@@ -166,9 +157,7 @@ class DisruptionTests(TicketingTestCase):
             self.store, cancel_event.reference
         )
         self.assertEqual(cancel_eligibility["exposure_cents"], held.net_paid_cents)
-        cancel_summary = disruption_reports.disruption_summary(
-            self.store, cancel_event.reference
-        )
+        cancel_summary = disruption_reports.disruption_summary(self.store, cancel_event.reference)
         self.assertEqual(cancel_summary["cancellations"], 1)
         with self.assert_error("illegal_transition"):
             disruption_alterations.transition_alteration(
@@ -288,9 +277,7 @@ class DisruptionTests(TicketingTestCase):
             issued_on=DAY,
             issued_min=parse_clock("08:40"),
         )
-        station_board = disruption_reports.station_notices(
-            self.store, "ALP", on_date=DAY
-        )
+        station_board = disruption_reports.station_notices(self.store, "ALP", on_date=DAY)
         self.assertEqual(station_board["count"], 1)
         self.assertEqual(
             station_board["notices"][0]["message"], "Trains delayed by a signal failure"
@@ -304,9 +291,7 @@ class DisruptionTests(TicketingTestCase):
         )
         with self.assert_error("notice_not_issued"):
             disruption_notices.withdraw_notice(self.store, "pat", notice.reference)
-        detail = disruption_reports.disruption_detail(
-            self.store, notice_event.reference
-        )
+        detail = disruption_reports.disruption_detail(self.store, notice_event.reference)
         self.assertEqual(len(detail["notices"]), 1)  # type: ignore[arg-type]
 
     def test_resolving_withdraws_planned_alterations_and_closes_event(self) -> None:
@@ -344,13 +329,9 @@ class DisruptionTests(TicketingTestCase):
         report_event = self.declare()
         build_service(self.store, "IC2", dep="11:00", publish=True)
         planned_retime = self.alter(report_event.reference, "retime", delay_min=40)
-        affected = disruption_reports.affected_services(
-            self.store, report_event.reference
-        )
+        affected = disruption_reports.affected_services(self.store, report_event.reference)
         self.assertEqual(affected["count"], 2)
-        flagged = {
-            row["service"]: row["already_altered"] for row in affected["services"]
-        }  # type: ignore[union-attr]
+        flagged = {row["service"]: row["already_altered"] for row in affected["services"]}  # type: ignore[union-attr]
         self.assertEqual(flagged, {"IC1": True, "IC2": False})
         disruption_alterations.transition_alteration(
             self.store, "pat", planned_retime.reference, "applied"
@@ -363,9 +344,7 @@ class DisruptionTests(TicketingTestCase):
             on_date=DAY,
             at_min=parse_clock("10:30"),
         )
-        other = self.declare(
-            cause="weather", station="BRK", title="Flooding at Brookfield"
-        )
+        other = self.declare(cause="weather", station="BRK", title="Flooding at Brookfield")
         disruption_alterations.add_alteration(
             self.store, "sam", other.reference, "IC2", DAY, kind="cancel"
         )
@@ -450,14 +429,10 @@ class DisruptionCliTests(TicketingTestCase):
         )
         self.assertEqual(notice_code, 0)
         self.assertEqual(notice["channel"], "station")
-        board_code, board = self.run_disruption_cli(
-            "disruption", "board", "ALP", "--on", DAY
-        )
+        board_code, board = self.run_disruption_cli("disruption", "board", "ALP", "--on", DAY)
         self.assertEqual(board_code, 1)  # live notices: a partial answer
         self.assertEqual(board["count"], 1)
-        summary_code, summary = self.run_disruption_cli(
-            "disruption", "summary", reference
-        )
+        summary_code, summary = self.run_disruption_cli("disruption", "summary", reference)
         self.assertEqual(summary_code, 1)  # still live, so partial
         self.assertEqual(summary["alterations_by_kind"], {"retime": 1})
         eligibility_code, eligibility = self.run_disruption_cli(

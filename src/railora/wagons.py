@@ -122,9 +122,7 @@ def require_wagon(store: Store, code: str) -> stock.StockUnit:
     """The named unit, refusing anything that is not a wagon."""
     unit = stock.get_unit(store, code)
     if unit.kind != "wagon":
-        raise ConflictError(
-            f"unit {unit.code} is a {unit.kind}, not a wagon", code="not_a_wagon"
-        )
+        raise ConflictError(f"unit {unit.code} is a {unit.kind}, not a wagon", code="not_a_wagon")
     return unit
 
 
@@ -139,16 +137,12 @@ def get_profile(store: Store, unit_code: str) -> WagonProfile:
 
 
 def profile_or_none(store: Store, unit_id: int) -> WagonProfile | None:
-    return store.optional(
-        _PROFILE_SELECT + "WHERE p.unit_id = ?", (unit_id,), _profile_from_row
-    )
+    return store.optional(_PROFILE_SELECT + "WHERE p.unit_id = ?", (unit_id,), _profile_from_row)
 
 
 def unit_filter(column: str) -> records.StoreFilterSpec:
     """The unit_code list filter every wagon register shares."""
-    return store_filter(
-        "unit_code", column, lambda s, c: require_wagon(s, c).id if c else None
-    )
+    return store_filter("unit_code", column, lambda s, c: require_wagon(s, c).id if c else None)
 
 
 list_profiles = records.list_factory(
@@ -170,9 +164,7 @@ def parse_hazards(text: str, wagon_type: str) -> str:
     """A permitted-hazard list, canonical and within the type's reach."""
     parts = [part.strip().lower() for part in text.split(",") if part.strip()]
     if not parts:
-        raise ConflictError(
-            "permitted hazards must name at least 'none'", code="hazard_permit"
-        )
+        raise ConflictError("permitted hazards must name at least 'none'", code="hazard_permit")
     chosen: list[str] = []
     for part in parts:
         hazard = values.require_choice(part, HAZARD_CLASSES, field="hazard_class")
@@ -208,28 +200,18 @@ class ProfileDraft:
 
 
 def _validated(draft: ProfileDraft) -> tuple[object, ...]:
-    wagon_type = values.require_choice(
-        draft.wagon_type, WAGON_TYPES, field="wagon_type"
-    )
+    wagon_type = values.require_choice(draft.wagon_type, WAGON_TYPES, field="wagon_type")
     tare = values.int_range(draft.tare_kg, "tare_kg", 0, 200000)
     volume = values.int_range(draft.volume_litres, "volume_litres", 0, 10000000)
     if wagon_type in VOLUME_TYPES and not volume:
         raise ConflictError(
             f"a {wagon_type} wagon must state its volume", code="wagon_volume_required"
         )
-    brake = values.require_choice(
-        draft.brake_system, BRAKE_SYSTEMS, field="brake_system"
-    )
-    coupler = values.require_choice(
-        draft.coupler_kind, COUPLER_KINDS, field="coupler_kind"
-    )
-    gauge = values.require_choice(
-        draft.loading_gauge, LOADING_GAUGES, field="loading_gauge"
-    )
+    brake = values.require_choice(draft.brake_system, BRAKE_SYSTEMS, field="brake_system")
+    coupler = values.require_choice(draft.coupler_kind, COUPLER_KINDS, field="coupler_kind")
+    gauge = values.require_choice(draft.loading_gauge, LOADING_GAUGES, field="loading_gauge")
     hazards = parse_hazards(draft.permitted_hazards, wagon_type)
-    interval = values.int_range(
-        draft.inspection_interval_days, "inspection_interval_days", 1, 3650
-    )
+    interval = values.int_range(draft.inspection_interval_days, "inspection_interval_days", 1, 3650)
     built = (
         values.int_range(draft.built_year, "built_year", 1900, 2100)
         if draft.built_year is not None
@@ -300,9 +282,7 @@ def update_profile(
             "updated_at = ? WHERE unit_id = ?",
             (*fields[:6], owner, *fields[6:], who, utc_now_iso(), profile.unit_id),
         )
-        store.audit(
-            who, "wagon.profile_update", "wagon", profile.unit_code, str(fields[0])
-        )
+        store.audit(who, "wagon.profile_update", "wagon", profile.unit_code, str(fields[0]))
     return get_profile(store, unit_code)
 
 
@@ -367,18 +347,14 @@ def compatibility(
             f"wagon is not permitted for {hazard} freight",
         )
     if brake_system is not None:
-        wanted = values.require_choice(
-            brake_system, BRAKE_SYSTEMS, field="brake_system"
-        )
+        wanted = values.require_choice(brake_system, BRAKE_SYSTEMS, field="brake_system")
         if not brake_compatible(profile.brake_system, wanted):
             problem(
                 "brake_incompatible",
                 f"{profile.brake_system} brakes do not run in a {wanted} train",
             )
     if coupler_kind is not None:
-        wanted_coupler = values.require_choice(
-            coupler_kind, COUPLER_KINDS, field="coupler_kind"
-        )
+        wanted_coupler = values.require_choice(coupler_kind, COUPLER_KINDS, field="coupler_kind")
         if not coupler_compatible(profile.coupler_kind, wanted_coupler):
             problem(
                 "coupler_incompatible",
@@ -392,9 +368,7 @@ def compatibility(
                 f"wagon gauge {profile.gauge_mm}mm, route gauge {wanted_gauge}mm",
             )
     if loading_gauge is not None:
-        wanted_loading = values.require_choice(
-            loading_gauge, LOADING_GAUGES, field="loading_gauge"
-        )
+        wanted_loading = values.require_choice(loading_gauge, LOADING_GAUGES, field="loading_gauge")
         if profile.loading_gauge != wanted_loading:
             problem(
                 "loading_gauge_mismatch",
@@ -453,8 +427,6 @@ def fleet_summary(store: Store) -> values.Report:
         "available_capacity_kg": sum(
             profile.capacity_kg for profile in profiles if profile.status == "available"
         ),
-        "owners": sorted(
-            {profile.owner_code for profile in profiles if profile.owner_code}
-        ),
+        "owners": sorted({profile.owner_code for profile in profiles if profile.owner_code}),
         "partial": bool(unprofiled),
     }

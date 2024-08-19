@@ -79,12 +79,8 @@ class Facility(records.ReferencedRecord):
 
     def presentation_extra(self) -> values.Report:
         return {
-            "opens": format_clock(self.opens_min)
-            if self.opens_min is not None
-            else None,
-            "closes": format_clock(self.closes_min)
-            if self.closes_min is not None
-            else None,
+            "opens": format_clock(self.opens_min) if self.opens_min is not None else None,
+            "closes": format_clock(self.closes_min) if self.closes_min is not None else None,
         }
 
 
@@ -92,9 +88,7 @@ _FACILITY_SELECT = "SELECT * FROM station_facilities "
 _from_row = records.row_factory(Facility)
 
 
-def validated_hours(
-    opens_min: int | None, closes_min: int | None
-) -> tuple[int | None, int | None]:
+def validated_hours(opens_min: int | None, closes_min: int | None) -> tuple[int | None, int | None]:
     if (opens_min is None) != (closes_min is None):
         raise ConflictError(
             "hours need both a start and an end time",
@@ -139,9 +133,7 @@ def add_facility(
     )
     opens, closes = validated_hours(opens_min, closes_min)
     inspected = (
-        parse_date(last_inspected_on, field="last_inspected_on")
-        if last_inspected_on
-        else None
+        parse_date(last_inspected_on, field="last_inspected_on") if last_inspected_on else None
     )
     due = inspected + timedelta(days=interval) if inspected else None
     with store.mutation(actor) as who:
@@ -300,16 +292,14 @@ def inspect_facility(
                 f"inspection date {day} is before the last inspection {facility.last_inspected_on}",
                 code="inspection_before_last",
             )
-        effective_interval = (
-            interval if interval is not None else facility.inspection_interval_days
-        )
+        effective_interval = interval if interval is not None else facility.inspection_interval_days
         due = day + timedelta(days=effective_interval)
         if result == "fail":
             status = "maintenance"
             reason: str | None = f"failed inspection on {day.isoformat()}"
-        elif facility.status == "maintenance" and (
-            facility.closure_reason or ""
-        ).startswith("failed inspection"):
+        elif facility.status == "maintenance" and (facility.closure_reason or "").startswith(
+            "failed inspection"
+        ):
             status, reason = "open", None
         else:
             status, reason = facility.status, facility.closure_reason
@@ -356,16 +346,10 @@ def station_accessibility(store: Store, station_code: str) -> values.Report:
     accessibility_station = network.get_station(store, station_code)
     facilities = list_facilities(store, station_code=accessibility_station.code)
     open_step_free = [
-        item.code
-        for item in facilities
-        if item.kind in STEP_FREE_KINDS and item.status == "open"
+        item.code for item in facilities if item.kind in STEP_FREE_KINDS and item.status == "open"
     ]
     by_kind = {
-        kind: [
-            item.code
-            for item in facilities
-            if item.kind == kind and item.status == "open"
-        ]
+        kind: [item.code for item in facilities if item.kind == kind and item.status == "open"]
         for kind in ("escalator", "hearing_loop")
     }
     return {

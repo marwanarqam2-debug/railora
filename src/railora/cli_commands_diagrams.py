@@ -7,8 +7,8 @@ import railora.diagram_legs as legs
 import railora.diagram_reference as reference
 import railora.diagram_reports as reports
 import railora.diagram_swaps as swaps
-import railora.diagrams as diagrams
 from railora import cli_handlers as handlers
+from railora import diagrams
 from railora.values import parse_clock
 
 
@@ -81,9 +81,7 @@ DIAGRAM_COMMANDS: dict[str, handlers.Handler] = {
         distance_m=args.distance_m or 0,
         notes=args.notes or "",
     ).to_dict(),
-    "unleg": lambda args, store: legs.remove_leg(
-        store, args.actor, args.reference, args.seq
-    ),
+    "unleg": lambda args, store: legs.remove_leg(store, args.actor, args.reference, args.seq),
     "copy": lambda args, store: legs.copy_diagram(
         store,
         args.actor,
@@ -147,9 +145,7 @@ DIAGRAM_COMMANDS: dict[str, handlers.Handler] = {
         notice_issued=args.notice,
         diagram_reference=args.diagram,
     ).to_dict(),
-    "shorts": handlers.listed_kwargs(
-        swaps.list_short_formations, status=None, on_date=None
-    ),
+    "shorts": handlers.listed_kwargs(swaps.list_short_formations, status=None, on_date=None),
     "short-show": handlers.presented(swaps.get_short_formation, "reference"),
     "short-mitigate": _short_transition("mitigated"),
     "short-close": _short_transition("closed"),

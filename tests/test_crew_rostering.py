@@ -5,6 +5,8 @@ from __future__ import annotations
 import unittest
 from datetime import date, timedelta
 
+from railora_fixtures import DAY, ServiceTestCase, build_service
+
 from railora import (
     certifications,
     crew,
@@ -16,7 +18,6 @@ from railora import (
     timetable,
 )
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase, build_service
 
 WEEK_START = "2026-12-21"  # a Monday; DAY (2026-12-24) is its Thursday
 
@@ -33,9 +34,7 @@ class RosteringTests(ServiceTestCase):
             **limits,  # type: ignore[arg-type]
         )
 
-    def grant(
-        self, code: str, kind: str, issued: str = "2026-01-01", days: int = 730
-    ) -> None:
+    def grant(self, code: str, kind: str, issued: str = "2026-01-01", days: int = 730) -> None:
         certifications.grant_certification(
             self.store,
             "sam",
@@ -60,34 +59,26 @@ class RosteringTests(ServiceTestCase):
         self.add_driver()
         self.add_second_driver()
         created = self.period()
-        self.assertEqual(
-            (created.status, created.days, created.max_duty_min), ("draft", 7, 720)
-        )
+        self.assertEqual((created.status, created.days, created.max_duty_min), ("draft", 7, 720))
         with self.assert_error("period_exists"):
             self.period()
         with self.assert_error("period_bad_transition"):
             rostering.lock_period(self.store, "sam", "RP1")
         self.assign_crew()
         published = rostering.publish_period(self.store, "pat", "RP1")
-        self.assertEqual(
-            (published.status, published.published_by), ("published", "pat")
-        )
+        self.assertEqual((published.status, published.published_by), ("published", "pat"))
         locked = rostering.lock_period(self.store, "pat", "RP1")
         self.assertEqual(locked.status, "locked")
         for change in (
             lambda: crew_roster.assign_crew(self.store, "sam", "IC1", DAY, "DRV2"),
             lambda: crew_roster.unassign_crew(self.store, "sam", "IC1", DAY, "DRV1"),
-            lambda: crew_roster.replace_crew(
-                self.store, "sam", "IC1", DAY, "DRV1", "DRV2"
-            ),
+            lambda: crew_roster.replace_crew(self.store, "sam", "IC1", DAY, "DRV1", "DRV2"),
         ):
             with self.assert_error("roster_locked"):
                 change()
         detail = rostering.period_detail(self.store, "RP1")
         self.assertEqual(detail["uncovered_roles"], 1)  # the conductor
-        self.assertEqual(
-            [item.code for item in rostering.list_periods(self.store)], ["RP1"]
-        )
+        self.assertEqual([item.code for item in rostering.list_periods(self.store)], ["RP1"])
         self.assertEqual(rostering.list_periods(self.store, status="draft"), [])
 
     def test_period_limits_tighten_assignment_rules(self) -> None:
@@ -225,13 +216,9 @@ class RosteringTests(ServiceTestCase):
         with self.assert_error("crew_unavailable"):
             roster_swaps.approve_swap(self.store, "pat", reference)
         crew.cancel_unavailability(self.store, "sam", absence.id)
-        approved = roster_swaps.approve_swap(
-            self.store, "pat", reference, note="covered"
-        )
+        approved = roster_swaps.approve_swap(self.store, "pat", reference, note="covered")
         self.assertEqual(approved["status"], "approved")
-        roster = crew.roster_for(
-            self.store, timetable.get_service(self.store, "IC1", DAY)
-        )
+        roster = crew.roster_for(self.store, timetable.get_service(self.store, "IC1", DAY))
         self.assertEqual([member.code for member in roster], ["DRV2"])
         with self.assert_error("swap_closed"):
             roster_swaps.reject_swap(self.store, "pat", reference)
@@ -241,33 +228,23 @@ class RosteringTests(ServiceTestCase):
         self.add_second_driver()
         self.add_conductor()
         with self.assert_error("crew_not_rostered"):
-            roster_swaps.request_swap(
-                self.store, "sam", "IC1", DAY, "DRV1", "DRV2", reason="x"
-            )
+            roster_swaps.request_swap(self.store, "sam", "IC1", DAY, "DRV1", "DRV2", reason="x")
         self.assign_crew()
         with self.assert_error("swap_role_mismatch"):
-            roster_swaps.request_swap(
-                self.store, "sam", "IC1", DAY, "DRV1", "CON1", reason="x"
-            )
+            roster_swaps.request_swap(self.store, "sam", "IC1", DAY, "DRV1", "CON1", reason="x")
         with self.assert_error("swap_with_self"):
-            roster_swaps.request_swap(
-                self.store, "sam", "IC1", DAY, "DRV1", "DRV1", reason="x"
-            )
+            roster_swaps.request_swap(self.store, "sam", "IC1", DAY, "DRV1", "DRV1", reason="x")
         first = roster_swaps.request_swap(
             self.store, "sam", "IC1", DAY, "DRV1", "DRV2", reason="swap please"
         )
         with self.assert_error("swap_already_requested"):
-            roster_swaps.request_swap(
-                self.store, "sam", "IC1", DAY, "DRV1", "DRV2", reason="again"
-            )
+            roster_swaps.request_swap(self.store, "sam", "IC1", DAY, "DRV1", "DRV2", reason="again")
         rejected = roster_swaps.reject_swap(self.store, "pat", str(first["reference"]))
         self.assertEqual(rejected["status"], "rejected")
         second = roster_swaps.request_swap(
             self.store, "sam", "IC1", DAY, "DRV1", "DRV2", reason="retry"
         )
-        cancelled = roster_swaps.cancel_swap(
-            self.store, "sam", str(second["reference"])
-        )
+        cancelled = roster_swaps.cancel_swap(self.store, "sam", str(second["reference"]))
         self.assertEqual(cancelled["status"], "cancelled")
         listed = roster_swaps.list_swaps(self.store, crew_code="DRV1")
         self.assertEqual(len(listed), 2)
@@ -293,9 +270,7 @@ class RosteringTests(ServiceTestCase):
         self.assertEqual(gap["escalation"], "critical")
         self.assertTrue(gap["fillable"])  # CON1 is qualified and free
         self.assertEqual(escalation["by_escalation"]["critical"], 1)  # type: ignore[index]
-        later = roster_swaps.escalation_report(
-            self.store, DAY, DAY, on_date="2026-12-01"
-        )
+        later = roster_swaps.escalation_report(self.store, DAY, DAY, on_date="2026-12-01")
         self.assertEqual(later["entries"][0]["escalation"], "low")  # type: ignore[index]
 
 

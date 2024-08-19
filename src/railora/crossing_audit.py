@@ -88,10 +88,7 @@ def crossing_audit(store: Store, audit_day: date) -> values.Report:
                     "or upgrade proposal",
                 )
             )
-        if (
-            crossing.latest_risk_band is None
-            and crossing.traffic_moment >= _BUSY_MOMENT
-        ):
+        if crossing.latest_risk_band is None and crossing.traffic_moment >= _BUSY_MOMENT:
             findings.append(
                 _finding(
                     "unassessed_busy_crossing",
@@ -101,11 +98,7 @@ def crossing_audit(store: Store, audit_day: date) -> values.Report:
                 )
             )
         required = crossings.required_sight_distance_m(crossing.section_max_speed_kmh)
-        if (
-            crossing.kind == "passive"
-            and required
-            and crossing.sighting_shortfall_m * 2 > required
-        ):
+        if crossing.kind == "passive" and required and crossing.sighting_shortfall_m * 2 > required:
             findings.append(
                 _finding(
                     "passive_sighting_severely_short",

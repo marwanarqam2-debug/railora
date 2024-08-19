@@ -75,9 +75,7 @@ def overlaps(
     return first_start < second_end + buffer and second_start < first_end + buffer
 
 
-def _overlap_minutes(
-    first: tuple[int, int], second: tuple[int, int], buffer: int
-) -> int:
+def _overlap_minutes(first: tuple[int, int], second: tuple[int, int], buffer: int) -> int:
     """Minutes two buffered windows share; zero when they merely touch."""
     return max(0, min(first[1], second[1]) + buffer - max(first[0], second[0]))
 
@@ -127,9 +125,7 @@ def _other_fields(other: timetable.Service) -> values.Report:
     }
 
 
-def _platform_clashes(
-    service: timetable.Service, other: timetable.Service
-) -> list[values.Report]:
+def _platform_clashes(service: timetable.Service, other: timetable.Service) -> list[values.Report]:
     clashes: list[values.Report] = []
     for stop in service.stops:
         for other_stop in other.stops:
@@ -313,9 +309,7 @@ def services_traversing(
     """
     window_sections = network.sections_by_pair(store)
     conflicts: list[values.Report] = []
-    services = timetable.list_services(
-        store, service_date=service_date, status="published"
-    )
+    services = timetable.list_services(store, service_date=service_date, status="published")
     for service in services:
         for traversal in traversals(store, service, window_sections):
             if traversal.section_id != section_id:

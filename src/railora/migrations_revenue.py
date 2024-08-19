@@ -56,13 +56,9 @@ _RULE_KIND = ms.checked(
 _RULE_STATUS = ms.checked("status", "'draft', 'active', 'retired'", "draft")
 _QUOTA_STATUS = ms.checked("status", "'open', 'closed'", "open")
 _ACCOUNT_STATUS = ms.checked("status", "'active', 'suspended', 'closed'", "active")
-_CHARGE_STATUS = ms.checked(
-    "status", "'pending', 'invoiced', 'paid', 'void'", "pending"
-)
+_CHARGE_STATUS = ms.checked("status", "'pending', 'invoiced', 'paid', 'void'", "pending")
 _OPERATOR_STATUS = ms.checked("status", "'active', 'inactive'", "active")
-_AGREEMENT_STATUS = ms.checked(
-    "status", "'draft', 'active', 'expired', 'cancelled'", "draft"
-)
+_AGREEMENT_STATUS = ms.checked("status", "'draft', 'active', 'expired', 'cancelled'", "draft")
 _RUN_STATUS = ms.checked("status", "'draft', 'approved', 'settled', 'void'", "draft")
 _FORECAST_BASIS = ms.checked("basis", "'trend', 'seasonal', 'timetable', 'manual'")
 _FORECAST_STATUS = ms.checked("status", "'draft', 'published', 'superseded'", "draft")
@@ -114,8 +110,10 @@ REVENUE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 UNIQUE (policy_code, min_hours)
             )
             """,
-            "CREATE INDEX refund_tiers_policy_idx "
-            "ON refund_policy_tiers(policy_code, min_hours DESC)",
+            (
+                "CREATE INDEX refund_tiers_policy_idx "
+                "ON refund_policy_tiers(policy_code, min_hours DESC)"
+            ),
             # The catalogue entry: one fare product offered through
             # one channel, in one class scope, inside one validity
             # window, bought between advance_min and advance_max
@@ -146,8 +144,10 @@ REVENUE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             "CREATE INDEX fare_catalogue_fare_idx ON fare_catalogue(fare_code, status)",
-            "CREATE INDEX fare_catalogue_validity_idx "
-            "ON fare_catalogue(status, valid_from, valid_to)",
+            (
+                "CREATE INDEX fare_catalogue_validity_idx "
+                "ON fare_catalogue(status, valid_from, valid_to)"
+            ),
             # A dynamic pricing rule on one catalogue entry. The
             # kind says what the threshold measures -- load factor
             # for demand and peak, days of notice for advance --
@@ -170,8 +170,10 @@ REVENUE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (adjustment_bp <> 0)
             )
             """,
-            "CREATE INDEX pricing_rules_catalogue_idx "
-            "ON pricing_rules(catalogue_code, status, priority)",
+            (
+                "CREATE INDEX pricing_rules_catalogue_idx "
+                "ON pricing_rules(catalogue_code, status, priority)"
+            ),
             # An advance-purchase quota: at most this many seats on
             # one service and class may be sold under this catalogue
             # entry, however much inventory remains. Sold is derived
@@ -189,8 +191,10 @@ REVENUE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 UNIQUE (catalogue_code, service_code, service_date, travel_class)
             )
             """,
-            "CREATE INDEX advance_quotas_service_idx "
-            "ON advance_quotas(service_code, service_date, travel_class)",
+            (
+                "CREATE INDEX advance_quotas_service_idx "
+                "ON advance_quotas(service_code, service_date, travel_class)"
+            ),
             # A corporate account: a company whose travellers charge
             # tickets to the house at a stated discount, inside a
             # credit limit, on stated terms. The optional freight
@@ -233,8 +237,10 @@ REVENUE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     OR invoice_reference IS NOT NULL)
             )
             """,
-            "CREATE INDEX corporate_charges_account_idx "
-            "ON corporate_charges(account_code, status, charged_on)",
+            (
+                "CREATE INDEX corporate_charges_account_idx "
+                "ON corporate_charges(account_code, status, charged_on)"
+            ),
             "CREATE INDEX corporate_charges_invoice_idx ON corporate_charges(invoice_reference)",
             # An operator sharing through-ticket revenue: the home
             # railway and the neighbours whose metals a through
@@ -269,8 +275,10 @@ REVENUE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     OR origin_code <> destination_code)
             )
             """,
-            "CREATE INDEX allocation_agreements_operator_idx "
-            "ON allocation_agreements(operator_code, status, valid_from, valid_to)",
+            (
+                "CREATE INDEX allocation_agreements_operator_idx "
+                "ON allocation_agreements(operator_code, status, valid_from, valid_to)"
+            ),
             # One allocation run over one period: the total ticket
             # revenue judged, frozen with its lines. Approval is a
             # second person; settlement records that operators were
@@ -290,8 +298,10 @@ REVENUE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK ((status = 'settled') = (settled_on IS NOT NULL))
             )
             """,
-            "CREATE INDEX allocation_runs_period_idx "
-            "ON allocation_runs(period_from, period_to, status)",
+            (
+                "CREATE INDEX allocation_runs_period_idx "
+                "ON allocation_runs(period_from, period_to, status)"
+            ),
             # One operator's frozen line in a run. Lines sum to the
             # run total exactly -- the domain gives the rounding
             # remainder to the largest share -- so settlement never
@@ -327,8 +337,10 @@ REVENUE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (period_to >= period_from)
             )
             """,
-            "CREATE INDEX revenue_forecasts_period_idx "
-            "ON revenue_forecasts(period_from, period_to, status)",
+            (
+                "CREATE INDEX revenue_forecasts_period_idx "
+                "ON revenue_forecasts(period_from, period_to, status)"
+            ),
             # One fare-evasion survey: tickets checked and found
             # invalid, at one station or network-wide, priced at
             # the average fare evaded. Beside the inspection
@@ -353,8 +365,10 @@ REVENUE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             "CREATE INDEX evasion_surveys_day_idx ON evasion_surveys(surveyed_on, status)",
-            "CREATE INDEX evasion_surveys_station_idx "
-            "ON evasion_surveys(station_code, surveyed_on)",
+            (
+                "CREATE INDEX evasion_surveys_station_idx "
+                "ON evasion_surveys(station_code, surveyed_on)"
+            ),
         ),
     ),
 )

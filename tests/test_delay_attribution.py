@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import DAY, ServiceTestCase, build_service
+
 from railora import delay_attribution as attribution
 from railora import incidents, running
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase, build_service
 
 
 class AttributionTests(ServiceTestCase):
@@ -80,9 +81,7 @@ class AttributionTests(ServiceTestCase):
             self.store,
             "sam",
             self.late.reference,
-            attribution.AttributionProposal(
-                "signal", "infrastructure", 9, incident_id=incident.id
-            ),
+            attribution.AttributionProposal("signal", "infrastructure", 9, incident_id=incident.id),
         )
         self.assertEqual(linked.incident_id, incident.id)
         with self.assert_error("attribution_no_incident"):
@@ -108,29 +107,21 @@ class AttributionTests(ServiceTestCase):
                 self.store,
                 "sam",
                 self.late.reference,
-                attribution.AttributionProposal(
-                    "stock", "operator", 1, incident_id=other.id
-                ),
+                attribution.AttributionProposal("stock", "operator", 1, incident_id=other.id),
             )
 
     def test_agreement_needs_the_other_party(self) -> None:
         proposed = self._propose(self.late.reference, "signal", "infrastructure", 12)
         with self.assert_error("attribution_second_party"):
-            attribution.transition_attribution(
-                self.store, "sam", proposed.reference, "agreed"
-            )
+            attribution.transition_attribution(self.store, "sam", proposed.reference, "agreed")
         agreed = attribution.transition_attribution(
             self.store, "pat", proposed.reference, "agreed", note="log checked"
         )
         self.assertEqual(agreed.decided_by, "pat")
-        final = attribution.transition_attribution(
-            self.store, "sam", proposed.reference, "final"
-        )
+        final = attribution.transition_attribution(self.store, "sam", proposed.reference, "final")
         self.assertEqual(final.status, "final")
         with self.assert_error("illegal_transition"):
-            attribution.transition_attribution(
-                self.store, "pat", proposed.reference, "disputed"
-            )
+            attribution.transition_attribution(self.store, "pat", proposed.reference, "disputed")
 
     def test_dispute_then_agree_and_withdraw_frees_minutes(self) -> None:
         proposed = self._propose(self.late.reference, "weather", "weather", 12)
@@ -138,20 +129,12 @@ class AttributionTests(ServiceTestCase):
             self.store, "pat", proposed.reference, "disputed"
         )
         self.assertEqual(disputed.status, "disputed")
-        agreed = attribution.transition_attribution(
-            self.store, "pat", proposed.reference, "agreed"
-        )
+        agreed = attribution.transition_attribution(self.store, "pat", proposed.reference, "agreed")
         self.assertEqual(agreed.status, "agreed")
-        withdrawn_source = self.record_actual(
-            2, "arrival", "09:25", reason="congestion"
-        )
+        withdrawn_source = self.record_actual(2, "arrival", "09:25", reason="congestion")
         row = self._propose(withdrawn_source.reference, "congestion", "shared", 10)
-        attribution.transition_attribution(
-            self.store, "sam", row.reference, "withdrawn"
-        )
-        replacement = self._propose(
-            withdrawn_source.reference, "congestion", "shared", 10
-        )
+        attribution.transition_attribution(self.store, "sam", row.reference, "withdrawn")
+        replacement = self._propose(withdrawn_source.reference, "congestion", "shared", 10)
         self.assertEqual(replacement.minutes, 10)
 
     def test_coverage_report_splits_minutes(self) -> None:
@@ -178,16 +161,12 @@ class AttributionTests(ServiceTestCase):
         self.assertEqual(len(gaps), 1)
         self.assertEqual(gaps[0]["unattributed_minutes"], 7)
         self.assertEqual(gaps[0]["reason"], "signal")
-        self.assertEqual(
-            attribution.unattributed_delays(self.store, DAY, DAY, minimum_min=20), []
-        )
+        self.assertEqual(attribution.unattributed_delays(self.store, DAY, DAY, minimum_min=20), [])
 
     def test_listing_filters_validate(self) -> None:
         self._propose(self.late.reference, "signal", "infrastructure", 12)
         self.assertEqual(len(attribution.list_attributions(self.store, on_date=DAY)), 1)
-        self.assertEqual(
-            attribution.list_attributions(self.store, responsibility="operator"), []
-        )
+        self.assertEqual(attribution.list_attributions(self.store, responsibility="operator"), [])
         with self.assert_error("validation_error"):
             attribution.list_attributions(self.store, cause="act_of_god")
 

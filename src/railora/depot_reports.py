@@ -51,10 +51,7 @@ def _forecast(
         "AND a.planned_out_on IS NOT NULL GROUP BY a.planned_out_on",
         (depot_code,),
     )
-    by_day = {
-        str(row["planned_out_on"]): records.as_int(row["metres"])
-        for row in leaving_rows
-    }
+    by_day = {str(row["planned_out_on"]): records.as_int(row["metres"]) for row in leaving_rows}
     forecast: list[values.Report] = []
     departed_m = 0
     for offset in range(FORECAST_DAYS):
@@ -62,14 +59,10 @@ def _forecast(
         # Planned departures up to and including today free their
         # metres for tonight's stabling; overdue plans count at once.
         departed_m += sum(
-            metres
-            for planned, metres in by_day.items()
-            if planned <= current.isoformat()
+            metres for planned, metres in by_day.items() if planned <= current.isoformat()
         )
         by_day = {
-            planned: metres
-            for planned, metres in by_day.items()
-            if planned > current.isoformat()
+            planned: metres for planned, metres in by_day.items() if planned > current.isoformat()
         }
         projected = used_m - departed_m
         forecast.append(
@@ -119,11 +112,7 @@ def stabling_report(
                 }
             )
         due = _due_maintenance(store, report_depot.code, report_day)
-        partial = (
-            partial
-            or any(bool(row["overdue"]) for row in due)
-            or used_m >= capacity_m > 0
-        )
+        partial = partial or any(bool(row["overdue"]) for row in due) or used_m >= capacity_m > 0
         depot_rows.append(
             {
                 "depot": report_depot.code,
@@ -136,16 +125,12 @@ def stabling_report(
                 "free_m": capacity_m - used_m,
                 "occupancy_percent": values.ratio_percent(used_m, capacity_m),
                 "maintenance_due": due,
-                "forecast": _forecast(
-                    store, report_depot.code, report_day, used_m, capacity_m
-                ),
+                "forecast": _forecast(store, report_depot.code, report_day, used_m, capacity_m),
             }
         )
     return {
         "date": report_day.isoformat(),
         "depots": depot_rows,
-        "stabled_units": sum(
-            records.as_int(row["stabled_units"]) for row in depot_rows
-        ),
+        "stabled_units": sum(records.as_int(row["stabled_units"]) for row in depot_rows),
         "partial": partial,
     }

@@ -14,8 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import railora.errors as errors
-from railora import freight_terminals, records, values, wagon_cycles, wagons
+from railora import errors, freight_terminals, records, values, wagon_cycles, wagons
 from railora.demurrage import (
     DEFAULT_FREE_DAYS,
     DEFAULT_RATE_CENTS_PER_DAY,
@@ -141,9 +140,7 @@ list_slots = records.list_factory(
     "s.slot_date, s.starts_min, s.reference",
     (
         records.code_filter("terminal_code", "s.terminal_code", field="terminal code"),
-        *choice_filters(
-            ("kind", "s.kind", SLOT_KINDS), ("status", "s.status", SLOT_STATUSES)
-        ),
+        *choice_filters(("kind", "s.kind", SLOT_KINDS), ("status", "s.status", SLOT_STATUSES)),
         records.date_filter("slot_date", "s.slot_date", field="slot date"),
     ),
     group_by="s.id",
@@ -209,9 +206,7 @@ def create_slot(
     return get_slot(store, reference)
 
 
-def set_slot_status(
-    store: Store, actor: str | None, reference: str, status: str
-) -> HandlingSlot:
+def set_slot_status(store: Store, actor: str | None, reference: str, status: str) -> HandlingSlot:
     wanted = values.require_choice(status, SLOT_STATUSES, field="status")
     with store.mutation(actor) as who:
         slot = get_slot(store, reference)
@@ -288,9 +283,7 @@ def book_slot(
     with store.mutation(actor) as who:
         slot = get_slot(store, slot_reference)
         if slot.status != "open":
-            raise errors.StateError(
-                f"slot {slot.reference} is {slot.status}", code="slot_not_open"
-            )
+            raise errors.StateError(f"slot {slot.reference} is {slot.status}", code="slot_not_open")
         unit = wagons.require_wagon(store, unit_code)
         if slot.booked_wagons >= slot.capacity_wagons:
             raise errors.ConflictError(
@@ -346,9 +339,7 @@ def book_slot(
     return get_booking(store, reference)
 
 
-def transition_booking(
-    store: Store, actor: str | None, reference: str, target: str
-) -> SlotBooking:
+def transition_booking(store: Store, actor: str | None, reference: str, target: str) -> SlotBooking:
     terminal_slot_booking_spec = records.TransitionSpec(
         statuses=BOOKING_STATUSES,
         transitions=_BOOKING_TRANSITIONS,
@@ -408,9 +399,7 @@ def terminal_board(store: Store, terminal_code: str, on_date: str) -> values.Rep
         "slot_capacity_wagons": sum(slot.capacity_wagons for slot in slots),
         "slot_booked_wagons": sum(slot.booked_wagons for slot in slots),
         "shunt_jobs": [job.to_dict() for job in jobs],
-        "links": [
-            link.to_dict() for link in list_links(store, terminal_code=terminal.code)
-        ],
+        "links": [link.to_dict() for link in list_links(store, terminal_code=terminal.code)],
         "demurrage_outstanding": [row.to_dict() for row in outstanding],
         "demurrage_outstanding_cents": sum(row.amount_cents for row in outstanding),
         "partial": any(job.status == "planned" for job in jobs),

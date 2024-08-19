@@ -97,9 +97,9 @@ def handled_kg(
     exclude_flow_id: int = 0,
 ) -> int:
     """Tonnage one terminal already handles that day, hub passes once."""
-    return handled_kg_by_terminal(
-        store, [terminal], planned_on, exclude_flow_id=exclude_flow_id
-    )[terminal.code]
+    return handled_kg_by_terminal(store, [terminal], planned_on, exclude_flow_id=exclude_flow_id)[
+        terminal.code
+    ]
 
 
 def route_and_price(
@@ -113,9 +113,7 @@ def route_and_price(
     exclude_flow_id: int = 0,
 ) -> tuple[network.Route, int, int]:
     """Route a flow and price it, enforcing leg and terminal capacity."""
-    blocked = blocked_sections(
-        store, planned_on, weight_kg, exclude_flow_id=exclude_flow_id
-    )
+    blocked = blocked_sections(store, planned_on, weight_kg, exclude_flow_id=exclude_flow_id)
     try:
         route = network.find_route(
             store,
@@ -133,8 +131,7 @@ def route_and_price(
     route_terminals = [
         terminal
         for station_code in route.stations
-        if (terminal := terminals.get(station_code)) is not None
-        and terminal.status == "active"
+        if (terminal := terminals.get(station_code)) is not None and terminal.status == "active"
     ]
     handled = handled_kg_by_terminal(
         store, route_terminals, planned_on, exclude_flow_id=exclude_flow_id

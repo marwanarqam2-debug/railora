@@ -129,16 +129,12 @@ def record_pantograph(
     transaction, so a failed collector cannot be formed tomorrow.
     """
     inspected_day = values.parse_date(inspected_on, field="inspected_on")
-    pantograph_examiner = values.require_text(
-        inspector, field="inspector", max_length=120
-    )
+    pantograph_examiner = values.require_text(inspector, field="inspector", max_length=120)
     carbon_tenths = values.int_range(carbon_tenths_mm, "carbon_tenths_mm", 0, 1000)
     uplift_n = values.int_range(uplift_force_n, "uplift_force_n", 0, 1000)
     pantograph_condition = assets.require_condition(condition_grade)
     stated_result = values.require_choice(result, PANTOGRAPH_RESULTS, field="result")
-    pantograph_findings = values.optional_text(
-        findings, field="findings", max_length=1000
-    )
+    pantograph_findings = values.optional_text(findings, field="findings", max_length=1000)
     if stated_result != "pass" and not pantograph_findings:
         raise ValidationError(
             "a monitor or fail pantograph result must state findings",
@@ -163,9 +159,7 @@ def record_pantograph(
                 "it has no pantograph carbon to inspect",
                 code="pantograph_unit",
             )
-        inspection_reference = records.new_reference(
-            store, "pantograph_inspections", "PA"
-        )
+        inspection_reference = records.new_reference(store, "pantograph_inspections", "PA")
         insert_register(
             store,
             who,
@@ -211,9 +205,7 @@ def pantograph_due(store: Store, on_date: str) -> values.Report:
             continue
         if candidate_unit.status == "withdrawn":
             continue
-        latest_inspection: PantographInspection | None = latest_by_unit.get(
-            candidate_unit.code
-        )
+        latest_inspection: PantographInspection | None = latest_by_unit.get(candidate_unit.code)
         inspection_due_on = latest_inspection.next_due_on if latest_inspection else None
         inspection_overdue = (
             latest_inspection is None
@@ -228,13 +220,9 @@ def pantograph_due(store: Store, on_date: str) -> values.Report:
                     "last_inspected_on": latest_inspection.inspected_on
                     if latest_inspection
                     else None,
-                    "last_result": latest_inspection.result
-                    if latest_inspection
-                    else None,
+                    "last_result": latest_inspection.result if latest_inspection else None,
                     "due_on": inspection_due_on,
-                    "carbon_mm": latest_inspection.carbon_mm
-                    if latest_inspection
-                    else None,
+                    "carbon_mm": latest_inspection.carbon_mm if latest_inspection else None,
                 }
             )
     return {
@@ -266,9 +254,7 @@ def _service_demand(store: Store, service_date: str) -> list[values.Report]:
     demand_entries: list[values.Report] = []
     for demand_service in demand_services:
         service_formation = stock.formation(store, demand_service)
-        electric_units = [
-            unit for unit in service_formation if unit.power == "electric"
-        ]
+        electric_units = [unit for unit in service_formation if unit.power == "electric"]
         if not electric_units:
             continue
         formation_rated_kw = sum(unit.rated_power_kw for unit in electric_units)
@@ -316,9 +302,7 @@ def _peak_kw(intervals: list[values.Report]) -> int:
             )
         )
     peak_demand_kw = running_kw = 0
-    for _minute, demand_delta in sorted(
-        demand_events, key=lambda item: (item[0], item[1])
-    ):
+    for _minute, demand_delta in sorted(demand_events, key=lambda item: (item[0], item[1])):
         running_kw += demand_delta
         peak_demand_kw = max(peak_demand_kw, running_kw)
     return peak_demand_kw
@@ -330,9 +314,7 @@ def feeder_demand(store: Store, feeder_code: str, *, on_date: str) -> values.Rep
     feeder_demand_day = values.on_day(on_date)
     fed_section_ids = {
         electrical.section_id
-        for electrical in electrification.list_electrical(
-            store, feeder_code=demand_feeder.code
-        )
+        for electrical in electrification.list_electrical(store, feeder_code=demand_feeder.code)
         if electrical.status != "retired"
     }
     feeder_intervals = [
@@ -345,8 +327,7 @@ def feeder_demand(store: Store, feeder_code: str, *, on_date: str) -> values.Rep
         {str(feeder_interval["service"]) for feeder_interval in feeder_intervals}
     )
     feeder_unstated = sum(
-        records.as_int(feeder_interval["unstated_units"])
-        for feeder_interval in feeder_intervals
+        records.as_int(feeder_interval["unstated_units"]) for feeder_interval in feeder_intervals
     )
     return {
         "feeder": demand_feeder.code,
@@ -355,9 +336,7 @@ def feeder_demand(store: Store, feeder_code: str, *, on_date: str) -> values.Rep
         "capacity_kw": demand_feeder.capacity_kw,
         "firm_capacity_kw": demand_feeder.firm_capacity_kw,
         "peak_demand_kw": feeder_peak_kw,
-        "peak_percent_of_capacity": round(
-            feeder_peak_kw * 100 / demand_feeder.capacity_kw, 1
-        ),
+        "peak_percent_of_capacity": round(feeder_peak_kw * 100 / demand_feeder.capacity_kw, 1),
         "peak_percent_of_firm": (
             round(feeder_peak_kw * 100 / demand_feeder.firm_capacity_kw, 1)
             if demand_feeder.firm_capacity_kw
@@ -370,14 +349,11 @@ def feeder_demand(store: Store, feeder_code: str, *, on_date: str) -> values.Rep
         "unstated_rated_units": feeder_unstated,
         "over_capacity": feeder_peak_kw > demand_feeder.capacity_kw,
         "over_firm": feeder_peak_kw > demand_feeder.firm_capacity_kw,
-        "partial": feeder_peak_kw > demand_feeder.firm_capacity_kw
-        or feeder_unstated > 0,
+        "partial": feeder_peak_kw > demand_feeder.firm_capacity_kw or feeder_unstated > 0,
     }
 
 
-def electrical_demand(
-    store: Store, electrical_code: str, *, on_date: str
-) -> values.Report:
+def electrical_demand(store: Store, electrical_code: str, *, on_date: str) -> values.Report:
     """Peak demand on one electrical section against its current limit.
 
     Demand in amps is rated power over supply voltage; a neutral
@@ -431,24 +407,19 @@ def capacity_board(store: Store, *, on_date: str) -> values.Report:
     """Every feeder's peak demand on a day, tightest firm headroom first."""
     capacity_board_day = values.on_day(on_date)
     capacity_board_entries = [
-        feeder_demand(
-            store, capacity_board_feeder.code, on_date=capacity_board_day.isoformat()
-        )
+        feeder_demand(store, capacity_board_feeder.code, on_date=capacity_board_day.isoformat())
         for capacity_board_feeder in power_feeders.list_feeders(store)
         if capacity_board_feeder.status != "retired"
     ]
     capacity_board_entries.sort(
-        key=lambda capacity_board_entry: records.as_int(
-            capacity_board_entry["firm_headroom_kw"]
-        )
+        key=lambda capacity_board_entry: records.as_int(capacity_board_entry["firm_headroom_kw"])
     )
     return {
         "date": capacity_board_day.isoformat(),
         "feeders": capacity_board_entries,
         "count": len(capacity_board_entries),
         "partial": any(
-            bool(capacity_board_entry["partial"])
-            for capacity_board_entry in capacity_board_entries
+            bool(capacity_board_entry["partial"]) for capacity_board_entry in capacity_board_entries
         ),
     }
 
@@ -486,14 +457,10 @@ def regen_account(store: Store, regen_start: date, regen_end: date) -> values.Re
                 "gross_kwh": values.format_milli(unit_gross_milli),
                 "regenerated_kwh": values.format_milli(unit_regen_milli),
                 "net_kwh": values.format_milli(int(regen_unit_row["net_milli"] or 0)),
-                "regen_share_percent": round(
-                    unit_regen_milli * 100 / unit_gross_milli, 1
-                )
+                "regen_share_percent": round(unit_regen_milli * 100 / unit_gross_milli, 1)
                 if unit_gross_milli
                 else 0.0,
-                "credit_cents": (
-                    unit_regen_milli * regen_electric_rate.price_cents_per_unit + 500
-                )
+                "credit_cents": (unit_regen_milli * regen_electric_rate.price_cents_per_unit + 500)
                 // 1000,
                 "carbon_saved_grams": (
                     unit_regen_milli * regen_electric_rate.carbon_grams_per_unit + 500
@@ -506,8 +473,7 @@ def regen_account(store: Store, regen_start: date, regen_end: date) -> values.Re
         int(regen_unit_row["gross_milli"] or 0) for regen_unit_row in regen_unit_rows
     )
     account_regen_milli = sum(
-        int(regen_unit_row["regenerated_milli"] or 0)
-        for regen_unit_row in regen_unit_rows
+        int(regen_unit_row["regenerated_milli"] or 0) for regen_unit_row in regen_unit_rows
     )
     return {
         "rate_price_cents_per_kwh": regen_electric_rate.price_cents_per_unit,
@@ -517,19 +483,13 @@ def regen_account(store: Store, regen_start: date, regen_end: date) -> values.Re
         "regen_share_percent": round(account_regen_milli * 100 / account_gross_milli, 1)
         if account_gross_milli
         else 0.0,
-        "credit_cents": (
-            account_regen_milli * regen_electric_rate.price_cents_per_unit + 500
-        )
+        "credit_cents": (account_regen_milli * regen_electric_rate.price_cents_per_unit + 500)
         // 1000,
         "credit": values.format_money(
-            (account_regen_milli * regen_electric_rate.price_cents_per_unit + 500)
-            // 1000
+            (account_regen_milli * regen_electric_rate.price_cents_per_unit + 500) // 1000
         ),
         "carbon_saved_kg": round(
-            (
-                (account_regen_milli * regen_electric_rate.carbon_grams_per_unit + 500)
-                // 1000
-            )
+            ((account_regen_milli * regen_electric_rate.carbon_grams_per_unit + 500) // 1000)
             / 1000,
             3,
         ),

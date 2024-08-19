@@ -5,8 +5,9 @@ from __future__ import annotations
 import unittest
 from datetime import timedelta
 
-from railora import exchanges, stock, ticket_changes, tickets
 from railora_fixtures import DAY, IC1_DEPARTURE, TicketingTestCase, build_service
+
+from railora import exchanges, stock, ticket_changes, tickets
 
 
 class TicketExchangeTests(TicketingTestCase):
@@ -49,9 +50,7 @@ class TicketExchangeTests(TicketingTestCase):
             first_class_percent=150,
             refundable=False,
         )
-        ticket = tickets.sell_ticket(
-            self.store, "sam", "IC1", DAY, "SAVER", "ALP", "CRD"
-        )
+        ticket = tickets.sell_ticket(self.store, "sam", "IC1", DAY, "SAVER", "ALP", "CRD")
         moved = self.exchange(ticket, hours_before=200)
         self.assertEqual(moved.exchange_fee_cents, exchanges.EXCHANGE_FEE_CENTS)
 

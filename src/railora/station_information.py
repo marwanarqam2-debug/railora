@@ -108,9 +108,7 @@ def record_information_check(
         station = network.get_station(store, station_code)
         platform_no: int | None = None
         if platform is not None:
-            platform_no = require_int_range(
-                platform, field="platform", minimum=1, maximum=40
-            )
+            platform_no = require_int_range(platform, field="platform", minimum=1, maximum=40)
             if platform_no > station.platforms:
                 raise errors.ConflictError(
                     f"{station.code} has {station.platforms} platforms, not {platform_no}",
@@ -146,9 +144,7 @@ def correct_information(
     store: Store, actor: str | None, reference: str, *, corrected_min: int
 ) -> InformationCheck:
     """Mark an inaccurate message corrected, closing its wrong-for clock."""
-    minute = require_int_range(
-        corrected_min, field="corrected_at", minimum=0, maximum=2879
-    )
+    minute = require_int_range(corrected_min, field="corrected_at", minimum=0, maximum=2879)
     with store.mutation(actor) as who:
         check = get_information_check(store, reference)
         if not check.uncorrected:

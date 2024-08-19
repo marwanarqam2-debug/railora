@@ -31,9 +31,7 @@ class CateringItem(records.Record):
 
 
 _item_from_row = records.row_factory(CateringItem)
-_ITEM_SELECT = (
-    "SELECT id, code, name, category, price_cents, active FROM catering_items "
-)
+_ITEM_SELECT = "SELECT id, code, name, category, price_cents, active FROM catering_items "
 
 
 def add_item(
@@ -48,13 +46,9 @@ def add_item(
     item_code = values.require_code(code, field="item code")
     display = values.require_text(name, field="name", max_length=120)
     chosen = values.require_choice(category, ITEM_CATEGORIES, field="category")
-    price = values.require_int_range(
-        price_cents, field="price_cents", minimum=1, maximum=10**7
-    )
+    price = values.require_int_range(price_cents, field="price_cents", minimum=1, maximum=10**7)
     with store.mutation(actor) as who:
-        existing_item = store.fetchone(
-            "SELECT id FROM catering_items WHERE code = ?", (item_code,)
-        )
+        existing_item = store.fetchone("SELECT id FROM catering_items WHERE code = ?", (item_code,))
         if existing_item is not None:
             raise ConflictError(
                 f"catering item {item_code} already exists", code="catering_item_exists"
@@ -76,9 +70,7 @@ get_item = records.key_getter(
 )
 
 
-def set_item_active(
-    store: Store, actor: str | None, code: str, *, active: bool
-) -> CateringItem:
+def set_item_active(store: Store, actor: str | None, code: str, *, active: bool) -> CateringItem:
     with store.mutation(actor) as who:
         item = get_item(store, code)
         if item.active == active:
@@ -100,12 +92,8 @@ def set_item_active(
     return get_item(store, code)
 
 
-def reprice_item(
-    store: Store, actor: str | None, code: str, *, price_cents: int
-) -> CateringItem:
-    new_price = values.require_int_range(
-        price_cents, field="price_cents", minimum=1, maximum=10**7
-    )
+def reprice_item(store: Store, actor: str | None, code: str, *, price_cents: int) -> CateringItem:
+    new_price = values.require_int_range(price_cents, field="price_cents", minimum=1, maximum=10**7)
     with store.mutation(actor) as who:
         priced_item = get_item(store, code)
         store.execute(

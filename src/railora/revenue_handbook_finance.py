@@ -8,8 +8,7 @@ settlement, and exposure stated before it becomes debt.
 
 from __future__ import annotations
 
-import railora.reference_table as reference_table
-import railora.values as values
+from railora import reference_table, values
 
 FINANCE_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
     {

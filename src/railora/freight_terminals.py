@@ -46,9 +46,7 @@ get_terminal = records.key_getter(
 def active_terminal(store: Store, code: str, role: str) -> FreightTerminal:
     terminal = get_terminal(store, code)
     if terminal.status != "active":
-        raise StateError(
-            f"{role} terminal {terminal.code} is closed", code="terminal_closed"
-        )
+        raise StateError(f"{role} terminal {terminal.code} is closed", code="terminal_closed")
     return terminal
 
 
@@ -70,9 +68,7 @@ def add_terminal(
     """Open a freight terminal at a station; one terminal per station."""
     terminal_code = values.require_code(code, field="terminal code")
     terminal_name = values.require_text(name, field="terminal name", max_length=120)
-    capacity = values.int_range(
-        handling_capacity_kg, "handling_capacity_kg", 1, 100000000
-    )
+    capacity = values.int_range(handling_capacity_kg, "handling_capacity_kg", 1, 100000000)
     handling_fee = values.int_range(
         handling_fee_cents_per_tonne, "handling_fee_cents_per_tonne", 0, 1000000
     )
@@ -81,9 +77,7 @@ def add_terminal(
     )
     with store.mutation(actor) as who:
         host = network.get_station(store, station_code)
-        if store.fetchone(
-            "SELECT code FROM freight_terminals WHERE code = ?", (terminal_code,)
-        ):
+        if store.fetchone("SELECT code FROM freight_terminals WHERE code = ?", (terminal_code,)):
             raise ConflictError(
                 f"freight terminal {terminal_code} already exists",
                 code="terminal_exists",
@@ -112,9 +106,7 @@ def add_terminal(
     return get_terminal(store, terminal_code)
 
 
-def set_terminal_status(
-    store: Store, actor: str | None, code: str, status: str
-) -> FreightTerminal:
+def set_terminal_status(store: Store, actor: str | None, code: str, status: str) -> FreightTerminal:
     wanted = values.require_choice(status, TERMINAL_STATUSES, field="status")
     with store.mutation(actor) as who:
         terminal = get_terminal(store, code)
@@ -127,9 +119,7 @@ def set_terminal_status(
             "UPDATE freight_terminals SET status = ? WHERE code = ?",
             (wanted, terminal.code),
         )
-        store.audit(
-            who, f"freight.terminal_{wanted}", "freight_terminal", terminal.code, wanted
-        )
+        store.audit(who, f"freight.terminal_{wanted}", "freight_terminal", terminal.code, wanted)
     return get_terminal(store, code)
 
 
@@ -149,9 +139,7 @@ def set_section_capacity(
     with store.mutation(actor) as who:
         origin_station = network.get_station(store, from_code)
         destination_station = network.get_station(store, to_code)
-        leg_section = network.section_between(
-            store, origin_station.code, destination_station.code
-        )
+        leg_section = network.section_between(store, origin_station.code, destination_station.code)
         if leg_section is None:
             raise ConflictError(
                 f"no track section connects {origin_station.code} and {destination_station.code}",

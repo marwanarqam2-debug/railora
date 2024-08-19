@@ -96,9 +96,7 @@ def system_standard() -> values.Report:
         "systems": [
             {
                 "system": system,
-                "test_interval_days": structure_systems.SYSTEM_TEST_INTERVAL_DAYS[
-                    system
-                ],
+                "test_interval_days": structure_systems.SYSTEM_TEST_INTERVAL_DAYS[system],
                 "required": system in structure_systems.REQUIRED_SYSTEMS,
                 "note": _SYSTEM_NOTES[system],
             }

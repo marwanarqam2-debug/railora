@@ -36,9 +36,7 @@ def variance_fields(estimate_cents: int, actual_cents: int) -> values.Report:
     variance = actual_cents - estimate_cents
     return {
         "variance_cents": variance,
-        "variance_percent": (
-            round(variance / estimate_cents * 100, 1) if estimate_cents else None
-        ),
+        "variance_percent": (round(variance / estimate_cents * 100, 1) if estimate_cents else None),
     }
 
 
@@ -56,9 +54,7 @@ def money_fields(**fields: int) -> values.Report:
     return presented
 
 
-def overdue_entries(
-    items: list[T], day: date, due_on: Callable[[T], str]
-) -> list[values.Report]:
+def overdue_entries(items: list[T], day: date, due_on: Callable[[T], str]) -> list[values.Report]:
     """Presentation dicts for overdue items, with days overdue derived.
 
     Facilities and penalty notices both list what is past its due date;

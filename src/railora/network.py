@@ -94,20 +94,14 @@ def add_station(
     station = Station(
         code=require_code(code, field="station code"),
         name=require_text(name, field="station name"),
-        platforms=require_int_range(
-            platforms, field="platforms", minimum=1, maximum=40
-        ),
+        platforms=require_int_range(platforms, field="platforms", minimum=1, maximum=40),
         zone=require_int_range(zone, field="zone", minimum=1, maximum=99),
         step_free=bool(step_free),
-        opened_on=parse_date(opened_on, field="opened_on").isoformat()
-        if opened_on
-        else None,
+        opened_on=parse_date(opened_on, field="opened_on").isoformat() if opened_on else None,
     )
     with store.mutation(actor) as who:
         if store.fetchone("SELECT code FROM stations WHERE code = ?", (station.code,)):
-            raise ConflictError(
-                f"station {station.code} already exists", code="station_exists"
-            )
+            raise ConflictError(f"station {station.code} already exists", code="station_exists")
         insert_register(
             store,
             who,
@@ -166,9 +160,7 @@ def add_section(
         raise ValidationError("a section cannot start and end at the same station")
     length = require_int_range(length_m, field="length_m", minimum=100, maximum=500000)
     track_count = require_int_range(tracks, field="tracks", minimum=1, maximum=4)
-    speed = require_int_range(
-        max_speed_kmh, field="max_speed_kmh", minimum=10, maximum=350
-    )
+    speed = require_int_range(max_speed_kmh, field="max_speed_kmh", minimum=10, maximum=350)
     with store.mutation(actor) as who:
         # Re-read both ends inside the write lock: a station deleted or never
         # created must fail here, not as a foreign-key surprise later.
@@ -236,9 +228,7 @@ def require_section(store: Store, from_code: str, to_code: str) -> Section:
     second = require_station_code(store, to_code)
     section = section_between(store, first, second)
     if section is None:
-        raise ConflictError(
-            f"no track section connects {first} and {second}", code="no_section"
-        )
+        raise ConflictError(f"no track section connects {first} and {second}", code="no_section")
     return section
 
 
@@ -266,9 +256,7 @@ def resolve_location(
     )
 
 
-def section_filter_id(
-    store: Store, section_from: str | None, section_to: str | None
-) -> int | None:
+def section_filter_id(store: Store, section_from: str | None, section_to: str | None) -> int | None:
     """An optional section filter as its id; one end alone is refused.
 
     Signal, weather and treatment listings all filter by an optional

@@ -17,9 +17,7 @@ from railora.store import Store
 from railora.values import format_clock, parse_date_range, range_entry
 
 
-def duty_report(
-    store: Store, crew_code: str, from_date: str, to_date: str
-) -> values.Report:
+def duty_report(store: Store, crew_code: str, from_date: str, to_date: str) -> values.Report:
     """Duties, rest gaps and weekly totals for one member over a range."""
     duty_member = crew.get_member(store, crew_code)
     start, end = parse_date_range(from_date, to_date)

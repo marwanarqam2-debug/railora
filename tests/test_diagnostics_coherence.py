@@ -8,8 +8,9 @@ two, and the summary must say so without row contents.
 
 from __future__ import annotations
 
-from railora import diagnostics
 from railora_fixtures import ServiceTestCase
+
+from railora import diagnostics
 
 
 class SummaryCase(ServiceTestCase):
@@ -34,9 +35,7 @@ class SummaryCase(ServiceTestCase):
         self.store.execute(rows)
         return self.summary()
 
-    def assert_fields(
-        self, summary: dict[str, object], fields: dict[str, object]
-    ) -> None:
+    def assert_fields(self, summary: dict[str, object], fields: dict[str, object]) -> None:
         """One summary's fields, stated as a table."""
         for field, expected in fields.items():
             self.assertEqual(summary[field], expected, field)
@@ -61,9 +60,7 @@ class CoherenceSummaryTests(SummaryCase):
 
     def test_one_corruption_concentrates_in_one_family(self) -> None:
         self.corrupt()
-        self.store.execute(
-            "UPDATE services SET status = ' published' WHERE code = 'IC1'"
-        )
+        self.store.execute("UPDATE services SET status = ' published' WHERE code = 'IC1'")
         concentrated = self.summary()
         self.assertEqual(concentrated["families_with_findings"], 1)
         self.assertEqual(concentrated["worst_family"], "padded_status")
@@ -71,9 +68,7 @@ class CoherenceSummaryTests(SummaryCase):
 
     def test_second_corruption_spreads_the_findings(self) -> None:
         self.corrupt()
-        self.store.execute(
-            "UPDATE services SET status = 'published ' WHERE code = 'IC1'"
-        )
+        self.store.execute("UPDATE services SET status = 'published ' WHERE code = 'IC1'")
         self.store.execute("UPDATE stations SET created_by = ' ' WHERE code = 'ALP'")
         spread = self.summary()
         self.assertEqual(spread["families_with_findings"], 2)
@@ -105,9 +100,7 @@ class CoherenceSeveritySplitTests(SummaryCase):
 
     def test_error_family_is_named_beside_the_warnings(self) -> None:
         self.corrupt()
-        self.store.execute(
-            "UPDATE services SET status = ' published' WHERE code = 'IC1'"
-        )
+        self.store.execute("UPDATE services SET status = ' published' WHERE code = 'IC1'")
         self.store.execute("UPDATE stations SET created_by = ' ' WHERE code = 'ALP'")
         mixed = self.summary()
         self.assertEqual(mixed["error_families_with_findings"], 1)
@@ -244,9 +237,7 @@ class DirtyFamilyShareTests(SummaryCase):
 
     def test_one_dirty_family_is_its_catalogue_share(self) -> None:
         self.corrupt()
-        self.store.execute(
-            "UPDATE services SET status = ' published' WHERE code = 'IC1'"
-        )
+        self.store.execute("UPDATE services SET status = ' published' WHERE code = 'IC1'")
         spread = self.summary()
         families = int(spread["families"])  # type: ignore[arg-type]
         self.assertEqual(spread["families_with_findings"], 1)
@@ -272,9 +263,7 @@ class CleanFamilyShareTests(SummaryCase):
 
     def test_one_dirty_family_lowers_the_clean_share(self) -> None:
         self.corrupt()
-        self.store.execute(
-            "UPDATE services SET status = ' published' WHERE code = 'IC1'"
-        )
+        self.store.execute("UPDATE services SET status = ' published' WHERE code = 'IC1'")
         spread = self.summary()
         families = int(spread["families"])  # type: ignore[arg-type]
         self.assertEqual(
@@ -303,9 +292,7 @@ class WorstFamilyShareTests(SummaryCase):
 
     def test_one_dirty_family_carries_the_whole_share(self) -> None:
         self.corrupt()
-        self.store.execute(
-            "UPDATE services SET status = ' published' WHERE code = 'IC1'"
-        )
+        self.store.execute("UPDATE services SET status = ' published' WHERE code = 'IC1'")
         concentrated = self.summary()
         self.assertEqual(concentrated["worst_family"], "padded_status")
         self.assertEqual(concentrated["worst_family_share_percent"], 100.0)
@@ -367,14 +354,10 @@ class SeverityFamilyShareTests(SummaryCase):
 
     def test_one_dirty_error_family_is_its_catalogue_share(self) -> None:
         self.corrupt()
-        self.store.execute(
-            "UPDATE services SET status = ' published' WHERE code = 'IC1'"
-        )
+        self.store.execute("UPDATE services SET status = ' published' WHERE code = 'IC1'")
         spread = self.summary()
         families = int(spread["families"])  # type: ignore[arg-type]
-        self.assertEqual(
-            spread["dirty_error_family_share_percent"], round(100 / families, 1)
-        )
+        self.assertEqual(spread["dirty_error_family_share_percent"], round(100 / families, 1))
         self.assertEqual(spread["dirty_warning_family_share_percent"], 0.0)
 
     def test_severity_shares_add_to_the_dirty_and_clean_shares(self) -> None:
@@ -388,12 +371,8 @@ class SeverityFamilyShareTests(SummaryCase):
         clean = float(spread["clean_error_family_share_percent"]) + float(  # type: ignore[arg-type]
             spread["clean_warning_family_share_percent"]  # type: ignore[arg-type]
         )
-        self.assertAlmostEqual(
-            dirty, float(spread["dirty_family_share_percent"]), delta=0.2
-        )  # type: ignore[arg-type]
-        self.assertAlmostEqual(
-            clean, float(spread["clean_family_share_percent"]), delta=0.2
-        )  # type: ignore[arg-type]
+        self.assertAlmostEqual(dirty, float(spread["dirty_family_share_percent"]), delta=0.2)  # type: ignore[arg-type]
+        self.assertAlmostEqual(clean, float(spread["clean_family_share_percent"]), delta=0.2)  # type: ignore[arg-type]
 
 
 class SeverityCatalogueShareTests(SummaryCase):
@@ -482,9 +461,7 @@ class TotalIssuesWorstSeverityTests(SummaryCase):
 
     def test_error_dominant_bundle_names_error_severity(self) -> None:
         self.corrupt()
-        self.store.execute(
-            "UPDATE services SET status = ' published' WHERE code = 'IC1'"
-        )
+        self.store.execute("UPDATE services SET status = ' published' WHERE code = 'IC1'")
         concentrated = self.summary()
         self.assertEqual(concentrated["total_issues"], 1)
         self.assertEqual(concentrated["worst_family_severity"], "error")
@@ -522,9 +499,7 @@ class RunnerUpMarginTests(SummaryCase):
             "CREATE TABLE scratch_margin_tied (ticket_reference TEXT, note TEXT)",
             "INSERT INTO scratch_margin_tied VALUES (' TKT-1', ' ')",
         )
-        self.assert_fields(
-            tied, {"second_worst_family_issues": 1, "worst_family_margin_issues": 0}
-        )
+        self.assert_fields(tied, {"second_worst_family_issues": 1, "worst_family_margin_issues": 0})
         self.assertNotEqual(tied["second_worst_family"], tied["worst_family"])
 
     def test_dominant_family_margin_over_runner_up(self) -> None:
@@ -686,15 +661,21 @@ class PodiumFamilyTests(SummaryCase):
         (
             "fourth",
             "CREATE TABLE scratch_fourth_podium (ticket_reference TEXT, note TEXT, owner TEXT)",
-            "INSERT INTO scratch_fourth_podium VALUES (' TKT-1', ' ', ' '), "
-            "('TKT-2', ' ', 'x'), ('TKT-3', ' ', 'y')",
+            (
+                "INSERT INTO scratch_fourth_podium VALUES (' TKT-1', ' ', ' '), "
+                "('TKT-2', ' ', 'x'), ('TKT-3', ' ', 'y')"
+            ),
         ),
         (
             "fifth",
-            "CREATE TABLE scratch_fifth_podium (ticket_reference TEXT, note TEXT, "
-            "owner TEXT, cause TEXT)",
-            "INSERT INTO scratch_fifth_podium VALUES (' TKT-1', ' ', ' ', ' '), "
-            "('TKT-2', ' ', 'x', 'fault'), ('TKT-3', ' ', 'y', 'fault')",
+            (
+                "CREATE TABLE scratch_fifth_podium (ticket_reference TEXT, note TEXT, "
+                "owner TEXT, cause TEXT)"
+            ),
+            (
+                "INSERT INTO scratch_fifth_podium VALUES (' TKT-1', ' ', ' ', ' '), "
+                "('TKT-2', ' ', 'x', 'fault'), ('TKT-3', ' ', 'y', 'fault')"
+            ),
         ),
     )
 
@@ -702,11 +683,15 @@ class PodiumFamilyTests(SummaryCase):
     CARRIED_SHARES = (
         (
             "third",
-            "CREATE TABLE scratch_third_podium (ticket_reference TEXT, note TEXT, "
-            "owner TEXT, adjustment_bp INTEGER)",
-            "INSERT INTO scratch_third_podium VALUES "
-            "(' TKT-1', ' ', ' ', 0), ('TKT-2', ' ', 'x', 100), "
-            "('TKT-3', ' ', 'y', 100), ('TKT-4', 'n', 'z', 100)",
+            (
+                "CREATE TABLE scratch_third_podium (ticket_reference TEXT, note TEXT, "
+                "owner TEXT, adjustment_bp INTEGER)"
+            ),
+            (
+                "INSERT INTO scratch_third_podium VALUES "
+                "(' TKT-1', ' ', ' ', 0), ('TKT-2', ' ', 'x', 100), "
+                "('TKT-3', ' ', 'y', 100), ('TKT-4', 'n', 'z', 100)"
+            ),
             6,
             16.7,
             83.3,
@@ -714,11 +699,15 @@ class PodiumFamilyTests(SummaryCase):
         ),
         (
             "fourth",
-            "CREATE TABLE scratch_fourth_tail (ticket_reference TEXT, note TEXT, "
-            "owner TEXT, adjustment_bp INTEGER, cause TEXT)",
-            "INSERT INTO scratch_fourth_tail VALUES "
-            "(' TKT-1', ' ', ' ', 0, ' '), ('TKT-2', ' ', 'x', 100, 'fault'), "
-            "('TKT-3', ' ', 'y', 100, 'fault'), ('TKT-4', 'n', 'z', 100, 'fault')",
+            (
+                "CREATE TABLE scratch_fourth_tail (ticket_reference TEXT, note TEXT, "
+                "owner TEXT, adjustment_bp INTEGER, cause TEXT)"
+            ),
+            (
+                "INSERT INTO scratch_fourth_tail VALUES "
+                "(' TKT-1', ' ', ' ', 0, ' '), ('TKT-2', ' ', 'x', 100, 'fault'), "
+                "('TKT-3', ' ', 'y', 100, 'fault'), ('TKT-4', 'n', 'z', 100, 'fault')"
+            ),
             7,
             14.3,
             85.7,
@@ -726,11 +715,15 @@ class PodiumFamilyTests(SummaryCase):
         ),
         (
             "fifth",
-            "CREATE TABLE scratch_fifth_tail (ticket_reference TEXT, note TEXT, "
-            "owner TEXT, adjustment_bp INTEGER, cause TEXT)",
-            "INSERT INTO scratch_fifth_tail VALUES "
-            "(' TKT-1', ' ', ' ', 0, ' '), ('TKT-2', ' ', 'x', 100, 'fault'), "
-            "('TKT-3', ' ', 'y', 100, 'fault'), ('TKT-4', 'n', 'z', 100, 'fault')",
+            (
+                "CREATE TABLE scratch_fifth_tail (ticket_reference TEXT, note TEXT, "
+                "owner TEXT, adjustment_bp INTEGER, cause TEXT)"
+            ),
+            (
+                "INSERT INTO scratch_fifth_tail VALUES "
+                "(' TKT-1', ' ', ' ', 0, ' '), ('TKT-2', ' ', 'x', 100, 'fault'), "
+                "('TKT-3', ' ', 'y', 100, 'fault'), ('TKT-4', 'n', 'z', 100, 'fault')"
+            ),
             7,
             14.3,
             100.0,
@@ -742,11 +735,15 @@ class PodiumFamilyTests(SummaryCase):
     QUEUES = (
         (
             "third",
-            "CREATE TABLE scratch_third_queues (ticket_reference TEXT, note TEXT, "
-            "owner TEXT, cause TEXT)",
-            "INSERT INTO scratch_third_queues VALUES "
-            "(' TKT-1', ' ', ' ', ' '), ('TKT-2', ' ', 'x', 'fault'), "
-            "('TKT-3', ' ', 'y', 'fault')",
+            (
+                "CREATE TABLE scratch_third_queues (ticket_reference TEXT, note TEXT, "
+                "owner TEXT, cause TEXT)"
+            ),
+            (
+                "INSERT INTO scratch_third_queues VALUES "
+                "(' TKT-1', ' ', ' ', ' '), ('TKT-2', ' ', 'x', 'fault'), "
+                "('TKT-3', ' ', 'y', 'fault')"
+            ),
             {
                 "third_worst_error_family": None,
                 "third_worst_error_family_issues": 0,
@@ -759,11 +756,15 @@ class PodiumFamilyTests(SummaryCase):
         ),
         (
             "fourth",
-            "CREATE TABLE scratch_fourth_queues (ticket_reference TEXT, note TEXT, "
-            "owner TEXT, cause TEXT, adjustment_bp INTEGER)",
-            "INSERT INTO scratch_fourth_queues VALUES "
-            "(' TKT-1', ' ', ' ', ' ', 0), ('TKT-2', ' ', 'x', 'fault', 100), "
-            "('TKT-3', ' ', 'y', 'fault', 100)",
+            (
+                "CREATE TABLE scratch_fourth_queues (ticket_reference TEXT, note TEXT, "
+                "owner TEXT, cause TEXT, adjustment_bp INTEGER)"
+            ),
+            (
+                "INSERT INTO scratch_fourth_queues VALUES "
+                "(' TKT-1', ' ', ' ', ' ', 0), ('TKT-2', ' ', 'x', 'fault', 100), "
+                "('TKT-3', ' ', 'y', 'fault', 100)"
+            ),
             {
                 "fourth_worst_error_family": None,
                 "fourth_worst_error_family_issues": 0,
@@ -775,11 +776,15 @@ class PodiumFamilyTests(SummaryCase):
         ),
         (
             "fifth",
-            "CREATE TABLE scratch_fifth_queues (ticket_reference TEXT, note TEXT, "
-            "owner TEXT, cause TEXT, adjustment_bp INTEGER)",
-            "INSERT INTO scratch_fifth_queues VALUES "
-            "(' TKT-1', ' ', ' ', ' ', 0), ('TKT-2', ' ', 'x', 'fault', 100), "
-            "('TKT-3', ' ', 'y', 'fault', 100)",
+            (
+                "CREATE TABLE scratch_fifth_queues (ticket_reference TEXT, note TEXT, "
+                "owner TEXT, cause TEXT, adjustment_bp INTEGER)"
+            ),
+            (
+                "INSERT INTO scratch_fifth_queues VALUES "
+                "(' TKT-1', ' ', ' ', ' ', 0), ('TKT-2', ' ', 'x', 'fault', 100), "
+                "('TKT-3', ' ', 'y', 'fault', 100)"
+            ),
             {
                 "fifth_worst_error_family": None,
                 "fifth_worst_error_family_issues": 0,
@@ -845,9 +850,7 @@ class PodiumFamilyTests(SummaryCase):
                     f"worst_{self.word(place)}_families_share_percent": worst_n,
                 }
                 if worst_prev is not None:
-                    fields[f"worst_{previous[place]}_families_share_percent"] = (
-                        worst_prev
-                    )
+                    fields[f"worst_{previous[place]}_families_share_percent"] = worst_prev
                 self.assert_fields(tail, fields)
                 self.assertNotIn(
                     tail[f"{place}_worst_family"],

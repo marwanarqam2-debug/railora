@@ -75,9 +75,7 @@ def renew_lease(
                 if escalation_percent is not None
                 else old.escalation_percent
             ),
-            "deposit_cents": values.int_range(
-                deposit_cents, "deposit_cents", 0, 10**12
-            ),
+            "deposit_cents": values.int_range(deposit_cents, "deposit_cents", 0, 10**12),
             "break_on": break_day,
             "notice_days": (
                 values.int_range(notice_days, "notice_days", 0, 730)

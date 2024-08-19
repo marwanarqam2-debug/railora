@@ -116,12 +116,8 @@ class CrowdControl(records.ReferencedRecord):
 
     def presentation_extra(self) -> values.Report:
         return {
-            **records.clock_presentation(
-                self.starts_min, self.ends_min, self.starts_on
-            ),
-            "lifted_at": values.format_clock(self.lifted_min)
-            if self.lifted_min
-            else None,
+            **records.clock_presentation(self.starts_min, self.ends_min, self.starts_on),
+            "lifted_at": values.format_clock(self.lifted_min) if self.lifted_min else None,
         }
 
 
@@ -148,9 +144,7 @@ def _platform_for_area(
             )
         return None
     if platform is None:
-        raise ConflictError(
-            "a platform count must name its platform", code="crowd_platform_area"
-        )
+        raise ConflictError("a platform count must name its platform", code="crowd_platform_area")
     wanted = require_int_range(platform, field="platform", minimum=1, maximum=40)
     if wanted > station.platforms:
         raise ConflictError(
@@ -385,8 +379,6 @@ def crowd_report(store: Store, from_date: str, to_date: str) -> values.Report:
         "WHERE starts_on BETWEEN ? AND ? GROUP BY station_code, kind, status "
         "ORDER BY station_code, kind, status",
         (first, last),
-        records.dict_factory(
-            "station", "kind", "status", "controls", int_fields=("controls",)
-        ),
+        records.dict_factory("station", "kind", "status", "controls", int_fields=("controls",)),
     )
     return {**values.range_fields(first, last), "areas": areas, "controls": controls}

@@ -103,9 +103,7 @@ class CrossingCliTests(ServiceTestCase):
             DAY,
         )
         self.assertEqual(recorded["kind"], "near_miss")
-        events = self.cli_list(
-            "crossing", "events", "--crossing", "LC1", "--kind", "near_miss"
-        )
+        events = self.cli_list("crossing", "events", "--crossing", "LC1", "--kind", "near_miss")
         self.assertEqual([event["severity"] for event in events], ["major"])
 
     def test_degrade_and_restore_active_crossing(self) -> None:
@@ -118,7 +116,5 @@ class CrossingCliTests(ServiceTestCase):
     def test_report_counts_the_register(self) -> None:
         self.add_passive()
         self.add_active()
-        report = self.cli_ok(
-            "crossing", "report", "--from", "2026-12-01", "--to", "2026-12-31"
-        )
+        report = self.cli_ok("crossing", "report", "--from", "2026-12-01", "--to", "2026-12-31")
         self.assertEqual((report["crossings"], report["passive_live"]), (2, 1))

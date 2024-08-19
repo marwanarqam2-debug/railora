@@ -11,8 +11,7 @@ of the ``revenue`` group.
 
 from __future__ import annotations
 
-import railora.reference_table as reference_table
-import railora.values as values
+from railora import reference_table, values
 
 HANDBOOK_MORE: dict[str, values.Report] = reference_table.handbook_table(
     {
@@ -24,8 +23,10 @@ HANDBOOK_MORE: dict[str, values.Report] = reference_table.handbook_table(
                 "or costs. If the room disputes elasticity, the break-even "
                 "leaf converts the dispute into one threshold number."
             ),
-            "revenue scenario-elasticity --price 42.00 --tickets 800 "
-            "--price-change-bp 1000 --elasticity-bp 5000",
+            (
+                "revenue scenario-elasticity --price 42.00 --tickets 800 "
+                "--price-change-bp 1000 --elasticity-bp 5000"
+            ),
         ),
         "finding_break_even": (
             "Finding break-even elasticity",
@@ -44,8 +45,10 @@ HANDBOOK_MORE: dict[str, values.Report] = reference_table.handbook_table(
                 "the train shows up as a peak below full load, before "
                 "passengers demonstrate it."
             ),
-            "revenue scenario-catalogue ADV21 ALP CRD --travel 2027-02-01 "
-            "--purchase 2027-01-01 --capacity 240",
+            (
+                "revenue scenario-catalogue ADV21 ALP CRD --travel 2027-02-01 "
+                "--purchase 2027-01-01 --capacity 240"
+            ),
         ),
         "reading_the_retained_curve": (
             "Reading the retained curve",
@@ -184,8 +187,10 @@ HANDBOOK_MORE: dict[str, values.Report] = reference_table.handbook_table(
                 "deepened discount both stated. The price floor still "
                 "bounds the result however deep it runs."
             ),
-            "revenue scenario-discount ADV21 --fare 8.80 "
-            "--extra-discount-bp 500 --tickets 400 --elasticity-bp 12000",
+            (
+                "revenue scenario-discount ADV21 --fare 8.80 "
+                "--extra-discount-bp 500 --tickets 400 --elasticity-bp 12000"
+            ),
         ),
         "sizing_quota_from_demand": (
             "Sizing a quota from forecast demand",

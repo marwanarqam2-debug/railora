@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import unittest
 
-from railora import station_cleaning, station_crowd
 from railora_fixtures import DAY
 from test_station_operations import StationOpsTestCase
+
+from railora import station_cleaning, station_crowd
 
 
 class StationOpsCliTests(StationOpsTestCase):
@@ -31,9 +32,7 @@ class StationOpsCliTests(StationOpsTestCase):
         self.assertEqual(shown["reference"], reference)
         active = self.cli_ok("station", "ops-shift-activate", reference)
         self.assertEqual(active["status"], "active")
-        listing = self.cli_ok(
-            "station", "ops-shift-list", "--station", "ALP", "--date", DAY
-        )
+        listing = self.cli_ok("station", "ops-shift-list", "--station", "ALP", "--date", DAY)
         self.assertEqual(len(listing), 1)  # type: ignore[arg-type]
         coverage = self.cli_partial("station", "ops-coverage", "ALP", DAY)
         self.assertEqual(coverage["minimum_duties_missing"], ["platform", "gateline"])
@@ -66,14 +65,10 @@ class StationOpsCliTests(StationOpsTestCase):
         self.assertTrue(checked["checklist_complete"])
         ready = self.cli_ok("station", "ops-dispatch-ready", reference, "--at", "08:59")
         self.assertEqual(ready["status"], "ready")
-        held = self.cli_ok(
-            "station", "ops-dispatch-held", reference, "--reason", "late runner"
-        )
+        held = self.cli_ok("station", "ops-dispatch-held", reference, "--reason", "late runner")
         self.assertEqual(held["hold_reason"], "late runner")
         self.cli_ok("station", "ops-dispatch-ready", reference, "--at", "09:03")
-        departed = self.cli_ok(
-            "station", "ops-dispatch-departed", reference, "--at", "09:05"
-        )
+        departed = self.cli_ok("station", "ops-dispatch-departed", reference, "--at", "09:05")
         self.assertEqual(departed["delay_min"], 5)
         listing = self.cli_ok("station", "ops-dispatch-list", "--station", "ALP")
         self.assertEqual(len(listing), 1)  # type: ignore[arg-type]
@@ -118,9 +113,7 @@ class StationOpsCliTests(StationOpsTestCase):
         )
         reference = str(control["reference"])
         self.cli_ok("station", "ops-crowd-control-activate", reference)
-        lifted = self.cli_ok(
-            "station", "ops-crowd-control-lift", reference, "--at", "10:45"
-        )
+        lifted = self.cli_ok("station", "ops-crowd-control-lift", reference, "--at", "10:45")
         self.assertEqual(lifted["status"], "lifted")
         controls = self.cli_ok("station", "ops-crowd-controls", "--station", "ALP")
         self.assertEqual(len(controls), 1)  # type: ignore[arg-type]
@@ -400,9 +393,7 @@ class SnapshotCliTests(StationOpsTestCase):
         by_register = {entry["register"]: entry for entry in snapshot["registers"]}  # type: ignore[union-attr]
         self.assertEqual(by_register["cleaning_inspections"]["records"], 1)
         self.assertEqual(by_register["cleaning_inspections"]["open_work"], 1)
-        self.assertIn(
-            "cleaning-presentation", by_register["cleaning_inspections"]["handbook"]
-        )
+        self.assertIn("cleaning-presentation", by_register["cleaning_inspections"]["handbook"])
         self.assertGreaterEqual(snapshot["total_records"], 1)  # type: ignore[arg-type]
         quiet = self.cli_ok("station", "ops-snapshot", "--station", "CRD")
         self.assertEqual(quiet["total_records"], 0)

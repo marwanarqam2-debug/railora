@@ -90,9 +90,7 @@ def record_cleaning(
     day = parse_date(inspected_on, field="inspected_on")
     defect_text = values.optional_text(defects, field="defects", max_length=1000)
     if points < 70 and not defect_text:
-        raise ConflictError(
-            "a score under 70 must name its defects", code="cleaning_defects"
-        )
+        raise ConflictError("a score under 70 must name its defects", code="cleaning_defects")
     if (chosen_area == "facility") != bool(facility_code):
         raise ConflictError(
             "a facility inspection names its facility, and only that area does",
@@ -169,9 +167,7 @@ def complete_remedial(
             "remedial_done_on = ? WHERE id = ?",
             (day, inspection.id),
         )
-        store.audit(
-            who, "cleaning.remedial.done", "cleaning_inspection", reference, day
-        )
+        store.audit(who, "cleaning.remedial.done", "cleaning_inspection", reference, day)
     return get_cleaning(store, reference)
 
 
@@ -202,9 +198,7 @@ def cleaning_report(store: Store, from_date: str, to_date: str) -> values.Report
         {
             "station": station,
             "inspections": len(group),
-            "mean_score": values.mean_or_none(
-                sum(item.score for item in group), len(group)
-            ),
+            "mean_score": values.mean_or_none(sum(item.score for item in group), len(group)),
             "poor": sum(1 for item in group if item.grade == "poor"),
             "remedial_open": sum(1 for item in group if item.remedial_status == "open"),
             "remedial_overdue": sum(

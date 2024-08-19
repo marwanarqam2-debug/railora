@@ -90,9 +90,7 @@ class DutyFact:
     @property
     def is_late_finish(self) -> bool:
         end_clock = self.actual_end % (24 * 60)
-        crossed_midnight = self.actual_end // (24 * 60) > self.rostered_start // (
-            24 * 60
-        )
+        crossed_midnight = self.actual_end // (24 * 60) > self.rostered_start // (24 * 60)
         return crossed_midnight or end_clock >= LATE_FINISH_FROM_MIN
 
     def entry(self) -> values.Report:
@@ -111,14 +109,11 @@ class DutyFact:
             "late_finish": self.is_late_finish,
             "rest_before_min": self.rest_before_min,
             "min_rest_min": self.min_rest_min,
-            "rest_ok": self.rest_before_min is None
-            or self.rest_before_min >= self.min_rest_min,
+            "rest_ok": self.rest_before_min is None or self.rest_before_min >= self.min_rest_min,
         }
 
 
-def _actual_finish(
-    store: Store, service_id: int, final_seq: int, planned_end: int
-) -> int:
+def _actual_finish(store: Store, service_id: int, final_seq: int, planned_end: int) -> int:
     """Rostered finish moved by the live final-arrival delay, if any."""
     arrival = store.fetchone(
         "SELECT delay_min FROM running_records WHERE service_id = ? "
@@ -130,9 +125,7 @@ def _actual_finish(
     return planned_end + int(arrival["delay_min"])
 
 
-def member_duties(
-    store: Store, member: crew.CrewMember, start: date, end: date
-) -> list[DutyFact]:
+def member_duties(store: Store, member: crew.CrewMember, start: date, end: date) -> list[DutyFact]:
     """Duties in the window, rest judged against the duty before it.
 
     The preceding duty may sit before the window; it is read for the
@@ -144,12 +137,8 @@ def member_duties(
     facts: list[DutyFact] = []
     previous_actual_end: int | None = None
     for service, (window_start, window_end) in every_duty:
-        actual_end = _actual_finish(
-            store, service.id, service.stops[-1].seq, window_end
-        )
-        rest_before = (
-            None if previous_actual_end is None else window_start - previous_actual_end
-        )
+        actual_end = _actual_finish(store, service.id, service.stops[-1].seq, window_end)
+        rest_before = None if previous_actual_end is None else window_start - previous_actual_end
         previous_actual_end = actual_end
         duty_day = date.fromisoformat(service.service_date)
         if not start <= duty_day <= end:
@@ -193,9 +182,7 @@ def _backward_rotations(facts: list[DutyFact]) -> int:
 
 def score_components(facts: list[DutyFact], *, actual: bool) -> dict[str, int]:
     """Named point components for one duty set, rostered or actual."""
-    minutes = [
-        fact.actual_minutes if actual else fact.rostered_minutes for fact in facts
-    ]
+    minutes = [fact.actual_minutes if actual else fact.rostered_minutes for fact in facts]
     ends = [fact.actual_end if actual else fact.rostered_end for fact in facts]
     worked_days = {date.fromisoformat(fact.service_date) for fact in facts}
     longest_run = max(
@@ -215,9 +202,7 @@ def score_components(facts: list[DutyFact], *, actual: bool) -> dict[str, int]:
         1
         for fact in facts
         if fact.rest_before_min is not None
-        and fact.min_rest_min
-        <= fact.rest_before_min
-        < fact.min_rest_min + NEAR_MISS_REST_MIN
+        and fact.min_rest_min <= fact.rest_before_min < fact.min_rest_min + NEAR_MISS_REST_MIN
     )
     quick_returns = quick_return_count(facts)
     overrun_minutes = sum(max(0, fact.overrun_min) for fact in facts) if actual else 0
@@ -232,8 +217,7 @@ def score_components(facts: list[DutyFact], *, actual: bool) -> dict[str, int]:
             if duty_end % (24 * 60) >= LATE_FINISH_FROM_MIN
             or duty_end // (24 * 60) > fact.rostered_start // (24 * 60)
         ),
-        "long_duties": 3
-        * sum(1 for duty_minutes in minutes if duty_minutes > LONG_DUTY_MIN),
+        "long_duties": 3 * sum(1 for duty_minutes in minutes if duty_minutes > LONG_DUTY_MIN),
         "consecutive_days": 5 * max(0, longest_run - 4),
         "weekly_excess": max(0, busiest_week // 60 - 40),
         "short_rests": 8 * short_rests,
@@ -262,9 +246,7 @@ def _duty_totals(member: crew.CrewMember, facts: list[DutyFact]) -> values.Repor
     }
 
 
-def member_risk(
-    store: Store, crew_code: str, from_date: str, to_date: str
-) -> values.Report:
+def member_risk(store: Store, crew_code: str, from_date: str, to_date: str) -> values.Report:
     """One member's fatigue risk over a window, rostered and actual."""
     member = crew.get_member(store, crew_code)
     start, end = values.year_range(from_date, to_date)
@@ -287,8 +269,7 @@ def member_risk(
         "payslip_minutes": priced_minutes,
         "rostered_risk": rostered,
         "actual_risk": actual,
-        "score_delta": records.as_int(actual["score"])
-        - records.as_int(rostered["score"]),
+        "score_delta": records.as_int(actual["score"]) - records.as_int(rostered["score"]),
         "partial": actual["band"] in ("high", "severe"),
     }
 
@@ -312,9 +293,7 @@ def risk_board(
             continue
         actual = _scored(facts, actual=True)
         rostered = _scored(facts, actual=False)
-        if floor is not None and RISK_BANDS.index(
-            str(actual["band"])
-        ) < RISK_BANDS.index(floor):
+        if floor is not None and RISK_BANDS.index(str(actual["band"])) < RISK_BANDS.index(floor):
             continue
         board_rows.append(
             {
@@ -327,9 +306,7 @@ def risk_board(
             }
         )
     board_rows.sort(key=lambda row: (-records.as_int(row["score"]), str(row["crew"])))
-    band_counts = {
-        band: sum(1 for row in board_rows if row["band"] == band) for band in RISK_BANDS
-    }
+    band_counts = {band: sum(1 for row in board_rows if row["band"] == band) for band in RISK_BANDS}
     return {
         **values.range_fields(board_start, board_end),
         "role": wanted_role,
@@ -344,7 +321,5 @@ def risk_board(
 def checked_band(band: str) -> str:
     """A stated band name, refused when it is not one of the four."""
     if band not in RISK_BANDS:
-        raise ValidationError(
-            f"band must be one of {', '.join(RISK_BANDS)}", code="fatigue_band"
-        )
+        raise ValidationError(f"band must be one of {', '.join(RISK_BANDS)}", code="fatigue_band")
     return band

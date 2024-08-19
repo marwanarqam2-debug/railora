@@ -67,9 +67,7 @@ def invoice_rent(
                 code="rent_period_invoiced",
             )
         amount = leases.escalated_rent_cents(lease, period_day)
-        invoice_id, invoice_reference = invoicing.draft_invoice(
-            store, who, lease.tenant_code
-        )
+        invoice_id, invoice_reference = invoicing.draft_invoice(store, who, lease.tenant_code)
         store.execute(
             "INSERT INTO freight_invoice_lines(invoice_id, lease_id, rent_period, "
             "amount_cents, description) VALUES (?, ?, ?, ?, ?)",
@@ -78,8 +76,10 @@ def invoice_rent(
                 lease.id,
                 period_day.strftime("%Y-%m"),
                 amount,
-                f"rent {lease.station_code}/{lease.unit_code} "
-                f"{period_day.strftime('%Y-%m')} lease {lease.reference}",
+                (
+                    f"rent {lease.station_code}/{lease.unit_code} "
+                    f"{period_day.strftime('%Y-%m')} lease {lease.reference}"
+                ),
             ),
         )
         store.audit(
@@ -89,9 +89,7 @@ def invoice_rent(
             lease.reference,
             f"{period_day.strftime('%Y-%m')} {values.format_money(amount)} on {invoice_reference}",
         )
-        return invoicing.issue_invoice(
-            store, who, invoice_reference, issued_on=issued_on
-        )
+        return invoicing.issue_invoice(store, who, invoice_reference, issued_on=issued_on)
 
 
 def _deposit_event(
@@ -183,9 +181,7 @@ def apply_deposit(
             reason=reason,
             issued_on=day.isoformat(),
         )
-        _deposit_event(
-            store, who, lease, "applied", amount, day, invoice.reference, reason
-        )
+        _deposit_event(store, who, lease, "applied", amount, day, invoice.reference, reason)
     return leases.get_lease(store, reference)
 
 
@@ -213,9 +209,7 @@ def return_deposit(
                 "or settle the invoices before returning it",
                 code="deposit_arrears_outstanding",
             )
-        _deposit_event(
-            store, who, lease, "returned", amount, day, None, "deposit returned"
-        )
+        _deposit_event(store, who, lease, "returned", amount, day, None, "deposit returned")
     return leases.get_lease(store, reference)
 
 

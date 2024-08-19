@@ -12,6 +12,8 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
+from railora_fixtures import DAY, ServiceTestCase
+
 from railora import (
     components,
     incidents,
@@ -22,7 +24,6 @@ from railora import (
     timetable,
 )
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase
 
 
 def _forbidden(name: str) -> object:
@@ -105,9 +106,7 @@ class BatchedScanTests(ServiceTestCase):
             stock.assign_unit(self.store, "sam", "IC1", DAY, "EMU1")
 
     def test_propagation_impact_and_mileage_stay_batched(self) -> None:
-        incident = self.report(
-            "signal", "major", 20, "signal failure", at_station="ALP"
-        )
+        incident = self.report("signal", "major", 20, "signal failure", at_station="ALP")
         with self.batched_only():
             estimates = incidents.delay_propagation(self.store, incident)
         self.assertEqual([row["station"] for row in estimates], ["ALP", "BRK", "CRD"])

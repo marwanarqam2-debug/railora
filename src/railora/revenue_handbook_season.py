@@ -8,8 +8,7 @@ season -- the managed fare estate through a calendar year.
 
 from __future__ import annotations
 
-import railora.reference_table as reference_table
-import railora.values as values
+from railora import reference_table, values
 
 SEASON_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
     {
@@ -38,8 +37,10 @@ SEASON_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
                 "stated elasticity. Empty seats earn nothing; "
                 "discounted seats earn their retained fare."
             ),
-            "revenue scenario-discount ADV21 --fare 8.80 "
-            "--extra-discount-bp 1000 --tickets 400 --elasticity-bp 15000",
+            (
+                "revenue scenario-discount ADV21 --fare 8.80 "
+                "--extra-discount-bp 1000 --tickets 400 --elasticity-bp 15000"
+            ),
         ),
         "corporate_year_end": (
             "Corporate billing at year end",
@@ -84,8 +85,10 @@ SEASON_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
                 "travelling together. Split parties hear refusal "
                 "before payment, with alternatives priced."
             ),
-            "revenue group-quote ADV21 ALP CRD --travel 2027-08-01 "
-            "--purchase 2027-06-01 --party 20 --service IC1",
+            (
+                "revenue group-quote ADV21 ALP CRD --travel 2027-08-01 "
+                "--purchase 2027-06-01 --party 20 --service IC1"
+            ),
         ),
         "member_points_expiry_season": (
             "Member points expiry season",
@@ -103,8 +106,10 @@ SEASON_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
                 "renewal honestly. Passes nobody beats are "
                 "repriced or sold as singles instead."
             ),
-            "revenue pass-compare ADV21 ALP CRD --travel 2027-09-01 "
-            "--purchase 2027-08-01 --duration-days 90 --trips-per-week 5",
+            (
+                "revenue pass-compare ADV21 ALP CRD --travel 2027-09-01 "
+                "--purchase 2027-08-01 --duration-days 90 --trips-per-week 5"
+            ),
         ),
         "evasion_survey_season": (
             "Evasion survey season",

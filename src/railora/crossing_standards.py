@@ -105,14 +105,10 @@ def recommended_protection(traffic_moment: int, line_speed_kmh: int) -> values.R
                 "moment_ceiling": moment_ceiling,
                 "speed_ceiling_kmh": speed_ceiling,
             }
-    raise ValidationError(
-        "no protection standard covers this exposure", code="crossing_standard"
-    )
+    raise ValidationError("no protection standard covers this exposure", code="crossing_standard")
 
 
-def protection_gap(
-    fitted: str, traffic_moment: int, line_speed_kmh: int
-) -> values.Report:
+def protection_gap(fitted: str, traffic_moment: int, line_speed_kmh: int) -> values.Report:
     """Fitted protection judged against the standard, gap named."""
     order = ("passive", "lights", "bells", "lights_and_bells", "barriers")
     chosen = values.require_choice(fitted, order, field="protection")
@@ -154,9 +150,7 @@ def vegetation_clearance(line_speed_kmh: int) -> values.Report:
                     "an obstruction, however healthy the hedge looks"
                 ),
             }
-    raise ValidationError(
-        "no clearance standard covers this speed", code="crossing_standard"
-    )
+    raise ValidationError("no clearance standard covers this speed", code="crossing_standard")
 
 
 def standards_summary() -> values.Report:
@@ -272,25 +266,19 @@ PEDESTRIAN_STANDARDS: dict[str, values.Report] = {
 
 def surface_standard(surface_kind: str) -> values.Report:
     """The crossing surface standard for a panel kind, or a refusal."""
-    chosen = values.require_choice(
-        surface_kind, tuple(SURFACE_STANDARDS), field="surface"
-    )
+    chosen = values.require_choice(surface_kind, tuple(SURFACE_STANDARDS), field="surface")
     return {"surface_kind": chosen, **SURFACE_STANDARDS[chosen]}
 
 
 def signage_standard(protection: str) -> values.Report:
     """Signs, markings and lighting expected for fitted protection."""
-    chosen = values.require_choice(
-        protection, tuple(SIGNAGE_STANDARDS), field="protection"
-    )
+    chosen = values.require_choice(protection, tuple(SIGNAGE_STANDARDS), field="protection")
     return {"protection": chosen, **SIGNAGE_STANDARDS[chosen]}
 
 
 def pedestrian_standard(route_kind: str) -> values.Report:
     """Decision point, gates and surface for people crossing on foot."""
-    chosen = values.require_choice(
-        route_kind, tuple(PEDESTRIAN_STANDARDS), field="route kind"
-    )
+    chosen = values.require_choice(route_kind, tuple(PEDESTRIAN_STANDARDS), field="route kind")
     return {"route_kind": chosen, **PEDESTRIAN_STANDARDS[chosen]}
 
 

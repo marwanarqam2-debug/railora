@@ -28,12 +28,8 @@ def copy_service(
     """Copy a service and its stops as a new draft on another date."""
     with store.mutation(actor):
         source = timetable.get_service(store, code, service_date)
-        created = timetable.create_service(
-            store, actor, new_code, new_date, kind=source.kind
-        )
-        timetable.copy_stops(
-            store, actor, created.code, created.service_date, source.stops
-        )
+        created = timetable.create_service(store, actor, new_code, new_date, kind=source.kind)
+        timetable.copy_stops(store, actor, created.code, created.service_date, source.stops)
     return timetable.get_service(store, new_code, new_date)
 
 

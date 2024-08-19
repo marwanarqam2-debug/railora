@@ -70,13 +70,9 @@ STATED_WORDS: Correspondence = {
 # lease to charge it to, a number with no unit, or a
 # correction of a check that was right.
 COMPANION_PRESENCE: Correspondence = {
-    ("published_by", "published_min"): core._presence_mismatch(
-        "published_by", "published_min"
-    ),
+    ("published_by", "published_min"): core._presence_mismatch("published_by", "published_min"),
     ("lease_id", "rent_period"): core._presence_mismatch("lease_id", "rent_period"),
-    ("measured_value", "measured_unit"): (
-        '("measured_value" IS NULL) <> ("measured_unit" = \'\')'
-    ),
+    ("measured_value", "measured_unit"): ('("measured_value" IS NULL) <> ("measured_unit" = \'\')'),
     ("accurate", "corrected_min"): '"accurate" = 1 AND "corrected_min" IS NOT NULL',
 }
 
@@ -173,9 +169,7 @@ DELAY_STATEMENTS: Correspondence = {
 # short, and the remedy has nowhere to start.
 SHORTFALL_EXPLANATIONS: Correspondence = {
     ("score", "defects"): "\"score\" < 70 AND trim(coalesce(\"defects\", '')) = ''",
-    ("accurate", "discrepancy"): (
-        "\"accurate\" = 0 AND trim(coalesce(\"discrepancy\", '')) = ''"
-    ),
+    ("accurate", "discrepancy"): ("\"accurate\" = 0 AND trim(coalesce(\"discrepancy\", '')) = ''"),
 }
 
 

@@ -87,8 +87,7 @@ def is_night_window(window: tuple[int, int]) -> bool:
     first_day = window[0] // _DAY_MIN - 1
     last_day = window[1] // _DAY_MIN
     return any(
-        window[0] < day * _DAY_MIN + NIGHT_END_MIN
-        and day * _DAY_MIN + NIGHT_START_MIN < window[1]
+        window[0] < day * _DAY_MIN + NIGHT_END_MIN and day * _DAY_MIN + NIGHT_START_MIN < window[1]
         for day in range(first_day, last_day + 1)
     )
 

@@ -108,9 +108,7 @@ def service_robustness(store: Store, code: str, service_date: str) -> values.Rep
     ]
     total = sum(buffers)
     journey = (
-        service.stops[-1].end_min - service.stops[0].start_min
-        if len(service.stops) >= 2
-        else 0
+        service.stops[-1].end_min - service.stops[0].start_min if len(service.stops) >= 2 else 0
     )
     recovery = capacity.share_bp(total, journey) or 0
     minimum = min(buffers) if buffers else 0
@@ -122,16 +120,12 @@ def service_robustness(store: Store, code: str, service_date: str) -> values.Rep
         "total_buffer_min": total,
         "min_buffer_min": minimum,
         "recovery_bp": recovery,
-        "rating": rating_for(min_buffer_min=minimum, recovery_bp=recovery)
-        if buffers
-        else None,
+        "rating": rating_for(min_buffer_min=minimum, recovery_bp=recovery) if buffers else None,
         "partial": not buffers,
     }
 
 
-def delay_scenario(
-    store: Store, code: str, service_date: str, *, delay_min: int
-) -> values.Report:
+def delay_scenario(store: Store, code: str, service_date: str, *, delay_min: int) -> values.Report:
     """What a starting delay becomes after the service's own buffers.
 
     Buffers absorb in journey order -- leg slack, then the dwell
@@ -329,9 +323,7 @@ def robustness_board(store: Store, *, on_date: str) -> values.Report:
         )
     order = {rating: index for index, rating in enumerate(reversed(RATINGS))}
     rows.sort(key=lambda row: (order[str(row["rating"])], str(row["service"])))
-    counts = {
-        rating: sum(1 for row in rows if row["rating"] == rating) for rating in RATINGS
-    }
+    counts = {rating: sum(1 for row in rows if row["rating"] == rating) for rating in RATINGS}
     return {
         "date": day,
         "services": rows,

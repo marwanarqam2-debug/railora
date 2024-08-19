@@ -36,9 +36,7 @@ def window(start_min: int, end_min: int, *, what: str) -> tuple[int, int]:
     start = values.int_range(start_min, "start_min", 0, 2879)
     end = values.int_range(end_min, "end_min", 0, 2879)
     if end <= start:
-        raise ValidationError(
-            f"{what} end must be after its start", code="window_order"
-        )
+        raise ValidationError(f"{what} end must be after its start", code="window_order")
     if end - start > MAX_WINDOW_MIN:
         raise ValidationError(
             f"{what} window is over {MAX_WINDOW_MIN} minutes; split it",
@@ -84,9 +82,7 @@ get_route = records.reference_getter(
 )
 
 
-def degraded_covering(
-    store: Store, section_id: int, day: str, start: int, end: int
-) -> str | None:
+def degraded_covering(store: Store, section_id: int, day: str, start: int, end: int) -> str | None:
     covering = store.fetchone(
         "SELECT reference FROM degraded_authorisations WHERE section_id = ? "
         "AND status = 'active' AND auth_date = ? AND ? < end_min "
@@ -105,30 +101,30 @@ def route_conflicts(
         (
             "route",
             "reference",
-            "SELECT reference FROM interlocking_routes WHERE section_id = ? "
-            "AND status = 'set' AND route_date = ? AND start_min < ? AND ? < end_min",
+            (
+                "SELECT reference FROM interlocking_routes WHERE section_id = ? "
+                "AND status = 'set' AND route_date = ? AND start_min < ? AND ? < end_min"
+            ),
             "route {value} is already set then",
         ),
         (
             "possession",
             "possession_id",
-            "SELECT id AS possession_id FROM possessions WHERE section_id = ? "
-            "AND status IN ('approved', 'active') AND possession_date = ? "
-            "AND start_min < ? AND ? < end_min",
+            (
+                "SELECT id AS possession_id FROM possessions WHERE section_id = ? "
+                "AND status IN ('approved', 'active') AND possession_date = ? "
+                "AND start_min < ? AND ? < end_min"
+            ),
             "possession {value} closes this section then",
         ),
     )
     for kind, key, query, wording in sources:
         for row in store.fetchall(query, (section_id, day, end, start)):
-            clashes.append(
-                {"kind": kind, key: row[key], "detail": wording.format(value=row[key])}
-            )
+            clashes.append({"kind": kind, key: row[key], "detail": wording.format(value=row[key])})
     return clashes
 
 
-def _route_window(
-    route_date: str, start_min: int, end_min: int
-) -> tuple[str, int, int]:
+def _route_window(route_date: str, start_min: int, end_min: int) -> tuple[str, int, int]:
     """A route's dated window, parsed and bounded once for set/preview."""
     day = values.parse_date(route_date, field="route_date").isoformat()
     start, end = window(start_min, end_min, what="route")
@@ -198,9 +194,7 @@ def set_route(
         origin = signalling.live_signal(store, from_signal, "routed from")
         target = signalling.live_signal(store, to_signal, "routed to")
         if origin.code == target.code:
-            raise ValidationError(
-                "a route needs two different signals", code="route_same_signal"
-            )
+            raise ValidationError("a route needs two different signals", code="route_same_signal")
         if origin.section_id is None or origin.section_id != target.section_id:
             raise ConflictError(
                 f"signals {origin.code} and {target.code} are not on one section",

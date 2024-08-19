@@ -39,30 +39,16 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
     uadd.add_argument("--capacity-kg", type=int, default=0)
     uadd.add_argument("--max-speed-kmh", type=int, default=100)
     uadd.add_argument("--length-m", type=int, default=20, help="unit length in metres")
-    uadd.add_argument(
-        "--regenerative", action="store_true", help="regenerative braking fitted"
-    )
+    uadd.add_argument("--regenerative", action="store_true", help="regenerative braking fitted")
     uadd.add_argument(
         "--axle-load-tenths-t", type=int, default=0, help="axle load, tenths of a tonne"
     )
-    uadd.add_argument(
-        "--gauge-mm", type=int, default=1435, help="track gauge in millimetres"
-    )
-    uadd.add_argument(
-        "--height-mm", type=int, default=0, help="vehicle height in millimetres"
-    )
-    uadd.add_argument(
-        "--collector", default="none", help="pantograph, third_rail_shoe or dual"
-    )
-    uadd.add_argument(
-        "--supply-voltage-v", type=int, default=0, help="traction supply volts"
-    )
-    uadd.add_argument(
-        "--max-current-a", type=int, default=0, help="current limit in amps"
-    )
-    uadd.add_argument(
-        "--rated-power-kw", type=int, default=0, help="rated traction power kW"
-    )
+    uadd.add_argument("--gauge-mm", type=int, default=1435, help="track gauge in millimetres")
+    uadd.add_argument("--height-mm", type=int, default=0, help="vehicle height in millimetres")
+    uadd.add_argument("--collector", default="none", help="pantograph, third_rail_shoe or dual")
+    uadd.add_argument("--supply-voltage-v", type=int, default=0, help="traction supply volts")
+    uadd.add_argument("--max-current-a", type=int, default=0, help="current limit in amps")
+    uadd.add_argument("--rated-power-kw", type=int, default=0, help="rated traction power kW")
     ulist = stock_cmd.add_parser("list", help="list stock units")
     _status(ulist)
     ustatus = stock_cmd.add_parser("status", help="change a unit status")
@@ -71,16 +57,12 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
         sub = stock_cmd.add_parser(name, help=f"{name} a unit to a service formation")
         _args(sub, "service", "date")
         sub.add_argument("unit")
-    mschedule = stock_cmd.add_parser(
-        "maintenance-schedule", help="schedule maintenance for a unit"
-    )
+    mschedule = stock_cmd.add_parser("maintenance-schedule", help="schedule maintenance for a unit")
     mschedule.add_argument("unit")
     mschedule.add_argument("--kind", default="scheduled")
     mschedule.add_argument("--description", required=True)
     mschedule.add_argument("--due", required=True, help="due date YYYY-MM-DD")
-    mschedule.add_argument(
-        "--estimate", default="0.00", help="estimated cost, e.g. 450.00"
-    )
+    mschedule.add_argument("--estimate", default="0.00", help="estimated cost, e.g. 450.00")
     mlist = stock_cmd.add_parser("maintenance-list", help="list maintenance records")
     mlist.add_argument("--unit", default=None)
     _status(mlist)
@@ -95,12 +77,8 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
     _id(mcomplete)
     _on(mcomplete)
     mcomplete.add_argument("--actual", default=None, help="actual cost, e.g. 512.30")
-    mcomplete.add_argument(
-        "--parts", default="0.00", help="parts share of actual, e.g. 200.00"
-    )
-    mcancel = stock_cmd.add_parser(
-        "maintenance-cancel", help="cancel a maintenance record"
-    )
+    mcomplete.add_argument("--parts", default="0.00", help="parts share of actual, e.g. 200.00")
+    mcancel = stock_cmd.add_parser("maintenance-cancel", help="cancel a maintenance record")
     _id(mcancel)
     moverdue = stock_cmd.add_parser(
         "maintenance-overdue", help="open maintenance past its due date"
@@ -139,36 +117,26 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
         "defect-summary", help="defects by severity and status over a range"
     )
     _range_args(dsummary)
-    dstale = stock_cmd.add_parser(
-        "defect-stale", help="open defects older than a floor"
-    )
+    dstale = stock_cmd.add_parser("defect-stale", help="open defects older than a floor")
     _on(dstale, required=True)
     dstale.add_argument("--min-age-days", type=int, default=7)
-    cinstall = stock_cmd.add_parser(
-        "component-install", help="install a unit component"
-    )
+    cinstall = stock_cmd.add_parser("component-install", help="install a unit component")
     _args(cinstall, "unit", "kind", "serial")
     cinstall.add_argument("--installed-on", required=True)
     _life_args(cinstall)
     cremove = stock_cmd.add_parser("component-remove", help="remove a unit component")
     _id(cremove)
     cremove.add_argument("--removed-on", required=True)
-    cinspect = stock_cmd.add_parser(
-        "component-inspect", help="inspect a unit component"
-    )
+    cinspect = stock_cmd.add_parser("component-inspect", help="inspect a unit component")
     _id(cinspect)
     cinspect.add_argument("--inspected-on", required=True)
     cinspect.add_argument("--extend-days", type=int, default=0)
-    creplace = stock_cmd.add_parser(
-        "component-replace", help="replace a unit component"
-    )
+    creplace = stock_cmd.add_parser("component-replace", help="replace a unit component")
     _id(creplace)
     creplace.add_argument("serial")
     _on(creplace, required=True)
     _life_args(creplace)
-    cshow = stock_cmd.add_parser(
-        "component-show", help="show a component with life left"
-    )
+    cshow = stock_cmd.add_parser("component-show", help="show a component with life left")
     _id(cshow)
     _on(cshow)
     clist = stock_cmd.add_parser("component-list", help="list unit components")
@@ -184,14 +152,10 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
         ),
         lambda sub: _on(sub, required=True),
     )
-    cert_horizon = stock_cmd.add_parser(
-        "component-horizon", help="calendar-life expiry horizon"
-    )
+    cert_horizon = stock_cmd.add_parser("component-horizon", help="calendar-life expiry horizon")
     _on(cert_horizon, required=True)
     cert_horizon.add_argument("--within-days", type=int, default=90)
-    csummary = stock_cmd.add_parser(
-        "component-summary", help="one unit's component health"
-    )
+    csummary = stock_cmd.add_parser("component-summary", help="one unit's component health")
     csummary.add_argument("unit")
     _on(csummary)
 
@@ -207,29 +171,21 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
     cassign = crew_cmd.add_parser("assign", help="roster a member on a service")
     _args(cassign, "service", "date")
     cassign.add_argument("crew")
-    cready = crew_cmd.add_parser(
-        "readiness", help="stock and crew readiness of a service"
-    )
+    cready = crew_cmd.add_parser("readiness", help="stock and crew readiness of a service")
     _args(cready, "service", "date")
     cunassign = crew_cmd.add_parser("unassign", help="remove a member from a roster")
     _args(cunassign, "service", "date", "crew")
-    creplace = crew_cmd.add_parser(
-        "replace", help="swap one rostered member for another"
-    )
+    creplace = crew_cmd.add_parser("replace", help="swap one rostered member for another")
     _args(creplace, "service", "date", "old_crew", "new_crew")
     cduties = crew_cmd.add_parser("duties", help="duty and rest report for a member")
     cduties.add_argument("code")
     _range_args(cduties)
     cunavail = crew_cmd.add_parser("unavailable-add", help="record crew unavailability")
     cunavail.add_argument("code")
-    cunavail.add_argument(
-        "--kind", required=True, help="leave, sick, training or other"
-    )
+    cunavail.add_argument("--kind", required=True, help="leave, sick, training or other")
     _range_args(cunavail)
     cunavail.add_argument("--reason", required=True)
-    cunavail_list = crew_cmd.add_parser(
-        "unavailable-list", help="list crew unavailability"
-    )
+    cunavail_list = crew_cmd.add_parser("unavailable-list", help="list crew unavailability")
     cunavail_list.add_argument("--crew", default=None)
     _status(cunavail_list)
     cgaps = crew_cmd.add_parser("coverage-gaps", help="uncovered roles in a range")
@@ -238,9 +194,7 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
     _args(ccand, "service", "date", "role")
     cfill = crew_cmd.add_parser("coverage-fill", help="roster a member into a gap")
     _args(cfill, "service", "date", "role")
-    cfill.add_argument(
-        "--crew", default=None, help="named member; default best candidate"
-    )
+    cfill.add_argument("--crew", default=None, help="named member; default best candidate")
     cauto = crew_cmd.add_parser("coverage-auto", help="fill every gap in a range")
     _range_args(cauto)
     crate = crew_cmd.add_parser("pay-rate-add", help="add a versioned role pay rate")
@@ -253,9 +207,7 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
     cslip = crew_cmd.add_parser("payslip-generate", help="generate a draft payslip")
     cslip.add_argument("code")
     _range_args(cslip)
-    cslipshow = crew_cmd.add_parser(
-        "payslip-show", help="show a payslip with duty lines"
-    )
+    cslipshow = crew_cmd.add_parser("payslip-show", help="show a payslip with duty lines")
     _id(cslipshow)
     csliplist = crew_cmd.add_parser("payslip-list", help="list payslips")
     _status(csliplist)
@@ -293,9 +245,7 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
         ),
         lambda sub: sub.add_argument("--on", dest="on_date", default=None),
     )
-    cert_horizon = crew_cmd.add_parser(
-        "cert-horizon", help="certificates expiring soon"
-    )
+    cert_horizon = crew_cmd.add_parser("cert-horizon", help="certificates expiring soon")
     cert_horizon.add_argument("--on", dest="on_date", required=True)
     cert_horizon.add_argument("--within-days", type=int, default=90)
     cunavail_cancel = crew_cmd.add_parser(
@@ -303,9 +253,7 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
     )
     _id(cunavail_cancel)
 
-    period_create = crew_cmd.add_parser(
-        "roster-period-create", help="open a roster period"
-    )
+    period_create = crew_cmd.add_parser("roster-period-create", help="open a roster period")
     _args(period_create, "code", "name")
     _range_args(period_create, "starts_on", "ends_on")
     for flag in (
@@ -330,21 +278,13 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
         None,
         "code",
     )
-    template_create = crew_cmd.add_parser(
-        "roster-template-create", help="define a weekly pattern"
-    )
+    template_create = crew_cmd.add_parser("roster-template-create", help="define a weekly pattern")
     _args(template_create, "code", "name")
     template_create.add_argument("--role", required=True)
-    template_create.add_argument(
-        "--pattern", required=True, help="7 marks Mon-first: D N O ."
-    )
-    template_list = crew_cmd.add_parser(
-        "roster-template-list", help="list roster templates"
-    )
+    template_create.add_argument("--pattern", required=True, help="7 marks Mon-first: D N O .")
+    template_list = crew_cmd.add_parser("roster-template-list", help="list roster templates")
     template_list.add_argument("--role", default=None)
-    template_assign = crew_cmd.add_parser(
-        "roster-template-assign", help="template a member"
-    )
+    template_assign = crew_cmd.add_parser("roster-template-assign", help="template a member")
     _args(template_assign, "period", "template", "crew")
     roster_check = crew_cmd.add_parser("roster-check", help="dry-run rostering rules")
     _args(roster_check, "service", "date", "crew")
@@ -362,8 +302,6 @@ def add_stock_crew_commands(commands: SubParsers) -> None:
     swap_cancel.add_argument("reference")
     fatigue = crew_cmd.add_parser("fatigue-report", help="fatigue score by member")
     _range_args(fatigue)
-    escalation = crew_cmd.add_parser(
-        "escalation-report", help="uncovered duties by urgency"
-    )
+    escalation = crew_cmd.add_parser("escalation-report", help="uncovered duties by urgency")
     _range_args(escalation)
     _on(escalation, required=True)

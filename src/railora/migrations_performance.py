@@ -91,8 +91,10 @@ PERFORMANCE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (target_ppm_tenths >= target_right_time_tenths)
             )
             """,
-            "CREATE INDEX performance_regimes_scope_idx "
-            "ON performance_regimes(scope_kind, scope_code, status, period_from)",
+            (
+                "CREATE INDEX performance_regimes_scope_idx "
+                "ON performance_regimes(scope_kind, scope_code, status, period_from)"
+            ),
             # Who owns the minutes. One row attributes part of one
             # running record's delay to a cause and a responsible
             # party; splits are several rows whose minutes sum to
@@ -125,11 +127,15 @@ PERFORMANCE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 decision_note TEXT NOT NULL DEFAULT ''
             )
             """,
-            "CREATE UNIQUE INDEX delay_attributions_live_idx "
-            "ON delay_attributions(running_record_id, cause, responsibility) "
-            "WHERE status <> 'withdrawn'",
-            "CREATE INDEX delay_attributions_status_idx "
-            "ON delay_attributions(status, responsibility, cause)",
+            (
+                "CREATE UNIQUE INDEX delay_attributions_live_idx "
+                "ON delay_attributions(running_record_id, cause, responsibility) "
+                "WHERE status <> 'withdrawn'"
+            ),
+            (
+                "CREATE INDEX delay_attributions_status_idx "
+                "ON delay_attributions(status, responsibility, cause)"
+            ),
             # The response to a breach: a plan names its scope,
             # owner, window and the measure it must move, with the
             # baseline frozen at opening so improvement is judged
@@ -176,8 +182,10 @@ PERFORMANCE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 closed_by TEXT, closed_at TEXT
             )
             """,
-            "CREATE INDEX improvement_actions_plan_idx "
-            "ON improvement_actions(plan_id, status, due_on)",
+            (
+                "CREATE INDEX improvement_actions_plan_idx "
+                "ON improvement_actions(plan_id, status, due_on)"
+            ),
             # The frozen submission. Measures are copied in at
             # preparation and checksummed, so what was sent to
             # the regulator stays exactly what was sent even if a
@@ -223,8 +231,10 @@ PERFORMANCE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK ((scope_kind = 'network') = (scope_code IS NULL))
             )
             """,
-            "CREATE INDEX regulatory_packs_period_idx "
-            "ON regulatory_packs(period_from, period_to, status)",
+            (
+                "CREATE INDEX regulatory_packs_period_idx "
+                "ON regulatory_packs(period_from, period_to, status)"
+            ),
         ),
     ),
 )

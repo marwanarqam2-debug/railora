@@ -32,30 +32,6 @@ from dataclasses import dataclass
 from railora import network, observability, records, values
 from railora.errors import ConflictError, StateError, Transitions
 from railora.records import insert_register, store_filter
-from railora.revenue_allocation_base import FORECAST_BASES as FORECAST_BASES
-from railora.revenue_allocation_base import FORECAST_STATUSES as FORECAST_STATUSES
-from railora.revenue_allocation_base import SURVEY_STATUSES as SURVEY_STATUSES
-from railora.revenue_forecasts import EvasionSurvey as EvasionSurvey
-from railora.revenue_forecasts import ForecastDraft as ForecastDraft
-from railora.revenue_forecasts import RevenueForecast as RevenueForecast
-from railora.revenue_forecasts import SurveyDraft as SurveyDraft
-from railora.revenue_forecasts import create_forecast as create_forecast
-from railora.revenue_forecasts import forecast_view as forecast_view
-from railora.revenue_forecasts import get_forecast as get_forecast
-from railora.revenue_forecasts import get_survey as get_survey
-from railora.revenue_forecasts import list_forecasts as list_forecasts
-from railora.revenue_forecasts import list_surveys as list_surveys
-from railora.revenue_forecasts import record_survey as record_survey
-from railora.revenue_forecasts import set_forecast_status as set_forecast_status
-from railora.revenue_forecasts import set_survey_status as set_survey_status
-from railora.revenue_runs import RUN_STATUSES as RUN_STATUSES
-from railora.revenue_runs import AllocationRun as AllocationRun
-from railora.revenue_runs import build_run as build_run
-from railora.revenue_runs import get_run as get_run
-from railora.revenue_runs import list_runs as list_runs
-from railora.revenue_runs import run_detail as run_detail
-from railora.revenue_runs import set_run_status as set_run_status
-from railora.revenue_runs import split_cents as split_cents
 from railora.store import Store
 
 OPERATOR_STATUSES = ("active", "inactive")
@@ -80,7 +56,7 @@ def retained_revenue_cents(store: Store, period_from: str, period_to: str) -> in
     """Retained ticket revenue for services travelling in the period."""
     first, last = values.year_range_text(period_from, period_to)
     return store.scalar_int(
-        "SELECT COALESCE(SUM(" + _RETAINED_SQL + "), 0) AS total FROM tickets t "  # noqa: S608
+        "SELECT COALESCE(SUM(" + _RETAINED_SQL + "), 0) AS total FROM tickets t "
         "JOIN services s ON s.id = t.service_id "
         "WHERE s.service_date BETWEEN ? AND ?",
         (first, last),
@@ -141,16 +117,12 @@ def operator_code_or_none(store: Store, code: str | None) -> str | None:
     return get_operator(store, code).code if code else None
 
 
-def create_operator(
-    store: Store, actor: str | None, code: str, *, name: str
-) -> RevenueOperator:
+def create_operator(store: Store, actor: str | None, code: str, *, name: str) -> RevenueOperator:
     """Register an operator sharing through-ticket revenue."""
     operator_code = values.require_code(code, field="operator code")
     heading = values.require_text(name, field="operator name", max_length=200)
     with store.mutation(actor) as who:
-        if store.fetchone(
-            "SELECT code FROM revenue_operators WHERE code = ?", (operator_code,)
-        ):
+        if store.fetchone("SELECT code FROM revenue_operators WHERE code = ?", (operator_code,)):
             raise ConflictError(
                 f"revenue operator {operator_code} already exists",
                 code="operator_exists",
@@ -164,15 +136,11 @@ def create_operator(
             name=heading,
             status="active",
         )
-    observability.log_mutation(
-        "revenue.operator_created", "revenue_operator", operator_code, actor
-    )
+    observability.log_mutation("revenue.operator_created", "revenue_operator", operator_code, actor)
     return get_operator(store, operator_code)
 
 
-def set_operator_status(
-    store: Store, actor: str | None, code: str, target: str
-) -> RevenueOperator:
+def set_operator_status(store: Store, actor: str | None, code: str, target: str) -> RevenueOperator:
     """Deactivate an operator with no live agreements, or reactivate."""
 
     def guard(_who: str, operator: RevenueOperator, wanted: str) -> None:
@@ -255,9 +223,7 @@ class AgreementDraft:
     destination_code: str | None = None
 
 
-def create_agreement(
-    store: Store, actor: str | None, draft: AgreementDraft
-) -> AllocationAgreement:
+def create_agreement(store: Store, actor: str | None, draft: AgreementDraft) -> AllocationAgreement:
     """Draft one operator's dated share of ticket revenue."""
     share = values.int_range(draft.share_bp, "share_bp", 1, 10000)
     first = values.parse_date(draft.valid_from, field="valid_from")
@@ -279,11 +245,7 @@ def create_agreement(
                 f"operator {operator.code} is inactive; no new agreements",
                 code="operator_inactive",
             )
-        origin = (
-            network.get_station(store, draft.origin_code).code
-            if draft.origin_code
-            else None
-        )
+        origin = network.get_station(store, draft.origin_code).code if draft.origin_code else None
         destination = (
             network.get_station(store, draft.destination_code).code
             if draft.destination_code
@@ -345,16 +307,13 @@ def set_agreement_status(
                 "activation takes a second person",
                 code="segregation_of_duties",
             )
-        for other in list_agreements(
-            store, operator_code=agreement.operator_code, status="active"
-        ):
+        for other in list_agreements(store, operator_code=agreement.operator_code, status="active"):
             same_scope = (other.origin_code, other.destination_code) == (
                 agreement.origin_code,
                 agreement.destination_code,
             )
             overlaps = (
-                other.valid_from <= agreement.valid_to
-                and agreement.valid_from <= other.valid_to
+                other.valid_from <= agreement.valid_to and agreement.valid_from <= other.valid_to
             )
             if same_scope and overlaps:
                 raise ConflictError(

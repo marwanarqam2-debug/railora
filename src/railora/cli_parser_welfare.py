@@ -14,30 +14,20 @@ def add_welfare_commands(commands: helpers.SubParsers) -> None:
     """Declare the welfare group: fatigue, welfare and competence."""
     welfare = helpers.group(commands, "welfare", "crew fatigue, welfare and competence")
 
-    risk = helpers.leaf(
-        welfare, "risk", "one member's fatigue risk, rostered and actual", "crew"
-    )
+    risk = helpers.leaf(welfare, "risk", "one member's fatigue risk, rostered and actual", "crew")
     helpers.range_args(risk)
-    board = helpers.leaf(
-        welfare, "risk-board", "every member's fatigue risk, worst first"
-    )
+    board = helpers.leaf(welfare, "risk-board", "every member's fatigue risk, worst first")
     helpers.range_args(board)
     helpers.option_flags(board, "--role", "--minimum-band")
-    rest = helpers.leaf(
-        welfare, "rest", "one member's rest compliance in depth", "crew"
-    )
+    rest = helpers.leaf(welfare, "rest", "one member's rest compliance in depth", "crew")
     helpers.range_args(rest)
     rest_board = helpers.leaf(welfare, "rest-board", "rest compliance for every member")
     helpers.range_args(rest_board)
-    pattern = helpers.leaf(
-        welfare, "pattern", "one member's shift-pattern risk", "crew"
-    )
+    pattern = helpers.leaf(welfare, "pattern", "one member's shift-pattern risk", "crew")
     helpers.range_args(pattern)
 
     report_file = helpers.leaf(welfare, "report-file", "file a fatigue report", "crew")
-    helpers.option_flags(
-        report_file, "--source", "--severity", "--description", required=True
-    )
+    helpers.option_flags(report_file, "--source", "--severity", "--description", required=True)
     helpers.on(report_file, required=True)
     helpers.option_flags(report_file, "--service", "--date")
     helpers.int_flags(report_file, "--incident")
@@ -63,9 +53,7 @@ def add_welfare_commands(commands: helpers.SubParsers) -> None:
     mitigation_add = helpers.leaf(
         welfare, "mitigation-add", "add an owned mitigation step", "reference"
     )
-    helpers.option_flags(
-        mitigation_add, "--kind", "--title", "--owner", "--due", required=True
-    )
+    helpers.option_flags(mitigation_add, "--kind", "--title", "--owner", "--due", required=True)
     mitigations = helpers.leaf(welfare, "mitigations", "list fatigue mitigations")
     helpers.option_flags(mitigations, "--report", "--kind")
     helpers.status(mitigations)
@@ -83,9 +71,7 @@ def add_welfare_commands(commands: helpers.SubParsers) -> None:
         _mitigation_evidence,
         "reference",
     )
-    overdue = helpers.leaf(
-        welfare, "overdue", "overdue mitigations and untriaged severe reports"
-    )
+    overdue = helpers.leaf(welfare, "overdue", "overdue mitigations and untriaged severe reports")
     helpers.on(overdue, required=True)
 
     case_open = helpers.leaf(welfare, "case-open", "open a support case", "crew")
@@ -103,14 +89,10 @@ def add_welfare_commands(commands: helpers.SubParsers) -> None:
     )
     helpers.option_flags(case_return, "--date", required=True)
     helpers.int_flags(case_return, "--phased-days")
-    case_close = helpers.leaf(
-        welfare, "case-close", "close a support case", "reference"
-    )
+    case_close = helpers.leaf(welfare, "case-close", "close a support case", "reference")
     helpers.option_flags(case_close, "--note")
 
-    check_schedule = helpers.leaf(
-        welfare, "check-schedule", "schedule a welfare check", "crew"
-    )
+    check_schedule = helpers.leaf(welfare, "check-schedule", "schedule a welfare check", "crew")
     helpers.option_flags(check_schedule, "--kind", "--due", required=True)
     helpers.option_flags(check_schedule, "--case", "--spad")
     helpers.int_flags(check_schedule, "--incident")
@@ -130,9 +112,7 @@ def add_welfare_commands(commands: helpers.SubParsers) -> None:
     helpers.option_flags(check_missed, "--note")
     check_cancel = helpers.leaf(welfare, "check-cancel", "cancel a check", "reference")
     helpers.option_flags(check_cancel, "--note")
-    welfare_board = helpers.leaf(
-        welfare, "board", "overdue checks, open cases, unfit outcomes"
-    )
+    welfare_board = helpers.leaf(welfare, "board", "overdue checks, open cases, unfit outcomes")
     helpers.on(welfare_board, required=True)
 
     assess = helpers.leaf(welfare, "assess", "record a competence assessment", "crew")
@@ -144,17 +124,11 @@ def add_welfare_commands(commands: helpers.SubParsers) -> None:
     assessments = helpers.leaf(welfare, "assessments", "list competence assessments")
     helpers.option_flags(assessments, "--crew", "--kind", "--result")
     helpers.status(assessments)
-    revoke = helpers.leaf(
-        welfare, "assessment-revoke", "revoke a live assessment", "reference"
-    )
+    revoke = helpers.leaf(welfare, "assessment-revoke", "revoke a live assessment", "reference")
     helpers.option_flags(revoke, "--reason", required=True)
-    currency = helpers.leaf(
-        welfare, "currency", "assessment and certificate standing", "crew"
-    )
+    currency = helpers.leaf(welfare, "currency", "assessment and certificate standing", "crew")
     helpers.on(currency)
-    knowledge = helpers.leaf(
-        welfare, "knowledge", "route and traction knowledge currency", "crew"
-    )
+    knowledge = helpers.leaf(welfare, "knowledge", "route and traction knowledge currency", "crew")
     helpers.on(knowledge)
     medical = helpers.leaf(welfare, "medical", "medical fitness expiry board")
     helpers.on(medical)
@@ -172,6 +146,4 @@ def add_welfare_commands(commands: helpers.SubParsers) -> None:
     helpers.leaf(welfare, "export", "one welfare register as CSV", "kind")
     helpers.leaf(welfare, "snapshot", "every welfare register as one snapshot")
 
-    helpers.reference_leaves(
-        welfare, "fatigue terms as enforced", "enforced welfare limits"
-    )
+    helpers.reference_leaves(welfare, "fatigue terms as enforced", "enforced welfare limits")

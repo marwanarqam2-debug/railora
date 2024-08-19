@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from railora_fixtures import DAY, RevenueTestCase
+
 from railora import revenue_allocation as allocation
 from railora import revenue_reports as reports
-from railora_fixtures import DAY, RevenueTestCase
 
 DEC = ("2026-12-01", "2026-12-31")
 
@@ -17,9 +18,7 @@ class AllocationTest(RevenueTestCase):
         run = allocation.build_run(self.store, "sam", *DEC)
         self.assertEqual(run.total_cents, 2200)
         detail = allocation.run_detail(self.store, run.reference)
-        lines = {
-            line["operator_code"]: line["amount_cents"] for line in detail["lines"]
-        }  # type: ignore[union-attr]
+        lines = {line["operator_code"]: line["amount_cents"] for line in detail["lines"]}  # type: ignore[union-attr]
         self.assertEqual(lines, {"HOME": 1540, "NEIGH": 660})
         self.assertTrue(run.balanced)
 
@@ -40,9 +39,7 @@ class AllocationTest(RevenueTestCase):
                 valid_to="2027-12-31",
             ),
         )
-        allocation.set_agreement_status(
-            self.store, "pat", agreement.reference, "active"
-        )
+        allocation.set_agreement_status(self.store, "pat", agreement.reference, "active")
         with self.assert_error("allocation_shares_incomplete"):
             allocation.build_run(self.store, "sam", *DEC)
 
@@ -63,9 +60,7 @@ class AllocationTest(RevenueTestCase):
             ),
         )
         with self.assert_error("agreement_overlap"):
-            allocation.set_agreement_status(
-                self.store, "pat", second.reference, "active"
-            )
+            allocation.set_agreement_status(self.store, "pat", second.reference, "active")
 
     def test_run_approval_and_settlement(self) -> None:
         self.add_operators()
@@ -117,9 +112,7 @@ class ForecastTest(RevenueTestCase):
                 confidence_bp=8000,
             ),
         )
-        allocation.set_forecast_status(
-            self.store, "sam", forecast.reference, "published"
-        )
+        allocation.set_forecast_status(self.store, "sam", forecast.reference, "published")
         view = allocation.forecast_view(self.store, forecast.reference)
         self.assert_fields(
             view,
@@ -139,9 +132,7 @@ class ForecastTest(RevenueTestCase):
             confidence_bp=9000,
         )
         forecast = allocation.create_forecast(self.store, "sam", draft)
-        allocation.set_forecast_status(
-            self.store, "sam", forecast.reference, "published"
-        )
+        allocation.set_forecast_status(self.store, "sam", forecast.reference, "published")
         board = reports.forecast_board(self.store, on_date=DAY)
         self.assertEqual(board["confidence_missed"], [forecast.reference])
         self.assertTrue(board["partial"])
@@ -193,9 +184,7 @@ class BoardTest(RevenueTestCase):
         self.sell()
         self.sell()
         board = reports.yield_board(self.store, *DEC)
-        self.assert_fields(
-            board, retained_cents=2200, tickets=2, average_fare_cents=1100
-        )
+        self.assert_fields(board, retained_cents=2200, tickets=2, average_fare_cents=1100)
 
     def test_refund_exposure(self) -> None:
         self.sell()
@@ -214,9 +203,7 @@ class BoardTest(RevenueTestCase):
         self.sell()
         quota_board = reports.quota_board(self.store, on_date=DAY)
         self.assertEqual(len(quota_board["exhausted"]), 1)  # type: ignore[arg-type]
-        corporate.raise_charge(
-            self.store, "sam", "ACME", amount_cents=500, charged_on="2026-11-01"
-        )
+        corporate.raise_charge(self.store, "sam", "ACME", amount_cents=500, charged_on="2026-11-01")
         corp_board = reports.corporate_board(self.store, on_date=DAY)
         self.assertEqual(corp_board["overdue_pending_charges"], 1)
 

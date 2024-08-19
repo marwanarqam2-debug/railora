@@ -153,27 +153,19 @@ class ProposalDraft:
     note: str = ""
 
 
-def create_proposal(
-    store: Store, actor: str | None, draft: ProposalDraft
-) -> EnhancementProposal:
+def create_proposal(store: Store, actor: str | None, draft: ProposalDraft) -> EnhancementProposal:
     """Propose one capacity enhancement, section-bound or network-wide."""
     proposal_code = values.require_code(draft.code, field="proposal code")
     title = values.require_text(draft.title, field="proposal title", max_length=200)
     kind = values.require_choice(draft.kind, PROPOSAL_KINDS, field="kind")
     added = values.int_range(draft.added_paths_per_hour, "added_paths_per_hour", 1, 120)
     cost = values.int_range(draft.cost_cents, "cost_cents", 0, 100000000000)
-    benefit = values.int_range(
-        draft.annual_benefit_cents, "annual_benefit_cents", 0, 100000000000
-    )
+    benefit = values.int_range(draft.annual_benefit_cents, "annual_benefit_cents", 0, 100000000000)
     if bool(draft.section_from) != bool(draft.section_to):
-        raise ConflictError(
-            "a section-bound proposal names both ends", code="proposal_section"
-        )
+        raise ConflictError("a section-bound proposal names both ends", code="proposal_section")
     with store.mutation(actor) as who:
         section = (
-            network.require_section(
-                store, draft.section_from or "", draft.section_to or ""
-            )
+            network.require_section(store, draft.section_from or "", draft.section_to or "")
             if draft.section_from
             else None
         )
@@ -238,9 +230,7 @@ def set_proposal_status(
         lambda: get_proposal(store, code),
         lambda proposal, _wanted: proposal.title,
         guard,
-        lambda who, _proposal, wanted: (
-            {"approved_by": who} if wanted == "approved" else {}
-        ),
+        lambda who, _proposal, wanted: {"approved_by": who} if wanted == "approved" else {},
     )
 
 
@@ -337,9 +327,7 @@ def displaced_paths(
     return sum(
         1
         for leg in capacity.day_traversals(store, on_date)
-        if leg.section_id == section_id
-        and leg.start_min < end_min
-        and start_min < leg.end_min
+        if leg.section_id == section_id and leg.start_min < end_min and start_min < leg.end_min
     )
 
 
@@ -378,9 +366,7 @@ def plan_access(
                     f"possession {possession_id} closes a different section",
                     code="access_possession_section",
                 )
-        displaced = displaced_paths(
-            store, section.id, on_date=day, start_min=start, end_min=end
-        )
+        displaced = displaced_paths(store, section.id, on_date=day, start_min=start, end_min=end)
         reference = records.new_reference(store, "engineering_access", "ACCESS")
         insert_register(
             store,
@@ -425,9 +411,7 @@ def set_access_status(
                 "approval takes a second person",
             )
         if wanted == "completed" and access.approved_by is None:
-            raise StateError(
-                "unapproved access cannot complete", code="access_unapproved"
-            )
+            raise StateError("unapproved access cannot complete", code="access_unapproved")
 
     spec = records.TransitionSpec(
         statuses=ACCESS_STATUSES,
@@ -444,9 +428,7 @@ def set_access_status(
         lambda: get_access(store, reference),
         lambda access, _wanted: access.section_label,
         guard,
-        lambda who, _access, wanted: (
-            {"approved_by": who} if wanted == "approved" else {}
-        ),
+        lambda who, _access, wanted: {"approved_by": who} if wanted == "approved" else {},
     )
 
 

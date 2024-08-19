@@ -10,14 +10,16 @@ domain constants themselves, so guidance and refusal stay aligned.
 
 from __future__ import annotations
 
-import railora.dangerous_goods as dangerous_goods
-import railora.freight_sla as freight_sla
-import railora.reference_table as reference_table
-import railora.terminal_ops as terminal_ops
-import railora.values as values
-import railora.wagon_cycles as wagon_cycles
-import railora.wagon_inspections as wagon_inspections
-import railora.wagons as wagons
+from railora import (
+    dangerous_goods,
+    freight_sla,
+    reference_table,
+    terminal_ops,
+    values,
+    wagon_cycles,
+    wagon_inspections,
+    wagons,
+)
 
 HANDBOOK: dict[str, values.Report] = {
     "registering_a_wagon": {

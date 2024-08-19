@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import unittest
 
-from railora import interchange
 from railora_fixtures import RailoraTestCase
+
+from railora import interchange
 
 
 def payload(*stations: dict[str, object]) -> dict[str, object]:
@@ -35,9 +36,7 @@ class ImportIdempotencyTests(RailoraTestCase):
 
     def test_same_code_different_facts_still_conflicts(self) -> None:
         interchange.import_network(self.store, "sam", payload(station("ALP")))
-        result = interchange.import_network(
-            self.store, "sam", payload(station("ALP", platforms=9))
-        )
+        result = interchange.import_network(self.store, "sam", payload(station("ALP", platforms=9)))
         self.assertTrue(result["partial"])
         self.assertEqual(result["imported"]["stations"], 0)
 

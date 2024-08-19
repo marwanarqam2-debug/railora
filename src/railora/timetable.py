@@ -57,31 +57,19 @@ class Stop:
 
     @property
     def start_min(self) -> int:
-        return (
-            self.arrival_min
-            if self.arrival_min is not None
-            else (self.departure_min or 0)
-        )
+        return self.arrival_min if self.arrival_min is not None else (self.departure_min or 0)
 
     @property
     def end_min(self) -> int:
-        return (
-            self.departure_min
-            if self.departure_min is not None
-            else (self.arrival_min or 0)
-        )
+        return self.departure_min if self.departure_min is not None else (self.arrival_min or 0)
 
     def to_dict(self) -> values.Report:
         return {
             "seq": self.seq,
             "station": self.station_code,
-            "arrival": format_clock(self.arrival_min)
-            if self.arrival_min is not None
-            else None,
+            "arrival": format_clock(self.arrival_min) if self.arrival_min is not None else None,
             "departure": (
-                format_clock(self.departure_min)
-                if self.departure_min is not None
-                else None
+                format_clock(self.departure_min) if self.departure_min is not None else None
             ),
             "platform": self.platform,
         }
@@ -157,9 +145,7 @@ def _stop_from_row(row: sqlite3.Row) -> Stop:
     )
 
 
-def _stops_for_many(
-    store: Store, service_ids: list[int]
-) -> dict[int, tuple[Stop, ...]]:
+def _stops_for_many(store: Store, service_ids: list[int]) -> dict[int, tuple[Stop, ...]]:
     """Stops for many services in one query, grouped by service.
 
     Listing services used to query stops once per service; the IN-list is
@@ -225,20 +211,13 @@ def list_services(
     set state it here instead of loading the whole timetable
     (with stops) and filtering in Python.
     """
-    day = (
-        parse_date(service_date, field="service date").isoformat()
-        if service_date
-        else None
-    )
+    day = parse_date(service_date, field="service date").isoformat() if service_date else None
     first = parse_date(from_date, field="from date").isoformat() if from_date else None
     last = parse_date(to_date, field="to date").isoformat() if to_date else None
     wanted_status = choice_or_none(status, SERVICE_STATUSES, field="status")
     wanted_code = values.require_code(code, field="service code") if code else None
     wanted_statuses = (
-        tuple(
-            values.require_choice(item, SERVICE_STATUSES, field="status")
-            for item in statuses
-        )
+        tuple(values.require_choice(item, SERVICE_STATUSES, field="status") for item in statuses)
         if statuses
         else None
     )
@@ -256,9 +235,7 @@ def list_services(
         clauses.append("status IN (SELECT value FROM json_each(?))")
         params.append(json.dumps(wanted_statuses))
     service_rows = store.fetchall(
-        "SELECT * FROM services WHERE "  # noqa: S608 -- clauses are literals, values bound
-        + " AND ".join(clauses)
-        + " ORDER BY service_date, code",
+        "SELECT * FROM services WHERE " + " AND ".join(clauses) + " ORDER BY service_date, code",
         tuple(params),
     )
     return _attach_stops(store, service_rows)
@@ -296,9 +273,7 @@ def create_service(
         if store.fetchone(
             "SELECT id FROM services WHERE code = ? AND service_date = ?", (wanted, day)
         ):
-            raise ConflictError(
-                f"service {wanted} already exists on {day}", code="service_exists"
-            )
+            raise ConflictError(f"service {wanted} already exists on {day}", code="service_exists")
         service_id = insert_register(
             store,
             who,
@@ -330,15 +305,9 @@ def validate_next_stop(
     for label, value in (("arrival", arrival_min), ("departure", departure_min)):
         if value is not None:
             require_int_range(value, field=label, minimum=0, maximum=2879)
-    if (
-        arrival_min is not None
-        and departure_min is not None
-        and departure_min < arrival_min
-    ):
+    if arrival_min is not None and departure_min is not None and departure_min < arrival_min:
         raise ValidationError("departure must not be before arrival at the same stop")
-    platform_number = require_int_range(
-        platform, field="platform", minimum=1, maximum=40
-    )
+    platform_number = require_int_range(platform, field="platform", minimum=1, maximum=40)
     validate_station = network.get_station(store, station_code)
     if platform_number > validate_station.platforms:
         raise ValidationError(
@@ -347,9 +316,7 @@ def validate_next_stop(
         )
     if previous is not None:
         if previous.station_code == validate_station.code:
-            raise ValidationError(
-                "consecutive stops at the same station are not a journey"
-            )
+            raise ValidationError("consecutive stops at the same station are not a journey")
         if previous.departure_min is None:
             raise ValidationError(
                 "the previous stop has no departure, so the service cannot continue"
@@ -363,9 +330,7 @@ def validate_next_stop(
                 f"{validate_station.code} at {format_clock(first_time)} is not after "
                 f"{previous.station_code} departure {format_clock(previous.departure_min)}"
             )
-        section = network.section_between(
-            store, previous.station_code, validate_station.code
-        )
+        section = network.section_between(store, previous.station_code, validate_station.code)
         if section is None:
             raise ConflictError(
                 f"no track section connects {previous.station_code} and {validate_station.code}",

@@ -54,14 +54,10 @@ def unanswered_critical(store: Store, from_date: str, to_date: str) -> values.Re
         "ORDER BY r.valid_on, r.reference",
         (audit_from, audit_to),
     )
-    return _audit_answer(
-        audit_from, audit_to, "unanswered", "unanswered_total", audit_rows
-    )
+    return _audit_answer(audit_from, audit_to, "unanswered", "unanswered_total", audit_rows)
 
 
-def restrictions_without_treatment(
-    store: Store, from_date: str, to_date: str
-) -> values.Report:
+def restrictions_without_treatment(store: Store, from_date: str, to_date: str) -> values.Report:
     """Adhesion restrictions with no completed treatment that day."""
     audit_from, audit_to = values.year_range_text(from_date, to_date)
     audit_rows = records.dict_rows(
@@ -85,9 +81,7 @@ def restrictions_without_treatment(
     )
 
 
-def closures_without_inspection(
-    store: Store, from_date: str, to_date: str
-) -> values.Report:
+def closures_without_inspection(store: Store, from_date: str, to_date: str) -> values.Report:
     """Weather closures whose inspection possession is missing or open."""
     audit_from, audit_to = values.year_range_text(from_date, to_date)
     audit_rows = records.dict_rows(
@@ -111,9 +105,7 @@ def closures_without_inspection(
         "closures",
         "closures_total",
         audit_rows,
-        without_possession=sum(
-            1 for audit_row in audit_rows if audit_row["possession_id"] is None
-        ),
+        without_possession=sum(1 for audit_row in audit_rows if audit_row["possession_id"] is None),
     )
 
 
@@ -141,9 +133,7 @@ def unjustified_treatment(store: Store, from_date: str, to_date: str) -> values.
         "unjustified",
         "unjustified_total",
         audit_rows,
-        sand_kg_unjustified=sum(
-            records.as_int(audit_row["sand_kg"]) for audit_row in audit_rows
-        ),
+        sand_kg_unjustified=sum(records.as_int(audit_row["sand_kg"]) for audit_row in audit_rows),
     )
 
 

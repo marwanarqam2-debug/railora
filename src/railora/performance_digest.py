@@ -18,13 +18,15 @@ be on the page and in what order.
 
 from __future__ import annotations
 
-import railora.delay_attribution as delay_attribution
-import railora.performance_compensation as performance_compensation
-import railora.performance_plans as performance_plans
-import railora.performance_regimes as performance_regimes
-import railora.performance_reports as performance_reports
-import railora.punctuality as punctuality
-from railora import values
+from railora import (
+    delay_attribution,
+    performance_compensation,
+    performance_plans,
+    performance_regimes,
+    performance_reports,
+    punctuality,
+    values,
+)
 from railora.store import Store
 
 #: Coverage below this percent earns an attention entry: the
@@ -55,14 +57,9 @@ def _attention(
         (8, "delay_unattributed", unattributed_minutes, "delay minute(s) unattributed"),
     )
     entries: list[tuple[int, str, str]] = [
-        (0, "regime_breached", f"regime {name} breached its targets")
-        for name in breached_regimes
+        (0, "regime_breached", f"regime {name} breached its targets") for name in breached_regimes
     ]
-    entries += [
-        (rank, kind, f"{count} {label}")
-        for rank, kind, count, label in counted
-        if count
-    ]
+    entries += [(rank, kind, f"{count} {label}") for rank, kind, count, label in counted if count]
     if coverage_percent is not None and coverage_percent < LOW_COVERAGE_PERCENT:
         entries.append(
             (
@@ -153,9 +150,7 @@ def period_digest(
 
     coverage_percent = summary["coverage_percent"]
     attention = _attention(
-        coverage_percent=(
-            coverage_percent if isinstance(coverage_percent, float) else None
-        ),
+        coverage_percent=(coverage_percent if isinstance(coverage_percent, float) else None),
         breached_regimes=breached_names,
         disputed_minutes=punctuality.count_of(coverage["disputed_minutes"]),
         unattributed_minutes=punctuality.count_of(coverage["unattributed_minutes"]),

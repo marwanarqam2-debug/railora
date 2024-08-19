@@ -73,30 +73,21 @@ def disruption_summary(store: Store, reference: str) -> values.Report:
             else None
         ),
         "services_affected": len(
-            {
-                (counted.service_code, counted.service_date)
-                for counted in summary_alterations
-            }
+            {(counted.service_code, counted.service_date) for counted in summary_alterations}
         ),
         "alterations_by_kind": by_kind,
         "alterations_by_status": by_status,
         "cancellations": cancellations,
-        "notices_issued": sum(
-            1 for notice in summary_notices if notice.status == "issued"
-        ),
+        "notices_issued": sum(1 for notice in summary_notices if notice.status == "issued"),
         "partial": summarised.live,
     }
 
 
-def affected_services(
-    store: Store, reference: str, *, on_date: str | None = None
-) -> values.Report:
+def affected_services(store: Store, reference: str, *, on_date: str | None = None) -> values.Report:
     """Published services touching the location on one date (default: declared)."""
     scoped = disruptions.get_disruption(store, reference)
     scoped_day = (
-        values.parse_date(on_date, field="on date").isoformat()
-        if on_date
-        else scoped.declared_on
+        values.parse_date(on_date, field="on date").isoformat() if on_date else scoped.declared_on
     )
     scoped_sections = network.sections_by_pair(store)
     already_altered = {
@@ -105,9 +96,7 @@ def affected_services(
         if alteration.status in ("planned", "applied")
     }
     touching: list[values.Report] = []
-    for candidate in timetable.list_services(
-        store, service_date=scoped_day, status="published"
-    ):
+    for candidate in timetable.list_services(store, service_date=scoped_day, status="published"):
         if not disruptions.service_affected(scoped, candidate, scoped_sections):
             continue
         touching.append(
@@ -117,12 +106,9 @@ def affected_services(
                 "origin": candidate.origin,
                 "destination": candidate.destination,
                 "departs": (
-                    values.format_clock(candidate.stops[0].start_min)
-                    if candidate.stops
-                    else None
+                    values.format_clock(candidate.stops[0].start_min) if candidate.stops else None
                 ),
-                "already_altered": (candidate.code, candidate.service_date)
-                in already_altered,
+                "already_altered": (candidate.code, candidate.service_date) in already_altered,
             }
         )
     return {
@@ -264,16 +250,10 @@ def disruption_report(store: Store, from_date: str, to_date: str) -> values.Repo
         "disruptions": sum(records.as_int(group["disruptions"]) for group in groups),
         "resolved": len(resolved),
         "total_duration_min": total_duration,
-        "mean_duration_min": round(total_duration / len(resolved), 1)
-        if resolved
-        else None,
-        "alterations_by_kind": {
-            str(row["kind"]): int(row["n"]) for row in alteration_rows
-        },
+        "mean_duration_min": round(total_duration / len(resolved), 1) if resolved else None,
+        "alterations_by_kind": {str(row["kind"]): int(row["n"]) for row in alteration_rows},
         "cancellations": sum(
             int(row["n"]) for row in alteration_rows if str(row["kind"]) == "cancel"
         ),
-        "partial": any(
-            group["status"] in disruptions.LIVE_DISRUPTION_STATUSES for group in groups
-        ),
+        "partial": any(group["status"] in disruptions.LIVE_DISRUPTION_STATUSES for group in groups),
     }

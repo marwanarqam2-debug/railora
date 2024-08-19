@@ -41,9 +41,7 @@ def get_topic(code: str) -> HandbookTopic:
     for topic in _TOPICS:
         if topic.code == wanted:
             return topic
-    raise NotFoundError(
-        f"handbook topic {code} does not exist", code="handbook_topic_not_found"
-    )
+    raise NotFoundError(f"handbook topic {code} does not exist", code="handbook_topic_not_found")
 
 
 def search_topics(word: str) -> list[HandbookTopic]:

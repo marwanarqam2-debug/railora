@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import DAY, ServiceTestCase
+
 from railora import (
     departure_boards,
     passenger_notices,
@@ -11,7 +13,6 @@ from railora import (
     timetable,
 )
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase
 
 
 class BoardTests(ServiceTestCase):
@@ -63,9 +64,7 @@ class BoardTests(ServiceTestCase):
         self.assertEqual(rows[0]["status"], "cancelled")
 
     def test_short_turn_changes_destination(self) -> None:
-        disruption = self.declare_disruption(
-            "track_defect", "major", "Track defect", "BRK"
-        )
+        disruption = self.declare_disruption("track_defect", "major", "Track defect", "BRK")
         self.add_alteration(disruption, "short_turn", at_station="BRK")
         rows = self.rows()
         self.assertEqual(rows[0]["destination"], "BRK")
@@ -73,9 +72,7 @@ class BoardTests(ServiceTestCase):
 
     def test_alterations_feed_includes_plain_cancellations(self) -> None:
         timetable.create_service(self.store, "sam", "IC2", DAY)
-        timetable.add_stop(
-            self.store, "sam", "IC2", DAY, "ALP", departure_min=parse_clock("10:00")
-        )
+        timetable.add_stop(self.store, "sam", "IC2", DAY, "ALP", departure_min=parse_clock("10:00"))
         timetable.add_stop(
             self.store,
             "sam",
@@ -141,9 +138,7 @@ class NoticeTests(ServiceTestCase):
         self.assertEqual(expired.status, "expired")
         self.assertEqual(expired.close_reason, "signals restored")
         self.assertEqual(
-            passenger_notices.live_notices(
-                self.store, DAY, at_min=parse_clock("10:00")
-            ),
+            passenger_notices.live_notices(self.store, DAY, at_min=parse_clock("10:00")),
             [],
         )
 
@@ -184,20 +179,14 @@ class NoticeTests(ServiceTestCase):
 
     def test_live_notices_scope_by_station(self) -> None:
         station_notice = self.draft()
-        network_notice = self.draft(
-            headline="Network update", channel="online", station_code=None
-        )
+        network_notice = self.draft(headline="Network update", channel="online", station_code=None)
         for notice in (station_notice, network_notice):
             self.transition(notice, "published", "09:05")
         at_alp = passenger_notices.live_notices(
             self.store, DAY, at_min=parse_clock("10:00"), station_code="ALP"
         )
-        self.assertEqual(
-            [item.reference for item in at_alp], [network_notice.reference]
-        )
-        everywhere = passenger_notices.live_notices(
-            self.store, DAY, at_min=parse_clock("10:00")
-        )
+        self.assertEqual([item.reference for item in at_alp], [network_notice.reference])
+        everywhere = passenger_notices.live_notices(self.store, DAY, at_min=parse_clock("10:00"))
         self.assertEqual(len(everywhere), 2)
 
 

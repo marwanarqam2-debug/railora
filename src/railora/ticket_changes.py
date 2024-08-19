@@ -79,9 +79,7 @@ def refund_ticket(
         ticket = require_sold_ticket(store, reference, "refundable")
         fare = tickets.get_fare(store, ticket.fare_code)
         if not fare.refundable:
-            raise ConflictError(
-                f"fare {fare.code} is non-refundable", code="fare_non_refundable"
-            )
+            raise ConflictError(f"fare {fare.code} is non-refundable", code="fare_non_refundable")
         service = timetable.service_of(store, ticket)
         departure_dt = tickets.stop_datetime(service, ticket.origin_code, arrival=False)
         minutes_before = minutes_between(departure_dt, refund_moment)
@@ -93,9 +91,7 @@ def refund_ticket(
             "refunded_at = ? WHERE id = ?",
             (refund, who, utc_now_iso(), ticket.id),
         )
-        store.audit(
-            who, "ticket.refund", "ticket", ticket.reference, format_money(refund)
-        )
+        store.audit(who, "ticket.refund", "ticket", ticket.reference, format_money(refund))
     return tickets.get_ticket(store, reference)
 
 
@@ -119,12 +115,12 @@ def check_in_ticket(
                 f"cannot check in on a {service.status} service",
                 code="service_not_published",
             )
-        opens = tickets.stop_datetime(
-            service, ticket.origin_code, arrival=False
-        ) - timedelta(minutes=CHECK_IN_OPENS_MIN)
-        closes = tickets.stop_datetime(
-            service, ticket.destination_code, arrival=True
-        ) + timedelta(minutes=CHECK_IN_GRACE_MIN)
+        opens = tickets.stop_datetime(service, ticket.origin_code, arrival=False) - timedelta(
+            minutes=CHECK_IN_OPENS_MIN
+        )
+        closes = tickets.stop_datetime(service, ticket.destination_code, arrival=True) + timedelta(
+            minutes=CHECK_IN_GRACE_MIN
+        )
         if check_in_moment < opens:
             raise ConflictError(
                 f"check-in for {ticket.reference} opens at {opens.isoformat()}",
@@ -188,9 +184,7 @@ def change_ticket_class(
         start = network.get_station(store, ticket.origin_code)
         end = network.get_station(store, ticket.destination_code)
         _zones, new_price = tickets.leg_price_cents(fare, start, end, chosen)
-        _zones, current_price = tickets.leg_price_cents(
-            fare, start, end, ticket.travel_class
-        )
+        _zones, current_price = tickets.leg_price_cents(fare, start, end, ticket.travel_class)
         difference = new_price - current_price
         if difference > 0:
             adjustment = difference

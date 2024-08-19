@@ -266,9 +266,7 @@ def record_actual(
         service = timetable.get_service(store, event.service_code, event.service_date)
         require_runnable(service)
         stop, planned = planned_event(service, event.stop_seq, event.event_kind)
-        delay, checked_reason = _checked_delay(
-            planned, report.actual_min, report.reason
-        )
+        delay, checked_reason = _checked_delay(planned, report.actual_min, report.reason)
         live = store.fetchone(
             "SELECT reference FROM running_records WHERE service_id = ? "
             "AND stop_seq = ? AND event_kind = ? AND status = 'live'",
@@ -337,9 +335,7 @@ def correct_record(
                 f"running record {current.reference} is already {current.status}",
                 code="running_not_live",
             )
-        service = timetable.get_service(
-            store, current.service_code, current.service_date
-        )
+        service = timetable.get_service(store, current.service_code, current.service_date)
         delay, checked_reason = _checked_delay(
             current.planned_min, report.actual_min, report.reason
         )

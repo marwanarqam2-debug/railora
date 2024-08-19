@@ -5,8 +5,9 @@ from __future__ import annotations
 import unittest
 from datetime import date
 
-from railora import pass_changes, passes
 from railora_fixtures import DAY, TicketingTestCase
+
+from railora import pass_changes, passes
 
 
 class PassFreezeExtendTests(TicketingTestCase):
@@ -71,9 +72,7 @@ class PassFreezeExtendTests(TicketingTestCase):
         self.assertEqual(extended.paid_cents, 25600)
         self.assertEqual((extended.valid_to, extended.extended_days), ("2027-01-29", 7))
         with self.assert_error("bad_duration"):
-            pass_changes.extend_pass(
-                self.store, "sam", self.season.reference, duration_days=14
-            )
+            pass_changes.extend_pass(self.store, "sam", self.season.reference, duration_days=14)
         with self.assert_error("pass_expired"):
             pass_changes.extend_pass(
                 self.store,

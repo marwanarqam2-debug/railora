@@ -139,9 +139,7 @@ def plan_flow(
     """Plan and route one multi-leg flow, freezing its price."""
     cargo = values.require_text(commodity, field="commodity")
     weight = values.int_range(weight_kg, "weight_kg", 1, 2000000)
-    rate = values.int_range(
-        rate_cents_per_tonne_km, "rate_cents_per_tonne_km", 0, 1000000
-    )
+    rate = values.int_range(rate_cents_per_tonne_km, "rate_cents_per_tonne_km", 0, 1000000)
     hazard = values.require_choice(hazard_class, HAZARD_CLASSES, field="hazard_class")
     day = values.parse_date(planned_on, field="planned_on").isoformat()
     with store.mutation(actor) as who:
@@ -149,9 +147,7 @@ def plan_flow(
             store, origin_terminal, destination_terminal
         )
         customer = (
-            invoicing_customers.get_customer(store, customer_code).code
-            if customer_code
-            else None
+            invoicing_customers.get_customer(store, customer_code).code if customer_code else None
         )
         route, price, handling = route_and_price(
             store,
@@ -282,9 +278,7 @@ def flow_events(store: Store, flow_id: int) -> list[values.Report]:
 
 def route_stations(legs: list[values.Report]) -> set[str]:
     """Every station a leg list touches, ends and hubs alike."""
-    return {str(leg["from_code"]) for leg in legs} | {
-        str(leg["to_code"]) for leg in legs
-    }
+    return {str(leg["from_code"]) for leg in legs} | {str(leg["to_code"]) for leg in legs}
 
 
 def load_membership(store: Store, flow_id: int) -> values.Report | None:
@@ -313,11 +307,7 @@ def dwell_cents(store: Store, flow: FreightFlow) -> int:
             arrived = values.parse_date(arrivals.pop(terminal_code), field="event_on")
             departed = values.parse_date(event_on, field="event_on")
             chargeable = max(0, (departed - arrived).days - 1)
-            total += (
-                chargeable
-                * tonnes
-                * terminals[terminal_code].dwell_fee_cents_per_tonne_day
-            )
+            total += chargeable * tonnes * terminals[terminal_code].dwell_fee_cents_per_tonne_day
     return total
 
 
@@ -378,9 +368,7 @@ def record_hub_event(
             event_on=day.isoformat(),
             note=note.strip(),
         )
-        store.audit(
-            who, f"freight.flow_{wanted}", "freight_flow", flow.reference, terminal.code
-        )
+        store.audit(who, f"freight.flow_{wanted}", "freight_flow", flow.reference, terminal.code)
     return flow_detail(store, reference)
 
 
@@ -413,11 +401,7 @@ def transition_flow(
                 "move the load, not the flow",
                 code="flow_in_load",
             )
-        if (
-            membership is not None
-            and membership["status"] == "departed"
-            and wanted == "cancelled"
-        ):
+        if membership is not None and membership["status"] == "departed" and wanted == "cancelled":
             raise StateError(
                 f"flow {flow.reference} departed in load {membership['reference']}",
                 code="flow_in_load",

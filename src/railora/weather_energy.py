@@ -23,16 +23,9 @@ SLIP_PHENOMENA = ("leaf_fall", "ice", "snow")
 
 def _weather_days(store: Store, from_date: str, to_date: str) -> dict[str, list[str]]:
     energy_days: dict[str, list[str]] = {}
-    for energy_reading in weather.list_readings(
-        store, kind="observed", status="active"
-    ):
-        if (
-            from_date <= energy_reading.valid_on <= to_date
-            and energy_reading.severity != "minor"
-        ):
-            energy_days.setdefault(energy_reading.valid_on, []).append(
-                energy_reading.phenomenon
-            )
+    for energy_reading in weather.list_readings(store, kind="observed", status="active"):
+        if from_date <= energy_reading.valid_on <= to_date and energy_reading.severity != "minor":
+            energy_days.setdefault(energy_reading.valid_on, []).append(energy_reading.phenomenon)
     return energy_days
 
 
@@ -55,9 +48,7 @@ def consumption_variance(store: Store, from_date: str, to_date: str) -> values.R
             "records": len(entries),
             "net_milli": net,
             "expected_milli": expected,
-            "variance_percent": (
-                round((net - expected) * 100 / expected, 1) if expected else None
-            ),
+            "variance_percent": (round((net - expected) * 100 / expected, 1) if expected else None),
             "cost_cents": sum(energy_entry.cost_cents for energy_entry in entries),
             "carbon_grams": sum(energy_entry.carbon_grams for energy_entry in entries),
         }
@@ -86,12 +77,10 @@ def degree_day_energy(store: Store, from_date: str, to_date: str) -> values.Repo
     degrees = weather_climate.degree_days(store, energy_from, energy_to)
     rate = energy.get_rate(store, "electric")
     heating_milli = int(
-        values.as_float(degrees["heating_degree_days"])
-        * HEATING_MILLI_KWH_PER_DEGREE_DAY
+        values.as_float(degrees["heating_degree_days"]) * HEATING_MILLI_KWH_PER_DEGREE_DAY
     )
     cooling_milli = int(
-        values.as_float(degrees["cooling_degree_days"])
-        * COOLING_MILLI_KWH_PER_DEGREE_DAY
+        values.as_float(degrees["cooling_degree_days"]) * COOLING_MILLI_KWH_PER_DEGREE_DAY
     )
     total_milli = heating_milli + cooling_milli
     return {
@@ -112,9 +101,7 @@ def slip_energy(store: Store, from_date: str, to_date: str) -> values.Report:
     energy_from, energy_to = values.year_range_text(from_date, to_date)
     slip_days = {
         day
-        for day, energy_phenomena in _weather_days(
-            store, energy_from, energy_to
-        ).items()
+        for day, energy_phenomena in _weather_days(store, energy_from, energy_to).items()
         if any(phenomenon in SLIP_PHENOMENA for phenomenon in energy_phenomena)
     }
     energy_entries = [
@@ -133,9 +120,7 @@ def slip_energy(store: Store, from_date: str, to_date: str) -> values.Report:
         "records": len(energy_entries),
         "excess_milli": excess_milli,
         "excess_cost_cents": excess_milli * rate.price_cents_per_unit // 1000,
-        "services": sorted(
-            {energy_entry.service_code for energy_entry in energy_entries}
-        ),
+        "services": sorted({energy_entry.service_code for energy_entry in energy_entries}),
         "partial": excess_milli > 0,
     }
 
@@ -155,8 +140,7 @@ def preheat_plan(store: Store, on_date: str) -> values.Report:
     powered = [
         energy_unit
         for energy_unit in stock.list_units(store)
-        if energy_unit.kind in ("locomotive", "dmu", "emu")
-        and energy_unit.status == "available"
+        if energy_unit.kind in ("locomotive", "dmu", "emu") and energy_unit.status == "available"
     ]
     degrees_below = max(0, -coldest // 10) if coldest is not None else 0
     preheat_minutes = degrees_below * PREHEAT_MINUTES_PER_DEGREE_BELOW_ZERO

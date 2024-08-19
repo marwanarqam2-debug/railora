@@ -19,9 +19,7 @@ class DimensionBoundTests(ServiceTestCase):
         self.store.execute("UPDATE stations SET platforms = 0 WHERE code = 'ALP'")
         self.store.execute("UPDATE stations SET zone = 100 WHERE code = 'CRD'")
         found = [
-            f
-            for f in findings_for(self, "dimension_out_of_range")
-            if f["table"] == "stations"
+            f for f in findings_for(self, "dimension_out_of_range") if f["table"] == "stations"
         ]
         self.assertEqual({f["column"] for f in found}, {"platforms", "zone"})
 
@@ -29,9 +27,7 @@ class DimensionBoundTests(ServiceTestCase):
         self.corrupt()
         self.store.execute("UPDATE sections SET tracks = 9 WHERE from_code = 'ALP'")
         found = [
-            f
-            for f in findings_for(self, "dimension_out_of_range")
-            if f["table"] == "sections"
+            f for f in findings_for(self, "dimension_out_of_range") if f["table"] == "sections"
         ]
         self.assertEqual([(f["column"], f["issues"]) for f in found], [("tracks", 1)])
 
@@ -42,9 +38,7 @@ class DimensionBoundTests(ServiceTestCase):
         self.store.execute("INSERT INTO scratch_dims VALUES (1, 1, 1)")
         self.store.execute("INSERT INTO scratch_dims VALUES (40, 99, 4)")
         found = [
-            f
-            for f in findings_for(self, "dimension_out_of_range")
-            if f["table"] == "scratch_dims"
+            f for f in findings_for(self, "dimension_out_of_range") if f["table"] == "scratch_dims"
         ]
         self.assertFalse(found)
 

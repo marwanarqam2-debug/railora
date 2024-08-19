@@ -173,24 +173,36 @@ PASSENGER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK ((valid = 1) = (problem_count = 0))
             )
             """,
-            "CREATE UNIQUE INDEX running_records_live_idx "
-            "ON running_records(service_id, stop_seq, event_kind) "
-            "WHERE status = 'live'",
-            "CREATE INDEX running_records_service_idx "
-            "ON running_records(service_id, status, planned_min)",
+            (
+                "CREATE UNIQUE INDEX running_records_live_idx "
+                "ON running_records(service_id, stop_seq, event_kind) "
+                "WHERE status = 'live'"
+            ),
+            (
+                "CREATE INDEX running_records_service_idx "
+                "ON running_records(service_id, status, planned_min)"
+            ),
             "CREATE INDEX running_records_station_idx ON running_records(station_code, status)",
-            "CREATE UNIQUE INDEX predictions_live_idx "
-            "ON predictions(service_id, stop_seq, event_kind) "
-            "WHERE status = 'live'",
+            (
+                "CREATE UNIQUE INDEX predictions_live_idx "
+                "ON predictions(service_id, stop_seq, event_kind) "
+                "WHERE status = 'live'"
+            ),
             "CREATE INDEX predictions_service_idx ON predictions(service_id, status, planned_min)",
-            "CREATE INDEX passenger_notices_live_idx "
-            "ON passenger_notices(status, valid_on, valid_from_min)",
+            (
+                "CREATE INDEX passenger_notices_live_idx "
+                "ON passenger_notices(status, valid_on, valid_from_min)"
+            ),
             "CREATE INDEX passenger_notices_station_idx ON passenger_notices(station_code, status)",
             "CREATE INDEX passenger_notices_service_idx ON passenger_notices(service_id, status)",
-            "CREATE INDEX passenger_notices_disruption_idx "
-            "ON passenger_notices(disruption_id, status)",
-            "CREATE INDEX feed_publications_kind_idx "
-            "ON feed_publications(feed_kind, feed_date, generated_min)",
+            (
+                "CREATE INDEX passenger_notices_disruption_idx "
+                "ON passenger_notices(disruption_id, status)"
+            ),
+            (
+                "CREATE INDEX feed_publications_kind_idx "
+                "ON feed_publications(feed_kind, feed_date, generated_min)"
+            ),
         ),
     ),
 )

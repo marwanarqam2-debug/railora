@@ -10,9 +10,10 @@ alone.
 from __future__ import annotations
 
 import test_data_quality_refs as refs
-from railora import data_quality_gauges as gauges
 from railora_fixtures import RailoraTestCase
 from test_data_quality_refs import ScratchCase, assert_families_wired
+
+from railora import data_quality_gauges as gauges
 
 
 class GaugeFamilyWiringTests(RailoraTestCase):

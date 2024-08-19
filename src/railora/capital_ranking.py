@@ -17,9 +17,7 @@ from railora.store import Store
 
 
 @values.dated_report
-def ranking(
-    store: Store, *, programme_code: str | None = None, day: date
-) -> values.Report:
+def ranking(store: Store, *, programme_code: str | None = None, day: date) -> values.Report:
     """Live candidates ranked for a funding round, best score first.
 
     Assessed candidates rank by their frozen total; unassessed
@@ -29,9 +27,7 @@ def ranking(
     """
     live = [
         candidate
-        for candidate in candidates.list_candidates(
-            store, programme_code=programme_code
-        )
+        for candidate in candidates.list_candidates(store, programme_code=programme_code)
         if candidate.status in candidates.LIVE_STATUSES
     ]
     rows: list[values.Report] = []
@@ -50,9 +46,7 @@ def ranking(
                 **money_fields(
                     estimated_cost=candidate.estimated_cost_cents,
                     allocated=candidate.allocated_cents,
-                    funding_gap=(
-                        candidate.estimated_cost_cents - candidate.allocated_cents
-                    ),
+                    funding_gap=(candidate.estimated_cost_cents - candidate.allocated_cents),
                 ),
             }
         )
@@ -106,23 +100,16 @@ def renewal_wave(store: Store, *, day: date, horizon_years: int = 10) -> values.
     for year in sorted(buckets):
         group = buckets[year]
         bill = sum(asset.renewal_cost_cents for asset in group)
-        covered = sum(
-            asset.renewal_cost_cents for asset in group if asset.code in covered_assets
-        )
+        covered = sum(asset.renewal_cost_cents for asset in group if asset.code in covered_assets)
         rows.append(
             {
                 "year": year,
-                "overdue": year == day.year
-                and any(asset.life_expires_on < day for asset in group),
+                "overdue": year == day.year and any(asset.life_expires_on < day for asset in group),
                 "assets": len(group),
                 "poor_or_critical": sum(
-                    1
-                    for asset in group
-                    if asset.condition_grade in ("poor", "critical")
+                    1 for asset in group if asset.condition_grade in ("poor", "critical")
                 ),
-                "with_live_candidate": sum(
-                    1 for asset in group if asset.code in covered_assets
-                ),
+                "with_live_candidate": sum(1 for asset in group if asset.code in covered_assets),
                 **money_fields(
                     renewal_bill=bill,
                     covered=covered,

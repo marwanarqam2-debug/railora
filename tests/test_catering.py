@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import DAY, TicketingTestCase
+
 from railora import catering, ticket_changes
 from railora.errors import RailoraError
-from railora_fixtures import DAY, TicketingTestCase
 
 
 class CateringTests(TicketingTestCase):
@@ -14,9 +15,7 @@ class CateringTests(TicketingTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        catering.add_item(
-            self.store, "sam", "TEA", "Tea", category="drink", price_cents=250
-        )
+        catering.add_item(self.store, "sam", "TEA", "Tea", category="drink", price_cents=250)
         catering.add_item(
             self.store,
             "sam",
@@ -27,16 +26,10 @@ class CateringTests(TicketingTestCase):
         )
 
     def order(self) -> catering.CateringOrder:
-        return catering.place_order(
-            self.store, "sam", self.sell().reference, placed_on=DAY
-        )
+        return catering.place_order(self.store, "sam", self.sell().reference, placed_on=DAY)
 
-    def move(
-        self, order: catering.CateringOrder, status: str
-    ) -> catering.CateringOrder:
-        return catering.transition_order(
-            self.store, "sam", order.reference, status=status
-        )
+    def move(self, order: catering.CateringOrder, status: str) -> catering.CateringOrder:
+        return catering.transition_order(self.store, "sam", order.reference, status=status)
 
     def stocked_order(self) -> catering.CateringOrder:
         placed = self.order()
@@ -63,9 +56,7 @@ class CateringTests(TicketingTestCase):
         detail = catering.add_line(self.store, "sam", merged_order.reference, "TEA")
         self.assertEqual(detail["total_cents"], 3 * 250 + 550)
         self.assertEqual(detail["item_count"], 4)
-        trimmed = catering.remove_line(
-            self.store, "sam", merged_order.reference, "SAND"
-        )
+        trimmed = catering.remove_line(self.store, "sam", merged_order.reference, "SAND")
         self.assertEqual(trimmed["total_cents"], 750)
 
     def test_line_price_frozen_against_reprice(self) -> None:
@@ -99,9 +90,7 @@ class CateringTests(TicketingTestCase):
             catering.place_order(self.store, "sam", refunded.reference, placed_on=DAY)
         self.assertEqual(caught.exception.code, "catering_ticket_refunded")
         with self.assertRaises(RailoraError):
-            catering.place_order(
-                self.store, "sam", self.sell().reference, placed_on="2026-12-25"
-            )
+            catering.place_order(self.store, "sam", self.sell().reference, placed_on="2026-12-25")
 
     def test_manifest_report_and_popular(self) -> None:
         served_order = self.stocked_order()

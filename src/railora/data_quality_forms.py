@@ -59,9 +59,7 @@ def _not_boolean(column: str) -> str:
     return f'"{column}" NOT IN (0, 1)'
 
 
-def invalid_boolean_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def invalid_boolean_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Declared boolean flags holding neither 0 nor 1.
 
     No domain path writes a third value -- the writers store
@@ -87,9 +85,7 @@ SCORE_COLUMNS = ("score", "risk_score")
 _is_score = core._named(*SCORE_COLUMNS)
 
 
-def score_out_of_range_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def score_out_of_range_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Audit and risk scores outside the declared 0..100."""
     return core._shaped_family(store, schema, _is_score, core._outside_span(0, 100))
 
@@ -108,9 +104,7 @@ RISK_RATING_COLUMNS = ("likelihood", "residual_likelihood", "residual_severity")
 _is_risk_rating = core._named(*RISK_RATING_COLUMNS)
 
 
-def risk_rating_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def risk_rating_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Likelihood and residual ratings outside the declared 1..5."""
     return core._shaped_family(store, schema, _is_risk_rating, core._outside_span(1, 5))
 
@@ -129,9 +123,7 @@ def _malformed_weekdays(column: str) -> str:
 _is_weekdays = core._named("weekdays")
 
 
-def malformed_weekdays_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def malformed_weekdays_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Service-pattern weekday lists no calendar can read.
 
     A pattern stores its running days comma-joined, 0 for
@@ -160,9 +152,7 @@ NOTICE_TEXT_COLUMNS = ("headline", "body", "message")
 _is_notice_text = core._named(*NOTICE_TEXT_COLUMNS)
 
 
-def blank_notice_text_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def blank_notice_text_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Headline, body and message columns blank but present."""
     return core._shaped_family(store, schema, _is_notice_text, core._blank_text)
 
@@ -170,9 +160,7 @@ def blank_notice_text_checks(
 _is_label = core._named("name", "title")
 
 
-def padded_label_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def padded_label_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Name and title labels padded with surrounding whitespace.
 
     The blank-label family judges a label recorded as nothing;
@@ -207,9 +195,7 @@ PERSON_COLUMNS = (
 _is_person = core._named(*PERSON_COLUMNS)
 
 
-def blank_person_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def blank_person_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Actor, author, assessor and assignee columns blank but present."""
     return core._shaped_family(store, schema, _is_person, core._blank_text)
 

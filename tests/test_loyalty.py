@@ -5,9 +5,10 @@ from __future__ import annotations
 import unittest
 from typing import Any
 
+from railora_fixtures import DAY, TicketingTestCase
+
 from railora import loyalty, loyalty_vouchers, ticket_changes, tickets
 from railora.errors import RailoraError
-from railora_fixtures import DAY, TicketingTestCase
 
 
 class LoyaltyTests(TicketingTestCase):
@@ -73,24 +74,18 @@ class LoyaltyTests(TicketingTestCase):
 
     def test_redeem_mints_voucher_and_spends_oldest_first(self) -> None:
         self.earn_many(10)
-        voucher = loyalty.redeem_points(
-            self.store, "sam", "MEM1", points=100, redeemed_on=DAY
-        )
+        voucher = loyalty.redeem_points(self.store, "sam", "MEM1", points=100, redeemed_on=DAY)
         self.assertEqual(voucher.value_cents, 100)
         self.assertTrue(voucher.reference.startswith("L"))
         balance = loyalty.points_balance(self.store, "MEM1", on_date=DAY)
         self.assertEqual(balance["balance_points"], 10)
         with self.assertRaises(RailoraError) as caught:
-            loyalty.redeem_points(
-                self.store, "sam", "MEM1", points=100, redeemed_on=DAY
-            )
+            loyalty.redeem_points(self.store, "sam", "MEM1", points=100, redeemed_on=DAY)
         self.assertEqual(caught.exception.code, "loyalty_insufficient_points")
 
     def test_voucher_applies_once_capped_at_ticket_price(self) -> None:
         self.earn_many(10)
-        voucher = loyalty.redeem_points(
-            self.store, "sam", "MEM1", points=110, redeemed_on=DAY
-        )
+        voucher = loyalty.redeem_points(self.store, "sam", "MEM1", points=110, redeemed_on=DAY)
         short_hop = self.sell("ALP", "BRK")
         applied = loyalty_vouchers.apply_voucher(
             self.store, "sam", voucher.reference, short_hop.reference, applied_on=DAY

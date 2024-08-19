@@ -8,8 +8,9 @@ and the most-indexed tables named so concentration is visible.
 
 from __future__ import annotations
 
-from railora import diagnostics, diagnostics_storage
 from railora_fixtures import DAY, ServiceTestCase
+
+from railora import diagnostics, diagnostics_storage
 
 
 class IndexSummaryTests(ServiceTestCase):

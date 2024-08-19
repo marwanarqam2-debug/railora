@@ -9,8 +9,7 @@ group, so guidance can be followed verbatim at a terminal.
 
 from __future__ import annotations
 
-import railora.reference_table as reference_table
-import railora.values as values
+from railora import reference_table, values
 from railora.revenue_handbook_audit import AUDIT_TOPICS
 from railora.revenue_handbook_boards import BOARD_TOPICS
 from railora.revenue_handbook_counterparty import COUNTERPARTY_TOPICS
@@ -109,9 +108,7 @@ _BASE: dict[str, values.Report] = reference_table.handbook_table(
                 "inventory capacity or formation seats; a quote that cannot "
                 "judge load says partial and demand rules do not fire."
             ),
-            (
-                "revenue quote ADV21 ALP CRD --travel 2027-02-01 --purchase 2027-01-01 --service IC1"
-            ),
+            ("revenue quote ADV21 ALP CRD --travel 2027-02-01 --purchase 2027-01-01 --service IC1"),
         ),
         "seeing_the_price_curve": (
             "Seeing the price curve",
@@ -257,8 +254,10 @@ _BASE: dict[str, values.Report] = reference_table.handbook_table(
                 "the boards state. Run them in the meeting, discard them "
                 "after; the audit trail records decisions, not arguments."
             ),
-            "revenue scenario-elasticity --price 42.00 --tickets 800 "
-            "--price-change-bp 1000 --elasticity-bp 5000",
+            (
+                "revenue scenario-elasticity --price 42.00 --tickets 800 "
+                "--price-change-bp 1000 --elasticity-bp 5000"
+            ),
         ),
         "stating_elasticity": (
             "Stating demand elasticity",
@@ -280,8 +279,10 @@ _BASE: dict[str, values.Report] = reference_table.handbook_table(
                 "verdict. The price floor still bounds what any rule set "
                 "may charge, however deep the discount runs."
             ),
-            "revenue scenario-discount ADV21 --fare 8.80 "
-            "--extra-discount-bp 1000 --tickets 400 --elasticity-bp 12000",
+            (
+                "revenue scenario-discount ADV21 --fare 8.80 "
+                "--extra-discount-bp 1000 --tickets 400 --elasticity-bp 12000"
+            ),
         ),
         "sizing_a_quota": (
             "Sizing an advance quota",
@@ -359,8 +360,10 @@ _BASE: dict[str, values.Report] = reference_table.handbook_table(
                 "earning, and the passenger's weekly rhythm says whether "
                 "they reach it inside the pass's life."
             ),
-            "revenue pass-compare ADV21 ALP CRD --travel 2027-02-01 "
-            "--purchase 2027-01-01 --duration-days 30 --trips-per-week 5",
+            (
+                "revenue pass-compare ADV21 ALP CRD --travel 2027-02-01 "
+                "--purchase 2027-01-01 --duration-days 30 --trips-per-week 5"
+            ),
         ),
         "reconciling_quota_and_inventory": (
             "Reconciling quota and inventory",
@@ -381,8 +384,10 @@ _BASE: dict[str, values.Report] = reference_table.handbook_table(
                 "where a service is named. A party split by a cap is a "
                 "refusal to give before payment, not after it."
             ),
-            "revenue group-quote ADV21 ALP CRD --travel 2027-02-01 "
-            "--purchase 2027-01-01 --party 12 --service IC1",
+            (
+                "revenue group-quote ADV21 ALP CRD --travel 2027-02-01 "
+                "--purchase 2027-01-01 --party 12 --service IC1"
+            ),
         ),
         "sizing_loyalty_offers": (
             "Sizing loyalty offers to their audience",

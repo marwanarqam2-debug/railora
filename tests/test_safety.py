@@ -5,6 +5,8 @@ from __future__ import annotations
 import tempfile
 import unittest
 
+from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
+
 from railora import (
     incident_reviews,
     incidents,
@@ -18,7 +20,6 @@ from railora.errors import RailoraError
 from railora.migrations import MIGRATIONS
 from railora.possession_reports import possession_impact
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
 
 
 def _merged(defaults: dict[str, object], over: dict[str, object]) -> dict[str, object]:
@@ -78,9 +79,7 @@ class SafetyTestCase(ServiceTestCase):
         return safety_assessments.create_assessment(self.store, "sam", **terms)  # type: ignore[arg-type]
 
     def raw_action(self, **over: object) -> safety_actions.SafetyAction:
-        terms = _merged(
-            {"title": "Orphan", "owner": "pat", "due_on": "2027-01-10"}, over
-        )
+        terms = _merged({"title": "Orphan", "owner": "pat", "due_on": "2027-01-10"}, over)
         return safety_actions.add_action(self.store, "sam", **terms)  # type: ignore[arg-type]
 
     def network_hazard(self, **over: object) -> safety.Hazard:
@@ -101,9 +100,7 @@ class SafetyTestCase(ServiceTestCase):
         safety_assessments.submit_assessment(self.store, "sam", assessment.reference)
 
     def approve_possession(self, possession_id: int) -> possessions.Possession:
-        return possessions.transition_possession(
-            self.store, "pat", possession_id, "approved"
-        )
+        return possessions.transition_possession(self.store, "pat", possession_id, "approved")
 
 
 class HazardRegisterTests(SafetyTestCase):
@@ -111,9 +108,7 @@ class HazardRegisterTests(SafetyTestCase):
         scored = self.hazard()
         self.assertEqual((scored.risk_score, scored.residual_score), (20, 10))
         presented = scored.to_dict()
-        self.assertEqual(
-            (presented["risk_band"], presented["residual_band"]), ("extreme", "high")
-        )
+        self.assertEqual((presented["risk_band"], presented["residual_band"]), ("extreme", "high"))
         self.assertEqual(presented["section"], "ALP-BRK")
         self.assertNotIn("section_id", presented)
         bands = [
@@ -133,9 +128,7 @@ class HazardRegisterTests(SafetyTestCase):
         hazard = self.network_hazard(residual_likelihood=None, residual_severity=None)
         self.assertEqual(hazard.residual_score, hazard.risk_score)
         with self.assert_error("residual_exceeds_risk"):
-            self.hazard(
-                likelihood=1, severity=2, residual_likelihood=5, residual_severity=5
-            )
+            self.hazard(likelihood=1, severity=2, residual_likelihood=5, residual_severity=5)
 
     def test_scope_location_rules(self) -> None:
         station = self.hazard(
@@ -153,9 +146,7 @@ class HazardRegisterTests(SafetyTestCase):
         with self.assert_error("no_section"):
             self.hazard(section_from="ALP", section_to="CRD")
         with self.assert_error("station_not_found"):
-            self.hazard(
-                scope="station", station_code="ZZZ", section_from=None, section_to=None
-            )
+            self.hazard(scope="station", station_code="ZZZ", section_from=None, section_to=None)
 
     def test_validation_of_scores_category_and_dates(self) -> None:
         for over in (
@@ -188,9 +179,7 @@ class HazardRegisterTests(SafetyTestCase):
         )
         self.assertEqual([e["reference"] for e in by_station], [low.reference])
         self.assertEqual(
-            len(
-                safety.list_hazards(self.store, on_date=DAY, category="infrastructure")
-            ),
+            len(safety.list_hazards(self.store, on_date=DAY, category="infrastructure")),
             2,
         )
 
@@ -273,15 +262,9 @@ class SafetyActionTests(SafetyTestCase):
             review_id=review.id,
             title="Ultrasonic testing",
         )
-        self.assertEqual(
-            (action.incident_id, action.review_id), (incident.id, review.id)
-        )
-        self.assertEqual(
-            safety.get_hazard(self.store, linked_hazard.reference).open_actions, 1
-        )
-        listed = safety_actions.list_actions(
-            self.store, hazard_reference=linked_hazard.reference
-        )
+        self.assertEqual((action.incident_id, action.review_id), (incident.id, review.id))
+        self.assertEqual(safety.get_hazard(self.store, linked_hazard.reference).open_actions, 1)
+        listed = safety_actions.list_actions(self.store, hazard_reference=linked_hazard.reference)
         self.assertEqual([i.reference for i in listed], [action.reference])
         self.assertEqual(
             len(safety_actions.list_actions(self.store, owner="pat", status="open")), 1
@@ -307,19 +290,14 @@ class SafetyActionTests(SafetyTestCase):
             self.action(overdue_hazard, due=due, title=f"Due {due}")
         overdue = safety_actions.overdue_actions(self.store, DAY)
         self.assertEqual(
-            [
-                (e["days_overdue"], e["escalation_level"], e["escalate_to"])
-                for e in overdue
-            ],
+            [(e["days_overdue"], e["escalation_level"], e["escalate_to"]) for e in overdue],
             [(53, 3, "executive"), (14, 2, "manager"), (4, 1, "supervisor")],
         )
         done = safety_actions.transition_action(
             self.store, "pat", str(overdue[0]["reference"]), "done"
         )
         with self.assert_error("safety_action_closed"):
-            safety_actions.transition_action(
-                self.store, "pat", done.reference, "cancelled"
-            )
+            safety_actions.transition_action(self.store, "pat", done.reference, "cancelled")
         self.assertEqual(len(safety_actions.overdue_actions(self.store, DAY)), 2)
 
 
@@ -340,16 +318,10 @@ class AssessmentTests(SafetyTestCase):
         self.assertEqual(self.approve_possession(possession.id).status, "approved")
 
     def test_station_hazard_blocks_but_network_and_low_do_not(self) -> None:
-        self.network_hazard(
-            likelihood=5, severity=5, residual_likelihood=5, residual_severity=5
-        )
+        self.network_hazard(likelihood=5, severity=5, residual_likelihood=5, residual_severity=5)
         self.hazard(title="Minor", residual_likelihood=1, residual_severity=4)
-        self.assertEqual(
-            self.approve_possession(self.propose_possession().id).status, "approved"
-        )
-        self.hazard(
-            scope="station", station_code="BRK", section_from=None, section_to=None
-        )
+        self.assertEqual(self.approve_possession(self.propose_possession().id).status, "approved")
+        self.hazard(scope="station", station_code="BRK", section_from=None, section_to=None)
         second = possessions.propose_possession(
             self.store,
             "sam",
@@ -372,9 +344,7 @@ class AssessmentTests(SafetyTestCase):
             self.decide(extreme_assessment)
         with self.assert_error("assessment_refusal_note_required"):
             self.decide(extreme_assessment, decision="refused")
-        refused = self.decide(
-            extreme_assessment, decision="refused", note="redesign the change"
-        )
+        refused = self.decide(extreme_assessment, decision="refused", note="redesign the change")
         self.assertEqual(refused.status, "refused")
         with self.assert_error("assessment_not_submitted"):
             self.decide(extreme_assessment, decision="refused", note="again")
@@ -421,9 +391,7 @@ class PerformanceReportTests(SafetyTestCase):
         )
         self.action(hazard, due="2026-11-01", title="Old")
         self.report("track", "major", 15, "rail defect")
-        report = safety_assessments.performance_report(
-            self.store, DAY, DAY, on_date=DAY
-        )
+        report = safety_assessments.performance_report(self.store, DAY, DAY, on_date=DAY)
         self.assertEqual(report["open_hazards"], 2)
         self.assertEqual(
             report["hazards_by_residual_band"],
@@ -432,9 +400,7 @@ class PerformanceReportTests(SafetyTestCase):
         self.assertEqual(report["hazards_review_overdue"], 1)
         self.assertEqual(report["overdue_by_escalation"], {"executive": 1})
         self.assertEqual(report["service_km"], 30.4)  # IC1: 18.4 + 12 km of sections
-        self.assertEqual(
-            report["incidents_per_100k_service_km"], round(100000 / 30.4, 3)
-        )
+        self.assertEqual(report["incidents_per_100k_service_km"], round(100000 / 30.4, 3))
         self.assertTrue(report["partial"])
 
     def test_report_without_services_has_no_rate(self) -> None:
@@ -540,9 +506,7 @@ class SafetyCliTests(SafetyTestCase):
             "approved",
         )
         self.assertEqual((code, decided["status"]), (0, "approved"))  # type: ignore[index]
-        code, report = self.run_cli(
-            "safety", "report", "--from", DAY, "--to", DAY, "--on", DAY
-        )
+        code, report = self.run_cli("safety", "report", "--from", DAY, "--to", DAY, "--on", DAY)
         self.assertEqual((code, report["open_hazards"]), (1, 1))  # type: ignore[index]
         code, listing = self.run_cli("safety", "hazard-list", "--on", DAY)
         self.assertEqual((code, listing[0]["reference"]), (0, reference))  # type: ignore[index]

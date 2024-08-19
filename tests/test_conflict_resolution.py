@@ -6,6 +6,8 @@ import io
 import json
 from typing import Any
 
+from railora_fixtures import DAY, ServiceTestCase, build_service
+
 from railora import (
     conflict_proposals,
     conflict_resolution,
@@ -15,7 +17,6 @@ from railora import (
 )
 from railora.cli import main
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase, build_service
 
 
 class ConflictResolutionTests(ServiceTestCase):
@@ -43,14 +44,10 @@ class ConflictResolutionTests(ServiceTestCase):
             )
         assert service is not None
         if publish:
-            service = scheduling.transition_service(
-                self.store, "sam", code, day, "published"
-            )
+            service = scheduling.transition_service(self.store, "sam", code, day, "published")
         return service
 
-    def shadow(
-        self, code: str = "IC2", dep: str = "09:01", **kw: Any
-    ) -> timetable.Service:
+    def shadow(self, code: str = "IC2", dep: str = "09:01", **kw: Any) -> timetable.Service:
         """A draft one minute behind published IC1 on the same path."""
         return build_service(self.store, code, dep=dep, **kw)
 
@@ -107,31 +104,21 @@ class ConflictResolutionTests(ServiceTestCase):
 
     def test_apply_retime_revalidates_and_then_publishes(self) -> None:
         self.shadow()
-        applied = conflict_proposals.apply_proposal(
-            self.store, "sam", "IC2", DAY, "retime:+17"
-        )
+        applied = conflict_proposals.apply_proposal(self.store, "sam", "IC2", DAY, "retime:+17")
         self.assertEqual(applied["remaining_conflicts"], 0)
         moved = timetable.get_service(self.store, "IC2", DAY)
         self.assertEqual(moved.stops[0].departure_min, parse_clock("09:18"))
-        published = scheduling.transition_service(
-            self.store, "sam", "IC2", DAY, "published"
-        )
+        published = scheduling.transition_service(self.store, "sam", "IC2", DAY, "published")
         self.assertEqual(published.status, "published")
         with self.assert_error("proposal_stale"):
-            conflict_proposals.apply_proposal(
-                self.store, "sam", "IC2", DAY, "retime:+17"
-            )
+            conflict_proposals.apply_proposal(self.store, "sam", "IC2", DAY, "retime:+17")
 
     def test_apply_refuses_infeasible_and_unknown_proposals(self) -> None:
         self.shadow()
         with self.assert_error("proposal_stale"):
-            conflict_proposals.apply_proposal(
-                self.store, "sam", "IC2", DAY, "platform:ALP:2"
-            )
+            conflict_proposals.apply_proposal(self.store, "sam", "IC2", DAY, "platform:ALP:2")
         with self.assert_error("proposal_stale"):
-            conflict_proposals.apply_proposal(
-                self.store, "sam", "IC2", DAY, "retime:+99"
-            )
+            conflict_proposals.apply_proposal(self.store, "sam", "IC2", DAY, "retime:+99")
         still = timetable.get_service(self.store, "IC2", DAY)
         self.assertEqual(still.stops[0].platform, 1)
 
@@ -148,15 +135,11 @@ class ConflictResolutionTests(ServiceTestCase):
         self.assertEqual(report["by_kind"], {"platform": 1})
         move = self.proposal("IC3", "platform:BRK:2")
         self.assertTrue(move["feasible"])
-        conflict_proposals.apply_proposal(
-            self.store, "sam", "IC3", DAY, "platform:BRK:2"
-        )
+        conflict_proposals.apply_proposal(self.store, "sam", "IC3", DAY, "platform:BRK:2")
         moved = timetable.get_service(self.store, "IC3", DAY)
         self.assertEqual(moved.stops[1].platform, 2)
         self.assertTrue(
-            conflict_resolution.diagnose_service(self.store, "IC3", DAY)[
-                "conflict_free"
-            ]
+            conflict_resolution.diagnose_service(self.store, "IC3", DAY)["conflict_free"]
         )
 
     def test_hold_at_crossing_loop_reorders_single_track(self) -> None:
@@ -196,9 +179,7 @@ class ConflictResolutionTests(ServiceTestCase):
         self.assertTrue(cancel["feasible"])
         self.assertIn("lowest-priority", cancel["description"])
         conflict_proposals.apply_proposal(self.store, "sam", "IC9", DAY, "cancel:FR1")
-        self.assertEqual(
-            timetable.get_service(self.store, "FR1", DAY).status, "cancelled"
-        )
+        self.assertEqual(timetable.get_service(self.store, "FR1", DAY).status, "cancelled")
         self.assertEqual(timetable.get_service(self.store, "IC9", DAY).status, "draft")
 
     def test_cancel_candidate_when_it_is_the_lowest_priority(self) -> None:
@@ -208,9 +189,7 @@ class ConflictResolutionTests(ServiceTestCase):
         cancel = self.proposal("FR9", "cancel:FR9")
         self.assertEqual(cancel["cost"], 60.0)
         conflict_proposals.apply_proposal(self.store, "sam", "FR9", DAY, "cancel:FR9")
-        self.assertEqual(
-            timetable.get_service(self.store, "FR9", DAY).status, "cancelled"
-        )
+        self.assertEqual(timetable.get_service(self.store, "FR9", DAY).status, "cancelled")
 
     def test_possession_clash_diagnosis_gate_and_retime(self) -> None:
         proposed = self.propose_possession("09:30", "10:30")
@@ -240,14 +219,10 @@ class ConflictResolutionTests(ServiceTestCase):
         plain = conflict_resolution.publication_gate(self.store, "IC6", DAY)
         self.assertTrue(plain["publishable"])
         self.shadow("IC7", dep="12:01")
-        strict = conflict_resolution.publication_gate(
-            self.store, "IC6", DAY, strict=True
-        )
+        strict = conflict_resolution.publication_gate(self.store, "IC6", DAY, strict=True)
         self.assertFalse(strict["publishable"])
         self.assertGreater(strict["conflict_count"], 0)  # type: ignore[arg-type]
-        self.assertTrue(
-            conflict_resolution.publication_gate(self.store, "IC6", DAY)["publishable"]
-        )
+        self.assertTrue(conflict_resolution.publication_gate(self.store, "IC6", DAY)["publishable"])
 
     def test_drafts_only_count_when_asked(self) -> None:
         self.add_service(
@@ -277,9 +252,7 @@ class ConflictResolutionTests(ServiceTestCase):
         self.assertGreaterEqual(pressure["BRK"]["peak_demand"], 3)
         self.assertTrue(pressure["BRK"]["over_capacity"])
         self.assertGreaterEqual(day["stations_over_capacity"], 1)  # type: ignore[arg-type]
-        published = conflict_resolution.diagnose_day(
-            self.store, DAY, include_drafts=False
-        )
+        published = conflict_resolution.diagnose_day(self.store, DAY, include_drafts=False)
         self.assertEqual(published["services_examined"], 1)
         self.assertEqual(published["conflict_count"], 0)
 
@@ -311,9 +284,7 @@ class ConflictResolutionTests(ServiceTestCase):
     def test_completed_service_cannot_be_resolved(self) -> None:
         scheduling.transition_service(self.store, "sam", "IC1", DAY, "completed")
         with self.assert_error("service_not_resolvable"):
-            conflict_proposals.apply_proposal(
-                self.store, "sam", "IC1", DAY, "retime:+5"
-            )
+            conflict_proposals.apply_proposal(self.store, "sam", "IC1", DAY, "retime:+5")
 
     def test_cli_conflict_commands(self) -> None:
         self.shadow()
@@ -321,12 +292,8 @@ class ConflictResolutionTests(ServiceTestCase):
 
         def run(*argv: str) -> tuple[int, Any]:
             out, err = io.StringIO(), io.StringIO()
-            code = main(
-                ["--db", db, "--actor", "sam", "--json", *argv], out=out, err=err
-            )
-            return code, json.loads(
-                out.getvalue()
-            ) if out.getvalue() else err.getvalue()
+            code = main(["--db", db, "--actor", "sam", "--json", *argv], out=out, err=err)
+            return code, json.loads(out.getvalue()) if out.getvalue() else err.getvalue()
 
         code, diagnosed = run("service", "conflict-diagnose", "IC2", DAY)
         self.assertEqual((code, diagnosed["conflict_count"]), (1, 5))
@@ -340,7 +307,5 @@ class ConflictResolutionTests(ServiceTestCase):
         self.assertEqual((code, applied["applied"]), (0, "retime:+17"))
         code, day = run("service", "conflict-day", DAY, "--published-only")
         self.assertEqual((code, day["conflict_count"]), (0, 0))
-        code, recurring = run(
-            "service", "conflict-recurring", "IC2", "--from", DAY, "--to", DAY
-        )
+        code, recurring = run("service", "conflict-recurring", "IC2", "--from", DAY, "--to", DAY)
         self.assertEqual((code, recurring["instances_examined"]), (0, 1))

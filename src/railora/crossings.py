@@ -113,9 +113,7 @@ class LevelCrossing(records.Record):
         return {
             "protection": self.protection,
             "traffic_moment": self.traffic_moment,
-            "required_sight_distance_m": required_sight_distance_m(
-                self.section_max_speed_kmh
-            ),
+            "required_sight_distance_m": required_sight_distance_m(self.section_max_speed_kmh),
             "sighting_shortfall_m": self.sighting_shortfall_m,
             "next_inspection_due_on": self.next_inspection_due_on.isoformat(),
         }
@@ -125,9 +123,7 @@ class LevelCrossing(records.Record):
         entry = self.to_dict()
         overdue = self.status != "closed" and self.next_inspection_due_on < on_day
         entry["inspection_overdue"] = overdue
-        entry["inspection_overdue_days"] = max(
-            0, (on_day - self.next_inspection_due_on).days
-        )
+        entry["inspection_overdue_days"] = max(0, (on_day - self.next_inspection_due_on).days)
         return entry
 
 
@@ -187,9 +183,7 @@ def _check_protection(kind: str, *, barriers: bool, lights: bool, bells: bool) -
         )
 
 
-def _check_asset_link(
-    store: Store, asset_code: str | None, section_id: int
-) -> str | None:
+def _check_asset_link(store: Store, asset_code: str | None, section_id: int) -> str | None:
     """The linked asset must be live crossing kit on the same section."""
     if not asset_code:
         return None
@@ -249,9 +243,7 @@ def register_crossing(
     road_speed = values.int_range(road_speed_kmh, "road_speed_kmh", 5, 130)
     sighting = values.int_range(sight_distance_m, "sight_distance_m", 0, 5000)
     trains = values.int_range(trains_per_day, "trains_per_day", 0, 2000)
-    vehicles = values.int_range(
-        road_vehicles_per_day, "road_vehicles_per_day", 0, 200000
-    )
+    vehicles = values.int_range(road_vehicles_per_day, "road_vehicles_per_day", 0, 200000)
     interval = values.inspection_interval(
         _INTERVAL_DEFAULTS[crossing_kind], inspection_interval_days
     )
@@ -274,12 +266,8 @@ def register_crossing(
                 code="crossing_position_taken",
             )
         asset = _check_asset_link(store, asset_code, section.id)
-        if store.fetchone(
-            "SELECT code FROM level_crossings WHERE code = ?", (crossing_code,)
-        ):
-            raise ConflictError(
-                f"crossing {crossing_code} already exists", code="crossing_exists"
-            )
+        if store.fetchone("SELECT code FROM level_crossings WHERE code = ?", (crossing_code,)):
+            raise ConflictError(f"crossing {crossing_code} already exists", code="crossing_exists")
         registered_at = utc_now_iso()
         store.execute(
             "INSERT INTO level_crossings(code, name, section_id, position_m, kind, "
@@ -402,15 +390,11 @@ def inspect_crossing(
             "UPDATE level_crossings SET last_inspected_on = ? WHERE code = ?",
             (inspected_day.isoformat(), crossing.code),
         )
-        store.audit(
-            who, "crossing.inspect", "level_crossing", crossing.code, f"by {examiner}"
-        )
+        store.audit(who, "crossing.inspect", "level_crossing", crossing.code, f"by {examiner}")
     return {"crossing": get_crossing(store, code).to_dict(), "inspection": None}
 
 
-def degrade_crossing(
-    store: Store, actor: str | None, code: str, *, reason: str
-) -> LevelCrossing:
+def degrade_crossing(store: Store, actor: str | None, code: str, *, reason: str) -> LevelCrossing:
     """Put a crossing into degraded working until its kit is restored."""
     note = values.require_text(reason, field="reason", max_length=500)
     with store.mutation(actor) as who:
@@ -464,9 +448,7 @@ def restore_crossing(store: Store, actor: str | None, code: str) -> LevelCrossin
     return get_crossing(store, code)
 
 
-def close_crossing(
-    store: Store, actor: str | None, code: str, *, reason: str
-) -> LevelCrossing:
+def close_crossing(store: Store, actor: str | None, code: str, *, reason: str) -> LevelCrossing:
     """Close a crossing to the road once no event is still open on it."""
     note = values.require_text(reason, field="reason", max_length=500)
     with store.mutation(actor) as who:

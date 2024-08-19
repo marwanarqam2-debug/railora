@@ -8,6 +8,15 @@ column and the neighbours it must leave alone.
 
 from __future__ import annotations
 
+from railora_fixtures import RailoraTestCase
+from test_data_quality_refs import (
+    ScratchCase,
+    assert_ceilings_positive,
+    assert_families_wired,
+    assert_only_error_family,
+    assert_spans_ordered,
+)
+
 from railora.data_quality_magnitudes import (
     CLOSING_MINUTE_SPANS,
     DECLARED_BP_SPANS,
@@ -18,14 +27,6 @@ from railora.data_quality_magnitudes import (
     RATE_CEILINGS,
     SERVICE_MINUTE_SPANS,
     WEIGHT_CEILINGS,
-)
-from railora_fixtures import RailoraTestCase
-from test_data_quality_refs import (
-    ScratchCase,
-    assert_ceilings_positive,
-    assert_families_wired,
-    assert_only_error_family,
-    assert_spans_ordered,
 )
 
 

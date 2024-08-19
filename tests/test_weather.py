@@ -5,6 +5,8 @@ from __future__ import annotations
 import unittest
 from datetime import date
 
+from railora_fixtures import DAY, ServiceTestCase
+
 from railora import asset_restrictions as asset_limits
 from railora import assets, disruptions, observability, possessions, weather
 from railora import weather_activations as activations
@@ -15,7 +17,6 @@ from railora import weather_scenarios as scenarios
 from railora import weather_seasons as seasons
 from railora import weather_treatment as treatment
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase
 
 
 class WeatherTestCase(ServiceTestCase):
@@ -101,9 +102,7 @@ class WeatherTestCase(ServiceTestCase):
         }
         return seasons.create_plan(self.store, "sam", code, **plan_options)  # type: ignore[arg-type]
 
-    def sand_item(
-        self, plan: seasons.SeasonalPlan, **overrides: object
-    ) -> seasons.ChecklistItem:
+    def sand_item(self, plan: seasons.SeasonalPlan, **overrides: object) -> seasons.ChecklistItem:
         item_options: dict[str, object] = {
             "title": "Stock sand at Alpine",
             "owner": "sam",
@@ -160,9 +159,7 @@ class WeatherTestCase(ServiceTestCase):
             sand_kg=sand_kg,
         )
 
-    def rail_asset(
-        self, code: str, kind: str, condition: str, installed: str
-    ) -> assets.Asset:
+    def rail_asset(self, code: str, kind: str, condition: str, installed: str) -> assets.Asset:
         return assets.register_asset(
             self.store,
             "sam",
@@ -192,13 +189,9 @@ class WeatherTestCase(ServiceTestCase):
         return scenarios.morning_briefing(self.store, DAY)
 
     def health_and_metrics(self) -> tuple[dict[str, object], str]:
-        return observability.health(
-            self.store, on_date=DAY
-        ), observability.metrics_text(self.store)
+        return observability.health(self.store, on_date=DAY), observability.metrics_text(self.store)
 
-    def settle_done(
-        self, item: seasons.ChecklistItem, on_date: str = DAY
-    ) -> seasons.ChecklistItem:
+    def settle_done(self, item: seasons.ChecklistItem, on_date: str = DAY) -> seasons.ChecklistItem:
         return seasons.settle_checklist_item(
             self.store, "sam", item.reference, "done", on_date=on_date
         )
@@ -242,13 +235,9 @@ class AssessmentTests(WeatherTestCase):
         with self.assert_error("weather_measure"):
             self.reading(adhesion_risk=None)
         with self.assert_error("weather_measure"):
-            self.reading(
-                phenomenon="wind", adhesion_risk=None, wind_kmh=80, gust_kmh=70
-            )
+            self.reading(phenomenon="wind", adhesion_risk=None, wind_kmh=80, gust_kmh=70)
         with self.assert_error("weather_measure"):
-            self.reading(
-                phenomenon="snow", adhesion_risk=None, snow_cm=10, temp_tenths_c=90
-            )
+            self.reading(phenomenon="snow", adhesion_risk=None, snow_cm=10, temp_tenths_c=90)
         with self.assert_error("weather_window"):
             self.reading(start_min=parse_clock("18:00"), end_min=parse_clock("06:00"))
         with self.assert_error("weather reading_location"):
@@ -269,9 +258,7 @@ class AssessmentTests(WeatherTestCase):
         with self.assert_error("weather_supersede"):
             self.reading(supersedes=revised.reference)
         with self.assert_error("segregation_of_duties"):
-            weather.withdraw_reading(
-                self.store, "sam", revised.reference, note="wrong sensor"
-            )
+            weather.withdraw_reading(self.store, "sam", revised.reference, note="wrong sensor")
         withdrawn = weather.withdraw_reading(
             self.store, "pat", revised.reference, note="wrong sensor"
         )
@@ -293,9 +280,7 @@ class RestrictionTests(WeatherTestCase):
         with self.assert_error("weather_duplicate"):
             self.restrict(core_reading)
         with self.assert_error("weather_live_restriction"):
-            weather.withdraw_reading(
-                self.store, "pat", core_reading.reference, note="bad"
-            )
+            weather.withdraw_reading(self.store, "pat", core_reading.reference, note="bad")
         with self.assert_error("segregation_of_duties"):
             restrictions.lift_restriction(
                 self.store,
@@ -324,9 +309,7 @@ class RestrictionTests(WeatherTestCase):
         with self.assert_error("weather_closure_unwarranted"):
             self.restrict(core_reading, limit_kmh=None, closure=True)
         with self.assert_error("weather_window"):
-            self.restrict(
-                core_reading, imposed_on="2026-12-25", expires_on="2026-12-25"
-            )
+            self.restrict(core_reading, imposed_on="2026-12-25", expires_on="2026-12-25")
         mild = self.reading(
             phenomenon="rain",
             severity="minor",
@@ -341,12 +324,8 @@ class RestrictionTests(WeatherTestCase):
             self.restrict(self.flood(), limit_kmh=30)
 
     def test_station_reading_acts_on_touching_section_only(self) -> None:
-        station_reading = self.reading(
-            section_from=None, section_to=None, station_code="BRK"
-        )
-        imposed = self.restrict(
-            station_reading, section_from="BRK", section_to="CRD", limit_kmh=55
-        )
+        station_reading = self.reading(section_from=None, section_to=None, station_code="BRK")
+        imposed = self.restrict(station_reading, section_from="BRK", section_to="CRD", limit_kmh=55)
         self.assertEqual(imposed.section, "BRK-CRD")
         other = self.reading(
             section_from=None,
@@ -375,12 +354,8 @@ class RestrictionTests(WeatherTestCase):
         )
         self.assertEqual(closure.kind, "closure")
         self.assertIsNotNone(closure.disruption_reference)
-        linked = disruptions.get_disruption(
-            self.store, closure.disruption_reference or ""
-        )
-        self.assertEqual(
-            (linked.cause, linked.severity, linked.live), ("weather", "severe", True)
-        )
+        linked = disruptions.get_disruption(self.store, closure.disruption_reference or "")
+        self.assertEqual((linked.cause, linked.severity, linked.live), ("weather", "severe", True))
         proposed = possessions.get_possession(self.store, closure.possession_id or 0)
         self.assertEqual(proposed.status, "proposed")
         effective = impact.effective_limit(
@@ -397,9 +372,7 @@ class RestrictionTests(WeatherTestCase):
             note="inspected and sound",
             resolve_disruption=True,
         )
-        resolved = disruptions.get_disruption(
-            self.store, closure.disruption_reference or ""
-        )
+        resolved = disruptions.get_disruption(self.store, closure.disruption_reference or "")
         self.assertEqual(resolved.status, "resolved")
 
     def test_service_impact_prices_the_timetable(self) -> None:
@@ -456,9 +429,7 @@ class TreatmentTests(WeatherTestCase):
         core_reading = self.reading(start_min=parse_clock("04:00"))
         core_run = self.plan(reading_reference=core_reading.reference)
         with self.assert_error("segregation_of_duties"):
-            treatment.transition_run(
-                self.store, "sam", core_run.reference, "authorised"
-            )
+            treatment.transition_run(self.store, "sam", core_run.reference, "authorised")
         treatment.transition_run(self.store, "pat", core_run.reference, "authorised")
         with self.assert_error("treatment_material"):
             treatment.transition_run(
@@ -588,9 +559,7 @@ class SeasonTests(WeatherTestCase):
         with self.assert_error("season_threshold"):
             self.activate(core_plan, at="06:00", reading_reference=weak.reference)
         strong = self.reading(adhesion_risk=85, section_from="BRK", section_to="CRD")
-        core_live = self.activate(
-            core_plan, at="06:00", reading_reference=strong.reference
-        )
+        core_live = self.activate(core_plan, at="06:00", reading_reference=strong.reference)
         self.assertEqual(core_live.plan_kind, "leaf_fall")
         with self.assert_error("season_already_active"):
             self.activate(core_plan, at="07:00", reason="still slippery")

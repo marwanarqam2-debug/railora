@@ -8,9 +8,10 @@ expect the matching family -- and only that family -- to count it.
 
 from __future__ import annotations
 
-from railora import data_quality
 from railora_fixtures import ServiceTestCase
 from test_data_quality_refs import findings_for
+
+from railora import data_quality
 
 
 class InvertedDateRangeTests(ServiceTestCase):
@@ -32,9 +33,7 @@ class InvertedDateRangeTests(ServiceTestCase):
 
     def test_seeded_windows_are_not_inverted(self) -> None:
         self.assertEqual(
-            data_quality.inverted_date_range_checks(
-                self.store, data_quality._schema(self.store)
-            ),
+            data_quality.inverted_date_range_checks(self.store, data_quality._schema(self.store)),
             [],
         )
 
@@ -42,9 +41,7 @@ class InvertedDateRangeTests(ServiceTestCase):
 class InvalidTimestampTests(ServiceTestCase):
     def test_unreadable_station_stamp_is_an_error(self) -> None:
         self.corrupt()
-        self.store.execute(
-            "UPDATE stations SET created_at = 'last Tuesday' WHERE code = 'ALP'"
-        )
+        self.store.execute("UPDATE stations SET created_at = 'last Tuesday' WHERE code = 'ALP'")
         unreadable = data_quality.report(self.store)
         findings = findings_for(unreadable, "invalid_timestamp")
         self.assertEqual([finding["table"] for finding in findings], ["stations"])
@@ -53,17 +50,13 @@ class InvalidTimestampTests(ServiceTestCase):
 
     def test_bare_date_in_a_stamp_column_names_no_instant(self) -> None:
         self.corrupt()
-        self.store.execute(
-            "UPDATE stations SET created_at = '2026-12-24' WHERE code = 'BRK'"
-        )
+        self.store.execute("UPDATE stations SET created_at = '2026-12-24' WHERE code = 'BRK'")
         findings = findings_for(data_quality.report(self.store), "invalid_timestamp")
         self.assertEqual(findings[0]["issues"], 1)
 
     def test_seeded_stamps_all_parse(self) -> None:
         self.assertEqual(
-            data_quality.invalid_timestamp_checks(
-                self.store, data_quality._schema(self.store)
-            ),
+            data_quality.invalid_timestamp_checks(self.store, data_quality._schema(self.store)),
             [],
         )
 
@@ -90,9 +83,7 @@ class InvertedSpanTests(ServiceTestCase):
     def test_clock_minute_pairs_are_not_span_judged(self) -> None:
         # A night window may run past midnight in next-day minutes;
         # its order belongs to the owning register, not this family.
-        self.store.execute(
-            "CREATE TABLE scratch_night (start_min INTEGER, end_min INTEGER)"
-        )
+        self.store.execute("CREATE TABLE scratch_night (start_min INTEGER, end_min INTEGER)")
         self.store.execute("INSERT INTO scratch_night VALUES (1380, 1500)")
         report = data_quality.report(self.store, check="inverted_span")
         self.assertTrue(
@@ -100,6 +91,4 @@ class InvertedSpanTests(ServiceTestCase):
         )
 
     def test_seeded_spans_run_forwards(self) -> None:
-        self.assertEqual(
-            data_quality.report(self.store, check="inverted_span")["findings"], []
-        )
+        self.assertEqual(data_quality.report(self.store, check="inverted_span")["findings"], [])

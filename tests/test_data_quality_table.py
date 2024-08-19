@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import ServiceTestCase
+
 from railora import data_quality
 from railora.errors import ValidationError
-from railora_fixtures import ServiceTestCase
 
 
 class TableFilterTests(ServiceTestCase):

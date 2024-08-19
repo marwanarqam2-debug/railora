@@ -39,9 +39,7 @@ class FieldConstraintTests(unittest.TestCase):
         self.assertEqual(field_constraints("temp_at_least_tenths"), {})
 
     def test_years_dates_timestamps_and_codes_state_their_shape(self) -> None:
-        self.assertEqual(
-            field_constraints("starts_year"), {"minimum": 1800, "maximum": 2200}
-        )
+        self.assertEqual(field_constraints("starts_year"), {"minimum": 1800, "maximum": 2200})
         self.assertEqual(field_constraints("service_date")["format"], "date")
         self.assertEqual(field_constraints("opened_on")["format"], "date")
         self.assertEqual(field_constraints("created_at"), {"format": "date-time"})
@@ -137,9 +135,7 @@ class ValidatorSchemaParityTests(unittest.TestCase):
         }
         for field, (low, high) in spans.items():
             with self.subTest(field=field):
-                self.assertEqual(
-                    field_constraints(field), {"minimum": low, "maximum": high}
-                )
+                self.assertEqual(field_constraints(field), {"minimum": low, "maximum": high})
                 self.assertIsNotNone(semantic_problem(field, low - 1))
                 self.assertIsNotNone(semantic_problem(field, high + 1))
                 self.assertIsNone(semantic_problem(field, low))

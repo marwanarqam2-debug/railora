@@ -239,15 +239,9 @@ def member_board(store: Store, *, on_date: str | None = None) -> values.Report:
     stated together so the offer can be sized to its audience.
     """
     report = loyalty.loyalty_report(store, on_date=on_date)
-    rules = [
-        rule
-        for rule in pricing.list_rules(store, status="active")
-        if rule.kind == "loyalty"
-    ]
+    rules = [rule for rule in pricing.list_rules(store, status="active") if rule.kind == "loyalty"]
     tiers = report["tiers"] if isinstance(report["tiers"], dict) else {}
-    rewarded = records.as_int(tiers.get("silver", 0)) + records.as_int(
-        tiers.get("gold", 0)
-    )
+    rewarded = records.as_int(tiers.get("silver", 0)) + records.as_int(tiers.get("gold", 0))
     gaps: list[str] = []
     if rules and not rewarded:
         gaps.append("loyalty_rules_without_rewarded_members")

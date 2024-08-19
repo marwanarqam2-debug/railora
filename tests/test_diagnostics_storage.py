@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import unittest
 
-from railora import diagnostics, diagnostics_storage
 from railora_fixtures import DAY, ServiceTestCase
+
+from railora import diagnostics, diagnostics_storage
 
 
 class DiagnosticsStorageTests(ServiceTestCase):
@@ -35,14 +36,10 @@ class DiagnosticsStorageTests(ServiceTestCase):
         self.assertEqual([entry["table"] for entry in ranked], ["c", "a", "b"])
         self.assertEqual(ranked[0]["share_percent"], 40.0)
         self.assertEqual(diagnostics_storage.largest_tables({}), [])
-        self.assertEqual(
-            diagnostics_storage.largest_tables({"x": 0})[0]["share_percent"], 0.0
-        )
+        self.assertEqual(diagnostics_storage.largest_tables({"x": 0})[0]["share_percent"], 0.0)
 
     def test_empty_tables_are_named_in_order(self) -> None:
-        self.assertEqual(
-            diagnostics_storage.empty_tables({"z": 0, "a": 0, "m": 3}), ["a", "z"]
-        )
+        self.assertEqual(diagnostics_storage.empty_tables({"z": 0, "a": 0, "m": 3}), ["a", "z"])
 
     def test_bundle_carries_storage_and_data_quality(self) -> None:
         bundle = diagnostics.report(self.store, on_date=DAY)

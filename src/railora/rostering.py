@@ -90,9 +90,7 @@ def _period_code(code: str) -> str:
 
 def get_period(store: Store, code: str) -> RosterPeriod:
     wanted = _period_code(code)
-    period_row = store.fetchone(
-        "SELECT * FROM roster_periods WHERE code = ?", (wanted,)
-    )
+    period_row = store.fetchone("SELECT * FROM roster_periods WHERE code = ?", (wanted,))
     found = records.require_found(
         period_row, f"roster period {wanted} does not exist", "period_not_found"
     )
@@ -116,9 +114,7 @@ def create_period(
     start, end = values.parse_date_range(starts_on, ends_on, max_days=366)
     unknown = sorted(set(limits) - set(_RULE_BOUNDS))
     if unknown:
-        raise ValidationError(
-            f"unknown roster limit {unknown[0]}", code="unknown_roster_limit"
-        )
+        raise ValidationError(f"unknown roster limit {unknown[0]}", code="unknown_roster_limit")
     defaults = duty_rules.DEFAULT_RULES
     chosen = {
         "max_duty_min": defaults.max_duty_min,
@@ -134,12 +130,8 @@ def create_period(
                 supplied, field=limit_name, minimum=low, maximum=high
             )
     with store.mutation(actor) as who:
-        if store.fetchone(
-            "SELECT id FROM roster_periods WHERE code = ?", (period_code,)
-        ):
-            raise ConflictError(
-                f"roster period {period_code} already exists", code="period_exists"
-            )
+        if store.fetchone("SELECT id FROM roster_periods WHERE code = ?", (period_code,)):
+            raise ConflictError(f"roster period {period_code} already exists", code="period_exists")
         insert_register(
             store,
             who,
@@ -194,9 +186,7 @@ def _advance_period(
                 "UPDATE roster_periods SET status = ?, locked_by = ? WHERE id = ?",
                 (to_status, who, period.id),
             )
-        store.audit(
-            who, f"roster.period_{to_status}", "roster_period", period.code, to_status
-        )
+        store.audit(who, f"roster.period_{to_status}", "roster_period", period.code, to_status)
     return get_period(store, code)
 
 
@@ -250,9 +240,7 @@ def period_detail(store: Store, code: str) -> values.Report:
 
 def get_template(store: Store, code: str) -> RosterTemplate:
     wanted = values.require_code(code, field="template code")
-    template_row = store.fetchone(
-        "SELECT * FROM roster_templates WHERE code = ?", (wanted,)
-    )
+    template_row = store.fetchone("SELECT * FROM roster_templates WHERE code = ?", (wanted,))
     found = records.require_found(
         template_row, f"roster template {wanted} does not exist", "template_not_found"
     )
@@ -273,13 +261,9 @@ def create_template(
             code="bad_roster_pattern",
         )
     if "D" not in marks and "N" not in marks:
-        raise ValidationError(
-            "pattern plans no duties at all", code="bad_roster_pattern"
-        )
+        raise ValidationError("pattern plans no duties at all", code="bad_roster_pattern")
     with store.mutation(actor) as who:
-        if store.fetchone(
-            "SELECT id FROM roster_templates WHERE code = ?", (template_code,)
-        ):
+        if store.fetchone("SELECT id FROM roster_templates WHERE code = ?", (template_code,)):
             raise ConflictError(
                 f"roster template {template_code} already exists",
                 code="template_exists",
@@ -316,9 +300,7 @@ def assign_template(
     with store.mutation(actor) as who:
         period = get_period(store, period_code)
         if period.status == "locked":
-            raise StateError(
-                f"roster period {period.code} is locked", code="roster_locked"
-            )
+            raise StateError(f"roster period {period.code} is locked", code="roster_locked")
         template = get_template(store, template_code)
         assign_member = crew.get_member(store, crew_code)
         if assign_member.role != template.role:
@@ -381,9 +363,7 @@ def template_adherence(store: Store, period_code: str) -> values.Report:
             if worked == expected:
                 matched += 1
             else:
-                mismatches.append(
-                    {"date": day.isoformat(), "expected": expected, "actual": worked}
-                )
+                mismatches.append({"date": day.isoformat(), "expected": expected, "actual": worked})
         total_mismatches += len(mismatches)
         member_entries.append(
             {

@@ -198,9 +198,7 @@ _EXERCISES: dict[str, tuple[int, str, str]] = {
     ),
     "harvest_machinery": (
         12,
-        (
-            "a combine and long trailer use an accommodation crossing at walking pace during harvest"
-        ),
+        ("a combine and long trailer use an accommodation crossing at walking pace during harvest"),
         (
             "gate condition recorded, sighting judged for "
             "slow machinery, closure time priced at tractor "
@@ -209,9 +207,7 @@ _EXERCISES: dict[str, tuple[int, str, str]] = {
     ),
     "ice_flangeway": (
         12,
-        (
-            "ice closes flangeways and road braking distances double on a hill passive crossing"
-        ),
+        ("ice closes flangeways and road braking distances double on a hill passive crossing"),
         (
             "obstruction events recorded, lenses checked "
             "after freezing fog, attendant prioritised to "
@@ -220,9 +216,7 @@ _EXERCISES: dict[str, tuple[int, str, str]] = {
     ),
     "road_diversion": (
         24,
-        (
-            "road works divert buses over a farm crossing for six weeks, doubling the traffic moment"
-        ),
+        ("road works divert buses over a farm crossing for six weeks, doubling the traffic moment"),
         (
             "re-assessment with diverted count stated, "
             "protection standard compared, attendant at "

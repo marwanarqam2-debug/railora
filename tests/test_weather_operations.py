@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from railora_fixtures import DAY
+from test_weather import WeatherTestCase
+
 from railora import weather_activations as activations
 from railora import weather_coverage as coverage
 from railora import weather_outlook as outlook
@@ -10,8 +13,6 @@ from railora import weather_reports as reports
 from railora import weather_scenarios as scenarios
 from railora import weather_seasons as seasons
 from railora.values import parse_clock
-from railora_fixtures import DAY
-from test_weather import WeatherTestCase
 
 
 class ClonePlanTests(WeatherTestCase):
@@ -57,12 +58,8 @@ class ClonePlanTests(WeatherTestCase):
 class ReadingChainTests(WeatherTestCase):
     def test_forecast_supersede_chain_walks_both_ways(self) -> None:
         first = self.reading(kind="forecast", adhesion_risk=60)
-        second = self.reading(
-            kind="forecast", adhesion_risk=75, supersedes=first.reference
-        )
-        third = self.reading(
-            kind="forecast", adhesion_risk=88, supersedes=second.reference
-        )
+        second = self.reading(kind="forecast", adhesion_risk=75, supersedes=first.reference)
+        third = self.reading(kind="forecast", adhesion_risk=88, supersedes=second.reference)
         chain = reports.reading_chain(self.store, second.reference)
         self.assert_fields(
             chain,
@@ -109,9 +106,7 @@ class ExpiryDigestTests(WeatherTestCase):
         self.assertEqual(ending[0]["plan"], "EXPIRY26")  # type: ignore[index]
         self.assertEqual(ending[0]["days_left"], 7)  # type: ignore[index]
         self.assertTrue(ops_digest["partial"])
-        cli_digest = self.cli_partial(
-            "weather", "expiry", "--on", DAY, "--horizon-days", "7"
-        )
+        cli_digest = self.cli_partial("weather", "expiry", "--on", DAY, "--horizon-days", "7")
         self.assertEqual(cli_digest["horizon_days"], 7)
 
     def test_expiry_digest_quiet_outside_horizon(self) -> None:
@@ -124,17 +119,13 @@ class ExpiryDigestTests(WeatherTestCase):
 class SeasonLifecycleTests(WeatherTestCase):
     def test_full_leaf_fall_season_lifecycle(self) -> None:
         ops_plan = self.draft_plan("SEASON26")
-        applied = planning.apply_checklist_template(
-            self.store, "sam", ops_plan.code, owner="sam"
-        )
+        applied = planning.apply_checklist_template(self.store, "sam", ops_plan.code, owner="sam")
         self.assertEqual(applied["created_total"], 6)
         for ops_item in seasons.list_checklist(self.store, plan_code=ops_plan.code):
             self.settle_done(ops_item, on_date="2026-09-30")
         seasons.transition_plan(self.store, "pat", ops_plan.code, "active")
         ops_reading = self.reading(adhesion_risk=86)
-        activation = self.activate(
-            ops_plan, at="06:40", reading_reference=ops_reading.reference
-        )
+        activation = self.activate(ops_plan, at="06:40", reading_reference=ops_reading.reference)
         self.assertEqual(activation.status, "active")
         variant = scenarios.seasonal_variant(self.store, DAY)
         self.assertEqual(variant["activations"], [activation.reference])
@@ -222,9 +213,7 @@ class TreatmentLifecycleTests(WeatherTestCase):
             resolve_disruption=True,
         )
         self.assertEqual(lifted.status, "lifted")
-        ops_recovery = scenarios.recovery_judging(
-            self.store, DAY, at_min=parse_clock("16:30")
-        )
+        ops_recovery = scenarios.recovery_judging(self.store, DAY, at_min=parse_clock("16:30"))
         self.assertEqual(ops_recovery["in_force"], 0)
 
 
@@ -233,9 +222,7 @@ class DiaryTests(WeatherTestCase):
 
         self.restricted_leaf(84)
         self.report("weather", "major", 25, "leaf-fall slipping")
-        self.completed_sanding(
-            start="04:35", end="05:30", completed_end="05:20", sand_kg=485
-        )
+        self.completed_sanding(start="04:35", end="05:30", completed_end="05:20", sand_kg=485)
 
     def test_daily_diary_and_weekly_summary(self) -> None:
         from railora import weather_diary as diary
@@ -289,12 +276,8 @@ class DiaryTests(WeatherTestCase):
         ops_section = diary.section_history(
             self.store, "ALP", "BRK", from_date="2026-12-01", to_date=DAY
         )
-        self.assert_fields(
-            ops_section, section="ALP-BRK", readings=1, restrictions=1, closures=0
-        )
-        station = diary.station_history(
-            self.store, "BRK", from_date="2026-12-01", to_date=DAY
-        )
+        self.assert_fields(ops_section, section="ALP-BRK", readings=1, restrictions=1, closures=0)
+        station = diary.station_history(self.store, "BRK", from_date="2026-12-01", to_date=DAY)
         self.assertEqual(station["station"], "BRK")
         self.assertEqual(station["restrictions_touching"], 1)
         cli_review = self.cli_ok("weather", "season-review", ops_plan.code)
@@ -321,14 +304,10 @@ class SandStockTests(WeatherTestCase):
         from railora import weather_sand as sand
         from railora.errors import ConflictError, ValidationError
 
-        store_row = sand.register_store(
-            self.store, "sam", "BRK", capacity_kg=5000, reorder_kg=1000
-        )
+        store_row = sand.register_store(self.store, "sam", "BRK", capacity_kg=5000, reorder_kg=1000)
         self.assertEqual(store_row.station_code, "BRK")
         with self.assertRaises(ConflictError):
-            sand.register_store(
-                self.store, "sam", "BRK", capacity_kg=4000, reorder_kg=500
-            )
+            sand.register_store(self.store, "sam", "BRK", capacity_kg=4000, reorder_kg=500)
         delivery = sand.deliver(
             self.store,
             "sam",
@@ -365,9 +344,7 @@ class SandStockTests(WeatherTestCase):
         with self.assertRaises(ConflictError):
             issue_against_run(620)
         with self.assertRaises(ValidationError):
-            sand.adjust(
-                self.store, "sam", "BRK", quantity_kg=-80, moved_on=DAY, note=""
-            )
+            sand.adjust(self.store, "sam", "BRK", quantity_kg=-80, moved_on=DAY, note="")
         sand.adjust(
             self.store,
             "sam",
@@ -402,9 +379,7 @@ class SandStockTests(WeatherTestCase):
             "weather", "sand-deliver", "ALP", "--quantity-kg", "1200", "--on", DAY
         )
         self.assertEqual(delivered["quantity_kg"], 1200)
-        issued = self.cli_ok(
-            "weather", "sand-issue", "ALP", "--quantity-kg", "500", "--on", DAY
-        )
+        issued = self.cli_ok("weather", "sand-issue", "ALP", "--quantity-kg", "500", "--on", DAY)
         self.assertEqual(issued["quantity_kg"], -500)
         ops_report = self.cli_partial("weather", "sand-report", "--on", DAY)
         self.assertEqual(ops_report["stores_below_reorder"], ["ALP"])
@@ -443,9 +418,7 @@ class OutlookTests(WeatherTestCase):
             station_code="CRD",
             visibility_m=180,
         )
-        weather_sand.register_store(
-            self.store, "sam", "BRK", capacity_kg=6000, reorder_kg=800
-        )
+        weather_sand.register_store(self.store, "sam", "BRK", capacity_kg=6000, reorder_kg=800)
         weather_sand.deliver(self.store, "sam", "BRK", quantity_kg=2400, moved_on=DAY)
 
     def test_weekly_outlook_and_risk_register(self) -> None:
@@ -492,9 +465,7 @@ class OutlookTests(WeatherTestCase):
     def test_sand_health_and_metrics(self) -> None:
         from railora import weather_sand
 
-        weather_sand.register_store(
-            self.store, "sam", "ALP", capacity_kg=3000, reorder_kg=900
-        )
+        weather_sand.register_store(self.store, "sam", "ALP", capacity_kg=3000, reorder_kg=900)
         weather_sand.deliver(self.store, "sam", "ALP", quantity_kg=700, moved_on=DAY)
         health, metrics = self.health_and_metrics()
         self.assertEqual(health["warnings"]["sand_stores_below_reorder"], 1)
@@ -510,21 +481,15 @@ class ReviewTests(WeatherTestCase):
         from railora import weather_review as review
 
         self.seed_review()
-        restriction = review.restriction_effectiveness(
-            self.store, "2026-12-01", "2026-12-31"
-        )
+        restriction = review.restriction_effectiveness(self.store, "2026-12-01", "2026-12-31")
         self.assertEqual(restriction["restrictions_judged"], 1)
         self.assertEqual(restriction["entries"][0]["phenomenon"], "leaf_fall")  # type: ignore[index]
-        treatment = review.treatment_effectiveness(
-            self.store, "2026-12-01", "2026-12-31"
-        )
+        treatment = review.treatment_effectiveness(self.store, "2026-12-01", "2026-12-31")
         self.assertEqual(treatment["runs_judged"], 0)
         ops_profile = review.phenomenon_profile(
             self.store, "leaf_fall", from_date="2026-12-01", to_date="2026-12-31"
         )
-        self.assert_fields(
-            ops_profile, readings=1, restrictions=1, places_affected=["ALP-BRK"]
-        )
+        self.assert_fields(ops_profile, readings=1, restrictions=1, places_affected=["ALP-BRK"])
         annual = review.annual_review(self.store, 2022)
         self.assert_fields(
             annual, year=2026, dominant_phenomenon="leaf_fall", weather_delay_minutes=40
@@ -628,9 +593,7 @@ class AuditTests(WeatherTestCase):
         ops_digest = audit.audit_digest(self.store, "2026-12-01", DAY)
         self.assertGreaterEqual(ops_digest["findings_total"], 3)
         self.assertTrue(ops_digest["partial"])
-        cli_digest = self.cli_partial(
-            "weather", "audit", "--from", "2026-12-01", "--to", DAY
-        )
+        cli_digest = self.cli_partial("weather", "audit", "--from", "2026-12-01", "--to", DAY)
         self.assertEqual(cli_digest["unanswered_critical"], 1)
 
     def test_sand_reconciliation_and_withdrawn(self) -> None:
@@ -648,9 +611,7 @@ class AuditTests(WeatherTestCase):
         )
         withdrawn = audit.withdrawn_triggers(self.store)
         self.assertEqual(withdrawn["withdrawn_total"], 0)
-        cli_sand = self.cli_partial(
-            "weather", "audit-sand", "--from", "2026-12-01", "--to", DAY
-        )
+        cli_sand = self.cli_partial("weather", "audit-sand", "--from", "2026-12-01", "--to", DAY)
         self.assertEqual(cli_sand["difference_kg"], 540)
 
 
@@ -673,9 +634,7 @@ class NoticeTests(WeatherTestCase):
             restriction_reference=restriction.reference,
         )
         self.assertEqual(ops_notice.status, "draft")
-        published = notices.publish_notice(
-            self.store, "sam", ops_notice.reference, on_date=DAY
-        )
+        published = notices.publish_notice(self.store, "sam", ops_notice.reference, on_date=DAY)
         self.assertEqual(published.status, "published")
         ops_digest = notices.notice_digest(self.store, DAY)
         self.assertEqual(ops_digest["published_total"], 1)
@@ -685,9 +644,7 @@ class NoticeTests(WeatherTestCase):
         )
         self.assertEqual(withdrawn.status, "withdrawn")
         with self.assertRaises(RailoraError):
-            notices.withdraw_notice(
-                self.store, "pat", ops_notice.reference, reason="again"
-            )
+            notices.withdraw_notice(self.store, "pat", ops_notice.reference, reason="again")
         cli_notice = self.cli_ok(
             "weather",
             "notice-draft",
@@ -726,12 +683,8 @@ class NoticeTests(WeatherTestCase):
         )
         with self.assertRaises(RailoraError):
             notices.publish_notice(self.store, "sam", ops_notice.reference, on_date=DAY)
-        published = notices.publish_notice(
-            self.store, "pat", ops_notice.reference, on_date=DAY
-        )
+        published = notices.publish_notice(self.store, "pat", ops_notice.reference, on_date=DAY)
         self.assertEqual(published.published_by, "pat")
         expired = notices.expire_notices(self.store, "sam", on_date="2026-12-26")
         self.assertEqual(expired["expired"], [ops_notice.reference])
-        self.assertEqual(
-            notices.get_notice(self.store, ops_notice.reference).status, "expired"
-        )
+        self.assertEqual(notices.get_notice(self.store, ops_notice.reference).status, "expired")

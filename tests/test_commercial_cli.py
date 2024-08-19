@@ -17,9 +17,7 @@ class CommercialCliTests(TicketingTestCase):
     seats = 10
 
     def test_fare_add_list_and_quote(self) -> None:
-        added = self.cli_ok(
-            "fare", "add", "ADV", "Advance", "--base", "4.00", "--per-zone", "2.50"
-        )
+        added = self.cli_ok("fare", "add", "ADV", "Advance", "--base", "4.00", "--per-zone", "2.50")
         self.assertEqual(added["code"], "ADV")
         self.assertEqual(added["base"], "4.00")
         self.assertEqual(added["per_zone"], "2.50")
@@ -52,9 +50,7 @@ class CommercialCliTests(TicketingTestCase):
         self.assertEqual(status, 1)
 
     def test_ticket_sell_unknown_fare_is_a_negative_answer(self) -> None:
-        status, _payload = self.run_cli(
-            "ticket", "sell", "IC1", DAY, "NOPE", "ALP", "CRD"
-        )
+        status, _payload = self.run_cli("ticket", "sell", "IC1", DAY, "NOPE", "ALP", "CRD")
         self.assertEqual(status, 1)
 
     def test_penalty_issue_list_and_show(self) -> None:

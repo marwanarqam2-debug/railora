@@ -28,8 +28,10 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # moves between roads worked by a driver and a shunter.
             # Units gain a length so road capacity is physical, not a
             # vehicle count; existing units default to 20 m.
-            "ALTER TABLE stock_units ADD COLUMN length_m INTEGER "
-            "NOT NULL DEFAULT 20 CHECK (length_m BETWEEN 5 AND 400)",
+            (
+                "ALTER TABLE stock_units ADD COLUMN length_m INTEGER "
+                "NOT NULL DEFAULT 20 CHECK (length_m BETWEEN 5 AND 400)"
+            ),
             f"""
             CREATE TABLE depots (
                 {ms.CODE_PK}
@@ -74,8 +76,10 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK ((departed_on IS NULL) = (departed_min IS NULL))
             )
             """,
-            "CREATE UNIQUE INDEX stabling_live_unit_idx "
-            "ON stabling_allocations(unit_id) WHERE status = 'stabled'",
+            (
+                "CREATE UNIQUE INDEX stabling_live_unit_idx "
+                "ON stabling_allocations(unit_id) WHERE status = 'stabled'"
+            ),
             f"""
             CREATE TABLE shunt_moves (
                 {ms.REFERENCE_ID}
@@ -199,14 +203,22 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """,
             "CREATE INDEX assets_section_idx ON infrastructure_assets(section_id, status)",
             "CREATE INDEX assets_station_idx ON infrastructure_assets(station_code, status)",
-            "CREATE INDEX asset_inspections_asset_idx "
-            "ON asset_inspections(asset_code, inspected_on DESC, id DESC)",
-            "CREATE INDEX asset_work_orders_asset_idx "
-            "ON asset_work_orders(asset_code, status, due_on)",
-            "CREATE INDEX asset_work_orders_possession_idx "
-            "ON asset_work_orders(possession_id, status)",
-            "CREATE INDEX speed_restrictions_section_idx "
-            "ON speed_restrictions(section_id, status, expires_on)",
+            (
+                "CREATE INDEX asset_inspections_asset_idx "
+                "ON asset_inspections(asset_code, inspected_on DESC, id DESC)"
+            ),
+            (
+                "CREATE INDEX asset_work_orders_asset_idx "
+                "ON asset_work_orders(asset_code, status, due_on)"
+            ),
+            (
+                "CREATE INDEX asset_work_orders_possession_idx "
+                "ON asset_work_orders(possession_id, status)"
+            ),
+            (
+                "CREATE INDEX speed_restrictions_section_idx "
+                "ON speed_restrictions(section_id, status, expires_on)"
+            ),
         ),
     ),
     (
@@ -324,12 +336,18 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """,
             "CREATE INDEX signals_section_idx ON signals(section_id, status)",
             "CREATE INDEX signals_station_idx ON signals(station_code, status)",
-            "CREATE INDEX signal_failures_signal_idx "
-            "ON signal_failures(signal_code, status, reported_on)",
-            "CREATE INDEX interlocking_routes_section_idx "
-            "ON interlocking_routes(section_id, route_date, status)",
-            "CREATE INDEX degraded_auth_section_idx "
-            "ON degraded_authorisations(section_id, auth_date, status)",
+            (
+                "CREATE INDEX signal_failures_signal_idx "
+                "ON signal_failures(signal_code, status, reported_on)"
+            ),
+            (
+                "CREATE INDEX interlocking_routes_section_idx "
+                "ON interlocking_routes(section_id, route_date, status)"
+            ),
+            (
+                "CREATE INDEX degraded_auth_section_idx "
+                "ON degraded_authorisations(section_id, auth_date, status)"
+            ),
             "CREATE INDEX spad_events_signal_idx ON spad_events(signal_code, occurred_on)",
             "CREATE INDEX spad_events_service_idx ON spad_events(service_id)",
         ),
@@ -523,20 +541,32 @@ NEWEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     OR (ended_on = activated_on AND ended_min > activated_min))
             )
             """,
-            "CREATE INDEX weather_readings_place_idx "
-            "ON weather_readings(section_id, station_code, valid_on, status)",
-            "CREATE INDEX weather_readings_phenomenon_idx "
-            "ON weather_readings(phenomenon, valid_on, status)",
-            "CREATE INDEX weather_restrictions_section_idx "
-            "ON weather_restrictions(section_id, status, imposed_on)",
-            "CREATE INDEX weather_restrictions_reading_idx "
-            "ON weather_restrictions(reading_id, status)",
+            (
+                "CREATE INDEX weather_readings_place_idx "
+                "ON weather_readings(section_id, station_code, valid_on, status)"
+            ),
+            (
+                "CREATE INDEX weather_readings_phenomenon_idx "
+                "ON weather_readings(phenomenon, valid_on, status)"
+            ),
+            (
+                "CREATE INDEX weather_restrictions_section_idx "
+                "ON weather_restrictions(section_id, status, imposed_on)"
+            ),
+            (
+                "CREATE INDEX weather_restrictions_reading_idx "
+                "ON weather_restrictions(reading_id, status)"
+            ),
             "CREATE INDEX treatment_runs_section_idx ON treatment_runs(section_id, run_on, status)",
             "CREATE INDEX treatment_runs_unit_idx ON treatment_runs(unit_code, run_on, status)",
-            "CREATE INDEX seasonal_checklist_plan_idx "
-            "ON seasonal_checklist_items(plan_code, status, due_on)",
-            "CREATE INDEX seasonal_activations_plan_idx "
-            "ON seasonal_activations(plan_code, status, activated_on)",
+            (
+                "CREATE INDEX seasonal_checklist_plan_idx "
+                "ON seasonal_checklist_items(plan_code, status, due_on)"
+            ),
+            (
+                "CREATE INDEX seasonal_activations_plan_idx "
+                "ON seasonal_activations(plan_code, status, activated_on)"
+            ),
         ),
     ),
 )

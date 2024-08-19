@@ -49,9 +49,7 @@ class EnergyCliTests(ServiceTestCase):
             "BRK",
         )
         self.assert_fields(meter, code="MTR9", kind="section", status="active")
-        self.cli_ok(
-            "energy", "reading-add", "MTR9", "--on", "2026-12-20", "--kwh", "1000.5"
-        )
+        self.cli_ok("energy", "reading-add", "MTR9", "--on", "2026-12-20", "--kwh", "1000.5")
         self.cli_ok(
             "energy",
             "reading-add",
@@ -65,9 +63,7 @@ class EnergyCliTests(ServiceTestCase):
         )
         readings = self.cli_list("energy", "reading-list", "MTR9")
         self.assertEqual(len(readings), 2)
-        usage = self.cli_ok(
-            "energy", "meter-usage", "MTR9", "--from", "2026-12-20", "--to", DAY
-        )
+        usage = self.cli_ok("energy", "meter-usage", "MTR9", "--from", "2026-12-20", "--to", DAY)
         self.assertIn("227", str(usage))
         retired = self.cli_ok("energy", "meter-retire", "MTR9")
         self.assertEqual(retired["status"], "retired")

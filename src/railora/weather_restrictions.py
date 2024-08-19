@@ -75,18 +75,16 @@ class WeatherRestriction(records.ReferencedRecord):
         return weather.moment(self.expires_on, self.expires_min)
 
     def in_force(self, day: str, minute: int) -> bool:
-        return self.status == "active" and self.starts_at <= weather.moment(
-            day, minute
-        ) < (weather.moment(self.expires_on, self.expires_min))
+        return self.status == "active" and self.starts_at <= weather.moment(day, minute) < (
+            weather.moment(self.expires_on, self.expires_min)
+        )
 
     def presentation_extra(self) -> values.Report:
         return {
             "imposed_at": values.format_clock(self.imposed_min),
             "expires_at": values.format_clock(self.expires_min),
             "lifted_at": (
-                values.format_clock(self.lifted_min)
-                if self.lifted_min is not None
-                else None
+                values.format_clock(self.lifted_min) if self.lifted_min is not None else None
             ),
             "duration_minutes": self.ends_at - self.starts_at,
         }
@@ -118,9 +116,7 @@ def _judged_limit(
     assessed = reading.assessment
     if closure:
         if limit_kmh is not None:
-            raise ValidationError(
-                "a closure has no speed limit", code="weather_closure"
-            )
+            raise ValidationError("a closure has no speed limit", code="weather_closure")
         if not assessed.closure:
             raise ValidationError(
                 f"{reading.phenomenon} reading {reading.reference} does not warrant closure: "
@@ -231,9 +227,7 @@ def impose_restriction(
             code="weather_possession",
         )
     with store.mutation(actor) as who:
-        restrictions_reading = weather.active_reading(
-            store, reading_reference, "restricted under"
-        )
+        restrictions_reading = weather.active_reading(store, reading_reference, "restricted under")
         restrictions_section = weather.section_for_reading(
             store, restrictions_reading, section_from, section_to
         )
@@ -243,9 +237,7 @@ def impose_restriction(
         reading_start = weather.moment(
             restrictions_reading.valid_on, restrictions_reading.start_min
         )
-        reading_end = weather.moment(
-            restrictions_reading.valid_on, restrictions_reading.end_min
-        )
+        reading_end = weather.moment(restrictions_reading.valid_on, restrictions_reading.end_min)
         if not (starts_at < reading_end and reading_start < expires_at):
             raise ValidationError(
                 f"the window does not overlap reading {restrictions_reading.reference} "
@@ -262,8 +254,7 @@ def impose_restriction(
                 section_from=restrictions_section.from_code,
                 section_to=restrictions_section.to_code,
             )
-            if restrictions_row.starts_at < expires_at
-            and starts_at < restrictions_row.ends_at
+            if restrictions_row.starts_at < expires_at and starts_at < restrictions_row.ends_at
         ]
         for other in overlapping:
             if other.reading_id == restrictions_reading.id:

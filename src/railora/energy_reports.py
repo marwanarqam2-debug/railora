@@ -61,14 +61,10 @@ def _group(row: sqlite3.Row, *keys: str) -> values.Report:
     entry["net"] = format_milli(net)
     entry["cost"] = format_money(records.as_int(entry["cost_cents"]))
     entry["carbon_kg"] = round(records.as_int(entry["carbon_grams"]) / 1000, 3)
-    entry["variance_percent"] = (
-        round((net - expected) * 100 / expected, 1) if expected else 0.0
-    )
+    entry["variance_percent"] = round((net - expected) * 100 / expected, 1) if expected else 0.0
     entry["cost_cents_per_service_km"] = (
         round(
-            records.as_int(entry["cost_cents"])
-            * 1000
-            / records.as_int(entry["distance_m"]),
+            records.as_int(entry["cost_cents"]) * 1000 / records.as_int(entry["distance_m"]),
             2,
         )
         if records.as_int(entry["distance_m"])
@@ -88,11 +84,7 @@ def energy_report(store: Store, from_date: str, to_date: str) -> values.Report:
     start, end = parse_date_range(from_date, to_date, max_days=366)
     bounds = (start.isoformat(), end.isoformat())
     by_kind = store.query(
-        "SELECT c.kind AS kind, "
-        + _AGGREGATE
-        + _FROM
-        + _WHERE
-        + "GROUP BY c.kind ORDER BY c.kind",
+        "SELECT c.kind AS kind, " + _AGGREGATE + _FROM + _WHERE + "GROUP BY c.kind ORDER BY c.kind",
         bounds,
         lambda row: _group(row, "kind"),
     )
@@ -110,9 +102,7 @@ def energy_report(store: Store, from_date: str, to_date: str) -> values.Report:
         bounds,
         lambda row: _corridor_group(row),
     )
-    totals = {
-        field: sum(records.as_int(g[field]) for g in by_kind) for field in _TOTALS
-    }
+    totals = {field: sum(records.as_int(g[field]) for g in by_kind) for field in _TOTALS}
     expected = totals["expected_milli"]
     return range_entry(
         start,
@@ -122,9 +112,7 @@ def energy_report(store: Store, from_date: str, to_date: str) -> values.Report:
         cost=format_money(totals["cost_cents"]),
         carbon_kg=round(totals["carbon_grams"] / 1000, 3),
         variance_percent=(
-            round((totals["net_milli"] - expected) * 100 / expected, 1)
-            if expected
-            else 0.0
+            round((totals["net_milli"] - expected) * 100 / expected, 1) if expected else 0.0
         ),
         by_kind=by_kind,
         by_service=by_service,

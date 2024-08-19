@@ -56,11 +56,7 @@ list_rules = records.list_factory(
     "SELECT * FROM dg_segregation_rules ",
     _rule_from_row,
     "hazard_a, hazard_b",
-    (
-        *choice_filters(
-            ("status", "status", RULE_STATUSES), ("rule", "rule", RULE_KINDS)
-        ),
-    ),
+    (*choice_filters(("status", "status", RULE_STATUSES), ("rule", "rule", RULE_KINDS)),),
 )
 
 
@@ -141,9 +137,7 @@ def retire_rule(store: Store, actor: str | None, reference: str) -> SegregationR
     with store.mutation(actor) as who:
         rule = get_rule(store, reference)
         if rule.status != "active":
-            raise StateError(
-                f"rule {rule.reference} is already retired", code="dg_rule_retired"
-            )
+            raise StateError(f"rule {rule.reference} is already retired", code="dg_rule_retired")
         records.update_status(
             store,
             who,
@@ -156,10 +150,7 @@ def retire_rule(store: Store, actor: str | None, reference: str) -> SegregationR
 
 
 def active_rules(store: Store) -> dict[tuple[str, str], SegregationRule]:
-    return {
-        (rule.hazard_a, rule.hazard_b): rule
-        for rule in list_rules(store, status="active")
-    }
+    return {(rule.hazard_a, rule.hazard_b): rule for rule in list_rules(store, status="active")}
 
 
 @dataclass(frozen=True)
@@ -174,9 +165,7 @@ def judge_consist(store: Store, entries: list[ConsistEntry]) -> values.Report:
     """Judge an ordered consist against every active segregation rule."""
     judged = [
         ConsistEntry(
-            values.require_choice(
-                entry.hazard_class, HAZARD_CLASSES, field="hazard_class"
-            ),
+            values.require_choice(entry.hazard_class, HAZARD_CLASSES, field="hazard_class"),
             entry.wagon,
         )
         for entry in entries
@@ -239,9 +228,7 @@ def require_segregated(store: Store, hazards: list[str]) -> None:
     """
     verdict = judge_consist(store, [ConsistEntry(hazard) for hazard in hazards])
     forbidden = [
-        row
-        for row in values.report_rows(verdict["violations"])
-        if row["rule_kind"] == "forbidden"
+        row for row in values.report_rows(verdict["violations"]) if row["rule_kind"] == "forbidden"
     ]
     if forbidden:
         first = forbidden[0]
@@ -289,9 +276,7 @@ def check_load(store: Store, load_reference: str) -> values.Report:
         wagon_code = str(assignment["unit_code"]) if assignment is not None else None
         entries.append(ConsistEntry(str(member["hazard_class"]), wagon_code))
         if wagon_code is not None:
-            profile = wagons.profile_or_none(
-                store, wagons.require_wagon(store, wagon_code).id
-            )
+            profile = wagons.profile_or_none(store, wagons.require_wagon(store, wagon_code).id)
             if profile is None:
                 placard_problems.append(
                     {

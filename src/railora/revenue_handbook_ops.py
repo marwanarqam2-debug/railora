@@ -9,8 +9,7 @@ repaired after complaints. Every command named is a leaf of the
 
 from __future__ import annotations
 
-import railora.reference_table as reference_table
-import railora.values as values
+from railora import reference_table, values
 
 OPS_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
     {
@@ -119,8 +118,10 @@ OPS_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
                 "nobody reaches break-even on is a donation request, "
                 "a pass everyone beats is singles revenue forgone."
             ),
-            "revenue pass-compare ADV21 ALP CRD --travel 2027-02-01 "
-            "--purchase 2027-01-01 --duration-days 30 --trips-per-week 5",
+            (
+                "revenue pass-compare ADV21 ALP CRD --travel 2027-02-01 "
+                "--purchase 2027-01-01 --duration-days 30 --trips-per-week 5"
+            ),
         ),
         "evasion_review_routine": (
             "The evasion review",
@@ -159,8 +160,10 @@ OPS_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
                 "at once, and state per-person and party totals. A "
                 "party split by a cap hears it before payment."
             ),
-            "revenue group-quote ADV21 ALP CRD --travel 2027-02-01 "
-            "--purchase 2027-01-01 --party 12 --service IC1",
+            (
+                "revenue group-quote ADV21 ALP CRD --travel 2027-02-01 "
+                "--purchase 2027-01-01 --party 12 --service IC1"
+            ),
         ),
         "snapshot_handover_routine": (
             "The snapshot handover",

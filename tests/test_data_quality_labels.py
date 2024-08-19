@@ -8,9 +8,10 @@ and only its register can say what the label or year should be.
 
 from __future__ import annotations
 
-from railora import data_quality
 from railora_fixtures import ServiceTestCase
 from test_data_quality_refs import findings_for
+
+from railora import data_quality
 
 
 class BlankLabelTests(ServiceTestCase):
@@ -26,9 +27,7 @@ class BlankLabelTests(ServiceTestCase):
 
     def test_seeded_labels_are_all_present(self) -> None:
         self.assertEqual(
-            data_quality.blank_label_checks(
-                self.store, data_quality._schema(self.store)
-            ),
+            data_quality.blank_label_checks(self.store, data_quality._schema(self.store)),
             [],
         )
 
@@ -57,9 +56,7 @@ class ImplausibleYearTests(ServiceTestCase):
     def test_plausible_programme_years_pass(self) -> None:
         self.seed_programme(2027)
         self.assertEqual(
-            data_quality.implausible_year_checks(
-                self.store, data_quality._schema(self.store)
-            ),
+            data_quality.implausible_year_checks(self.store, data_quality._schema(self.store)),
             [],
         )
         self.assertEqual(data_quality.YEAR_BOUNDS, (1800, 2200))

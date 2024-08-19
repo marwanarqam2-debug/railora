@@ -13,21 +13,15 @@ SEASON_TERMS: dict[str, values.Report] = reference_table.glossary_table(
     {
         "advance_season": (
             "advance season",
-            (
-                "Weeks before holiday travel when advance entries and quotas shape the train's mix."
-            ),
+            ("Weeks before holiday travel when advance entries and quotas shape the train's mix."),
         ),
         "peak_season": (
             "peak season",
-            (
-                "Full trains and peak rules firing together, bounded by the price ceiling."
-            ),
+            ("Full trains and peak rules firing together, bounded by the price ceiling."),
         ),
         "quiet_month": (
             "quiet month",
-            (
-                "Low load judged by offpeak rules; discounted seats earn more than empty ones."
-            ),
+            ("Low load judged by offpeak rules; discounted seats earn more than empty ones."),
         ),
         "settlement_rhythm": (
             "settlement rhythm",
@@ -38,9 +32,7 @@ SEASON_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "seasonal_basis": (
             "seasonal basis",
-            (
-                "A forecast claiming last year's shape, judged by calibration when the season lands."
-            ),
+            ("A forecast claiming last year's shape, judged by calibration when the season lands."),
         ),
         "renewal_season": (
             "renewal season",
@@ -51,15 +43,11 @@ SEASON_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "expiry_season": (
             "expiry season",
-            (
-                "When points and entries lapse; successors and warnings arrive before the date does."
-            ),
+            ("When points and entries lapse; successors and warnings arrive before the date does."),
         ),
         "survey_season": (
             "survey season",
-            (
-                "Measuring evasion after inspection or fare changes, accepted before quoted."
-            ),
+            ("Measuring evasion after inspection or fare changes, accepted before quoted."),
         ),
         "refund_peak": (
             "refund peak",
@@ -70,9 +58,7 @@ SEASON_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "year_close": (
             "year close",
-            (
-                "Mix, yield, calibration and settled history gathered once and signed for the year."
-            ),
+            ("Mix, yield, calibration and settled history gathered once and signed for the year."),
         ),
         "successor_season": (
             "successor season",
@@ -90,15 +76,11 @@ SEASON_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "corporate_year_end_term": (
             "corporate year end",
-            (
-                "Ageing, concentration and fitted limits read before statements close the year."
-            ),
+            ("Ageing, concentration and fitted limits read before statements close the year."),
         ),
         "timetable_season": (
             "timetable season",
-            (
-                "New services priced, capped and covered before passengers meet their fares."
-            ),
+            ("New services priced, capped and covered before passengers meet their fares."),
         ),
     }
 )

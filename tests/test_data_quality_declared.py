@@ -8,9 +8,10 @@ column and the neighbours it must leave alone.
 
 from __future__ import annotations
 
-from railora import data_quality
 from railora_fixtures import RailoraTestCase
 from test_data_quality_refs import ScratchCase, findings_for
+
+from railora import data_quality
 
 
 class BlankSuffixedStatusTests(ScratchCase):
@@ -151,6 +152,4 @@ class DeclaredFamilyWiringTests(RailoraTestCase):
         )
         catalogue = list(data_quality.check_names())
         self.assertTrue(set(declared) <= set(catalogue))
-        self.assertLess(
-            catalogue.index("malformed_checksum"), catalogue.index(declared[0])
-        )
+        self.assertLess(catalogue.index("malformed_checksum"), catalogue.index(declared[0]))

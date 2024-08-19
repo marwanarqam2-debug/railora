@@ -9,8 +9,9 @@ actor names or row contents.
 
 from __future__ import annotations
 
-from railora import diagnostics
 from railora_fixtures import ServiceTestCase
+
+from railora import diagnostics
 
 
 class AuditSummaryTests(ServiceTestCase):

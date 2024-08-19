@@ -219,9 +219,7 @@ def payload_fingerprint(payload: Any) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def validate_payload(
-    payload: Any, *, export_format: str, export_version: int
-) -> values.Report:
+def validate_payload(payload: Any, *, export_format: str, export_version: int) -> values.Report:
     """Validate an import payload against the contract, importing nothing.
 
     Answers ``partial: true`` with every problem by array, row and
@@ -234,18 +232,14 @@ def validate_payload(
     if not isinstance(payload, dict):
         return {
             "valid": False,
-            "problems": [
-                contract_validation.problem("", 0, "", "payload must be an object")
-            ],
+            "problems": [contract_validation.problem("", 0, "", "payload must be an object")],
             "problem_count": 1,
             "partial": True,
             "payload_sha256": payload_fingerprint(payload),
         }
     if payload.get("format") != export_format:
         contract_problems.append(
-            contract_validation.problem(
-                "", 0, "format", f"format must be {export_format!r}"
-            )
+            contract_validation.problem("", 0, "format", f"format must be {export_format!r}")
         )
     if payload.get("version") != export_version:
         contract_problems.append(

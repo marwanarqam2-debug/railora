@@ -33,9 +33,7 @@ def inventory_row(
     )
 
 
-def bucket_rows(
-    store: Store, dated: timetable.Service, bucket_class: str
-) -> list[sqlite3.Row]:
+def bucket_rows(store: Store, dated: timetable.Service, bucket_class: str) -> list[sqlite3.Row]:
     return store.fetchall(
         "SELECT * FROM fare_buckets WHERE service_code = ? AND service_date = ? "
         "AND travel_class = ? ORDER BY rank",
@@ -65,9 +63,7 @@ def sold_count(sales: Sales) -> int:
 def nested_sold(sales: Sales, buckets: list[sqlite3.Row], rank: int) -> int:
     """Sales in buckets at or below ``rank``: what a nested limit caps."""
     return sum(
-        sales.get(str(b["bucket_code"]), (0, 0))[0]
-        for b in buckets
-        if int(b["rank"]) >= rank
+        sales.get(str(b["bucket_code"]), (0, 0))[0] for b in buckets if int(b["rank"]) >= rank
     )
 
 

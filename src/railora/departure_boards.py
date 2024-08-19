@@ -114,27 +114,17 @@ def board(store: Store, request: BoardRequest) -> values.Report:
             for record in running.live_records(store, service)
         }
         for stop in service.stops:
-            planned = (
-                stop.departure_min if event_kind == "departure" else stop.arrival_min
-            )
+            planned = stop.departure_min if event_kind == "departure" else stop.arrival_min
             if stop.station_code != station.code or planned is None:
                 continue
             if wanted_platform is not None and stop.platform != wanted_platform:
                 continue
             record = actuals.get((stop.seq, event_kind))
-            expected, basis = _expected_min(
-                store, service, stop, event_kind, planned, alteration
-            )
+            expected, basis = _expected_min(store, service, stop, event_kind, planned, alteration)
             shown_min = record.actual_min if record is not None else expected
-            if (
-                not moment <= shown_min < moment + window
-                and service.status != "cancelled"
-            ):
+            if not moment <= shown_min < moment + window and service.status != "cancelled":
                 continue
-            if (
-                service.status == "cancelled"
-                and not moment <= planned < moment + window
-            ):
+            if service.status == "cancelled" and not moment <= planned < moment + window:
                 continue
             delay = shown_min - planned
             if service.status == "cancelled":
@@ -160,8 +150,7 @@ def board(store: Store, request: BoardRequest) -> values.Report:
                         "origin": service.origin,
                         "destination": (
                             alteration["at_station"]
-                            if alteration is not None
-                            and alteration["kind"] == "short_turn"
+                            if alteration is not None and alteration["kind"] == "short_turn"
                             else service.destination
                         ),
                         "platform": stop.platform,
@@ -172,9 +161,7 @@ def board(store: Store, request: BoardRequest) -> values.Report:
                         "planned": values.format_clock(planned),
                         "expected": values.format_clock(expected),
                         "actual": (
-                            values.format_clock(record.actual_min)
-                            if record is not None
-                            else None
+                            values.format_clock(record.actual_min) if record is not None else None
                         ),
                         "delay_min": delay,
                         "status": status,
@@ -186,9 +173,7 @@ def board(store: Store, request: BoardRequest) -> values.Report:
             )
     rows.sort(key=lambda item: (item[0], item[1]))
     shown = [entry for _minute, _code, entry in rows[:capped]]
-    notices = passenger_notices.live_notices(
-        store, day, at_min=moment, station_code=station.code
-    )
+    notices = passenger_notices.live_notices(store, day, at_min=moment, station_code=station.code)
     return {
         "station": station.code,
         "on": day,

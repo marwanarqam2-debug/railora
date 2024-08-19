@@ -41,10 +41,7 @@ def _tickets_by_service(store: Store, service_date: str) -> dict[str, values.Rep
         "GROUP BY s.code",
         (service_date,),
     )
-    return {
-        str(passengers_row["service"]): passengers_row
-        for passengers_row in passengers_rows
-    }
+    return {str(passengers_row["service"]): passengers_row for passengers_row in passengers_rows}
 
 
 def passenger_impact(store: Store, on_date: str) -> values.Report:
@@ -63,12 +60,8 @@ def passenger_impact(store: Store, on_date: str) -> values.Report:
             restriction.section.split("-")[0],
             restriction.section.split("-")[1],
             on_date=judged_day,
-            start_min=restriction.imposed_min
-            if restriction.imposed_on == judged_day
-            else 0,
-            end_min=restriction.expires_min
-            if restriction.expires_on == judged_day
-            else 1439,
+            start_min=restriction.imposed_min if restriction.imposed_on == judged_day else 0,
+            end_min=restriction.expires_min if restriction.expires_on == judged_day else 1439,
             limit_kmh=restriction.limit_kmh,
             closure=restriction.kind == "closure",
         )
@@ -105,8 +98,7 @@ def passenger_impact(store: Store, on_date: str) -> values.Report:
         "services_caught": len(passengers_services),
         "services": passengers_services,
         "passengers_affected": sum(
-            records.as_int(passengers_entry["tickets"])
-            for passengers_entry in passengers_services
+            records.as_int(passengers_entry["tickets"]) for passengers_entry in passengers_services
         ),
         "revenue_at_risk_cents": sum(
             records.as_int(passengers_entry["revenue_cents"])
@@ -117,8 +109,7 @@ def passenger_impact(store: Store, on_date: str) -> values.Report:
             for passengers_entry in passengers_services
         ),
         "partial": any(
-            passengers_entry["kind"] == "closure"
-            for passengers_entry in passengers_services
+            passengers_entry["kind"] == "closure" for passengers_entry in passengers_services
         ),
     }
 
@@ -164,8 +155,7 @@ def station_passenger_exposure(store: Store, on_date: str) -> values.Report:
         "on": judged_day,
         "stations": passengers_stations,
         "passengers_booked": sum(
-            records.as_int(passengers_entry["tickets"])
-            for passengers_entry in passengers_stations
+            records.as_int(passengers_entry["tickets"]) for passengers_entry in passengers_stations
         ),
         "busy_stations_without_notice": unadvised,
         "partial": bool(unadvised),

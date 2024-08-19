@@ -20,9 +20,7 @@ GOVERNANCE_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "frozen_promise": (
             "frozen promise",
-            (
-                "An active refund ladder never edited under tickets already sold against it."
-            ),
+            ("An active refund ladder never edited under tickets already sold against it."),
         ),
         "stated_claim": (
             "stated claim",
@@ -33,9 +31,7 @@ GOVERNANCE_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "dated_settlement": (
             "dated settlement",
-            (
-                "Closing an approved run on a stated date from frozen lines, traceable to payment."
-            ),
+            ("Closing an approved run on a stated date from frozen lines, traceable to payment."),
         ),
         "credit_governance": (
             "credit governance",
@@ -47,39 +43,27 @@ GOVERNANCE_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "rule_governance_term": (
             "rule governance",
-            (
-                "Approved rules only move prices, inside floor and ceiling bounds stated in quotes."
-            ),
+            ("Approved rules only move prices, inside floor and ceiling bounds stated in quotes."),
         ),
         "contract_governance_term": (
             "contract governance",
-            (
-                "Snapshot shape drift-guarded by test before counterparties receive data."
-            ),
+            ("Snapshot shape drift-guarded by test before counterparties receive data."),
         ),
         "survey_governance_term": (
             "survey governance",
-            (
-                "Only accepted surveys price leakage; estimates labelled wherever quoted."
-            ),
+            ("Only accepted surveys price leakage; estimates labelled wherever quoted."),
         ),
         "channel_coverage": (
             "channel coverage",
-            (
-                "Every sales channel carrying live entries or named uncovered on its board."
-            ),
+            ("Every sales channel carrying live entries or named uncovered on its board."),
         ),
         "offer_sizing": (
             "offer sizing",
-            (
-                "Loyalty rules matched to rewarded audience, points liability carried openly."
-            ),
+            ("Loyalty rules matched to rewarded audience, points liability carried openly."),
         ),
         "control_evidence": (
             "control evidence",
-            (
-                "Audit actions showing creator and approver, so segregation is proven, not asserted."
-            ),
+            ("Audit actions showing creator and approver, so segregation is proven, not asserted."),
         ),
     }
 )

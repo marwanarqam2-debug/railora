@@ -21,14 +21,6 @@ from datetime import date, timedelta
 from railora import assets, crossings, network, records, values
 from railora.errors import ConflictError, StateError, ValidationError
 from railora.store import Store, utc_now_iso
-from railora.trespass import TRESPASS_KINDS as TRESPASS_KINDS
-from railora.trespass import TRESPASS_STATUSES as TRESPASS_STATUSES
-from railora.trespass import TrespassReport as TrespassReport
-from railora.trespass import close_trespass as close_trespass
-from railora.trespass import get_trespass as get_trespass
-from railora.trespass import list_trespass as list_trespass
-from railora.trespass import report_trespass as report_trespass
-from railora.trespass import trespass_hotspots as trespass_hotspots
 
 INSPECTION_KINDS = ("fencing", "boundary", "vegetation")
 SIDES = ("up", "down", "both")
@@ -115,9 +107,7 @@ def record_inspection(
     remedial_due_on: str | None = None,
 ) -> LinesideInspection:
     """Record one lineside inspection over a measured stretch."""
-    chosen_kind = values.require_choice(
-        inspection_kind, INSPECTION_KINDS, field="inspection kind"
-    )
+    chosen_kind = values.require_choice(inspection_kind, INSPECTION_KINDS, field="inspection kind")
     chosen_side = values.require_choice(side, SIDES, field="side")
     grade = assets.require_condition(condition_grade)
     start_m = values.int_range(from_m, "from_m", 0, 500000)
@@ -160,9 +150,7 @@ def record_inspection(
             code="lineside_sighting_crossing",
         )
     stated_due = (
-        values.parse_date(remedial_due_on, field="remedial_due_on")
-        if remedial_due_on
-        else None
+        values.parse_date(remedial_due_on, field="remedial_due_on") if remedial_due_on else None
     )
     if grade == "good" and stated_due is not None:
         raise ValidationError(
@@ -282,9 +270,7 @@ def list_inspections(
 ) -> list[LinesideInspection]:
     """Lineside inspections, open remedial debt first, optionally filtered."""
     filters = (
-        values.choice_or_none(
-            inspection_kind, INSPECTION_KINDS, field="inspection kind"
-        ),
+        values.choice_or_none(inspection_kind, INSPECTION_KINDS, field="inspection kind"),
         values.choice_or_none(remedial, REMEDIAL_STATUSES, field="remedial status"),
         network.section_filter_id(store, section_from, section_to),
         crossings.crossing_code_or_none(store, inspection_crossing),

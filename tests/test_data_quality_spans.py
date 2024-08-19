@@ -8,9 +8,10 @@ column and the neighbours it must leave alone.
 
 from __future__ import annotations
 
-from railora.data_quality_spans import SPANS_FAMILIES
 from railora_fixtures import RailoraTestCase
 from test_data_quality_refs import ScratchCase, assert_families_wired, findings_for
+
+from railora.data_quality_spans import SPANS_FAMILIES
 
 
 class SpansFamilyWiringTests(RailoraTestCase):

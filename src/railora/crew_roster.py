@@ -61,9 +61,7 @@ def violations_for(
     )
 
 
-def check_assignable(
-    store: Store, service: timetable.Service, member: crew.CrewMember
-) -> None:
+def check_assignable(store: Store, service: timetable.Service, member: crew.CrewMember) -> None:
     """Refuse a rostering on its first violated rule, in priority order.
 
     Shared by assign and replace so a swap can never smuggle in a member
@@ -75,13 +73,9 @@ def check_assignable(
         raise ConflictError(first.message, code=first.code)
 
 
-def _open_unlocked_service(
-    store: Store, service_code: str, service_date: str
-) -> timetable.Service:
+def _open_unlocked_service(store: Store, service_code: str, service_date: str) -> timetable.Service:
     service = _open_service(store, service_code, service_date)
-    locked = duty_rules.locked_period_for(
-        store, date.fromisoformat(service.service_date)
-    )
+    locked = duty_rules.locked_period_for(store, date.fromisoformat(service.service_date))
     if locked is not None:
         raise StateError(
             f"roster period {locked} is locked; {service.ref} cannot change",
@@ -90,22 +84,14 @@ def _open_unlocked_service(
     return service
 
 
-def _roster_after(
-    store: Store, service_code: str, service_date: str
-) -> list[crew.CrewMember]:
-    return crew.roster_for(
-        store, timetable.get_service(store, service_code, service_date)
-    )
+def _roster_after(store: Store, service_code: str, service_date: str) -> list[crew.CrewMember]:
+    return crew.roster_for(store, timetable.get_service(store, service_code, service_date))
 
 
-def _open_service(
-    store: Store, service_code: str, service_date: str
-) -> timetable.Service:
+def _open_service(store: Store, service_code: str, service_date: str) -> timetable.Service:
     service = timetable.get_service(store, service_code, service_date)
     if service.status in ("completed", "cancelled"):
-        raise StateError(
-            f"cannot roster crew on a {service.status} service", code="service_closed"
-        )
+        raise StateError(f"cannot roster crew on a {service.status} service", code="service_closed")
     return service
 
 
@@ -153,9 +139,7 @@ def unassign_crew(
                 f"{unassign_member.code} is not rostered on {service.code}",
                 code="crew_not_rostered",
             )
-        store.audit(
-            who, "roster.unassign", "service", service.ref, unassign_member.code
-        )
+        store.audit(who, "roster.unassign", "service", service.ref, unassign_member.code)
     return _roster_after(store, service_code, service_date)
 
 
@@ -198,7 +182,5 @@ def replace_crew(
                 "INSERT INTO roster(service_id, crew_id) VALUES (?, ?)",
                 (service.id, new.id),
             )
-        store.audit(
-            who, "roster.replace", "service", service.ref, f"{old.code}->{new.code}"
-        )
+        store.audit(who, "roster.replace", "service", service.ref, f"{old.code}->{new.code}")
     return _roster_after(store, service_code, service_date)

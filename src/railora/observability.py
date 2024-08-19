@@ -20,10 +20,6 @@ from datetime import datetime, timezone
 
 from railora import __version__, reports, values
 from railora.events import COMMAND_ID
-from railora.events import current_command_id as current_command_id
-from railora.events import log_event as log_event
-from railora.events import log_mutation as log_mutation
-from railora.observability_metrics import metrics_text as metrics_text
 from railora.observability_warnings import WARNING_COUNTS
 from railora.store import Store
 from railora.values import date_or_today
@@ -54,9 +50,7 @@ class JsonFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         payload: values.Report = {
-            "timestamp": datetime.fromtimestamp(
-                record.created, tz=timezone.utc
-            ).isoformat(),
+            "timestamp": datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat(),
             "level": record.levelname.lower(),
             "logger": record.name,
             "service": "railora",
@@ -125,9 +119,7 @@ def health(store: Store, *, on_date: str | None = None) -> values.Report:
     integrity = store.integrity_check()
     overview = reports.network_overview(store)
     # One query for every warning count in the table above.
-    query = "SELECT " + ", ".join(
-        f"{fragment} AS {alias}" for alias, fragment in WARNING_COUNTS
-    )
+    query = "SELECT " + ", ".join(f"{fragment} AS {alias}" for alias, fragment in WARNING_COUNTS)
     placeholders = sum(fragment.count("?") for _alias, fragment in WARNING_COUNTS)
     warning_row = store.fetchone(query, (day.isoformat(),) * placeholders)
     warnings = dict(warning_row) if warning_row is not None else {}

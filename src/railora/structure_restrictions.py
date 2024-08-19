@@ -57,9 +57,7 @@ class StructureRestriction(structures.ReferencedStructureRecord):
     presentation_drop_extra = ("section_id", "defect_id", "max_axle_tenths_t")
 
     def in_force_on(self, day: date) -> bool:
-        return (
-            self.status == "active" and self.imposed_on <= str(day) <= self.expires_on
-        )
+        return self.status == "active" and self.imposed_on <= str(day) <= self.expires_on
 
     def presentation_extra(self) -> values.Report:
         return {
@@ -114,15 +112,9 @@ def impose_restriction(
     imposed = values.parse_date(imposed_on, field="imposed_on")
     expires = values.parse_date(expires_on, field="expires_on")
     if expires <= imposed:
-        raise ConflictError(
-            "a restriction must expire after it is imposed", code="expiry_order"
-        )
+        raise ConflictError("a restriction must expire after it is imposed", code="expiry_order")
     why = values.require_text(reason, field="reason", max_length=500)
-    speed = (
-        values.int_range(limit_kmh, "limit_kmh", 5, 350)
-        if limit_kmh is not None
-        else None
-    )
+    speed = values.int_range(limit_kmh, "limit_kmh", 5, 350) if limit_kmh is not None else None
     axle = (
         values.int_range(max_axle_tenths_t, "max_axle_tenths_t", 50, 400)
         if max_axle_tenths_t is not None
@@ -147,9 +139,7 @@ def impose_restriction(
             )
     with store.mutation(actor) as who:
         structure = structures.live_structure(store, structure_code, "restricted")
-        defect_id = structure_inspections.linked_defect_id(
-            store, defect_reference, structure.code
-        )
+        defect_id = structure_inspections.linked_defect_id(store, defect_reference, structure.code)
         if defect_id is not None:
             defect = structure_inspections.get_defect(store, defect_reference or "")
             if defect.status == "closed":
@@ -331,9 +321,7 @@ def live_restrictions(
     ]
 
 
-def effective_limits(
-    store: Store, from_code: str, to_code: str, *, on_date: str
-) -> values.Report:
+def effective_limits(store: Store, from_code: str, to_code: str, *, on_date: str) -> values.Report:
     """What actually binds a section on a limits_day, structure by structure.
 
     Line speed as slowed by every live speed restriction, the
@@ -411,9 +399,7 @@ def service_problems(
     restrictions_by_section: dict[int, list[StructureRestriction]] = {}
     for restriction in _list_restrictions(store):
         if restriction.in_force_on(day):
-            restrictions_by_section.setdefault(restriction.section_id, []).append(
-                restriction
-            )
+            restrictions_by_section.setdefault(restriction.section_id, []).append(restriction)
     problems: list[str] = []
     for origin, destination, minutes in _leg_minutes(service):
         section = sections.get((origin, destination))
@@ -462,9 +448,7 @@ def service_problems(
     return list(dict.fromkeys(problems))
 
 
-def require_unit_fit(
-    store: Store, service: timetable.Service, unit: values.Report
-) -> None:
+def require_unit_fit(store: Store, service: timetable.Service, unit: values.Report) -> None:
     """Refuse assigning a unit a structure on the route bars.
 
     Assignment is where a formation is made; publishing re-judges

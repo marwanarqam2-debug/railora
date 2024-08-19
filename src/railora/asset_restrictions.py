@@ -44,9 +44,7 @@ class SpeedRestriction(records.ReferencedRecord):
     presentation_drop_extra = ("section_id",)
 
     def in_force_on(self, day: date) -> bool:
-        return (
-            self.status == "active" and self.imposed_on <= str(day) <= self.expires_on
-        )
+        return self.status == "active" and self.imposed_on <= str(day) <= self.expires_on
 
 
 _restriction_from_row = records.row_factory(SpeedRestriction)
@@ -108,9 +106,7 @@ def impose_on_section(
             code="restriction_not_slower",
         )
     if expires <= imposed:
-        raise ValidationError(
-            "a restriction must expire after it is imposed", code="expiry_order"
-        )
+        raise ValidationError("a restriction must expire after it is imposed", code="expiry_order")
     reference = records.new_reference(store, "speed_restrictions", "SR")
     insert_register(
         store,
@@ -222,9 +218,7 @@ _list_restrictions = records.list_factory(
     _restriction_from_row,
     "r.expires_on, r.id",
     (
-        records.choice_filter(
-            "status", "r.status", RESTRICTION_STATUSES, field="status"
-        ),
+        records.choice_filter("status", "r.status", RESTRICTION_STATUSES, field="status"),
         records.section_filter(
             "r.section_id",
             lambda store, section_from, section_to: (

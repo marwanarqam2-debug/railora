@@ -81,11 +81,7 @@ list_loads = records.list_factory(
 
 def _load_of_flow(store: Store, flow_id: int) -> FreightLoad | None:
     membership = freight_flows.load_membership(store, flow_id)
-    return (
-        get_load(store, str(membership["reference"]))
-        if membership is not None
-        else None
-    )
+    return get_load(store, str(membership["reference"])) if membership is not None else None
 
 
 def create_load(
@@ -101,9 +97,7 @@ def create_load(
     capacity = values.int_range(capacity_kg, "capacity_kg", 1, 10000000)
     day = values.parse_date(planned_on, field="planned_on").isoformat()
     with store.mutation(actor) as who:
-        origin, destination = terminal_corridor(
-            store, origin_terminal, destination_terminal
-        )
+        origin, destination = terminal_corridor(store, origin_terminal, destination_terminal)
         reference = records.new_reference(store, "freight_loads", "LD")
         insert_register(
             store,
@@ -158,9 +152,7 @@ def add_flow_to_load(
                 code="flow_already_loaded",
             )
         if existing is not None:
-            store.execute(
-                "DELETE FROM freight_load_flows WHERE flow_id = ?", (flow.id,)
-            )
+            store.execute("DELETE FROM freight_load_flows WHERE flow_id = ?", (flow.id,))
         member_hazards = [
             str(member["hazard_class"])
             for member in store.fetchall(
@@ -181,18 +173,12 @@ def add_flow_to_load(
             "VALUES (?, ?, ?, ?)",
             (load.id, flow.id, who, utc_now_iso()),
         )
-        freight_flows.record_flow_event(
-            store, flow.id, "consolidated", who, note=load.reference
-        )
-        store.audit(
-            who, "freight.load_add", "freight_load", load.reference, flow.reference
-        )
+        freight_flows.record_flow_event(store, flow.id, "consolidated", who, note=load.reference)
+        store.audit(who, "freight.load_add", "freight_load", load.reference, flow.reference)
     return get_load(store, load_reference)
 
 
-def transition_load(
-    store: Store, actor: str | None, reference: str, target: str
-) -> FreightLoad:
+def transition_load(store: Store, actor: str | None, reference: str, target: str) -> FreightLoad:
     """Seal, depart or cancel a load; departing moves its flows."""
     wanted = values.require_choice(target, LOAD_STATUSES, field="status")
 
@@ -248,9 +234,7 @@ def load_detail(store: Store, reference: str) -> values.Report:
     return {**load.to_dict(), "flows": members}
 
 
-def invoice_flow(
-    store: Store, actor: str | None, reference: str
-) -> invoicing.FreightInvoice:
+def invoice_flow(store: Store, actor: str | None, reference: str) -> invoicing.FreightInvoice:
     """Draft an invoice for a delivered flow at its billable total."""
     with store.mutation(actor) as who:
         flow = freight_flows.get_flow(store, reference)
@@ -276,9 +260,7 @@ def invoice_flow(
                 code="flow_already_invoiced",
             )
         amount = flow.total_cents + freight_flows.dwell_cents(store, flow)
-        invoice_id, invoice_reference = invoicing.draft_invoice(
-            store, who, flow.customer_code
-        )
+        invoice_id, invoice_reference = invoicing.draft_invoice(store, who, flow.customer_code)
         store.execute(
             "INSERT INTO freight_invoice_lines(invoice_id, flow_id, amount_cents, description) "
             "VALUES (?, ?, ?, ?)",
@@ -286,8 +268,10 @@ def invoice_flow(
                 invoice_id,
                 flow.id,
                 amount,
-                f"flow {flow.reference} {flow.commodity} {flow.origin_terminal}->"
-                f"{flow.destination_terminal} {flow.weight_kg}kg {flow.distance_m / 1000:.1f}km",
+                (
+                    f"flow {flow.reference} {flow.commodity} {flow.origin_terminal}->"
+                    f"{flow.destination_terminal} {flow.weight_kg}kg {flow.distance_m / 1000:.1f}km"
+                ),
             ),
         )
         store.audit(

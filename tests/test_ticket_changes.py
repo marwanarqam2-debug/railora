@@ -5,8 +5,9 @@ from __future__ import annotations
 import unittest
 from datetime import timedelta
 
-from railora import ticket_changes, tickets
 from railora_fixtures import DAY, IC1_DEPARTURE, TicketingTestCase
+
+from railora import ticket_changes, tickets
 
 
 class TicketChangeTests(TicketingTestCase):

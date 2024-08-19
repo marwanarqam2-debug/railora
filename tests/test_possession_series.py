@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import TicketingTestCase, build_freight_service
+
 from railora import possession_reports, possessions
 from railora.values import parse_clock
-from railora_fixtures import TicketingTestCase, build_freight_service
 
 
 class PossessionSeriesTests(TicketingTestCase):

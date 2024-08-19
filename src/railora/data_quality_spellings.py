@@ -44,16 +44,12 @@ ENUM_SPELLING_COLUMNS = (
 _is_enum_spelling = core._named(*ENUM_SPELLING_COLUMNS)
 
 
-def blank_enum_spelling_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def blank_enum_spelling_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Role, channel, class and outcome columns blank but present."""
     return core._shaped_family(store, schema, _is_enum_spelling, core._blank_text)
 
 
-def padded_enum_spelling_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def padded_enum_spelling_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Enum spellings padded with surrounding whitespace.
 
     The blank-enum family judges a spelling recorded as
@@ -114,9 +110,7 @@ def _is_tally(column: str) -> bool:
     return column in TALLY_COLUMNS or column.endswith("_paths")
 
 
-def negative_tally_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def negative_tally_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Negative headcounts, fitting counts and path tallies."""
     return core._shaped_family(store, schema, _is_tally, core._below_zero)
 
@@ -124,9 +118,7 @@ def negative_tally_checks(
 _is_position = core._named("platform", "rank")
 
 
-def non_positive_position_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def non_positive_position_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Platform and fare-bucket rank numbers at or below zero.
 
     Platforms are numbered from one in every station plan and
@@ -145,9 +137,7 @@ def non_positive_position_checks(
 _is_contact = core._named("email", "contact", "complainant_contact")
 
 
-def blank_contact_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def blank_contact_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Contact columns filled in with blank text.
 
     A null contact is a stated fact: nobody left a way to be
@@ -176,9 +166,7 @@ def _malformed_email(column: str) -> str:
 _is_email = core._named("email")
 
 
-def malformed_email_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def malformed_email_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Stored email addresses no mail system could deliver to.
 
     The blank-contact family judges an address recorded as

@@ -105,9 +105,7 @@ list_rules = records.list_factory(
     _rule_from_row,
     "catalogue_code, priority, reference",
     (
-        store_filter(
-            "catalogue_code", "catalogue_code", revenue.catalogue_code_or_none
-        ),
+        store_filter("catalogue_code", "catalogue_code", revenue.catalogue_code_or_none),
         *choice_filters(
             ("status", "status", RULE_STATUSES),
             ("kind", "kind", RULE_KINDS),
@@ -198,9 +196,7 @@ def create_rule(store: Store, actor: str | None, draft: RuleDraft) -> PricingRul
     return get_rule(store, reference)
 
 
-def set_rule_status(
-    store: Store, actor: str | None, reference: str, target: str
-) -> PricingRule:
+def set_rule_status(store: Store, actor: str | None, reference: str, target: str) -> PricingRule:
     """Activate a rule (second person, unique live priority) or retire it.
 
     Two live rules at one priority would make the compounding order
@@ -243,9 +239,7 @@ def set_rule_status(
         actor,
         wanted,
         lambda: get_rule(store, reference),
-        lambda rule, _wanted: (
-            f"{rule.kind} {rule.adjustment_bp:+}bp on {rule.catalogue_code}"
-        ),
+        lambda rule, _wanted: f"{rule.kind} {rule.adjustment_bp:+}bp on {rule.catalogue_code}",
         guard=guard,
     )
 
@@ -311,11 +305,7 @@ def rule_fires(
     if rule.kind == "demand":
         return load_bp is not None and load_bp >= rule.threshold_bp
     if rule.kind == "peak":
-        return (
-            load_bp is not None
-            and load_bp >= rule.threshold_bp
-            and departure_hour in PEAK_HOURS
-        )
+        return load_bp is not None and load_bp >= rule.threshold_bp and departure_hour in PEAK_HOURS
     if rule.kind == "offpeak":
         return load_bp is not None and load_bp < rule.threshold_bp
     if rule.kind == "advance":
@@ -356,8 +346,7 @@ def managed_quote(store: Store, request: QuoteRequest) -> values.Report:
     )
     if reasons:
         raise ConflictError(
-            f"catalogue entry {entry.code} does not cover this purchase: "
-            + "; ".join(reasons),
+            f"catalogue entry {entry.code} does not cover this purchase: " + "; ".join(reasons),
             code="catalogue_ineligible",
         )
     fare = tickets.get_fare(store, entry.fare_code)
@@ -367,9 +356,7 @@ def managed_quote(store: Store, request: QuoteRequest) -> values.Report:
     zones, leg_price = tickets.leg_price_cents(fare, start, end, travel_class)
     load_bp = request.load_bp
     if load_bp is None and request.service_code:
-        load_bp = load_factor_bp(
-            store, request.service_code, travel_day.isoformat(), travel_class
-        )
+        load_bp = load_factor_bp(store, request.service_code, travel_day.isoformat(), travel_class)
     if load_bp is not None:
         load_bp = values.int_range(load_bp, "load_bp", 0, 20000)
     notice_days = (travel_day - purchase_day).days

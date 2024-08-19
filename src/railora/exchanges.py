@@ -55,21 +55,15 @@ def exchange_ticket(
                 code="same_service",
             )
         tickets.require_published_passenger(target, "exchanges")
-        timetable.require_served_leg(
-            store, target, ticket.origin_code, ticket.destination_code
-        )
-        original_departure = tickets.stop_datetime(
-            original, ticket.origin_code, arrival=False
-        )
+        timetable.require_served_leg(store, target, ticket.origin_code, ticket.destination_code)
+        original_departure = tickets.stop_datetime(original, ticket.origin_code, arrival=False)
         if exchange_moment >= original_departure:
             raise ConflictError(
                 f"ticket {ticket.reference} departed at "
                 f"{original_departure.isoformat()}; exchanges close at departure",
                 code="exchange_closed",
             )
-        target_departure = tickets.stop_datetime(
-            target, ticket.origin_code, arrival=False
-        )
+        target_departure = tickets.stop_datetime(target, ticket.origin_code, arrival=False)
         if exchange_moment >= target_departure:
             raise ConflictError(
                 f"service {target.ref} departed at {target_departure.isoformat()}; "

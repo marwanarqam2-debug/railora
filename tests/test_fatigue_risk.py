@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import DAY, ServiceTestCase
+
 from railora import crew_roster, fatigue_risk, running
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase
 
 
 class FatigueRiskTests(ServiceTestCase):

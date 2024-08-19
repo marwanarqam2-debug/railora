@@ -269,16 +269,13 @@ def checklist(kind: str) -> values.Report:
     """The inspection checklist for one kind, items in walk order."""
     chosen = values.require_choice(kind, tuple(_ITEMS), field="checklist kind")
     items = [
-        {"item": item, "hunts": hunts, "bad_grade": grade}
-        for item, hunts, grade in _ITEMS[chosen]
+        {"item": item, "hunts": hunts, "bad_grade": grade} for item, hunts, grade in _ITEMS[chosen]
     ]
     return {
         "kind": chosen,
         "items": items,
         "item_count": len(items),
-        "critical_items": [
-            str(i["item"]) for i in items if i["bad_grade"] == "critical"
-        ],
+        "critical_items": [str(i["item"]) for i in items if i["bad_grade"] == "critical"],
     }
 
 
@@ -289,9 +286,7 @@ def checklist_summary() -> values.Report:
             {
                 "kind": kind,
                 "item_count": len(items),
-                "critical_count": sum(
-                    1 for _i, _h, grade in items if grade == "critical"
-                ),
+                "critical_count": sum(1 for _i, _h, grade in items if grade == "critical"),
             }
             for kind, items in sorted(_ITEMS.items())
         ],

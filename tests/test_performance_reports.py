@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import DAY, ServiceTestCase, TicketingTestCase, build_service
+
 from railora import (
     compensation,
     incidents,
@@ -13,7 +15,6 @@ from railora import (
 )
 from railora import performance_reports as reports
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase, TicketingTestCase, build_service
 
 
 class CompensationLinkageTests(TicketingTestCase):
@@ -54,9 +55,7 @@ class CompensationLinkageTests(TicketingTestCase):
     def test_mismatched_claim_is_flagged_not_rewritten(self) -> None:
         ticket = self.sell()
         incident = self._incident(65)
-        claim = compensation.file_claim(
-            self.store, "sam", incident.id, ticket.reference
-        )
+        claim = compensation.file_claim(self.store, "sam", incident.id, ticket.reference)
         self._actual("10:05")
         report = performance_compensation.linkage_report(self.store, DAY, DAY)
         self.assertEqual(report["flagged"], 1)
@@ -137,9 +136,7 @@ class RegulatoryPackTests(ServiceTestCase):
         self.record_actual(3, "arrival", "09:26")
         pack = self._prepare()
         reports.transition_pack(self.store, "sam", pack.reference, "ready")
-        submitted = reports.transition_pack(
-            self.store, "pat", pack.reference, "submitted"
-        )
+        submitted = reports.transition_pack(self.store, "pat", pack.reference, "submitted")
         self.assertEqual(submitted.submitted_by, "pat")
         accepted = reports.transition_pack(
             self.store, "pat", pack.reference, "accepted", note="filed"

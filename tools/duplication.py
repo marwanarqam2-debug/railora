@@ -27,9 +27,7 @@ def source_lines() -> list[tuple[pathlib.Path, int, str]]:
     lines: list[tuple[pathlib.Path, int, str]] = []
     for name in SEARCH_DIRS:
         for path in sorted((ROOT / name).rglob("*.py")):
-            for number, raw in enumerate(
-                path.read_text(encoding="utf-8").splitlines(), 1
-            ):
+            for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 stripped = raw.strip()
                 if stripped and not stripped.startswith("#"):
                     lines.append((path, number, stripped))
@@ -57,9 +55,7 @@ def measure() -> dict[str, float]:
 
     filtered = [text for text in texts if substantive(text)]
     filtered_counts = collections.Counter(filtered)
-    filtered_duplicates = sum(
-        count - 1 for count in filtered_counts.values() if count > 1
-    )
+    filtered_duplicates = sum(count - 1 for count in filtered_counts.values() if count > 1)
     blocks: collections.Counter[tuple[str, ...]] = collections.Counter()
     by_file: dict[pathlib.Path, list[str]] = collections.defaultdict(list)
     for path, _, text in lines:
@@ -80,16 +76,12 @@ def measure() -> dict[str, float]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--check", action="store_true", help="fail if a ceiling is exceeded"
-    )
+    parser.add_argument("--check", action="store_true", help="fail if a ceiling is exceeded")
     args = parser.parse_args(argv)
     result = measure()
     print(f"non-blank non-comment lines: {int(result['lines'])}")
     print(f"duplicate lines raw: {result['duplicate_pct_raw']:.2f}%")
-    print(
-        f"duplicate lines filtered (>=20 chars): {result['duplicate_pct_filtered']:.2f}%"
-    )
+    print(f"duplicate lines filtered (>=20 chars): {result['duplicate_pct_filtered']:.2f}%")
     print(f"repeated 6-line blocks: {int(result['repeated_6_line_blocks'])}")
     if args.check:
         failures = []

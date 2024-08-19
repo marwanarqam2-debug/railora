@@ -33,9 +33,7 @@ class ParserRoundTripTests(unittest.TestCase):
     def test_money_round_trips_exactly(self) -> None:
         for _ in range(2000):
             cents = self.rng.randrange(-10_000_000, 10_000_001)
-            self.assertEqual(
-                values.parse_money_cents(values.format_money(cents)), cents
-            )
+            self.assertEqual(values.parse_money_cents(values.format_money(cents)), cents)
 
     def test_milli_round_trips_exactly(self) -> None:
         for _ in range(2000):
@@ -51,9 +49,7 @@ class ParserRoundTripTests(unittest.TestCase):
         for _ in range(1000):
             day = start + timedelta(days=self.rng.randrange(0, 3650))
             self.assertEqual(values.parse_date(day.isoformat()), day)
-            self.assertEqual(
-                values.next_day(day.isoformat()), (day + timedelta(1)).isoformat()
-            )
+            self.assertEqual(values.next_day(day.isoformat()), (day + timedelta(1)).isoformat())
 
     def test_codes_normalise_to_their_canonical_form(self) -> None:
         for _ in range(1000):
@@ -81,9 +77,7 @@ class ParserRoundTripTests(unittest.TestCase):
                 if text and self.rng.random() < 0.5:
                     text[self.rng.randrange(len(text))] = self.rng.choice(alphabet)
                 else:
-                    text.insert(
-                        self.rng.randrange(len(text) + 1), self.rng.choice(alphabet)
-                    )
+                    text.insert(self.rng.randrange(len(text) + 1), self.rng.choice(alphabet))
             mutated = "".join(text)
             for parser in parsers:
                 with contextlib.suppress(RailoraError):
@@ -120,10 +114,7 @@ class MoneyInvariantTests(unittest.TestCase):
             count = self.rng.randrange(1, 8)
             cuts = sorted(self.rng.randrange(0, 10001) for _ in range(count - 1))
             bounds = [0, *cuts, 10000]
-            shares = [
-                (f"OP{index}", bounds[index + 1] - bounds[index])
-                for index in range(count)
-            ]
+            shares = [(f"OP{index}", bounds[index + 1] - bounds[index]) for index in range(count)]
             lines = split_cents(total, shares)
             self.assertEqual(sum(amount for _code, _share, amount in lines), total)
             for _code, share, amount in lines:
@@ -138,8 +129,7 @@ class ImportAndCsvInvariantTests(unittest.TestCase):
     def test_csv_safe_neutralises_formula_starts_only(self) -> None:
         for _ in range(2000):
             text = "".join(
-                self.rng.choice(string.printable[:80])
-                for _ in range(self.rng.randrange(0, 12))
+                self.rng.choice(string.printable[:80]) for _ in range(self.rng.randrange(0, 12))
             )
             safe = csv_safe(text)
             if text[:1] in ("=", "+", "-", "@", "\t", "\r"):
@@ -150,11 +140,7 @@ class ImportAndCsvInvariantTests(unittest.TestCase):
             self.assertEqual(csv_safe(value), value)
 
     def random_payload(self, depth: int = 0) -> Any:
-        choices = (
-            ["none", "bool", "int", "text", "list", "dict"]
-            if depth < 3
-            else ["int", "text"]
-        )
+        choices = ["none", "bool", "int", "text", "list", "dict"] if depth < 3 else ["int", "text"]
         kind = self.rng.choice(choices)
         if kind == "none":
             return None
@@ -165,9 +151,7 @@ class ImportAndCsvInvariantTests(unittest.TestCase):
         if kind == "text":
             return "".join(self.rng.choice(string.ascii_letters) for _ in range(6))
         if kind == "list":
-            return [
-                self.random_payload(depth + 1) for _ in range(self.rng.randrange(4))
-            ]
+            return [self.random_payload(depth + 1) for _ in range(self.rng.randrange(4))]
         keys = ["format", "version", "stations", "fares", "bogus", "code"]
         return {
             self.rng.choice(keys): self.random_payload(depth + 1)
@@ -193,9 +177,7 @@ class ImportAndCsvInvariantTests(unittest.TestCase):
             elif mutation == 1:
                 payload["format"] = self.random_payload()
             elif mutation == 2:
-                payload[self.rng.choice(["stations", "fares", "bogus"])] = (
-                    self.random_payload()
-                )
+                payload[self.rng.choice(["stations", "fares", "bogus"])] = self.random_payload()
             else:
                 payload.pop(self.rng.choice(list(payload)), None)
             verdict = interchange.validate_import(payload)

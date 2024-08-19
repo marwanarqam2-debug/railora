@@ -159,9 +159,7 @@ get_assessment = records.reference_getter(
 )
 
 
-def _history_counts(
-    store: Store, crossing_code: str, assessed_on: str
-) -> tuple[int, int, int]:
+def _history_counts(store: Store, crossing_code: str, assessed_on: str) -> tuple[int, int, int]:
     """Misuse, near-miss and collision counts in the prior year."""
     row = records.require_row(
         store.fetchone(
@@ -200,13 +198,9 @@ def assess_crossing(
     """Assess one crossing; measured inputs default from the register."""
     assessed_day = values.parse_date(assessed_on, field="assessed_on")
     examiner = values.require_text(assessor, field="assessor", max_length=80)
-    advice = values.optional_text(
-        recommendation, field="recommendation", max_length=500
-    )
+    advice = values.optional_text(recommendation, field="recommendation", max_length=500)
     stated_review = (
-        values.parse_date(next_review_on, field="next_review_on")
-        if next_review_on
-        else None
+        values.parse_date(next_review_on, field="next_review_on") if next_review_on else None
     )
     with store.mutation(actor) as who:
         crossing = crossings.live_crossing(store, crossing_code, "assessed")
@@ -228,9 +222,7 @@ def assess_crossing(
             2000,
         )
         train_speed = values.int_range(
-            crossing.section_max_speed_kmh
-            if train_speed_kmh is None
-            else train_speed_kmh,
+            crossing.section_max_speed_kmh if train_speed_kmh is None else train_speed_kmh,
             "train_speed_kmh",
             5,
             400,
@@ -359,18 +351,14 @@ def preview_assessment(
         else preview_subject.protection
     )
     scored = score_crossing(
-        trains_per_day=preview_subject.trains_per_day
-        if trains_per_day is None
-        else trains_per_day,
+        trains_per_day=preview_subject.trains_per_day if trains_per_day is None else trains_per_day,
         road_vehicles_per_day=(
             preview_subject.road_vehicles_per_day
             if road_vehicles_per_day is None
             else road_vehicles_per_day
         ),
         sight_distance_m=(
-            preview_subject.sight_distance_m
-            if sight_distance_m is None
-            else sight_distance_m
+            preview_subject.sight_distance_m if sight_distance_m is None else sight_distance_m
         ),
         train_speed_kmh=preview_subject.section_max_speed_kmh,
         road_speed_kmh=preview_subject.road_speed_kmh,

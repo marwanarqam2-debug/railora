@@ -104,7 +104,7 @@ class CorporateAccount(records.Record):
 # The exposure subqueries are literals above; nothing caller-supplied
 # reaches the SQL text.
 _ACCOUNT_SELECT = (
-    "SELECT a.*, "  # noqa: S608
+    "SELECT a.*, "
     + _EXPOSURE_SQL
     + " AS exposure_cents, "
     + _PENDING_SQL
@@ -144,15 +144,11 @@ class AccountDraft:
     freight_customer_code: str | None = None
 
 
-def create_account(
-    store: Store, actor: str | None, draft: AccountDraft
-) -> CorporateAccount:
+def create_account(store: Store, actor: str | None, draft: AccountDraft) -> CorporateAccount:
     """Open a corporate account, optionally linked for invoicing."""
     account_code = values.require_code(draft.code, field="account code")
     name = values.require_text(draft.name, field="account name", max_length=200)
-    discount = values.int_range(
-        draft.discount_bp, "discount_bp", 0, MAX_CORPORATE_DISCOUNT_BP
-    )
+    discount = values.int_range(draft.discount_bp, "discount_bp", 0, MAX_CORPORATE_DISCOUNT_BP)
     limit = values.int_range(draft.credit_limit_cents, "credit_limit_cents", 0, 10**11)
     terms = values.int_range(draft.terms_days, "terms_days", 0, 180)
     with store.mutation(actor) as who:
@@ -161,9 +157,7 @@ def create_account(
             if draft.freight_customer_code
             else None
         )
-        if store.fetchone(
-            "SELECT code FROM corporate_accounts WHERE code = ?", (account_code,)
-        ):
+        if store.fetchone("SELECT code FROM corporate_accounts WHERE code = ?", (account_code,)):
             raise ConflictError(
                 f"corporate account {account_code} already exists",
                 code="account_exists",
@@ -186,15 +180,11 @@ def create_account(
             status="active",
             freight_customer_code=customer.code if customer else None,
         )
-    observability.log_mutation(
-        "revenue.account_created", "corporate_account", account_code, actor
-    )
+    observability.log_mutation("revenue.account_created", "corporate_account", account_code, actor)
     return get_account(store, account_code)
 
 
-def set_account_status(
-    store: Store, actor: str | None, code: str, target: str
-) -> CorporateAccount:
+def set_account_status(store: Store, actor: str | None, code: str, target: str) -> CorporateAccount:
     """Suspend, reactivate or close an account with no exposure."""
 
     def guard(_who: str, account: CorporateAccount, wanted: str) -> None:
@@ -288,9 +278,7 @@ def raise_charge(
             code="charge_unpriced",
         )
     if amount_cents is not None and ticket_reference:
-        raise ConflictError(
-            "state an amount or name a ticket, not both", code="charge_ambiguous"
-        )
+        raise ConflictError("state an amount or name a ticket, not both", code="charge_ambiguous")
     charged = values.date_or_today(charged_on, field="charged_on")
     cleaned_note = values.note_text(note)
     with store.mutation(actor) as who:
@@ -467,6 +455,5 @@ def account_statement(
         "charge_count": len(charges),
         "pending_ageing": aged,
         "overdue_pending": sum(1 for row in aged if row["overdue"]),
-        "partial": any(bool(row["overdue"]) for row in aged)
-        or account.headroom_cents < 0,
+        "partial": any(bool(row["overdue"]) for row in aged) or account.headroom_cents < 0,
     }

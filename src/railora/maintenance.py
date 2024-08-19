@@ -71,9 +71,7 @@ class MaintenanceRecord(records.Record):
         return {
             "estimated": format_money(self.estimated_cents),
             "estimated_cents": self.estimated_cents,
-            "actual": format_money(self.actual_cents)
-            if self.actual_cents is not None
-            else None,
+            "actual": format_money(self.actual_cents) if self.actual_cents is not None else None,
             "actual_cents": self.actual_cents,
             "parts": format_money(self.parts_cents),
             "parts_cents": self.parts_cents,
@@ -151,15 +149,11 @@ def _transition_maintenance(
 ) -> MaintenanceRecord:
     day = date_or_today(on_date, field="date")
     actual = (
-        require_int_range(
-            actual_cents, field="actual_cents", minimum=0, maximum=10000000
-        )
+        require_int_range(actual_cents, field="actual_cents", minimum=0, maximum=10000000)
         if actual_cents is not None
         else None
     )
-    parts = require_int_range(
-        parts_cents, field="parts_cents", minimum=0, maximum=10000000
-    )
+    parts = require_int_range(parts_cents, field="parts_cents", minimum=0, maximum=10000000)
     if parts and actual is None:
         raise ConflictError(
             "parts cost needs an actual cost to be part of",
@@ -220,18 +214,14 @@ def _transition_maintenance(
             )
             if record.status == "in_progress" and unit.status == "maintenance":
                 stock.apply_status_change(store, who, unit, "available")
-        store.audit(
-            who, f"maintenance.{target}", "maintenance", str(record.id), unit.code
-        )
+        store.audit(who, f"maintenance.{target}", "maintenance", str(record.id), unit.code)
     return get_maintenance(store, record_id)
 
 
 def start_maintenance(
     store: Store, actor: str | None, record_id: int, *, on_date: str | None = None
 ) -> MaintenanceRecord:
-    return _transition_maintenance(
-        store, actor, record_id, "in_progress", on_date=on_date
-    )
+    return _transition_maintenance(store, actor, record_id, "in_progress", on_date=on_date)
 
 
 def complete_maintenance(
@@ -254,9 +244,7 @@ def complete_maintenance(
     )
 
 
-def cancel_maintenance(
-    store: Store, actor: str | None, record_id: int
-) -> MaintenanceRecord:
+def cancel_maintenance(store: Store, actor: str | None, record_id: int) -> MaintenanceRecord:
     return _transition_maintenance(store, actor, record_id, "cancelled")
 
 
@@ -266,8 +254,6 @@ list_maintenance = records.list_factory(
     "m.due_date, m.id",
     (
         stock.unit_filter("u.code"),
-        records.choice_filter(
-            "status", "m.status", MAINTENANCE_STATUSES, field="status"
-        ),
+        records.choice_filter("status", "m.status", MAINTENANCE_STATUSES, field="status"),
     ),
 )

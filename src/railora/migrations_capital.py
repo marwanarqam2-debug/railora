@@ -55,15 +55,9 @@ _CANDIDATE_STATUS = ms.checked(
     "proposed",
 )
 _VERDICT = ms.checked("verdict", "'fund', 'consider', 'defer'")
-_ALLOCATION_STATUS = ms.checked(
-    "status", "'allocated', 'released', 'spent'", "allocated"
-)
-_LINK_STATUS = ms.checked(
-    "status", "'planned', 'confirmed', 'completed', 'cancelled'", "planned"
-)
-_SPEND_KIND = ms.checked(
-    "kind", "'design', 'materials', 'labour', 'possession', 'other'"
-)
+_ALLOCATION_STATUS = ms.checked("status", "'allocated', 'released', 'spent'", "allocated")
+_LINK_STATUS = ms.checked("status", "'planned', 'confirmed', 'completed', 'cancelled'", "planned")
+_SPEND_KIND = ms.checked("kind", "'design', 'materials', 'labour', 'possession', 'other'")
 _SPEND_STATUS = ms.checked("status", "'recorded', 'approved', 'reversed'", "recorded")
 _MONEY = "INTEGER NOT NULL DEFAULT 0 CHECK ({name} BETWEEN 0 AND 100000000000),"
 
@@ -282,27 +276,47 @@ CAPITAL_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             "CREATE INDEX programme_years_programme_idx ON programme_years(programme_code, year)",
-            "CREATE INDEX funding_tranches_year_idx "
-            "ON funding_tranches(programme_code, year, status)",
+            (
+                "CREATE INDEX funding_tranches_year_idx "
+                "ON funding_tranches(programme_code, year, status)"
+            ),
             "CREATE INDEX renewal_candidates_asset_idx ON renewal_candidates(asset_code, status)",
-            "CREATE INDEX renewal_candidates_programme_idx "
-            "ON renewal_candidates(programme_code, target_year, status)",
-            "CREATE INDEX candidate_assessments_candidate_idx "
-            "ON candidate_assessments(candidate_id, assessed_on DESC, id DESC)",
-            "CREATE INDEX capital_allocations_candidate_idx "
-            "ON capital_allocations(candidate_id, status)",
-            "CREATE INDEX capital_allocations_tranche_idx "
-            "ON capital_allocations(tranche_id, status)",
-            "CREATE INDEX capital_allocations_year_idx "
-            "ON capital_allocations(programme_code, year, status)",
-            "CREATE INDEX renewal_links_candidate_idx "
-            "ON renewal_possession_links(candidate_id, status)",
-            "CREATE INDEX renewal_links_possession_idx "
-            "ON renewal_possession_links(possession_id, status)",
-            "CREATE INDEX renewal_deferrals_candidate_idx "
-            "ON renewal_deferrals(candidate_id, deferred_on)",
-            "CREATE INDEX capital_spend_candidate_idx "
-            "ON capital_spend(candidate_id, status, spent_on)",
+            (
+                "CREATE INDEX renewal_candidates_programme_idx "
+                "ON renewal_candidates(programme_code, target_year, status)"
+            ),
+            (
+                "CREATE INDEX candidate_assessments_candidate_idx "
+                "ON candidate_assessments(candidate_id, assessed_on DESC, id DESC)"
+            ),
+            (
+                "CREATE INDEX capital_allocations_candidate_idx "
+                "ON capital_allocations(candidate_id, status)"
+            ),
+            (
+                "CREATE INDEX capital_allocations_tranche_idx "
+                "ON capital_allocations(tranche_id, status)"
+            ),
+            (
+                "CREATE INDEX capital_allocations_year_idx "
+                "ON capital_allocations(programme_code, year, status)"
+            ),
+            (
+                "CREATE INDEX renewal_links_candidate_idx "
+                "ON renewal_possession_links(candidate_id, status)"
+            ),
+            (
+                "CREATE INDEX renewal_links_possession_idx "
+                "ON renewal_possession_links(possession_id, status)"
+            ),
+            (
+                "CREATE INDEX renewal_deferrals_candidate_idx "
+                "ON renewal_deferrals(candidate_id, deferred_on)"
+            ),
+            (
+                "CREATE INDEX capital_spend_candidate_idx "
+                "ON capital_spend(candidate_id, status, spent_on)"
+            ),
         ),
     ),
 )

@@ -307,9 +307,7 @@ _BASE: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "cover_days": (
             "cover days",
-            (
-                "Days of average charging a credit limit is sized to carry between invoice runs."
-            ),
+            ("Days of average charging a credit limit is sized to carry between invoice runs."),
         ),
         "concentration": (
             "concentration",

@@ -187,9 +187,7 @@ def book_consignment(
     rate_cents_per_kg: int,
 ) -> Consignment:
     goods = values.require_text(commodity, field="commodity")
-    weight = values.require_int_range(
-        weight_kg, field="weight_kg", minimum=1, maximum=200000
-    )
+    weight = values.require_int_range(weight_kg, field="weight_kg", minimum=1, maximum=200000)
     rate = values.require_int_range(
         rate_cents_per_kg, field="rate_cents_per_kg", minimum=0, maximum=100000
     )
@@ -205,9 +203,7 @@ def book_consignment(
                 f"cannot book freight on a {book_service.status} service",
                 code="service_closed",
             )
-        start, end = timetable.require_served_leg(
-            store, book_service, origin, destination
-        )
+        start, end = timetable.require_served_leg(store, book_service, origin, destination)
         require_capacity(store, book_service, weight)
         price = weight * rate
         consignment_id, reference = insert_consignment(
@@ -221,9 +217,7 @@ def book_consignment(
             booked_by=who,
         )
         record_event(store, consignment_id, "booked", who)
-        store.audit(
-            who, "freight.book", "consignment", reference, values.format_money(price)
-        )
+        store.audit(who, "freight.book", "consignment", reference, values.format_money(price))
     return get_consignment(store, reference)
 
     # Which service statuses each consignment move may happen under. Loading
@@ -267,9 +261,7 @@ def transition_consignment(
         )
 
     def guard(_who: str, consignment: Consignment, move: str) -> None:
-        service_in_state(
-            store, consignment, SERVICE_STATES[move], f"move a consignment to {move}"
-        )
+        service_in_state(store, consignment, SERVICE_STATES[move], f"move a consignment to {move}")
 
     def extra(who: str, consignment: Consignment, move: str) -> dict[str, object]:
         record_event(store, consignment.id, move, who, note.strip())

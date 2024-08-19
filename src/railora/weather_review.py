@@ -30,18 +30,12 @@ def _weather_delay_between(store: Store, start: str, end: str) -> int:
     return records.as_int(delay["weather_delay_minutes"])
 
 
-def restriction_effectiveness(
-    store: Store, from_date: str, to_date: str
-) -> values.Report:
+def restriction_effectiveness(store: Store, from_date: str, to_date: str) -> values.Report:
     """Weather delay in the days before and after each restriction."""
     review_from, review_to = values.year_range(from_date, to_date)
     judged: list[values.Report] = []
     for review_row in restrictions.list_restrictions(store):
-        if (
-            not review_from.isoformat()
-            <= review_row.imposed_on
-            <= review_to.isoformat()
-        ):
+        if not review_from.isoformat() <= review_row.imposed_on <= review_to.isoformat():
             continue
         imposed = values.parse_date(review_row.imposed_on)
         before_start = (imposed + timedelta(days=-3)).isoformat()
@@ -68,12 +62,8 @@ def restriction_effectiveness(
                 else "worsened",
             }
         )
-    improved = [
-        review_entry for review_entry in judged if review_entry["verdict"] == "improved"
-    ]
-    worsened = [
-        review_entry for review_entry in judged if review_entry["verdict"] == "worsened"
-    ]
+    improved = [review_entry for review_entry in judged if review_entry["verdict"] == "improved"]
+    worsened = [review_entry for review_entry in judged if review_entry["verdict"] == "worsened"]
     return {
         **values.range_fields(review_from, review_to),
         "restrictions_judged": len(judged),
@@ -84,9 +74,7 @@ def restriction_effectiveness(
     }
 
 
-def treatment_effectiveness(
-    store: Store, from_date: str, to_date: str
-) -> values.Report:
+def treatment_effectiveness(store: Store, from_date: str, to_date: str) -> values.Report:
     """Completed treatment judged by delay in the days that followed."""
     review_from, review_to = values.year_range(from_date, to_date)
     judged: list[values.Report] = []
@@ -123,17 +111,15 @@ def treatment_effectiveness(
         bucket["sand_kg"] = records.as_int(bucket["sand_kg"]) + records.as_int(
             review_entry["sand_kg"]
         )
-        bucket["delay_change"] = records.as_int(
-            bucket["delay_change"]
-        ) + records.as_int(review_entry["delay_change"])
+        bucket["delay_change"] = records.as_int(bucket["delay_change"]) + records.as_int(
+            review_entry["delay_change"]
+        )
     return {
         **values.range_fields(review_from, review_to),
         "runs_judged": len(judged),
         "by_kind": by_kind,
         "entries": judged,
-        "partial": any(
-            records.as_int(review_entry["delay_change"]) > 0 for review_entry in judged
-        ),
+        "partial": any(records.as_int(review_entry["delay_change"]) > 0 for review_entry in judged),
     }
 
 
@@ -170,14 +156,10 @@ def phenomenon_profile(
             1 for review_reading in review_readings if review_reading.kind == "observed"
         ),
         "critical": sum(
-            1
-            for review_reading in review_readings
-            if review_reading.severity == "critical"
+            1 for review_reading in review_readings if review_reading.severity == "critical"
         ),
         "places_affected": review_places,
-        "restrictions": sum(
-            1 for review_row in imposed if review_row.kind == "restriction"
-        ),
+        "restrictions": sum(1 for review_row in imposed if review_row.kind == "restriction"),
         "closures": sum(1 for review_row in imposed if review_row.kind == "closure"),
         "closure_minutes": sum(
             review_row.ends_at - review_row.starts_at
@@ -185,11 +167,7 @@ def phenomenon_profile(
             if review_row.kind == "closure"
         ),
         "lowest_limit_kmh": min(
-            (
-                review_row.limit_kmh
-                for review_row in imposed
-                if review_row.limit_kmh is not None
-            ),
+            (review_row.limit_kmh for review_row in imposed if review_row.limit_kmh is not None),
             default=None,
         ),
         "partial": any(review_row.kind == "closure" for review_row in imposed),

@@ -32,9 +32,7 @@ def digest(path: pathlib.Path) -> str:
 def artifacts(directory: pathlib.Path) -> list[pathlib.Path]:
     """Release artifacts in ``directory``, manifest excluded, sorted."""
     return sorted(
-        path
-        for path in directory.iterdir()
-        if path.is_file() and path.name != MANIFEST_NAME
+        path for path in directory.iterdir() if path.is_file() and path.name != MANIFEST_NAME
     )
 
 
@@ -78,12 +76,8 @@ def check_manifest(directory: pathlib.Path) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "directory", type=pathlib.Path, help="artifact directory, e.g. dist"
-    )
-    parser.add_argument(
-        "--check", action="store_true", help="verify instead of writing"
-    )
+    parser.add_argument("directory", type=pathlib.Path, help="artifact directory, e.g. dist")
+    parser.add_argument("--check", action="store_true", help="verify instead of writing")
     args = parser.parse_args(argv)
     if args.check:
         problems = check_manifest(args.directory)

@@ -6,10 +6,11 @@ import io
 import json
 import unittest
 
+from railora_fixtures import DAY, ServiceTestCase
+
 from railora import diagnostics, interchange, network
 from railora.cli import main
 from railora.interchange_contract import payload_fingerprint
-from railora_fixtures import DAY, ServiceTestCase
 
 
 class DiagnosticsTests(ServiceTestCase):

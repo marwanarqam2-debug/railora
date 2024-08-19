@@ -61,12 +61,8 @@ def add_meter(
     meter_kind = values.require_choice(kind, METER_KINDS, field="kind")
     installed = values.parse_date(installed_on, field="installed_on").isoformat()
     with store.mutation(actor) as who:
-        if store.fetchone(
-            "SELECT code FROM energy_meters WHERE code = ?", (meter_code,)
-        ):
-            raise ConflictError(
-                f"meter {meter_code} already exists", code="meter_exists"
-            )
+        if store.fetchone("SELECT code FROM energy_meters WHERE code = ?", (meter_code,)):
+            raise ConflictError(f"meter {meter_code} already exists", code="meter_exists")
         section_id = unit_id = None
         if meter_kind == "section":
             if not section_from or not section_to or unit_code:
@@ -88,9 +84,7 @@ def add_meter(
             section_id = section.id
         else:
             if not unit_code or section_from or section_to:
-                raise ConflictError(
-                    "a unit meter needs a unit and no section", code="meter_target"
-                )
+                raise ConflictError("a unit meter needs a unit and no section", code="meter_target")
             add_unit = stock.get_unit(store, unit_code)
             if add_unit.power != "electric":
                 raise ConflictError(
@@ -142,12 +136,8 @@ def retire_meter(store: Store, actor: str | None, code: str) -> EnergyMeter:
     with store.mutation(actor) as who:
         meter = get_meter(store, code)
         if meter.status != "active":
-            raise StateError(
-                f"meter {meter.code} is already retired", code="meter_retired"
-            )
-        store.execute(
-            "UPDATE energy_meters SET status = 'retired' WHERE code = ?", (meter.code,)
-        )
+            raise StateError(f"meter {meter.code} is already retired", code="meter_retired")
+        store.execute("UPDATE energy_meters SET status = 'retired' WHERE code = ?", (meter.code,))
         store.audit(who, "energy.meter_retire", "energy_meter", meter.code, meter.kind)
     return get_meter(store, code)
 
@@ -193,9 +183,7 @@ def record_reading(
                 ("cumulative_milli_kwh", cumulative),
                 ("regenerated_milli_kwh", regenerated),
             ):
-                if (before and row[field] > value) or (
-                    not before and row[field] < value
-                ):
+                if (before and row[field] > value) or (not before and row[field] < value):
                     raise ConflictError(
                         f"{field} would move backwards against the {row['read_on']} reading",
                         code="reading_not_monotonic",
@@ -233,14 +221,10 @@ def list_readings(store: Store, meter_code: str) -> list[values.Report]:
         "SELECT read_on FROM energy_readings WHERE meter_code = ? ORDER BY read_on",
         (meter.code,),
     )
-    return [
-        reading_entry(store, meter.code, str(row["read_on"])) for row in reading_rows
-    ]
+    return [reading_entry(store, meter.code, str(row["read_on"])) for row in reading_rows]
 
 
-def meter_usage(
-    store: Store, meter_code: str, from_date: str, to_date: str
-) -> values.Report:
+def meter_usage(store: Store, meter_code: str, from_date: str, to_date: str) -> values.Report:
     """Net kWh between the readings bracketing a range, priced at the rate.
 
     Usage is the counter delta between the last reading on or before
@@ -262,12 +246,8 @@ def meter_usage(
                 code="reading_missing",
             )
         brackets.append(bracket_row)
-    gross = int(brackets[1]["cumulative_milli_kwh"]) - int(
-        brackets[0]["cumulative_milli_kwh"]
-    )
-    regen = int(brackets[1]["regenerated_milli_kwh"]) - int(
-        brackets[0]["regenerated_milli_kwh"]
-    )
+    gross = int(brackets[1]["cumulative_milli_kwh"]) - int(brackets[0]["cumulative_milli_kwh"])
+    regen = int(brackets[1]["regenerated_milli_kwh"]) - int(brackets[0]["regenerated_milli_kwh"])
     rate = energy.get_rate(store, "electric")
     net = gross - regen
     return values.range_entry(

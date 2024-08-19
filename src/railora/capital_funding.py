@@ -74,9 +74,7 @@ list_tranches = records.list_factory(
     _tranche_from_row,
     "t.programme_code, t.year, t.reference",
     (
-        store_filter(
-            "programme_code", "t.programme_code", capital.programme_code_or_none
-        ),
+        store_filter("programme_code", "t.programme_code", capital.programme_code_or_none),
         *choice_filters(
             ("status", "t.status", TRANCHE_STATUSES),
             ("source", "t.source", TRANCHE_SOURCES),
@@ -98,9 +96,7 @@ class TrancheDraft:
     note: str = ""
 
 
-def pledge_tranche(
-    store: Store, actor: str | None, draft: TrancheDraft
-) -> FundingTranche:
+def pledge_tranche(store: Store, actor: str | None, draft: TrancheDraft) -> FundingTranche:
     """Pledge one tranche of funding against a programme year."""
     source = values.require_choice(draft.source, TRANCHE_SOURCES, field="source")
     amount = values.int_range(draft.amount_cents, "amount_cents", 1, 10**11)
@@ -109,9 +105,7 @@ def pledge_tranche(
     with store.mutation(actor) as who:
         programme = capital.get_programme(store, draft.programme_code)
         if programme.status == "closed":
-            raise StateError(
-                f"programme {programme.code} is closed", code="programme_closed"
-            )
+            raise StateError(f"programme {programme.code} is closed", code="programme_closed")
         year = capital.get_year(store, programme.code, draft.year)
         if year.status == "closed":
             raise StateError(
@@ -180,9 +174,7 @@ def set_tranche_status(
         lambda: get_tranche(store, reference),
         lambda row, _wanted: f"{row.source} {values.format_money(row.amount_cents)}",
         guard,
-        lambda who, _row, wanted: (
-            {"confirmed_by": who} if wanted == "confirmed" else {}
-        ),
+        lambda who, _row, wanted: {"confirmed_by": who} if wanted == "confirmed" else {},
     )
 
 

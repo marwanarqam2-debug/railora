@@ -86,9 +86,7 @@ def register_feeder(
     """Register one feeder station at its station."""
     new_feeder_code = values.require_code(code, field="feeder code")
     feeder_name = values.require_text(name, field="feeder name", max_length=200)
-    feeder_voltage_v = values.int_range(
-        supply_voltage_v, "supply_voltage_v", 100, 50000
-    )
+    feeder_voltage_v = values.int_range(supply_voltage_v, "supply_voltage_v", 100, 50000)
     feeder_capacity_kw = values.int_range(capacity_kw, "capacity_kw", 1, 500000)
     feeder_firm_kw = values.int_range(firm_capacity_kw, "firm_capacity_kw", 0, 500000)
     if feeder_firm_kw > feeder_capacity_kw:
@@ -97,15 +95,11 @@ def register_feeder(
         )
     feeder_condition = assets.require_condition(condition_grade)
     commissioned_date = (
-        values.parse_date(commissioned_on, field="commissioned_on")
-        if commissioned_on
-        else None
+        values.parse_date(commissioned_on, field="commissioned_on") if commissioned_on else None
     )
     with store.mutation(actor) as who:
         feeder_station = network.get_station(store, station_code)
-        if store.fetchone(
-            "SELECT code FROM feeder_stations WHERE code = ?", (new_feeder_code,)
-        ):
+        if store.fetchone("SELECT code FROM feeder_stations WHERE code = ?", (new_feeder_code,)):
             raise ConflictError(
                 f"feeder station {new_feeder_code} already exists", code="feeder_exists"
             )

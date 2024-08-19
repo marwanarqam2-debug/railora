@@ -61,21 +61,17 @@ def issue_notice(
     notice_channel = values.require_choice(channel, NOTICE_CHANNELS, field="channel")
     notice_message = values.require_text(message, field="message", max_length=500)
     notice_day = values.parse_date(issued_on, field="issued date")
-    notice_clock = values.require_int_range(
-        issued_min, field="issued_min", minimum=0, maximum=1439
-    )
+    notice_clock = values.require_int_range(issued_min, field="issued_min", minimum=0, maximum=1439)
     if notice_channel == "station" and station is None:
         raise ValidationError("a station notice needs the station it is shown at")
     with store.mutation(actor) as who:
         parent_notice = get_disruption(store, reference)
         require_live_disruption(parent_notice)
-        if disruptions.moment(
-            notice_day.isoformat(), notice_clock
-        ) < disruptions.moment(parent_notice.declared_on, parent_notice.declared_min):
+        if disruptions.moment(notice_day.isoformat(), notice_clock) < disruptions.moment(
+            parent_notice.declared_on, parent_notice.declared_min
+        ):
             raise ValidationError("a notice cannot predate its disruption")
-        notice_station = (
-            network.require_station_code(store, station) if station else None
-        )
+        notice_station = network.require_station_code(store, station) if station else None
         notice_reference = records.new_reference(store, "disruption_notices", "N")
         insert_register(
             store,
@@ -110,19 +106,13 @@ _list_notices = records.list_factory(
     "n.issued_on, n.issued_min, n.reference",
     (
         records.value_filter("disruption_id", "n.disruption_id"),
-        records.choice_filter(
-            "status", "n.status", ("issued", "withdrawn"), field="status"
-        ),
+        records.choice_filter("status", "n.status", ("issued", "withdrawn"), field="status"),
     ),
 )
 
 
-def list_notices(
-    store: Store, reference: str, *, status: str | None = None
-) -> list[Notice]:
-    return _list_notices(
-        store, disruption_id=get_disruption(store, reference).id, status=status
-    )
+def list_notices(store: Store, reference: str, *, status: str | None = None) -> list[Notice]:
+    return _list_notices(store, disruption_id=get_disruption(store, reference).id, status=status)
 
 
 def withdraw_notice(store: Store, actor: str | None, reference: str) -> Notice:
@@ -137,7 +127,5 @@ def withdraw_notice(store: Store, actor: str | None, reference: str) -> Notice:
             "UPDATE disruption_notices SET status = 'withdrawn' WHERE id = ?",
             (moving_notice.id,),
         )
-        store.audit(
-            who, "notice.withdrawn", "disruption_notice", moving_notice.reference, ""
-        )
+        store.audit(who, "notice.withdrawn", "disruption_notice", moving_notice.reference, "")
     return get_notice(store, reference)

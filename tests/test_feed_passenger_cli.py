@@ -5,6 +5,8 @@ from __future__ import annotations
 import tempfile
 import unittest
 
+from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
+
 from railora import (
     feed_contract,
     feed_export,
@@ -13,7 +15,6 @@ from railora import (
     passenger_reference,
 )
 from railora.values import parse_clock
-from railora_fixtures import DAY, ServiceTestCase, table_names, upgraded_store
 
 
 class FeedTests(ServiceTestCase):
@@ -64,9 +65,7 @@ class FeedTests(ServiceTestCase):
         self.publish_notice(headline="=Delays at Brookfield")
         exported = feed_export.export_feed(
             self.store,
-            feed_export.FeedRequest(
-                DAY, parse_clock("09:10"), kind="notices", format="csv"
-            ),
+            feed_export.FeedRequest(DAY, parse_clock("09:10"), kind="notices", format="csv"),
         )
         content = str(exported["content"])
         self.assertIn("'=Delays at Brookfield", content)
@@ -164,9 +163,7 @@ class PassengerCliTests(ServiceTestCase):
             "crew",
         )
         self.assertEqual(recorded["delay_min"], 7)
-        predicted = self.run_cli(
-            "passenger", "predict", "IC1", DAY, "--issued", "09:08"
-        )
+        predicted = self.run_cli("passenger", "predict", "IC1", DAY, "--issued", "09:08")
         self.assertEqual(predicted[0], 0)
         board = self.cli_ok("passenger", "board", "BRK", DAY, "--at", "09:00")
         rows = board["rows"]

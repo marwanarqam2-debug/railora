@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import unittest
 
-from railora import data_quality
 from railora_fixtures import RailoraTestCase, TicketingTestCase
 from test_data_quality_refs import findings_for
+
+from railora import data_quality
 
 
 class BlankReferenceTests(TicketingTestCase):

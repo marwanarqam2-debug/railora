@@ -46,9 +46,7 @@ def _uncorrected(checks: list[information_module.InformationCheck]) -> int:
     return sum(1 for item in checks if not item.accurate and item.corrected_min is None)
 
 
-def station_ops_snapshot(
-    store: Store, station_code: str | None = None
-) -> values.Report:
+def station_ops_snapshot(store: Store, station_code: str | None = None) -> values.Report:
     """Counts and open work across the station-operations registers."""
     station = network.station_code_or_none(store, station_code)
     shifts = staffing_module.list_shifts(store, station_code=station)
@@ -81,9 +79,7 @@ def station_ops_snapshot(
         ("gateline_failures", len(failures), _count(failures, ("open",))),
         ("information_checks", len(checks), _uncorrected(checks)),
     ]
-    registers = [
-        _register_summary(name, total, open_work) for name, total, open_work in table
-    ]
+    registers = [_register_summary(name, total, open_work) for name, total, open_work in table]
     return {
         "station": station,
         "registers": registers,

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from railora import freight_sla
 from railora_fixtures import WagonTestCase
+
+from railora import freight_sla
 
 
 class SlaTest(WagonTestCase):
@@ -95,9 +96,7 @@ class SlaTest(WagonTestCase):
         self.assertEqual(assessed.measured_tenths, 1000)
         self.assertEqual(assessed.to_dict()["measured"], 100.0)
         with self.assert_error("sla_already_assessed"):
-            freight_sla.assess_sla(
-                self.store, "sam", sla.reference, "2026-12-01", "2026-12-31"
-            )
+            freight_sla.assess_sla(self.store, "sam", sla.reference, "2026-12-01", "2026-12-31")
         acknowledged = freight_sla.transition_assessment(
             self.store, "pat", assessed.reference, "acknowledged"
         )
@@ -110,29 +109,21 @@ class SlaTest(WagonTestCase):
         sla = self.create()
         self.run_assignment()
         with self.assert_error("sla_period_outside"):
-            freight_sla.assess_sla(
-                self.store, "sam", sla.reference, "2026-11-01", "2026-12-31"
-            )
+            freight_sla.assess_sla(self.store, "sam", sla.reference, "2026-11-01", "2026-12-31")
 
     def test_no_sample_refused(self) -> None:
         sla = self.create()
         with self.assert_error("sla_no_sample"):
-            freight_sla.assess_sla(
-                self.store, "sam", sla.reference, "2026-12-01", "2026-12-31"
-            )
+            freight_sla.assess_sla(self.store, "sam", sla.reference, "2026-12-01", "2026-12-31")
 
     def test_status_lifecycle_and_board(self) -> None:
         sla = self.create()
         self.run_assignment()
-        freight_sla.assess_sla(
-            self.store, "sam", sla.reference, "2026-12-01", "2026-12-31"
-        )
+        freight_sla.assess_sla(self.store, "sam", sla.reference, "2026-12-01", "2026-12-31")
         board = freight_sla.sla_board(self.store, "2026-12-31")
         self.assertEqual(len(board["service_levels"]), 1)  # type: ignore[arg-type]
         self.assertEqual(board["bonus_outstanding_cents"], 5000)
-        suspended = freight_sla.set_sla_status(
-            self.store, "sam", sla.reference, "suspended"
-        )
+        suspended = freight_sla.set_sla_status(self.store, "sam", sla.reference, "suspended")
         self.assertEqual(suspended.status, "suspended")
         ended = freight_sla.set_sla_status(self.store, "sam", sla.reference, "ended")
         self.assertEqual(ended.status, "ended")

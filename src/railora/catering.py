@@ -16,13 +16,9 @@ import json
 from dataclasses import dataclass
 
 from railora import records, tickets, values
-from railora.catering_menu import ITEM_CATEGORIES as ITEM_CATEGORIES
-from railora.catering_menu import CateringItem as CateringItem
-from railora.catering_menu import add_item as add_item
-from railora.catering_menu import get_item
-from railora.catering_menu import list_items as list_items
-from railora.catering_menu import reprice_item as reprice_item
-from railora.catering_menu import set_item_active as set_item_active
+from railora.catering_menu import (
+    get_item,
+)
 from railora.errors import StateError, ValidationError
 from railora.records import insert_register
 from railora.store import Store
@@ -60,9 +56,7 @@ get_order = records.reference_getter(
 )
 
 
-def _lines_by_order(
-    store: Store, orders: list[CateringOrder]
-) -> dict[int, list[values.Report]]:
+def _lines_by_order(store: Store, orders: list[CateringOrder]) -> dict[int, list[values.Report]]:
     """Lines for many orders in one query, grouped by order id."""
     grouped: dict[int, list[values.Report]] = {order.id: [] for order in orders}
     if not orders:
@@ -151,9 +145,7 @@ def add_line(
     *,
     qty: int = 1,
 ) -> values.Report:
-    wanted_qty = values.require_int_range(
-        qty, field="qty", minimum=1, maximum=MAX_LINE_QTY
-    )
+    wanted_qty = values.require_int_range(qty, field="qty", minimum=1, maximum=MAX_LINE_QTY)
     with store.mutation(actor) as who:
         open_order = get_order(store, reference)
         _require_placed(open_order, "take new lines")
@@ -170,9 +162,7 @@ def add_line(
         if prior_line is not None:
             merged = int(prior_line["qty"]) + wanted_qty
             if merged > MAX_LINE_QTY:
-                raise ValidationError(
-                    f"a line may hold at most {MAX_LINE_QTY} of one item"
-                )
+                raise ValidationError(f"a line may hold at most {MAX_LINE_QTY} of one item")
             store.execute(
                 "UPDATE catering_lines SET qty = ? WHERE order_id = ? AND item_code = ?",
                 (merged, open_order.id, menu_item.code),
@@ -193,9 +183,7 @@ def add_line(
     return order_detail(store, reference)
 
 
-def remove_line(
-    store: Store, actor: str | None, reference: str, item_code: str
-) -> values.Report:
+def remove_line(store: Store, actor: str | None, reference: str, item_code: str) -> values.Report:
     with store.mutation(actor) as who:
         trimmed_order = get_order(store, reference)
         _require_placed(trimmed_order, "lose lines")
@@ -222,9 +210,7 @@ def remove_line(
 def transition_order(
     store: Store, actor: str | None, reference: str, *, status: str
 ) -> CateringOrder:
-    wanted = values.require_choice(
-        status, ("prepared", "delivered", "cancelled"), field="status"
-    )
+    wanted = values.require_choice(status, ("prepared", "delivered", "cancelled"), field="status")
     with store.mutation(actor) as who:
         moving_order = get_order(store, reference)
         if wanted not in ORDER_TRANSITIONS[moving_order.status]:
@@ -232,10 +218,7 @@ def transition_order(
                 f"order {moving_order.reference} cannot move {moving_order.status} -> {wanted}",
                 code="catering_order_transition",
             )
-        if (
-            wanted == "prepared"
-            and not _lines_by_order(store, [moving_order])[moving_order.id]
-        ):
+        if wanted == "prepared" and not _lines_by_order(store, [moving_order])[moving_order.id]:
             raise StateError(
                 f"order {moving_order.reference} has no lines to prepare",
                 code="catering_order_empty",
@@ -261,9 +244,7 @@ _list_orders = records.list_factory(
     (
         records.code_filter("service_code", "service_code", field="service code"),
         records.date_filter("service_date", "service_date", field="service date"),
-        records.choice_filter(
-            "status", "status", tuple(ORDER_TRANSITIONS), field="status"
-        ),
+        records.choice_filter("status", "status", tuple(ORDER_TRANSITIONS), field="status"),
     ),
 )
 
@@ -282,9 +263,7 @@ def list_orders(
     return [_detail_for(order, lines_by_order[order.id]) for order in orders]
 
 
-def service_manifest(
-    store: Store, service_code: str, service_date: str
-) -> values.Report:
+def service_manifest(store: Store, service_code: str, service_date: str) -> values.Report:
     """What the trolley must load for one service, by item."""
     orders = list_orders(store, service_code=service_code, service_date=service_date)
     live = [order for order in orders if order["status"] != "cancelled"]
@@ -322,9 +301,7 @@ def catering_report(store: Store, from_date: str, to_date: str) -> values.Report
         max_days=None,
     )
     delivered_total = sum(
-        records.as_int(group["total_cents"])
-        for group in groups
-        if group["status"] == "delivered"
+        records.as_int(group["total_cents"]) for group in groups if group["status"] == "delivered"
     )
     return {
         **values.range_entry(start, end),
@@ -334,9 +311,7 @@ def catering_report(store: Store, from_date: str, to_date: str) -> values.Report
     }
 
 
-def popular_items(
-    store: Store, *, limit: int = 10, on_date: str | None = None
-) -> values.Report:
+def popular_items(store: Store, *, limit: int = 10, on_date: str | None = None) -> values.Report:
     capped = values.require_int_range(limit, field="limit", minimum=1, maximum=100)
     as_of = values.date_or_today(on_date, field="on date")
     ranked = store.fetchall(

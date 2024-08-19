@@ -91,9 +91,7 @@ BOARD_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "stream_share": (
             "stream share",
-            (
-                "One revenue stream's basis-point share of the period total on the mix board."
-            ),
+            ("One revenue stream's basis-point share of the period total on the mix board."),
         ),
         "monthly_chunk": (
             "monthly chunk",
@@ -118,15 +116,11 @@ BOARD_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "frozen_line": (
             "frozen line",
-            (
-                "An allocation line as built, never restated; settlement pays the frozen figures."
-            ),
+            ("An allocation line as built, never restated; settlement pays the frozen figures."),
         ),
         "quoted_survey": (
             "quoted survey",
-            (
-                "An accepted evasion survey, the only kind boards and plans price leakage from."
-            ),
+            ("An accepted evasion survey, the only kind boards and plans price leakage from."),
         ),
         "successor_entry": (
             "successor entry",

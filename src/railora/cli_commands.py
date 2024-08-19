@@ -54,12 +54,8 @@ from railora.values import parse_clock, parse_money_cents
 def _stop_times(args: argparse.Namespace) -> dict[str, int | None]:
     offset = args.day_offset * 24 * 60
     return {
-        "arrival_min": parse_clock(args.arr, field="arrival") + offset
-        if args.arr
-        else None,
-        "departure_min": parse_clock(args.dep, field="departure") + offset
-        if args.dep
-        else None,
+        "arrival_min": parse_clock(args.arr, field="arrival") + offset if args.arr else None,
+        "departure_min": parse_clock(args.dep, field="departure") + offset if args.dep else None,
     }
 
 
@@ -87,15 +83,11 @@ def _pattern_stop(args: argparse.Namespace, store: Store) -> object:
 
 
 def _service_transition(target: str) -> Handler:
-    return lambda a, s: scheduling.transition_service(
-        s, a.actor, a.code, a.date, target
-    ).to_dict()
+    return lambda a, s: scheduling.transition_service(s, a.actor, a.code, a.date, target).to_dict()
 
 
 def _pattern_transition(target: str) -> Handler:
-    return lambda a, s: patterns.set_pattern_status(
-        s, a.actor, a.code, target
-    ).to_dict()
+    return lambda a, s: patterns.set_pattern_status(s, a.actor, a.code, target).to_dict()
 
 
 def _maintenance_transition(fn: Callable[..., object]) -> Handler:
@@ -213,12 +205,8 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             rated_power_kw=a.rated_power_kw,
         ).to_dict(),
         "list": lambda a, s: dicts(stock.list_units(s, status=a.status)),
-        "status": lambda a, s: stock.set_unit_status(
-            s, a.actor, a.code, a.status
-        ).to_dict(),
-        "assign": lambda a, s: dicts(
-            stock.assign_unit(s, a.actor, a.service, a.date, a.unit)
-        ),
+        "status": lambda a, s: stock.set_unit_status(s, a.actor, a.code, a.status).to_dict(),
+        "assign": lambda a, s: dicts(stock.assign_unit(s, a.actor, a.service, a.date, a.unit)),
         "maintenance-schedule": lambda a, s: maintenance.schedule_maintenance(
             s,
             a.actor,
@@ -238,18 +226,14 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             a.id,
             on_date=a.on_date,
             actual_cents=(
-                parse_money_cents(a.actual, field="actual")
-                if a.actual is not None
-                else None
+                parse_money_cents(a.actual, field="actual") if a.actual is not None else None
             ),
             parts_cents=parse_money_cents(a.parts, field="parts"),
         ).to_dict(),
         "maintenance-cancel": lambda a, s: maintenance.cancel_maintenance(
             s, a.actor, a.id
         ).to_dict(),
-        "maintenance-overdue": lambda a, s: maintenance_reports.overdue_maintenance(
-            s, a.on_date
-        ),
+        "maintenance-overdue": lambda a, s: maintenance_reports.overdue_maintenance(s, a.on_date),
         "maintenance-report": lambda a, s: maintenance_reports.maintenance_report(
             s, a.from_date, a.to_date
         ),
@@ -261,16 +245,12 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             s, a.from_date, a.to_date
         ),
         "history": lambda a, s: stock.unit_history(s, a.code, limit=a.limit),
-        "unassign": lambda a, s: dicts(
-            stock.unassign_unit(s, a.actor, a.service, a.date, a.unit)
-        ),
+        "unassign": lambda a, s: dicts(stock.unassign_unit(s, a.actor, a.service, a.date, a.unit)),
         "defect-report": lambda a, s: defects.report_defect(
             s, a.actor, a.unit, severity=a.severity, description=a.description
         ).to_dict(),
         "defect-list": lambda a, s: dicts(
-            defects.list_defects(
-                s, unit_code=a.unit, status=a.status, severity=a.severity
-            )
+            defects.list_defects(s, unit_code=a.unit, status=a.status, severity=a.severity)
         ),
         "defect-resolve": lambda a, s: defects.resolve_defect(
             s, a.actor, a.id, resolution=a.resolution
@@ -308,9 +288,7 @@ COMMANDS: dict[str, dict[str, Handler]] = {
             s, unit_code=a.unit, status=a.status, kind=a.kind, on_date=a.on_date
         ),
         "component-due": lambda a, s: component_reports.components_due(s, a.on_date),
-        "component-report": lambda a, s: component_reports.component_report(
-            s, a.on_date
-        ),
+        "component-report": lambda a, s: component_reports.component_report(s, a.on_date),
         "component-horizon": lambda a, s: component_reports.expiry_horizon(
             s, a.on_date, within_days=a.within_days
         ),
@@ -337,23 +315,15 @@ COMMANDS: dict[str, dict[str, Handler]] = {
         "revenue": lambda a, s: reports.revenue_by_fare(s, service_date=a.date),
         "overview": lambda _a, s: reports.network_overview(s),
         "metrics": lambda _a, s: observability.metrics_text(s),
-        "load": lambda a, s: reports.service_load(
-            s, timetable.get_service(s, a.service, a.date)
-        ),
+        "load": lambda a, s: reports.service_load(s, timetable.get_service(s, a.service, a.date)),
         "punctuality": lambda a, s: reports.punctuality(s, a.from_date, a.to_date),
-        "possessions": lambda a, s: reports.possession_calendar(
-            s, a.from_date, a.to_date
-        ),
+        "possessions": lambda a, s: reports.possession_calendar(s, a.from_date, a.to_date),
         "revenue-range": lambda a, s: reports.revenue_range(s, a.from_date, a.to_date),
     },
     "actor": {
-        "register": lambda a, s: actors.register_actor(
-            s, a.actor, a.name, role=a.role
-        ).to_dict(),
+        "register": lambda a, s: actors.register_actor(s, a.actor, a.name, role=a.role).to_dict(),
         "list": lambda _a, s: dicts(actors.list_actors(s)),
-        "strict": lambda a, s: actors.set_strict_actors(
-            s, a.actor, enabled=a.state == "on"
-        ),
+        "strict": lambda a, s: actors.set_strict_actors(s, a.actor, enabled=a.state == "on"),
     },
     "audit": {
         "list": lambda a, s: s.audit_entries(entity=a.entity, limit=a.limit),

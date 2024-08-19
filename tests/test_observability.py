@@ -7,9 +7,10 @@ import json
 import logging
 import unittest
 
+from railora_fixtures import ServiceTestCase
+
 from railora import incidents, maintenance, observability
 from railora.cli import main
-from railora_fixtures import ServiceTestCase
 
 
 class ObservabilityTests(ServiceTestCase):

@@ -71,9 +71,7 @@ def _category_amount(args: argparse.Namespace) -> CategoryAmount:
 
 
 def _possession_transition(target: str) -> Handler:
-    return lambda a, s: possessions.transition_possession(
-        s, a.actor, a.id, target
-    ).to_dict()
+    return lambda a, s: possessions.transition_possession(s, a.actor, a.id, target).to_dict()
 
 
 OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
@@ -95,9 +93,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
         "conflicts": lambda a, s: possessions.possession_conflicts(
             s, possessions.get_possession(s, a.id)
         ),
-        "list": listed_kwargs(
-            possessions.list_possessions, possession_date="date", status=None
-        ),
+        "list": listed_kwargs(possessions.list_possessions, possession_date="date", status=None),
         "impact": call(possession_reports.possession_impact, "id"),
         "cost-estimate": lambda a, s: possession_costs.add_estimate(
             s,
@@ -144,23 +140,17 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             at_station=a.at_station,
         ).to_dict(),
         **transitions(
-            lambda a, s, target: incidents.transition_incident(
-                s, a.actor, a.id, target
-            ).to_dict(),
+            lambda a, s, target: incidents.transition_incident(s, a.actor, a.id, target).to_dict(),
             (("investigate", "investigating"), ("resolve", "resolved")),
         ),
         "show": presented(incidents.get_incident, "id"),
-        "propagation": lambda a, s: incidents.delay_propagation(
-            s, incidents.get_incident(s, a.id)
-        ),
+        "propagation": lambda a, s: incidents.delay_propagation(s, incidents.get_incident(s, a.id)),
         "action-add": presented(
             incidents.add_action, "actor", "id", title=None, owner=None, due_date="due"
         ),
         "actions": lambda a, s: dicts(incidents.list_actions(s, a.id, status=a.status)),
         **transitions(
-            lambda a, s, target: incidents.transition_action(
-                s, a.actor, a.id, target
-            ).to_dict(),
+            lambda a, s, target: incidents.transition_action(s, a.actor, a.id, target).to_dict(),
             (("action-done", "done"), ("action-cancel", "cancelled")),
         ),
         "overdue": call(incidents.overdue_actions, "on_date"),
@@ -202,9 +192,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             ),
         ),
         "claim-report": call(compensation.compensation_report, "from_date", "to_date"),
-        "list": listed_kwargs(
-            incidents.list_incidents, status=None, service_code="service"
-        ),
+        "list": listed_kwargs(incidents.list_incidents, status=None, service_code="service"),
     },
     "safety": {
         "hazard-add": lambda a, s: safety.register_hazard(
@@ -281,9 +269,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             description=a.description,
             **residual_kwargs(a),
         ).to_dict(),
-        "assessment-submit": presented(
-            safety_assessments.submit_assessment, "actor", "reference"
-        ),
+        "assessment-submit": presented(safety_assessments.submit_assessment, "actor", "reference"),
         "assessment-show": presented(safety_assessments.get_assessment, "reference"),
         "assessment-decide": lambda a, s: safety_assessments.decide_assessment(
             s, a.actor, a.reference, decision=a.decision, note=a.note or ""
@@ -294,9 +280,7 @@ OPERATIONS_COMMANDS: dict[str, dict[str, Handler]] = {
             kind=None,
             possession_id="possession",
         ),
-        "report": call(
-            safety_assessments.performance_report, "from_date", "to_date", on_date=None
-        ),
+        "report": call(safety_assessments.performance_report, "from_date", "to_date", on_date=None),
     },
     "complaint": COMPLAINT_COMMANDS,
     "energy": ENERGY_COMMANDS,

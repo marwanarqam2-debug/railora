@@ -7,8 +7,7 @@ into the reference serving beside the first shelf.
 
 from __future__ import annotations
 
-import railora.reference_table as reference_table
-import railora.values as values
+from railora import reference_table, values
 from railora.revenue_glossary import GLOSSARY
 from railora.revenue_handbook import HANDBOOK
 

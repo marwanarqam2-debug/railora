@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from railora_fixtures import WagonTestCase
+
 from railora import (
     dangerous_goods,
     freight_flows,
@@ -10,7 +12,6 @@ from railora import (
     wagon_inspections,
     wagons,
 )
-from railora_fixtures import WagonTestCase
 
 
 class AssignmentTest(WagonTestCase):
@@ -111,12 +112,8 @@ class AssignmentTest(WagonTestCase):
     def test_list_filters(self) -> None:
         self.assign()
         self.assign("WAG3", load_state="empty", origin="CRDT", destination="ALPT")
-        self.assertEqual(
-            len(wagon_cycles.list_assignments(self.store, load_state="empty")), 1
-        )
-        self.assertEqual(
-            len(wagon_cycles.list_assignments(self.store, customer_code="ACME")), 1
-        )
+        self.assertEqual(len(wagon_cycles.list_assignments(self.store, load_state="empty")), 1)
+        self.assertEqual(len(wagon_cycles.list_assignments(self.store, customer_code="ACME")), 1)
 
 
 class CycleTest(WagonTestCase):
@@ -224,9 +221,7 @@ class SegregationTest(WagonTestCase):
             customer_code="ACME",
         )
         load = self.load()
-        freight_loads.add_flow_to_load(
-            self.store, "sam", load.reference, flow.reference
-        )
+        freight_loads.add_flow_to_load(self.store, "sam", load.reference, flow.reference)
         self.assign(
             "WAG1",
             commodity="acid",
@@ -272,9 +267,7 @@ class SegregationTest(WagonTestCase):
                 hazard_class=hazard,
             )
             if hazard == "flammable":
-                freight_loads.add_flow_to_load(
-                    self.store, "sam", load.reference, flow.reference
-                )
+                freight_loads.add_flow_to_load(self.store, "sam", load.reference, flow.reference)
             else:
                 with self.assert_error("hazard_segregation"):
                     freight_loads.add_flow_to_load(

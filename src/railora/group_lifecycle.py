@@ -66,9 +66,7 @@ def pay_group(store: Store, actor: str | None, reference: str) -> groups.GroupBo
     return groups.get_group(store, reference)
 
 
-def cancel_group(
-    store: Store, actor: str | None, reference: str
-) -> groups.GroupBooking:
+def cancel_group(store: Store, actor: str | None, reference: str) -> groups.GroupBooking:
     """Cancel a group, refunding member tickets when it was paid."""
     with store.mutation(actor) as who:
         cancelling = groups.get_group(store, reference)

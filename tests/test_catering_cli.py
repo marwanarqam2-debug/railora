@@ -41,9 +41,7 @@ class CateringCliTests(TicketingTestCase):
     def place_stocked_order(self) -> str:
         self.stock_menu()
         sold_ticket = self.sell()
-        placed = self.cli_ok(
-            "catering", "order-place", sold_ticket.reference, "--placed-on", DAY
-        )
+        placed = self.cli_ok("catering", "order-place", sold_ticket.reference, "--placed-on", DAY)
         reference = str(placed["reference"])
         self.cli_ok("catering", "line-add", reference, "TEA", "--qty", "2")
         detail = self.cli_ok("catering", "line-add", reference, "SAND")

@@ -124,7 +124,7 @@ def _select(table: str, alias: str, columns: str, joins: str = "") -> str:
     if _SELECT_TABLES.get(table) != alias:
         raise ValueError(f"wagon select {table!r}/{alias!r} is not allowlisted")
     return (
-        f"SELECT {alias}.id, {alias}.reference, u.code AS unit_code, "  # noqa: S608
+        f"SELECT {alias}.id, {alias}.reference, u.code AS unit_code, "
         f"{columns}, {alias}.created_by FROM {table} {alias} "
         f"JOIN stock_units u ON u.id = {alias}.unit_id {joins}"
     )
@@ -241,9 +241,7 @@ def record_inspection(
             else inspected + timedelta(days=profile.inspection_interval_days)
         )
         if due < inspected:
-            raise ConflictError(
-                "next due date is before the inspection", code="inspection_due"
-            )
+            raise ConflictError("next due date is before the inspection", code="inspection_due")
         reference = records.new_reference(store, "wagon_inspections", "WIN")
         insert_register(
             store,
@@ -270,17 +268,14 @@ def record_inspection(
 
 def latest_inspection(store: Store, unit_id: int) -> WagonInspection | None:
     rows = store.query(
-        _INSPECTION_SELECT
-        + "WHERE i.unit_id = ? ORDER BY i.inspected_on DESC, i.id DESC LIMIT 1",
+        _INSPECTION_SELECT + "WHERE i.unit_id = ? ORDER BY i.inspected_on DESC, i.id DESC LIMIT 1",
         (unit_id,),
         _inspection_from_row,
     )
     return rows[0] if rows else None
 
 
-def inspection_state(
-    store: Store, profile: wagons.WagonProfile, on_day: date
-) -> values.Report:
+def inspection_state(store: Store, profile: wagons.WagonProfile, on_day: date) -> values.Report:
     """Current, due soon, overdue, failed or never inspected, as of a day."""
     latest = latest_inspection(store, profile.unit_id)
     if latest is None:
@@ -317,22 +312,12 @@ def report_defect(
     store: Store, actor: str | None, unit_code: str, draft: DefectDraft
 ) -> WagonDefect:
     """Report a defect; its due clock may tighten, never loosen."""
-    category = values.require_choice(
-        draft.category, DEFECT_CATEGORIES, field="category"
-    )
-    severity = values.require_choice(
-        draft.severity, DEFECT_SEVERITIES, field="severity"
-    )
-    description = values.require_text(
-        draft.description, field="description", max_length=500
-    )
+    category = values.require_choice(draft.category, DEFECT_CATEGORIES, field="category")
+    severity = values.require_choice(draft.severity, DEFECT_SEVERITIES, field="severity")
+    description = values.require_text(draft.description, field="description", max_length=500)
     reported = values.parse_date(draft.reported_on, field="reported date")
     latest_due = reported + timedelta(days=DEFECT_DUE_DAYS[severity])
-    due = (
-        values.parse_date(draft.due_on, field="due date")
-        if draft.due_on
-        else latest_due
-    )
+    due = values.parse_date(draft.due_on, field="due date") if draft.due_on else latest_due
     if due < reported or due > latest_due:
         raise ConflictError(
             f"a {severity} defect is due within {DEFECT_DUE_DAYS[severity]} day(s) "
@@ -492,9 +477,7 @@ def release_detention(
                 code="detention_released",
             )
         if released.isoformat() < detention.detained_on:
-            raise ConflictError(
-                "release is before the detention", code="detention_release_date"
-            )
+            raise ConflictError("release is before the detention", code="detention_release_date")
         records.update_status(
             store,
             who,
@@ -514,8 +497,7 @@ def release_detention(
 
 def live_detentions(store: Store, unit_id: int) -> list[WagonDetention]:
     return store.query(
-        _DETENTION_SELECT
-        + "WHERE t.unit_id = ? AND t.status = 'detained' ORDER BY t.id",
+        _DETENTION_SELECT + "WHERE t.unit_id = ? AND t.status = 'detained' ORDER BY t.id",
         (unit_id,),
         _detention_from_row,
     )

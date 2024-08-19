@@ -104,22 +104,16 @@ def add_crossing_commands(commands: SubParsers) -> None:
     propose = leaf(crossing, "propose", "propose closure or upgrade", "code")
     required_options(propose, "--kind", "--title", "--cost", "--annual-benefit")
     on(propose, required=True)
-    decide = leaf(
-        crossing, "proposal-decide", "decide a crossing proposal", "reference"
-    )
+    decide = leaf(crossing, "proposal-decide", "decide a crossing proposal", "reference")
     required_options(decide, "--decision")
     on(decide, required=True)
     _note(decide)
-    complete = leaf(
-        crossing, "proposal-complete", "complete an approved proposal", "reference"
-    )
+    complete = leaf(crossing, "proposal-complete", "complete an approved proposal", "reference")
     _kit_flags(complete)
     proposals = leaf(crossing, "proposals", "proposals, shortest payback first")
     _status(proposals)
     optional_options(proposals, "--crossing", "--kind")
-    lineside = leaf(
-        crossing, "lineside-inspect", "inspect fencing, boundary or vegetation"
-    )
+    lineside = leaf(crossing, "lineside-inspect", "inspect fencing, boundary or vegetation")
     _section_ends(lineside)
     required_options(lineside, "--kind", "--condition", "--inspector")
     on(lineside, required=True)
@@ -130,9 +124,7 @@ def add_crossing_commands(commands: SubParsers) -> None:
         required=("--from-m", "--to-m"),
         optional=("--vegetation-height-cm",),
     )
-    remedial = leaf(
-        crossing, "lineside-remedial-done", "complete remedial work", "reference"
-    )
+    remedial = leaf(crossing, "lineside-remedial-done", "complete remedial work", "reference")
     on(remedial, required=True)
     _note(remedial)
     lineside_list = leaf(crossing, "lineside-list", "lineside inspections")
@@ -145,9 +137,7 @@ def add_crossing_commands(commands: SubParsers) -> None:
     on(trespass, required=True)
     optional_options(trespass, "--crossing")
     int_options(trespass, required=("--position-m",), optional=("--incident",))
-    trespass_close = leaf(
-        crossing, "trespass-close", "close a trespass report", "reference"
-    )
+    trespass_close = leaf(crossing, "trespass-close", "close a trespass report", "reference")
     on(trespass_close, required=True)
     _note(trespass_close)
     trespass_list = leaf(crossing, "trespass-list", "trespass reports")
@@ -158,9 +148,7 @@ def add_crossing_commands(commands: SubParsers) -> None:
     _range(hotspots)
     int_options(hotspots, optional=("--bucket-m",))
     _range(leaf(crossing, "report", "crossing and lineside report over a range"))
-    dated_horizon(
-        leaf(crossing, "inspection-plan", "inspections and remedial work due")
-    )
+    dated_horizon(leaf(crossing, "inspection-plan", "inspections and remedial work due"))
     register = leaf(crossing, "risk-register", "latest risk band per crossing")
     on(register, required=True)
     summary = leaf(crossing, "lineside-summary", "boundary condition by section")
@@ -200,25 +188,19 @@ def add_crossing_context_commands(commands: SubParsers) -> None:
     _range(history)
     impact = leaf(context, "possession-impact", "crossings under possession")
     on(impact, required=True)
-    possession_history = leaf(
-        context, "possession-history", "possessions per crossing", "code"
-    )
+    possession_history = leaf(context, "possession-history", "possessions per crossing", "code")
     _range(possession_history)
 
 
 def add_crossing_reference_commands(commands: SubParsers) -> None:
     """Standards and handbook leaves for the crossing domain."""
     reference = _group(commands, "crossing-reference", "crossing standards")
-    protection = leaf(
-        reference, "protection-standard", "recommended protection for an exposure"
-    )
+    protection = leaf(reference, "protection-standard", "recommended protection for an exposure")
     int_options(protection, required=("--traffic-moment", "--line-speed-kmh"))
     optional_options(protection, "--fitted")
     fencing = leaf(reference, "fencing-standard", "fencing by land use")
     required_options(fencing, "--land-use")
-    clearance = leaf(
-        reference, "vegetation-clearance", "sighting triangle to keep clear"
-    )
+    clearance = leaf(reference, "vegetation-clearance", "sighting triangle to keep clear")
     int_options(clearance, required=("--line-speed-kmh",))
     surface = leaf(reference, "surface-standard", "crossing surface by panel kind")
     required_options(surface, "--surface")
@@ -243,9 +225,7 @@ def add_crossing_signal_finance_commands(commands: SubParsers) -> None:
     watch = leaf(group_parser, "route-watch", "routes set over crossings")
     on(watch, required=True)
     leaf(group_parser, "protecting-signals", "signals before a crossing", "code")
-    cover = leaf(
-        group_parser, "degraded-cover", "degraded working over crossing sections"
-    )
+    cover = leaf(group_parser, "degraded-cover", "degraded working over crossing sections")
     on(cover, required=True)
     finance = _group(commands, "crossing-finance", "proposal finance")
     ranking = leaf(finance, "portfolio", "live proposals by value per cent")

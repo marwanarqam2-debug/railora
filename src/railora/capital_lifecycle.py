@@ -163,9 +163,7 @@ def whole_life_cost(
     failure = profile.failure_cents_per_year if profile else 0
     residual = profile.residual_value_cents if profile else 0
     disposal = profile.disposal_cost_cents if profile else 0
-    failure_multiplier = {"good": 1, "fair": 1, "poor": 2, "critical": 3}[
-        asset.condition_grade
-    ]
+    failure_multiplier = {"good": 1, "fair": 1, "poor": 2, "critical": 3}[asset.condition_grade]
     renew_total = (
         asset.renewal_cost_cents
         + capital.annuity_present_value_cents(annual, horizon, rate)
@@ -173,9 +171,7 @@ def whole_life_cost(
         + capital.present_value_cents(disposal, horizon, rate)
     )
     stand_still_annual = annual + failure * (failure_multiplier - 1)
-    stand_still_total = capital.annuity_present_value_cents(
-        stand_still_annual, horizon, rate
-    )
+    stand_still_total = capital.annuity_present_value_cents(stand_still_annual, horizon, rate)
     return {
         "asset_code": asset.code,
         "asset_kind": asset.kind,
@@ -217,9 +213,7 @@ def sensitivity(
             "sensitivity states between one and twelve discount rates",
             code="sensitivity_rates",
         )
-    judged = [
-        whole_life_cost(store, asset_code, discount_rate_bp=rate) for rate in rates_bp
-    ]
+    judged = [whole_life_cost(store, asset_code, discount_rate_bp=rate) for rate in rates_bp]
     verdicts = {str(row["cheaper"]) for row in judged}
     asset = assets.get_asset(store, asset_code)
     return {

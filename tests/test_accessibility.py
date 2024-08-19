@@ -8,6 +8,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from railora_fixtures import DAY, TicketingTestCase
+
 from railora import (
     accessibility,
     accessibility_outages,
@@ -19,7 +21,6 @@ from railora import (
 )
 from railora.cli import main
 from railora.values import parse_clock
-from railora_fixtures import DAY, TicketingTestCase
 
 
 class AccessibilityTests(TicketingTestCase):
@@ -38,9 +39,7 @@ class AccessibilityTests(TicketingTestCase):
             self.store, "sam", station, step_free_route=route, **options
         )
 
-    def lift(
-        self, station: str = "ALP", code: str = "LIFT1", kind: str = "lift"
-    ) -> Any:
+    def lift(self, station: str = "ALP", code: str = "LIFT1", kind: str = "lift") -> Any:
         return facilities.add_facility(
             self.store, "sam", station, code, kind=kind, name=f"{kind} {code}"
         )
@@ -70,9 +69,7 @@ class AccessibilityTests(TicketingTestCase):
     def outage(self, code: str = "LIFT1", station: str = "ALP", **kw: Any) -> Any:
         options: dict[str, Any] = {"cause": "fault", "started_on": DAY}
         options.update(kw)
-        return accessibility_outages.open_outage(
-            self.store, "sam", station, code, **options
-        )
+        return accessibility_outages.open_outage(self.store, "sam", station, code, **options)
 
     def make_step_free(self, station: str) -> None:
         self.profile(station)
@@ -109,23 +106,15 @@ class AccessibilityTests(TicketingTestCase):
         with self.assert_error("audit_before_latest"):
             self.audit(audited_on="2026-11-01")
         second = self.audit(audited_on="2026-12-10", outcome="conditional", score=65)
-        self.assertEqual(
-            accessibility.get_audit(self.store, first.reference).status, "superseded"
-        )
-        active = accessibility.list_audits(
-            self.store, station_code="ALP", status="active"
-        )
+        self.assertEqual(accessibility.get_audit(self.store, first.reference).status, "superseded")
+        active = accessibility.list_audits(self.store, station_code="ALP", status="active")
         self.assertEqual([a.reference for a in active], [second.reference])
         due = accessibility.audits_due(self.store, "2027-12-20", within_days=90)
         self.assertEqual(due["expired"], 1)
         self.assertTrue(due["partial"])
-        view = accessibility_reports.station_profile(
-            self.store, "ALP", on_date="2027-12-20"
-        )
+        view = accessibility_reports.station_profile(self.store, "ALP", on_date="2027-12-20")
         self.assertEqual(view["audit_state"], "expired")
-        failed = self.audit(
-            "BRK", outcome="fail", score=20, findings="Lift shaft flooded"
-        )
+        failed = self.audit("BRK", outcome="fail", score=20, findings="Lift shaft flooded")
         self.assertEqual(failed.outcome, "fail")
         verdict = accessibility_reports.station_profile(self.store, "BRK", on_date=DAY)
         self.assertTrue(any("audit failed" in b for b in verdict["blockers"]))  # type: ignore[union-attr]
@@ -144,9 +133,7 @@ class AccessibilityTests(TicketingTestCase):
         self.assertEqual(outage["affected_count"], 1)
         self.assertEqual(outage["affected_bookings"][0]["reference"], booking.reference)  # type: ignore[index]
         self.assertTrue(outage["partial"])
-        self.assertEqual(
-            facilities.get_facility(self.store, "ALP", "LIFT1").status, "maintenance"
-        )
+        self.assertEqual(facilities.get_facility(self.store, "ALP", "LIFT1").status, "maintenance")
         view = accessibility_reports.station_profile(self.store, "ALP", on_date=DAY)
         self.assertFalse(view["step_free_now"] and not view["access_gap"])
         with self.assert_error("outage_facility_not_open"):
@@ -155,9 +142,7 @@ class AccessibilityTests(TicketingTestCase):
             self.store, "pat", str(outage["reference"]), restored_on="2026-12-26"
         )
         self.assertEqual(restored["status"], "restored")
-        self.assertEqual(
-            facilities.get_facility(self.store, "ALP", "LIFT1").status, "open"
-        )
+        self.assertEqual(facilities.get_facility(self.store, "ALP", "LIFT1").status, "open")
         with self.assert_error("outage_not_open"):
             accessibility_outages.restore_outage(
                 self.store, "pat", str(outage["reference"]), restored_on="2026-12-26"
@@ -166,9 +151,7 @@ class AccessibilityTests(TicketingTestCase):
             self.store, station_code="ALP", status="restored"
         )
         self.assertEqual(len(listed), 1)
-        detail = accessibility_outages.outage_detail(
-            self.store, str(outage["reference"])
-        )
+        detail = accessibility_outages.outage_detail(self.store, str(outage["reference"]))
         self.assertEqual(detail["facility_kind"], "lift")
 
     def test_escalator_and_hearing_loop_facilities(self) -> None:
@@ -189,16 +172,12 @@ class AccessibilityTests(TicketingTestCase):
         self.profile("CRD", route="partial")
         warned = accessibility_reports.step_free_journey(self.store, "ALP", "CRD", DAY)
         self.assertEqual(warned["feasible"], 1)
-        self.assertEqual(
-            warned["itineraries"][0]["step_free"], "feasible_with_warnings"
-        )  # type: ignore[index]
+        self.assertEqual(warned["itineraries"][0]["step_free"], "feasible_with_warnings")  # type: ignore[index]
         self.make_step_free("CRD")
         clean = accessibility_reports.step_free_journey(
             self.store, "ALP", "CRD", DAY, earliest_min=parse_clock("08:00")
         )
-        self.assertIn(
-            clean["itineraries"][0]["step_free"], ("feasible", "feasible_with_warnings")
-        )  # type: ignore[index]
+        self.assertIn(clean["itineraries"][0]["step_free"], ("feasible", "feasible_with_warnings"))  # type: ignore[index]
         night = accessibility_reports.step_free_journey(self.store, "ALP", "CRD", DAY)
         warnings = night["itineraries"][0]["warnings"]  # type: ignore[index]
         self.assertFalse(any("unstaffed" in w for w in warnings))
@@ -209,9 +188,7 @@ class AccessibilityTests(TicketingTestCase):
             self.store, "pat", booking.reference, status="confirmed", staff="Team 2"
         )
         with self.assert_error("validation_error"):
-            assistance.transition_booking(
-                self.store, "pat", booking.reference, status="missed"
-            )
+            assistance.transition_booking(self.store, "pat", booking.reference, status="missed")
         missed = assistance.transition_booking(
             self.store,
             "pat",
@@ -221,32 +198,22 @@ class AccessibilityTests(TicketingTestCase):
         )
         self.assertEqual(missed.compensation_status, "due")
         self.assertGreater(missed.compensation_cents, 0)
-        self.assertEqual(
-            missed.to_dict()["compensation_cents"], missed.compensation_cents
-        )
+        self.assertEqual(missed.to_dict()["compensation_cents"], missed.compensation_cents)
         with self.assert_error("assistance_compensation_same_person"):
-            assistance.settle_compensation(
-                self.store, "pat", booking.reference, outcome="paid"
-            )
+            assistance.settle_compensation(self.store, "pat", booking.reference, outcome="paid")
         with self.assert_error("validation_error"):
-            assistance.settle_compensation(
-                self.store, "sam", booking.reference, outcome="waived"
-            )
+            assistance.settle_compensation(self.store, "sam", booking.reference, outcome="waived")
         paid = assistance.settle_compensation(
             self.store, "sam", booking.reference, outcome="paid", note="Bank transfer"
         )
         self.assertEqual(paid.compensation_status, "paid")
         with self.assert_error("assistance_compensation_not_due"):
-            assistance.settle_compensation(
-                self.store, "sam", booking.reference, outcome="paid"
-            )
+            assistance.settle_compensation(self.store, "sam", booking.reference, outcome="paid")
         done = self.book_assistance(requested_on=DAY)
         assistance.transition_booking(
             self.store, "pat", done.reference, status="confirmed", staff="Team 2"
         )
-        assistance.transition_booking(
-            self.store, "pat", done.reference, status="completed"
-        )
+        assistance.transition_booking(self.store, "pat", done.reference, status="completed")
         sla = accessibility_reports.assistance_sla(self.store, DAY, DAY)
         self.assertEqual(sla["missed"], 1)
         self.assertEqual(sla["fulfilment_percent"], 50.0)
@@ -261,9 +228,7 @@ class AccessibilityTests(TicketingTestCase):
     def test_compliance_by_station_and_route(self) -> None:
         self.make_step_free("ALP")
         # ALP is not advertised step-free in the fixture: attention, not compliant.
-        report = accessibility_reports.compliance_report(
-            self.store, DAY, station_code="ALP"
-        )
+        report = accessibility_reports.compliance_report(self.store, DAY, station_code="ALP")
         self.assertEqual(report["stations"][0]["level"], "attention")  # type: ignore[index]
         route = accessibility_reports.compliance_report(
             self.store, DAY, service_code="IC1", service_date=DAY
@@ -318,6 +283,4 @@ class AccessibilityTests(TicketingTestCase):
             )
             self.assertEqual(restored["status"], "restored")
             self.assertEqual(len(run("station access-audit-list --station ALP")), 1)
-            self.assertEqual(
-                run(f"station assist-sla --from {DAY} --to {DAY}")["bookings"], 0
-            )
+            self.assertEqual(run(f"station assist-sla --from {DAY} --to {DAY}")["bookings"], 0)

@@ -11,8 +11,8 @@ import railora.performance_plans as plans
 import railora.performance_reference as reference
 import railora.performance_regimes as regimes
 import railora.performance_reports as reports
-import railora.punctuality as punctuality
 from railora import cli_handlers as handlers
+from railora import punctuality
 from railora.errors import ValidationError
 from railora.store import Store
 from railora.values import parse_milli, parse_money_cents
@@ -20,9 +20,7 @@ from railora.values import parse_milli, parse_money_cents
 
 def _scope(args: argparse.Namespace, store: Store) -> punctuality.Scope:
     """The scope options as a validated scope value."""
-    return punctuality.checked_scope(
-        store, args.scope_kind or "network", args.scope_code
-    )
+    return punctuality.checked_scope(store, args.scope_kind or "network", args.scope_code)
 
 
 def _tenths(text: str, field: str) -> int:
@@ -88,12 +86,9 @@ PERFORMANCE_COMMANDS: dict[str, handlers.Handler] = {
             period_to=args.to_date,
             target_right_time_tenths=_tenths(args.right_time, "right-time"),
             target_ppm_tenths=_tenths(args.ppm, "ppm"),
-            max_cancellation_tenths=_tenths(
-                args.max_cancellations, "max-cancellations"
-            ),
+            max_cancellation_tenths=_tenths(args.max_cancellations, "max-cancellations"),
             max_mean_delay_tenths=_tenths(args.max_mean_delay, "max-mean-delay"),
-            ppm_threshold_min=args.ppm_threshold
-            or punctuality.DEFAULT_PPM_THRESHOLD_MIN,
+            ppm_threshold_min=args.ppm_threshold or punctuality.DEFAULT_PPM_THRESHOLD_MIN,
             bonus_cents_per_point=(
                 parse_money_cents(args.bonus_per_point, field="bonus-per-point")
                 if args.bonus_per_point
@@ -106,9 +101,7 @@ PERFORMANCE_COMMANDS: dict[str, handlers.Handler] = {
             ),
         ),
     ).to_dict(),
-    "regimes": handlers.listed_kwargs(
-        regimes.list_regimes, status=None, scope_kind=None
-    ),
+    "regimes": handlers.listed_kwargs(regimes.list_regimes, status=None, scope_kind=None),
     "regime-show": handlers.presented(regimes.get_regime, "reference"),
     "regime-activate": handlers.transition_handler(regimes.transition_regime, "active"),
     "regime-close": handlers.transition_handler(regimes.transition_regime, "closed"),
@@ -128,9 +121,7 @@ PERFORMANCE_COMMANDS: dict[str, handlers.Handler] = {
             regime_reference=args.regime,
         ),
     ).to_dict(),
-    "plans": handlers.listed_kwargs(
-        plans.list_plans, status=None, target_measure="measure"
-    ),
+    "plans": handlers.listed_kwargs(plans.list_plans, status=None, target_measure="measure"),
     "plan-show": handlers.by_reference(plans.plan_progress),
     "plan-activate": handlers.transition_handler(plans.transition_plan, "active"),
     "plan-complete": handlers.transition_handler(plans.transition_plan, "completed"),
@@ -166,18 +157,10 @@ PERFORMANCE_COMMANDS: dict[str, handlers.Handler] = {
     "packs": handlers.listed_status(reports.list_packs),
     "pack-show": handlers.presented(reports.get_pack, "reference"),
     "pack-drift": handlers.by_reference(reports.pack_drift),
-    "pack-ready": handlers.transition_handler(
-        reports.transition_pack, "ready", note=True
-    ),
-    "pack-submit": handlers.transition_handler(
-        reports.transition_pack, "submitted", note=True
-    ),
-    "pack-accept": handlers.transition_handler(
-        reports.transition_pack, "accepted", note=True
-    ),
-    "pack-return": handlers.transition_handler(
-        reports.transition_pack, "returned", note=True
-    ),
+    "pack-ready": handlers.transition_handler(reports.transition_pack, "ready", note=True),
+    "pack-submit": handlers.transition_handler(reports.transition_pack, "submitted", note=True),
+    "pack-accept": handlers.transition_handler(reports.transition_pack, "accepted", note=True),
+    "pack-return": handlers.transition_handler(reports.transition_pack, "returned", note=True),
     "digest": lambda args, store: digest.period_digest(
         store, args.from_date, args.to_date, _scope(args, store)
     ),

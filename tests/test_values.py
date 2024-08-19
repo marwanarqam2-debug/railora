@@ -92,16 +92,12 @@ class DateAndFieldTests(unittest.TestCase):
                 require_code(bad)
 
     def test_text_collapses_whitespace_and_refuses_blank(self) -> None:
-        self.assertEqual(
-            require_text("  Alpine   Central ", field="name"), "Alpine Central"
-        )
+        self.assertEqual(require_text("  Alpine   Central ", field="name"), "Alpine Central")
         with self.assertRaises(ValidationError):
             require_text("   ", field="name")
 
     def test_int_range_and_choice(self) -> None:
-        self.assertEqual(
-            require_int_range(4, field="platforms", minimum=1, maximum=40), 4
-        )
+        self.assertEqual(require_int_range(4, field="platforms", minimum=1, maximum=40), 4)
         with self.assertRaises(ValidationError):
             require_int_range(0, field="platforms", minimum=1, maximum=40)
         with self.assertRaises(ValidationError):
@@ -143,9 +139,7 @@ class OptionalFilterTests(unittest.TestCase):
     def test_choice_or_none_validates_only_when_present(self) -> None:
         self.assertIsNone(choice_or_none(None, ("open", "done"), field="status"))
         self.assertIsNone(choice_or_none("", ("open", "done"), field="status"))
-        self.assertEqual(
-            choice_or_none(" Open ", ("open", "done"), field="status"), "open"
-        )
+        self.assertEqual(choice_or_none(" Open ", ("open", "done"), field="status"), "open")
         with self.assertRaises(ValidationError):
             choice_or_none("pending", ("open", "done"), field="status")
 
@@ -165,9 +159,7 @@ class ReportHelperTests(unittest.TestCase):
 
     def test_year_range_caps_at_a_year_and_refuses_reversed(self) -> None:
         start, end = year_range("2026-01-01", "2026-12-31")
-        self.assertEqual(
-            (start.isoformat(), end.isoformat()), ("2026-01-01", "2026-12-31")
-        )
+        self.assertEqual((start.isoformat(), end.isoformat()), ("2026-01-01", "2026-12-31"))
         with self.assertRaises(ValidationError):
             year_range("2026-01-01", "2027-06-01")
         with self.assertRaises(ValidationError):

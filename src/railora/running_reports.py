@@ -14,9 +14,7 @@ from railora import records, running, timetable, values
 from railora.store import Store
 
 
-def service_running(
-    store: Store, service_code: str, service_date: str
-) -> values.Report:
+def service_running(store: Store, service_code: str, service_date: str) -> values.Report:
     """Planned against actual for every stop event of one service."""
     service = timetable.get_service(store, service_code, service_date)
     actuals = {
@@ -39,9 +37,7 @@ def service_running(
                     "event": kind,
                     "planned": values.format_clock(planned),
                     "actual": (
-                        values.format_clock(record.actual_min)
-                        if record is not None
-                        else None
+                        values.format_clock(record.actual_min) if record is not None else None
                     ),
                     "delay_min": record.delay_min if record is not None else None,
                     "reason": record.reason if record is not None else None,
@@ -81,9 +77,7 @@ def delay_report(store: Store, first: str, last: str) -> values.Report:
     for row in rows:
         by_reason.setdefault(str(row["reason"]), []).append(int(row["delay"]))
         by_source[str(row["source"])] = by_source.get(str(row["source"]), 0) + 1
-        by_service.setdefault((str(row["service"]), str(row["date"])), []).append(
-            int(row["delay"])
-        )
+        by_service.setdefault((str(row["service"]), str(row["date"])), []).append(int(row["delay"]))
     worst = sorted(
         (
             {
@@ -91,9 +85,7 @@ def delay_report(store: Store, first: str, last: str) -> values.Report:
                 "date": day,
                 "events": len(service_delays),
                 "max_delay_min": max(service_delays),
-                "mean_delay_min": values.mean_or_none(
-                    sum(service_delays), len(service_delays)
-                ),
+                "mean_delay_min": values.mean_or_none(sum(service_delays), len(service_delays)),
             }
             for (code, day), service_delays in by_service.items()
         ),
@@ -113,9 +105,7 @@ def delay_report(store: Store, first: str, last: str) -> values.Report:
                 "reason": reason,
                 "records": len(reason_delays),
                 "delay_min": sum(reason_delays),
-                "mean_delay_min": values.mean_or_none(
-                    sum(reason_delays), len(reason_delays)
-                ),
+                "mean_delay_min": values.mean_or_none(sum(reason_delays), len(reason_delays)),
             }
             for reason, reason_delays in sorted(
                 by_reason.items(), key=lambda item: (-sum(item[1]), item[0])

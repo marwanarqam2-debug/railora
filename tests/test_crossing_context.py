@@ -16,13 +16,14 @@ import io
 import unittest
 from pathlib import Path
 
+from railora_fixtures import DAY
+from test_crossings import CrossingTestCase
+
 from railora import crossing_export as exporter
 from railora import crossing_possessions as possession_context
 from railora import crossing_weather as weather_context
 from railora import possessions, weather
 from railora.values import parse_clock
-from railora_fixtures import DAY
-from test_crossings import CrossingTestCase
 
 
 def fog_reading(
@@ -72,9 +73,7 @@ class WeatherWatchTests(CrossingTestCase):
     def test_withdrawn_reading_stops_blinding(self) -> None:
         self.add_passive()
         reading = fog_reading(self)
-        weather.withdraw_reading(
-            self.store, "jo", reading.reference, note="fog lifted early"
-        )  # type: ignore[attr-defined]
+        weather.withdraw_reading(self.store, "jo", reading.reference, note="fog lifted early")  # type: ignore[attr-defined]
         watch = weather_context.weather_crossing_watch(self.store, DAY)
         self.assertEqual(watch["entries"], [])
         self.assertEqual(watch["readings"], 0)
@@ -92,9 +91,7 @@ class WeatherWatchTests(CrossingTestCase):
 
     def test_effective_sighting_is_the_lesser(self) -> None:
         crossing = self.add_crossing()
-        self.assertEqual(
-            weather_context.effective_sight_distance_m(crossing, None), 150
-        )
+        self.assertEqual(weather_context.effective_sight_distance_m(crossing, None), 150)
         self.assertEqual(weather_context.effective_sight_distance_m(crossing, 90), 90)
         self.assertEqual(weather_context.effective_sight_distance_m(crossing, 900), 150)
 
@@ -146,9 +143,7 @@ class PossessionImpactTests(CrossingTestCase):
         self.add_crossing()
         code, watch = self.run_cli("crossing-context", "weather-watch", "--on", DAY)
         self.assertEqual((code, watch["entries"]), (0, []))  # type: ignore[index]
-        code, impact = self.run_cli(
-            "crossing-context", "possession-impact", "--on", DAY
-        )
+        code, impact = self.run_cli("crossing-context", "possession-impact", "--on", DAY)
         self.assertEqual((code, impact["possessions"]), (0, 0))  # type: ignore[index]
 
 

@@ -50,9 +50,7 @@ ASSET_COMMANDS: dict[str, Handler] = {
             **section_pair(a),
         )
     ],
-    "show": lambda a, s: asset_reports.asset_detail(
-        s, a.code, on_date=str(dated_arg(a))
-    ),
+    "show": lambda a, s: asset_reports.asset_detail(s, a.code, on_date=str(dated_arg(a))),
     "renew": lambda a, s: assets.renew_asset(
         s,
         a.actor,
@@ -60,9 +58,7 @@ ASSET_COMMANDS: dict[str, Handler] = {
         on_date=a.on_date,
         condition_grade=a.condition or "good",
         renewal_cost_cents=(
-            parse_money_cents(a.renewal_cost, field="renewal-cost")
-            if a.renewal_cost
-            else None
+            parse_money_cents(a.renewal_cost, field="renewal-cost") if a.renewal_cost else None
         ),
     ).to_dict(),
     "retire": presented(assets.retire_asset, "actor", "code"),
@@ -131,13 +127,7 @@ ASSET_COMMANDS: dict[str, Handler] = {
     "restriction-lift": lambda a, s: asset_restrictions.lift_restriction(
         s, a.actor, a.reference, on_date=a.on_date, note=a.note or ""
     ).to_dict(),
-    "speed": call(
-        asset_restrictions.effective_speed_limit, "from_code", "to_code", on_date=None
-    ),
-    "inspection-plan": cli_handlers.horizon_plan(
-        asset_reports.inspection_plan, default_days=30
-    ),
-    "renewal-plan": cli_handlers.horizon_plan(
-        asset_reports.renewal_plan, default_days=1825
-    ),
+    "speed": call(asset_restrictions.effective_speed_limit, "from_code", "to_code", on_date=None),
+    "inspection-plan": cli_handlers.horizon_plan(asset_reports.inspection_plan, default_days=30),
+    "renewal-plan": cli_handlers.horizon_plan(asset_reports.renewal_plan, default_days=1825),
 }

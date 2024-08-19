@@ -118,9 +118,7 @@ def complaints_report(store: Store, from_date: str, to_date: str) -> values.Repo
         },
         "payouts_by_outcome": payouts,
         "total_payout_cents": sum(int(str(row["amount_cents"])) for row in payouts),
-        "total_payout": values.format_money(
-            sum(int(str(row["amount_cents"])) for row in payouts)
-        ),
+        "total_payout": values.format_money(sum(int(str(row["amount_cents"])) for row in payouts)),
         "repeat_complainants": repeats,
         "reopened": reopened,
         "escalated": escalated,

@@ -151,9 +151,7 @@ GLOSSARY: dict[str, values.Report] = {
     },
     "quick_return": {
         "term": "quick return",
-        "definition": (
-            "Back on duty within sixteen hours of a night finish, legal rest or not."
-        ),
+        "definition": ("Back on duty within sixteen hours of a night finish, legal rest or not."),
     },
     "backward_rotation": {
         "term": "backward rotation",

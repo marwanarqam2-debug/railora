@@ -174,9 +174,7 @@ def metre_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     beside the measure: the asset stays addressable,
     only its stated extent cannot be plotted.
     """
-    return _family(
-        store, schema, _is_metre_count, core._past_named_ceilings(METRE_CEILINGS)
-    )
+    return _family(store, schema, _is_metre_count, core._past_named_ceilings(METRE_CEILINGS))
 
 
 # Pass freeze days: a season-pass freeze is CHECKed
@@ -202,9 +200,7 @@ def freeze_days_checks(store: Store, schema: core.Schema) -> list[values.Report]
     advance days: the freeze stays addressable, only
     its stated length cannot be extended by.
     """
-    return _family(
-        store, schema, _is_freeze_days, core._outside_span(*FREEZE_DAYS_SPAN)
-    )
+    return _family(store, schema, _is_freeze_days, core._outside_span(*FREEZE_DAYS_SPAN))
 
 
 # Expected consumption: an energy rate's expected
@@ -231,9 +227,7 @@ def consumption_checks(store: Store, schema: core.Schema) -> list[values.Report]
     the rate stays addressable, only its stated
     consumption cannot be costed against.
     """
-    return _family(
-        store, schema, _is_consumption, core._outside_span(*CONSUMPTION_SPAN)
-    )
+    return _family(store, schema, _is_consumption, core._outside_span(*CONSUMPTION_SPAN))
 
 
 # Path and leg allowances, by the ceiling each column
@@ -270,9 +264,7 @@ def allowance_checks(store: Store, schema: core.Schema) -> list[values.Report]:
         store,
         schema,
         _is_allowance,
-        core._zero_or_past_named_ceilings(
-            ALLOWANCE_CEILINGS, ("added_paths_per_hour",)
-        ),
+        core._zero_or_past_named_ceilings(ALLOWANCE_CEILINGS, ("added_paths_per_hour",)),
     )
 
 

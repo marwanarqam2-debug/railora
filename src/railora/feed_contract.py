@@ -185,9 +185,7 @@ def validate_feed(payload: Any) -> values.Report:
     found: list[values.Report] = []
     if payload.get("format") != FEED_FORMAT:
         found.append(
-            contract_validation.problem(
-                "", 0, "format", f"format must be {FEED_FORMAT!r}"
-            )
+            contract_validation.problem("", 0, "format", f"format must be {FEED_FORMAT!r}")
         )
     if payload.get("version") != FEED_VERSION:
         found.append(
@@ -197,16 +195,12 @@ def validate_feed(payload: Any) -> values.Report:
         )
     if payload.get("kind") not in FEED_KINDS:
         found.append(
-            contract_validation.problem(
-                "", 0, "kind", f"unknown feed kind {payload.get('kind')!r}"
-            )
+            contract_validation.problem("", 0, "kind", f"unknown feed kind {payload.get('kind')!r}")
         )
     generated = payload.get("generated_min")
     if not isinstance(generated, int) or isinstance(generated, bool):
         found.append(
-            contract_validation.problem(
-                "", 0, "generated_min", "generated_min must be an integer"
-            )
+            contract_validation.problem("", 0, "generated_min", "generated_min must be an integer")
         )
     elif not 0 <= generated <= 2879:
         found.append(
@@ -217,13 +211,9 @@ def validate_feed(payload: Any) -> values.Report:
     try:
         values.parse_date(str(payload.get("date")), field="date")
     except ValidationError:
-        found.append(
-            contract_validation.problem("", 0, "date", "date must be YYYY-MM-DD")
-        )
+        found.append(contract_validation.problem("", 0, "date", "date must be YYYY-MM-DD"))
     for field in sorted(set(payload) - _TOP_LEVEL):
-        found.append(
-            contract_validation.problem("", 0, field, "unknown top-level field")
-        )
+        found.append(contract_validation.problem("", 0, field, "unknown top-level field"))
     array_found, counts = contract_validation.array_problems(_SPECS, payload)
     found.extend(array_found)
     found.extend(_cross_problems(payload))

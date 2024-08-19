@@ -19,9 +19,7 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
-_VOCAB_STATUS_ACTIVE = ms.checked(
-    "status", "'active', 'restricted', 'closed', 'retired'", "active"
-)
+_VOCAB_STATUS_ACTIVE = ms.checked("status", "'active', 'restricted', 'closed', 'retired'", "active")
 _VOCAB_CATEGORY_CRACKING = ms.checked(
     "category",
     "'cracking', 'corrosion', 'scour', 'deformation', 'leakage', 'spalling', "
@@ -35,12 +33,18 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # A formation can only be judged against a structure
             # limit it states: axle load in tenths of a tonne,
             # track gauge and vehicle height in millimetres.
-            "ALTER TABLE stock_units ADD COLUMN axle_load_tenths_t "
-            "INTEGER NOT NULL DEFAULT 0 CHECK (axle_load_tenths_t BETWEEN 0 AND 400)",
-            "ALTER TABLE stock_units ADD COLUMN gauge_mm "
-            "INTEGER NOT NULL DEFAULT 1435 CHECK (gauge_mm BETWEEN 600 AND 3000)",
-            "ALTER TABLE stock_units ADD COLUMN height_mm "
-            "INTEGER NOT NULL DEFAULT 0 CHECK (height_mm BETWEEN 0 AND 6000)",
+            (
+                "ALTER TABLE stock_units ADD COLUMN axle_load_tenths_t "
+                "INTEGER NOT NULL DEFAULT 0 CHECK (axle_load_tenths_t BETWEEN 0 AND 400)"
+            ),
+            (
+                "ALTER TABLE stock_units ADD COLUMN gauge_mm "
+                "INTEGER NOT NULL DEFAULT 1435 CHECK (gauge_mm BETWEEN 600 AND 3000)"
+            ),
+            (
+                "ALTER TABLE stock_units ADD COLUMN height_mm "
+                "INTEGER NOT NULL DEFAULT 0 CHECK (height_mm BETWEEN 0 AND 6000)"
+            ),
             # The structure register. Dimensions are integer metres
             # and millimetres, never floats: clearance and gauge
             # arguments are settled in millimetres on the day.
@@ -269,25 +273,41 @@ STRUCTURE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """,
             "CREATE INDEX structures_section_idx ON structures(section_id, status, chainage_m)",
             "CREATE INDEX structures_asset_idx ON structures(asset_code)",
-            "CREATE INDEX structure_inspections_structure_idx "
-            "ON structure_inspections(structure_code, regime, inspected_on DESC)",
-            "CREATE INDEX structure_defects_structure_idx "
-            "ON structure_defects(structure_code, status, grade)",
+            (
+                "CREATE INDEX structure_inspections_structure_idx "
+                "ON structure_inspections(structure_code, regime, inspected_on DESC)"
+            ),
+            (
+                "CREATE INDEX structure_defects_structure_idx "
+                "ON structure_defects(structure_code, status, grade)"
+            ),
             "CREATE INDEX structure_defects_due_idx ON structure_defects(status, remedial_due_on)",
-            "CREATE INDEX structure_works_structure_idx "
-            "ON structure_works(structure_code, status, planned_on)",
+            (
+                "CREATE INDEX structure_works_structure_idx "
+                "ON structure_works(structure_code, status, planned_on)"
+            ),
             "CREATE INDEX structure_works_possession_idx ON structure_works(possession_id, status)",
             "CREATE INDEX tunnel_systems_structure_idx ON tunnel_systems(structure_code, status)",
-            "CREATE INDEX tunnel_system_tests_system_idx "
-            "ON tunnel_system_tests(system_id, tested_on DESC)",
-            "CREATE INDEX bridge_strikes_structure_idx "
-            "ON bridge_strikes(structure_code, status, occurred_on)",
-            "CREATE INDEX structure_watches_structure_idx "
-            "ON structure_watches(structure_code, status, ends_on)",
-            "CREATE INDEX structure_restrictions_section_idx "
-            "ON structure_restrictions(section_id, status, expires_on)",
-            "CREATE INDEX structure_restrictions_structure_idx "
-            "ON structure_restrictions(structure_code, status)",
+            (
+                "CREATE INDEX tunnel_system_tests_system_idx "
+                "ON tunnel_system_tests(system_id, tested_on DESC)"
+            ),
+            (
+                "CREATE INDEX bridge_strikes_structure_idx "
+                "ON bridge_strikes(structure_code, status, occurred_on)"
+            ),
+            (
+                "CREATE INDEX structure_watches_structure_idx "
+                "ON structure_watches(structure_code, status, ends_on)"
+            ),
+            (
+                "CREATE INDEX structure_restrictions_section_idx "
+                "ON structure_restrictions(section_id, status, expires_on)"
+            ),
+            (
+                "CREATE INDEX structure_restrictions_structure_idx "
+                "ON structure_restrictions(structure_code, status)"
+            ),
         ),
     ),
 )

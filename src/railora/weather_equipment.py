@@ -80,9 +80,7 @@ def record_check(
                 code="equipment_unit_kind",
             )
         equipment_kind = values.require_choice(kind, EQUIPMENT_KINDS, field="kind")
-        equipment_result = values.require_choice(
-            result, EQUIPMENT_RESULTS, field="result"
-        )
+        equipment_result = values.require_choice(result, EQUIPMENT_RESULTS, field="result")
         if equipment_result == "pass" and defect.strip():
             raise ValidationError(
                 "a passed check carries no defect; record conditional or fail",
@@ -135,9 +133,7 @@ list_checks = records.list_factory(
 )
 
 
-def _latest_by_kind(
-    checks: list[EquipmentCheck], day: str
-) -> dict[str, EquipmentCheck]:
+def _latest_by_kind(checks: list[EquipmentCheck], day: str) -> dict[str, EquipmentCheck]:
     equipment_latest: dict[str, EquipmentCheck] = {}
     for equipment_check in checks:
         if equipment_check.checked_on > day:
@@ -218,13 +214,10 @@ def fleet_readiness(store: Store, on_date: str) -> values.Report:
         if equipment_unit.kind in POWERED_KINDS
     ]
     equipment_units = [
-        unit_readiness(store, equipment_unit.code, judged_day)
-        for equipment_unit in powered
+        unit_readiness(store, equipment_unit.code, judged_day) for equipment_unit in powered
     ]
     equipment_unready = [
-        equipment_entry
-        for equipment_entry in equipment_units
-        if not equipment_entry["ready"]
+        equipment_entry for equipment_entry in equipment_units if not equipment_entry["ready"]
     ]
     conditional_only = [
         equipment_entry
@@ -235,20 +228,14 @@ def fleet_readiness(store: Store, on_date: str) -> values.Report:
         "on": judged_day,
         "powered_units": len(powered),
         "ready_units": len(powered) - len(equipment_unready),
-        "unready_units": [
-            equipment_entry["unit"] for equipment_entry in equipment_unready
-        ],
-        "conditional_units": [
-            equipment_entry["unit"] for equipment_entry in conditional_only
-        ],
+        "unready_units": [equipment_entry["unit"] for equipment_entry in equipment_unready],
+        "conditional_units": [equipment_entry["unit"] for equipment_entry in conditional_only],
         "units": equipment_units,
         "partial": bool(equipment_unready or conditional_only),
     }
 
 
-def equipment_expiry(
-    store: Store, on_date: str, *, horizon_days: int = 30
-) -> values.Report:
+def equipment_expiry(store: Store, on_date: str, *, horizon_days: int = 30) -> values.Report:
     """Standing checks expiring inside the horizon, soonest first."""
     judged_day = values.parse_date(on_date, field="on")
     if not 1 <= horizon_days <= MAX_VALID_DAYS:
@@ -274,16 +261,12 @@ def equipment_expiry(
                         "result": equipment_check.result,
                         "expires_on": equipment_check.expires_on,
                         "days_left": (
-                            values.parse_date(
-                                equipment_check.expires_on, field="expires_on"
-                            )
+                            values.parse_date(equipment_check.expires_on, field="expires_on")
                             - judged_day
                         ).days,
                     }
                 )
-    equipment_expiring.sort(
-        key=lambda entry: (str(entry["expires_on"]), str(entry["unit"]))
-    )
+    equipment_expiring.sort(key=lambda entry: (str(entry["expires_on"]), str(entry["unit"])))
     return {
         "on": judged_day.isoformat(),
         "horizon_days": horizon_days,

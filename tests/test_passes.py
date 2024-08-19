@@ -5,8 +5,9 @@ from __future__ import annotations
 import unittest
 from datetime import date, timedelta
 
-from railora import passes, ticket_changes
 from railora_fixtures import DAY, IC1_DEPARTURE, TicketingTestCase
+
+from railora import passes, ticket_changes
 
 
 class CheckInPassTests(TicketingTestCase):
@@ -94,17 +95,11 @@ class CheckInPassTests(TicketingTestCase):
         self.assertEqual(season.price_cents, 6400)
         # Before start: full refund, but large refunds need a second person.
         with self.assert_error("segregation_of_duties"):
-            passes.refund_pass(
-                self.store, "sam", season.reference, today=date(2026, 12, 23)
-            )
-        refunded = passes.refund_pass(
-            self.store, "pat", season.reference, today=date(2026, 12, 23)
-        )
+            passes.refund_pass(self.store, "sam", season.reference, today=date(2026, 12, 23))
+        refunded = passes.refund_pass(self.store, "pat", season.reference, today=date(2026, 12, 23))
         self.assertEqual(refunded.refund_cents, 6400)
         with self.assert_error("pass_not_refundable"):
-            passes.refund_pass(
-                self.store, "pat", season.reference, today=date(2026, 12, 23)
-            )
+            passes.refund_pass(self.store, "pat", season.reference, today=date(2026, 12, 23))
 
     def test_season_pass_started_refund_is_pro_rata_minus_fee(self) -> None:
         season = passes.sell_pass(
@@ -112,9 +107,7 @@ class CheckInPassTests(TicketingTestCase):
         )
         # Price 800*24=19200. On day 16 (2027-01-08) 15 days remain:
         # pro-rata 9600, minus 10% fee = 8640.
-        refunded = passes.refund_pass(
-            self.store, "pat", season.reference, today=date(2027, 1, 8)
-        )
+        refunded = passes.refund_pass(self.store, "pat", season.reference, today=date(2027, 1, 8))
         self.assertEqual(refunded.refund_cents, 8640)
 
     def test_season_pass_rejects_bad_duration_and_leg(self) -> None:

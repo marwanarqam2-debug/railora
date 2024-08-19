@@ -108,9 +108,7 @@ list_allocations = records.list_factory(
     _allocation_from_row,
     "a.alloc_date, a.window_start_min, a.reference",
     (
-        records.choice_filter(
-            "status", "a.status", ALLOCATION_STATUSES, field="status"
-        ),
+        records.choice_filter("status", "a.status", ALLOCATION_STATUSES, field="status"),
         records.date_filter("alloc_date", "a.alloc_date", field="alloc_date"),
         records.section_filter("a.section_id", network.section_filter_id),
     ),
@@ -133,9 +131,7 @@ class AllocationDraft:
     reserve_paths: int = 0
 
 
-def _available(
-    store: Store, allocation: CapacityAllocation
-) -> tuple[int, capacity.Standard]:
+def _available(store: Store, allocation: CapacityAllocation) -> tuple[int, capacity.Standard]:
     section = network.require_section(store, allocation.from_code, allocation.to_code)
     standard = capacity.standard_for(
         store,
@@ -143,9 +139,9 @@ def _available(
         on_date=values.parse_date(allocation.alloc_date, field="date"),
         window_start_min=allocation.window_start_min,
     )
-    return capacity.capacity_paths(
-        section, allocation.window_minutes, standard.headway_min
-    ), (standard)
+    return capacity.capacity_paths(section, allocation.window_minutes, standard.headway_min), (
+        standard
+    )
 
 
 def create_allocation(
@@ -156,17 +152,10 @@ def create_allocation(
     start = values.int_range(draft.window_start_min, "window_start", 0, 2879)
     end = values.int_range(draft.window_end_min, "window_end", 0, 2879)
     if end <= start:
-        raise ConflictError(
-            "allocation window ends before it starts", code="allocation_window"
-        )
-    shares = {
-        share: values.int_range(getattr(draft, share), share, 0, 10000)
-        for share in _SHARES
-    }
+        raise ConflictError("allocation window ends before it starts", code="allocation_window")
+    shares = {share: values.int_range(getattr(draft, share), share, 0, 10000) for share in _SHARES}
     if sum(shares.values()) == 0:
-        raise ConflictError(
-            "an allocation of no paths allocates nothing", code="allocation_empty"
-        )
+        raise ConflictError("an allocation of no paths allocates nothing", code="allocation_empty")
     with store.mutation(actor) as who:
         section = network.require_section(store, draft.section_from, draft.section_to)
         reference = records.new_reference(store, "capacity_allocations", "ALLOC")
@@ -276,9 +265,7 @@ def set_allocation_status(
                 f"{allocation.section_label} carries {available} in that window",
                 code="allocation_over_capacity",
             )
-        for other in list_allocations(
-            store, status="approved", alloc_date=allocation.alloc_date
-        ):
+        for other in list_allocations(store, status="approved", alloc_date=allocation.alloc_date):
             if other.id == allocation.id or other.section_id != allocation.section_id:
                 continue
             if (
@@ -306,9 +293,7 @@ def set_allocation_status(
         lambda: get_allocation(store, reference),
         lambda allocation, _wanted: allocation.section_label,
         guard,
-        lambda who, _allocation, wanted: (
-            {"approved_by": who} if wanted == "approved" else {}
-        ),
+        lambda who, _allocation, wanted: {"approved_by": who} if wanted == "approved" else {},
     )
 
 
@@ -322,9 +307,7 @@ def allocation_board(store: Store, *, on_date: str) -> values.Report:
     day = values.parse_date(on_date, field="date").isoformat()
     allocations = list_allocations(store, alloc_date=day)
     details = [allocation_detail(store, item.reference) for item in allocations]
-    approved_sections = {
-        item.section_id for item in allocations if item.status == "approved"
-    }
+    approved_sections = {item.section_id for item in allocations if item.status == "approved"}
     sections = {section.id: section for section in network.list_sections(store)}
     used_sections = {leg.section_id for leg in capacity.day_traversals(store, day)}
     unallocated = sorted(

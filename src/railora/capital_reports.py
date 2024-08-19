@@ -34,8 +34,6 @@ from railora import capital_delivery as delivery
 from railora import capital_funding as funding
 from railora import capital_lifecycle as lifecycle
 from railora import capital_scoring as scoring
-from railora.capital_ranking import ranking as ranking
-from railora.capital_ranking import renewal_wave as renewal_wave
 from railora.records import money_fields
 from railora.store import Store
 
@@ -57,9 +55,7 @@ def age_profile(store: Store, *, day: date) -> values.Report:
         if not group:
             continue
         past_life = [a for a in group if a.life_expires_on < day]
-        expiring = [
-            a for a in group if day <= a.life_expires_on <= day + timedelta(days=1825)
-        ]
+        expiring = [a for a in group if day <= a.life_expires_on <= day + timedelta(days=1825)]
         kind_rows.append(
             {
                 "kind": kind,
@@ -73,9 +69,7 @@ def age_profile(store: Store, *, day: date) -> values.Report:
                 "poor_or_critical": sum(
                     1 for a in group if a.condition_grade in ("poor", "critical")
                 ),
-                "inspection_overdue": sum(
-                    1 for a in group if a.next_inspection_due_on < day
-                ),
+                "inspection_overdue": sum(1 for a in group if a.next_inspection_due_on < day),
                 "renewal_cost_cents": sum(a.renewal_cost_cents for a in past_life),
                 "expiring_cost_cents": sum(a.renewal_cost_cents for a in expiring),
             }
@@ -134,9 +128,7 @@ def _derived_reason(asset: assets.Asset, day: date, critical_orders: int) -> str
 
 
 @values.dated_report
-def derived_candidates(
-    store: Store, *, day: date, horizon_years: int = 5
-) -> values.Report:
+def derived_candidates(store: Store, *, day: date, horizon_years: int = 5) -> values.Report:
     """Renewals the evidence asks for, none yet proposed, worst first."""
     horizon = values.int_range(horizon_years, "horizon_years", 0, 50)
     live_codes = {
@@ -235,9 +227,7 @@ def funding_board(store: Store, *, day: date) -> values.Report:
         for tranche in funding.list_tranches(store)
         if tranche.status in ("pledged", "confirmed")
         and tranche.expires_on is not None
-        and day.isoformat()
-        <= tranche.expires_on
-        <= (day + timedelta(days=365)).isoformat()
+        and day.isoformat() <= tranche.expires_on <= (day + timedelta(days=365)).isoformat()
     ]
     budget = sum(year.budget_cents for year in years)
     allocated = sum(year.allocated_cents for year in years)
@@ -251,9 +241,7 @@ def funding_board(store: Store, *, day: date) -> values.Report:
             funding_gap=allocated - funded,
         ),
         "over_allocated_years": [
-            f"{year.programme_code}/{year.year}"
-            for year in years
-            if year.headroom_cents < 0
+            f"{year.programme_code}/{year.year}" for year in years if year.headroom_cents < 0
         ],
         "tranches_expiring_365d": expiring,
         "partial": funded < allocated or any(year.headroom_cents < 0 for year in years),
@@ -286,9 +274,7 @@ def spend_report(store: Store, first: str, last: str) -> values.Report:
         "entries": len(rows),
         **money_fields(spend=total),
         "by_kind_cents": by_kind,
-        "approved_cents": sum(
-            spend.amount_cents for spend in rows if spend.status == "approved"
-        ),
+        "approved_cents": sum(spend.amount_cents for spend in rows if spend.status == "approved"),
         "overruns": overruns,
         "partial": bool(overruns),
     }
@@ -299,9 +285,7 @@ def whole_life_board(
 ) -> values.Report:
     """Profiled assets ranked by what renewing saves over standing still."""
     rows = [
-        lifecycle.whole_life_cost(
-            store, profile.asset_code, discount_rate_bp=discount_rate_bp
-        )
+        lifecycle.whole_life_cost(store, profile.asset_code, discount_rate_bp=discount_rate_bp)
         for profile in lifecycle.list_profiles(store)
     ]
     rows.sort(key=lambda row: -int(str(row["saving_cents"])))
@@ -328,9 +312,7 @@ def funding_walk(
     """
     approved = [
         candidate
-        for candidate in candidates.list_candidates(
-            store, programme_code=programme_code
-        )
+        for candidate in candidates.list_candidates(store, programme_code=programme_code)
         if candidate.status == "approved"
     ]
     approved.sort(
@@ -387,11 +369,7 @@ def funding_plan(store: Store, programme_code: str, *, _day: date) -> values.Rep
     walked, shortfall_total, remaining = funding_walk(store, programme.code, headroom)
     rows = [
         {
-            **{
-                k: v
-                for k, v in row.items()
-                if k not in ("funded", "covered", "covered_cents")
-            },
+            **{k: v for k, v in row.items() if k not in ("funded", "covered", "covered_cents")},
             "funded_in_plan": row["funded"],
             "covered_by_year": row["covered"],
             "covered_by_year_cents": row["covered_cents"],
@@ -432,8 +410,7 @@ def readiness_board(store: Store, *, _day: date) -> values.Report:
     moves the year, it does not make the candidate ready.
     """
     confirmed_access = {
-        link.candidate_reference
-        for link in delivery.list_links(store, status="confirmed")
+        link.candidate_reference for link in delivery.list_links(store, status="confirmed")
     }
     board_rows: list[values.Report] = []
     for candidate in candidates.list_candidates(store):
@@ -443,8 +420,7 @@ def readiness_board(store: Store, *, _day: date) -> values.Report:
             "assessed": candidate.latest_verdict is not None,
             "verdict_not_defer": candidate.latest_verdict not in (None, "defer"),
             "approved": candidate.status == "approved",
-            "fully_allocated": candidate.allocated_cents
-            >= candidate.estimated_cost_cents,
+            "fully_allocated": candidate.allocated_cents >= candidate.estimated_cost_cents,
             "access_confirmed": candidate.reference in confirmed_access,
         }
         failed = [name for name, holds in checks.items() if not holds]

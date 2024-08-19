@@ -120,9 +120,7 @@ def dict_factory(
     ints = frozenset(int_fields)
 
     def build(row: sqlite3.Row) -> values.Report:
-        return {
-            field: int(row[field]) if field in ints else row[field] for field in fields
-        }
+        return {field: int(row[field]) if field in ints else row[field] for field in fields}
 
     return build
 

@@ -123,9 +123,7 @@ def _tunnel(store: Store, code: str, action: str) -> structures.Structure:
     return structure
 
 
-def get_system(
-    store: Store, structure_code: str, system: str, name: str
-) -> TunnelSystem:
+def get_system(store: Store, structure_code: str, system: str, name: str) -> TunnelSystem:
     """One named system in one tunnel, or a typed not-found."""
     tunnel = structures.get_structure(store, structure_code)
     chosen = values.require_choice(system, SYSTEM_KINDS, field="system")
@@ -159,14 +157,8 @@ def register_system(
     chosen = values.require_choice(system, SYSTEM_KINDS, field="system")
     heading = values.require_text(name, field="name", max_length=120)
     installed = values.parse_date(installed_on, field="installed_on")
-    interval = values.inspection_interval(
-        _INTERVAL_DEFAULTS[chosen], test_interval_days
-    )
-    spacing = (
-        values.int_range(spacing_m, "spacing_m", 10, 5000)
-        if spacing_m is not None
-        else None
-    )
+    interval = values.inspection_interval(_INTERVAL_DEFAULTS[chosen], test_interval_days)
+    spacing = values.int_range(spacing_m, "spacing_m", 10, 5000) if spacing_m is not None else None
     if (chosen == "cross_passage") != (spacing is not None):
         raise ConflictError(
             "a cross-passage states its spacing; other systems do not",
@@ -252,9 +244,7 @@ def set_system_status(
         )
     with store.mutation(actor) as who:
         found = get_system(store, structure_code, system, name)
-        store.execute(
-            "UPDATE tunnel_systems SET status = ? WHERE id = ?", (wanted, found.id)
-        )
+        store.execute("UPDATE tunnel_systems SET status = ? WHERE id = ?", (wanted, found.id))
         store.audit(
             who,
             f"structure.system_{wanted}",
@@ -335,9 +325,7 @@ def record_test(
             (_RESULT_STATUS[outcome], day.isoformat(), target.id),
         )
         detail = f"{target.system} {target.name} {outcome}"
-        store.audit(
-            who, "structure.system_test", "structure", target.structure_code, detail
-        )
+        store.audit(who, "structure.system_test", "structure", target.structure_code, detail)
     return get_test(store, reference)
 
 
@@ -350,9 +338,7 @@ list_tests = structures.structure_list_factory(
 )
 
 
-def evacuation_readiness(
-    store: Store, structure_code: str, *, on_date: str
-) -> values.Report:
+def evacuation_readiness(store: Store, structure_code: str, *, on_date: str) -> values.Report:
     """Whether a tunnel's life-safety set supports evacuation today.
 
     Required systems must be present, none may be failed or
@@ -384,9 +370,7 @@ def evacuation_readiness(
     widest = max((entry.spacing_m or 0 for entry in passages), default=0)
     longest_walk_m = widest // 2 if widest else None
     if widest > 1000:
-        warnings.append(
-            f"cross-passage spacing {widest}m leaves a {longest_walk_m}m walk"
-        )
+        warnings.append(f"cross-passage spacing {widest}m leaves a {longest_walk_m}m walk")
     return {
         "structure": tunnel.code,
         "section": tunnel.section,

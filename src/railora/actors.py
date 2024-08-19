@@ -44,9 +44,7 @@ def _require_admin(store: Store, who: str) -> None:
         )
 
 
-def register_actor(
-    store: Store, actor: str | None, name: str, *, role: str = "operator"
-) -> Actor:
+def register_actor(store: Store, actor: str | None, name: str, *, role: str = "operator") -> Actor:
     who = require_actor(actor)
     actor_name = canonical_actor(require_text(name, field="actor name", max_length=80))
     actor_role = require_choice(role, ACTOR_ROLES, field="role")
@@ -62,9 +60,7 @@ def register_actor(
         else:
             _require_admin(store, who)
         if store.fetchone("SELECT name FROM actors WHERE name = ?", (actor_name,)):
-            raise ConflictError(
-                f"actor {actor_name!r} already exists", code="actor_exists"
-            )
+            raise ConflictError(f"actor {actor_name!r} already exists", code="actor_exists")
         insert_register(
             store,
             who,
@@ -90,9 +86,7 @@ def list_actors(store: Store) -> list[Actor]:
     return store.query("SELECT name, role FROM actors ORDER BY name", (), _from_row)
 
 
-def set_strict_actors(
-    store: Store, actor: str | None, *, enabled: bool
-) -> values.Report:
+def set_strict_actors(store: Store, actor: str | None, *, enabled: bool) -> values.Report:
     who = require_actor(actor)
     with store.transaction():
         if store.fetchone("SELECT name FROM actors LIMIT 1") is not None:

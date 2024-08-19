@@ -35,16 +35,12 @@ def _schema(store: Store) -> dict[str, list[str]]:
     """Table name to column names, from the live schema only."""
     tables = store.table_names()
     return {
-        table: [
-            str(col["name"]) for col in store.fetchall(f'PRAGMA table_info("{table}")')
-        ]
+        table: [str(col["name"]) for col in store.fetchall(f'PRAGMA table_info("{table}")')]
         for table in tables
     }
 
 
-def _count_family(
-    store: Store, specs: list[tuple[str, str, str]]
-) -> list[values.Report]:
+def _count_family(store: Store, specs: list[tuple[str, str, str]]) -> list[values.Report]:
     """Run one UNION ALL count query for a family of checks.
 
     Each spec is ``(table, column, predicate_sql)``; the predicate
@@ -55,7 +51,7 @@ def _count_family(
     if not specs:
         return []
     query = " UNION ALL ".join(
-        f'SELECT ? AS tbl, ? AS col, COUNT(*) AS issues FROM "{table}" WHERE {predicate}'  # noqa: S608
+        f'SELECT ? AS tbl, ? AS col, COUNT(*) AS issues FROM "{table}" WHERE {predicate}'
         for table, _column, predicate in specs
     )
     params = tuple(part for table, column, _p in specs for part in (table, column))

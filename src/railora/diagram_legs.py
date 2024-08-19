@@ -52,12 +52,8 @@ def _service_leg_shape(
         )
     section_map = network.sections_by_pair(store)
     leg_distance_m = 0
-    for previous_stop, current_stop in zip(
-        leg_service.stops, leg_service.stops[1:], strict=False
-    ):
-        leg_section = section_map.get(
-            (previous_stop.station_code, current_stop.station_code)
-        )
+    for previous_stop, current_stop in zip(leg_service.stops, leg_service.stops[1:], strict=False):
+        leg_section = section_map.get((previous_stop.station_code, current_stop.station_code))
         if leg_section is not None:
             leg_distance_m += leg_section.length_m
     return (
@@ -149,9 +145,7 @@ def add_leg(
             leg_starts = values.int_range(starts_min, "starts_min", 0, 2879)
             leg_ends = values.int_range(ends_min, "ends_min", 1, 2879)
             if leg_ends <= leg_starts:
-                raise ConflictError(
-                    "a leg must end after it starts", code="diagram_leg_window"
-                )
+                raise ConflictError("a leg must end after it starts", code="diagram_leg_window")
             leg_from = network.get_station(store, from_station).code
             leg_to = (
                 leg_from
@@ -174,9 +168,7 @@ def add_leg(
             leg_depot = depots.active_depot(store, depot_code).code
             if road_code:
                 road_id = depots.open_road(store, leg_depot, road_code).id
-        expected_from = (
-            existing_legs[-1].to_station if existing_legs else diagram.start_station
-        )
+        expected_from = existing_legs[-1].to_station if existing_legs else diagram.start_station
         if leg_from != expected_from:
             raise ConflictError(
                 f"leg departs {leg_from} but the diagram is at {expected_from}; "
@@ -222,9 +214,7 @@ def add_leg(
     return diagram_legs(store, get_diagram(store, reference))[-1]
 
 
-def remove_leg(
-    store: Store, actor: str | None, reference: str, seq: int
-) -> values.Report:
+def remove_leg(store: Store, actor: str | None, reference: str, seq: int) -> values.Report:
     """Drop one leg from a draft diagram and renumber the rest."""
     leg_seq = values.int_range(seq, "seq", 1, 10000)
     with store.mutation(actor) as who:
@@ -249,9 +239,7 @@ def remove_leg(
             "UPDATE diagram_legs SET seq = seq - 10001 WHERE diagram_id = ? AND seq > 10000",
             (diagram.id,),
         )
-        store.audit(
-            who, "diagram.unleg", "unit_diagram", diagram.reference, str(leg_seq)
-        )
+        store.audit(who, "diagram.unleg", "unit_diagram", diagram.reference, str(leg_seq))
     return diagram_detail(store, reference)
 
 
@@ -271,14 +259,11 @@ def chain_problems(diagram: UnitDiagram, legs: list[DiagramLeg]) -> list[str]:
                 f"{previous_leg.seq} arrived {previous_leg.to_station}"
             )
         if current_leg.starts_min < previous_leg.ends_min:
-            chain_issues.append(
-                f"leg {current_leg.seq} starts before leg {previous_leg.seq} ends"
-            )
+            chain_issues.append(f"leg {current_leg.seq} starts before leg {previous_leg.seq} ends")
         if (
             previous_leg.leg_kind == "service"
             and current_leg.leg_kind == "service"
-            and current_leg.starts_min - previous_leg.ends_min
-            < diagram.min_turnaround_min
+            and current_leg.starts_min - previous_leg.ends_min < diagram.min_turnaround_min
         ):
             chain_issues.append(
                 f"turnaround before leg {current_leg.seq} is "
@@ -308,9 +293,7 @@ def diagram_summary(legs: list[DiagramLeg]) -> values.Report:
         "idle_min": span_min - busy_min,
         "distance_m": sum(summary_leg.distance_m for summary_leg in legs),
         "empty_distance_m": sum(
-            summary_leg.distance_m
-            for summary_leg in legs
-            if summary_leg.leg_kind == "empty"
+            summary_leg.distance_m for summary_leg in legs if summary_leg.leg_kind == "empty"
         ),
         "starts": values.format_clock(legs[0].starts_min) if legs else None,
         "ends": values.format_clock(legs[-1].ends_min) if legs else None,
@@ -332,9 +315,7 @@ def diagram_detail(store: Store, reference: str) -> values.Report:
     }
 
 
-def transition_diagram(
-    store: Store, actor: str | None, reference: str, target: str
-) -> UnitDiagram:
+def transition_diagram(store: Store, actor: str | None, reference: str, target: str) -> UnitDiagram:
     """Publish, complete or cancel a diagram.
 
     Publishing is refused while the legs do not chain, so a
@@ -368,9 +349,7 @@ def transition_diagram(
         lambda row, _wanted: row.unit_code,
         guard,
         lambda who, _row, wanted: (
-            {"published_by": who, "published_at": utc_now_iso()}
-            if wanted == "published"
-            else {}
+            {"published_by": who, "published_at": utc_now_iso()} if wanted == "published" else {}
         ),
     )
 
@@ -401,8 +380,7 @@ def copy_diagram(
         diagram_date,
         start_station=source_diagram.start_station,
         kind=kind or source_diagram.kind,
-        disruption_reference=disruption_reference
-        or source_diagram.disruption_reference,
+        disruption_reference=disruption_reference or source_diagram.disruption_reference,
         end_station=source_diagram.end_station,
         depot_code=source_diagram.depot_code,
         min_turnaround_min=source_diagram.min_turnaround_min,

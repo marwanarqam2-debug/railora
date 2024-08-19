@@ -67,9 +67,7 @@ _POSSESSION_SELECT = (
 _from_row = records.row_factory(Possession)
 
 
-get_possession = records.key_getter(
-    _POSSESSION_SELECT + "WHERE p.id = ?", _from_row, "possession"
-)
+get_possession = records.key_getter(_POSSESSION_SELECT + "WHERE p.id = ?", _from_row, "possession")
 
 
 def _validated_window(start_min: int, end_min: int) -> tuple[int, int]:
@@ -272,9 +270,7 @@ def propose_series(
         if (first_day + timedelta(days=offset)).weekday() in chosen
     ]
     if not occurrences:
-        raise ValidationError(
-            "no chosen weekday falls inside that range", code="empty_series"
-        )
+        raise ValidationError("no chosen weekday falls inside that range", code="empty_series")
     if len(occurrences) > 104:
         raise ValidationError(
             f"series would create {len(occurrences)} possessions; 104 at most",
@@ -329,11 +325,7 @@ list_possessions = records.list_factory(
     _from_row,
     "p.possession_date, p.start_min",
     (
-        records.date_filter(
-            "possession_date", "p.possession_date", field="possession date"
-        ),
-        records.choice_filter(
-            "status", "p.status", POSSESSION_STATUSES, field="status"
-        ),
+        records.date_filter("possession_date", "p.possession_date", field="possession date"),
+        records.choice_filter("status", "p.status", POSSESSION_STATUSES, field="status"),
     ),
 )

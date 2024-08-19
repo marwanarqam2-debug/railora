@@ -56,16 +56,13 @@ class SignalFailure(records.ReferencedRecord):
         extra: values.Report = {
             "reported_at": values.format_clock(self.reported_min),
             "restored_at": (
-                values.format_clock(self.restored_min)
-                if self.restored_min is not None
-                else None
+                values.format_clock(self.restored_min) if self.restored_min is not None else None
             ),
             "duration_min": None,
         }
         if self.restored_on is not None and self.restored_min is not None:
             days = (
-                date.fromisoformat(self.restored_on)
-                - date.fromisoformat(self.reported_on)
+                date.fromisoformat(self.restored_on) - date.fromisoformat(self.reported_on)
             ).days
             extra["duration_min"] = days * 1440 + self.restored_min - self.reported_min
         return extra
@@ -180,9 +177,7 @@ def restore_failure(
             "restored_min = ?, restore_note = ?, restored_by = ? WHERE reference = ?",
             (day.isoformat(), minute, remark, who, failure.reference),
         )
-        store.audit(
-            who, "signal.restore", "signal", failure.signal_code, failure.reference
-        )
+        store.audit(who, "signal.restore", "signal", failure.signal_code, failure.reference)
     return get_failure(store, failure.reference)
 
 
@@ -194,17 +189,13 @@ list_failures = records.list_factory(
     "f.reported_on DESC, f.id DESC",
     (
         store_filter("signal_code", "f.signal_code", signalling.signal_code_or_none),
-        records.choice_filter(
-            "status", "f.status", ("open", "restored"), field="status"
-        ),
+        records.choice_filter("status", "f.status", ("open", "restored"), field="status"),
         records.choice_filter("mode", "f.mode", FAILURE_MODES, field="failure mode"),
     ),
 )
 
 
-def signal_detail(
-    store: Store, code: str, *, on_date: str | None = None
-) -> values.Report:
+def signal_detail(store: Store, code: str, *, on_date: str | None = None) -> values.Report:
     """One signal with its failures and the routes set over it."""
     signal = signalling.get_signal(store, code)
     day = values.date_or_today(on_date, field="on")
@@ -219,8 +210,7 @@ def signal_detail(
     return {
         **signal.dated_dict(day),
         "failures": [
-            failure.to_dict()
-            for failure in list_failures(store, signal_code=signal.code)
+            failure.to_dict() for failure in list_failures(store, signal_code=signal.code)
         ],
         "routes": routes,
     }
@@ -244,9 +234,7 @@ def failure_history(store: Store, code: str) -> values.Report:
         "open": sum(1 for failure in history if failure.status == "open"),
         "by_mode": by_mode,
         "restored_outage_minutes": sum(durations),
-        "mean_outage_minutes": (
-            round(sum(durations) / len(durations), 1) if durations else None
-        ),
+        "mean_outage_minutes": (round(sum(durations) / len(durations), 1) if durations else None),
         "worst_outage_minutes": max(durations) if durations else None,
         "repeat_modes": sorted(mode for mode, count in by_mode.items() if count > 1),
     }

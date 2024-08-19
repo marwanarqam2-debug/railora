@@ -45,9 +45,7 @@ def add_structure_commands(commands: SubParsers) -> None:
     _options(add, "--kind", "--name", required=True)
     section_pair(add)
     int_flags(add, "--chainage-m", "--length-m", "--max-axle-tenths-t", required=True)
-    int_flags(
-        add, "--span-m", "--height-m", "--clearance-mm", "--width-mm", "--gauge-mm"
-    )
+    int_flags(add, "--span-m", "--height-m", "--clearance-mm", "--width-mm", "--gauge-mm")
     _options(add, "--built", "--condition", "--asset", "--watercourse")
     listing = leaf(structure, "list", "list structures")
     _options(listing, "--kind", "--condition")
@@ -56,9 +54,7 @@ def add_structure_commands(commands: SubParsers) -> None:
     on(listing)
     show = leaf(structure, "show", "show one structure", "code")
     on(show)
-    set_status = leaf(
-        structure, "status", "restrict, close or retire", "code", "status"
-    )
+    set_status = leaf(structure, "status", "restrict, close or retire", "code", "status")
     _options(set_status, "--reason")
     leaf(structure, "check-unit", "judge a unit against a structure", "code", "unit")
 
@@ -150,9 +146,7 @@ def add_structure_commands(commands: SubParsers) -> None:
     )
     _options(system_status, "--reason")
     test = leaf(structure, "system-test", "record a system test", "code")
-    _options(
-        test, "--system", "--name", "--date", "--tester", "--result", required=True
-    )
+    _options(test, "--system", "--name", "--date", "--tester", "--result", required=True)
     int_flags(test, "--measured-value")
     _options(test, "--measured-unit", "--findings")
     tests = leaf(structure, "system-tests", "list system tests")
@@ -179,9 +173,7 @@ def add_structure_commands(commands: SubParsers) -> None:
     )
 
     watch = leaf(structure, "watch", "raise a scour/flood watch", "code")
-    _options(
-        watch, "--kind", "--level", "--starts", "--ends", "--action", required=True
-    )
+    _options(watch, "--kind", "--level", "--starts", "--ends", "--action", required=True)
     _options(watch, "--weather")
     int_flags(watch, "--river-level-mm", "--threshold-mm")
     watches = leaf(structure, "watches", "list structure watches")
@@ -209,9 +201,7 @@ def add_structure_commands(commands: SubParsers) -> None:
     lift = leaf(structure, "restriction-lift", "lift a restriction", "reference")
     on(lift, required=True)
     _options(lift, "--note")
-    limits = leaf(
-        structure, "limits", "effective limits on a section", "from_code", "to_code"
-    )
+    limits = leaf(structure, "limits", "effective limits on a section", "from_code", "to_code")
     on(limits, required=True)
 
     health = leaf(structure, "health-index", "one structure's health index", "code")

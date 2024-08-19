@@ -70,9 +70,7 @@ get_move = records.reference_getter(
 )
 
 
-def _audit(
-    store: Store, who: str, action: str, move: ShuntMove | str, detail: str
-) -> None:
+def _audit(store: Store, who: str, action: str, move: ShuntMove | str, detail: str) -> None:
     ref = move.reference if isinstance(move, ShuntMove) else move
     store.audit(who, f"depot.shunt_{action}", "shunt_move", ref, detail)
 
@@ -108,9 +106,7 @@ def _live_allocation(
     return live[0]
 
 
-def _check_destination(
-    store: Store, destination: depots.DepotRoad, unit: stock.StockUnit
-) -> None:
+def _check_destination(store: Store, destination: depots.DepotRoad, unit: stock.StockUnit) -> None:
     if destination.status != "open":
         raise StateError(f"road {destination.code} is closed", code="road_closed")
     depots.check_road_fits(store, destination, [unit])
@@ -132,16 +128,10 @@ def plan_move(
     reason: str = "",
 ) -> ShuntMove:
     day = values.parse_date(move_date, field="move date")
-    move_start = values.require_int_range(
-        starts_min, field="starts_min", minimum=0, maximum=1439
-    )
-    move_end = values.require_int_range(
-        ends_min, field="ends_min", minimum=1, maximum=1440
-    )
+    move_start = values.require_int_range(starts_min, field="starts_min", minimum=0, maximum=1439)
+    move_end = values.require_int_range(ends_min, field="ends_min", minimum=1, maximum=1440)
     if not 5 <= move_end - move_start <= 240:
-        raise ConflictError(
-            "a shunt move runs between 5 and 240 minutes", code="shunt_window"
-        )
+        raise ConflictError("a shunt move runs between 5 and 240 minutes", code="shunt_window")
     remark = values.optional_text(reason, field="reason", max_length=500)
     with store.mutation(actor) as who:
         depot = depots.get_depot(store, depot_code)
@@ -212,9 +202,7 @@ def plan_move(
     return get_move(store, reference)
 
 
-def transition_move(
-    store: Store, actor: str | None, reference: str, target: str
-) -> ShuntMove:
+def transition_move(store: Store, actor: str | None, reference: str, target: str) -> ShuntMove:
     wanted = values.require_choice(target, MOVE_STATUSES, field="status")
     with store.mutation(actor) as who:
         move = get_move(store, reference)
@@ -222,9 +210,7 @@ def transition_move(
             f"shunt move {move.reference}", move.status, wanted, _MOVE_TRANSITIONS
         )
         if wanted == "authorised":
-            second_person(
-                who, move.planned_by, "a shunt move is authorised by a second person"
-            )
+            second_person(who, move.planned_by, "a shunt move is authorised by a second person")
         if wanted == "completed":
             unit = stock.get_unit(store, move.unit_code)
             allocation = _live_allocation(store, move.depot_code, move.from_road, unit)

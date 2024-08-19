@@ -124,9 +124,7 @@ def require_actor(actor: str | None) -> str:
 Transitions = dict[str, tuple[str, ...]]
 
 
-def require_transition(
-    label: str, current: str, target: str, transitions: Transitions
-) -> None:
+def require_transition(label: str, current: str, target: str, transitions: Transitions) -> None:
     """Refuse a state transition the entity's state machine does not allow.
 
     One guard for every state machine in the product, so the error code and

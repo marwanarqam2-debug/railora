@@ -109,13 +109,9 @@ class StructureCliTests(StructureTestCase):
         self.assertEqual(len(inspections), 1)  # type: ignore[arg-type]
         due = self.cli_partial("structure", "inspections-due", "--on", DAY)
         self.assertTrue(due["due"])
-        defects = self.cli_ok(
-            "structure", "defects", "--structure", "BRG1", "--on", DAY
-        )
+        defects = self.cli_ok("structure", "defects", "--structure", "BRG1", "--on", DAY)
         defect_ref = str(defects[0]["reference"])  # type: ignore[index]
-        self.assertEqual(
-            self.cli_ok("structure", "defect-show", defect_ref)["grade"], 4
-        )
+        self.assertEqual(self.cli_ok("structure", "defect-show", defect_ref)["grade"], 4)
         monitored = self.cli_ok("structure", "defect-monitor", defect_ref)
         self.assertEqual(monitored["status"], "monitoring")
         planned = self.cli_ok("structure", "defect-planned", defect_ref)
@@ -167,9 +163,7 @@ class StructureCliTests(StructureTestCase):
         )
         work_ref = str(work["reference"])
         self.assertEqual(work["estimated"], "8500.00")
-        self.assertEqual(
-            self.cli_ok("structure", "work-show", work_ref)["kind"], "remedial"
-        )
+        self.assertEqual(self.cli_ok("structure", "work-show", work_ref)["kind"], "remedial")
         works = self.cli_ok("structure", "works", "--structure", "TUN1")
         self.assertEqual(len(works), 1)  # type: ignore[arg-type]
         code, _payload = self.run_cli("structure", "work-approve", work_ref)
@@ -200,9 +194,7 @@ class StructureCliTests(StructureTestCase):
             "--date",
             "2027-03-01",
         )
-        cancelled = self.cli_ok(
-            "structure", "work-cancel", str(cancelled_work["reference"])
-        )
+        cancelled = self.cli_ok("structure", "work-cancel", str(cancelled_work["reference"]))
         self.assertEqual(cancelled["status"], "cancelled")
 
     def cli_ok_as(self, actor: str, *argv: str) -> dict[str, object]:
@@ -231,9 +223,7 @@ class StructureCliTests(StructureTestCase):
                 *extra,
             )
             self.assertEqual(added["system"], kind)
-        shown = self.cli_ok(
-            "structure", "system-show", "TUN1", "ventilation", "Main fans"
-        )
+        shown = self.cli_ok("structure", "system-show", "TUN1", "ventilation", "Main fans")
         self.assertEqual(shown["status"], "operational")
         tested = self.cli_ok(
             "structure",
@@ -257,9 +247,7 @@ class StructureCliTests(StructureTestCase):
         self.assertEqual(tested["result"], "pass")
         tests = self.cli_ok("structure", "system-tests", "--structure", "TUN1")
         self.assertEqual(len(tests), 1)  # type: ignore[arg-type]
-        systems = self.cli_ok(
-            "structure", "systems", "--structure", "TUN1", "--on", DAY
-        )
+        systems = self.cli_ok("structure", "systems", "--structure", "TUN1", "--on", DAY)
         self.assertEqual(len(systems), 4)  # type: ignore[arg-type]
         readiness = self.cli_ok("structure", "evacuation", "TUN1", "--on", DAY)
         self.assertTrue(readiness["ready"])
@@ -299,9 +287,7 @@ class StructureCliTests(StructureTestCase):
         )
         strike_ref = str(strike["reference"])
         self.assertEqual(strike["over_height_mm"], 300)
-        self.assertEqual(
-            self.cli_ok("structure", "strike-show", strike_ref)["damage"], "minor"
-        )
+        self.assertEqual(self.cli_ok("structure", "strike-show", strike_ref)["damage"], "minor")
         strikes = self.cli_ok("structure", "strikes", "--structure", "BRG1")
         self.assertEqual(len(strikes), 1)  # type: ignore[arg-type]
         investigating = self.cli_ok("structure", "strike-investigate", strike_ref)
@@ -330,16 +316,12 @@ class StructureCliTests(StructureTestCase):
         )
         watch_ref = str(watch["reference"])
         self.assertEqual(watch["effective_level"], "alarm")
-        self.assertEqual(
-            self.cli_ok("structure", "watch-show", watch_ref)["kind"], "scour"
-        )
+        self.assertEqual(self.cli_ok("structure", "watch-show", watch_ref)["kind"], "scour")
         watches = self.cli_ok("structure", "watches", "--on", DAY)
         self.assertEqual(len(watches), 1)  # type: ignore[arg-type]
         board = self.cli_partial("structure", "watch-board", "--on", DAY)
         self.assertEqual(board["alarms"], 1)
-        stood_down = self.cli_ok(
-            "structure", "watch-stand-down", watch_ref, "--on", "2026-12-27"
-        )
+        stood_down = self.cli_ok("structure", "watch-stand-down", watch_ref, "--on", "2026-12-27")
         self.assertEqual(stood_down["status"], "stood_down")
 
         self.inspect_bridge("general", "minor", "Paint failure and corrosion")
@@ -409,9 +391,7 @@ class StructureCliTests(StructureTestCase):
         self.assertEqual(len(register["structures"]), 1)  # type: ignore[arg-type]
         plan = self.cli_ok("structure", "plan", "--on", DAY, "--horizon-days", "365")
         self.assertTrue(plan["examinations"])
-        report = self.cli_ok(
-            "structure", "report", "--from", "2026-12-01", "--to", "2026-12-31"
-        )
+        report = self.cli_ok("structure", "report", "--from", "2026-12-01", "--to", "2026-12-31")
         self.assertEqual(report["register"][0]["structures"], 1)  # type: ignore[index]
         snapshot = self.cli_ok("structure", "snapshot", "--on", DAY)
         self.assertEqual(snapshot["structures"], 1)
@@ -434,9 +414,7 @@ class StructureCliTests(StructureTestCase):
         self.add_bridge()
         ageing = self.cli_ok("structure", "defect-ageing", "--on", DAY)
         self.assertEqual(ageing["open_defects"], 0)
-        compliance = self.cli_partial(
-            "structure", "examination-compliance", "--on", DAY
-        )
+        compliance = self.cli_partial("structure", "examination-compliance", "--on", DAY)
         self.assertEqual(compliance["structures"], 1)
         profile = self.cli_ok(
             "structure", "strike-profile", "--from", "2026-12-01", "--to", "2026-12-31"

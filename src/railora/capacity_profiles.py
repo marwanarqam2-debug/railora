@@ -58,9 +58,7 @@ def directions(section: network.Section) -> int:
     return 1 if section.tracks == 1 else 2
 
 
-def capacity_paths(
-    section: network.Section, window_minutes: int, headway_min: int
-) -> int:
+def capacity_paths(section: network.Section, window_minutes: int, headway_min: int) -> int:
     """Paths a window carries at a stated headway, both ways counted."""
     if window_minutes <= 0 or headway_min <= 0:
         return 0
@@ -154,9 +152,7 @@ class ProfileDraft:
     max_utilisation_bp: int = DEFAULT_MAX_UTILISATION_BP
 
 
-def create_profile(
-    store: Store, actor: str | None, draft: ProfileDraft
-) -> CapacityProfile:
+def create_profile(store: Store, actor: str | None, draft: ProfileDraft) -> CapacityProfile:
     """Draft one capacity profile over a real section."""
     profile_code = values.require_code(draft.code, field="profile code")
     period = values.require_choice(draft.period_kind, PERIOD_KINDS, field="period")
@@ -170,19 +166,13 @@ def create_profile(
     start = values.int_range(draft.window_start_min, "window_start", 0, 2879)
     end = values.int_range(draft.window_end_min, "window_end", 0, 2879)
     if end <= start:
-        raise ConflictError(
-            "capacity profile window ends before it starts", code="profile_window"
-        )
+        raise ConflictError("capacity profile window ends before it starts", code="profile_window")
     headway = values.int_range(draft.headway_min, "headway_min", 1, 120)
     buffer = values.int_range(draft.buffer_min, "buffer_min", 0, 60)
-    ceiling = values.int_range(
-        draft.max_utilisation_bp, "max_utilisation_bp", 1000, 10000
-    )
+    ceiling = values.int_range(draft.max_utilisation_bp, "max_utilisation_bp", 1000, 10000)
     with store.mutation(actor) as who:
         section = network.require_section(store, draft.section_from, draft.section_to)
-        if store.fetchone(
-            "SELECT code FROM capacity_profiles WHERE code = ?", (profile_code,)
-        ):
+        if store.fetchone("SELECT code FROM capacity_profiles WHERE code = ?", (profile_code,)):
             raise ConflictError(
                 f"capacity profile {profile_code} already exists", code="profile_exists"
             )
@@ -235,9 +225,7 @@ def _active_overlap(store: Store, profile: CapacityProfile) -> CapacityProfile |
     return None
 
 
-def set_profile_status(
-    store: Store, actor: str | None, code: str, target: str
-) -> CapacityProfile:
+def set_profile_status(store: Store, actor: str | None, code: str, target: str) -> CapacityProfile:
     """Activate a stated profile (second person) or retire one.
 
     Activation refuses its author and refuses a second active
@@ -277,9 +265,7 @@ def set_profile_status(
         lambda: get_profile(store, code),
         lambda profile, _wanted: profile.section_label,
         guard,
-        lambda who, _profile, wanted: (
-            {"approved_by": who} if wanted == "active" else {}
-        ),
+        lambda who, _profile, wanted: {"approved_by": who} if wanted == "active" else {},
     )
 
 
@@ -322,9 +308,7 @@ def standard_for(
     so a peak profile inside an all-day profile judges the peak.
     """
     period = (
-        values.require_choice(period_kind, PERIOD_KINDS, field="period")
-        if period_kind
-        else None
+        values.require_choice(period_kind, PERIOD_KINDS, field="period") if period_kind else None
     )
     matches = [
         profile
@@ -338,10 +322,6 @@ def standard_for(
         )
     ]
     if not matches:
-        return Standard(
-            DEFAULT_HEADWAY_MIN, DEFAULT_BUFFER_MIN, DEFAULT_MAX_UTILISATION_BP, None
-        )
+        return Standard(DEFAULT_HEADWAY_MIN, DEFAULT_BUFFER_MIN, DEFAULT_MAX_UTILISATION_BP, None)
     chosen = min(matches, key=lambda profile: (profile.window_minutes, profile.code))
-    return Standard(
-        chosen.headway_min, chosen.buffer_min, chosen.max_utilisation_bp, chosen.code
-    )
+    return Standard(chosen.headway_min, chosen.buffer_min, chosen.max_utilisation_bp, chosen.code)

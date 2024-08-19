@@ -6,6 +6,14 @@ import tempfile
 import unittest
 from typing import Any
 
+from railora_fixtures import (
+    DAY,
+    RailoraTestCase,
+    build_network,
+    table_names,
+    upgraded_store,
+)
+
 from railora import (
     assets,
     disruptions,
@@ -27,13 +35,6 @@ from railora import (
     timetable,
 )
 from railora.values import parse_clock
-from railora_fixtures import (
-    DAY,
-    RailoraTestCase,
-    build_network,
-    table_names,
-    upgraded_store,
-)
 
 
 class PowerTestCase(RailoraTestCase):
@@ -53,9 +54,7 @@ class PowerTestCase(RailoraTestCase):
             self.store, "sam", code, **{**feeder_defaults, **kwargs}
         )
 
-    def ole(
-        self, code: str = "OLE1", **kwargs: Any
-    ) -> electrification.ElectricalSection:
+    def ole(self, code: str = "OLE1", **kwargs: Any) -> electrification.ElectricalSection:
         if not kwargs.get("skip_feeder"):
             self.feeder()
         ole_defaults: dict[str, Any] = {
@@ -71,9 +70,7 @@ class PowerTestCase(RailoraTestCase):
             "contact_height_mm": 5600,
         }
         ole_defaults.update({k: v for k, v in kwargs.items() if k != "skip_feeder"})
-        return electrification.register_electrical(
-            self.store, "sam", code, **ole_defaults
-        )
+        return electrification.register_electrical(self.store, "sam", code, **ole_defaults)
 
     def neutral(self, code: str = "NEU1") -> electrification.ElectricalSection:
         return electrification.register_electrical(
@@ -105,9 +102,7 @@ class PowerTestCase(RailoraTestCase):
 
     def approved_possession(self) -> possessions.Possession:
         possession = self.propose_possession()
-        return possessions.transition_possession(
-            self.store, "pat", possession.id, "approved"
-        )
+        return possessions.transition_possession(self.store, "pat", possession.id, "approved")
 
     def power_event(self, code: str = "OLE1", **kwargs: Any) -> power_events.PowerEvent:
         event_defaults: dict[str, Any] = {
@@ -116,9 +111,7 @@ class PowerTestCase(RailoraTestCase):
             "occurred_min": 600,
             "severity": "minor",
         }
-        return power_events.record_event(
-            self.store, "sam", code, **{**event_defaults, **kwargs}
-        )
+        return power_events.record_event(self.store, "sam", code, **{**event_defaults, **kwargs})
 
     def ole_status(self, code: str = "OLE1") -> str:
         return electrification.get_electrical(self.store, code).status
@@ -165,17 +158,13 @@ class PowerTestCase(RailoraTestCase):
 
 class FeederTests(PowerTestCase):
     def test_register_and_present(self) -> None:
-        register_and_feeder = self.feeder(
-            commissioned_on="2020-01-01", condition_grade="good"
-        )
+        register_and_feeder = self.feeder(commissioned_on="2020-01-01", condition_grade="good")
         self.assertEqual(register_and_feeder.firm_percent, 60.0)
         payload = register_and_feeder.to_dict()
         self.assertEqual(payload["firm_percent"], 60.0)
         self.assertEqual(payload["electrical_sections"], 0)
         self.assertEqual(power_feeders.get_feeder(self.store, "FDR1").code, "FDR1")
-        self.assertEqual(
-            len(power_feeders.list_feeders(self.store, status="active")), 1
-        )
+        self.assertEqual(len(power_feeders.list_feeders(self.store, status="active")), 1)
         self.assertEqual(power_feeders.list_feeders(self.store, station_code="BRK"), [])
 
     def test_firm_above_capacity_refused(self) -> None:
@@ -199,9 +188,7 @@ class FeederTests(PowerTestCase):
             self.store, "sam", "FDR1", "offline", reason="transformer fault"
         )
         self.assertEqual(status_flow_offline.status, "offline")
-        status_flow_restored = power_feeders.set_feeder_status(
-            self.store, "sam", "FDR1", "active"
-        )
+        status_flow_restored = power_feeders.set_feeder_status(self.store, "sam", "FDR1", "active")
         self.assertEqual(status_flow_restored.status, "active")
 
     def test_retire_in_use_refused(self) -> None:
@@ -248,14 +235,9 @@ class ElectricalSectionTests(PowerTestCase):
             max_current_a=4000,
         )
         self.assertEqual(register_overhead_rail.kind, "third_rail")
-        register_overhead_listed = electrification.list_electrical(
-            self.store, kind="overhead"
-        )
+        register_overhead_listed = electrification.list_electrical(self.store, kind="overhead")
         self.assertEqual(
-            [
-                register_overhead_row.code
-                for register_overhead_row in register_overhead_listed
-            ],
+            [register_overhead_row.code for register_overhead_row in register_overhead_listed],
             ["OLE1"],
         )
         register_overhead_dated = register_overhead_ole.dated_dict(
@@ -334,9 +316,7 @@ class ElectricalSectionTests(PowerTestCase):
     def test_overlap_same_kind_refused(self) -> None:
         self.ole()
         with self.assert_error("electrical_overlap"):
-            self.ole(
-                "OLE2", skip_feeder=True, start_chainage_m=8000, end_chainage_m=10000
-            )
+            self.ole("OLE2", skip_feeder=True, start_chainage_m=8000, end_chainage_m=10000)
 
     def test_asset_link_must_be_overhead_line_on_section(self) -> None:
         assets.register_asset(
@@ -394,9 +374,7 @@ class CompatibilityTests(PowerTestCase):
     def test_compatible_unit_passes(self) -> None:
         self.ole()
         self.emu()
-        compatible_unit_answer = power_compatibility.check_unit(
-            self.store, "OLE1", "EMU1"
-        )
+        compatible_unit_answer = power_compatibility.check_unit(self.store, "OLE1", "EMU1")
         self.assertTrue(compatible_unit_answer["ok"])
         self.assertFalse(compatible_unit_answer["partial"])
 
@@ -412,22 +390,16 @@ class CompatibilityTests(PowerTestCase):
             home_station="ALP",
             seats=80,
         )
-        incompatible_units_answer = power_compatibility.check_unit(
-            self.store, "OLE1", "DMU1"
-        )
+        incompatible_units_answer = power_compatibility.check_unit(self.store, "OLE1", "DMU1")
         self.assertFalse(incompatible_units_answer["ok"])
         self.assertIn("diesel", str(incompatible_units_answer["problems"]))
         self.emu("EMU2", supply_voltage_v=15000, max_current_a=3000)
-        incompatible_units_answer = power_compatibility.check_unit(
-            self.store, "OLE1", "EMU2"
-        )
+        incompatible_units_answer = power_compatibility.check_unit(self.store, "OLE1", "EMU2")
         incompatible_units_problems = str(incompatible_units_answer["problems"])
         self.assertIn("15000V", incompatible_units_problems)
         self.assertIn("3000A", incompatible_units_problems)
         self.emu("EMU3", collector_kind="third_rail_shoe")
-        incompatible_units_answer = power_compatibility.check_unit(
-            self.store, "OLE1", "EMU3"
-        )
+        incompatible_units_answer = power_compatibility.check_unit(self.store, "OLE1", "EMU3")
         self.assertIn("third_rail_shoe", str(incompatible_units_answer["problems"]))
         self.emu(
             "EMU4",
@@ -437,23 +409,15 @@ class CompatibilityTests(PowerTestCase):
             rated_power_kw=0,
             regenerative=False,
         )
-        incompatible_units_answer = power_compatibility.check_unit(
-            self.store, "OLE1", "EMU4"
-        )
-        self.assertIn(
-            "states no supply voltage", str(incompatible_units_answer["problems"])
-        )
-        incompatible_units_answer = power_compatibility.check_unit(
-            self.store, "NEU1", "EMU4"
-        )
+        incompatible_units_answer = power_compatibility.check_unit(self.store, "OLE1", "EMU4")
+        self.assertIn("states no supply voltage", str(incompatible_units_answer["problems"]))
+        incompatible_units_answer = power_compatibility.check_unit(self.store, "NEU1", "EMU4")
         self.assertIn("neutral", str(incompatible_units_answer["problems"]))
 
     def test_dead_section_fails_unit(self) -> None:
         self.ole()
         self.emu()
-        electrification.set_electrical_status(
-            self.store, "sam", "OLE1", "isolated", reason="work"
-        )
+        electrification.set_electrical_status(self.store, "sam", "OLE1", "isolated", reason="work")
         dead_section_answer = power_compatibility.check_unit(self.store, "OLE1", "EMU1")
         self.assertFalse(dead_section_answer["ok"])
         self.assertIn("isolated", str(dead_section_answer["problems"]))
@@ -488,9 +452,7 @@ class CompatibilityTests(PowerTestCase):
             clearance_mm=6500,
             max_axle_tenths_t=225,
         )
-        clearance_against_answer = power_compatibility.clearance_check(
-            self.store, "OLE1"
-        )
+        clearance_against_answer = power_compatibility.clearance_check(self.store, "OLE1")
         self.assertFalse(clearance_against_answer["ok"])
         self.assertEqual(len(clearance_against_answer["structures"]), 1)  # type: ignore[arg-type]
         self.assertIn("100mm", str(clearance_against_answer["problems"]))
@@ -544,9 +506,7 @@ class PermitTests(PowerTestCase):
         self.assertEqual(permit_lifecycle_active.earth_points, 3)
         self.assertEqual(self.ole_status(), "isolated")
         with self.assert_error("electrical_permit_live"):
-            electrification.set_electrical_status(
-                self.store, "sam", "OLE1", "energised"
-            )
+            electrification.set_electrical_status(self.store, "sam", "OLE1", "energised")
         with self.assert_error("segregation_of_duties"):
             power_permits.transition_permit(
                 self.store,
@@ -653,13 +613,9 @@ class EventTests(PowerTestCase):
             dewirement_darkens_disruption.reference,
         )
         self.assertEqual(self.ole_status(), "isolated")
-        dewirement_darkens_board = power_events.degraded_working(
-            self.store, on_date=DAY
-        )
+        dewirement_darkens_board = power_events.degraded_working(self.store, on_date=DAY)
         self.assertTrue(dewirement_darkens_board["partial"])
-        self.assertIn(
-            "no electric trains", str(dewirement_darkens_board["degraded_sections"])
-        )
+        self.assertIn("no electric trains", str(dewirement_darkens_board["degraded_sections"]))
         power_events.transition_event(
             self.store, "sam", dewirement_darkens_event.reference, "investigating"
         )
@@ -695,9 +651,7 @@ class EventTests(PowerTestCase):
     def test_event_kind_must_suit_section(self) -> None:
         self.neutral()
         with self.assert_error("event_kind_section"):
-            self.power_event(
-                "NEU1", kind="dewirement", severity="major", description="wire down"
-            )
+            self.power_event("NEU1", kind="dewirement", severity="major", description="wire down")
 
     def test_critical_event_needs_description(self) -> None:
         self.ole()
@@ -721,9 +675,7 @@ class CapacityTests(PowerTestCase):
         self.electric_service("IC2", "09:05", platform=2, reverse=True)
         self.assign_emu1()
         stock.assign_unit(self.store, "sam", "IC2", DAY, "EMU2")
-        feeder_demand_demand = power_capacity.feeder_demand(
-            self.store, "FDR1", on_date=DAY
-        )
+        feeder_demand_demand = power_capacity.feeder_demand(self.store, "FDR1", on_date=DAY)
         self.assertEqual(feeder_demand_demand["peak_demand_kw"], 6000)
         self.assertEqual(feeder_demand_demand["firm_headroom_kw"], 6000)
         self.assertFalse(feeder_demand_demand["over_firm"])
@@ -741,16 +693,12 @@ class CapacityTests(PowerTestCase):
         over_firm_demand = power_capacity.feeder_demand(self.store, "FDR1", on_date=DAY)
         self.assertTrue(over_firm_demand["over_firm"])
         self.assertTrue(over_firm_demand["partial"])
-        over_firm_section_demand = power_capacity.electrical_demand(
-            self.store, "OLE1", on_date=DAY
-        )
+        over_firm_section_demand = power_capacity.electrical_demand(self.store, "OLE1", on_date=DAY)
         self.assertEqual(over_firm_section_demand["peak_current_a"], 520)
 
     def test_neutral_demand_is_zero(self) -> None:
         self.neutral()
-        neutral_demand_demand = power_capacity.electrical_demand(
-            self.store, "NEU1", on_date=DAY
-        )
+        neutral_demand_demand = power_capacity.electrical_demand(self.store, "NEU1", on_date=DAY)
         self.assertEqual(neutral_demand_demand["peak_demand_kw"], 0)
         self.assertFalse(neutral_demand_demand["partial"])
 
@@ -846,21 +794,15 @@ class ReportTests(PowerTestCase):
         self.ole(condition_grade="poor")
         self.neutral()
         self.emu()
-        health_snapshot_health = power_reports.health_index(
-            self.store, "OLE1", on_date=DAY
-        )
+        health_snapshot_health = power_reports.health_index(self.store, "OLE1", on_date=DAY)
         self.assertLess(float(health_snapshot_health["health_index"]), 100)
-        health_snapshot_register = power_reports.health_register(
-            self.store, on_date=DAY
-        )
+        health_snapshot_register = power_reports.health_register(self.store, on_date=DAY)
         self.assertEqual(health_snapshot_register["count"], 2)
         health_snapshot_snapshot = power_reports.snapshot(self.store, on_date=DAY)
         self.assertEqual(health_snapshot_snapshot["electrical_sections"], 2)
         self.assertEqual(health_snapshot_snapshot["route_km_electrified"], 9.0)
         self.assertEqual(health_snapshot_snapshot["poor_condition"], 1)
-        health_snapshot_plan = power_reports.power_plan(
-            self.store, on_date=DAY, horizon_days=30
-        )
+        health_snapshot_plan = power_reports.power_plan(self.store, on_date=DAY, horizon_days=30)
         self.assertTrue(health_snapshot_plan["partial"])
         power_events.record_event(
             self.store,
@@ -877,9 +819,7 @@ class ReportTests(PowerTestCase):
         self.assertEqual(health_snapshot_report["delay_min"], 12)
         health_snapshot_profile = power_reports.event_profile(self.store, DAY, DAY)
         self.assertEqual(health_snapshot_profile["count"], 1)
-        health_snapshot_condition = power_reports.condition_profile(
-            self.store, on_date=DAY
-        )
+        health_snapshot_condition = power_reports.condition_profile(self.store, on_date=DAY)
         self.assertTrue(health_snapshot_condition["partial"])
 
     def test_health_warnings_and_metrics(self) -> None:
@@ -915,16 +855,12 @@ class ReportTests(PowerTestCase):
             len(reference_tables_glossary["terms"]),
             len(power_reference.glossary_terms()),
         )  # type: ignore[arg-type]
-        self.assertGreaterEqual(
-            int(power_reference.glossary_search("earth")["match_count"]), 1
-        )
+        self.assertGreaterEqual(int(power_reference.glossary_search("earth")["match_count"]), 1)
         reference_tables_standards = power_reference.standards()
         self.assertIn("pantograph_carbon", reference_tables_standards["standards"])  # type: ignore[operator]
         reference_tables_standard = power_reference.standard("pantograph_carbon")
         self.assertEqual(reference_tables_standard["fail_below_tenths_mm"], 30)
-        self.assertGreaterEqual(
-            int(power_reference.standard_search("carbon")["match_count"]), 1
-        )
+        self.assertGreaterEqual(int(power_reference.standard_search("carbon")["match_count"]), 1)
         self.assertIn("pantograph_carbon", power_reference.standard_names())
 
     def test_v55_database_upgrades_through_v56(self) -> None:

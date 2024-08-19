@@ -105,8 +105,7 @@ def _members_from_rows(store: Store, rows: list[sqlite3.Row]) -> list[CrewMember
     for qual in qual_rows:
         grouped[qual["crew_id"]].append(qual["station_code"])
     return [
-        records.from_row(CrewMember, row, qualifications=tuple(grouped[row["id"]]))
-        for row in rows
+        records.from_row(CrewMember, row, qualifications=tuple(grouped[row["id"]])) for row in rows
     ]
 
 
@@ -129,9 +128,7 @@ def add_member(
     with store.mutation(actor) as who:
         home = network.get_station(store, home_station)
         if store.fetchone("SELECT id FROM crew_members WHERE code = ?", (member_code,)):
-            raise ConflictError(
-                f"crew member {member_code} already exists", code="crew_exists"
-            )
+            raise ConflictError(f"crew member {member_code} already exists", code="crew_exists")
         insert_register(
             store,
             who,
@@ -163,9 +160,7 @@ def list_members(store: Store, *, role: str | None = None) -> list[CrewMember]:
     return _members_from_rows(store, member_rows)
 
 
-def qualify(
-    store: Store, actor: str | None, code: str, station_code: str
-) -> CrewMember:
+def qualify(store: Store, actor: str | None, code: str, station_code: str) -> CrewMember:
     with store.mutation(actor) as who:
         member = get_member(store, code)
         station_code = network.require_station_code(store, station_code)
@@ -199,14 +194,10 @@ list_unavailability = records.list_factory(
             "crew_code",
             "c.code",
             lambda store, code: (
-                get_member(store, str(code_or_none(code, field="crew code"))).code
-                if code
-                else None
+                get_member(store, str(code_or_none(code, field="crew code"))).code if code else None
             ),
         ),
-        records.choice_filter(
-            "status", "u.status", UNAVAILABILITY_STATUSES, field="status"
-        ),
+        records.choice_filter("status", "u.status", UNAVAILABILITY_STATUSES, field="status"),
     ),
 )
 
@@ -293,9 +284,7 @@ def roster_for(store: Store, service: timetable.Service) -> list[CrewMember]:
     return _members_from_rows(store, roster_rows)
 
 
-def duties_for(
-    store: Store, member: CrewMember
-) -> list[tuple[timetable.Service, tuple[int, int]]]:
+def duties_for(store: Store, member: CrewMember) -> list[tuple[timetable.Service, tuple[int, int]]]:
     duty_rows = store.fetchall(
         "SELECT s.id AS id FROM roster r JOIN services s ON s.id = r.service_id "
         "WHERE r.crew_id = ? AND s.status <> 'cancelled'",

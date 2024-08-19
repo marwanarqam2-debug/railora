@@ -42,18 +42,14 @@ class ComplaintsCliTests(ServiceTestCase):
         )
 
     def resolve_with_apology(self, reference: str, on: str) -> dict[str, object]:
-        return self.cli_ok(
-            "complaint", "resolve", reference, "--outcome", "apology", "--on", on
-        )
+        return self.cli_ok("complaint", "resolve", reference, "--outcome", "apology", "--on", on)
 
     def test_investigate_notes_close_and_reopen(self) -> None:
         reference = self.file_complaint()
         self.cli_ok("complaint", "triage", reference, "--assign", "pat", "--on", DAY)
         investigating = self.cli_ok("complaint", "investigate", reference, "--on", DAY)
         self.assertEqual(investigating["status"], "investigating")
-        self.cli_ok(
-            "complaint", "note", reference, "--note", "engineer booked", "--on", DAY
-        )
+        self.cli_ok("complaint", "note", reference, "--note", "engineer booked", "--on", DAY)
         status, notes = self.run_cli("complaint", "notes", reference)
         self.assertEqual(status, 0)
         assert isinstance(notes, list)

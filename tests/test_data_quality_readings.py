@@ -9,9 +9,10 @@ the column and the neighbours it must leave alone.
 from __future__ import annotations
 
 import test_data_quality_refs as refs
-from railora import data_quality_readings as readings
 from railora_fixtures import RailoraTestCase
 from test_data_quality_refs import ScratchCase, assert_families_wired
+
+from railora import data_quality_readings as readings
 
 
 class ReadingFamilyWiringTests(RailoraTestCase):
@@ -258,11 +259,7 @@ class ReadingContractTests(RailoraTestCase):
         )
 
     def test_signed_spans_are_ordered(self) -> None:
-        refs.assert_span_tuples_ordered(
-            self, (readings.TEMPERATURE_SPAN, readings.ADHESION_SPAN)
-        )
+        refs.assert_span_tuples_ordered(self, (readings.TEMPERATURE_SPAN, readings.ADHESION_SPAN))
 
     def test_reading_severities_are_stated_per_family(self) -> None:
-        refs.assert_only_error_family(
-            self, readings.READING_FAMILIES, "padded_mitigation"
-        )
+        refs.assert_only_error_family(self, readings.READING_FAMILIES, "padded_mitigation")

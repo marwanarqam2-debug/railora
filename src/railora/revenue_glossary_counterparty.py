@@ -13,9 +13,7 @@ COUNTERPARTY_TERMS: dict[str, values.Report] = reference_table.glossary_table(
     {
         "counterparty": (
             "counterparty",
-            (
-                "An operator sharing retained revenue or an account owing corporate charges."
-            ),
+            ("An operator sharing retained revenue or an account owing corporate charges."),
         ),
         "share_delta": (
             "share delta",
@@ -23,15 +21,11 @@ COUNTERPARTY_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "settlement_preview": (
             "settlement preview",
-            (
-                "A run's split answered without freezing, visible to every operator paid from it."
-            ),
+            ("A run's split answered without freezing, visible to every operator paid from it."),
         ),
         "frozen_payment": (
             "frozen payment",
-            (
-                "A settled line as built, traced to dated settlement and never recomputed."
-            ),
+            ("A settled line as built, traced to dated settlement and never recomputed."),
         ),
         "retained_base": (
             "retained base",
@@ -39,21 +33,15 @@ COUNTERPARTY_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "account_statement": (
             "account statement",
-            (
-                "Exposure, headroom and ageing against terms for one corporate account on a date."
-            ),
+            ("Exposure, headroom and ageing against terms for one corporate account on a date."),
         ),
         "fitted_limit_term": (
             "fitted limit",
-            (
-                "Average daily charging times cover days, beside the limit currently stated."
-            ),
+            ("Average daily charging times cover days, beside the limit currently stated."),
         ),
         "invoice_link": (
             "invoice link",
-            (
-                "A charge riding its account customer's freight invoice; paid follows that invoice."
-            ),
+            ("A charge riding its account customer's freight invoice; paid follows that invoice."),
         ),
         "published_claim": (
             "published claim",
@@ -71,9 +59,7 @@ COUNTERPARTY_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "drift_guard": (
             "drift guard",
-            (
-                "Tests holding contract, schema file and live snapshot to one shape for consumers."
-            ),
+            ("Tests holding contract, schema file and live snapshot to one shape for consumers."),
         ),
         "scope_of_share": (
             "scope of share",

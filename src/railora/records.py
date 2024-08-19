@@ -21,45 +21,10 @@ from railora.errors import (
     NotFoundError,
     StorageError,
 )
-from railora.range_reports import as_int as as_int
-from railora.range_reports import dict_factory as dict_factory
-from railora.range_reports import grouped_range_report as grouped_range_report
-from railora.range_reports import range_groups as range_groups
-from railora.range_reports import range_report as range_report
-from railora.record_lists import FilterSpec as FilterSpec
-from railora.record_lists import StoreFilterSpec as StoreFilterSpec
-from railora.record_lists import choice_filter as choice_filter
-from railora.record_lists import choice_filters as choice_filters
-from railora.record_lists import code_filter as code_filter
-from railora.record_lists import crew_filter as crew_filter
-from railora.record_lists import crew_register_list as crew_register_list
-from railora.record_lists import date_filter as date_filter
-from railora.record_lists import filtered_list as filtered_list
-from railora.record_lists import int_dict_factory as int_dict_factory
-from railora.record_lists import list_factory as list_factory
-from railora.record_lists import register_list_factory as register_list_factory
-from railora.record_lists import section_filter as section_filter
-from railora.record_lists import station_code_or_none as station_code_or_none
-from railora.record_lists import station_filter as station_filter
-from railora.record_lists import station_filtered_list as station_filtered_list
-from railora.record_lists import station_list_factory as station_list_factory
-from railora.record_lists import store_filter as store_filter
-from railora.record_lists import value_filter as value_filter
-from railora.record_presentation import money_fields as money_fields
-from railora.record_presentation import money_pair as money_pair
-from railora.record_presentation import money_presentation as money_presentation
-from railora.record_presentation import overdue_entries as overdue_entries
-from railora.record_presentation import to_dict as to_dict
-from railora.record_presentation import variance_fields as variance_fields
-from railora.record_references import linked_reference as linked_reference
-from railora.record_references import linked_reference_id as linked_reference_id
-from railora.record_references import new_reference as new_reference
-from railora.record_transitions import StatusRecord as StatusRecord
-from railora.record_transitions import TransitionSpec as TransitionSpec
-from railora.record_transitions import closing_evidence_extra as closing_evidence_extra
-from railora.record_transitions import closing_extra as closing_extra
-from railora.record_transitions import update_by_code as update_by_code
-from railora.record_transitions import update_status as update_status
+from railora.record_presentation import (
+    money_fields,
+    to_dict,
+)
 from railora.values import clock_window, normalise_reference
 
 if TYPE_CHECKING:
@@ -177,12 +142,8 @@ class Record:
         extra = money_fields(
             **{name: getattr(self, attr) for name, attr in self.presentation_money}
         )
-        extra.update(
-            {name: getattr(self, attr) for name, attr in self.presentation_computed}
-        )
-        extra.update(
-            {name: getattr(self, name).isoformat() for name in self.presentation_dates}
-        )
+        extra.update({name: getattr(self, attr) for name, attr in self.presentation_computed})
+        extra.update({name: getattr(self, name).isoformat() for name in self.presentation_dates})
         extra.update(
             {
                 name: values.format_clock(minutes) if minutes is not None else None
@@ -276,9 +237,7 @@ def spec_row(record: object, spec: str) -> values.Report:
     return row
 
 
-def dict_rows(
-    store: Store, sql: str, params: tuple[object, ...]
-) -> list[values.Report]:
+def dict_rows(store: Store, sql: str, params: tuple[object, ...]) -> list[values.Report]:
     """Query rows as plain dicts, for detail views assembled from joins."""
     return [dict(row) for row in store.fetchall(sql, params)]
 
@@ -296,9 +255,7 @@ def inspection_dated(
     return entry
 
 
-def clock_presentation(
-    start_min: int, end_min: int, day: str, **extra: object
-) -> values.Report:
+def clock_presentation(start_min: int, end_min: int, day: str, **extra: object) -> values.Report:
     """A dated clock window plus its date, for route-like records."""
     return {**clock_window(start_min, end_min), "date": day, **extra}
 
@@ -366,10 +323,7 @@ def insert_register(
     store.require_table_columns(table, (*columns, *stamp))
     names = ", ".join(columns)
     placeholders = ", ".join("?" for _ in columns)
-    sql = (
-        f"INSERT INTO {table}({names}, {stamp[0]}, {stamp[1]}) "  # noqa: S608
-        f"VALUES ({placeholders}, ?, ?)"
-    )
+    sql = f"INSERT INTO {table}({names}, {stamp[0]}, {stamp[1]}) VALUES ({placeholders}, ?, ?)"
     return store.insert_audited(who, sql, tuple(columns.values()), audit)
 
 
@@ -408,7 +362,7 @@ def overlap_clash(
     clauses.append("starts_min < ? AND ? < ends_min")
     params.extend((ends_min, starts_min))
     query = (
-        f"SELECT {', '.join(columns)} FROM {table} "  # noqa: S608
+        f"SELECT {', '.join(columns)} FROM {table} "
         f"WHERE {' AND '.join(clauses)} ORDER BY starts_min LIMIT 1"
     )
     return store.fetchone(query, tuple(params))

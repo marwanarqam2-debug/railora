@@ -115,9 +115,7 @@ def _justification(
         return str(failure_row["reference"])
     closing = [
         clash
-        for clash in signalling_routes.route_conflicts(
-            store, section.id, day, start, end
-        )
+        for clash in signalling_routes.route_conflicts(store, section.id, day, start, end)
         if clash["kind"] == "possession"
     ]
     if not closing:
@@ -174,9 +172,7 @@ def authorise_degraded(
                 f"{section.from_code}-{section.to_code} has one (use pilotman)",
                 code="degraded_kind_tracks",
             )
-        covering = signalling_routes.degraded_covering(
-            store, section.id, day, start, end
-        )
+        covering = signalling_routes.degraded_covering(store, section.id, day, start, end)
         if covering is not None:
             raise ConflictError(
                 f"degraded authorisation {covering} already covers this section then",
@@ -256,9 +252,7 @@ def transition_degraded(
         lambda row, _move: row.reference,
         guard,
         lambda _who, row, wanted: {
-            "completed_end_min": actual_end
-            if wanted == "completed"
-            else row.completed_end_min
+            "completed_end_min": actual_end if wanted == "completed" else row.completed_end_min
         },
         entity_id=lambda row: row.section or str(row.section_id),
     )

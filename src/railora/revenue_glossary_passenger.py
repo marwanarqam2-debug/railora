@@ -41,15 +41,11 @@ PASSENGER_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "refund_rung": (
             "refund rung",
-            (
-                "The policy tier governing a notice hour: refund share and exchange fee together."
-            ),
+            ("The policy tier governing a notice hour: refund share and exchange fee together."),
         ),
         "exchange_fee": (
             "exchange fee",
-            (
-                "What moving a ticket costs at a notice hour, stated on the same rung as the refund."
-            ),
+            ("What moving a ticket costs at a notice hour, stated on the same rung as the refund."),
         ),
         "cheap_seats": (
             "cheap seats",
@@ -60,15 +56,11 @@ PASSENGER_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "peak_surcharge": (
             "peak surcharge",
-            (
-                "A pricing rule firing on peak hour and load together, bounded by the price ceiling."
-            ),
+            ("A pricing rule firing on peak hour and load together, bounded by the price ceiling."),
         ),
         "offpeak_discount": (
             "offpeak discount",
-            (
-                "A rule discounting quiet trains, judged by load below its stated ceiling."
-            ),
+            ("A rule discounting quiet trains, judged by load below its stated ceiling."),
         ),
         "group_fare": (
             "group fare",
@@ -79,9 +71,7 @@ PASSENGER_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "member_price": (
             "member price",
-            (
-                "Quoted price less tier discount, points earned stated beside it before payment."
-            ),
+            ("Quoted price less tier discount, points earned stated beside it before payment."),
         ),
         "season_multiple": (
             "season multiple",
@@ -99,9 +89,7 @@ PASSENGER_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "eligibility_reason": (
             "eligibility reason",
-            (
-                "Why an entry does not cover a purchase, every reason named in the refusal."
-            ),
+            ("Why an entry does not cover a purchase, every reason named in the refusal."),
         ),
         "price_bound": (
             "price bound",
@@ -112,15 +100,11 @@ PASSENGER_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "waiting_cost_passenger": (
             "waiting cost",
-            (
-                "Fare calendar's last rung minus its first: what buying later costs this passenger."
-            ),
+            ("Fare calendar's last rung minus its first: what buying later costs this passenger."),
         ),
         "policy_promise": (
             "policy promise",
-            (
-                "The frozen refund ladder bought against; a different promise is a new policy."
-            ),
+            ("The frozen refund ladder bought against; a different promise is a new policy."),
         ),
         "channel_terms": (
             "channel terms",
@@ -131,9 +115,7 @@ PASSENGER_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "tier_standing": (
             "tier standing",
-            (
-                "Bronze, silver or gold by lifetime points, with the discount each tier carries."
-            ),
+            ("Bronze, silver or gold by lifetime points, with the discount each tier carries."),
         ),
         "expiring_points": (
             "expiring points",

@@ -4,30 +4,25 @@ from __future__ import annotations
 
 import unittest
 
-from railora import incident_reviews, incidents
 from railora_fixtures import DAY, ServiceTestCase
+
+from railora import incident_reviews, incidents
 
 
 class IncidentReviewTests(ServiceTestCase):
     def investigate(self, incident: incidents.Incident) -> incidents.Incident:
-        return incidents.transition_incident(
-            self.store, "pat", incident.id, "investigating"
-        )
+        return incidents.transition_incident(self.store, "pat", incident.id, "investigating")
 
     def resolve(self, incident: incidents.Incident) -> incidents.Incident:
         return incidents.transition_incident(self.store, "pat", incident.id, "resolved")
 
     def critical(self, delay: int = 90) -> incidents.Incident:
-        return self.investigate(
-            self.report("signal", "critical", delay, "signal failure")
-        )
+        return self.investigate(self.report("signal", "critical", delay, "signal failure"))
 
     def open_for(self, incident: incidents.Incident) -> incident_reviews.IncidentReview:
         return incident_reviews.open_review(self.store, "sam", incident.id)
 
-    def submit(
-        self, review: incident_reviews.IncidentReview
-    ) -> incident_reviews.IncidentReview:
+    def submit(self, review: incident_reviews.IncidentReview) -> incident_reviews.IncidentReview:
         return incident_reviews.submit_review(self.store, "sam", review.id)
 
     def findings(
@@ -43,15 +38,11 @@ class IncidentReviewTests(ServiceTestCase):
             lessons="halve the relay inspection interval",
         )
 
-    def approved_review(
-        self, incident: incidents.Incident, category: str = "equipment"
-    ) -> None:
+    def approved_review(self, incident: incidents.Incident, category: str = "equipment") -> None:
         review = self.open_for(incident)
         self.findings(review.id, category)
         self.submit(review)
-        incident_reviews.decide_review(
-            self.store, "pat", review.id, decision="approved"
-        )
+        incident_reviews.decide_review(self.store, "pat", review.id, decision="approved")
 
     def test_open_requires_investigation_and_is_unique(self) -> None:
         incident = self.report("weather", "minor", 5, "leaf fall")
@@ -79,9 +70,7 @@ class IncidentReviewTests(ServiceTestCase):
         with self.assert_error("review_not_editable"):
             self.findings(review.id)
         with self.assert_error("segregation_of_duties"):
-            incident_reviews.decide_review(
-                self.store, "sam", review.id, decision="approved"
-            )
+            incident_reviews.decide_review(self.store, "sam", review.id, decision="approved")
         approved = incident_reviews.decide_review(
             self.store, "pat", review.id, decision="approved", note="sound"
         )
@@ -92,9 +81,7 @@ class IncidentReviewTests(ServiceTestCase):
         self.findings(review.id)
         self.submit(review)
         with self.assert_error("review_return_note_required"):
-            incident_reviews.decide_review(
-                self.store, "pat", review.id, decision="returned"
-            )
+            incident_reviews.decide_review(self.store, "pat", review.id, decision="returned")
         returned = incident_reviews.decide_review(
             self.store,
             "pat",
@@ -107,9 +94,7 @@ class IncidentReviewTests(ServiceTestCase):
         self.assertEqual(revised.status, "draft")
         self.assertIsNone(revised.submitted_by)
         self.submit(review)
-        approved = incident_reviews.decide_review(
-            self.store, "pat", review.id, decision="approved"
-        )
+        approved = incident_reviews.decide_review(self.store, "pat", review.id, decision="approved")
         self.assertEqual(approved.root_cause_category, "process")
 
     def test_critical_incident_cannot_resolve_without_approved_review(self) -> None:

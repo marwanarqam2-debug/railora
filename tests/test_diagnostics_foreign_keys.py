@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import unittest
 
-from railora import diagnostics, diagnostics_storage
 from railora_fixtures import ServiceTestCase
+
+from railora import diagnostics, diagnostics_storage
 
 
 class ForeignKeyEstateTests(ServiceTestCase):

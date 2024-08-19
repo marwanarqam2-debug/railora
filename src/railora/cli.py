@@ -64,15 +64,11 @@ def _dispatch(args: argparse.Namespace) -> Handler:
     if args.command == "export":
         return lambda a, s: interchange.write_export(s, a.path, csv_stations=a.csv)
     if args.command == "import":
-        return lambda a, s: interchange.import_network(
-            s, a.actor, interchange.read_import(a.path)
-        )
+        return lambda a, s: interchange.import_network(s, a.actor, interchange.read_import(a.path))
     if args.command == "import-schema":
         return lambda _a, _s: interchange.import_schema()
     if args.command == "validate-import":
-        return lambda a, _s: interchange.validate_import(
-            interchange.read_import(a.path)
-        )
+        return lambda a, _s: interchange.validate_import(interchange.read_import(a.path))
     if args.command == "backup":
         return lambda a, s: interchange.backup(s, a.path)
     if args.command == "restore":

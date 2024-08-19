@@ -102,9 +102,7 @@ def create_work_order(
     with store.mutation(actor) as who:
         asset = assets.live_asset(store, asset_code, "given new work orders")
         hazard = (
-            safety.live_hazard(
-                store, hazard_reference, "given new work orders"
-            ).reference
+            safety.live_hazard(store, hazard_reference, "given new work orders").reference
             if hazard_reference
             else None
         )

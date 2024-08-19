@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import DAY, TicketingTestCase
+
 from railora import lost_property
 from railora.errors import RailoraError
-from railora_fixtures import DAY, TicketingTestCase
 
 
 class LostPropertyTests(TicketingTestCase):

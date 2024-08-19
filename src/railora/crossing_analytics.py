@@ -64,9 +64,7 @@ def monthly_trend(store: Store, from_date: str, to_date: str) -> values.Report:
     return {
         **values.range_fields(trend_start, trend_end),
         "months": ordered,
-        "busiest_month": max(
-            ordered, key=lambda e: int(str(e["events"])), default=None
-        ),
+        "busiest_month": max(ordered, key=lambda e: int(str(e["events"])), default=None),
     }
 
 
@@ -194,9 +192,7 @@ def proposal_pipeline(store: Store, on_date: str) -> values.Report:
         "by_kind": by_kind,
         "live": live,
         "live_cost_cents": sum(int(str(e["cost_cents"])) for e in live),
-        "longest_waiting_days": max(
-            (int(str(e["waiting_days"])) for e in live), default=0
-        ),
+        "longest_waiting_days": max((int(str(e["waiting_days"])) for e in live), default=0),
     }
 
 
@@ -234,8 +230,7 @@ def band_movement(store: Store) -> values.Report:
                 "first_score": first["risk_score"],
                 "latest_band": latest["risk_band"],
                 "latest_score": latest["risk_score"],
-                "score_change": int(str(latest["risk_score"]))
-                - int(str(first["risk_score"])),
+                "score_change": int(str(latest["risk_score"])) - int(str(first["risk_score"])),
             }
         )
     return {

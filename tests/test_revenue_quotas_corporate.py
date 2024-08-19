@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from railora_fixtures import DAY, RevenueTestCase
+
 from railora import invoicing, invoicing_customers, ticket_changes
 from railora import revenue_corporate as corporate
 from railora import revenue_quotas as quotas
-from railora_fixtures import DAY, RevenueTestCase
 
 
 class QuotaTest(RevenueTestCase):
@@ -109,19 +110,13 @@ class CorporateTest(RevenueTestCase):
 
     def test_duplicate_ticket_charge_refused(self) -> None:
         ticket = self.sell()
-        corporate.raise_charge(
-            self.store, "sam", "ACME", ticket_reference=ticket.reference
-        )
+        corporate.raise_charge(self.store, "sam", "ACME", ticket_reference=ticket.reference)
         with self.assert_error("ticket_already_charged"):
-            corporate.raise_charge(
-                self.store, "sam", "ACME", ticket_reference=ticket.reference
-            )
+            corporate.raise_charge(self.store, "sam", "ACME", ticket_reference=ticket.reference)
 
     def test_over_limit_refused(self) -> None:
         with self.assert_error("account_over_limit"):
-            corporate.raise_charge(
-                self.store, "sam", "ACME", amount_cents=1000_01, charged_on=DAY
-            )
+            corporate.raise_charge(self.store, "sam", "ACME", amount_cents=1000_01, charged_on=DAY)
 
     def test_unpriced_and_ambiguous_charges_refused(self) -> None:
         with self.assert_error("charge_unpriced"):
@@ -142,16 +137,12 @@ class CorporateTest(RevenueTestCase):
             corporate.raise_charge(self.store, "sam", "ACME", amount_cents=100)
 
     def test_close_refuses_with_exposure(self) -> None:
-        corporate.raise_charge(
-            self.store, "sam", "ACME", amount_cents=100, charged_on=DAY
-        )
+        corporate.raise_charge(self.store, "sam", "ACME", amount_cents=100, charged_on=DAY)
         with self.assert_error("account_exposure"):
             corporate.set_account_status(self.store, "sam", "ACME", "closed")
 
     def test_statement_ages_pending_charges(self) -> None:
-        corporate.raise_charge(
-            self.store, "sam", "ACME", amount_cents=500, charged_on="2026-11-01"
-        )
+        corporate.raise_charge(self.store, "sam", "ACME", amount_cents=500, charged_on="2026-11-01")
         statement = corporate.account_statement(self.store, "ACME", on_date=DAY)
         self.assertEqual(statement["overdue_pending"], 1)
         self.assertTrue(statement["partial"])
@@ -188,9 +179,7 @@ class CorporateTest(RevenueTestCase):
             corporate.set_charge_status(self.store, "sam", charge.reference, "paid")
 
     def test_void_releases_exposure(self) -> None:
-        charge = corporate.raise_charge(
-            self.store, "sam", "ACME", amount_cents=900, charged_on=DAY
-        )
+        charge = corporate.raise_charge(self.store, "sam", "ACME", amount_cents=900, charged_on=DAY)
         corporate.set_charge_status(self.store, "sam", charge.reference, "void")
         self.assertEqual(corporate.get_account(self.store, "ACME").exposure_cents, 0)
 

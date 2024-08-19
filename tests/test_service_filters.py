@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import RailoraTestCase
+
 from railora import network, timetable
 from railora.errors import ValidationError
-from railora_fixtures import RailoraTestCase
 
 
 class ServiceFilterTests(RailoraTestCase):

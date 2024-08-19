@@ -25,9 +25,7 @@ def unit_problems(electrical: ElectricalSection, unit: stock.StockUnit) -> list[
     if electrical.kind == "neutral":
         return [f"{electrical.code} is a neutral section; no current can be drawn"]
     if unit.power != "electric":
-        fit_problems.append(
-            f"unit {unit.code} is {unit.power} and draws no traction current"
-        )
+        fit_problems.append(f"unit {unit.code} is {unit.power} and draws no traction current")
         return fit_problems
     if unit.collector_kind not in _COLLECTORS[electrical.kind]:
         fit_problems.append(
@@ -54,11 +52,7 @@ def unit_problems(electrical: ElectricalSection, unit: stock.StockUnit) -> list[
     if not electrical.live:
         fit_problems.append(
             f"{electrical.code} is {electrical.status}"
-            + (
-                f" and its feeder is {electrical.feeder_status}"
-                if electrical.feeder_status
-                else ""
-            )
+            + (f" and its feeder is {electrical.feeder_status}" if electrical.feeder_status else "")
         )
     return fit_problems
 
@@ -91,10 +85,7 @@ def clearance_check(store: Store, electrical_code: str) -> values.Report:
     have no wire to clear and say so.
     """
     clearance_section = get_electrical(store, electrical_code)
-    if (
-        clearance_section.kind != "overhead"
-        or clearance_section.contact_height_mm is None
-    ):
+    if clearance_section.kind != "overhead" or clearance_section.contact_height_mm is None:
         return {
             "electrical": clearance_section.code,
             "kind": clearance_section.kind,
@@ -109,9 +100,7 @@ def clearance_check(store: Store, electrical_code: str) -> values.Report:
     for overlapping_structure in structures.structures_on_section(
         store, clearance_section.section_id
     ):
-        structure_end_m = (
-            overlapping_structure.chainage_m + overlapping_structure.length_m
-        )
+        structure_end_m = overlapping_structure.chainage_m + overlapping_structure.length_m
         if (
             structure_end_m <= clearance_section.start_chainage_m
             or overlapping_structure.chainage_m >= clearance_section.end_chainage_m

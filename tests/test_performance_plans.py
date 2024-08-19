@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import unittest
 
+from railora_fixtures import DAY, ServiceTestCase, build_service
+
 from railora import performance_plans as plans
 from railora import performance_regimes as regimes
 from railora import punctuality
-from railora_fixtures import DAY, ServiceTestCase, build_service
 
 
 class PlanTests(ServiceTestCase):
@@ -123,9 +124,7 @@ class PlanTests(ServiceTestCase):
             evidence="roster published, two staff added",
         )
         self.assertEqual(done.closed_by, "pat")
-        completed = plans.transition_plan(
-            self.store, "sam", self.plan.reference, "completed"
-        )
+        completed = plans.transition_plan(self.store, "sam", self.plan.reference, "completed")
         self.assertEqual(completed.status, "completed")
 
     def test_action_due_after_plan_is_refused(self) -> None:
@@ -177,9 +176,7 @@ class PlanTests(ServiceTestCase):
         plans.transition_action(self.store, "pat", first.reference, "in_progress")
         listed = plans.list_actions(self.store, self.plan.reference)
         self.assertEqual([action.title for action in listed], ["Two", "One"])
-        self.assertEqual(
-            len(plans.list_actions(self.store, self.plan.reference, status="open")), 1
-        )
+        self.assertEqual(len(plans.list_actions(self.store, self.plan.reference, status="open")), 1)
         with self.assert_error("illegal_transition"):
             plans.transition_action(self.store, "pat", first.reference, "open")
 

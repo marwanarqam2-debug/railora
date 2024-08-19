@@ -8,8 +8,9 @@ addressing marker, and the widest tables named in order.
 
 from __future__ import annotations
 
-from railora import diagnostics, diagnostics_storage
 from railora_fixtures import DAY, ServiceTestCase
+
+from railora import diagnostics, diagnostics_storage
 
 
 class SchemaShapeTests(ServiceTestCase):
@@ -37,9 +38,7 @@ class SchemaShapeTests(ServiceTestCase):
         self.assertEqual(len(widest), 5)
         widths = [int(entry["columns"]) for entry in widest]
         self.assertEqual(widths, sorted(widths, reverse=True))
-        self.assertTrue(
-            all(entry["table"] in self.store.table_names() for entry in widest)
-        )
+        self.assertTrue(all(entry["table"] in self.store.table_names() for entry in widest))
 
     def test_bundle_storage_carries_the_shape(self) -> None:
         bundle = diagnostics.report(self.store, on_date=DAY)

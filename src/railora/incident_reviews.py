@@ -115,9 +115,7 @@ def record_findings(
     )
     cause = values.require_text(root_cause, field="root_cause", max_length=1000)
     factors = (
-        values.require_text(
-            contributing_factors, field="contributing_factors", max_length=1000
-        )
+        values.require_text(contributing_factors, field="contributing_factors", max_length=1000)
         if contributing_factors.strip()
         else ""
     )
@@ -135,9 +133,7 @@ def record_findings(
             "submitted_by = NULL, submitted_at = NULL WHERE id = ?",
             (category, cause, factors or None, learned, review.id),
         )
-        store.audit(
-            who, "incident.review_findings", "incident_review", str(review.id), category
-        )
+        store.audit(who, "incident.review_findings", "incident_review", str(review.id), category)
     return get_review(store, review_id)
 
 
@@ -188,9 +184,7 @@ def decide_review(
                 f"only a submitted review can be decided; this one is {review.status}",
                 code="review_not_submitted",
             )
-        second_person(
-            who, review.submitted_by, "the submitter cannot decide their own review"
-        )
+        second_person(who, review.submitted_by, "the submitter cannot decide their own review")
         store.execute(
             "UPDATE incident_reviews SET status = ?, decided_by = ?, decided_at = ?, "
             "decision_note = ? WHERE id = ?",
@@ -240,9 +234,7 @@ def review_queue(store: Store) -> values.Report:
     return {
         "entries": entries,
         "queued": len(entries),
-        "critical_queued": sum(
-            1 for entry in entries if entry["severity"] == "critical"
-        ),
+        "critical_queued": sum(1 for entry in entries if entry["severity"] == "critical"),
         "partial": bool(entries),
     }
 
@@ -275,8 +267,6 @@ def recurrence_report(store: Store, from_date: str, to_date: str) -> values.Repo
         cause = str(group["root_cause_category"])
         by_cause[cause] = by_cause.get(cause, 0) + records.as_int(group["reviews"])
     summary["by_root_cause"] = by_cause
-    summary["recurring_causes"] = sorted(
-        cause for cause, count in by_cause.items() if count >= 2
-    )
+    summary["recurring_causes"] = sorted(cause for cause, count in by_cause.items() if count >= 2)
     summary["partial"] = bool(summary["recurring_causes"])
     return summary

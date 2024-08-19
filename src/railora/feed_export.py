@@ -134,14 +134,10 @@ list_publications = records.list_factory(
 )
 
 
-def _departure_rows(
-    store: Store, day: str, station_code: str | None
-) -> list[values.Report]:
+def _departure_rows(store: Store, day: str, station_code: str | None) -> list[values.Report]:
     """Board rows for one station or the whole network, feed-shaped."""
     stations = (
-        [network.get_station(store, station_code)]
-        if station_code
-        else network.list_stations(store)
+        [network.get_station(store, station_code)] if station_code else network.list_stations(store)
     )
     rows: list[values.Report] = []
     for station in stations:
@@ -170,16 +166,10 @@ def build_feed(store: Store, request: FeedRequest) -> values.Report:
     inspect and judge a payload without publishing anything.
     """
     day = values.judged_day(request.on_date)
-    generated = values.int_range(
-        request.generated_min, "generated_min", 0, running.MAX_EVENT_MIN
-    )
-    feed_kind = values.require_choice(
-        request.kind, feed_contract.FEED_KINDS, field="kind"
-    )
+    generated = values.int_range(request.generated_min, "generated_min", 0, running.MAX_EVENT_MIN)
+    feed_kind = values.require_choice(request.kind, feed_contract.FEED_KINDS, field="kind")
     station = (
-        network.require_station_code(store, request.station_code)
-        if request.station_code
-        else None
+        network.require_station_code(store, request.station_code) if request.station_code else None
     )
     payload: values.Report = {
         "format": feed_contract.FEED_FORMAT,
@@ -232,15 +222,11 @@ def _csv_text(payload: values.Report, kind: str) -> str:
     writer = csv.writer(buffer)
     writer.writerow(columns)
     for row in values.report_rows(payload.get(array)):
-        writer.writerow(
-            [interchange_files.csv_safe(row.get(column)) for column in columns]
-        )
+        writer.writerow([interchange_files.csv_safe(row.get(column)) for column in columns])
     return buffer.getvalue()
 
 
-def _prepared(
-    store: Store, request: FeedRequest
-) -> tuple[values.Report, values.Report, str]:
+def _prepared(store: Store, request: FeedRequest) -> tuple[values.Report, values.Report, str]:
     """Build and contract-validate one feed, format checked first.
 
     Export and publish differ only in what they do with the
@@ -283,9 +269,7 @@ def export_feed(store: Store, request: FeedRequest) -> values.Report:
     return _presented(payload, validation, feed_format)
 
 
-def publish_feed(
-    store: Store, actor: str | None, request: FeedRequest
-) -> values.Report:
+def publish_feed(store: Store, actor: str | None, request: FeedRequest) -> values.Report:
     """Validate, record and publish one feed; refuse an invalid one.
 
     The publication row is recorded with the verdict either way

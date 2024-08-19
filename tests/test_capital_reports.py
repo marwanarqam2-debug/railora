@@ -6,13 +6,14 @@ import json
 import tempfile
 from pathlib import Path
 
+from railora_fixtures import DAY, CapitalTestCase, table_names, upgraded_store
+
 from railora import capital
 from railora import capital_analytics as analytics
 from railora import capital_contract as contract
 from railora import capital_delivery as delivery
 from railora import capital_lifecycle as lifecycle
 from railora import capital_reports as reports
-from railora_fixtures import DAY, CapitalTestCase, table_names, upgraded_store
 
 
 class AgeProfileTest(CapitalTestCase):
@@ -152,9 +153,7 @@ class FundingPlanTest(CapitalTestCase):
 
     def test_shortfall_named_when_year_cannot_pay(self) -> None:
         self.approved_candidate()
-        self.approved_candidate(
-            "PTS1", reason="condition", estimated_cost_cents=500_000_00
-        )
+        self.approved_candidate("PTS1", reason="condition", estimated_cost_cents=500_000_00)
         plan = reports.funding_plan(self.store, "CP27", on_date=DAY)
         self.assertEqual(plan["approved_candidates"], 2)
         self.assertEqual(plan["funded_in_plan"], 1)

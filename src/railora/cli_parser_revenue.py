@@ -34,18 +34,12 @@ def add_revenue_commands(commands: helpers.SubParsers) -> None:
     helpers.option_flags(tier, "--exchange-fee")
     tiers = helpers.leaf(revenue, "tiers", "list policy tiers")
     helpers.option_flags(tiers, "--policy")
-    quote_refund = helpers.leaf(
-        revenue, "refund-quote", "quote a policy refund", "code"
-    )
+    quote_refund = helpers.leaf(revenue, "refund-quote", "quote a policy refund", "code")
     helpers.option_flags(quote_refund, "--amount", required=True)
     helpers.int_flags(quote_refund, "--hours", required=True)
 
-    create = helpers.leaf(
-        revenue, "catalogue-create", "draft a catalogue entry", "code"
-    )
-    helpers.option_flags(
-        create, "--fare", "--title", "--valid-from", "--valid-to", required=True
-    )
+    create = helpers.leaf(revenue, "catalogue-create", "draft a catalogue entry", "code")
+    helpers.option_flags(create, "--fare", "--title", "--valid-from", "--valid-to", required=True)
     helpers.option_flags(create, "--channel", "--policy")
     create.add_argument("--class", dest="travel_class", default=None)
     helpers.int_flags(create, "--advance-min", "--advance-max", "--discount-bp")
@@ -94,9 +88,7 @@ def add_revenue_commands(commands: helpers.SubParsers) -> None:
     helpers.option_flags(rules, "--catalogue", "--kind")
     helpers.status(rules)
 
-    quota = helpers.leaf(
-        revenue, "quota-create", "cap advance seats", "code", "service", "date"
-    )
+    quota = helpers.leaf(revenue, "quota-create", "cap advance seats", "code", "service", "date")
     helpers.int_flags(quota, "--seats", required=True)
     quota.add_argument("--class", dest="travel_class", default=None)
     helpers.leaf_table(
@@ -123,9 +115,7 @@ def add_revenue_commands(commands: helpers.SubParsers) -> None:
     check.add_argument("--class", dest="travel_class", default=None)
     helpers.int_flags(check, "--seats")
 
-    account = helpers.leaf(
-        revenue, "account-create", "open a corporate account", "code"
-    )
+    account = helpers.leaf(revenue, "account-create", "open a corporate account", "code")
     helpers.option_flags(account, "--name", "--limit", required=True)
     helpers.option_flags(account, "--customer")
     helpers.int_flags(account, "--discount-bp", "--terms")
@@ -177,9 +167,7 @@ def add_revenue_commands(commands: helpers.SubParsers) -> None:
     operators = helpers.leaf(revenue, "operators", "list revenue operators")
     helpers.status(operators)
 
-    agreement = helpers.leaf(
-        revenue, "agreement-create", "draft a share agreement", "operator"
-    )
+    agreement = helpers.leaf(revenue, "agreement-create", "draft a share agreement", "operator")
     helpers.int_flags(agreement, "--share-bp", required=True)
     helpers.option_flags(agreement, "--valid-from", "--valid-to", required=True)
     helpers.option_flags(agreement, "--origin", "--destination")
@@ -273,9 +261,7 @@ def add_revenue_commands(commands: helpers.SubParsers) -> None:
         ),
         helpers.range_args,
     )
-    elasticity = helpers.leaf(
-        revenue, "scenario-elasticity", "fare change vs elasticity"
-    )
+    elasticity = helpers.leaf(revenue, "scenario-elasticity", "fare change vs elasticity")
     helpers.option_flags(elasticity, "--price", required=True)
     helpers.int_flags(
         elasticity, "--tickets", "--price-change-bp", "--elasticity-bp", required=True
@@ -290,9 +276,7 @@ def add_revenue_commands(commands: helpers.SubParsers) -> None:
     )
     helpers.option_flags(scenario_cat, "--travel", "--purchase", required=True)
     helpers.int_flags(scenario_cat, "--capacity", required=True)
-    scenario_refund = helpers.leaf(
-        revenue, "scenario-refund", "policy retained curve", "code"
-    )
+    scenario_refund = helpers.leaf(revenue, "scenario-refund", "policy retained curve", "code")
     helpers.option_flags(scenario_refund, "--amount", "--hours", required=True)
     scenario_quota = helpers.leaf(
         revenue, "scenario-quota", "quota cap against demand", "reference"
@@ -303,9 +287,7 @@ def add_revenue_commands(commands: helpers.SubParsers) -> None:
         revenue, "scenario-corporate", "account after one more charge", "code"
     )
     helpers.option_flags(scenario_corp, "--extra", required=True)
-    scenario_alloc = helpers.leaf(
-        revenue, "scenario-allocation", "share shift between operators"
-    )
+    scenario_alloc = helpers.leaf(revenue, "scenario-allocation", "share shift between operators")
     helpers.option_flags(scenario_alloc, "--total", required=True)
     helpers.int_flags(scenario_alloc, "--shift-bp", required=True)
     _dated(scenario_alloc)
@@ -322,20 +304,14 @@ def add_revenue_commands(commands: helpers.SubParsers) -> None:
     _dated(channel)
     helpers.leaf(revenue, "concentration-board", "corporate exposure concentration")
 
-    breakeven = helpers.leaf(
-        revenue, "scenario-breakeven", "elasticity that stops earning"
-    )
+    breakeven = helpers.leaf(revenue, "scenario-breakeven", "elasticity that stops earning")
     helpers.int_flags(breakeven, "--price-change-bp", required=True)
-    discount = helpers.leaf(
-        revenue, "scenario-discount", "deepen an entry discount", "code"
-    )
+    discount = helpers.leaf(revenue, "scenario-discount", "deepen an entry discount", "code")
     helpers.option_flags(discount, "--fare", required=True)
     helpers.int_flags(
         discount, "--extra-discount-bp", "--tickets", "--elasticity-bp", required=True
     )
-    sizing = helpers.leaf(
-        revenue, "scenario-quota-sizing", "cap implied by demand", "reference"
-    )
+    sizing = helpers.leaf(revenue, "scenario-quota-sizing", "cap implied by demand", "reference")
     helpers.int_flags(sizing, "--demand", "--target-utilisation-bp", required=True)
     limit = helpers.leaf(revenue, "scenario-limit", "credit limit from history", "code")
     helpers.int_flags(limit, "--cover-days", required=True)
@@ -366,9 +342,7 @@ def add_revenue_commands(commands: helpers.SubParsers) -> None:
     )
     helpers.option_flags(compare, "--travel", "--purchase", required=True)
     helpers.int_flags(compare, "--duration-days", "--trips-per-week", required=True)
-    helpers.leaf(
-        revenue, "quota-inventory", "quota beside inventory buckets", "reference"
-    )
+    helpers.leaf(revenue, "quota-inventory", "quota beside inventory buckets", "reference")
     group = helpers.leaf(
         revenue, "group-quote", "party priced together", "code", "origin", "destination"
     )
@@ -421,6 +395,4 @@ def add_revenue_commands(commands: helpers.SubParsers) -> None:
     helpers.range_args(trend)
     helpers.leaf(revenue, "export", "one revenue register as CSV", "kind")
     helpers.leaf(revenue, "snapshot", "every revenue register, contract-validated")
-    helpers.reference_leaves(
-        revenue, "revenue terms as enforced", "enforced revenue limits"
-    )
+    helpers.reference_leaves(revenue, "revenue terms as enforced", "enforced revenue limits")

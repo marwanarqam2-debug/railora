@@ -121,9 +121,7 @@ CROSSING_COMMANDS: dict[str, Handler] = {
         recommendation=a.recommendation or "",
         next_review_on=a.next_review,
     ).to_dict(),
-    "assessments": listed_kwargs(
-        risk.list_assessments, assessed_crossing="crossing", band=None
-    ),
+    "assessments": listed_kwargs(risk.list_assessments, assessed_crossing="crossing", band=None),
     "assess-preview": call(
         risk.preview_assessment,
         "code",
@@ -139,9 +137,7 @@ CROSSING_COMMANDS: dict[str, Handler] = {
         kind=a.kind,
         title=a.title,
         cost_cents=parse_money_cents(a.cost, field="cost"),
-        annual_benefit_cents=parse_money_cents(
-            a.annual_benefit, field="annual-benefit"
-        ),
+        annual_benefit_cents=parse_money_cents(a.annual_benefit, field="annual-benefit"),
         proposed_on=a.on_date,
     ).to_dict(),
     "proposal-decide": lambda a, s: proposals.decide_proposal(
@@ -242,9 +238,7 @@ CROSSING_ANALYTICS_COMMANDS: dict[str, Handler] = {
 }
 
 
-CROSSING_COMMANDS["export-csv"] = lambda a, s: exporter.write_crossing_csv(
-    s, a.kind, a.path
-)
+CROSSING_COMMANDS["export-csv"] = lambda a, s: exporter.write_crossing_csv(s, a.kind, a.path)
 CROSSING_COMMANDS["snapshot"] = lambda _a, s: exporter.crossing_snapshot(s)
 
 CROSSING_CONTEXT_COMMANDS: dict[str, Handler] = {
@@ -265,9 +259,7 @@ CROSSING_REFERENCE_COMMANDS: dict[str, Handler] = {
         else standards.recommended_protection(a.traffic_moment, a.line_speed_kmh)
     ),
     "fencing-standard": lambda a, _s: standards.fencing_standard(a.land_use),
-    "vegetation-clearance": lambda a, _s: standards.vegetation_clearance(
-        a.line_speed_kmh
-    ),
+    "vegetation-clearance": lambda a, _s: standards.vegetation_clearance(a.line_speed_kmh),
     "surface-standard": lambda a, _s: standards.surface_standard(a.surface),
     "signage-standard": lambda a, _s: standards.signage_standard(a.protection),
     "pedestrian-standard": lambda a, _s: standards.pedestrian_standard(a.route_kind),
@@ -282,9 +274,7 @@ CROSSING_REFERENCE_COMMANDS: dict[str, Handler] = {
         else training_module.training_summary()
     ),
     "checklist": lambda a, _s: (
-        checklists_module.checklist(a.kind)
-        if a.kind
-        else checklists_module.checklist_summary()
+        checklists_module.checklist(a.kind) if a.kind else checklists_module.checklist_summary()
     ),
 }
 

@@ -63,9 +63,7 @@ _CONTRACT_SPEC: dict[str, str] = {
     "estimated_loss_cents:i",
 }
 
-SNAPSHOT_CONTRACT: dict[str, dict[str, str]] = contract_validation.snapshot_contract(
-    _CONTRACT_SPEC
-)
+SNAPSHOT_CONTRACT: dict[str, dict[str, str]] = contract_validation.snapshot_contract(_CONTRACT_SPEC)
 
 
 def validate_snapshot(snapshot: values.Report) -> values.Report:

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from railora_fixtures import WagonTestCase
+
 from railora import crew, depots, terminal_ops
 from railora.values import parse_clock
-from railora_fixtures import WagonTestCase
 
 
 class SlotTest(WagonTestCase):
@@ -59,13 +60,9 @@ class SlotTest(WagonTestCase):
         booking = terminal_ops.book_slot(self.store, "sam", slot.reference, "WAG1")
         with self.assert_error("slot_has_bookings"):
             terminal_ops.set_slot_status(self.store, "sam", slot.reference, "cancelled")
-        done = terminal_ops.transition_booking(
-            self.store, "pat", booking.reference, "completed"
-        )
+        done = terminal_ops.transition_booking(self.store, "pat", booking.reference, "completed")
         self.assertEqual(done.closed_by, "pat")
-        cancelled = terminal_ops.set_slot_status(
-            self.store, "sam", slot.reference, "cancelled"
-        )
+        cancelled = terminal_ops.set_slot_status(self.store, "sam", slot.reference, "cancelled")
         self.assertEqual(cancelled.status, "cancelled")
         with self.assert_error("slot_not_open"):
             terminal_ops.book_slot(self.store, "sam", slot.reference, "WAG2")
@@ -74,9 +71,7 @@ class SlotTest(WagonTestCase):
 class ShuntTest(WagonTestCase):
     def setUp(self) -> None:
         super().setUp()
-        depots.add_depot(
-            self.store, "sam", "ALPD", station_code="ALP", name="Alpine Depot"
-        )
+        depots.add_depot(self.store, "sam", "ALPD", station_code="ALP", name="Alpine Depot")
         self.link = terminal_ops.add_link(
             self.store,
             "sam",
@@ -88,9 +83,7 @@ class ShuntTest(WagonTestCase):
             max_length_m=20,
         )
         for code, role in (("DRV1", "driver"), ("SHU1", "shunter")):
-            crew.add_member(
-                self.store, "sam", code, f"Name {code}", role=role, home_station="ALP"
-            )
+            crew.add_member(self.store, "sam", code, f"Name {code}", role=role, home_station="ALP")
             crew.qualify(self.store, "sam", code, "ALP")
 
     def plan(self, unit: str = "WAG1", **kwargs: object) -> terminal_ops.ShuntJob:
@@ -109,13 +102,9 @@ class ShuntTest(WagonTestCase):
         job = self.plan()
         with self.assert_error("segregation_of_duties"):
             terminal_ops.transition_job(self.store, "sam", job.reference, "authorised")
-        authorised = terminal_ops.transition_job(
-            self.store, "pat", job.reference, "authorised"
-        )
+        authorised = terminal_ops.transition_job(self.store, "pat", job.reference, "authorised")
         self.assertEqual(authorised.authorised_by, "pat")
-        completed = terminal_ops.transition_job(
-            self.store, "pat", job.reference, "completed"
-        )
+        completed = terminal_ops.transition_job(self.store, "pat", job.reference, "completed")
         self.assertEqual(completed.status, "completed")
         presented = completed.to_dict()
         self.assertEqual(presented["starts"], "09:00")
@@ -127,9 +116,7 @@ class ShuntTest(WagonTestCase):
             self.plan("WAG2")
 
     def test_unqualified_crew_refused(self) -> None:
-        crew.add_member(
-            self.store, "sam", "DRV2", "Name DRV2", role="driver", home_station="CRD"
-        )
+        crew.add_member(self.store, "sam", "DRV2", "Name DRV2", role="driver", home_station="CRD")
         with self.assert_error("shunt_crew_unqualified"):
             self.plan(driver_code="DRV2")
         with self.assert_error("shunt_crew_role"):
@@ -138,9 +125,7 @@ class ShuntTest(WagonTestCase):
     def test_link_close_blocked_by_live_jobs(self) -> None:
         self.plan()
         with self.assert_error("link_has_jobs"):
-            terminal_ops.set_link_status(
-                self.store, "sam", self.link.reference, "closed"
-            )
+            terminal_ops.set_link_status(self.store, "sam", self.link.reference, "closed")
 
     def test_terminal_board(self) -> None:
         self.plan()
@@ -178,9 +163,7 @@ class DemurrageTest(WagonTestCase):
         leg = self.run_assignment(release="2026-12-30")
         assessed = terminal_ops.assess_demurrage(self.store, "sam", leg.reference)
         with self.assert_error("demurrage_waiver_reason"):
-            terminal_ops.transition_demurrage(
-                self.store, "pat", assessed.reference, "waived"
-            )
+            terminal_ops.transition_demurrage(self.store, "pat", assessed.reference, "waived")
         with self.assert_error("segregation_of_duties"):
             terminal_ops.transition_demurrage(
                 self.store, "sam", assessed.reference, "waived", note="goodwill"

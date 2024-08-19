@@ -5,19 +5,21 @@ from __future__ import annotations
 import argparse
 from typing import TypedDict
 
-import railora.station_care as station_care
-import railora.station_cleaning as station_cleaning
-import railora.station_crowd as station_crowd
-import railora.station_digest as station_digest
-import railora.station_dispatch as station_dispatch
-import railora.station_evacuation as station_evacuation
-import railora.station_gateline as station_gateline
-import railora.station_handbook as station_handbook
-import railora.station_information as station_information
-import railora.station_readiness as station_readiness
-import railora.station_scorecard as station_scorecard
-import railora.station_snapshot as station_snapshot
-import railora.station_staffing as station_staffing
+from railora import (
+    station_care,
+    station_cleaning,
+    station_crowd,
+    station_digest,
+    station_dispatch,
+    station_evacuation,
+    station_gateline,
+    station_handbook,
+    station_information,
+    station_readiness,
+    station_scorecard,
+    station_snapshot,
+    station_staffing,
+)
 from railora.cli_handlers import (
     Handler,
     call,
@@ -177,9 +179,7 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         findings=a.findings or "",
     ).to_dict(),
     "ops-drill-show": presented(station_evacuation.get_drill, "reference"),
-    "ops-drill-cancel": presented(
-        station_evacuation.cancel_drill, "actor", "reference"
-    ),
+    "ops-drill-cancel": presented(station_evacuation.cancel_drill, "actor", "reference"),
     "ops-drills": listed_kwargs(
         station_evacuation.list_drills, station_code="station", status=None, kind=None
     ),
@@ -293,9 +293,7 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
         checked_on="date",
     ),
     "ops-info-report": range_report(station_information.information_report),
-    "ops-scorecard": call(
-        station_scorecard.station_scorecard, "station", "from_date", "to_date"
-    ),
+    "ops-scorecard": call(station_scorecard.station_scorecard, "station", "from_date", "to_date"),
     "ops-scorecards": range_report(station_scorecard.scorecard_report),
     "ops-digest": call(station_digest.station_day_digest, "station", "on_date"),
     "ops-snapshot": call(station_snapshot.station_ops_snapshot, "station"),
@@ -303,9 +301,7 @@ STATION_OPS_COMMANDS: dict[str, Handler] = {
     "ops-handbook": lambda _a, _s: station_handbook.handbook_index(),
     "ops-handbook-show": lambda a, _s: station_handbook.get_topic(a.code).to_dict(),
     "ops-handbook-search": lambda a, _s: dicts(station_handbook.search_topics(a.word)),
-    "ops-handbook-register": lambda a, _s: dicts(
-        station_handbook.topics_for_register(a.register)
-    ),
+    "ops-handbook-register": lambda a, _s: dicts(station_handbook.topics_for_register(a.register)),
 }
 
 STATION_OPS_COMMANDS.update(

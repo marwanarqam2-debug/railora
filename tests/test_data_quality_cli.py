@@ -45,18 +45,14 @@ class DispatchCase(ServiceTestCase):
     severity, the contract a probe author wires an alert to.
     """
 
-    def dispatch(
-        self, ddl: str, rows: str, check: str
-    ) -> tuple[int, dict[str, object]]:
+    def dispatch(self, ddl: str, rows: str, check: str) -> tuple[int, dict[str, object]]:
         self.store.execute(ddl)
         self.store.execute(rows)
         return self.run_cli("data-quality", "--check", check)
 
     def warns_clean(self, ddl: str, rows: str, check: str) -> None:
         status, payload = self.dispatch(ddl, rows, check)
-        self.assertEqual(
-            (status, payload["partial"], payload["check"]), (0, False, check)
-        )
+        self.assertEqual((status, payload["partial"], payload["check"]), (0, False, check))
         self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
 
     def answers_partial(self, ddl: str, rows: str, check: str, column: str) -> None:
@@ -66,9 +62,7 @@ class DispatchCase(ServiceTestCase):
         self.assertEqual((status, payload["partial"]), (1, True))
         self.assertEqual([f["column"] for f in found], [column])
 
-    def dispatch_scenarios(
-        self, scenarios: tuple[tuple[str, str, str, str | None], ...]
-    ) -> None:
+    def dispatch_scenarios(self, scenarios: tuple[tuple[str, str, str, str | None], ...]) -> None:
         """Leaf dispatch scenarios stated as a table, judged one by one.
 
         Each row is a scratch register, its corrupt rows, the
@@ -234,9 +228,7 @@ class FormFamilyDispatchTests(DispatchCase):
         assert isinstance(summary, dict) and isinstance(catalogue, dict)
         self.assertEqual(status, 0)
         self.assertEqual(summary["clean_error_families"], catalogue["error_families"])
-        self.assertEqual(
-            summary["clean_warning_families"], catalogue["warning_families"]
-        )
+        self.assertEqual(summary["clean_warning_families"], catalogue["warning_families"])
 
 
 class LinkFamilyDispatchTests(DispatchCase):
@@ -545,12 +537,8 @@ class ExtentsFamilyDispatchTests(DispatchCase):
         )
         families = int(summary["families"])  # type: ignore[arg-type]
         self.assertEqual(status, 1)
-        self.assertEqual(
-            summary["dirty_error_family_share_percent"], round(100 / families, 1)
-        )
-        self.assertEqual(
-            summary["dirty_warning_family_share_percent"], round(100 / families, 1)
-        )
+        self.assertEqual(summary["dirty_error_family_share_percent"], round(100 / families, 1))
+        self.assertEqual(summary["dirty_warning_family_share_percent"], round(100 / families, 1))
 
 
 class MagnitudesFamilyDispatchTests(DispatchCase):

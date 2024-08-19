@@ -111,17 +111,13 @@ def treatment_rota(store: Store, on_date: str, *, days: int = 3) -> values.Repor
         "season_interval_days": interval,
         "slots": planning_slots,
         "proposed": sum(1 for slot in planning_slots if slot["state"] == "proposed"),
-        "already_planned": sum(
-            1 for slot in planning_slots if slot["state"] == "already_planned"
-        ),
+        "already_planned": sum(1 for slot in planning_slots if slot["state"] == "already_planned"),
         "unstaffed": unstaffed,
         "partial": bool(unstaffed),
     }
 
 
-def restriction_calendar(
-    store: Store, on_date: str, *, days: int = 14
-) -> values.Report:
+def restriction_calendar(store: Store, on_date: str, *, days: int = 14) -> values.Report:
     """Imposed restrictions laid over the coming fortnight."""
     calendar_start = values.parse_date(on_date, field="on")
     horizon = values.int_range(days, "days", 1, 31)
@@ -141,18 +137,12 @@ def restriction_calendar(
                 "limit_kmh": planning_row.limit_kmh,
                 "imposed_on": planning_row.imposed_on,
                 "expires_on": planning_row.expires_on,
-                "window": values.clock_window(
-                    planning_row.imposed_min, planning_row.expires_min
-                ),
+                "window": values.clock_window(planning_row.imposed_min, planning_row.expires_min),
             }
         )
-    planning_entries.sort(
-        key=lambda entry: (str(entry["imposed_on"]), str(entry["reference"]))
-    )
+    planning_entries.sort(key=lambda entry: (str(entry["imposed_on"]), str(entry["reference"])))
     closures = [
-        planning_entry
-        for planning_entry in planning_entries
-        if planning_entry["kind"] == "closure"
+        planning_entry for planning_entry in planning_entries if planning_entry["kind"] == "closure"
     ]
     return {
         "from": calendar_start.isoformat(),
@@ -177,13 +167,9 @@ def readiness_gate(store: Store, plan_code: str, on_date: str) -> values.Report:
         blockers.append(
             f"{gate_day} is outside validity {planning_plan.valid_from}..{planning_plan.valid_to}"
         )
-    planning_counts = seasons.checklist_counts(
-        store, planning_plan.code, on_date=gate_day
-    )
+    planning_counts = seasons.checklist_counts(store, planning_plan.code, on_date=gate_day)
     if planning_counts["checklist_overdue"]:
-        blockers.append(
-            f"{planning_counts['checklist_overdue']} checklist item(s) overdue"
-        )
+        blockers.append(f"{planning_counts['checklist_overdue']} checklist item(s) overdue")
     planning_live = [
         planning_row
         for planning_row in activations.list_activations(store, status="active")
@@ -230,9 +216,7 @@ def planning_digest(store: Store, on_date: str) -> values.Report:
         "restrictions_calendared": len(planning_calendar["entries"]),  # type: ignore[arg-type]
         "closures_calendared": planning_calendar["closures"],
         "readiness_gates": planning_gates,
-        "plans_ready": sum(
-            1 for planning_gate in planning_gates if planning_gate["ready"]
-        ),
+        "plans_ready": sum(1 for planning_gate in planning_gates if planning_gate["ready"]),
         "partial": bool(
             planning_rota["partial"]
             or planning_calendar["partial"]

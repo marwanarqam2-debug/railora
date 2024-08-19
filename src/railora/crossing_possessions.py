@@ -72,9 +72,7 @@ def possession_crossing_impact(store: Store, on_date: str) -> values.Report:
     possession_day = values.judged_day(on_date)
     todays = [
         possession
-        for possession in possessions.list_possessions(
-            store, possession_date=possession_day
-        )
+        for possession in possessions.list_possessions(store, possession_date=possession_day)
         if possession.status in ("proposed", "approved", "active")
     ]
     by_section: dict[int, list[crossings.LevelCrossing]] = {}
@@ -97,18 +95,10 @@ def possession_crossing_impact(store: Store, on_date: str) -> values.Report:
         "entries": impact_entries,
         "crossings_affected": len({str(e["crossing"]) for e in impact_entries}),
         "diversion_signing_expected": sorted(
-            {
-                str(e["crossing"])
-                for e in impact_entries
-                if e["diversion_signing_expected"]
-            }
+            {str(e["crossing"]) for e in impact_entries if e["diversion_signing_expected"]}
         ),
         "degraded_under_possession": sorted(
-            {
-                str(e["crossing"])
-                for e in impact_entries
-                if e["crossing_status"] == "degraded"
-            }
+            {str(e["crossing"]) for e in impact_entries if e["crossing_status"] == "degraded"}
         ),
         "total_vehicles_affected_estimate": sum(
             int(str(e["vehicles_affected_estimate"])) for e in impact_entries

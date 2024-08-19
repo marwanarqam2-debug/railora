@@ -9,16 +9,15 @@ the column and the neighbours it must leave alone.
 from __future__ import annotations
 
 import test_data_quality_refs as refs
-from railora import data_quality_amounts as amounts
 from railora_fixtures import RailoraTestCase
 from test_data_quality_refs import ScratchCase, assert_families_wired
+
+from railora import data_quality_amounts as amounts
 
 
 class AmountFamilyWiringTests(RailoraTestCase):
     def test_amount_families_reach_the_catalogue_in_order(self) -> None:
-        assert_families_wired(
-            self, amounts.AMOUNT_FAMILIES, "money_amount_out_of_range"
-        )
+        assert_families_wired(self, amounts.AMOUNT_FAMILIES, "money_amount_out_of_range")
 
 
 class MoneyAmountTests(ScratchCase):
@@ -391,6 +390,4 @@ class AmountContractTests(RailoraTestCase):
         refs.assert_ceilings_positive(self, (amounts.MINIMUM_FLOORS,))
 
     def test_amount_severities_are_stated_per_family(self) -> None:
-        refs.assert_only_error_family(
-            self, amounts.AMOUNT_FAMILIES, "padded_target_measure"
-        )
+        refs.assert_only_error_family(self, amounts.AMOUNT_FAMILIES, "padded_target_measure")

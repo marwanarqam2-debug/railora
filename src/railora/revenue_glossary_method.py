@@ -13,9 +13,7 @@ METHOD_TERMS: dict[str, values.Report] = reference_table.glossary_table(
     {
         "half_up_rounding": (
             "half-up rounding",
-            (
-                "Shares of money round half a cent upward, stated wherever basis points meet cents."
-            ),
+            ("Shares of money round half a cent upward, stated wherever basis points meet cents."),
         ),
         "rounding_remainder": (
             "rounding remainder",
@@ -33,15 +31,11 @@ METHOD_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "accuracy_floor": (
             "accuracy floor",
-            (
-                "Accuracy never below zero, however far actuals land from the published expectation."
-            ),
+            ("Accuracy never below zero, however far actuals land from the published expectation."),
         ),
         "volume_floor": (
             "volume floor",
-            (
-                "Elasticity volume never below zero tickets; a railway cannot sell negative travel."
-            ),
+            ("Elasticity volume never below zero tickets; a railway cannot sell negative travel."),
         ),
         "threshold_units": (
             "threshold units",
@@ -52,9 +46,7 @@ METHOD_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "inclusive_window": (
             "inclusive window",
-            (
-                "Validity and advance windows include both ends; the last day sells like the first."
-            ),
+            ("Validity and advance windows include both ends; the last day sells like the first."),
         ),
         "unjudged_load": (
             "unjudged load",
@@ -86,9 +78,7 @@ METHOD_TERMS: dict[str, values.Report] = reference_table.glossary_table(
         ),
         "compounding_rules": (
             "compounding rules",
-            (
-                "Rules apply in priority order to the running price, each step stated in the quote."
-            ),
+            ("Rules apply in priority order to the running price, each step stated in the quote."),
         ),
         "derived_figure": (
             "derived figure",

@@ -11,8 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import railora.errors as errors
-from railora import crew, depots, freight_terminals, records, values, wagons
+from railora import crew, depots, errors, freight_terminals, records, values, wagons
 from railora.records import insert_register
 from railora.store import Store, utc_now_iso
 
@@ -108,9 +107,7 @@ def add_link(
     return get_link(store, reference)
 
 
-def set_link_status(
-    store: Store, actor: str | None, reference: str, status: str
-) -> ShuntLink:
+def set_link_status(store: Store, actor: str | None, reference: str, status: str) -> ShuntLink:
     wanted = values.require_choice(status, LINK_STATUSES, field="status")
     with store.mutation(actor) as who:
         link = get_link(store, reference)
@@ -215,13 +212,9 @@ class JobDraft(JobShape):
     reason: str = ""
 
 
-def plan_job(
-    store: Store, actor: str | None, link_reference: str, draft: JobDraft
-) -> ShuntJob:
+def plan_job(store: Store, actor: str | None, link_reference: str, draft: JobDraft) -> ShuntJob:
     """Plan one wagon shunt over a link, crew and capacity judged."""
-    direction = values.require_choice(
-        draft.direction, SHUNT_DIRECTIONS, field="direction"
-    )
+    direction = values.require_choice(draft.direction, SHUNT_DIRECTIONS, field="direction")
     day = values.parse_date(draft.planned_on, field="planned date")
     start, end = values.validated_window(
         draft.starts_min, draft.ends_min, field="shunt job", minimum=5, maximum=240
@@ -230,9 +223,7 @@ def plan_job(
     with store.mutation(actor) as who:
         link = get_link(store, link_reference)
         if link.status != "open":
-            raise errors.StateError(
-                f"link {link.reference} is closed", code="shunt_link_closed"
-            )
+            raise errors.StateError(f"link {link.reference} is closed", code="shunt_link_closed")
         terminal = freight_terminals.get_terminal(store, link.terminal_code)
         unit = wagons.require_wagon(store, draft.unit_code)
         if link.max_length_m and unit.length_m > link.max_length_m:
@@ -241,12 +232,8 @@ def plan_job(
                 f"takes {link.max_length_m}m",
                 code="shunt_link_length",
             )
-        driver = _require_crew(
-            store, draft.driver_code, "driver", terminal.station_code
-        )
-        shunter = _require_crew(
-            store, draft.shunter_code, "shunter", terminal.station_code
-        )
+        driver = _require_crew(store, draft.driver_code, "driver", terminal.station_code)
+        shunter = _require_crew(store, draft.shunter_code, "shunter", terminal.station_code)
         live = store.fetchall(
             "SELECT reference, unit_id, driver_code, shunter_code "
             "FROM terminal_shunt_jobs WHERE link_id = ? AND planned_on = ? "
@@ -301,9 +288,7 @@ def plan_job(
     return get_job(store, reference)
 
 
-def transition_job(
-    store: Store, actor: str | None, reference: str, target: str
-) -> ShuntJob:
+def transition_job(store: Store, actor: str | None, reference: str, target: str) -> ShuntJob:
     """Authorise (second person), complete or cancel a shunt job."""
 
     def guard(who: str, job: ShuntJob, wanted: str) -> None:

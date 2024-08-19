@@ -128,15 +128,11 @@ list_items = records.list_factory(
             ("stored", "claim_pending", "returned", "disposed"),
             field="status",
         ),
-        records.choice_filter(
-            "category", "category", ITEM_CATEGORIES, field="category"
-        ),
+        records.choice_filter("category", "category", ITEM_CATEGORIES, field="category"),
         store_filter(
             "station",
             "found_at_station",
-            lambda store, code: (
-                network.require_station_code(store, code) if code else None
-            ),
+            lambda store, code: network.require_station_code(store, code) if code else None,
         ),
     ),
 )
@@ -216,9 +212,7 @@ def decide_claim(
             )
             outcome = f"returned to {decided_item.claimed_by}"
         else:
-            rejection = values.require_text(
-                reason or "", field="rejection reason", max_length=300
-            )
+            rejection = values.require_text(reason or "", field="rejection reason", max_length=300)
             store.execute(
                 "UPDATE lost_property SET status = 'stored', claimed_by = NULL, "
                 "claim_proof = NULL WHERE id = ?",
@@ -245,9 +239,7 @@ def dispose_item(
     witness: str | None = None,
 ) -> FoundItem:
     disposal_day = values.parse_date(disposed_on, field="disposed date")
-    chosen_method = values.require_choice(
-        method, ("destroyed", "donated", "sold"), field="method"
-    )
+    chosen_method = values.require_choice(method, ("destroyed", "donated", "sold"), field="method")
     with store.mutation(actor) as who:
         disposed_item = get_item(store, reference)
         _require_stored(disposed_item, "be disposed of")
@@ -288,16 +280,12 @@ def retention_due(store: Store, *, on_date: str) -> values.Report:
         "on_date": as_of.isoformat(),
         "due": [item.to_dict() for item in due],
         "count": len(due),
-        "valuable_count": sum(
-            1 for item in due if item.estimated_value_cents >= VALUABLE_CENTS
-        ),
+        "valuable_count": sum(1 for item in due if item.estimated_value_cents >= VALUABLE_CENTS),
         "partial": bool(due),
     }
 
 
-def search_items(
-    store: Store, *, category: str, station: str | None = None
-) -> values.Report:
+def search_items(store: Store, *, category: str, station: str | None = None) -> values.Report:
     """Public search: category and station only, never the description."""
     found = list_items(store, status="stored", category=category, station=station)
     return {
@@ -334,9 +322,7 @@ def lost_property_report(store: Store, from_date: str, to_date: str) -> values.R
         for row in grouped
     ]
     returned = sum(
-        records.as_int(group["count"])
-        for group in category_groups
-        if group["status"] == "returned"
+        records.as_int(group["count"]) for group in category_groups if group["status"] == "returned"
     )
     total_found = sum(records.as_int(group["count"]) for group in category_groups)
     return {
@@ -344,10 +330,6 @@ def lost_property_report(store: Store, from_date: str, to_date: str) -> values.R
         "groups": category_groups,
         "found": total_found,
         "returned": returned,
-        "return_rate_percent": (
-            round(100 * returned / total_found, 1) if total_found else 0.0
-        ),
-        "partial": any(
-            str(group["status"]) == "claim_pending" for group in category_groups
-        ),
+        "return_rate_percent": (round(100 * returned / total_found, 1) if total_found else 0.0),
+        "partial": any(str(group["status"]) == "claim_pending" for group in category_groups),
     }

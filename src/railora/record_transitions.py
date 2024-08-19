@@ -82,7 +82,7 @@ def update_status(
     store.require_table_columns(table, tuple(columns))
     assignments = ", ".join(f"{column} = ?" for column in columns)
     store.execute(
-        f"UPDATE {table} SET {assignments} WHERE id = ?",  # noqa: S608
+        f"UPDATE {table} SET {assignments} WHERE id = ?",
         (*columns.values(), row_id),
     )
     store.audit(who, *audit)
@@ -107,7 +107,7 @@ def update_by_code(
     store.require_table_columns(table, (*columns, "code"))
     assignments = ", ".join(f"{column} = ?" for column in columns)
     store.execute(
-        f"UPDATE {table} SET {assignments} WHERE code = ?",  # noqa: S608
+        f"UPDATE {table} SET {assignments} WHERE code = ?",
         (*columns.values(), code),
     )
     store.audit(who, *audit)
@@ -152,9 +152,7 @@ class TransitionSpec:
     ) -> TransitionSpec:
         """A spec for a code-keyed register; entity is the label underscored."""
         entity = label.replace(" ", "_")
-        return cls(
-            statuses, transitions, table, label, action_prefix, entity, key="code"
-        )
+        return cls(statuses, transitions, table, label, action_prefix, entity, key="code")
 
     def move_code(
         self,

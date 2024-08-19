@@ -23,9 +23,7 @@ _SEVERITY_RANK = {"low": 1, "medium": 2, "high": 3}
 Report = values.Report
 
 
-def _knock_on(
-    store: Store, service: timetable.Service, conflicts: list[Report]
-) -> list[Report]:
+def _knock_on(store: Store, service: timetable.Service, conflicts: list[Report]) -> list[Report]:
     """Crew, stock and sold tickets a change to the clash would disturb."""
     affected = [service.code]
     for conflict in conflicts:
@@ -66,9 +64,7 @@ def summarise(conflicts: list[Report]) -> Report:
         "by_kind": dict(sorted(by_kind.items())),
         "by_severity": dict(sorted(by_severity.items())),
         "worst_severity": (
-            max(by_severity, key=lambda name: _SEVERITY_RANK[name])
-            if by_severity
-            else None
+            max(by_severity, key=lambda name: _SEVERITY_RANK[name]) if by_severity else None
         ),
         "total_overlap_minutes": sum(int(str(c["overlap_minutes"])) for c in conflicts),
     }
@@ -98,9 +94,7 @@ def diagnose_service(
     store: Store, code: str, service_date: str, *, include_drafts: bool = False
 ) -> Report:
     """Every conflict around one service, measured and explained."""
-    service, conflicts = service_conflicts(
-        store, code, service_date, include_drafts=include_drafts
-    )
+    service, conflicts = service_conflicts(store, code, service_date, include_drafts=include_drafts)
     return {
         **envelope(service, conflicts, include_drafts=include_drafts),
         "conflicts": conflicts,
@@ -134,9 +128,7 @@ def _platform_pressure(store: Store, services: list[timetable.Service]) -> list[
     return pressure
 
 
-def diagnose_day(
-    store: Store, service_date: str, *, include_drafts: bool = True
-) -> Report:
+def diagnose_day(store: Store, service_date: str, *, include_drafts: bool = True) -> Report:
     """The whole day's clashes, each pair counted once, with capacity."""
     day = values.parse_date(service_date, field="service date").isoformat()
     wanted = ("published", "draft") if include_drafts else ("published",)
@@ -148,9 +140,7 @@ def diagnose_day(
     seen: set[tuple[object, ...]] = set()
     conflicts: list[Report] = []
     for service in services:
-        for conflict in scheduling.find_conflicts(
-            store, service, include_drafts=include_drafts
-        ):
+        for conflict in scheduling.find_conflicts(store, service, include_drafts=include_drafts):
             pair = tuple(sorted((service.code, str(conflict.get("with_service", "")))))
             key = (
                 conflict["kind"],
@@ -174,9 +164,7 @@ def diagnose_day(
     }
 
 
-def publication_gate(
-    store: Store, code: str, service_date: str, *, strict: bool = False
-) -> Report:
+def publication_gate(store: Store, code: str, service_date: str, *, strict: bool = False) -> Report:
     """Whether a service may publish conflict-free, optionally strictly.
 
     The plain gate mirrors publishing itself: published services and
@@ -184,15 +172,11 @@ def publication_gate(
     services still being planned around it and reports the crew, stock
     and tickets a late change would disturb as warnings.
     """
-    service, conflicts = service_conflicts(
-        store, code, service_date, include_drafts=strict
-    )
+    service, conflicts = service_conflicts(store, code, service_date, include_drafts=strict)
     blockers = scheduling.structural_problems(service)
     blockers.extend(str(conflict["detail"]) for conflict in conflicts)
     warnings = (
-        [str(entry["warning"]) for entry in _knock_on(store, service, conflicts)]
-        if strict
-        else []
+        [str(entry["warning"]) for entry in _knock_on(store, service, conflicts)] if strict else []
     )
     return {
         **service.summary_fields(),
@@ -205,9 +189,7 @@ def publication_gate(
     }
 
 
-def recurring_conflicts(
-    store: Store, code: str, from_date: str, to_date: str
-) -> Report:
+def recurring_conflicts(store: Store, code: str, from_date: str, to_date: str) -> Report:
     """Conflicts repeating across a service code's dated instances.
 
     Pattern-generated services share a code across dates, so grouping

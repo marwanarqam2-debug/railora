@@ -113,56 +113,36 @@ NEVER_NEGATIVE_TOKENS = (
 )
 
 
-def blank_code_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def blank_code_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Rows whose natural key is blank or only whitespace."""
-    return core._shaped_family(
-        store, schema, core._named("code"), core._blank_or_absent
-    )
+    return core._shaped_family(store, schema, core._named("code"), core._blank_or_absent)
 
 
-def blank_status_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def blank_status_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Rows whose lifecycle status is blank: unstateable work."""
-    return core._shaped_family(
-        store, schema, core._named("status"), core._blank_or_absent
-    )
+    return core._shaped_family(store, schema, core._named("status"), core._blank_or_absent)
 
 
 def _is_never_negative_money(column: str) -> bool:
-    return "_cents" in column and any(
-        token in column for token in NEVER_NEGATIVE_TOKENS
-    )
+    return "_cents" in column and any(token in column for token in NEVER_NEGATIVE_TOKENS)
 
 
-def negative_money_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def negative_money_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Negative amounts in never-negative money columns (cents)."""
-    return core._shaped_family(
-        store, schema, _is_never_negative_money, core._below_zero
-    )
+    return core._shaped_family(store, schema, _is_never_negative_money, core._below_zero)
 
 
-def orphan_station_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def orphan_station_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """``station_code`` references naming no station in the register."""
     return orphan_code_checks(store, schema, "station_code", "stations")
 
 
-def orphan_service_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def orphan_service_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """``service_code`` references naming no timetabled service."""
     return orphan_code_checks(store, schema, "service_code", "services")
 
 
-def invalid_date_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def invalid_date_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Stored dates that are not real ISO calendar dates.
 
     Every ``*_date``/``*_on`` column is written through the date
@@ -192,9 +172,7 @@ def invalid_date_checks(
 SIGNED_MINUTE_COLUMNS = ("delay_min",)
 
 
-def negative_minutes_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def negative_minutes_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Negative clock/duration minutes (``delay_min`` excepted)."""
     return core._shaped_family(
         store,
@@ -215,9 +193,7 @@ def negative_minutes_checks(
 SIGNED_BP_COLUMNS = ("adjustment_bp",)
 
 
-def basis_point_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def basis_point_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Share basis points outside 0..10000 (adjustment excepted)."""
     return core._shaped_family(
         store,
@@ -227,9 +203,7 @@ def basis_point_checks(
     )
 
 
-def blank_reference_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def blank_reference_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Rows whose public reference is blank: unaddressable work.
 
     A register keyed by ``reference`` is addressed by that
@@ -262,18 +236,12 @@ DATE_RANGE_PAIRS = (
 )
 
 
-def inverted_date_range_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def inverted_date_range_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Stored date windows whose end precedes their start."""
-    return core._paired_family(
-        store, schema, DATE_RANGE_PAIRS, core._inverted_date_pair
-    )
+    return core._paired_family(store, schema, DATE_RANGE_PAIRS, core._inverted_date_pair)
 
 
-def invalid_timestamp_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def invalid_timestamp_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Stored ``*_at`` stamps no ISO parser can read as an instant.
 
     Every stamp is written as a full ISO timestamp, so a value
@@ -315,9 +283,7 @@ MEASURE_SUFFIXES = (
 )
 
 
-def negative_measure_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def negative_measure_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Negative counts, weights, speeds and other magnitudes."""
     return core._shaped_family(
         store,
@@ -334,9 +300,7 @@ def foreign_key_violations(store: Store) -> list[values.Report]:
         grouped[str(row["table"])] = grouped.get(str(row["table"]), 0) + 1
     return [
         {"table": table, "column": "", "issues": issues}
-        for table, issues in sorted(
-            grouped.items(), key=lambda item: (-item[1], item[0])
-        )
+        for table, issues in sorted(grouped.items(), key=lambda item: (-item[1], item[0]))
     ]
 
 
@@ -394,15 +358,11 @@ def by_check(findings: list[values.Report]) -> list[values.Report]:
             "issues": sum(core._issues(finding) for finding in own),
         }
         for entry in entries
-        for own in (
-            [finding for finding in findings if finding["check"] == entry["check"]],
-        )
+        for own in ([finding for finding in findings if finding["check"] == entry["check"]],)
     ]
 
 
-def worst_tables(
-    findings: list[values.Report], *, limit: int = 10
-) -> list[values.Report]:
+def worst_tables(findings: list[values.Report], *, limit: int = 10) -> list[values.Report]:
     """Tables carrying the most incoherence, worst first.
 
     Findings are per check and column; an operator deciding
@@ -413,13 +373,9 @@ def worst_tables(
     """
     rolled: dict[str, dict[str, int]] = {}
     for finding in findings:
-        entry = rolled.setdefault(
-            str(finding["table"]), {"issues": 0, "errors": 0, "warnings": 0}
-        )
+        entry = rolled.setdefault(str(finding["table"]), {"issues": 0, "errors": 0, "warnings": 0})
         entry["issues"] += core._issues(finding)
-        entry["errors" if finding["severity"] == "error" else "warnings"] += (
-            core._issues(finding)
-        )
+        entry["errors" if finding["severity"] == "error" else "warnings"] += core._issues(finding)
     ranked = sorted(
         rolled.items(),
         key=lambda item: (-item[1]["errors"], -item[1]["issues"], item[0]),

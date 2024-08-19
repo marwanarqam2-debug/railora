@@ -12,10 +12,14 @@ from __future__ import annotations
 from collections import Counter
 from datetime import date
 
-import railora.structure_inspections as structure_inspections
-import railora.structure_restrictions as structure_restrictions
-import railora.structure_systems as structure_systems
-from railora import records, structures, values
+from railora import (
+    records,
+    structure_inspections,
+    structure_restrictions,
+    structure_systems,
+    structures,
+    values,
+)
 from railora.store import Store
 
 
@@ -41,20 +45,11 @@ def defect_recurrence(store: Store, first: str, last: str) -> values.Report:
         for (structure, category), count in sorted(pair_counts.items())
         if count >= 2
     ]
-    repeats.sort(
-        key=lambda entry: (-records.as_int(entry["defects"]), str(entry["structure"]))
-    )
-    closed = [
-        defect for defect in defects if defect.status == "closed" and defect.closed_on
-    ]
-    closed_on_time = sum(
-        1 for defect in closed if str(defect.closed_on) <= defect.remedial_due_on
-    )
+    repeats.sort(key=lambda entry: (-records.as_int(entry["defects"]), str(entry["structure"])))
+    closed = [defect for defect in defects if defect.status == "closed" and defect.closed_on]
+    closed_on_time = sum(1 for defect in closed if str(defect.closed_on) <= defect.remedial_due_on)
     closure_days = [
-        (
-            date.fromisoformat(str(defect.closed_on))
-            - date.fromisoformat(defect.reported_on)
-        ).days
+        (date.fromisoformat(str(defect.closed_on)) - date.fromisoformat(defect.reported_on)).days
         for defect in closed
     ]
     return {
@@ -88,9 +83,7 @@ def works_variance(store: Store, first: str, last: str) -> values.Report:
     completed = [work for work in works if work.actual_cents is not None]
     estimated = sum(work.estimated_cents for work in completed)
     actual = sum(int(work.actual_cents or 0) for work in completed)
-    overruns = [
-        work for work in completed if int(work.actual_cents or 0) > work.estimated_cents
-    ]
+    overruns = [work for work in completed if int(work.actual_cents or 0) > work.estimated_cents]
     by_kind: Counter[str] = Counter()
     by_contractor: Counter[str] = Counter()
     for work in completed:
@@ -125,9 +118,7 @@ def works_variance(store: Store, first: str, last: str) -> values.Report:
         if worst is not None and int(worst.actual_cents or 0) > worst.estimated_cents
         else None,
         "variance_by_kind": records.ranked_counter(dict(by_kind), key="kind"),
-        "variance_by_contractor": records.ranked_counter(
-            dict(by_contractor), key="contractor"
-        ),
+        "variance_by_contractor": records.ranked_counter(dict(by_contractor), key="contractor"),
         "partial": bool(overruns),
     }
 
@@ -163,9 +154,7 @@ def findings_trend(store: Store, first: str, last: str) -> values.Report:
         ),
         "by_regime": records.ranked_counter(dict(by_regime), key="regime"),
         "by_severity": records.ranked_counter(dict(by_severity), key="severity"),
-        "by_condition": records.ranked_counter(
-            dict(by_condition), key="condition_grade"
-        ),
+        "by_condition": records.ranked_counter(dict(by_condition), key="condition_grade"),
         "by_inspector": records.ranked_counter(dict(by_inspector), key="inspector"),
         "partial": bool(serious),
     }
@@ -180,9 +169,7 @@ def system_reliability(store: Store, first: str, last: str) -> values.Report:
     and systems whose test interval has lapsed by the range end
     are counted even when they produced no test inside the range.
     """
-    tests = records.in_date_range(
-        structure_systems.list_tests(store), "tested_on", first, last
-    )
+    tests = records.in_date_range(structure_systems.list_tests(store), "tested_on", first, last)
     end_day = date.fromisoformat(last)
     by_system: dict[str, Counter[str]] = {}
     for test in tests:
@@ -194,9 +181,7 @@ def system_reliability(store: Store, first: str, last: str) -> values.Report:
             "pass": counts.get("pass", 0),
             "degraded": counts.get("degraded", 0),
             "fail": counts.get("fail", 0),
-            "pass_percent": values.ratio_percent(
-                counts.get("pass", 0), sum(counts.values())
-            ),
+            "pass_percent": values.ratio_percent(counts.get("pass", 0), sum(counts.values())),
         }
         for system, counts in sorted(by_system.items())
     ]
@@ -261,17 +246,12 @@ def age_profile(store: Store, *, profile_day: date) -> values.Report:
         else:
             bands["150-plus"] += 1
     dated.sort(reverse=True)
-    oldest = [
-        {"structure": code, "kind": kind, "age_years": age}
-        for age, code, kind in dated[:10]
-    ]
+    oldest = [{"structure": code, "kind": kind, "age_years": age} for age, code, kind in dated[:10]]
     return {
         "structures": len(live),
         "dated": len(dated),
         "unknown_age": bands.get("unknown", 0),
-        "mean_age_years": values.mean_or_none(
-            sum(age for age, _c, _k in dated), len(dated)
-        ),
+        "mean_age_years": values.mean_or_none(sum(age for age, _c, _k in dated), len(dated)),
         "centenarians": sum(1 for age, _c, _k in dated if age >= 100),
         "by_age_band": records.ranked_counter(dict(bands), key="band"),
         "by_kind": records.ranked_counter(dict(by_kind), key="kind"),

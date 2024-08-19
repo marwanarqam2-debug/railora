@@ -46,9 +46,7 @@ class LeaseTerms(TypedDict):
 def _lease_terms(a: argparse.Namespace) -> LeaseTerms:
     return {
         "escalation_percent": a.escalation_percent,
-        "deposit_cents": parse_money_cents(a.deposit, field="deposit")
-        if a.deposit
-        else 0,
+        "deposit_cents": parse_money_cents(a.deposit, field="deposit") if a.deposit else 0,
         "break_on": a.break_on,
         "notice_days": a.notice_days,
     }
@@ -92,9 +90,7 @@ STATION_COMMANDS: dict[str, Handler] = {
         last_inspected_on=a.inspected_on,
     ).to_dict(),
     "facility-list": lambda a, s: dicts(
-        facilities.list_facilities(
-            s, station_code=a.station, status=a.status, kind=a.kind
-        )
+        facilities.list_facilities(s, station_code=a.station, status=a.status, kind=a.kind)
     ),
     "facility-show": presented(facilities.get_facility, "station", "code"),
     "facility-close": presented(
@@ -128,14 +124,10 @@ STATION_COMMANDS: dict[str, Handler] = {
         found_at_station=a.station,
         found_on=a.found_on,
         service_code=a.service,
-        estimated_value_cents=(
-            parse_money_cents(a.value, field="value") if a.value else 0
-        ),
+        estimated_value_cents=(parse_money_cents(a.value, field="value") if a.value else 0),
     ).to_dict(),
     "lost-list": lambda a, s: dicts(
-        lost_property.list_items(
-            s, status=a.status, category=a.category, station=a.station
-        )
+        lost_property.list_items(s, status=a.status, category=a.category, station=a.station)
     ),
     "lost-show": presented(lost_property.get_item, "reference"),
     "lost-claim": presented(
@@ -192,15 +184,11 @@ STATION_COMMANDS: dict[str, Handler] = {
     ),
     "assist-sla": call(accessibility_reports.assistance_sla, "from_date", "to_date"),
     "assist-list": lambda a, s: dicts(
-        assistance.list_bookings(
-            s, service_date=a.date, station=a.station, status=a.status
-        )
+        assistance.list_bookings(s, service_date=a.date, station=a.station, status=a.status)
     ),
     "assist-day": call(assistance.station_day_list, "station", "date"),
     "assist-report": call(assistance_reports.assistance_report, "from_date", "to_date"),
-    "assist-pending": call(
-        assistance_reports.upcoming_unconfirmed, on_date=None, within_days=None
-    ),
+    "assist-pending": call(assistance_reports.upcoming_unconfirmed, on_date=None, within_days=None),
     "access-profile-set": lambda a, s: accessibility.set_profile(
         s,
         a.actor,
@@ -214,9 +202,7 @@ STATION_COMMANDS: dict[str, Handler] = {
         assistance_point=a.assistance_point,
         notes=a.notes,
     ).to_dict(),
-    "access-profile": call(
-        accessibility_reports.station_profile, "station", on_date=None
-    ),
+    "access-profile": call(accessibility_reports.station_profile, "station", on_date=None),
     "access-audit-record": presented(
         accessibility.record_audit,
         "actor",
@@ -355,12 +341,8 @@ STATION_COMMANDS: dict[str, Handler] = {
         **amount_cents(a),
         on_date=a.on_date,
     ).to_dict(),
-    "retail-occupancy": call(
-        retail_reports.occupancy_report, "on_date", station_code="station"
-    ),
-    "retail-rent-roll": call(
-        retail_reports.rent_roll, "on_date", expiring_within_days=None
-    ),
+    "retail-occupancy": call(retail_reports.occupancy_report, "on_date", station_code="station"),
+    "retail-rent-roll": call(retail_reports.rent_roll, "on_date", expiring_within_days=None),
     "retail-arrears": call(retail_reports.arrears_report, "on_date"),
     **STATION_OPS_COMMANDS,
 }

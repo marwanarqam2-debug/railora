@@ -52,13 +52,9 @@ def _degraded_minutes(store: Store, start: str, end: str) -> values.Report:
     by_kind: dict[str, int] = {}
     by_section: dict[str, int] = {}
     for row in degraded_rows:
-        minutes = int(row["completed_end_min"] or row["end_min"]) - int(
-            row["start_min"]
-        )
+        minutes = int(row["completed_end_min"] or row["end_min"]) - int(row["start_min"])
         by_kind[str(row["kind"])] = by_kind.get(str(row["kind"]), 0) + minutes
-        by_section[str(row["section"])] = (
-            by_section.get(str(row["section"]), 0) + minutes
-        )
+        by_section[str(row["section"])] = by_section.get(str(row["section"]), 0) + minutes
     return {
         "minutes": sum(by_kind.values()),
         "authorisations": len(degraded_rows),
@@ -151,17 +147,13 @@ def signalling_report(store: Store, from_date: str, to_date: str) -> values.Repo
         "degraded": _degraded_minutes(store, start_text, end_text),
         "spads": _spad_summary(store, start_text, end_text),
         "protection": _protection_coverage(store, end_text),
-        "routes_by_status": {
-            str(row["status"]): cast(int, row["routes"]) for row in routes
-        },
+        "routes_by_status": {str(row["status"]): cast(int, row["routes"]) for row in routes},
         "inspection_overdue": overdue,
         "partial": bool(open_critical or overdue),
     }
 
 
-def inspection_plan(
-    store: Store, *, on_date: str, horizon_days: int = 30
-) -> values.Report:
+def inspection_plan(store: Store, *, on_date: str, horizon_days: int = 30) -> values.Report:
     """Signals overdue or due inspection inside the horizon, worst first."""
     day, horizon = values.plan_window(on_date, horizon_days)
     overdue: list[values.Report] = []

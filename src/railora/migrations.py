@@ -183,8 +183,10 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         4,
         (
-            "ALTER TABLE stock_units ADD COLUMN capacity_kg INTEGER NOT NULL DEFAULT 0 "
-            "CHECK (capacity_kg BETWEEN 0 AND 200000)",
+            (
+                "ALTER TABLE stock_units ADD COLUMN capacity_kg INTEGER NOT NULL DEFAULT 0 "
+                "CHECK (capacity_kg BETWEEN 0 AND 200000)"
+            ),
             f"""
             CREATE TABLE fare_products (
                 {ms.ID_PK}
@@ -330,8 +332,10 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (origin_code <> destination_code)
             )
             """,
-            "CREATE INDEX season_passes_validity_idx "
-            "ON season_passes(status, valid_from, valid_to)",
+            (
+                "CREATE INDEX season_passes_validity_idx "
+                "ON season_passes(status, valid_from, valid_to)"
+            ),
         ),
     ),
     (
@@ -354,15 +358,19 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             "CREATE INDEX consignment_events_idx ON consignment_events(consignment_id, id)",
-            "INSERT INTO consignment_events"
-            "(consignment_id, status, actor, note, created_at) "
-            "SELECT id, 'booked', booked_by, 'backfilled at migration 8', booked_at "
-            "FROM consignments",
-            "INSERT INTO consignment_events"
-            "(consignment_id, status, actor, note, created_at) "
-            "SELECT id, status, booked_by, "
-            "'current status backfilled at migration 8', booked_at "
-            "FROM consignments WHERE status <> 'booked'",
+            (
+                "INSERT INTO consignment_events"
+                "(consignment_id, status, actor, note, created_at) "
+                "SELECT id, 'booked', booked_by, 'backfilled at migration 8', booked_at "
+                "FROM consignments"
+            ),
+            (
+                "INSERT INTO consignment_events"
+                "(consignment_id, status, actor, note, created_at) "
+                "SELECT id, status, booked_by, "
+                "'current status backfilled at migration 8', booked_at "
+                "FROM consignments WHERE status <> 'booked'"
+            ),
         ),
     ),
     (
