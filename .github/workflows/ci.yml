@@ -21,15 +21,15 @@ jobs:
           python -m pip install uv==0.9.17
           pip install -e ".[dev]"
       - name: Ruff check
-        run: uv run --no-sync ruff check .
+        run: ruff check .
       - name: Ruff format check
-        run: uv run --no-sync ruff format --check .
+        run: ruff format --check .
       - name: Mypy strict
-        run: uv run --no-sync mypy
+        run: mypy
       - name: Duplication gate
-        run: uv run --no-sync python tools/duplication.py --check
+        run: python tools/duplication.py --check
       - name: Dependency audit
-        run: uv run --no-sync pip-audit
+        run: pip-audit
 
   test:
     runs-on: ${{ matrix.os }}
@@ -48,4 +48,4 @@ jobs:
           python -m pip install uv==0.9.17
           pip install -e ".[dev]"
       - name: Tests with coverage gate
-        run: uv run --no-sync pytest --cov=railora --cov-report=term-missing
+        run: pytest --cov=railora --cov-report=term-missing
