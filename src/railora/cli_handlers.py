@@ -180,6 +180,31 @@ def reference_commands(module: ReferenceModule) -> dict[str, Handler]:
     }
 
 
+class AnalyticsModule(Protocol):
+    """A reports module serving digest, trend, export and snapshot."""
+
+    def digest(self, store: Store, from_date: str, to_date: str, *, on_date: str) -> object: ...
+
+    def trend(self, store: Store, from_date: str, to_date: str) -> object: ...
+
+    def export_csv(self, store: Store, kind: str) -> object: ...
+
+    def snapshot(self, store: Store) -> object: ...
+
+
+def analytics_commands(
+    analytics: AnalyticsModule, reference: ReferenceModule
+) -> dict[str, Handler]:
+    """The digest/trend/export/snapshot/reference tail analytics groups share."""
+    return {
+        "digest": call(analytics.digest, "from_date", "to_date", on_date=None),
+        "trend": call(analytics.trend, "from_date", "to_date"),
+        "export": call(analytics.export_csv, "kind"),
+        "snapshot": lambda _args, store: analytics.snapshot(store),
+        **reference_commands(reference),
+    }
+
+
 def parse_weekdays(text: str) -> tuple[int, ...]:
     """Weekday-set option value as a tuple, shared by repeat/series."""
     return tuple(int(day) for day in text.split(",") if day.strip())

@@ -20,14 +20,13 @@ MIDDLE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 UNIQUE (role, effective_from)
             )
             """,
-            """
+            f"""
             CREATE TABLE crew_payslips (
                 id INTEGER PRIMARY KEY, crew_code TEXT NOT NULL
                     REFERENCES crew_members(code),
                 role TEXT NOT NULL,
                 period_start TEXT NOT NULL, period_end TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'draft'
-                    CHECK (status IN ('draft', 'approved', 'paid', 'void')),
+                {ms.checked("status", "'draft', 'approved', 'paid', 'void'", "draft")}
                 duty_minutes INTEGER NOT NULL CHECK (duty_minutes >= 0),
                 overtime_minutes INTEGER NOT NULL CHECK (overtime_minutes >= 0),
                 gross_cents INTEGER NOT NULL CHECK (gross_cents >= 0),
@@ -37,11 +36,11 @@ MIDDLE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (period_end >= period_start)
             )
             """,
-            """
+            f"""
             CREATE TABLE crew_payslip_lines (
                 id INTEGER PRIMARY KEY, payslip_id INTEGER NOT NULL
                     REFERENCES crew_payslips(id) ON DELETE CASCADE,
-                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
+                {ms.SERVICE_DAY}
                 minutes INTEGER NOT NULL CHECK (minutes > 0),
                 base_minutes INTEGER NOT NULL CHECK (base_minutes >= 0),
                 overtime_minutes INTEGER NOT NULL CHECK (overtime_minutes >= 0),
@@ -58,13 +57,11 @@ MIDDLE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
         (
             f"""
             CREATE TABLE service_patterns (
-                code TEXT PRIMARY KEY,
-                kind TEXT NOT NULL DEFAULT 'passenger'
-                    CHECK (kind IN ('passenger', 'freight', 'empty')),
+                {ms.CODE_PK}
+                {ms.checked("kind", "'passenger', 'freight', 'empty'", "passenger")}
                 weekdays TEXT NOT NULL,
                 valid_from TEXT NOT NULL, valid_to TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'active'
-                    CHECK (status IN ('active', 'inactive')),
+                {ms.checked("status", "'active', 'inactive'", "active")}
                 {ms.CREATED_BY_AT}
                 CHECK (valid_to >= valid_from)
             )
@@ -93,10 +90,10 @@ MIDDLE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 fare_id INTEGER NOT NULL REFERENCES fare_products(id),
                 origin_code TEXT NOT NULL REFERENCES stations(code),
                 destination_code TEXT NOT NULL REFERENCES stations(code),
-                travel_class TEXT NOT NULL CHECK (travel_class IN ('standard', 'first')),
+                {ms.TRAVEL_CLASS}
                 organiser TEXT NOT NULL, group_name TEXT NOT NULL,
                 seats_requested INTEGER NOT NULL CHECK (seats_requested >= 2),
-                price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+                {ms.PRICE_NONNEG}
                 discount_percent INTEGER NOT NULL DEFAULT 0
                     CHECK (discount_percent BETWEEN 0 AND 90),
                 status TEXT NOT NULL DEFAULT 'enquiry' CHECK (
@@ -121,11 +118,14 @@ MIDDLE_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         28,
         (
-            """
+            f"""
             CREATE TABLE unit_components (
                 id INTEGER PRIMARY KEY, unit_id INTEGER NOT NULL REFERENCES stock_units(id),
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'engine', 'bogie', 'brake', 'wheelset', 'door', 'hvac', 'battery')),
+                {
+                ms.checked(
+                    "kind", "'engine', 'bogie', 'brake', 'wheelset', 'door', 'hvac', 'battery'"
+                )
+            }
                 serial TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'installed'
                     CHECK (status IN ('installed', 'removed')),
                 installed_on TEXT NOT NULL, removed_on TEXT, life_km INTEGER

@@ -333,11 +333,7 @@ def inspection_due(store: Store, on_date: str) -> values.Report:
             str(entry["structure"]),
         )
     )
-    return values.dated_entry(
-        due_day,
-        due=due_entries,
-        partial=bool(due_entries),
-    )
+    return values.dated_entry(due_day, due=due_entries, partial=bool(due_entries))
 
 
 def report_defect(

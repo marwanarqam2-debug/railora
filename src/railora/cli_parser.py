@@ -26,6 +26,7 @@ from railora.cli_parser_power import add_power_commands
 from railora.cli_parser_station import add_station_commands
 from railora.cli_parser_stock_crew import add_stock_crew_commands
 from railora.cli_parser_structures import add_structure_commands
+from railora.cli_parser_wagon import add_wagon_commands
 from railora.cli_parser_welfare import add_welfare_commands
 
 
@@ -168,4 +169,5 @@ def build_parser() -> argparse.ArgumentParser:
     add_passenger_commands(commands)
     add_performance_commands(commands)
     add_welfare_commands(commands)
+    add_wagon_commands(commands)
     return parser

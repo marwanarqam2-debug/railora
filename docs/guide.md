@@ -3652,3 +3652,61 @@ railora --db network.db welfare export fatigue_reports
 railora --db network.db welfare snapshot
 railora --db network.db welfare handbook --topic scoring_fatigue_risk
 ```
+
+## Wagon fleet and freight terminal operations
+
+A wagon used to be only a stock unit with a capacity. The wagon
+group gives it a fleet profile -- type, tare, volume, brake system
+and coupler, loading gauge, owner, the dangerous-goods classes it
+is permitted to carry and how often it must be inspected -- and
+judges compatibility whole: status, capacity, hazard suitability
+and permit, brake and coupler mating, gauge, every problem named
+at once. Fitness is three registers read together: the latest
+inspection and its next-due date, defects on severity clocks
+(critical a day, major a fortnight, minor sixty days) closed only
+with evidence, and detentions by a named authority that bar
+assignment until a dated release. An assignment is one wagon
+between two terminals, loaded for a customer or empty on
+repositioning; planning judges compatibility, fitness and the
+wagon's diary, and the lifecycle stamps actual departure, arrival
+and release, from which cycle times, dwell, turnaround and the
+empty-running share are read. Terminals gain a diary of handling
+slots whose capacity bookings consume, shunting links to the depot
+with second-person-authorised jobs under qualified crew, and a
+demurrage clock: free days after arrival, then a daily rate,
+assessed once on release and waived only by a second person.
+Segregation rules are data -- forbidden pairs and barrier-wagon
+separations -- judged over ordered consists and wagonloads alike,
+with placarding beside them. Service levels promise a customer
+on-time percent, transit days or wagon supply against a target in
+tenths, measured from the assignments themselves with penalty and
+bonus money frozen at assessment. Utilisation counts loaded,
+empty, dwell, detained and idle days per wagon, type and owner;
+availability answers today with every reason a wagon may not be
+assigned; the digest gathers the period into one attention list.
+
+```bash
+railora --db network.db --actor sam freight customer-add WAGCO "Wagon Chemicals" --credit-limit 100000.00
+railora --db network.db --actor sam wagon register WAG1 --type tank --tare-kg 24000 --volume-litres 60000 --hazards none,flammable --owner WAGCO
+railora --db network.db wagon list --type tank
+railora --db network.db wagon compatibility WAG1 --hazard flammable --weight-kg 8000 --brake air --gauge-mm 1435
+railora --db network.db --actor sam wagon inspect WAG1 --kind periodic --on 2022-12-01 --inspector pat --result pass
+railora --db network.db wagon fitness --on 2022-12-24
+railora --db network.db --actor sam wagon assign WAG1 ALPT BRKT --load-state loaded --commodity diesel --hazard flammable --weight-kg 8000 --depart 2022-12-24 --arrive 2022-12-25 --customer WAGCO
+railora --db network.db wagon assignments --unit WAG1
+railora --db network.db wagon cycle WAG1 --from 2022-12-01 --to 2022-12-31
+railora --db network.db wagon flow-balance --from 2022-12-01 --to 2022-12-31
+railora --db network.db --actor sam wagon slot-create ALPT --on 2022-12-24 --start 08:00 --end 12:00 --kind loading --capacity 6
+railora --db network.db wagon terminal-board ALPT --on 2022-12-24
+railora --db network.db wagon demurrage --status assessed
+railora --db network.db wagon dg-consist flammable,none,toxic
+railora --db network.db wagon dg-board
+railora --db network.db --actor sam wagon sla-create WAGCO --metric on_time_percent --target 95.0 --from 2022-12-01 --to 2022-12-31 --penalty 50.00 --bonus 10.00
+railora --db network.db wagon sla-board --on 2022-12-31
+railora --db network.db wagon utilisation --from 2022-12-01 --to 2022-12-31
+railora --db network.db wagon availability --on 2022-12-20
+railora --db network.db wagon digest --from 2022-12-01 --to 2022-12-31 --on 2022-12-31
+railora --db network.db wagon export wagon_assignments
+railora --db network.db wagon snapshot
+railora --db network.db wagon handbook --topic charging_demurrage
+```

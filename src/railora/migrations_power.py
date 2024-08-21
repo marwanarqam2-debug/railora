@@ -19,6 +19,14 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
+_VOCAB_STATUS_ACTIVE = ms.checked("status", "'active', 'degraded', 'offline', 'retired'", "active")
+_VOCAB_STATUS_REQUESTED = ms.checked(
+    "status", "'requested', 'approved', 'active', 'surrendered', 'cancelled'", "requested"
+)
+_VOCAB_KIND_DEWIREMENT = ms.checked(
+    "kind", "'dewirement', 'trip', 'outage', 'arc_flash', 'insulator_failure', 'shoe_damage'"
+)
+
 POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         56,
@@ -47,8 +55,7 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 firm_capacity_kw INTEGER NOT NULL CHECK (firm_capacity_kw BETWEEN 0 AND 500000),
                 condition_grade TEXT NOT NULL DEFAULT 'fair' CHECK (
                     condition_grade IN ('good', 'fair', 'poor', 'critical')),
-                status TEXT NOT NULL DEFAULT 'active' CHECK (status IN (
-                    'active', 'degraded', 'offline', 'retired')),
+                {_VOCAB_STATUS_ACTIVE}
                 commissioned_on TEXT,
                 {ms.CREATED_BY_AT}
                 CHECK (firm_capacity_kw <= capacity_kw)
@@ -62,8 +69,7 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             f"""
             CREATE TABLE electrical_sections (
                 code TEXT PRIMARY KEY, name TEXT NOT NULL,
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'overhead', 'third_rail', 'neutral')),
+                {ms.checked("kind", "'overhead', 'third_rail', 'neutral'")}
                 {ms.SECTION_FK}
                 feeder_code TEXT REFERENCES feeder_stations(code),
                 asset_code TEXT REFERENCES infrastructure_assets(code),
@@ -74,8 +80,9 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 contact_height_mm INTEGER CHECK (contact_height_mm BETWEEN 3000 AND 8000),
                 condition_grade TEXT NOT NULL DEFAULT 'fair' CHECK (
                     condition_grade IN ('good', 'fair', 'poor', 'critical')),
-                status TEXT NOT NULL DEFAULT 'energised' CHECK (status IN (
-                    'energised', 'degraded', 'isolated', 'retired')),
+                {
+                ms.checked("status", "'energised', 'degraded', 'isolated', 'retired'", "energised")
+            }
                 {ms.CREATED_BY_AT}
                 CHECK (end_chainage_m > start_chainage_m),
                 CHECK ((kind = 'neutral') = (feeder_code IS NULL)),
@@ -94,10 +101,8 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 electrical_code TEXT NOT NULL REFERENCES electrical_sections(code),
                 possession_id INTEGER NOT NULL REFERENCES possessions(id),
-                reason TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN (
-                    'requested', 'approved', 'active', 'surrendered',
-                    'cancelled')),
+                {ms.REASON}
+                {_VOCAB_STATUS_REQUESTED}
                 requested_by TEXT NOT NULL, approved_by TEXT,
                 activated_by TEXT, surrendered_by TEXT,
                 earth_points INTEGER NOT NULL DEFAULT 0 CHECK (earth_points BETWEEN 0 AND 100),
@@ -122,22 +127,18 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE power_events (
                 {ms.REFERENCE_ID}
                 electrical_code TEXT NOT NULL REFERENCES electrical_sections(code),
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'dewirement', 'trip', 'outage', 'arc_flash',
-                    'insulator_failure', 'shoe_damage')),
+                {_VOCAB_KIND_DEWIREMENT}
                 occurred_on TEXT NOT NULL,
                 occurred_min INTEGER NOT NULL CHECK (occurred_min BETWEEN 0 AND 1439),
-                severity TEXT NOT NULL CHECK (severity IN (
-                    'minor', 'major', 'critical')),
+                {ms.SEVERITY}
                 delay_min INTEGER NOT NULL DEFAULT 0 CHECK (delay_min BETWEEN 0 AND 10000),
                 incident_id INTEGER REFERENCES incidents(id),
                 disruption_id INTEGER REFERENCES disruptions(id),
                 description TEXT NOT NULL DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN (
-                    'open', 'investigating', 'restored', 'closed')),
+                {ms.checked("status", "'open', 'investigating', 'restored', 'closed'", "open")}
                 restored_on TEXT, restored_min INTEGER
                     CHECK (restored_min BETWEEN 0 AND 1439),
-                reported_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.REPORTED_BY_AT}
                 CHECK ((status IN ('restored', 'closed'))
                     = (restored_on IS NOT NULL)),
                 CHECK ((restored_on IS NULL) = (restored_min IS NULL)),
@@ -152,15 +153,13 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE pantograph_inspections (
                 {ms.REFERENCE_ID}
                 unit_id INTEGER NOT NULL REFERENCES stock_units(id),
-                inspected_on TEXT NOT NULL, inspector TEXT NOT NULL,
+                {ms.INSPECTED_BY}
                 carbon_tenths_mm INTEGER NOT NULL CHECK (carbon_tenths_mm BETWEEN 0 AND 1000),
                 uplift_force_n INTEGER NOT NULL CHECK (uplift_force_n BETWEEN 0 AND 1000),
-                condition_grade TEXT NOT NULL CHECK (condition_grade IN (
-                    'good', 'fair', 'poor', 'critical')),
-                result TEXT NOT NULL CHECK (result IN (
-                    'pass', 'monitor', 'fail')),
-                findings TEXT NOT NULL DEFAULT '',
-                recorded_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                {ms.checked("condition_grade", "'good', 'fair', 'poor', 'critical'")}
+                {ms.checked("result", "'pass', 'monitor', 'fail'")}
+                {ms.FINDINGS}
+                {ms.RECORDED_BY_AT}
                 CHECK (result = 'pass' OR findings <> '')
             )
             """,

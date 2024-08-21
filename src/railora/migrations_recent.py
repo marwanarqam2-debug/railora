@@ -4,6 +4,15 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
+_VOCAB_KIND_LIFT = ms.checked(
+    "kind",
+    "'lift', 'ramp', 'escalator', 'hearing_loop', 'waiting_room', 'toilets', "
+    "'cafe', 'ticket_office', 'parking', 'cycle_storage', 'help_point', "
+    "'left_luggage'",
+)
+_VOCAB_OUTCOME_PASS = ms.checked("outcome", "'pass', 'conditional', 'fail'")
+_VOCAB_STATUS_OPEN = ms.checked("status", "'open', 'restored'", "open")
+
 RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         38,
@@ -16,7 +25,7 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # delivered flow can be billed beside consignments.
             f"""
             CREATE TABLE freight_terminals (
-                code TEXT PRIMARY KEY,
+                {ms.CODE_PK}
                 {ms.STATION_FK}
                 name TEXT NOT NULL,
                 handling_capacity_kg INTEGER NOT NULL
@@ -40,8 +49,11 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 destination_terminal TEXT NOT NULL
                     REFERENCES freight_terminals(code),
                 commodity TEXT NOT NULL,
-                hazard_class TEXT NOT NULL DEFAULT 'none' CHECK (hazard_class IN
-                    ('none', 'flammable', 'corrosive', 'toxic', 'explosive')),
+                {
+                ms.checked(
+                    "hazard_class", "'none', 'flammable', 'corrosive', 'toxic', 'explosive'", "none"
+                )
+            }
                 weight_kg INTEGER NOT NULL CHECK (weight_kg BETWEEN 1 AND 2000000),
                 rate_cents_per_tonne_km INTEGER NOT NULL
                     CHECK (rate_cents_per_tonne_km BETWEEN 0 AND 1000000),
@@ -50,8 +62,13 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 handling_cents INTEGER NOT NULL DEFAULT 0
                     CHECK (handling_cents >= 0),
                 planned_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'routed' CHECK (status IN
-                    ('routed', 'in_transit', 'arrived', 'delivered', 'cancelled')),
+                {
+                ms.checked(
+                    "status",
+                    "'routed', 'in_transit', 'arrived', 'delivered', 'cancelled'",
+                    "routed",
+                )
+            }
                 {ms.CREATED_BY_AT}
                 CHECK (origin_terminal <> destination_terminal)
             )
@@ -89,8 +106,7 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 planned_on TEXT NOT NULL,
                 capacity_kg INTEGER NOT NULL
                     CHECK (capacity_kg BETWEEN 1 AND 10000000),
-                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN
-                    ('open', 'sealed', 'departed', 'cancelled')),
+                {ms.checked("status", "'open', 'sealed', 'departed', 'cancelled'", "open")}
                 {ms.CREATED_BY_AT}
                 CHECK (origin_terminal <> destination_terminal)
             )
@@ -107,14 +123,14 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """,
             # Rebuild invoice lines so a line may bill a delivered
             # flow instead of a consignment (exactly one of the two).
-            """
+            f"""
             CREATE TABLE freight_invoice_lines_new (
                 id INTEGER PRIMARY KEY, invoice_id INTEGER NOT NULL
                     REFERENCES freight_invoices(id) ON DELETE CASCADE,
                 consignment_id INTEGER REFERENCES consignments(id),
                 flow_id INTEGER REFERENCES freight_flows(id),
-                amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
-                description TEXT NOT NULL,
+                {ms.AMOUNT_NONNEG}
+                {ms.DESCRIPTION}
                 CHECK ((consignment_id IS NULL) <> (flow_id IS NULL))
             )
             """,
@@ -143,20 +159,21 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE retail_units (
                 id INTEGER PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL,
                 {ms.STATION_FK}
-                kind TEXT NOT NULL CHECK (kind IN ('cafe', 'shop', 'kiosk',
-                    'vending', 'office', 'storage', 'advertising')),
+                {
+                ms.checked(
+                    "kind", "'cafe', 'shop', 'kiosk', 'vending', 'office', 'storage', 'advertising'"
+                )
+            }
                 area_sqm INTEGER NOT NULL CHECK (area_sqm BETWEEN 1 AND 100000),
-                status TEXT NOT NULL DEFAULT 'available' CHECK (status IN
-                    ('available', 'maintenance', 'closed')),
+                {ms.checked("status", "'available', 'maintenance', 'closed'", "available")}
                 {ms.CREATED_BY_AT}
                 UNIQUE (station_code, code)
             )
             """,
-            """
+            f"""
             CREATE TABLE retail_tenants (
                 code TEXT PRIMARY KEY, name TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'active'
-                    CHECK (status IN ('active', 'suspended')),
+                {ms.checked("status", "'active', 'suspended'", "active")}
                 contact TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL, created_by TEXT NOT NULL
             )
@@ -173,8 +190,7 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 deposit_cents INTEGER NOT NULL DEFAULT 0 CHECK (deposit_cents >= 0),
                 notice_days INTEGER NOT NULL DEFAULT 90
                     CHECK (notice_days BETWEEN 0 AND 730),
-                status TEXT NOT NULL DEFAULT 'active' CHECK (status IN
-                    ('active', 'ended', 'terminated')),
+                {ms.checked("status", "'active', 'ended', 'terminated'", "active")}
                 ended_on TEXT, end_reason TEXT, created_by TEXT NOT NULL,
                 renewed_from_id INTEGER REFERENCES retail_leases(id),
                 {ms.CREATED_AT}
@@ -183,20 +199,20 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     (break_on > starts_on AND break_on < ends_on))
             )
             """,
-            """
+            f"""
             CREATE TABLE retail_deposit_events (
                 id INTEGER PRIMARY KEY, event_on TEXT NOT NULL,
                 lease_id INTEGER NOT NULL REFERENCES retail_leases(id)
                     ON DELETE CASCADE,
-                kind TEXT NOT NULL CHECK (kind IN ('received', 'applied', 'returned')),
-                amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+                {ms.checked("kind", "'received', 'applied', 'returned'")}
+                {ms.AMOUNT_POSITIVE}
                 invoice_reference TEXT, actor TEXT NOT NULL,
                 note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
             )
             """,
             # Rebuild invoice lines so a line may bill one month of
             # lease rent instead of a consignment or a flow.
-            """
+            f"""
             CREATE TABLE freight_invoice_lines_new (
                 id INTEGER PRIMARY KEY, rent_period TEXT,
                 invoice_id INTEGER NOT NULL REFERENCES freight_invoices(id)
@@ -204,8 +220,8 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 lease_id INTEGER REFERENCES retail_leases(id),
                 consignment_id INTEGER REFERENCES consignments(id),
                 flow_id INTEGER REFERENCES freight_flows(id),
-                description TEXT NOT NULL,
-                amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+                {ms.DESCRIPTION}
+                {ms.AMOUNT_NONNEG}
                 CHECK ((consignment_id IS NOT NULL) +
                        (flow_id IS NOT NULL) +
                        (lease_id IS NOT NULL) = 1),
@@ -244,12 +260,8 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE station_facilities_new (
                 id INTEGER PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL,
                 {ms.STATION_FK}
-                kind TEXT NOT NULL CHECK (kind IN ('lift', 'ramp', 'escalator',
-                    'hearing_loop', 'waiting_room', 'toilets', 'cafe',
-                    'ticket_office', 'parking', 'cycle_storage',
-                    'help_point', 'left_luggage')),
-                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN
-                    ('open', 'closed', 'maintenance')),
+                {_VOCAB_KIND_LIFT}
+                {ms.checked("status", "'open', 'closed', 'maintenance'", "open")}
                 inspection_interval_days INTEGER NOT NULL DEFAULT 90
                     CHECK (inspection_interval_days BETWEEN 1 AND 3650),
                 capacity INTEGER NOT NULL DEFAULT 0 CHECK (capacity >= 0), step_free
@@ -296,11 +308,9 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 audited_on TEXT NOT NULL, auditor TEXT NOT NULL, station_code TEXT NOT NULL
                     REFERENCES stations(code),
-                outcome TEXT NOT NULL CHECK (outcome IN ('pass', 'conditional',
-                    'fail')), score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
+                {_VOCAB_OUTCOME_PASS} score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
                 findings TEXT NOT NULL DEFAULT '', expires_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'active' CHECK (status IN
-                    ('active', 'superseded')),
+                {ms.checked("status", "'active', 'superseded'", "active")}
                 recorded_by TEXT NOT NULL, created_at TEXT NOT NULL, CHECK
                     (expires_on > audited_on)
             )
@@ -310,12 +320,10 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE, station_code TEXT
                     NOT NULL REFERENCES stations(code),
                 facility_id INTEGER NOT NULL REFERENCES station_facilities(id),
-                cause TEXT NOT NULL CHECK (cause IN
-                    ('fault', 'planned', 'inspection', 'power', 'vandalism')),
+                {ms.checked("cause", "'fault', 'planned', 'inspection', 'power', 'vandalism'")}
                 started_on TEXT NOT NULL, expected_restore_on TEXT,
                 restored_on TEXT, note TEXT NOT NULL DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open',
-                    'restored')), reported_by TEXT NOT NULL, restored_by TEXT,
+                {_VOCAB_STATUS_OPEN} reported_by TEXT NOT NULL, restored_by TEXT,
                 {ms.CREATED_AT}
                 CHECK (expected_restore_on IS NULL
                     OR expected_restore_on >= started_on),
@@ -380,7 +388,7 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 title TEXT NOT NULL, category TEXT NOT NULL CHECK (category IN
                     ('infrastructure', 'operations', 'rolling_stock', 'level_crossing',
                      'station', 'weather', 'human_factors', 'other')),
-                scope TEXT NOT NULL CHECK (scope IN ('station', 'section', 'network')),
+                {ms.checked("scope", "'station', 'section', 'network'")}
                 {ms.STATION_FK_NULL}
                 section_id INTEGER REFERENCES sections(id),
                 likelihood INTEGER NOT NULL CHECK (likelihood BETWEEN 1 AND 5),
@@ -394,7 +402,7 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (status IN ('open', 'mitigated', 'closed')),
                 review_due_on TEXT NOT NULL, last_reviewed_on TEXT,
                 {ms.CREATED_BY_AT}
-                closed_by TEXT, closed_at TEXT,
+                {ms.CLOSED}
                 CHECK ((scope = 'station') = (station_code IS NOT NULL)),
                 CHECK ((scope = 'section') = (section_id IS NOT NULL)),
                 CHECK ((status = 'closed') = (closed_at IS NOT NULL))
@@ -407,10 +415,9 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 incident_id INTEGER REFERENCES incidents(id),
                 review_id INTEGER REFERENCES incident_reviews(id),
                 title TEXT NOT NULL, owner TEXT NOT NULL, due_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open'
-                    CHECK (status IN ('open', 'done', 'cancelled')),
+                {ms.checked("status", "'open', 'done', 'cancelled'", "open")}
                 {ms.CREATED_BY_AT}
-                closed_by TEXT, closed_at TEXT,
+                {ms.CLOSED}
                 CHECK (hazard_id IS NOT NULL OR incident_id IS NOT NULL
                     OR review_id IS NOT NULL),
                 CHECK ((status = 'open') = (closed_at IS NULL))
@@ -419,7 +426,7 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             f"""
             CREATE TABLE safety_assessments (
                 {ms.REFERENCE_ID}
-                kind TEXT NOT NULL CHECK (kind IN ('possession', 'service_change')),
+                {ms.checked("kind", "'possession', 'service_change'")}
                 possession_id INTEGER REFERENCES possessions(id),
                 title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
                 controls TEXT NOT NULL DEFAULT '',
@@ -427,8 +434,7 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     CHECK (residual_likelihood BETWEEN 1 AND 5),
                 residual_severity INTEGER NOT NULL
                     CHECK (residual_severity BETWEEN 1 AND 5),
-                status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN
-                    ('draft', 'submitted', 'approved', 'refused')),
+                {ms.checked("status", "'draft', 'submitted', 'approved', 'refused'", "draft")}
                 {ms.CREATED_BY_AT}
                 submitted_by TEXT, submitted_at TEXT,
                 decided_by TEXT, decided_at TEXT, decision_note TEXT,

@@ -6,6 +6,18 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.69.0] - 2023-12-26
+
+### Added
+- Wagon fleet register (schema v61): profiles over stock wagons stating type, tare, volume, brake system, coupler, loading gauge, owner, permitted hazard classes, inspection interval and built year, with type suitability that a permit may only narrow and whole-problem compatibility judging for load, hazard, brake, coupler and gauge.
+- Wagon inspections, defects and detentions: latest-inspection currency with brake-force evidence, severity repair clocks that stated dates may only tighten, evidence-closed rectification or reasoned deferral, dated detention release, and a fitness board naming every bar to assignment.
+- Loaded/empty wagon assignments between freight terminals, optionally linked to a flow and customer, judged for compatibility, fitness, diary overlap and corridor before planning; actual departure, arrival and release dates feed cycle-time, dwell, turnaround and loaded/empty flow-balance reporting.
+- Freight terminal handling slots and bookings with capacity and wagon-diary overlap protection, shunting links and second-person authorised shunt jobs with qualified crew, and demurrage quoted from arrival, assessed once on release with the amount frozen, then waived, disputed or settled explicitly.
+- Dangerous-goods segregation rules as auditable data, seeded with the four pairs load consolidation once hardcoded; consists are judged positionally with barrier wagons, loads by membership, and wagon placarding against the assigned wagon's permit.
+- Freight customer service levels for on-time percentage, transit days and wagon supply, measured from wagon assignments in exact tenths with penalty/bonus per whole point or day, frozen once per period, plus wagon utilisation/availability, digest, trend, register export, snapshot, handbook, glossary and enforced standards under the new `wagon` CLI group.
+- Health warnings and Prometheus gauges for detained wagons, open critical and overdue defects, overdue inspections, unprofiled wagons, live assignments, unauthorised shunt jobs, outstanding demurrage and outstanding service-level assessments.
+
+
 ## [0.68.0] - 2023-12-26
 
 ### Added

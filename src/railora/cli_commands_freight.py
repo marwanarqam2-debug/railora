@@ -21,46 +21,24 @@ from railora import (
     invoicing_reports,
     timetable,
 )
-from railora.cli_handlers import Handler, amount_cents, call, dicts, listed, presented, transitions
+from railora.cli_handlers import Handler, amount_cents, call, dicts, listed_kwargs, presented
+from railora.cli_handlers import transitions as transition_table
 from railora.values import parse_money_cents
-
-
-def _freight_weight(fn: object) -> Handler:
-    """Amend/split handlers: same weight-and-note shape, different rule."""
-    return lambda a, s: fn(  # type: ignore[operator]
-        s, a.actor, a.reference, a.weight_kg, note=a.note or ""
-    )
-
-
-def _customer_status(status: str) -> Handler:
-    """Suspend/reactivate handlers: same shape, different target status."""
-    return lambda a, s: invoicing_customers.set_customer_status(
-        s, a.actor, a.code, status
-    ).to_dict()
 
 
 def _fee_cents(text: str | None, field: str) -> int:
     return parse_money_cents(text, field=field) if text else 0
 
 
-def _terminal_status(status: str) -> Handler:
-    return lambda a, s: freight_terminals.set_terminal_status(s, a.actor, a.code, status).to_dict()
+def _status(fn: object, target: str, key: str = "reference") -> Handler:
+    """One status leaf: same shape, different target status."""
+    return lambda a, s: fn(s, a.actor, getattr(a, key), target).to_dict()  # type: ignore[operator]
 
 
-def _flow_transition(status: str) -> Handler:
-    return lambda a, s: freight_flows.transition_flow(
-        s, a.actor, a.reference, status, note=a.note or ""
+def _note_status(fn: object, target: str) -> Handler:
+    return lambda a, s: fn(  # type: ignore[operator]
+        s, a.actor, a.reference, target, note=a.note or ""
     ).to_dict()
-
-
-def _hub_event(kind: str) -> Handler:
-    return lambda a, s: freight_flows.record_hub_event(
-        s, a.actor, a.reference, a.terminal, kind, event_on=a.on_date, note=a.note or ""
-    )
-
-
-def _load_transition(status: str) -> Handler:
-    return lambda a, s: freight_loads.transition_load(s, a.actor, a.reference, status).to_dict()
 
 
 FREIGHT_COMMANDS: dict[str, Handler] = {
@@ -75,59 +53,23 @@ FREIGHT_COMMANDS: dict[str, Handler] = {
         weight_kg=a.weight_kg,
         rate_cents_per_kg=parse_money_cents(a.rate_per_kg, field="rate-per-kg"),
     ).to_dict(),
-    "list": listed(
-        lambda a, s: freight_reports.list_consignments(
+    "list": lambda a, s: dicts(
+        freight_reports.list_consignments(
             s, timetable.get_service(s, a.service, a.date), status=a.status
         )
     ),
     "show": presented(freight.get_consignment, "reference"),
     "events": lambda a, s: dicts(freight_reports.consignment_events(s, a.reference)),
-    "amend": lambda a, s: _freight_weight(freight_changes.amend_weight)(a, s).to_dict(),  # type: ignore[attr-defined]
-    "split": _freight_weight(freight_changes.split_consignment),
+    "amend": lambda a, s: freight_changes.amend_weight(
+        s, a.actor, a.reference, a.weight_kg, note=a.note or ""
+    ).to_dict(),
+    "split": lambda a, s: freight_changes.split_consignment(
+        s, a.actor, a.reference, a.weight_kg, note=a.note or ""
+    ),
     "merge": lambda a, s: freight_changes.merge_consignments(
         s, a.actor, a.reference, a.other_reference, note=a.note or ""
     ).to_dict(),
     "report": call(freight_reports.freight_report, "from_date", "to_date"),
-    "customer-add": lambda a, s: invoicing_customers.add_customer(
-        s,
-        a.actor,
-        a.code,
-        a.name,
-        credit_limit_cents=parse_money_cents(a.credit_limit, field="credit-limit"),
-        terms_days=a.terms_days,
-    ).to_dict(),
-    "customer-list": lambda a, s: dicts(invoicing_customers.list_customers(s, status=a.status)),
-    "customer-suspend": _customer_status("suspended"),
-    "customer-reactivate": _customer_status("active"),
-    "invoice-create": presented(invoicing.create_invoice, "actor", "customer", "references"),
-    "invoice-issue": presented(invoicing.issue_invoice, "actor", "reference", issued_on="on_date"),
-    "invoice-show": call(invoicing.invoice_detail, "reference"),
-    "invoice-list": lambda a, s: dicts(
-        invoicing.list_invoices(s, customer_code=a.customer, status=a.status)
-    ),
-    "invoice-void": presented(invoicing_payments.void_invoice, "actor", "reference", reason=None),
-    "invoice-pay": lambda a, s: invoicing_payments.record_payment(
-        s,
-        a.actor,
-        a.reference,
-        **amount_cents(a),
-        paid_on=a.on_date,
-        method=a.method,
-    ).to_dict(),
-    "invoice-credit": lambda a, s: invoicing_payments.credit_note(
-        s,
-        a.actor,
-        a.reference,
-        **amount_cents(a),
-        reason=a.reason,
-        issued_on=a.on_date,
-    ).to_dict(),
-    "invoice-overdue": call(invoicing_reports.overdue_invoices, "on_date"),
-    "customer-statement": call(
-        invoicing_reports.customer_statement, "customer", "from_date", "to_date"
-    ),
-    "invoice-report": call(invoicing_reports.invoicing_report, "from_date", "to_date"),
-    "invoice-aging": call(invoicing_reports.invoice_aging, "on_date"),
     "deliver": lambda a, s: freight_changes.deliver_consignment(
         s,
         a.actor,
@@ -137,12 +79,40 @@ FREIGHT_COMMANDS: dict[str, Handler] = {
         on_date=a.on_date,
         note=a.note or "",
     ).to_dict(),
-    **transitions(
+    **transition_table(
         lambda a, s, target: freight.transition_consignment(
             s, a.actor, a.reference, target, note=a.note or ""
         ).to_dict(),
         (("load", "loaded"), ("depart", "in_transit"), ("cancel", "cancelled")),
     ),
+    "customer-add": lambda a, s: invoicing_customers.add_customer(
+        s,
+        a.actor,
+        a.code,
+        a.name,
+        credit_limit_cents=parse_money_cents(a.credit_limit, field="credit-limit"),
+        terms_days=a.terms_days,
+    ).to_dict(),
+    "customer-list": listed_kwargs(invoicing_customers.list_customers, status=None),
+    "customer-suspend": _status(invoicing_customers.set_customer_status, "suspended", "code"),
+    "customer-reactivate": _status(invoicing_customers.set_customer_status, "active", "code"),
+    "invoice-create": presented(invoicing.create_invoice, "actor", "customer", "references"),
+    "invoice-issue": presented(invoicing.issue_invoice, "actor", "reference", issued_on="on_date"),
+    "invoice-show": call(invoicing.invoice_detail, "reference"),
+    "invoice-list": listed_kwargs(invoicing.list_invoices, customer_code="customer", status=None),
+    "invoice-void": presented(invoicing_payments.void_invoice, "actor", "reference", reason=None),
+    "invoice-pay": lambda a, s: invoicing_payments.record_payment(
+        s, a.actor, a.reference, **amount_cents(a), paid_on=a.on_date, method=a.method
+    ).to_dict(),
+    "invoice-credit": lambda a, s: invoicing_payments.credit_note(
+        s, a.actor, a.reference, **amount_cents(a), reason=a.reason, issued_on=a.on_date
+    ).to_dict(),
+    "invoice-overdue": call(invoicing_reports.overdue_invoices, "on_date"),
+    "customer-statement": call(
+        invoicing_reports.customer_statement, "customer", "from_date", "to_date"
+    ),
+    "invoice-report": call(invoicing_reports.invoicing_report, "from_date", "to_date"),
+    "invoice-aging": call(invoicing_reports.invoice_aging, "on_date"),
     "terminal-add": lambda a, s: freight_terminals.add_terminal(
         s,
         a.actor,
@@ -153,11 +123,15 @@ FREIGHT_COMMANDS: dict[str, Handler] = {
         handling_fee_cents_per_tonne=_fee_cents(a.handling_fee, "handling-fee"),
         dwell_fee_cents_per_tonne_day=_fee_cents(a.dwell_fee, "dwell-fee"),
     ).to_dict(),
-    "terminal-list": lambda a, s: dicts(freight_terminals.list_terminals(s, status=a.status)),
-    "terminal-close": _terminal_status("closed"),
-    "terminal-reopen": _terminal_status("active"),
+    "terminal-list": listed_kwargs(freight_terminals.list_terminals, status=None),
+    "terminal-close": _status(freight_terminals.set_terminal_status, "closed", "code"),
+    "terminal-reopen": _status(freight_terminals.set_terminal_status, "active", "code"),
     "section-capacity": call(
-        freight_terminals.set_section_capacity, "actor", "origin", "destination", capacity_kg=None
+        freight_terminals.set_section_capacity,
+        "actor",
+        "origin",
+        "destination",
+        capacity_kg=None,
     ),
     "flow-plan": lambda a, s: freight_flows.plan_flow(
         s,
@@ -171,19 +145,26 @@ FREIGHT_COMMANDS: dict[str, Handler] = {
         hazard_class=a.hazard,
         customer_code=a.customer,
     ).to_dict(),
-    "flow-list": lambda a, s: dicts(
-        freight_flows.list_flows(s, status=a.status, planned_on=a.on_date)
-    ),
+    "flow-list": listed_kwargs(freight_flows.list_flows, status=None, planned_on="on_date"),
     "flow-show": call(freight_flows.flow_detail, "reference"),
     "flow-reroute": lambda a, s: freight_flows.reroute_flow(
         s, a.actor, a.reference, reason=a.note or ""
     ).to_dict(),
-    "flow-depart": _flow_transition("in_transit"),
-    "flow-arrive": _flow_transition("arrived"),
-    "flow-deliver": _flow_transition("delivered"),
-    "flow-cancel": _flow_transition("cancelled"),
-    "flow-hub-arrive": _hub_event("hub_arrived"),
-    "flow-hub-depart": _hub_event("hub_departed"),
+    **transition_table(
+        lambda a, s, target: _note_status(freight_flows.transition_flow, target)(a, s),
+        (
+            ("flow-depart", "in_transit"),
+            ("flow-arrive", "arrived"),
+            ("flow-deliver", "delivered"),
+            ("flow-cancel", "cancelled"),
+        ),
+    ),
+    **transition_table(
+        lambda a, s, kind: freight_flows.record_hub_event(
+            s, a.actor, a.reference, a.terminal, kind, event_on=a.on_date, note=a.note or ""
+        ),
+        (("flow-hub-arrive", "hub_arrived"), ("flow-hub-depart", "hub_departed")),
+    ),
     "flow-invoice": presented(freight_loads.invoice_flow, "actor", "reference"),
     "flow-report": call(freight_flow_reports.flow_report, "from_date", "to_date"),
     "load-create": presented(
@@ -195,9 +176,14 @@ FREIGHT_COMMANDS: dict[str, Handler] = {
         capacity_kg=None,
     ),
     "load-add": presented(freight_loads.add_flow_to_load, "actor", "reference", "flow"),
-    "load-seal": _load_transition("sealed"),
-    "load-depart": _load_transition("departed"),
-    "load-cancel": _load_transition("cancelled"),
+    **transition_table(
+        lambda a, s, target: _status(freight_loads.transition_load, target)(a, s),
+        (
+            ("load-seal", "sealed"),
+            ("load-depart", "departed"),
+            ("load-cancel", "cancelled"),
+        ),
+    ),
     "load-show": call(freight_loads.load_detail, "reference"),
-    "load-list": lambda a, s: dicts(freight_loads.list_loads(s, status=a.status)),
+    "load-list": listed_kwargs(freight_loads.list_loads, status=None),
 }

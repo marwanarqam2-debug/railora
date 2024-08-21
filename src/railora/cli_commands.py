@@ -41,6 +41,7 @@ from railora.cli_commands_performance import PERFORMANCE_COMMANDS
 from railora.cli_commands_power import POWER_COMMANDS
 from railora.cli_commands_station import STATION_COMMANDS
 from railora.cli_commands_structures import STRUCTURE_COMMANDS
+from railora.cli_commands_wagon import WAGON_COMMANDS
 from railora.cli_commands_welfare import WELFARE_COMMANDS
 from railora.cli_handlers import Handler, dicts, parse_weekdays
 from railora.store import Store
@@ -330,4 +331,5 @@ COMMANDS: dict[str, dict[str, Handler]] = {
     "passenger": PASSENGER_COMMANDS,
     "performance": PERFORMANCE_COMMANDS,
     "welfare": WELFARE_COMMANDS,
+    "wagon": WAGON_COMMANDS,
 }

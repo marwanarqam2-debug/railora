@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from railora import errors, freight_flows, invoicing, records, values
+from railora import dangerous_goods, errors, freight_flows, invoicing, records, values
 from railora.errors import ConflictError, StateError
 from railora.freight_terminals import terminal_corridor
 from railora.store import Store, utc_now_iso
@@ -26,16 +26,9 @@ LOAD_TRANSITIONS: errors.Transitions = {
     "departed": (),
     "cancelled": (),
 }
-# Pairs that may never share a wagonload, whichever order they arrive.
-_SEGREGATED = frozenset(
-    frozenset(pair)
-    for pair in (
-        ("explosive", "flammable"),
-        ("explosive", "corrosive"),
-        ("explosive", "toxic"),
-        ("flammable", "corrosive"),
-    )
-)
+# Segregation pairs are rule data now (dangerous_goods), seeded
+# with the pairs this module once hardcoded, so load and consist
+# checks can never drift apart.
 WAGON_CAPACITY_KG = 60000
 
 
@@ -160,18 +153,15 @@ def add_flow_to_load(
             )
         if existing is not None:
             store.execute("DELETE FROM freight_load_flows WHERE flow_id = ?", (flow.id,))
-        for member in store.fetchall(
-            "SELECT f.hazard_class AS hazard_class FROM freight_load_flows lf "
-            "JOIN freight_flows f ON f.id = lf.flow_id WHERE lf.load_id = ?",
-            (load.id,),
-        ):
-            pair = frozenset((str(member["hazard_class"]), flow.hazard_class))
-            if len(pair) == 2 and pair in _SEGREGATED:
-                raise ConflictError(
-                    f"{flow.hazard_class} freight segregates from "
-                    f"{member['hazard_class']} freight in one load",
-                    code="hazard_segregation",
-                )
+        member_hazards = [
+            str(member["hazard_class"])
+            for member in store.fetchall(
+                "SELECT f.hazard_class AS hazard_class FROM freight_load_flows lf "
+                "JOIN freight_flows f ON f.id = lf.flow_id WHERE lf.load_id = ?",
+                (load.id,),
+            )
+        ]
+        dangerous_goods.require_segregated(store, [*member_hazards, flow.hazard_class])
         if load.weight_kg + flow.weight_kg > load.capacity_kg:
             raise ConflictError(
                 f"load {load.reference} holds {load.capacity_kg} kg, {load.weight_kg} kg "

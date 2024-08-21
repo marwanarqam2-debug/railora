@@ -238,6 +238,19 @@ MIT. Copyright (c) 2022 Marwan Othman.
   currency from last-worked dates, a medical fitness expiry board,
   and digest/trend analytics with register export, with handbook,
   glossary and standards.
+- **Wagon fleet and freight terminal operations** — a fleet
+  register behind every wagon unit (type, tare, volume, brake and
+  coupler, loading gauge, owner, permitted hazards, inspection
+  interval) with whole compatibility judging, inspections, defects
+  on severity clocks and detentions barring assignment, loaded and
+  empty assignments with cycle times and empty-running shares,
+  terminal handling slots and bookings, shunting links and
+  second-person-authorised jobs, demurrage assessed once on
+  release, dangerous-goods segregation rules as data judged over
+  consists and loads with placarding, freight customer service
+  levels measured from the assignments themselves, and
+  utilisation/availability reporting with handbook, glossary and
+  standards.
 - **Data** — JSON export/import with per-row error reporting and a
   dry-run data-contract check (`validate-import`) that reports
   unknown fields, wrong types, duplicates and disagreeing rows by

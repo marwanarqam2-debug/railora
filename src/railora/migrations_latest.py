@@ -4,16 +4,29 @@ from __future__ import annotations
 
 from railora import migrations_sql as ms
 
+_VOCAB_KIND_MEDICAL = ms.checked("kind", "'medical', 'traction', 'route', 'safety', 'first_aid'")
+_VOCAB_CATEGORY_BAG = ms.checked(
+    "category",
+    "'bag', 'clothing', 'electronics', 'documents', 'keys', 'umbrella', 'jewellery', 'other'",
+)
+_VOCAB_STATUS_REQUESTED = ms.checked(
+    "status", "'requested', 'confirmed', 'completed', 'cancelled', 'no_show'", "requested"
+)
+_VOCAB_CAUSE_SIGNAL_FAILURE = ms.checked(
+    "cause",
+    "'signal_failure', 'track_defect', 'stock_failure', 'crew_shortage', "
+    "'weather', 'trespass', 'level_crossing', 'power_failure', 'other'",
+)
+
 LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         29,
         (
-            """
+            f"""
             CREATE TABLE crew_certifications (
                 id INTEGER PRIMARY KEY, crew_id INTEGER NOT NULL
                     REFERENCES crew_members(id) ON DELETE CASCADE,
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'medical', 'traction', 'route', 'safety', 'first_aid')),
+                {_VOCAB_KIND_MEDICAL}
                 issued_on TEXT NOT NULL, expires_on TEXT NOT NULL,
                 issuer TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'live'
@@ -31,13 +44,12 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         30,
         (
-            """
+            f"""
             CREATE TABLE loyalty_members (
                 id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
                 name TEXT NOT NULL, email TEXT NOT NULL,
                 joined_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'active'
-                    CHECK (status IN ('active', 'suspended')),
+                {ms.checked("status", "'active', 'suspended'", "active")}
                 created_at TEXT NOT NULL
             )
             """,
@@ -59,8 +71,7 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     REFERENCES loyalty_members(id) ON DELETE CASCADE,
                 value_cents INTEGER NOT NULL CHECK (value_cents > 0),
                 issued_on TEXT NOT NULL, expires_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'live'
-                    CHECK (status IN ('live', 'applied')),
+                {ms.checked("status", "'live', 'applied'", "live")}
                 applied_ticket TEXT, applied_on TEXT, created_at TEXT NOT NULL,
                 CHECK (expires_on > issued_on)
             )
@@ -72,12 +83,11 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         31,
         (
-            """
+            f"""
             CREATE TABLE catering_items (
                 id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
                 name TEXT NOT NULL,
-                category TEXT NOT NULL CHECK (category IN (
-                    'drink', 'food', 'snack', 'meal')),
+                {ms.checked("category", "'drink', 'food', 'snack', 'meal'")}
                 price_cents INTEGER NOT NULL CHECK (price_cents > 0),
                 active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
                 created_at TEXT NOT NULL
@@ -87,9 +97,8 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE catering_orders (
                 {ms.REFERENCE_ID}
                 ticket_reference TEXT NOT NULL,
-                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'placed' CHECK (status IN (
-                    'placed', 'prepared', 'delivered', 'cancelled')),
+                {ms.SERVICE_DAY}
+                {ms.checked("status", "'placed', 'prepared', 'delivered', 'cancelled'", "placed")}
                 placed_on TEXT NOT NULL, placed_by TEXT NOT NULL,
                 created_at TEXT NOT NULL
             )
@@ -114,16 +123,15 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             f"""
             CREATE TABLE lost_property (
                 {ms.REFERENCE_ID}
-                category TEXT NOT NULL CHECK (category IN (
-                    'bag', 'clothing', 'electronics', 'documents',
-                    'keys', 'umbrella', 'jewellery', 'other')),
-                description TEXT NOT NULL,
+                {_VOCAB_CATEGORY_BAG}
+                {ms.DESCRIPTION}
                 found_at_station TEXT NOT NULL REFERENCES stations(code),
                 found_on TEXT NOT NULL, service_code TEXT,
                 estimated_value_cents INTEGER NOT NULL DEFAULT 0
                     CHECK (estimated_value_cents >= 0),
-                status TEXT NOT NULL DEFAULT 'stored' CHECK (status IN (
-                    'stored', 'claim_pending', 'returned', 'disposed')),
+                {
+                ms.checked("status", "'stored', 'claim_pending', 'returned', 'disposed'", "stored")
+            }
                 registered_by TEXT NOT NULL, claimed_by TEXT, claim_proof TEXT,
                 returned_on TEXT, identification TEXT,
                 disposed_on TEXT, disposal_method TEXT,
@@ -141,14 +149,14 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE assistance_bookings (
                 {ms.REFERENCE_ID}
                 ticket_reference TEXT NOT NULL,
-                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'ramp', 'wheelchair_space', 'guidance', 'luggage', 'boarding')),
+                {ms.SERVICE_DAY}
+                {
+                ms.checked("kind", "'ramp', 'wheelchair_space', 'guidance', 'luggage', 'boarding'")
+            }
                 from_station TEXT NOT NULL REFERENCES stations(code),
                 to_station TEXT NOT NULL REFERENCES stations(code),
                 passenger_name TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN (
-                    'requested', 'confirmed', 'completed', 'cancelled', 'no_show')),
+                {_VOCAB_STATUS_REQUESTED}
                 requested_on TEXT NOT NULL, assigned_staff TEXT,
                 completed_by TEXT, created_at TEXT NOT NULL
             )
@@ -160,9 +168,9 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         34,
         (
-            """
+            f"""
             CREATE TABLE bike_capacity (
-                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
+                {ms.SERVICE_DAY}
                 spaces INTEGER NOT NULL CHECK (spaces BETWEEN 0 AND 100),
                 PRIMARY KEY (service_code, service_date)
             )
@@ -171,11 +179,12 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE bike_reservations (
                 {ms.REFERENCE_ID}
                 ticket_reference TEXT NOT NULL,
-                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
+                {ms.SERVICE_DAY}
                 origin_code TEXT NOT NULL, destination_code TEXT NOT NULL,
                 fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0),
-                status TEXT NOT NULL DEFAULT 'reserved' CHECK (status IN (
-                    'reserved', 'checked_in', 'cancelled', 'no_show')),
+                {
+                ms.checked("status", "'reserved', 'checked_in', 'cancelled', 'no_show'", "reserved")
+            }
                 booked_on TEXT NOT NULL, created_at TEXT NOT NULL
             )
             """,
@@ -189,14 +198,10 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             f"""
             CREATE TABLE disruptions (
                 {ms.REFERENCE_ID}
-                cause TEXT NOT NULL CHECK (cause IN (
-                    'signal_failure', 'track_defect', 'stock_failure',
-                    'crew_shortage', 'weather', 'trespass', 'level_crossing',
-                    'power_failure', 'other')),
-                severity TEXT NOT NULL CHECK (severity IN ('minor', 'major', 'severe')),
-                status TEXT NOT NULL DEFAULT 'declared' CHECK (status IN (
-                    'declared', 'active', 'resolved', 'cancelled')),
-                title TEXT NOT NULL,
+                {_VOCAB_CAUSE_SIGNAL_FAILURE}
+                {ms.checked("severity", "'minor', 'major', 'severe'")}
+                {ms.checked("status", "'declared', 'active', 'resolved', 'cancelled'", "declared")}
+                {ms.TITLE}
                 {ms.STATION_FK_NULL}
                 section_id INTEGER REFERENCES sections(id),
                 declared_on TEXT NOT NULL,
@@ -214,16 +219,14 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 disruption_id INTEGER NOT NULL
                     REFERENCES disruptions(id) ON DELETE CASCADE,
-                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
-                kind TEXT NOT NULL CHECK (kind IN (
-                    'cancel', 'short_turn', 'divert', 'retime')),
-                status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN (
-                    'planned', 'applied', 'withdrawn')),
+                {ms.SERVICE_DAY}
+                {ms.checked("kind", "'cancel', 'short_turn', 'divert', 'retime'")}
+                {ms.checked("status", "'planned', 'applied', 'withdrawn'", "planned")}
                 at_station TEXT REFERENCES stations(code),
                 via_station TEXT REFERENCES stations(code),
                 delay_min INTEGER NOT NULL DEFAULT 0
                     CHECK (delay_min BETWEEN 0 AND 720),
-                note TEXT NOT NULL DEFAULT '',
+                {ms.NOTE}
                 {ms.CREATED_END}
             )
             """,
@@ -232,14 +235,12 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.REFERENCE_ID}
                 disruption_id INTEGER NOT NULL
                     REFERENCES disruptions(id) ON DELETE CASCADE,
-                channel TEXT NOT NULL CHECK (channel IN (
-                    'station', 'onboard', 'online')),
+                {ms.checked("channel", "'station', 'onboard', 'online'")}
                 {ms.STATION_FK_NULL}
                 message TEXT NOT NULL,
                 issued_on TEXT NOT NULL,
                 issued_min INTEGER NOT NULL CHECK (issued_min BETWEEN 0 AND 1439),
-                status TEXT NOT NULL DEFAULT 'issued' CHECK (status IN (
-                    'issued', 'withdrawn')),
+                {ms.checked("status", "'issued', 'withdrawn'", "issued")}
                 issued_by TEXT NOT NULL, created_at TEXT NOT NULL
             )
             """,
@@ -255,16 +256,14 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         36,
         (
-            """
+            f"""
             CREATE TABLE seat_inventory (
-                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
-                travel_class TEXT NOT NULL
-                    CHECK (travel_class IN ('standard', 'first')),
+                {ms.SERVICE_DAY}
+                {ms.TRAVEL_CLASS}
                 capacity INTEGER NOT NULL CHECK (capacity >= 0),
                 overbook_allowance INTEGER NOT NULL DEFAULT 0
                     CHECK (overbook_allowance >= 0),
-                status TEXT NOT NULL DEFAULT 'open'
-                    CHECK (status IN ('open', 'closed')),
+                {ms.checked("status", "'open', 'closed'", "open")}
                 updated_by TEXT NOT NULL, updated_at TEXT NOT NULL,
                 PRIMARY KEY (service_code, service_date, travel_class)
             )
@@ -272,14 +271,12 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             f"""
             CREATE TABLE fare_buckets (
                 {ms.ID_PK}
-                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
-                travel_class TEXT NOT NULL
-                    CHECK (travel_class IN ('standard', 'first')),
+                {ms.SERVICE_DAY}
+                {ms.TRAVEL_CLASS}
                 bucket_code TEXT NOT NULL,
                 rank INTEGER NOT NULL CHECK (rank BETWEEN 1 AND 20),
                 booking_limit INTEGER NOT NULL CHECK (booking_limit >= 0),
-                status TEXT NOT NULL DEFAULT 'open'
-                    CHECK (status IN ('open', 'closed')),
+                {ms.checked("status", "'open', 'closed'", "open")}
                 UNIQUE (service_code, service_date, travel_class, bucket_code),
                 UNIQUE (service_code, service_date, travel_class, rank)
             )
@@ -288,9 +285,8 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE denied_boardings (
                 {ms.REFERENCE_ID}
                 ticket_reference TEXT NOT NULL UNIQUE,
-                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
-                travel_class TEXT NOT NULL
-                    CHECK (travel_class IN ('standard', 'first')),
+                {ms.SERVICE_DAY}
+                {ms.TRAVEL_CLASS}
                 compensation_cents INTEGER NOT NULL
                     CHECK (compensation_cents >= 0),
                 recorded_by TEXT NOT NULL, recorded_at TEXT NOT NULL
@@ -306,13 +302,12 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (
         37,
         (
-            """
+            f"""
             CREATE TABLE roster_periods (
                 id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
                 name TEXT NOT NULL,
                 starts_on TEXT NOT NULL, ends_on TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'draft'
-                    CHECK (status IN ('draft', 'published', 'locked')),
+                {ms.checked("status", "'draft', 'published', 'locked'", "draft")}
                 max_duty_min INTEGER NOT NULL DEFAULT 720
                     CHECK (max_duty_min BETWEEN 60 AND 960),
                 min_rest_min INTEGER NOT NULL DEFAULT 720
@@ -334,8 +329,7 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             CREATE TABLE roster_templates (
                 id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
                 name TEXT NOT NULL,
-                role TEXT NOT NULL
-                    CHECK (role IN ('driver', 'conductor', 'shunter')),
+                {ms.checked("role", "'driver', 'conductor', 'shunter'")}
                 pattern TEXT NOT NULL CHECK (length(pattern) = 7),
                 {ms.CREATED_END}
             )
@@ -356,15 +350,17 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             f"""
             CREATE TABLE duty_swap_requests (
                 {ms.REFERENCE_ID}
-                service_code TEXT NOT NULL, service_date TEXT NOT NULL,
+                {ms.SERVICE_DAY}
                 from_crew_id INTEGER NOT NULL
                     REFERENCES crew_members(id) ON DELETE CASCADE,
                 to_crew_id INTEGER NOT NULL
                     REFERENCES crew_members(id) ON DELETE CASCADE,
-                reason TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'requested'
-                    CHECK (status IN (
-                        'requested', 'approved', 'rejected', 'cancelled')),
+                {ms.REASON}
+                {
+                ms.checked(
+                    "status", "'requested', 'approved', 'rejected', 'cancelled'", "requested"
+                )
+            }
                 requested_by TEXT NOT NULL, decided_by TEXT,
                 decision_note TEXT, created_at TEXT NOT NULL,
                 decided_at TEXT,

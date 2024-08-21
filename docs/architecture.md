@@ -62,7 +62,15 @@ welfare (`fatigue_risk.py` rostered/actual risk scoring,
 welfare checks and support cases, `competence.py` assessments,
 knowledge currency and the medical board, `welfare_reports.py`
 digest, trend and register export, `welfare_reference.py`
-handbook/glossary/standards).
+handbook/glossary/standards); and wagon (`wagons.py` fleet
+register and compatibility, `wagon_inspections.py` inspections,
+defects and detentions, `wagon_cycles.py` loaded/empty assignments
+and cycle times, `terminal_ops.py` handling slots and bookings,
+`terminal_shunting.py` shunting links and jobs, `demurrage.py`
+demurrage assessments, `dangerous_goods.py` segregation rules judged over
+consists and loads, `freight_sla.py` customer service levels,
+`wagon_reports.py` utilisation, availability, digest and export,
+`wagon_reference.py` handbook/glossary/standards).
 Interchange
 splits the same way: `contract_validation.py` states the shared
 field-table judgement both data contracts read,
