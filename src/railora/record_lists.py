@@ -426,4 +426,11 @@ REFERENCE_TABLES = (
     "dg_segregation_rules",
     "freight_service_levels",
     "freight_sla_assessments",
+    "funding_tranches",
+    "renewal_candidates",
+    "candidate_assessments",
+    "capital_allocations",
+    "renewal_possession_links",
+    "renewal_deferrals",
+    "capital_spend",
 )
