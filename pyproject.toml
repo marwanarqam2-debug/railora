@@ -31,7 +31,8 @@ dev = [
     "pytest-cov>=4.0",
     "mypy>=0.991",
     "pip-audit>=2.4",
-    "build>=1.2,<2"
+    "build>=1.2,<2",
+    "ruff>=0.0.254,<0.9"
 ]
 
 [project.scripts]

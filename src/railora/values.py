@@ -424,3 +424,5 @@ def month_windows(first: date, last: date) -> list[tuple[date, date]]:
 # Report-envelope decorators live in report_decorators (split so
 # this module stays the value-parsing layer); re-exported here so
 # existing ``values.range_report`` call sites keep one surface.
+from railora.report_decorators import dated_report as dated_report  # noqa: E402
+from railora.report_decorators import range_report as range_report  # noqa: E402
