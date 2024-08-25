@@ -21,9 +21,12 @@ from datetime import date, timedelta
 
 from railora import freight, records, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.invoicing_customers import (
-    get_customer,
-)
+from railora.invoicing_customers import CUSTOMER_STATUSES as CUSTOMER_STATUSES
+from railora.invoicing_customers import FreightCustomer as FreightCustomer
+from railora.invoicing_customers import add_customer as add_customer
+from railora.invoicing_customers import get_customer
+from railora.invoicing_customers import list_customers as list_customers
+from railora.invoicing_customers import set_customer_status as set_customer_status
 from railora.store import Store, utc_now_iso
 
 INVOICE_STATUSES = ("draft", "issued", "part_paid", "paid", "void")
@@ -184,10 +187,8 @@ def create_invoice(
                     invoice_id,
                     consignment.id,
                     consignment.total_cents,
-                    (
-                        f"{consignment.commodity} {consignment.origin_code}->"
-                        f"{consignment.destination_code} {consignment.weight_kg}kg"
-                    ),
+                    f"{consignment.commodity} {consignment.origin_code}->"
+                    f"{consignment.destination_code} {consignment.weight_kg}kg",
                 ),
             )
         store.audit(

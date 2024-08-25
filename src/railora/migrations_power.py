@@ -37,23 +37,15 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # How a unit collects current and how much it may draw.
             # An electric unit that states none of this cannot be
             # judged compatible with any electrical section.
-            (
-                "ALTER TABLE stock_units ADD COLUMN collector_kind TEXT NOT NULL "
-                "DEFAULT 'none' CHECK (collector_kind IN "
-                "('none', 'pantograph', 'third_rail_shoe', 'dual'))"
-            ),
-            (
-                "ALTER TABLE stock_units ADD COLUMN supply_voltage_v INTEGER NOT NULL "
-                "DEFAULT 0 CHECK (supply_voltage_v BETWEEN 0 AND 50000)"
-            ),
-            (
-                "ALTER TABLE stock_units ADD COLUMN max_current_a INTEGER NOT NULL "
-                "DEFAULT 0 CHECK (max_current_a BETWEEN 0 AND 10000)"
-            ),
-            (
-                "ALTER TABLE stock_units ADD COLUMN rated_power_kw INTEGER NOT NULL "
-                "DEFAULT 0 CHECK (rated_power_kw BETWEEN 0 AND 20000)"
-            ),
+            "ALTER TABLE stock_units ADD COLUMN collector_kind TEXT NOT NULL "
+            "DEFAULT 'none' CHECK (collector_kind IN "
+            "('none', 'pantograph', 'third_rail_shoe', 'dual'))",
+            "ALTER TABLE stock_units ADD COLUMN supply_voltage_v INTEGER NOT NULL "
+            "DEFAULT 0 CHECK (supply_voltage_v BETWEEN 0 AND 50000)",
+            "ALTER TABLE stock_units ADD COLUMN max_current_a INTEGER NOT NULL "
+            "DEFAULT 0 CHECK (max_current_a BETWEEN 0 AND 10000)",
+            "ALTER TABLE stock_units ADD COLUMN rated_power_kw INTEGER NOT NULL "
+            "DEFAULT 0 CHECK (rated_power_kw BETWEEN 0 AND 20000)",
             # Feeder stations: the grid connection. Firm capacity is
             # what remains with the largest transformer out of
             # service (N-1); demand is judged against both figures.
@@ -178,30 +170,18 @@ POWER_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (result = 'pass' OR findings <> '')
             )
             """,
-            (
-                "CREATE INDEX electrical_sections_section_idx "
-                "ON electrical_sections(section_id, start_chainage_m)"
-            ),
-            (
-                "CREATE INDEX electrical_sections_feeder_idx "
-                "ON electrical_sections(feeder_code, status)"
-            ),
-            (
-                "CREATE INDEX isolation_permits_electrical_idx "
-                "ON isolation_permits(electrical_code, status)"
-            ),
-            (
-                "CREATE INDEX isolation_permits_possession_idx "
-                "ON isolation_permits(possession_id, status)"
-            ),
-            (
-                "CREATE INDEX power_events_electrical_idx "
-                "ON power_events(electrical_code, occurred_on)"
-            ),
-            (
-                "CREATE INDEX pantograph_inspections_unit_idx "
-                "ON pantograph_inspections(unit_id, inspected_on)"
-            ),
+            "CREATE INDEX electrical_sections_section_idx "
+            "ON electrical_sections(section_id, start_chainage_m)",
+            "CREATE INDEX electrical_sections_feeder_idx "
+            "ON electrical_sections(feeder_code, status)",
+            "CREATE INDEX isolation_permits_electrical_idx "
+            "ON isolation_permits(electrical_code, status)",
+            "CREATE INDEX isolation_permits_possession_idx "
+            "ON isolation_permits(possession_id, status)",
+            "CREATE INDEX power_events_electrical_idx "
+            "ON power_events(electrical_code, occurred_on)",
+            "CREATE INDEX pantograph_inspections_unit_idx "
+            "ON pantograph_inspections(unit_id, inspected_on)",
         ),
     ),
 )

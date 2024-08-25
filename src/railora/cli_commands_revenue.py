@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 
+import railora.revenue as revenue
 import railora.revenue_allocation as allocation
 import railora.revenue_analytics as analytics
 import railora.revenue_contract as contract
@@ -16,7 +17,6 @@ import railora.revenue_reference as reference
 import railora.revenue_reports as reports
 import railora.revenue_scenarios as scenarios
 from railora import cli_handlers as handlers
-from railora import revenue
 from railora.store import Store
 from railora.values import parse_money_cents
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from railora import records, stock, ticket_changes, timetable, values
 from railora.errors import ConflictError, StateError, ValidationError
+from railora.inventory_sales import CLASSES as CLASSES
 from railora.inventory_sales import (
     bucket_rows,
     inventory_row,

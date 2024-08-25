@@ -7,7 +7,8 @@ step with the leaf that shows it and the refusal that guards it.
 
 from __future__ import annotations
 
-from railora import reference_table, values
+import railora.reference_table as reference_table
+import railora.values as values
 
 TRAINING_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
     {

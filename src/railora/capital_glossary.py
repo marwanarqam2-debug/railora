@@ -6,7 +6,8 @@ each term is pinned to the meaning refusals and boards use.
 
 from __future__ import annotations
 
-from railora import reference_table, values
+import railora.reference_table as reference_table
+import railora.values as values
 
 GLOSSARY: dict[str, values.Report] = reference_table.glossary_table(
     {

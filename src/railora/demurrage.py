@@ -12,7 +12,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from railora import errors, records, values, wagon_cycles
+import railora.errors as errors
+from railora import records, values, wagon_cycles
 from railora.records import insert_register, money_fields
 from railora.store import Store
 

@@ -459,3 +459,5 @@ def linked_defect_id(store: Store, defect_reference: str | None, structure_code:
 
 
 # Unit-fit judgement lives in structure_fit; re-exported here.
+from railora.structure_fit import check_unit as check_unit
+from railora.structure_fit import unit_fit_problems as unit_fit_problems

@@ -5,21 +5,19 @@ from __future__ import annotations
 import argparse
 from typing import TypedDict
 
-from railora import (
-    station_care,
-    station_cleaning,
-    station_crowd,
-    station_digest,
-    station_dispatch,
-    station_evacuation,
-    station_gateline,
-    station_handbook,
-    station_information,
-    station_readiness,
-    station_scorecard,
-    station_snapshot,
-    station_staffing,
-)
+import railora.station_care as station_care
+import railora.station_cleaning as station_cleaning
+import railora.station_crowd as station_crowd
+import railora.station_digest as station_digest
+import railora.station_dispatch as station_dispatch
+import railora.station_evacuation as station_evacuation
+import railora.station_gateline as station_gateline
+import railora.station_handbook as station_handbook
+import railora.station_information as station_information
+import railora.station_readiness as station_readiness
+import railora.station_scorecard as station_scorecard
+import railora.station_snapshot as station_snapshot
+import railora.station_staffing as station_staffing
 from railora.cli_handlers import (
     Handler,
     call,

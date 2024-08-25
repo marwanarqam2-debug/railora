@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import argparse
 
+import railora.competence as competence
+import railora.crew_welfare as crew_welfare
 import railora.fatigue_patterns as patterns
 import railora.fatigue_reports as reports
 import railora.fatigue_risk as risk
 import railora.welfare_reference as reference
 import railora.welfare_reports as analytics
 from railora import cli_handlers as handlers
-from railora import competence, crew_welfare
 from railora.store import Store
 
 

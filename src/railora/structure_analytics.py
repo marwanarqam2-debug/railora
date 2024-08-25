@@ -21,16 +21,18 @@ from collections import Counter
 from datetime import date
 from typing import cast
 
-from railora import (
-    records,
-    structure_events,
-    structure_inspections,
-    structure_restrictions,
-    structure_systems,
-    structures,
-    values,
-)
+import railora.structure_events as structure_events
+import railora.structure_inspections as structure_inspections
+import railora.structure_restrictions as structure_restrictions
+import railora.structure_systems as structure_systems
+from railora import records, structures, values
 from railora.store import Store
+from railora.structure_trends import age_profile as age_profile
+from railora.structure_trends import defect_recurrence as defect_recurrence
+from railora.structure_trends import findings_trend as findings_trend
+from railora.structure_trends import restriction_audit as restriction_audit
+from railora.structure_trends import system_reliability as system_reliability
+from railora.structure_trends import works_variance as works_variance
 
 _AGE_BUCKETS = ((30, "0-30"), (90, "31-90"), (180, "91-180"), (365, "181-365"))
 

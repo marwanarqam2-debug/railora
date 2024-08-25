@@ -11,15 +11,17 @@ refusal stay aligned.
 
 from __future__ import annotations
 
-from railora import reference_table, revenue, values
+import railora.reference_table as reference_table
+import railora.revenue as revenue
+import railora.values as values
 from railora import revenue_allocation as allocation
 from railora import revenue_corporate as corporate
 from railora import revenue_links as links
 from railora import revenue_pricing as pricing
 from railora import revenue_quotas as quotas
 from railora import revenue_scenarios as scenarios
-from railora.revenue_glossary import GLOSSARY
-from railora.revenue_handbook import HANDBOOK
+from railora.revenue_glossary import GLOSSARY as GLOSSARY
+from railora.revenue_handbook import HANDBOOK as HANDBOOK
 from railora.revenue_standards_more import more_standards
 
 

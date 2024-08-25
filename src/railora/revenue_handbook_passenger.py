@@ -8,7 +8,8 @@ so explanations are reproducible rather than improvised.
 
 from __future__ import annotations
 
-from railora import reference_table, values
+import railora.reference_table as reference_table
+import railora.values as values
 
 PASSENGER_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
     {
@@ -101,10 +102,8 @@ PASSENGER_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
                 "they will not beat is not a saving however it is "
                 "presented; say so and sell singles."
             ),
-            (
-                "revenue pass-compare ADV21 ALP CRD --travel 2027-02-01 "
-                "--purchase 2027-01-01 --duration-days 30 --trips-per-week 5"
-            ),
+            "revenue pass-compare ADV21 ALP CRD --travel 2027-02-01 "
+            "--purchase 2027-01-01 --duration-days 30 --trips-per-week 5",
         ),
         "group_booking_answer": (
             "Answering a group booking",
@@ -113,10 +112,8 @@ PASSENGER_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
                 "quota judged for every seat. Split parties hear it "
                 "before payment, with the next fare offered."
             ),
-            (
-                "revenue group-quote ADV21 ALP CRD --travel 2027-02-01 "
-                "--purchase 2027-01-01 --party 12 --service IC1"
-            ),
+            "revenue group-quote ADV21 ALP CRD --travel 2027-02-01 "
+            "--purchase 2027-01-01 --party 12 --service IC1",
         ),
         "corporate_traveller_answer": (
             "Answering a corporate traveller",

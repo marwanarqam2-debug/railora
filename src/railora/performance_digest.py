@@ -18,15 +18,13 @@ be on the page and in what order.
 
 from __future__ import annotations
 
-from railora import (
-    delay_attribution,
-    performance_compensation,
-    performance_plans,
-    performance_regimes,
-    performance_reports,
-    punctuality,
-    values,
-)
+import railora.delay_attribution as delay_attribution
+import railora.performance_compensation as performance_compensation
+import railora.performance_plans as performance_plans
+import railora.performance_regimes as performance_regimes
+import railora.performance_reports as performance_reports
+import railora.punctuality as punctuality
+from railora import values
 from railora.store import Store
 
 #: Coverage below this percent earns an attention entry: the

@@ -12,14 +12,10 @@ from __future__ import annotations
 from collections import Counter
 from datetime import date
 
-from railora import (
-    records,
-    structure_inspections,
-    structure_restrictions,
-    structure_systems,
-    structures,
-    values,
-)
+import railora.structure_inspections as structure_inspections
+import railora.structure_restrictions as structure_restrictions
+import railora.structure_systems as structure_systems
+from railora import records, structures, values
 from railora.store import Store
 
 

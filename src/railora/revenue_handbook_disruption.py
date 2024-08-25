@@ -8,7 +8,8 @@ in disruption, stated before the next difficult day arrives.
 
 from __future__ import annotations
 
-from railora import reference_table, values
+import railora.reference_table as reference_table
+import railora.values as values
 
 DISRUPTION_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
     {
@@ -119,10 +120,8 @@ DISRUPTION_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
                 "arithmetic, not sympathy, set any extension "
                 "offer the railway chooses to make."
             ),
-            (
-                "revenue pass-compare ADV21 ALP CRD --travel 2027-03-01 "
-                "--purchase 2027-02-01 --duration-days 30 --trips-per-week 4"
-            ),
+            "revenue pass-compare ADV21 ALP CRD --travel 2027-03-01 "
+            "--purchase 2027-02-01 --duration-days 30 --trips-per-week 4",
         ),
         "group_travel_rebooked_together": (
             "Rebooking a group together",
@@ -133,10 +132,8 @@ DISRUPTION_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
                 "decision disguised as a fare. The group quote "
                 "refuses whole or prices whole, before payment."
             ),
-            (
-                "revenue group-quote ADV21 ALP CRD --travel 2027-02-08 "
-                "--purchase 2027-02-01 --party 18 --service IC1"
-            ),
+            "revenue group-quote ADV21 ALP CRD --travel 2027-02-08 "
+            "--purchase 2027-02-01 --party 18 --service IC1",
         ),
         "channel_messages_matching_prices": (
             "Channel messages matching live prices",

@@ -11,8 +11,8 @@ import railora.performance_plans as plans
 import railora.performance_reference as reference
 import railora.performance_regimes as regimes
 import railora.performance_reports as reports
+import railora.punctuality as punctuality
 from railora import cli_handlers as handlers
-from railora import punctuality
 from railora.errors import ValidationError
 from railora.store import Store
 from railora.values import parse_milli, parse_money_cents

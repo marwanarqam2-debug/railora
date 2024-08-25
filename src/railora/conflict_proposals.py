@@ -168,10 +168,8 @@ def _shift_proposals(
         plans.append(
             (
                 "hold",
-                (
-                    f"hold {{code}} {{minutes}} minutes at {station_code} "
-                    "so the opposing train clears first"
-                ),
+                f"hold {{code}} {{minutes}} minutes at {station_code} "
+                "so the opposing train clears first",
                 2.0,
                 {"station": station_code},
                 [

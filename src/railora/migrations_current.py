@@ -27,10 +27,8 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             # priced and carbon-costed at record time. Units gain a
             # regenerative-braking flag so a regen credit can only be
             # claimed where the stock supports it.
-            (
-                "ALTER TABLE stock_units ADD COLUMN regenerative INTEGER "
-                "NOT NULL DEFAULT 0 CHECK (regenerative IN (0, 1))"
-            ),
+            "ALTER TABLE stock_units ADD COLUMN regenerative INTEGER "
+            "NOT NULL DEFAULT 0 CHECK (regenerative IN (0, 1))",
             """
             CREATE TABLE energy_rates (
                 kind TEXT PRIMARY KEY CHECK (kind IN ('electric', 'diesel')),
@@ -43,14 +41,10 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 updated_by TEXT NOT NULL, updated_at TEXT NOT NULL
             )
             """,
-            (
-                "INSERT INTO energy_rates VALUES "
-                "('electric', 12000, 18, 420, 'system', '2026-01-01T00:00:00+00:00')"
-            ),
-            (
-                "INSERT INTO energy_rates VALUES "
-                "('diesel', 2500, 110, 2680, 'system', '2026-01-01T00:00:00+00:00')"
-            ),
+            "INSERT INTO energy_rates VALUES "
+            "('electric', 12000, 18, 420, 'system', '2026-01-01T00:00:00+00:00')",
+            "INSERT INTO energy_rates VALUES "
+            "('diesel', 2500, 110, 2680, 'system', '2026-01-01T00:00:00+00:00')",
             f"""
             CREATE TABLE energy_meters (
                 {ms.CODE_PK}
@@ -64,14 +58,10 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK ((kind = 'unit') = (unit_id IS NOT NULL))
             )
             """,
-            (
-                "CREATE UNIQUE INDEX energy_meters_section_idx "
-                "ON energy_meters(section_id) WHERE section_id IS NOT NULL AND status = 'active'"
-            ),
-            (
-                "CREATE UNIQUE INDEX energy_meters_unit_idx "
-                "ON energy_meters(unit_id) WHERE unit_id IS NOT NULL AND status = 'active'"
-            ),
+            "CREATE UNIQUE INDEX energy_meters_section_idx "
+            "ON energy_meters(section_id) WHERE section_id IS NOT NULL AND status = 'active'",
+            "CREATE UNIQUE INDEX energy_meters_unit_idx "
+            "ON energy_meters(unit_id) WHERE unit_id IS NOT NULL AND status = 'active'",
             f"""
             CREATE TABLE energy_readings (
                 id INTEGER PRIMARY KEY, meter_code TEXT NOT NULL
@@ -271,20 +261,14 @@ CURRENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK ((status = 'repaired') = (repaired_on IS NOT NULL))
             )
             """,
-            (
-                "CREATE INDEX inspection_shifts_inspector_idx "
-                "ON inspection_shifts(inspector_code, shift_date, starts_min)"
-            ),
+            "CREATE INDEX inspection_shifts_inspector_idx "
+            "ON inspection_shifts(inspector_code, shift_date, starts_min)",
             "CREATE INDEX inspection_shifts_service_idx ON inspection_shifts(service_id)",
             "CREATE INDEX ticket_inspections_shift_idx ON ticket_inspections(shift_id, id)",
-            (
-                "CREATE INDEX ticket_inspections_passenger_idx "
-                "ON ticket_inspections(passenger_name, checked_on)"
-            ),
-            (
-                "CREATE INDEX validator_faults_station_idx "
-                "ON validator_faults(station_code, status, reported_on)"
-            ),
+            "CREATE INDEX ticket_inspections_passenger_idx "
+            "ON ticket_inspections(passenger_name, checked_on)",
+            "CREATE INDEX validator_faults_station_idx "
+            "ON validator_faults(station_code, status, reported_on)",
         ),
     ),
 )

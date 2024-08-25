@@ -108,14 +108,10 @@ CAPACITY_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (status <> 'active' OR approved_by IS NOT NULL)
             )
             """,
-            (
-                "CREATE INDEX capacity_profiles_section_idx "
-                "ON capacity_profiles(section_id, status, period_kind)"
-            ),
-            (
-                "CREATE INDEX capacity_profiles_validity_idx "
-                "ON capacity_profiles(status, valid_from, valid_to)"
-            ),
+            "CREATE INDEX capacity_profiles_section_idx "
+            "ON capacity_profiles(section_id, status, period_kind)",
+            "CREATE INDEX capacity_profiles_validity_idx "
+            "ON capacity_profiles(status, valid_from, valid_to)",
             # A path request: one operator asking for one journey
             # on one date, inside an earliest/latest departure
             # window with a desired departure. Priority orders
@@ -146,10 +142,8 @@ CAPACITY_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             "CREATE INDEX path_requests_day_idx ON path_requests(travel_date, status, priority)",
-            (
-                "CREATE INDEX path_requests_route_idx "
-                "ON path_requests(origin_code, destination_code, travel_date)"
-            ),
+            "CREATE INDEX path_requests_route_idx "
+            "ON path_requests(origin_code, destination_code, travel_date)",
             # One leg of a path request, frozen at submission from
             # the shortest route at minimum running time plus the
             # profile buffer, so the conflict depth judged then
@@ -170,10 +164,8 @@ CAPACITY_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (from_code <> to_code)
             )
             """,
-            (
-                "CREATE INDEX path_request_legs_section_idx "
-                "ON path_request_legs(section_id, entry_min)"
-            ),
+            "CREATE INDEX path_request_legs_section_idx "
+            "ON path_request_legs(section_id, entry_min)",
             # A capacity allocation: how one window on one section
             # on one date divides its paths between passenger,
             # freight, empty-stock and engineering use, with a
@@ -199,10 +191,8 @@ CAPACITY_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (status <> 'approved' OR approved_by IS NOT NULL)
             )
             """,
-            (
-                "CREATE INDEX capacity_allocations_section_idx "
-                "ON capacity_allocations(section_id, alloc_date, status)"
-            ),
+            "CREATE INDEX capacity_allocations_section_idx "
+            "ON capacity_allocations(section_id, alloc_date, status)",
             # An enhancement proposal: what buying capacity would
             # take -- added paths per hour, capital cost, annual
             # benefit -- appraised before approval so the payback
@@ -226,10 +216,8 @@ CAPACITY_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             "CREATE INDEX enhancement_proposals_status_idx ON enhancement_proposals(status, kind)",
-            (
-                "CREATE INDEX enhancement_proposals_section_idx "
-                "ON enhancement_proposals(section_id, status)"
-            ),
+            "CREATE INDEX enhancement_proposals_section_idx "
+            "ON enhancement_proposals(section_id, status)",
             # An engineering-access plan: a closure window judged
             # against the paths it displaces, optionally naming
             # the possession that carries it. The trade-off --
@@ -253,10 +241,8 @@ CAPACITY_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     OR approved_by IS NOT NULL)
             )
             """,
-            (
-                "CREATE INDEX engineering_access_section_idx "
-                "ON engineering_access(section_id, access_date, status)"
-            ),
+            "CREATE INDEX engineering_access_section_idx "
+            "ON engineering_access(section_id, access_date, status)",
             "CREATE INDEX engineering_access_day_idx ON engineering_access(access_date, status)",
             # A robustness assessment: one service's buffer
             # position frozen as judged -- total and minimum
@@ -282,14 +268,10 @@ CAPACITY_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (min_buffer_min <= total_buffer_min)
             )
             """,
-            (
-                "CREATE INDEX robustness_assessments_service_idx "
-                "ON robustness_assessments(service_code, service_date, status)"
-            ),
-            (
-                "CREATE INDEX robustness_assessments_day_idx "
-                "ON robustness_assessments(assessed_on, rating, status)"
-            ),
+            "CREATE INDEX robustness_assessments_service_idx "
+            "ON robustness_assessments(service_code, service_date, status)",
+            "CREATE INDEX robustness_assessments_day_idx "
+            "ON robustness_assessments(assessed_on, rating, status)",
         ),
     ),
 )

@@ -17,8 +17,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TypeVar
 
-from typing_extensions import Self
-
 from railora import values
 from railora.errors import (
     IntegrityConflictError,
@@ -62,7 +60,7 @@ class Store:
     def close(self) -> None:
         self._conn.close()
 
-    def __enter__(self) -> Self:
+    def __enter__(self) -> Store:
         return self
 
     def __exit__(self, *exc: object) -> None:

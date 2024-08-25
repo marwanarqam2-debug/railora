@@ -7,7 +7,8 @@ the reference module serves this table whole, by topic or by search.
 
 from __future__ import annotations
 
-from railora import reference_table, values
+import railora.reference_table as reference_table
+import railora.values as values
 from railora.capital_handbook_more import MORE_TOPICS
 
 _BASE: dict[str, values.Report] = reference_table.handbook_table(

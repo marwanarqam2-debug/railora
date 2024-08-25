@@ -43,10 +43,8 @@ def _orphan_checks(
             table,
             column,
             # Identifiers are declared above / from the schema.
-            (
-                f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
-                f'AND "{column}" NOT IN (SELECT code FROM "{target}")'
-            ),
+            f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
+            f'AND "{column}" NOT IN (SELECT code FROM "{target}")',
         )
         for column, declared in references.items()
         for table, columns in schema.items()

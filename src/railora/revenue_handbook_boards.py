@@ -8,7 +8,8 @@ so a partial answer is read as a work list rather than a fault.
 
 from __future__ import annotations
 
-from railora import reference_table, values
+import railora.reference_table as reference_table
+import railora.values as values
 
 BOARD_TOPICS: dict[str, values.Report] = reference_table.handbook_table(
     {

@@ -72,7 +72,7 @@ def flow_report(store: Store, from_date: str, to_date: str) -> values.Report:
         bottlenecks.append(
             {
                 "section_id": section.id,
-                "section": f"{section.from_code}-{section.to_code}",
+                "section": "-".join((section.from_code, section.to_code)),
                 "weight_kg": used,
                 "capacity_kg": capacity,
                 "utilization_percent": values.ratio_percent(used, capacity) or 0.0,

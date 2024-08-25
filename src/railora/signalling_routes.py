@@ -101,20 +101,16 @@ def route_conflicts(
         (
             "route",
             "reference",
-            (
-                "SELECT reference FROM interlocking_routes WHERE section_id = ? "
-                "AND status = 'set' AND route_date = ? AND start_min < ? AND ? < end_min"
-            ),
+            "SELECT reference FROM interlocking_routes WHERE section_id = ? "
+            "AND status = 'set' AND route_date = ? AND start_min < ? AND ? < end_min",
             "route {value} is already set then",
         ),
         (
             "possession",
             "possession_id",
-            (
-                "SELECT id AS possession_id FROM possessions WHERE section_id = ? "
-                "AND status IN ('approved', 'active') AND possession_date = ? "
-                "AND start_min < ? AND ? < end_min"
-            ),
+            "SELECT id AS possession_id FROM possessions WHERE section_id = ? "
+            "AND status IN ('approved', 'active') AND possession_date = ? "
+            "AND start_min < ? AND ? < end_min",
             "possession {value} closes this section then",
         ),
     )

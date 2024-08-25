@@ -216,16 +216,12 @@ DIAGRAM_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX unit_diagrams_unit_idx ON unit_diagrams(unit_id, diagram_date, status)",
             "CREATE INDEX diagram_legs_diagram_idx ON diagram_legs(diagram_id, seq)",
             "CREATE INDEX diagram_legs_service_idx ON diagram_legs(service_id)",
-            (
-                "CREATE INDEX maintenance_windows_unit_idx "
-                "ON maintenance_windows(unit_id, starts_on, status)"
-            ),
+            "CREATE INDEX maintenance_windows_unit_idx "
+            "ON maintenance_windows(unit_id, starts_on, status)",
             "CREATE INDEX diagram_swaps_service_idx ON diagram_swaps(service_id, status)",
             "CREATE INDEX short_formations_service_idx ON short_formations(service_id, status)",
-            (
-                "CREATE INDEX diagram_crew_links_diagram_idx "
-                "ON diagram_crew_links(diagram_id, from_seq)"
-            ),
+            "CREATE INDEX diagram_crew_links_diagram_idx "
+            "ON diagram_crew_links(diagram_id, from_seq)",
         ),
     ),
 )

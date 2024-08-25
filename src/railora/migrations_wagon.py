@@ -149,10 +149,8 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (next_due_on >= inspected_on)
             )
             """,
-            (
-                "CREATE INDEX wagon_inspections_unit_idx "
-                "ON wagon_inspections(unit_id, inspected_on DESC)"
-            ),
+            "CREATE INDEX wagon_inspections_unit_idx "
+            "ON wagon_inspections(unit_id, inspected_on DESC)",
             "CREATE INDEX wagon_inspections_due_idx ON wagon_inspections(next_due_on, result)",
             # A defect found on a wagon, owned to a due date and
             # closed only with rectification evidence, or deferred
@@ -193,10 +191,8 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (released_on IS NULL OR released_on >= detained_on)
             )
             """,
-            (
-                "CREATE INDEX wagon_detentions_unit_idx "
-                "ON wagon_detentions(unit_id, status, detained_on)"
-            ),
+            "CREATE INDEX wagon_detentions_unit_idx "
+            "ON wagon_detentions(unit_id, status, detained_on)",
             # One loaded or empty movement of one wagon between two
             # terminals, optionally the wagon behind a freight flow
             # and for a named customer. Planned dates judge the
@@ -231,14 +227,10 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     OR released_on >= arrived_on)
             )
             """,
-            (
-                "CREATE INDEX wagon_assignments_unit_idx "
-                "ON wagon_assignments(unit_id, status, planned_depart_on)"
-            ),
-            (
-                "CREATE INDEX wagon_assignments_customer_idx "
-                "ON wagon_assignments(customer_code, planned_arrive_on)"
-            ),
+            "CREATE INDEX wagon_assignments_unit_idx "
+            "ON wagon_assignments(unit_id, status, planned_depart_on)",
+            "CREATE INDEX wagon_assignments_customer_idx "
+            "ON wagon_assignments(customer_code, planned_arrive_on)",
             "CREATE INDEX wagon_assignments_flow_idx ON wagon_assignments(flow_id)",
             # A terminal handling slot: a dated clock window in
             # which a stated number of wagons can be loaded,
@@ -257,10 +249,8 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {_WINDOW_CHECK}
             )
             """,
-            (
-                "CREATE INDEX terminal_slots_day_idx "
-                "ON terminal_handling_slots(terminal_code, slot_date, kind)"
-            ),
+            "CREATE INDEX terminal_slots_day_idx "
+            "ON terminal_handling_slots(terminal_code, slot_date, kind)",
             f"""
             CREATE TABLE terminal_slot_bookings (
                 {ms.REFERENCE_ID}
@@ -309,14 +299,10 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {_WINDOW_CHECK}
             )
             """,
-            (
-                "CREATE INDEX terminal_shunt_jobs_link_idx "
-                "ON terminal_shunt_jobs(link_id, planned_on, status)"
-            ),
-            (
-                "CREATE INDEX terminal_shunt_jobs_unit_idx "
-                "ON terminal_shunt_jobs(unit_id, planned_on, status)"
-            ),
+            "CREATE INDEX terminal_shunt_jobs_link_idx "
+            "ON terminal_shunt_jobs(link_id, planned_on, status)",
+            "CREATE INDEX terminal_shunt_jobs_unit_idx "
+            "ON terminal_shunt_jobs(unit_id, planned_on, status)",
             # Demurrage: free days after arrival, then a daily rate
             # until release. Assessed once per assignment, waived
             # only by a second person with a reason, settled or
@@ -362,26 +348,22 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (rule <> 'separation' OR separation_wagons >= 1)
             )
             """,
-            (
-                "CREATE UNIQUE INDEX dg_rules_pair_idx ON dg_segregation_rules"
-                "(hazard_a, hazard_b) WHERE status = 'active'"
-            ),
-            (
-                "INSERT INTO dg_segregation_rules(reference, hazard_a, hazard_b, "
-                "rule, separation_wagons, note, status, created_by, created_at) VALUES "
-                "('DGSEED0001', 'explosive', 'flammable', 'forbidden', 0, "
-                "'seeded from wagonload segregation', 'active', 'system', "
-                "'2026-01-01T00:00:00+00:00'), "
-                "('DGSEED0002', 'corrosive', 'explosive', 'forbidden', 0, "
-                "'seeded from wagonload segregation', 'active', 'system', "
-                "'2026-01-01T00:00:00+00:00'), "
-                "('DGSEED0003', 'explosive', 'toxic', 'forbidden', 0, "
-                "'seeded from wagonload segregation', 'active', 'system', "
-                "'2026-01-01T00:00:00+00:00'), "
-                "('DGSEED0004', 'corrosive', 'flammable', 'forbidden', 0, "
-                "'seeded from wagonload segregation', 'active', 'system', "
-                "'2026-01-01T00:00:00+00:00')"
-            ),
+            "CREATE UNIQUE INDEX dg_rules_pair_idx ON dg_segregation_rules"
+            "(hazard_a, hazard_b) WHERE status = 'active'",
+            "INSERT INTO dg_segregation_rules(reference, hazard_a, hazard_b, "
+            "rule, separation_wagons, note, status, created_by, created_at) VALUES "
+            "('DGSEED0001', 'explosive', 'flammable', 'forbidden', 0, "
+            "'seeded from wagonload segregation', 'active', 'system', "
+            "'2026-01-01T00:00:00+00:00'), "
+            "('DGSEED0002', 'corrosive', 'explosive', 'forbidden', 0, "
+            "'seeded from wagonload segregation', 'active', 'system', "
+            "'2026-01-01T00:00:00+00:00'), "
+            "('DGSEED0003', 'explosive', 'toxic', 'forbidden', 0, "
+            "'seeded from wagonload segregation', 'active', 'system', "
+            "'2026-01-01T00:00:00+00:00'), "
+            "('DGSEED0004', 'corrosive', 'flammable', 'forbidden', 0, "
+            "'seeded from wagonload segregation', 'active', 'system', "
+            "'2026-01-01T00:00:00+00:00')",
             # A service level promised to one freight customer,
             # optionally on one corridor: a metric, a target in
             # tenths (percent or days), and money per whole point
@@ -408,10 +390,8 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                     OR origin_terminal <> destination_terminal)
             )
             """,
-            (
-                "CREATE INDEX freight_sla_customer_idx "
-                "ON freight_service_levels(customer_code, status)"
-            ),
+            "CREATE INDEX freight_sla_customer_idx "
+            "ON freight_service_levels(customer_code, status)",
             # One measured period against one service level: the
             # sample, the measured value in tenths, breaches, and
             # the penalty or bonus money the measurement earns.
@@ -437,10 +417,8 @@ WAGON_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 UNIQUE (sla_id, period_from, period_to)
             )
             """,
-            (
-                "CREATE INDEX freight_sla_assessments_idx "
-                "ON freight_sla_assessments(sla_id, period_from)"
-            ),
+            "CREATE INDEX freight_sla_assessments_idx "
+            "ON freight_sla_assessments(sla_id, period_from)",
         ),
     ),
 )

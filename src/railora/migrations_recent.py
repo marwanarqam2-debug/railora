@@ -39,10 +39,8 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.CREATED_END}
             )
             """,
-            (
-                "ALTER TABLE sections ADD COLUMN freight_capacity_kg INTEGER "
-                "NOT NULL DEFAULT 2000000 CHECK (freight_capacity_kg >= 0)"
-            ),
+            "ALTER TABLE sections ADD COLUMN freight_capacity_kg INTEGER "
+            "NOT NULL DEFAULT 2000000 CHECK (freight_capacity_kg >= 0)",
             f"""
             CREATE TABLE freight_flows (
                 {ms.REFERENCE_ID}
@@ -138,12 +136,10 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK ((consignment_id IS NULL) <> (flow_id IS NULL))
             )
             """,
-            (
-                "INSERT INTO freight_invoice_lines_new"
-                "(id, invoice_id, consignment_id, amount_cents, description) "
-                "SELECT id, invoice_id, consignment_id, amount_cents, description "
-                "FROM freight_invoice_lines"
-            ),
+            "INSERT INTO freight_invoice_lines_new"
+            "(id, invoice_id, consignment_id, amount_cents, description) "
+            "SELECT id, invoice_id, consignment_id, amount_cents, description "
+            "FROM freight_invoice_lines",
             "DROP TABLE freight_invoice_lines",
             "ALTER TABLE freight_invoice_lines_new RENAME TO freight_invoice_lines",
             "CREATE INDEX freight_flows_day_idx ON freight_flows(planned_on, status)",
@@ -235,29 +231,21 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK ((lease_id IS NULL) = (rent_period IS NULL))
             )
             """,
-            (
-                "INSERT INTO freight_invoice_lines_new"
-                "(id, invoice_id, consignment_id, flow_id, amount_cents, description) "
-                "SELECT id, invoice_id, consignment_id, flow_id, amount_cents, description "
-                "FROM freight_invoice_lines"
-            ),
+            "INSERT INTO freight_invoice_lines_new"
+            "(id, invoice_id, consignment_id, flow_id, amount_cents, description) "
+            "SELECT id, invoice_id, consignment_id, flow_id, amount_cents, description "
+            "FROM freight_invoice_lines",
             "DROP TABLE freight_invoice_lines",
             "ALTER TABLE freight_invoice_lines_new RENAME TO freight_invoice_lines",
             "CREATE INDEX retail_units_station_idx ON retail_units(station_code, status, kind)",
-            (
-                "CREATE INDEX retail_leases_unit_idx "
-                "ON retail_leases(unit_id, status, starts_on, ends_on)"
-            ),
+            "CREATE INDEX retail_leases_unit_idx "
+            "ON retail_leases(unit_id, status, starts_on, ends_on)",
             "CREATE INDEX retail_leases_tenant_idx ON retail_leases(tenant_code, status, ends_on)",
             "CREATE INDEX retail_deposit_events_lease_idx ON retail_deposit_events(lease_id, id)",
-            (
-                "CREATE INDEX freight_invoice_lines_lease_idx "
-                "ON freight_invoice_lines(lease_id, rent_period)"
-            ),
-            (
-                "CREATE INDEX freight_invoice_lines_consignment_idx "
-                "ON freight_invoice_lines(consignment_id)"
-            ),
+            "CREATE INDEX freight_invoice_lines_lease_idx "
+            "ON freight_invoice_lines(lease_id, rent_period)",
+            "CREATE INDEX freight_invoice_lines_consignment_idx "
+            "ON freight_invoice_lines(consignment_id)",
             "CREATE INDEX freight_invoice_lines_flow_idx ON freight_invoice_lines(flow_id)",
         ),
     ),
@@ -290,22 +278,18 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (closes_min IS NULL OR closes_min > opens_min)
             )
             """,
-            (
-                "INSERT INTO station_facilities_new(id, station_code, code, kind, name, "
-                "status, capacity, step_free, opens_min, closes_min, "
-                "inspection_interval_days, last_inspected_on, next_inspection_due, "
-                "closure_reason, created_by, created_at) SELECT id, station_code, code, "
-                "kind, name, status, capacity, step_free, opens_min, closes_min, "
-                "inspection_interval_days, last_inspected_on, next_inspection_due, "
-                "closure_reason, created_by, created_at FROM station_facilities"
-            ),
+            "INSERT INTO station_facilities_new(id, station_code, code, kind, name, "
+            "status, capacity, step_free, opens_min, closes_min, "
+            "inspection_interval_days, last_inspected_on, next_inspection_due, "
+            "closure_reason, created_by, created_at) SELECT id, station_code, code, "
+            "kind, name, status, capacity, step_free, opens_min, closes_min, "
+            "inspection_interval_days, last_inspected_on, next_inspection_due, "
+            "closure_reason, created_by, created_at FROM station_facilities",
             "DROP TABLE station_facilities",
             "ALTER TABLE station_facilities_new RENAME TO station_facilities",
             "CREATE INDEX station_facilities_idx ON station_facilities(station_code, status, kind)",
-            (
-                "CREATE INDEX station_facilities_due_idx "
-                "ON station_facilities(next_inspection_due, status)"
-            ),
+            "CREATE INDEX station_facilities_due_idx "
+            "ON station_facilities(next_inspection_due, status)",
             """
             CREATE TABLE station_accessibility_profiles (
                 station_code TEXT PRIMARY KEY REFERENCES stations(code), step_free_route
@@ -371,31 +355,23 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 compensation_note TEXT NOT NULL DEFAULT ''
             )
             """,
-            (
-                "INSERT INTO assistance_bookings_new(id, reference, ticket_reference, "
-                "service_code, service_date, kind, from_station, to_station, "
-                "passenger_name, notes, status, requested_on, assigned_staff, "
-                "completed_by, created_at) SELECT id, reference, ticket_reference, "
-                "service_code, service_date, kind, from_station, to_station, "
-                "passenger_name, notes, status, requested_on, assigned_staff, "
-                "completed_by, created_at FROM assistance_bookings"
-            ),
+            "INSERT INTO assistance_bookings_new(id, reference, ticket_reference, "
+            "service_code, service_date, kind, from_station, to_station, "
+            "passenger_name, notes, status, requested_on, assigned_staff, "
+            "completed_by, created_at) SELECT id, reference, ticket_reference, "
+            "service_code, service_date, kind, from_station, to_station, "
+            "passenger_name, notes, status, requested_on, assigned_staff, "
+            "completed_by, created_at FROM assistance_bookings",
             "DROP TABLE assistance_bookings",
             "ALTER TABLE assistance_bookings_new RENAME TO assistance_bookings",
             "CREATE INDEX assistance_day_idx ON assistance_bookings(service_date, status)",
             "CREATE INDEX assistance_ticket_idx ON assistance_bookings(ticket_reference, kind)",
-            (
-                "CREATE INDEX accessibility_audits_station_idx "
-                "ON accessibility_audits(station_code, status, expires_on)"
-            ),
-            (
-                "CREATE INDEX accessibility_outages_station_idx "
-                "ON accessibility_outages(station_code, status, started_on)"
-            ),
-            (
-                "CREATE UNIQUE INDEX accessibility_outages_open_idx "
-                "ON accessibility_outages(facility_id) WHERE status = 'open'"
-            ),
+            "CREATE INDEX accessibility_audits_station_idx "
+            "ON accessibility_audits(station_code, status, expires_on)",
+            "CREATE INDEX accessibility_outages_station_idx "
+            "ON accessibility_outages(station_code, status, started_on)",
+            "CREATE UNIQUE INDEX accessibility_outages_open_idx "
+            "ON accessibility_outages(facility_id) WHERE status = 'open'",
         ),
     ),
     (
@@ -477,18 +453,14 @@ RECENT_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 PRIMARY KEY (assessment_id, hazard_id)
             )
             """,
-            (
-                "CREATE INDEX safety_hazards_status_idx "
-                "ON safety_hazards(status, scope, review_due_on)"
-            ),
+            "CREATE INDEX safety_hazards_status_idx "
+            "ON safety_hazards(status, scope, review_due_on)",
             "CREATE INDEX safety_hazards_section_idx ON safety_hazards(section_id, status)",
             "CREATE INDEX safety_hazards_station_idx ON safety_hazards(station_code, status)",
             "CREATE INDEX safety_actions_due_idx ON safety_actions(status, due_on)",
             "CREATE INDEX safety_actions_hazard_idx ON safety_actions(hazard_id, status)",
-            (
-                "CREATE INDEX safety_assessments_possession_idx "
-                "ON safety_assessments(possession_id, status)"
-            ),
+            "CREATE INDEX safety_assessments_possession_idx "
+            "ON safety_assessments(possession_id, status)",
         ),
     ),
 )

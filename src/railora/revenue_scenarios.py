@@ -28,10 +28,22 @@ from railora import revenue_pricing as pricing
 from railora import revenue_quotas as quotas
 from railora.errors import ValidationError
 from railora.records import money_fields
-from railora.revenue_scenario_base import (
-    _bounded,
-    _entry_quote,
+from railora.revenue_scenario_base import MAX_ELASTICITY_BP as MAX_ELASTICITY_BP
+from railora.revenue_scenario_base import _bounded, _entry_quote
+from railora.revenue_scenario_base import elasticity_scenario as elasticity_scenario
+from railora.revenue_scenario_more import allocation_preview as allocation_preview
+from railora.revenue_scenario_more import breakeven_elasticity as breakeven_elasticity
+from railora.revenue_scenario_more import (
+    corporate_limit_scenario as corporate_limit_scenario,
 )
+from railora.revenue_scenario_more import discount_scenario as discount_scenario
+from railora.revenue_scenario_more import entry_comparison as entry_comparison
+from railora.revenue_scenario_more import fare_calendar as fare_calendar
+from railora.revenue_scenario_more import forecast_calibration as forecast_calibration
+from railora.revenue_scenario_more import inspection_plan as inspection_plan
+from railora.revenue_scenario_more import operator_history as operator_history
+from railora.revenue_scenario_more import policy_comparison as policy_comparison
+from railora.revenue_scenario_more import quota_sizing as quota_sizing
 from railora.store import Store
 
 SCENARIO_LOADS_BP = (2000, 4000, 6000, 8000, 9500)

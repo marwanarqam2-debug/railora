@@ -46,10 +46,8 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (run_reference IS NULL OR kind = 'issue')
             )
             """,
-            (
-                "CREATE INDEX sand_movements_station_idx "
-                "ON sand_movements(station_code, moved_on, kind)"
-            ),
+            "CREATE INDEX sand_movements_station_idx "
+            "ON sand_movements(station_code, moved_on, kind)",
         ),
     ),
     (
@@ -78,10 +76,8 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK ((status = 'withdrawn') = (withdrawn_by IS NOT NULL))
             )
             """,
-            (
-                "CREATE INDEX weather_notices_status_idx "
-                "ON weather_notices(status, valid_from, valid_to)"
-            ),
+            "CREATE INDEX weather_notices_status_idx "
+            "ON weather_notices(status, valid_from, valid_to)",
             "CREATE INDEX weather_notices_station_idx ON weather_notices(station_code, status)",
         ),
     ),
@@ -136,10 +132,8 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK ((result = 'pass') = (defect = ''))
             )
             """,
-            (
-                "CREATE INDEX weather_equipment_unit_idx "
-                "ON weather_equipment_checks(unit_code, kind, checked_on)"
-            ),
+            "CREATE INDEX weather_equipment_unit_idx "
+            "ON weather_equipment_checks(unit_code, kind, checked_on)",
         ),
     ),
     (
@@ -180,10 +174,8 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (barriers = 0 OR kind = 'active')
             )
             """,
-            (
-                "CREATE INDEX level_crossings_section_idx "
-                "ON level_crossings(section_id, status, position_m)"
-            ),
+            "CREATE INDEX level_crossings_section_idx "
+            "ON level_crossings(section_id, status, position_m)",
             f"""
             CREATE TABLE crossing_events (id INTEGER PRIMARY KEY,
                 {ms.REFERENCE}
@@ -204,10 +196,8 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK ((cleared_on IS NULL) = (cleared_min IS NULL))
             )
             """,
-            (
-                "CREATE INDEX crossing_events_crossing_idx "
-                "ON crossing_events(crossing_code, status, occurred_on)"
-            ),
+            "CREATE INDEX crossing_events_crossing_idx "
+            "ON crossing_events(crossing_code, status, occurred_on)",
             "CREATE INDEX crossing_events_day_idx ON crossing_events(occurred_on, kind)",
             f"""
             CREATE TABLE crossing_assessments (id INTEGER PRIMARY KEY,
@@ -229,10 +219,8 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (next_review_on > assessed_on)
             )
             """,
-            (
-                "CREATE INDEX crossing_assessments_crossing_idx "
-                "ON crossing_assessments(crossing_code, assessed_on)"
-            ),
+            "CREATE INDEX crossing_assessments_crossing_idx "
+            "ON crossing_assessments(crossing_code, assessed_on)",
             f"""
             CREATE TABLE crossing_proposals (id INTEGER PRIMARY KEY,
                 {ms.REFERENCE}
@@ -257,10 +245,8 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (decided_on IS NULL OR decided_on >= proposed_on)
             )
             """,
-            (
-                "CREATE INDEX crossing_proposals_crossing_idx "
-                "ON crossing_proposals(crossing_code, status)"
-            ),
+            "CREATE INDEX crossing_proposals_crossing_idx "
+            "ON crossing_proposals(crossing_code, status)",
             f"""
             CREATE TABLE lineside_inspections (id INTEGER PRIMARY KEY,
                 {ms.REFERENCE}
@@ -291,14 +277,10 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (sighting_obstructed = 0 OR crossing_code IS NOT NULL)
             )
             """,
-            (
-                "CREATE INDEX lineside_inspections_section_idx "
-                "ON lineside_inspections(section_id, kind, inspected_on)"
-            ),
-            (
-                "CREATE INDEX lineside_inspections_remedial_idx "
-                "ON lineside_inspections(remedial_status, remedial_due_on)"
-            ),
+            "CREATE INDEX lineside_inspections_section_idx "
+            "ON lineside_inspections(section_id, kind, inspected_on)",
+            "CREATE INDEX lineside_inspections_remedial_idx "
+            "ON lineside_inspections(remedial_status, remedial_due_on)",
             f"""
             CREATE TABLE trespass_reports (id INTEGER PRIMARY KEY,
                 {ms.REFERENCE}
@@ -318,10 +300,8 @@ FRESH_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (closed_on IS NULL OR closed_on >= reported_on)
             )
             """,
-            (
-                "CREATE INDEX trespass_reports_section_idx "
-                "ON trespass_reports(section_id, status, reported_on)"
-            ),
+            "CREATE INDEX trespass_reports_section_idx "
+            "ON trespass_reports(section_id, status, reported_on)",
             "CREATE INDEX trespass_reports_day_idx ON trespass_reports(reported_on, kind)",
         ),
     ),

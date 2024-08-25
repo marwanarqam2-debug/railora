@@ -8,11 +8,12 @@ import railora.dangerous_goods as dangerous
 import railora.freight_sla as sla
 import railora.terminal_ops as terminal
 import railora.wagon_cycles as cycles
+import railora.wagon_fitness as wagon_fitness
 import railora.wagon_inspections as fitness
 import railora.wagon_reference as reference
 import railora.wagon_reports as analytics
+import railora.wagons as wagons
 from railora import cli_handlers as handlers
-from railora import wagon_fitness, wagons
 from railora.errors import ValidationError
 from railora.store import Store
 from railora.values import parse_clock, parse_money_cents

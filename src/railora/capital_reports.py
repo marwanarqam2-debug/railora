@@ -34,6 +34,8 @@ from railora import capital_delivery as delivery
 from railora import capital_funding as funding
 from railora import capital_lifecycle as lifecycle
 from railora import capital_scoring as scoring
+from railora.capital_ranking import ranking as ranking
+from railora.capital_ranking import renewal_wave as renewal_wave
 from railora.records import money_fields
 from railora.store import Store
 

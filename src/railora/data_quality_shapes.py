@@ -102,11 +102,9 @@ def duplicate_key_checks(store: Store, schema: dict[str, list[str]]) -> list[val
         (
             table,
             column,
-            (
-                f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
-                f'AND "{column}" IN (SELECT "{column}" FROM "{table}" '
-                f'WHERE "{column}" IS NOT NULL GROUP BY "{column}" HAVING COUNT(*) > 1)'
-            ),
+            f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
+            f'AND "{column}" IN (SELECT "{column}" FROM "{table}" '
+            f'WHERE "{column}" IS NOT NULL GROUP BY "{column}" HAVING COUNT(*) > 1)',
         )
         for table, columns in schema.items()
         for column in columns

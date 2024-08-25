@@ -12,7 +12,7 @@ import railora.structure_reports as reports
 import railora.structure_restrictions as restrictions
 import railora.structure_standards as standards_module
 import railora.structure_systems as systems
-from railora import structures
+import railora.structures as structures
 from railora.cli_handlers import (
     Handler,
     call,

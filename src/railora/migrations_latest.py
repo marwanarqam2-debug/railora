@@ -37,14 +37,10 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (expires_on > issued_on)
             )
             """,
-            (
-                "CREATE INDEX crew_certifications_member_idx "
-                "ON crew_certifications(crew_id, kind, status)"
-            ),
-            (
-                "CREATE INDEX crew_certifications_expiry_idx "
-                "ON crew_certifications(status, expires_on)"
-            ),
+            "CREATE INDEX crew_certifications_member_idx "
+            "ON crew_certifications(crew_id, kind, status)",
+            "CREATE INDEX crew_certifications_expiry_idx "
+            "ON crew_certifications(status, expires_on)",
         ),
     ),
     (
@@ -119,10 +115,8 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 UNIQUE (order_id, item_code)
             )
             """,
-            (
-                "CREATE INDEX catering_orders_service_idx "
-                "ON catering_orders(service_code, service_date, status)"
-            ),
+            "CREATE INDEX catering_orders_service_idx "
+            "ON catering_orders(service_code, service_date, status)",
         ),
     ),
     (
@@ -207,10 +201,8 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 booked_on TEXT NOT NULL, created_at TEXT NOT NULL
             )
             """,
-            (
-                "CREATE INDEX bike_reservations_service_idx "
-                "ON bike_reservations(service_code, service_date, status)"
-            ),
+            "CREATE INDEX bike_reservations_service_idx "
+            "ON bike_reservations(service_code, service_date, status)",
         ),
     ),
     (
@@ -266,18 +258,12 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             "CREATE INDEX disruptions_live_idx ON disruptions(status, declared_on)",
-            (
-                "CREATE INDEX disruption_alterations_service_idx "
-                "ON disruption_alterations(service_code, service_date, status)"
-            ),
-            (
-                "CREATE INDEX disruption_alterations_parent_idx "
-                "ON disruption_alterations(disruption_id, status)"
-            ),
-            (
-                "CREATE INDEX disruption_notices_parent_idx "
-                "ON disruption_notices(disruption_id, status)"
-            ),
+            "CREATE INDEX disruption_alterations_service_idx "
+            "ON disruption_alterations(service_code, service_date, status)",
+            "CREATE INDEX disruption_alterations_parent_idx "
+            "ON disruption_alterations(disruption_id, status)",
+            "CREATE INDEX disruption_notices_parent_idx "
+            "ON disruption_notices(disruption_id, status)",
         ),
     ),
     (
@@ -320,14 +306,10 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             "ALTER TABLE tickets ADD COLUMN bucket_code TEXT",
-            (
-                "CREATE INDEX fare_buckets_service_idx ON fare_buckets"
-                "(service_code, service_date, travel_class, rank)"
-            ),
-            (
-                "CREATE INDEX denied_boardings_service_idx ON denied_boardings"
-                "(service_code, service_date)"
-            ),
+            "CREATE INDEX fare_buckets_service_idx ON fare_buckets"
+            "(service_code, service_date, travel_class, rank)",
+            "CREATE INDEX denied_boardings_service_idx ON denied_boardings"
+            "(service_code, service_date)",
         ),
     ),
     (
@@ -401,18 +383,12 @@ LATEST_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             "CREATE INDEX roster_periods_range_idx ON roster_periods(starts_on, ends_on, status)",
-            (
-                "CREATE INDEX roster_template_members_period_idx "
-                "ON roster_template_members(period_id, template_id)"
-            ),
-            (
-                "CREATE INDEX duty_swap_requests_service_idx "
-                "ON duty_swap_requests(service_code, service_date, status)"
-            ),
-            (
-                "CREATE INDEX duty_swap_requests_crew_idx "
-                "ON duty_swap_requests(from_crew_id, to_crew_id, status)"
-            ),
+            "CREATE INDEX roster_template_members_period_idx "
+            "ON roster_template_members(period_id, template_id)",
+            "CREATE INDEX duty_swap_requests_service_idx "
+            "ON duty_swap_requests(service_code, service_date, status)",
+            "CREATE INDEX duty_swap_requests_crew_idx "
+            "ON duty_swap_requests(from_crew_id, to_crew_id, status)",
         ),
     ),
 )

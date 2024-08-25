@@ -28,16 +28,21 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import values
+from railora.punctuality_scope import _COUNTED_STATUSES
 from railora.punctuality_scope import (
-    _COUNTED_STATUSES,
-    DEFAULT_PPM_THRESHOLD_MIN,
-    THRESHOLDS_MIN,
-    Scope,
-    mean_tenths,
-    percent_tenths,
-    percentile,
-    tenths_percent,
+    DEFAULT_PPM_THRESHOLD_MIN as DEFAULT_PPM_THRESHOLD_MIN,
 )
+from railora.punctuality_scope import SCOPE_KINDS as SCOPE_KINDS
+from railora.punctuality_scope import SERVICE_KINDS as SERVICE_KINDS
+from railora.punctuality_scope import THRESHOLDS_MIN as THRESHOLDS_MIN
+from railora.punctuality_scope import Scope as Scope
+from railora.punctuality_scope import ScopedRecord as ScopedRecord
+from railora.punctuality_scope import checked_scope as checked_scope
+from railora.punctuality_scope import mean_tenths as mean_tenths
+from railora.punctuality_scope import percent_tenths as percent_tenths
+from railora.punctuality_scope import percentile as percentile
+from railora.punctuality_scope import scope_of as scope_of
+from railora.punctuality_scope import tenths_percent as tenths_percent
 from railora.store import Store
 
 

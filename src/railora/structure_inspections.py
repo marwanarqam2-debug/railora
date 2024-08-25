@@ -21,6 +21,14 @@ from datetime import date, timedelta
 from railora import assets, records, structures, values
 from railora.errors import ConflictError, Transitions
 from railora.store import Store, utc_now_iso
+from railora.structure_works import WORK_KINDS as WORK_KINDS
+from railora.structure_works import WORK_STATUSES as WORK_STATUSES
+from railora.structure_works import StructureWork as StructureWork
+from railora.structure_works import get_work as get_work
+from railora.structure_works import list_works as list_works
+from railora.structure_works import plan_work as plan_work
+from railora.structure_works import transition_work as transition_work
+from railora.structures import linked_defect_id as linked_defect_id
 
 REGIMES = ("principal", "detailed", "general")
 # Examination cycles in days: principal every six years, detailed

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 
+import railora.capital as capital
 import railora.capital_analytics as analytics
 import railora.capital_candidates as candidates
 import railora.capital_contract as contract
@@ -14,7 +15,6 @@ import railora.capital_portfolio as portfolio
 import railora.capital_reference as reference
 import railora.capital_reports as reports
 import railora.capital_scoring as scoring
-from railora import capital
 from railora import cli_handlers as handlers
 from railora.errors import ValidationError
 from railora.store import Store

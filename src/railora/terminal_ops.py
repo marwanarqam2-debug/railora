@@ -14,7 +14,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import errors, freight_terminals, records, values, wagon_cycles, wagons
+import railora.errors as errors
+from railora import freight_terminals, records, values, wagon_cycles, wagons
 from railora.demurrage import (
     DEFAULT_FREE_DAYS,
     DEFAULT_RATE_CENTS_PER_DAY,

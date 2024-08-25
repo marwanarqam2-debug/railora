@@ -21,6 +21,14 @@ from datetime import date, timedelta
 from railora import assets, crossings, network, records, values
 from railora.errors import ConflictError, StateError, ValidationError
 from railora.store import Store, utc_now_iso
+from railora.trespass import TRESPASS_KINDS as TRESPASS_KINDS
+from railora.trespass import TRESPASS_STATUSES as TRESPASS_STATUSES
+from railora.trespass import TrespassReport as TrespassReport
+from railora.trespass import close_trespass as close_trespass
+from railora.trespass import get_trespass as get_trespass
+from railora.trespass import list_trespass as list_trespass
+from railora.trespass import report_trespass as report_trespass
+from railora.trespass import trespass_hotspots as trespass_hotspots
 
 INSPECTION_KINDS = ("fencing", "boundary", "vegetation")
 SIDES = ("up", "down", "both")

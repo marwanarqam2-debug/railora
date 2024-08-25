@@ -8,8 +8,10 @@ import railora.departure_boards as boards
 import railora.feed_export as feed
 import railora.passenger_notices as notices
 import railora.passenger_reference as reference
+import railora.predictions as predictions
+import railora.running as running
+import railora.running_reports as running_reports
 from railora import cli_handlers as handlers
-from railora import predictions, running, running_reports
 from railora.values import parse_clock
 
 

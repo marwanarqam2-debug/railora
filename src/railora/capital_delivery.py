@@ -308,10 +308,8 @@ def link_possession(
                 "capital.link_possession",
                 "renewal_possession_link",
                 reference,
-                (
-                    f"{candidate.reference} in possession {possession.id} "
-                    f"on {possession.possession_date}"
-                ),
+                f"{candidate.reference} in possession {possession.id} "
+                f"on {possession.possession_date}",
             ),
             reference,
             candidate_id=candidate.id,

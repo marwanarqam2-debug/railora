@@ -25,9 +25,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import observability, records, values
-from railora.capital_years import (
-    get_year,
-)
+from railora.capital_years import YEAR_STATUSES as YEAR_STATUSES
+from railora.capital_years import ProgrammeYear as ProgrammeYear
+from railora.capital_years import get_year as get_year
+from railora.capital_years import list_years as list_years
+from railora.capital_years import set_year_budget as set_year_budget
+from railora.capital_years import set_year_status as set_year_status
 from railora.errors import (
     ConflictError,
     StateError,

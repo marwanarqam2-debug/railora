@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import argparse
 
+import railora.capacity as capacity
 import railora.capacity_allocation as allocation
 import railora.capacity_contract as contract
 import railora.capacity_enhancements as enhancements
 import railora.capacity_paths as paths
 import railora.capacity_reports as reports
 import railora.capacity_robustness as robustness
-from railora import capacity
 from railora import cli_handlers as handlers
 from railora.store import Store
 from railora.values import parse_clock, parse_money_cents

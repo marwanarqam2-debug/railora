@@ -32,7 +32,7 @@ dev = [
     "mypy>=0.991",
     "pip-audit>=2.4",
     "build>=1.2,<2",
-    "ruff>=0.0.254,<0.9"
+    "ruff>=0.0.254"
 ]
 
 [project.scripts]
@@ -66,7 +66,7 @@ line-length = 100
 target-version = "py310"
 
 [tool.ruff.lint]
-ignore = ["PLC0414", "PLC3002", "PLR0402", "BLE001"]
+ignore = ["PLC0414", "PLC3002", "PLR0402", "BLE001", "ISC004", "PYI034", "FLY002"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]

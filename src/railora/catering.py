@@ -16,9 +16,13 @@ import json
 from dataclasses import dataclass
 
 from railora import records, tickets, values
-from railora.catering_menu import (
-    get_item,
-)
+from railora.catering_menu import ITEM_CATEGORIES as ITEM_CATEGORIES
+from railora.catering_menu import CateringItem as CateringItem
+from railora.catering_menu import add_item as add_item
+from railora.catering_menu import get_item
+from railora.catering_menu import list_items as list_items
+from railora.catering_menu import reprice_item as reprice_item
+from railora.catering_menu import set_item_active as set_item_active
 from railora.errors import StateError, ValidationError
 from railora.records import insert_register
 from railora.store import Store

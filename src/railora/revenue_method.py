@@ -21,7 +21,7 @@ from __future__ import annotations
 from railora import records, revenue, values
 from railora import revenue_allocation as allocation
 from railora import revenue_scenarios as scenarios
-from railora.revenue_method_table import METHODS
+from railora.revenue_method_table import METHODS as METHODS
 from railora.store import Store
 
 

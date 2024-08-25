@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import crew, depots, errors, freight_terminals, records, values, wagons
+import railora.errors as errors
+from railora import crew, depots, freight_terminals, records, values, wagons
 from railora.records import insert_register
 from railora.store import Store, utc_now_iso
 

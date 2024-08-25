@@ -268,10 +268,8 @@ def invoice_flow(store: Store, actor: str | None, reference: str) -> invoicing.F
                 invoice_id,
                 flow.id,
                 amount,
-                (
-                    f"flow {flow.reference} {flow.commodity} {flow.origin_terminal}->"
-                    f"{flow.destination_terminal} {flow.weight_kg}kg {flow.distance_m / 1000:.1f}km"
-                ),
+                f"flow {flow.reference} {flow.commodity} {flow.origin_terminal}->"
+                f"{flow.destination_terminal} {flow.weight_kg}kg {flow.distance_m / 1000:.1f}km",
             ),
         )
         store.audit(

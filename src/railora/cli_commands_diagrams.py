@@ -7,8 +7,8 @@ import railora.diagram_legs as legs
 import railora.diagram_reference as reference
 import railora.diagram_reports as reports
 import railora.diagram_swaps as swaps
+import railora.diagrams as diagrams
 from railora import cli_handlers as handlers
-from railora import diagrams
 from railora.values import parse_clock
 
 

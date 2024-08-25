@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import railora.electrification as electrification
 import railora.power_capacity as capacity
 import railora.power_compatibility as compatibility
 import railora.power_events as events
@@ -12,7 +13,6 @@ import railora.power_permits as permits
 import railora.power_reference as reference
 import railora.power_reports as reports
 from railora import cli_handlers as handlers
-from railora import electrification
 from railora.values import date_or_today, parse_clock
 
 if TYPE_CHECKING:

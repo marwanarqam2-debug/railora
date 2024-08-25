@@ -76,10 +76,8 @@ def invoice_rent(
                 lease.id,
                 period_day.strftime("%Y-%m"),
                 amount,
-                (
-                    f"rent {lease.station_code}/{lease.unit_code} "
-                    f"{period_day.strftime('%Y-%m')} lease {lease.reference}"
-                ),
+                f"rent {lease.station_code}/{lease.unit_code} "
+                f"{period_day.strftime('%Y-%m')} lease {lease.reference}",
             ),
         )
         store.audit(
