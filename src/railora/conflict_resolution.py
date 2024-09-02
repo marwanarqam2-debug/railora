@@ -236,9 +236,9 @@ def recurring_conflicts(store: Store, code: str, from_date: str, to_date: str) -
         (
             {
                 **group,
-                "occurrences": len(group["dates"]),
-                "recurring": len(group["dates"]) > 1,
-            }  # type: ignore[arg-type]
+                "occurrences": len(group["dates"]),  # type: ignore[arg-type]
+                "recurring": len(group["dates"]) > 1,  # type: ignore[arg-type]
+            }
             for group in groups.values()
         ),
         key=lambda entry: (-int(str(entry["occurrences"])), str(entry["kind"])),
