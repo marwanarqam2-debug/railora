@@ -30,7 +30,7 @@ from railora import (
     invoicing_customers,
     records,
     values,
-    wagon_inspections,
+    wagon_fitness,
     wagons,
 )
 from railora.errors import ConflictError, Transitions, require_transition
@@ -193,7 +193,7 @@ def plan_assignment(store: Store, actor: str | None, draft: AssignmentDraft) -> 
         profile = wagons.require_compatible(
             store, draft.unit_code, hazard_class=hazard, weight_kg=weight
         )
-        wagon_inspections.require_fit(store, profile, depart)
+        wagon_fitness.require_fit(store, profile, depart)
         clash = _overlap(store, profile.unit_id, depart, arrive)
         if clash is not None:
             raise ConflictError(

@@ -8,6 +8,7 @@ import railora.dangerous_goods as dangerous
 import railora.freight_sla as sla
 import railora.terminal_ops as terminal
 import railora.wagon_cycles as cycles
+import railora.wagon_fitness as wagon_fitness
 import railora.wagon_inspections as fitness
 import railora.wagon_reference as reference
 import railora.wagon_reports as analytics
@@ -238,7 +239,7 @@ WAGON_COMMANDS: dict[str, handlers.Handler] = {
     "detention-release": lambda args, store: fitness.release_detention(
         store, args.actor, args.reference, released_on=args.on_date
     ).to_dict(),
-    "fitness": handlers.call(fitness.fitness_board, "on_date"),
+    "fitness": handlers.call(wagon_fitness.fitness_board, "on_date"),
     "assign": _assign,
     "assignments": handlers.listed_kwargs(
         cycles.list_assignments,

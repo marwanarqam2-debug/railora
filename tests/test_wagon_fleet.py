@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from railora import stock, wagon_inspections, wagons
+from railora import stock, wagon_fitness, wagon_inspections, wagons
 from railora_fixtures import WagonTestCase
 
 
@@ -185,7 +185,7 @@ class FitnessTest(WagonTestCase):
 
     def test_failed_inspection_makes_unfit(self) -> None:
         self.inspection("WAG2", kind="damage", inspected_on="2026-12-23", result="fail")
-        problems = wagon_inspections.fitness_problems(
+        problems = wagon_fitness.fitness_problems(
             self.store, wagons.get_profile(self.store, "WAG2"), date(2026, 12, 24)
         )
         self.assertEqual([row["code"] for row in problems], ["wagon_inspection_lapsed"])
@@ -266,7 +266,7 @@ class FitnessTest(WagonTestCase):
                 reported_on="2026-12-24",
             ),
         )
-        board = wagon_inspections.fitness_board(self.store, "2026-12-24")
+        board = wagon_fitness.fitness_board(self.store, "2026-12-24")
         self.assertEqual(board["unfit"], 1)
         self.assertTrue(board["partial"])
 
@@ -274,7 +274,7 @@ class FitnessTest(WagonTestCase):
         detention = self.detention(terminal_code="ALPT")
         with self.assert_error("wagon_already_detained"):
             self.detention()
-        problems = wagon_inspections.fitness_problems(
+        problems = wagon_fitness.fitness_problems(
             self.store, wagons.get_profile(self.store, "WAG1"), date(2026, 12, 24)
         )
         self.assertEqual(problems[0]["code"], "wagon_detained")
