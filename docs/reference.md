@@ -3984,6 +3984,131 @@ targets and measurements are exact tenths.
   `wagon glossary [--term TERM] [--search WORD]`,
   `wagon standards [--standard NAME] [--search WORD]`
 
+## capital
+
+Asset renewal and capital planning: programmes and year budgets,
+funding tranches, renewal candidates scored from asset evidence,
+allocations judged against three envelopes, possession access,
+deferrals with accepted risk, spend, whole-life cost and a
+contract-validated snapshot. References are minted per register
+(`FTR…` tranches, `REN…` candidates, `CAS…` assessments, `CAL…`
+allocations, `RPL…` possession links, `DEF…` deferrals, `CSP…`
+spend). Money is USD cents; discount and contingency rates are
+basis points; benefit-cost ratios and payback are exact tenths.
+
+### Programmes, years and funding
+
+- `capital programme-create CODE --name TEXT --from-year N
+  --to-year N [--discount-bp N]` — a draft programme over a span
+  of at most 31 years (default discount 350bp).
+- `capital programme-approve|programme-close CODE [--on DATE]` —
+  second person; approval needs every year budgeted, closure
+  needs no open candidates.
+- `capital programmes [--status STATUS]`, `capital programme
+  CODE` — the board: years, tranches, candidates, funding gap.
+- `capital year-budget CODE --year N --budget AMOUNT
+  [--contingency-bp N]` — state or restate a year (default
+  contingency 1000bp held back from allocation); a frozen year
+  refuses, and a budget cannot shrink below allocations.
+- `capital year-freeze|year-reopen|year-close CODE YEAR`,
+  `capital years [--programme CODE] [--status STATUS]
+  [--year N]`
+- `capital tranche-pledge CODE --year N --source
+  grant|loan|operating|reserve --amount AMOUNT [--expires DATE]
+  [--note TEXT]`, `capital tranches [--programme CODE]
+  [--status STATUS] [--source SOURCE] [--year N]`
+- `capital tranche-confirm|tranche-draw|tranche-expire|
+  tranche-cancel REF` — confirmation is a second person; only
+  confirmed tranches allocate, and a tranche holding allocations
+  cannot expire or cancel.
+
+### Candidates, scoring and deferral
+
+- `capital candidate-propose ASSET --title TEXT --reason
+  life_expired|condition|defect|inspection|obsolescence|safety
+  [--programme CODE] [--estimate AMOUNT] [--benefit AMOUNT]
+  [--safety-points N] [--reliability-points N]
+  [--capacity-points N] [--target-year N]` — one live candidate
+  per asset; unstated estimate and target year fall back to the
+  asset register's renewal cost and life-expiry year.
+- `capital candidates [--asset CODE] [--programme CODE]
+  [--status STATUS] [--reason REASON] [--target-year N]`,
+  `capital candidate REF --on DATE` — asset, score, assessments,
+  deferrals, allocations, links and spend whole.
+- `capital candidate-score REF --on DATE` — live evidence score,
+  unstored; partial (exit 1) on a defer verdict.
+- `capital candidate-assess REF --on DATE [--note TEXT]` —
+  freeze the score append-only: condition, age and defect
+  evidence (100 each), judged points (300) and discounted
+  benefit-cost (100), verdict fund at 400+, consider at 250+.
+- `capital assessments [--candidate REF] [--verdict VERDICT]`
+- `capital candidate-approve|candidate-reject|candidate-cancel
+  REF [--note TEXT]` — approval is a second person holding a
+  fund or consider verdict.
+- `capital candidate-complete REF [--on DATE]` — renews the
+  asset itself in the same transaction.
+- `capital candidate-defer REF --to-year N --on DATE --reason
+  TEXT --risk-points N` — second-person approval, risk frozen;
+  `capital deferrals [--candidate REF]`
+
+### Allocation, access and spend
+
+- `capital allocate CANDIDATE TRANCHE --amount AMOUNT` — the
+  tranche, the year net of contingency and the candidate
+  estimate each refuse past their envelope, naming the binder.
+- `capital allocations [--candidate REF] [--tranche REF]
+  [--programme CODE] [--status STATUS] [--year N]`,
+  `capital allocation-release|allocation-spent REF`
+- `capital link-possession CANDIDATE POSSESSION_ID [--note
+  TEXT]` — the possession must close the asset's own section;
+  `capital links [--candidate REF] [--status STATUS]
+  [--possession ID]`, `capital link-confirm|link-complete|
+  link-cancel REF`
+- `capital spend-record CANDIDATE --on DATE --kind
+  design|materials|labour|possession|other --amount AMOUNT
+  [--invoice TEXT]`, `capital spend [--candidate REF]
+  [--status STATUS] [--kind KIND]`,
+  `capital spend-approve|spend-reverse REF [--note TEXT]` —
+  approval is a second person; reversal keeps the row.
+
+### Whole-life cost and boards
+
+- `capital profile-set ASSET [--maintenance AMOUNT]
+  [--inspection AMOUNT] [--failure AMOUNT] [--residual AMOUNT]
+  [--disposal AMOUNT]`, `capital profiles [--asset CODE]`
+- `capital whole-life ASSET [--years N] [--discount-bp N]` —
+  renew now against standing still, failure cost grown by
+  condition (poor doubles, critical trebles); partial when no
+  profile is stated. `capital whole-life-board
+  [--discount-bp N]`
+- `capital age-profile --on DATE` — assets by kind with life
+  consumed, structures, power and signals beside them.
+- `capital derived --on DATE [--horizon-years N]` — renewals the
+  evidence asks for with no live candidate yet.
+- `capital deferred-risk --on DATE`, `capital funding-board
+  --on DATE`, `capital spend-report --from DATE --to DATE`
+
+### Analytics, contract and reference
+
+- `capital digest --from DATE --to DATE --on DATE` — the
+  period's whole capital story with an attention list.
+- `capital trend --from DATE --to DATE` — monthly assessments,
+  deferrals, risk accepted and spend.
+- `capital export KIND` — one register as CSV: `programmes`,
+  `programme_years`, `funding_tranches`, `renewal_candidates`,
+  `candidate_assessments`, `capital_allocations`,
+  `renewal_possession_links`, `renewal_deferrals`,
+  `lifecycle_profiles`, `capital_spend`. `capital snapshot` —
+  all ten as one JSON-ready snapshot, validated against the
+  data contract before it leaves.
+- `capital contract` — the snapshot contract as JSON Schema
+  (also `schemas/railora-capital.schema.json`, guarded against
+  drift by test). `capital contract-check` — the live snapshot
+  judged against it, violations by register, row and field.
+- `capital handbook [--topic TOPIC] [--search WORD]`,
+  `capital glossary [--term TERM] [--search WORD]`,
+  `capital standards [--standard NAME] [--search WORD]`
+
 ## export / import / backup / restore
 
 - `export PATH [--csv]` — JSON carries stations, sections, fares,

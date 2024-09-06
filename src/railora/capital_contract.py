@@ -19,7 +19,7 @@ cannot catch a register quietly changing shape.
 
 from __future__ import annotations
 
-from railora import values
+from railora import contract_validation, values
 
 # register -> field -> JSON type(s), in presentation order. The
 # export table in capital_reports states columns; this states the
@@ -186,72 +186,82 @@ SNAPSHOT_CONTRACT: dict[str, dict[str, str]] = {
     },
 }
 
-_TYPE_CHECKS = {
-    "string": lambda value: isinstance(value, str),
-    "integer": lambda value: isinstance(value, int) and not isinstance(value, bool),
-    "number": lambda value: isinstance(value, (int, float)) and not isinstance(value, bool),
-    "boolean": lambda value: isinstance(value, bool),
-    "null": lambda value: value is None,
-}
 
+def _field_types() -> dict[str, dict[str, str]]:
+    """The contract in the shared field-table spelling.
 
-def _type_name(value: object) -> str:
-    if value is None:
-        return "null"
-    if isinstance(value, bool):
-        return "boolean"
-    if isinstance(value, int):
-        return "integer"
-    if isinstance(value, float):
-        return "number"
-    if isinstance(value, str):
-        return "string"
-    if isinstance(value, list):
-        return "array"
-    return "object"
+    ``integer``/``string``/``boolean`` become ``int!``/``text!``/
+    ``bool!`` (required, never null); a ``|null`` field drops the
+    ``!`` so the shared judgement allows null while the presence
+    check below still requires the field itself.
+    """
+    kinds = {"integer": "int", "string": "text", "boolean": "bool"}
+    return {
+        register: {
+            field: kinds[declared.split("|")[0]] + ("" if declared.endswith("|null") else "!")
+            for field, declared in fields.items()
+        }
+        for register, fields in SNAPSHOT_CONTRACT.items()
+    }
 
 
 def validate_snapshot(snapshot: values.Report) -> values.Report:
     """Judge a snapshot against the contract, violation by violation.
 
-    Every register in the contract must be present as a list of
-    rows; every row must carry exactly the contracted fields with
-    the contracted JSON types. The answer names register, row and
-    field for each violation and is partial when any stands, so a
-    consumer can refuse the file for a stated reason.
+    Field judgement is the shared contract machinery
+    (:mod:`railora.contract_validation`) every data contract in
+    the product reads, so this contract cannot quietly accept
+    what the import contract refuses. On top of it, a register
+    missing whole and a nullable field missing from a row are
+    named here, because the snapshot always presents both. The
+    answer is partial when any violation stands, so a consumer
+    can refuse the file for a stated reason.
     """
+    specs = contract_validation.specs_from_field_types(_field_types())
     violations: list[values.Report] = []
-
-    def violate(register: str, row: int | None, field: str, problem: str) -> None:
-        violations.append({"register": register, "row": row, "field": field, "problem": problem})
-
     for register, fields in SNAPSHOT_CONTRACT.items():
         rows = snapshot.get(register)
         if rows is None:
-            violate(register, None, register, "register missing from snapshot")
+            violations.append(
+                {
+                    "register": register,
+                    "row": None,
+                    "field": register,
+                    "problem": "register missing from snapshot",
+                }
+            )
             continue
         if not isinstance(rows, list):
-            violate(register, None, register, f"register is {_type_name(rows)}, not array")
+            violations.append(
+                {
+                    "register": register,
+                    "row": None,
+                    "field": register,
+                    "problem": "register must be an array",
+                }
+            )
             continue
         for index, row in enumerate(rows):
-            if not isinstance(row, dict):
-                violate(register, index, register, f"row is {_type_name(row)}, not object")
-                continue
-            for field, declared in fields.items():
-                if field not in row:
-                    violate(register, index, field, "required field missing")
-                    continue
-                allowed = declared.split("|")
-                if not any(_TYPE_CHECKS[kind](row[field]) for kind in allowed):
-                    violate(
-                        register,
-                        index,
-                        field,
-                        f"is {_type_name(row[field])}, contract says {declared}",
-                    )
-            for field in row:
-                if field not in fields:
-                    violate(register, index, field, "field not in contract")
+            for problem in contract_validation.row_problems(specs, register, index, row):
+                violations.append(
+                    {
+                        "register": register,
+                        "row": index,
+                        "field": problem["field"],
+                        "problem": problem["problem"],
+                    }
+                )
+            if isinstance(row, dict):
+                for field, declared in fields.items():
+                    if declared.endswith("|null") and field not in row:
+                        violations.append(
+                            {
+                                "register": register,
+                                "row": index,
+                                "field": field,
+                                "problem": "required field missing",
+                            }
+                        )
     return {
         "format": snapshot.get("format"),
         "registers_checked": list(SNAPSHOT_CONTRACT),

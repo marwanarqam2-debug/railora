@@ -3710,3 +3710,58 @@ railora --db network.db wagon export wagon_assignments
 railora --db network.db wagon snapshot
 railora --db network.db wagon handbook --topic charging_demurrage
 ```
+
+## Asset renewal and capital planning
+
+The asset register always knew condition, expected life and a
+renewal estimate; the capital group holds the decision that
+follows. A programme is a named span of years appraised at one
+discount rate, each year budgeted with a contingency held back
+from allocation, funded by tranches pledged from grants, loans,
+operating surplus or reserve and confirmed by a second person
+before they may fund anything. A renewal candidate is one
+proposed renewal of one asset -- one live candidate per asset --
+scored from evidence rather than opinion: condition, life
+consumed and open work orders read from the asset registers,
+set beside safety, reliability and capacity points and a
+benefit-cost ratio discounted at the programme rate, frozen
+append-only with a fund, consider or defer verdict. Approval
+takes a second person and a verdict that is not defer.
+Allocation judges three envelopes at once -- tranche, year net
+of contingency, candidate estimate -- and names the one that
+binds. Possession links give an approved renewal its access,
+judged against the asset's own section. Deferring moves the
+target year only with the risk points accepted stated and
+approved, and the deferred-risk report sums what slipped
+renewals accepted. Spend charges actual money by kind, approved
+by a second person and reversible without erasing the row;
+completion renews the asset itself in the same transaction.
+Whole-life profiles state what keeping an asset costs each year
+so renewing is judged against standing still, where failure
+cost doubles in poor condition and trebles in critical. The
+age profile reads the whole estate at once, derived candidates
+name the renewals the evidence already asks for, and the
+snapshot leaves only after validation against its data
+contract, published as JSON Schema for consumers.
+
+```bash
+railora --db network.db --actor sam capital programme-create CP27 --name "Renewals 2027-2028" --from-year 2027 --to-year 2028
+railora --db network.db --actor sam capital year-budget CP27 --year 2027 --budget 500000.00
+railora --db network.db --actor sam capital year-budget CP27 --year 2028 --budget 500000.00
+railora --db network.db --actor pat capital programme-approve CP27
+railora --db network.db --actor sam capital tranche-pledge CP27 --year 2027 --source grant --amount 400000.00 --expires 2027-12-31
+railora --db network.db capital age-profile --on 2022-12-24
+railora --db network.db capital derived --on 2022-12-24
+railora --db network.db --actor sam capital candidate-propose RAIL1 --programme CP27 --title "Renew up line rail" --reason life_expired --benefit 20000.00 --safety-points 80 --target-year 2027
+railora --db network.db --actor sam capital candidate-assess REN0123ABCD --on 2022-12-24
+railora --db network.db --actor pat capital candidate-approve REN0123ABCD
+railora --db network.db --actor sam capital allocate REN0123ABCD FTR0123ABCD --amount 100000.00
+railora --db network.db capital funding-board --on 2022-12-24
+railora --db network.db capital deferred-risk --on 2022-12-24
+railora --db network.db --actor sam capital profile-set RAIL1 --maintenance 5000.00 --failure 8000.00
+railora --db network.db capital whole-life RAIL1
+railora --db network.db capital digest --from 2022-12-01 --to 2022-12-31 --on 2022-12-24
+railora --db network.db capital contract-check
+railora --db network.db capital snapshot
+railora --db network.db capital handbook --topic scoring_a_candidate
+```

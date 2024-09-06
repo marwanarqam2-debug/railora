@@ -56,12 +56,8 @@ _CANDIDATE_STATUS = ms.checked(
 )
 _VERDICT = ms.checked("verdict", "'fund', 'consider', 'defer'")
 _ALLOCATION_STATUS = ms.checked("status", "'allocated', 'released', 'spent'", "allocated")
-_LINK_STATUS = ms.checked(
-    "status", "'planned', 'confirmed', 'completed', 'cancelled'", "planned"
-)
-_SPEND_KIND = ms.checked(
-    "kind", "'design', 'materials', 'labour', 'possession', 'other'"
-)
+_LINK_STATUS = ms.checked("status", "'planned', 'confirmed', 'completed', 'cancelled'", "planned")
+_SPEND_KIND = ms.checked("kind", "'design', 'materials', 'labour', 'possession', 'other'")
 _SPEND_STATUS = ms.checked("status", "'recorded', 'approved', 'reversed'", "recorded")
 _MONEY = "INTEGER NOT NULL DEFAULT 0 CHECK ({name} BETWEEN 0 AND 100000000000),"
 
@@ -279,12 +275,10 @@ CAPITAL_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (status <> 'approved' OR approved_by IS NOT NULL)
             )
             """,
-            "CREATE INDEX programme_years_programme_idx "
-            "ON programme_years(programme_code, year)",
+            "CREATE INDEX programme_years_programme_idx ON programme_years(programme_code, year)",
             "CREATE INDEX funding_tranches_year_idx "
             "ON funding_tranches(programme_code, year, status)",
-            "CREATE INDEX renewal_candidates_asset_idx "
-            "ON renewal_candidates(asset_code, status)",
+            "CREATE INDEX renewal_candidates_asset_idx ON renewal_candidates(asset_code, status)",
             "CREATE INDEX renewal_candidates_programme_idx "
             "ON renewal_candidates(programme_code, target_year, status)",
             "CREATE INDEX candidate_assessments_candidate_idx "

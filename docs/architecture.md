@@ -70,7 +70,18 @@ and cycle times, `terminal_ops.py` handling slots and bookings,
 demurrage assessments, `dangerous_goods.py` segregation rules judged over
 consists and loads, `freight_sla.py` customer service levels,
 `wagon_reports.py` utilisation, availability, digest and export,
-`wagon_reference.py` handbook/glossary/standards).
+`wagon_reference.py` handbook/glossary/standards); and capital
+(`capital.py` programmes, year budgets and appraisal maths,
+`capital_funding.py` tranches and the programme board,
+`capital_candidates.py` candidates and deferrals,
+`capital_scoring.py` evidence scoring and assessments,
+`capital_delivery.py` allocations, possession links and spend,
+`capital_lifecycle.py` whole-life profiles and judgement,
+`capital_reports.py` age profile, derived candidates and boards,
+`capital_analytics.py` digest, trend and export,
+`capital_contract.py` the snapshot data contract over the shared
+contract judgement, `capital_reference.py`
+handbook/glossary/standards).
 Interchange
 splits the same way: `contract_validation.py` states the shared
 field-table judgement both data contracts read,

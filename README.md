@@ -251,6 +251,17 @@ MIT. Copyright (c) 2022 Marwan Othman.
   levels measured from the assignments themselves, and
   utilisation/availability reporting with handbook, glossary and
   standards.
+- **Asset renewal and capital planning** — programmes over a
+  span of years at one discount rate, year budgets with
+  contingency held back from allocation, funding tranches
+  confirmed by a second person, renewal candidates scored from
+  asset condition, age and defect evidence beside discounted
+  benefit-cost, allocations judged against tranche, year and
+  estimate envelopes at once, possession access links, deferrals
+  with accepted risk on the record, spend by kind, whole-life
+  renew-or-stand-still judgement, age profiles and derived
+  candidates across assets, structures, power and signalling,
+  and a snapshot validated against a published data contract.
 - **Data** — JSON export/import with per-row error reporting and a
   dry-run data-contract check (`validate-import`) that reports
   unknown fields, wrong types, duplicates and disagreeing rows by
