@@ -14,10 +14,10 @@ rehearsals, but only drills reset the due clock.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 
 from railora import network, records, values
-from railora.errors import ConflictError, Transitions, require_transition
+from railora.errors import ConflictError, Transitions
 from railora.store import Store
 from railora.values import parse_date, require_choice, require_int_range
 
@@ -126,39 +126,55 @@ def complete_drill(
         )
     if result == "fail" and not notes:
         raise ConflictError("a failed drill needs findings", code="evacuation_findings")
-    with store.mutation(actor) as who:
-        drill = get_drill(store, reference)
-        require_transition(
-            f"evacuation {drill.reference}", drill.status, "completed", _DRILL_TRANSITIONS
-        )
+
+    def extra(_who: str, drill: EvacuationDrill, _move: str) -> dict[str, object]:
         due = parse_date(drill.scheduled_on, field="scheduled_on") + timedelta(
             days=DRILL_INTERVAL_DAYS
         )
-        store.execute(
-            "UPDATE evacuation_drills SET status = 'completed', participants = ?, "
-            "evacuated = ?, duration_min = ?, outcome = ?, findings = ?, "
-            "next_due_on = ? WHERE id = ?",
-            (people, out, minutes, result, notes, due.isoformat(), drill.id),
-        )
-        store.audit(
-            who,
-            "evacuation.complete",
-            "evacuation_drill",
-            drill.reference,
-            f"{result} {out}/{people} in {minutes}min",
-        )
-    return get_drill(store, reference)
+        return {
+            "participants": people,
+            "evacuated": out,
+            "duration_min": minutes,
+            "outcome": result,
+            "findings": notes,
+            "next_due_on": due.isoformat(),
+        }
+
+    completion_spec = records.TransitionSpec(
+        statuses=DRILL_STATUSES,
+        transitions=_DRILL_TRANSITIONS,
+        table="evacuation_drills",
+        label="evacuation",
+        action_prefix="evacuation.complete!",
+        entity="evacuation_drill",
+    )
+    return completion_spec.move(
+        store,
+        actor,
+        "completed",
+        lambda: get_drill(store, reference),
+        lambda _row, _move: f"{result} {out}/{people} in {minutes}min",
+        None,
+        extra,
+    )
 
 
 def cancel_drill(store: Store, actor: str | None, reference: str) -> EvacuationDrill:
-    with store.mutation(actor) as who:
-        drill = get_drill(store, reference)
-        require_transition(
-            f"evacuation {drill.reference}", drill.status, "cancelled", _DRILL_TRANSITIONS
-        )
-        store.execute("UPDATE evacuation_drills SET status = 'cancelled' WHERE id = ?", (drill.id,))
-        store.audit(who, "evacuation.cancel", "evacuation_drill", drill.reference, drill.kind)
-    return get_drill(store, reference)
+    drill_spec = records.TransitionSpec(
+        statuses=DRILL_STATUSES,
+        transitions=_DRILL_TRANSITIONS,
+        table="evacuation_drills",
+        label="evacuation",
+        action_prefix="evacuation.cancel!",
+        entity="evacuation_drill",
+    )
+    return drill_spec.move(
+        store,
+        actor,
+        "cancelled",
+        lambda: get_drill(store, reference),
+        lambda row, _move: row.kind,
+    )
 
 
 list_drills = records.station_list_factory(
@@ -172,9 +188,9 @@ list_drills = records.station_list_factory(
 )
 
 
-def drills_due(store: Store, on_date: str) -> values.Report:
+@values.dated_report(key="on")
+def drills_due(store: Store, day: date) -> values.Report:
     """Stations whose last completed drill is past its due date, or never."""
-    day = parse_date(on_date, field="date")
     stations = network.list_stations(store)
     due_entries: list[values.Report] = []
     for station in stations:
@@ -196,8 +212,7 @@ def drills_due(store: Store, on_date: str) -> values.Report:
                     ),
                 }
             )
-    return values.dated_entry(
-        day,
-        due=due_entries,
-        partial=bool(due_entries),
-    )
+    return {
+        "due": due_entries,
+        "partial": bool(due_entries),
+    }

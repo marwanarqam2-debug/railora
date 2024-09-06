@@ -19,7 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import incidents, records, ticket_changes, tickets, values
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.errors import ConflictError, StateError, Transitions
 from railora.store import Store, utc_now_iso
 from railora.values import format_money, percent_of, require_choice
 
@@ -154,29 +154,40 @@ def transition_claim(
 ) -> CompensationClaim:
     """Approve, reject or pay a claim, with second-person cash gates."""
     wanted = require_choice(target, CLAIM_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        claim = get_claim(store, claim_id)
-        require_transition(
-            f"compensation claim {claim.id}", claim.status, wanted, _CLAIM_TRANSITIONS
-        )
-        if wanted == "approved":
+
+    def guard(who: str, claim: CompensationClaim, move: str) -> None:
+        if move == "approved":
             ticket_changes.require_second_person(claim.amount_cents, who, claim.filed_by)
-        if wanted == "paid" and claim.decided_by is not None:
+        if move == "paid" and claim.decided_by is not None:
             ticket_changes.require_second_person(claim.amount_cents, who, claim.decided_by)
-        if wanted in ("approved", "rejected"):
-            store.execute(
-                "UPDATE compensation_claims SET status = ?, decided_by = ?, "
-                "decided_at = ?, decision_note = ? WHERE id = ?",
-                (wanted, who, utc_now_iso(), note.strip(), claim.id),
-            )
-        else:
-            store.execute(
-                "UPDATE compensation_claims SET status = 'paid', paid_by = ?, "
-                "paid_at = ? WHERE id = ?",
-                (who, utc_now_iso(), claim.id),
-            )
-        _audit_claim(store, who, wanted, claim.id, claim.ticket_reference, claim.amount_cents)
-    return get_claim(store, claim_id)
+
+    def extra(who: str, _claim: CompensationClaim, move: str) -> dict[str, object]:
+        if move in ("approved", "rejected"):
+            return {
+                "decided_by": who,
+                "decided_at": utc_now_iso(),
+                "decision_note": note.strip(),
+            }
+        return {"paid_by": who, "paid_at": utc_now_iso()}
+
+    compensation_claim_spec = records.TransitionSpec(
+        statuses=CLAIM_STATUSES,
+        transitions=_CLAIM_TRANSITIONS,
+        table="compensation_claims",
+        label="compensation claim",
+        action_prefix="compensation.{wanted}",
+        entity="compensation_claim",
+    )
+    return compensation_claim_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_claim(store, claim_id),
+        lambda row, _move: f"{row.ticket_reference} {format_money(row.amount_cents)}",
+        guard,
+        extra,
+        entity_id=lambda row: str(row.id),
+    )
 
 
 list_claims = records.list_factory(

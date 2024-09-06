@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from railora import network, records, values
-from railora.errors import ConflictError, Transitions, ValidationError, require_transition
+from railora.errors import ConflictError, Transitions, ValidationError
 from railora.store import Store
 from railora.values import (
     format_clock,
@@ -229,28 +229,29 @@ def transition_facility(
 ) -> Facility:
     wanted = require_choice(target, FACILITY_STATUSES, field="status")
     why = require_text(reason, field="reason") if wanted != "open" else ""
-    with store.mutation(actor) as who:
-        facility = get_facility(store, station_code, code)
-        require_transition(
-            f"facility {facility.ref}",
-            facility.status,
-            wanted,
-            _FACILITY_TRANSITIONS,
-        )
-        if wanted != "open":
+
+    def guard(_who: str, facility: Facility, move: str) -> None:
+        if move != "open":
             require_step_free_survives(store, facility)
-        store.execute(
-            "UPDATE station_facilities SET status = ?, closure_reason = ? WHERE id = ?",
-            (wanted, why or None, facility.id),
-        )
-        store.audit(
-            who,
-            f"facility.{wanted}",
-            "facility",
-            facility.ref,
-            why or f"{facility.status}->{wanted}",
-        )
-    return get_facility(store, station_code, code)
+
+    facility_spec = records.TransitionSpec(
+        statuses=FACILITY_STATUSES,
+        transitions=_FACILITY_TRANSITIONS,
+        table="station_facilities",
+        label="facility",
+        action_prefix="facility.{wanted}",
+        entity="facility",
+    )
+    return facility_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_facility(store, station_code, code),
+        lambda row, move: why or f"{row.status}->{move}",
+        guard,
+        lambda _who, _row, _move: {"closure_reason": why or None},
+        entity_id=lambda row: row.ref,
+    )
 
 
 def inspect_facility(

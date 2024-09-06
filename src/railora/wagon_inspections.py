@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from railora import freight_terminals, records, values, wagons
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.errors import ConflictError, StateError, Transitions
 from railora.store import Store, utc_now_iso
 
 INSPECTION_KINDS = (
@@ -348,33 +348,38 @@ def transition_defect(
     store: Store, actor: str | None, reference: str, target: str, *, evidence: str = ""
 ) -> WagonDefect:
     """Repair, rectify with evidence, or defer with a stated reason."""
-    wanted = values.require_choice(target, DEFECT_STATUSES, field="status")
     proof = values.optional_text(evidence, field="evidence", max_length=500)
-    if wanted in ("rectified", "deferred") and not proof:
+    if target in ("rectified", "deferred") and not proof:
         raise ConflictError(
-            f"a defect is {wanted} only with evidence or a stated reason",
+            f"a defect is {target} only with evidence or a stated reason",
             code="defect_evidence_required",
         )
-    with store.mutation(actor) as who:
-        defect = get_defect(store, reference)
-        require_transition(
-            f"wagon defect {defect.reference}", defect.status, wanted, _DEFECT_TRANSITIONS
-        )
+
+    def extra(who: str, defect: WagonDefect, wanted: str) -> dict[str, object]:
         closing = wanted == "rectified"
-        records.update_status(
-            store,
-            who,
-            "wagon_defects",
-            defect.id,
-            wanted,
-            (f"wagon.defect_{wanted}", "wagon_defect", defect.reference, defect.unit_code),
-            {
-                "evidence": proof or defect.evidence,
-                "closed_by": who if closing else None,
-                "closed_at": utc_now_iso() if closing else None,
-            },
-        )
-    return get_defect(store, reference)
+        return {
+            "evidence": proof or defect.evidence,
+            "closed_by": who if closing else None,
+            "closed_at": utc_now_iso() if closing else None,
+        }
+
+    wagon_defect_spec = records.TransitionSpec(
+        statuses=DEFECT_STATUSES,
+        transitions=_DEFECT_TRANSITIONS,
+        table="wagon_defects",
+        label="wagon defect",
+        action_prefix="wagon.defect",
+        entity="wagon_defect",
+    )
+    return wagon_defect_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_defect(store, reference),
+        lambda row, _wanted: row.unit_code,
+        None,
+        extra,
+    )
 
 
 def open_defects(store: Store, unit_code: str) -> list[WagonDefect]:

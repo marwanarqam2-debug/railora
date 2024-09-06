@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from railora import punctuality, records, values
-from railora.errors import ConflictError, Transitions, require_transition
+from railora.errors import ConflictError, Transitions
 from railora.store import Store, utc_now_iso
 
 REGIME_STATUSES = ("draft", "active", "closed")
@@ -172,12 +172,9 @@ def transition_regime(
 ) -> PerformanceRegime:
     """Activate or close one regime, refusing overlapping actives."""
     wanted = values.require_choice(target, REGIME_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        current = get_regime(store, reference)
-        require_transition(
-            f"performance regime {current.reference}", current.status, wanted, _TRANSITIONS
-        )
-        if wanted == "active":
+
+    def guard(_who: str, current: PerformanceRegime, move: str) -> None:
+        if move == "active":
             clash = store.fetchone(
                 "SELECT reference, name FROM performance_regimes "
                 "WHERE status = 'active' AND scope_kind = ? "
@@ -197,25 +194,29 @@ def transition_regime(
                     f"{current.scope.label} over an overlapping period",
                     code="regime_overlap",
                 )
-            store.execute(
-                "UPDATE performance_regimes SET status = 'active', "
-                "activated_by = ?, activated_at = ? WHERE id = ?",
-                (who, utc_now_iso(), current.id),
-            )
-        else:
-            store.execute(
-                "UPDATE performance_regimes SET status = 'closed', "
-                "closed_by = ?, closed_at = ? WHERE id = ?",
-                (who, utc_now_iso(), current.id),
-            )
-        store.audit(
-            who,
-            f"regime.{wanted}",
-            "performance_regime",
-            current.reference,
-            f"{current.scope.label} {current.period_from}..{current.period_to}",
-        )
-    return get_regime(store, reference)
+
+    def extra(who: str, _current: PerformanceRegime, move: str) -> dict[str, object]:
+        if move == "active":
+            return {"activated_by": who, "activated_at": utc_now_iso()}
+        return {"closed_by": who, "closed_at": utc_now_iso()}
+
+    regime_spec = records.TransitionSpec(
+        statuses=REGIME_STATUSES,
+        transitions=_TRANSITIONS,
+        table="performance_regimes",
+        label="performance regime",
+        action_prefix="regime.{wanted}",
+        entity="performance_regime",
+    )
+    return regime_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_regime(store, reference),
+        lambda row, _move: f"{row.scope.label} {row.period_from}..{row.period_to}",
+        guard,
+        extra,
+    )
 
 
 def _verdict(

@@ -316,10 +316,8 @@ def _standards() -> dict[str, values.Report]:
         },
         "demurrage_defaults": {
             "standard": "demurrage free days and rate",
-            "value": (
-                f"{terminal_ops.DEFAULT_FREE_DAYS} free days, "
-                f"{values.format_money(terminal_ops.DEFAULT_RATE_CENTS_PER_DAY)} per day"
-            ),
+            "value": f"{terminal_ops.DEFAULT_FREE_DAYS} free days, "
+            f"{values.format_money(terminal_ops.DEFAULT_RATE_CENTS_PER_DAY)} per day",
             "unit": "days and USD",
             "note": "assessment may state its own free days and rate",
         },

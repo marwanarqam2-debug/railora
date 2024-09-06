@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from railora import assets, records, structures, values
-from railora.errors import ConflictError, Transitions, require_transition
+from railora.errors import ConflictError, Transitions
 from railora.store import Store, utc_now_iso
 from railora.structure_works import WORK_KINDS as WORK_KINDS
 from railora.structure_works import WORK_STATUSES as WORK_STATUSES
@@ -304,9 +304,9 @@ def regime_due_on(latest: str | None, regime: str) -> date | None:
     return date.fromisoformat(latest) + timedelta(days=REGIME_INTERVAL_DAYS[regime])
 
 
-def inspection_due(store: Store, on_date: str) -> values.Report:
+@values.dated_report(key="on")
+def inspection_due(store: Store, due_day: date) -> values.Report:
     """Structures past a regime's due date, or never examined under it."""
-    due_day = values.on_day(on_date)
     due_entries: list[values.Report] = []
     for structure in structures.list_structures(store):
         if structure.status == "retired":
@@ -333,7 +333,10 @@ def inspection_due(store: Store, on_date: str) -> values.Report:
             str(entry["structure"]),
         )
     )
-    return values.dated_entry(due_day, due=due_entries, partial=bool(due_entries))
+    return {
+        "due": due_entries,
+        "partial": bool(due_entries),
+    }
 
 
 def report_defect(
@@ -412,17 +415,15 @@ def transition_defect(
     reference: str,
     target: str,
     *,
-    on_date: str | None = None,
     note: str = "",
     possession_id: int | None = None,
+    on_date: str | None = None,
 ) -> StructureDefect:
     """Monitor, plan remedy for, reopen or close a defect."""
-    wanted = values.require_choice(target, DEFECT_STATUSES, field="status")
     remark = values.note_text(note, max_length=500)
     day = values.parse_date(on_date, field="on") if on_date else None
-    with store.mutation(actor) as who:
-        defect = get_defect(store, reference)
-        require_transition(f"defect {defect.reference}", defect.status, wanted, _DEFECT_TRANSITIONS)
+
+    def guard(_who: str, defect: StructureDefect, wanted: str) -> None:
         if wanted == "closed":
             if day is None:
                 raise ConflictError(
@@ -434,31 +435,37 @@ def transition_defect(
                     "a defect cannot close before it was reported",
                     code="structure_defect_close_order",
                 )
-            store.execute(
-                "UPDATE structure_defects SET status = 'closed', closed_on = ?, "
-                "closed_by = ?, close_note = ? WHERE id = ?",
-                (day.isoformat(), who, remark, defect.id),
-            )
-        elif wanted == "remedial_planned":
+
+    def extra(who: str, defect: StructureDefect, wanted: str) -> dict[str, object]:
+        if wanted == "closed":
+            return {
+                "closed_on": day.isoformat() if day is not None else None,
+                "closed_by": who,
+                "close_note": remark,
+            }
+        if wanted == "remedial_planned":
             structure = structures.get_structure(store, defect.structure_code)
             possession = structures.possession_for_section(
                 store, possession_id, structure.section_id
             )
-            store.execute(
-                "UPDATE structure_defects SET status = ?, "
-                "possession_id = COALESCE(?, possession_id) WHERE id = ?",
-                (wanted, possession, defect.id),
-            )
-        else:
-            store.execute(
-                "UPDATE structure_defects SET status = ? WHERE id = ?",
-                (wanted, defect.id),
-            )
-        store.audit(
-            who,
-            f"structure.defect_{wanted}",
-            "structure",
-            defect.structure_code,
-            defect.reference,
-        )
-    return get_defect(store, reference)
+            return {"possession_id": possession if possession is not None else defect.possession_id}
+        return {}
+
+    defect_spec = records.TransitionSpec(
+        statuses=DEFECT_STATUSES,
+        transitions=_DEFECT_TRANSITIONS,
+        table="structure_defects",
+        label="defect",
+        action_prefix="structure.defect_{wanted}",
+        entity="structure",
+    )
+    return defect_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_defect(store, reference),
+        lambda defect, _move: defect.reference,
+        guard,
+        extra,
+        entity_id=lambda defect: defect.structure_code,
+    )

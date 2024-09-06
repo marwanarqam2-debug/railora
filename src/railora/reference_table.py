@@ -18,6 +18,28 @@ from railora.errors import ValidationError
 Table = dict[str, values.Report]
 
 
+def handbook_table(
+    spec: dict[str, tuple[str, str, str]],
+) -> Table:
+    """A handbook declared as (title, guidance, command) tuples.
+
+    The dict-of-dicts shape restated the same three keys per
+    topic; declaring each topic as one tuple states the guidance
+    once and derives the served shape here.
+    """
+    return {
+        key: {"title": title, "guidance": guidance, "command": command}
+        for key, (title, guidance, command) in spec.items()
+    }
+
+
+def glossary_table(spec: dict[str, tuple[str, str]]) -> Table:
+    """A glossary declared as (term, definition) tuples."""
+    return {
+        key: {"term": term, "definition": definition} for key, (term, definition) in spec.items()
+    }
+
+
 def entry(table: Table, key: str, *, field: str, key_name: str) -> values.Report:
     """One entry by key, refusing an unknown key by name."""
     chosen = values.require_choice(key, tuple(table), field=field)

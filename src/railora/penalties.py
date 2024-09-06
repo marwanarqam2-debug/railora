@@ -19,13 +19,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from railora import network, records, ticket_changes, tickets, values
-from railora.errors import (
-    ConflictError,
-    StateError,
-    Transitions,
-    require_second_person,
-    require_transition,
-)
+from railora.errors import ConflictError, StateError, Transitions, require_second_person
 from railora.store import Store, utc_now_iso
 
 # reason -> (floor cents, multiple of the leg fare), the greater applies.
@@ -207,11 +201,8 @@ def appeal_notice(
     """Appeal inside the window; payment waits for the decision."""
     why = values.require_text(reason, field="appeal reason")
     day = values.parse_date(on_date, field="appeal date")
-    with store.mutation(actor) as who:
-        notice = get_notice(store, reference)
-        require_transition(
-            f"penalty notice {notice.reference}", notice.status, "appealed", _PENALTY_TRANSITIONS
-        )
+
+    def guard(_who: str, notice: PenaltyNotice, _move: str) -> None:
         deadline = date.fromisoformat(notice.issued_on) + timedelta(days=APPEAL_WINDOW_DAYS)
         if day > deadline:
             raise ConflictError(
@@ -223,13 +214,27 @@ def appeal_notice(
                 f"appeal date {day} is before the notice was issued {notice.issued_on}",
                 code="penalty_appeal_before_issue",
             )
-        store.execute(
-            "UPDATE penalty_notices SET status = 'appealed', appeal_reason = ?, "
-            "appealed_on = ? WHERE id = ?",
-            (why, day.isoformat(), notice.id),
-        )
-        _audit(store, who, "appeal", notice, why)
-    return get_notice(store, reference)
+
+    appeal_spec = records.TransitionSpec(
+        statuses=PENALTY_STATUSES,
+        transitions=_PENALTY_TRANSITIONS,
+        table="penalty_notices",
+        label="penalty notice",
+        action_prefix="penalty.appeal!",
+        entity="penalty_notice",
+    )
+    return appeal_spec.move(
+        store,
+        actor,
+        "appealed",
+        lambda: get_notice(store, reference),
+        lambda _row, _move: why,
+        guard,
+        lambda _who, _row, _move: {
+            "appeal_reason": why,
+            "appealed_on": day.isoformat(),
+        },
+    )
 
 
 def decide_appeal(
@@ -244,27 +249,43 @@ def decide_appeal(
     """Uphold or cancel an appealed notice; never the issuer deciding."""
     wanted = values.require_choice(decision, ("upheld", "cancelled"), field="decision")
     day = values.parse_date(on_date, field="decision date")
-    with store.mutation(actor) as who:
-        notice = get_notice(store, reference)
-        require_transition(
-            f"penalty notice {notice.reference}", notice.status, wanted, _PENALTY_TRANSITIONS
-        )
+
+    def guard(who: str, notice: PenaltyNotice, _move: str) -> None:
         require_second_person(
             who,
             notice.issued_by,
             "a penalty appeal must be decided by someone other than its issuer",
         )
+
+    def extra(who: str, notice: PenaltyNotice, move: str) -> dict[str, object]:
         due = notice.due_on
-        if wanted == "upheld":
+        if move == "upheld":
             extended = (day + timedelta(days=UPHELD_EXTENSION_DAYS)).isoformat()
             due = max(due, extended)
-        store.execute(
-            "UPDATE penalty_notices SET status = ?, due_on = ?, decided_by = ?, "
-            "decided_on = ?, decision_note = ? WHERE id = ?",
-            (wanted, due, who, day.isoformat(), note.strip(), notice.id),
-        )
-        _audit(store, who, wanted, notice, note.strip() or wanted)
-    return get_notice(store, reference)
+        return {
+            "due_on": due,
+            "decided_by": who,
+            "decided_on": day.isoformat(),
+            "decision_note": note.strip(),
+        }
+
+    decision_spec = records.TransitionSpec(
+        statuses=PENALTY_STATUSES,
+        transitions=_PENALTY_TRANSITIONS,
+        table="penalty_notices",
+        label="penalty notice",
+        action_prefix="penalty.{wanted}",
+        entity="penalty_notice",
+    )
+    return decision_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_notice(store, reference),
+        lambda _row, move: note.strip() or move,
+        guard,
+        extra,
+    )
 
 
 def pay_notice(store: Store, actor: str | None, reference: str, *, on_date: str) -> PenaltyNotice:

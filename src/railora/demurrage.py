@@ -14,7 +14,7 @@ from datetime import date
 
 import railora.errors as errors
 from railora import records, values, wagon_cycles
-from railora.store import Store, utc_now_iso
+from railora.store import Store
 
 DEMURRAGE_STATUSES = ("assessed", "waived", "disputed", "settled")
 _DEMURRAGE_TRANSITIONS: errors.Transitions = {
@@ -176,36 +176,32 @@ def transition_demurrage(
     store: Store, actor: str | None, reference: str, target: str, *, note: str = ""
 ) -> Demurrage:
     """Waive (second person, reason), dispute or settle an assessment."""
-    wanted = values.require_choice(target, DEMURRAGE_STATUSES, field="status")
     outcome = values.optional_text(note, field="note", max_length=500)
-    if wanted == "waived" and not outcome:
+    if target == "waived" and not outcome:
         raise errors.ConflictError(
             "demurrage is waived only with a reason", code="demurrage_waiver_reason"
         )
-    with store.mutation(actor) as who:
-        assessment = get_demurrage(store, reference)
-        errors.require_transition(
-            f"demurrage {assessment.reference}",
-            assessment.status,
-            wanted,
-            _DEMURRAGE_TRANSITIONS,
-        )
+
+    def guard(who: str, assessment: Demurrage, wanted: str) -> None:
         if wanted == "waived":
             errors.require_second_person(
                 who, assessment.created_by, "demurrage is waived by a second person"
             )
-        records.update_status(
-            store,
-            who,
-            "demurrage_assessments",
-            assessment.id,
-            wanted,
-            (
-                f"wagon.demurrage_{wanted}",
-                "demurrage_assessment",
-                assessment.reference,
-                assessment.assignment_reference,
-            ),
-            {"closed_by": who, "closed_at": utc_now_iso(), "outcome_note": outcome},
-        )
-    return get_demurrage(store, reference)
+
+    demurrage_assessment_spec = records.TransitionSpec(
+        statuses=DEMURRAGE_STATUSES,
+        transitions=_DEMURRAGE_TRANSITIONS,
+        table="demurrage_assessments",
+        label="demurrage",
+        action_prefix="wagon.demurrage",
+        entity="demurrage_assessment",
+    )
+    return demurrage_assessment_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_demurrage(store, reference),
+        lambda row, _wanted: row.assignment_reference,
+        guard,
+        records.closing_extra(outcome),
+    )

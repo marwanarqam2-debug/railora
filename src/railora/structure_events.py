@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import records, structure_inspections, structures, values
-from railora.errors import ConflictError, Transitions, require_transition
+from railora.errors import ConflictError, Transitions
 from railora.store import Store, utc_now_iso
 
 VEHICLE_KINDS = ("lorry", "bus", "car", "plant", "other")
@@ -241,10 +241,9 @@ list_strikes = structures.structure_list_factory(
 def transition_strike(store: Store, actor: str | None, reference: str, target: str) -> BridgeStrike:
     """Investigate or close a strike; closing needs its defect settled."""
     wanted = values.require_choice(target, STRIKE_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        strike = get_strike(store, reference)
-        require_transition(f"strike {strike.reference}", strike.status, wanted, _STRIKE_TRANSITIONS)
-        if wanted == "closed" and strike.damage in ("major", "critical"):
+
+    def guard(_who: str, strike: BridgeStrike, move: str) -> None:
+        if move == "closed" and strike.damage in ("major", "critical"):
             open_defects = store.scalar_int(
                 "SELECT COUNT(*) AS n FROM structure_defects "
                 "WHERE structure_code = ? AND status <> 'closed' AND grade >= 4",
@@ -258,15 +257,24 @@ def transition_strike(store: Store, actor: str | None, reference: str, target: s
                     f"{strike.structure_code}",
                     code="strike_open_defects",
                 )
-        store.execute("UPDATE bridge_strikes SET status = ? WHERE id = ?", (wanted, strike.id))
-        store.audit(
-            who,
-            f"structure.strike_{wanted}",
-            "structure",
-            strike.structure_code,
-            strike.reference,
-        )
-    return get_strike(store, reference)
+
+    strike_spec = records.TransitionSpec(
+        statuses=STRIKE_STATUSES,
+        transitions=_STRIKE_TRANSITIONS,
+        table="bridge_strikes",
+        label="strike",
+        action_prefix="structure.strike",
+        entity="structure",
+    )
+    return strike_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_strike(store, reference),
+        lambda row, _move: row.reference,
+        guard,
+        entity_id=lambda row: row.structure_code,
+    )
 
 
 def raise_watch(
@@ -423,14 +431,13 @@ def stand_down_watch(
     return get_watch(store, reference)
 
 
-def watch_board(store: Store, on_date: str) -> values.Report:
+@values.dated_report(key="on")
+def watch_board(store: Store, board_day: date) -> values.Report:
     """Every watch in force on a board_day, worst effective level first."""
-    board_day = values.on_day(on_date)
     live = list_watches(store, on_date=board_day.isoformat())
     live.sort(key=lambda watch: (-_LEVEL_RANK[watch.effective_level], watch.structure_code))
-    return values.dated_entry(
-        board_day,
-        watches=[watch.to_dict() for watch in live],
-        alarms=sum(1 for watch in live if watch.effective_level == "alarm"),
-        partial=any(watch.effective_level == "alarm" for watch in live),
-    )
+    return {
+        "watches": [watch.to_dict() for watch in live],
+        "alarms": sum(1 for watch in live if watch.effective_level == "alarm"),
+        "partial": any(watch.effective_level == "alarm" for watch in live),
+    }

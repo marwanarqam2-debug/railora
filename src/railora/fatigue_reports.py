@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import crew, incidents, records, timetable, values
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.errors import ConflictError, StateError, Transitions
 from railora.store import Store, utc_now_iso
 
 REPORT_SOURCES = ("self", "supervisor", "colleague", "system")
@@ -220,20 +220,14 @@ def transition_report(
     """Move a report through triage, mitigation and judged closure."""
     wanted = values.require_choice(target, REPORT_STATUSES, field="status")
     outcome_text = values.optional_text(note, field="note", max_length=500)
-    with store.mutation(actor) as who:
-        subject_report = get_report(store, reference)
-        require_transition(
-            f"fatigue report {subject_report.reference}",
-            subject_report.status,
-            wanted,
-            _REPORT_TRANSITIONS,
-        )
-        if wanted == "triaged" and who == subject_report.reported_by:
+
+    def guard(who: str, subject_report: FatigueReport, move: str) -> None:
+        if move == "triaged" and who == subject_report.reported_by:
             raise ConflictError(
                 "a fatigue report is triaged by someone other than its reporter",
                 code="segregation_of_duties",
             )
-        if wanted == "closed":
+        if move == "closed":
             if not outcome_text:
                 raise ConflictError(
                     "closing a fatigue report states the outcome", code="fatigue_outcome"
@@ -244,26 +238,33 @@ def transition_report(
                     f"{standing} mitigation(s) still open on {subject_report.reference}",
                     code="fatigue_mitigations_open",
                 )
-        if wanted == "triaged":
-            store.execute(
-                "UPDATE fatigue_reports SET status = 'triaged', triaged_by = ?, "
-                "triaged_at = ?, triage_note = ? WHERE id = ?",
-                (who, utc_now_iso(), outcome_text, subject_report.id),
-            )
-        elif wanted in ("closed", "withdrawn"):
-            store.execute(
-                "UPDATE fatigue_reports SET status = ?, closed_by = ?, "
-                "closed_at = ?, outcome_note = ? WHERE id = ?",
-                (wanted, who, utc_now_iso(), outcome_text, subject_report.id),
-            )
-        else:
-            store.execute(
-                "UPDATE fatigue_reports SET status = ? WHERE id = ?", (wanted, subject_report.id)
-            )
-        store.audit(
-            who, f"fatigue.{wanted}", "fatigue_report", subject_report.reference, outcome_text
-        )
-    return get_report(store, reference)
+
+    def extra(who: str, _report: FatigueReport, move: str) -> dict[str, object]:
+        if move == "triaged":
+            return {
+                "triaged_by": who,
+                "triaged_at": utc_now_iso(),
+                "triage_note": outcome_text,
+            }
+        return records.closing_extra(outcome_text, ("closed", "withdrawn"))(who, _report, move)
+
+    fatigue_report_spec = records.TransitionSpec(
+        statuses=REPORT_STATUSES,
+        transitions=_REPORT_TRANSITIONS,
+        table="fatigue_reports",
+        label="fatigue report",
+        action_prefix="fatigue.{wanted}",
+        entity="fatigue_report",
+    )
+    return fatigue_report_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_report(store, reference),
+        lambda _row, _move: outcome_text,
+        guard,
+        extra,
+    )
 
 
 @dataclass(frozen=True)
@@ -333,34 +334,34 @@ def transition_mitigation(
     """Start, complete with evidence, or cancel one mitigation."""
     wanted = values.require_choice(target, MITIGATION_STATUSES, field="status")
     evidence_text = values.optional_text(evidence, field="evidence", max_length=500)
-    with store.mutation(actor) as who:
-        step = get_mitigation(store, reference)
-        require_transition(
-            f"mitigation {step.reference}", step.status, wanted, _MITIGATION_TRANSITIONS
-        )
-        if wanted == "done" and not evidence_text:
+
+    def guard(_who: str, _step: FatigueMitigation, move: str) -> None:
+        if move == "done" and not evidence_text:
             raise ConflictError(
                 "a mitigation closes done only with evidence of what changed",
                 code="fatigue_evidence",
             )
-        if wanted in ("done", "cancelled"):
-            store.execute(
-                "UPDATE fatigue_mitigations SET status = ?, evidence = ?, "
-                "closed_by = ?, closed_at = ? WHERE id = ?",
-                (wanted, evidence_text or step.evidence, who, utc_now_iso(), step.id),
-            )
-        else:
-            store.execute(
-                "UPDATE fatigue_mitigations SET status = ? WHERE id = ?", (wanted, step.id)
-            )
-        store.audit(
-            who,
-            f"fatigue.mitigation_{wanted}",
-            "fatigue_report",
-            step.report_reference,
-            step.reference,
-        )
-    return get_mitigation(store, reference)
+
+    mitigation_spec = records.TransitionSpec(
+        statuses=MITIGATION_STATUSES,
+        transitions=_MITIGATION_TRANSITIONS,
+        table="fatigue_mitigations",
+        label="mitigation",
+        action_prefix="fatigue.mitigation",
+        entity="fatigue_report",
+    )
+    return mitigation_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_mitigation(store, reference),
+        lambda row, _move: row.reference,
+        guard,
+        records.closing_evidence_extra(
+            lambda step: evidence_text or step.evidence, ("done", "cancelled")
+        ),
+        entity_id=lambda row: row.report_reference,
+    )
 
 
 def overdue_mitigations(store: Store, on_date: str) -> values.Report:

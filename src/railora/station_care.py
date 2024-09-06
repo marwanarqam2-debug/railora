@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import network, records, values
-from railora.errors import ConflictError, Transitions, require_transition
+from railora.errors import ConflictError, Transitions
 from railora.store import Store
 from railora.values import parse_date, require_choice, require_int_range
 
@@ -159,7 +159,6 @@ def transition_case(
     safeguarding_referral: bool = False,
 ) -> VulnerableCase:
     """Search, reunite, escalate or close a case, with its evidence."""
-    wanted = require_choice(target, CASE_STATUSES, field="status")
     minute = (
         require_int_range(found_min, field="found_at", minimum=0, maximum=2879)
         if found_min is not None
@@ -167,10 +166,8 @@ def transition_case(
     )
     with_whom = values.optional_text(reunited_with, field="reunited_with")
     why = values.optional_text(reason, field="reason", max_length=500)
-    with store.mutation(actor) as who:
-        case = get_case(store, reference)
-        require_transition(f"case {case.reference}", case.status, wanted, _CASE_TRANSITIONS)
-        referral = int(bool(safeguarding_referral) or case.safeguarding_referral)
+
+    def guard(_who: str, case: VulnerableCase, wanted: str) -> None:
         if wanted == "reunited":
             if minute is None or not with_whom:
                 raise ConflictError(
@@ -182,32 +179,38 @@ def transition_case(
                     "a person cannot be found before they were reported",
                     code="case_found_before_report",
                 )
-            store.execute(
-                "UPDATE vulnerable_cases SET status = 'reunited', found_min = ?, "
-                "reunited_with = ?, safeguarding_referral = ? WHERE id = ?",
-                (minute, with_whom, referral, case.id),
-            )
-        elif wanted == "escalated":
-            if not why:
-                raise ConflictError("escalating a case needs a reason", code="case_escalation")
-            store.execute(
-                "UPDATE vulnerable_cases SET status = 'escalated', "
-                "escalation_reason = ?, safeguarding_referral = ? WHERE id = ?",
-                (why, referral, case.id),
-            )
-        else:
-            store.execute(
-                "UPDATE vulnerable_cases SET status = ?, safeguarding_referral = ? WHERE id = ?",
-                (wanted, referral, case.id),
-            )
-        store.audit(
-            who,
-            f"vulnerable.{wanted}",
-            "vulnerable_case",
-            case.reference,
-            why or with_whom or case.kind,
-        )
-    return get_case(store, reference)
+        if wanted == "escalated" and not why:
+            raise ConflictError("escalating a case needs a reason", code="case_escalation")
+
+    def extra(_who: str, case: VulnerableCase, wanted: str) -> dict[str, object]:
+        referral = int(bool(safeguarding_referral) or case.safeguarding_referral)
+        if wanted == "reunited":
+            return {
+                "found_min": minute,
+                "reunited_with": with_whom,
+                "safeguarding_referral": referral,
+            }
+        if wanted == "escalated":
+            return {"escalation_reason": why, "safeguarding_referral": referral}
+        return {"safeguarding_referral": referral}
+
+    case_spec = records.TransitionSpec(
+        statuses=CASE_STATUSES,
+        transitions=_CASE_TRANSITIONS,
+        table="vulnerable_cases",
+        label="case",
+        action_prefix="vulnerable.{wanted}",
+        entity="vulnerable_case",
+    )
+    return case_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_case(store, reference),
+        lambda case, _move: why or with_whom or case.kind,
+        guard,
+        extra,
+    )
 
 
 list_cases = records.station_list_factory(

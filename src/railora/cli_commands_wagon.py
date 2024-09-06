@@ -177,16 +177,6 @@ def _consist(args: argparse.Namespace, store: Store) -> object:
     return dangerous.judge_consist(store, entries)
 
 
-def _transition(fn: object, target: str) -> handlers.Handler:
-    return lambda args, store: fn(store, args.actor, args.reference, target).to_dict()  # type: ignore[operator]
-
-
-def _note_transition(fn: object, target: str) -> handlers.Handler:
-    return lambda args, store: fn(  # type: ignore[operator]
-        store, args.actor, args.reference, target, note=args.note or ""
-    ).to_dict()
-
-
 WAGON_COMMANDS: dict[str, handlers.Handler] = {
     "register": _register,
     "profile-update": _update_profile,
@@ -219,15 +209,15 @@ WAGON_COMMANDS: dict[str, handlers.Handler] = {
     "defects": handlers.listed_kwargs(
         fitness.list_defects, unit_code="unit", status=None, severity=None, category=None
     ),
-    "defect-repair": lambda args, store: fitness.transition_defect(
-        store, args.actor, args.reference, "repairing", evidence=args.evidence or ""
-    ).to_dict(),
-    "defect-rectify": lambda args, store: fitness.transition_defect(
-        store, args.actor, args.reference, "rectified", evidence=args.evidence or ""
-    ).to_dict(),
-    "defect-defer": lambda args, store: fitness.transition_defect(
-        store, args.actor, args.reference, "deferred", evidence=args.evidence or ""
-    ).to_dict(),
+    "defect-repair": handlers.transition_handler(
+        fitness.transition_defect, "repairing", evidence=True
+    ),
+    "defect-rectify": handlers.transition_handler(
+        fitness.transition_defect, "rectified", evidence=True
+    ),
+    "defect-defer": handlers.transition_handler(
+        fitness.transition_defect, "deferred", evidence=True
+    ),
     "detain": _detain,
     "detentions": handlers.listed_kwargs(
         fitness.list_detentions,
@@ -275,18 +265,18 @@ WAGON_COMMANDS: dict[str, handlers.Handler] = {
         slot_date="date",
     ),
     "slot-show": handlers.call(terminal.slot_detail, "reference"),
-    "slot-close": _transition(terminal.set_slot_status, "closed"),
-    "slot-reopen": _transition(terminal.set_slot_status, "open"),
-    "slot-cancel": _transition(terminal.set_slot_status, "cancelled"),
+    "slot-close": handlers.transition_handler(terminal.set_slot_status, "closed"),
+    "slot-reopen": handlers.transition_handler(terminal.set_slot_status, "open"),
+    "slot-cancel": handlers.transition_handler(terminal.set_slot_status, "cancelled"),
     "slot-book": lambda args, store: terminal.book_slot(
         store, args.actor, args.reference, args.unit, assignment_reference=args.assignment
     ).to_dict(),
     "bookings": handlers.listed_kwargs(
         terminal.list_bookings, unit_code="unit", status=None, terminal_code="terminal"
     ),
-    "booking-complete": _transition(terminal.transition_booking, "completed"),
-    "booking-cancel": _transition(terminal.transition_booking, "cancelled"),
-    "booking-no-show": _transition(terminal.transition_booking, "no_show"),
+    "booking-complete": handlers.transition_handler(terminal.transition_booking, "completed"),
+    "booking-cancel": handlers.transition_handler(terminal.transition_booking, "cancelled"),
+    "booking-no-show": handlers.transition_handler(terminal.transition_booking, "no_show"),
     "link-add": lambda args, store: terminal.add_link(
         store,
         args.actor,
@@ -298,24 +288,30 @@ WAGON_COMMANDS: dict[str, handlers.Handler] = {
         max_length_m=args.max_length_m or 0,
     ).to_dict(),
     "links": handlers.listed_kwargs(terminal.list_links, terminal_code="terminal", status=None),
-    "link-close": _transition(terminal.set_link_status, "closed"),
-    "link-reopen": _transition(terminal.set_link_status, "open"),
+    "link-close": handlers.transition_handler(terminal.set_link_status, "closed"),
+    "link-reopen": handlers.transition_handler(terminal.set_link_status, "open"),
     "shunt-plan": _shunt,
     "shunt-jobs": handlers.listed_kwargs(
         terminal.list_jobs, status=None, terminal_code="terminal", unit_code="unit"
     ),
-    "shunt-authorise": _transition(terminal.transition_job, "authorised"),
-    "shunt-complete": _transition(terminal.transition_job, "completed"),
-    "shunt-cancel": _transition(terminal.transition_job, "cancelled"),
+    "shunt-authorise": handlers.transition_handler(terminal.transition_job, "authorised"),
+    "shunt-complete": handlers.transition_handler(terminal.transition_job, "completed"),
+    "shunt-cancel": handlers.transition_handler(terminal.transition_job, "cancelled"),
     "terminal-board": handlers.call(terminal.terminal_board, "terminal", "on_date"),
     "demurrage-quote": _demurrage_quote,
     "demurrage-assess": _demurrage_assess,
     "demurrage": handlers.listed_kwargs(
         terminal.list_demurrage, status=None, terminal_code="terminal", customer_code="customer"
     ),
-    "demurrage-waive": _note_transition(terminal.transition_demurrage, "waived"),
-    "demurrage-dispute": _note_transition(terminal.transition_demurrage, "disputed"),
-    "demurrage-settle": _note_transition(terminal.transition_demurrage, "settled"),
+    "demurrage-waive": handlers.transition_handler(
+        terminal.transition_demurrage, "waived", note=True
+    ),
+    "demurrage-dispute": handlers.transition_handler(
+        terminal.transition_demurrage, "disputed", note=True
+    ),
+    "demurrage-settle": handlers.transition_handler(
+        terminal.transition_demurrage, "settled", note=True
+    ),
     "dg-rules": handlers.listed_kwargs(dangerous.list_rules, status=None, rule=None),
     "dg-rule-add": lambda args, store: dangerous.add_rule(
         store,
@@ -334,9 +330,9 @@ WAGON_COMMANDS: dict[str, handlers.Handler] = {
     "sla-list": handlers.listed_kwargs(
         sla.list_slas, customer_code="customer", status=None, metric=None
     ),
-    "sla-suspend": _transition(sla.set_sla_status, "suspended"),
-    "sla-reactivate": _transition(sla.set_sla_status, "active"),
-    "sla-end": _transition(sla.set_sla_status, "ended"),
+    "sla-suspend": handlers.transition_handler(sla.set_sla_status, "suspended"),
+    "sla-reactivate": handlers.transition_handler(sla.set_sla_status, "active"),
+    "sla-end": handlers.transition_handler(sla.set_sla_status, "ended"),
     "sla-measure": lambda args, store: sla.measure(
         store, sla.get_sla(store, args.reference), args.from_date, args.to_date
     ),
@@ -344,9 +340,11 @@ WAGON_COMMANDS: dict[str, handlers.Handler] = {
     "sla-assessments": handlers.listed_kwargs(
         sla.list_assessments, status=None, customer_code="customer"
     ),
-    "sla-acknowledge": _note_transition(sla.transition_assessment, "acknowledged"),
-    "sla-dispute": _note_transition(sla.transition_assessment, "disputed"),
-    "sla-settle": _note_transition(sla.transition_assessment, "settled"),
+    "sla-acknowledge": handlers.transition_handler(
+        sla.transition_assessment, "acknowledged", note=True
+    ),
+    "sla-dispute": handlers.transition_handler(sla.transition_assessment, "disputed", note=True),
+    "sla-settle": handlers.transition_handler(sla.transition_assessment, "settled", note=True),
     "sla-board": handlers.call(sla.sla_board, "on_date"),
     "utilisation": handlers.call(analytics.utilisation, "from_date", "to_date"),
     "availability": handlers.call(analytics.availability, "on_date", wagon_type="type"),

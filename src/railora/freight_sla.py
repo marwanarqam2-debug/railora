@@ -28,8 +28,8 @@ from railora import (
     values,
     wagon_cycles,
 )
-from railora.errors import ConflictError, StateError, Transitions, require_transition
-from railora.store import Store, utc_now_iso
+from railora.errors import ConflictError, StateError, Transitions
+from railora.store import Store
 
 METRICS = ("on_time_percent", "transit_days", "wagon_supply_percent")
 # Whether a higher measured value is better, per metric.
@@ -369,31 +369,24 @@ def assess_sla(
 def transition_assessment(
     store: Store, actor: str | None, reference: str, target: str, *, note: str = ""
 ) -> SlaAssessment:
-    wanted = values.require_choice(target, ASSESSMENT_STATUSES, field="status")
     outcome = values.optional_text(note, field="note", max_length=500)
-    with store.mutation(actor) as who:
-        assessment = get_assessment(store, reference)
-        require_transition(
-            f"SLA assessment {assessment.reference}",
-            assessment.status,
-            wanted,
-            _ASSESSMENT_TRANSITIONS,
-        )
-        records.update_status(
-            store,
-            who,
-            "freight_sla_assessments",
-            assessment.id,
-            wanted,
-            (
-                f"wagon.sla_assessment_{wanted}",
-                "freight_sla_assessment",
-                assessment.reference,
-                assessment.sla_reference,
-            ),
-            {"closed_by": who, "closed_at": utc_now_iso(), "outcome_note": outcome},
-        )
-    return get_assessment(store, reference)
+    freight_sla_assessment_spec = records.TransitionSpec(
+        statuses=ASSESSMENT_STATUSES,
+        transitions=_ASSESSMENT_TRANSITIONS,
+        table="freight_sla_assessments",
+        label="SLA assessment",
+        action_prefix="wagon.sla_assessment",
+        entity="freight_sla_assessment",
+    )
+    return freight_sla_assessment_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_assessment(store, reference),
+        lambda row, _wanted: row.sla_reference,
+        None,
+        records.closing_extra(outcome),
+    )
 
 
 def sla_board(store: Store, on_date: str) -> values.Report:

@@ -40,7 +40,7 @@ from datetime import date, timedelta
 from typing import cast
 
 from railora import certifications, crew, network, records, tickets, values
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.errors import ConflictError, StateError, Transitions
 from railora.store import Store, utc_now_iso
 
 SHIFT_KINDS = ("onboard", "station", "gateline")
@@ -223,21 +223,34 @@ def transition_shift(
     store: Store, actor: str | None, reference: str, target: str
 ) -> InspectionShift:
     wanted = values.require_choice(target, SHIFT_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        shift = get_shift(store, reference)
-        require_transition(f"shift {shift.reference}", shift.status, wanted, _SHIFT_TRANSITIONS)
-        if wanted == "cancelled" and store.scalar_int(
-            "SELECT COUNT(*) AS n FROM ticket_inspections WHERE shift_id = ?", (shift.id,), "n"
+
+    def guard(_who: str, shift: InspectionShift, move: str) -> None:
+        if move == "cancelled" and store.scalar_int(
+            "SELECT COUNT(*) AS n FROM ticket_inspections WHERE shift_id = ?",
+            (shift.id,),
+            "n",
         ):
             raise StateError(
                 "a shift with recorded checks cannot be cancelled; complete it",
                 code="inspection_shift_has_checks",
             )
-        store.execute("UPDATE inspection_shifts SET status = ? WHERE id = ?", (wanted, shift.id))
-        audit_inspection(
-            store, who, f"shift_{wanted}", "inspection_shift", shift.reference, shift.kind
-        )
-    return get_shift(store, reference)
+
+    shift_spec = records.TransitionSpec(
+        statuses=SHIFT_STATUSES,
+        transitions=_SHIFT_TRANSITIONS,
+        table="inspection_shifts",
+        label="shift",
+        action_prefix="inspection.shift",
+        entity="inspection_shift",
+    )
+    return shift_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_shift(store, reference),
+        lambda row, _move: row.kind,
+        guard,
+    )
 
 
 def prior_offences(store: Store, passenger_name: str, on_day: date) -> int:

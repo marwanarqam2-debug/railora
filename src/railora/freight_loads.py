@@ -181,13 +181,13 @@ def add_flow_to_load(
 def transition_load(store: Store, actor: str | None, reference: str, target: str) -> FreightLoad:
     """Seal, depart or cancel a load; departing moves its flows."""
     wanted = values.require_choice(target, LOAD_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        load = get_load(store, reference)
-        errors.require_transition(f"load {load.reference}", load.status, wanted, LOAD_TRANSITIONS)
-        if wanted == "sealed" and load.flow_count == 0:
+
+    def guard(_who: str, load: FreightLoad, move: str) -> None:
+        if move == "sealed" and load.flow_count == 0:
             raise StateError("an empty load cannot be sealed", code="load_empty")
-        store.execute("UPDATE freight_loads SET status = ? WHERE id = ?", (wanted, load.id))
-        if wanted == "departed":
+
+    def extra(who: str, load: FreightLoad, move: str) -> dict[str, object]:
+        if move == "departed":
             for row in store.fetchall(
                 "SELECT flow_id FROM freight_load_flows WHERE load_id = ?", (load.id,)
             ):
@@ -200,8 +200,25 @@ def transition_load(store: Store, actor: str | None, reference: str, target: str
                 freight_flows.record_flow_event(
                     store, flow_id, "in_transit", who, note=f"load {load.reference}"
                 )
-        store.audit(who, f"freight.load_{wanted}", "freight_load", load.reference, wanted)
-    return get_load(store, load.reference)
+        return {}
+
+    load_spec = records.TransitionSpec(
+        statuses=LOAD_STATUSES,
+        transitions=LOAD_TRANSITIONS,
+        table="freight_loads",
+        label="load",
+        action_prefix="freight.load",
+        entity="freight_load",
+    )
+    return load_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_load(store, reference),
+        lambda _row, move: move,
+        guard,
+        extra,
+    )
 
 
 def load_detail(store: Store, reference: str) -> values.Report:

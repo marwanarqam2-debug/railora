@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from railora import records, running, values
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.errors import ConflictError, StateError, Transitions
 from railora.store import Store, utc_now_iso
 
 #: Running-record delay reasons (minus ``none``: an on-time train
@@ -241,33 +241,40 @@ def transition_attribution(
     """
     wanted = values.require_choice(target, ATTRIBUTION_STATUSES, field="status")
     decision_note = values.optional_text(note, field="note", max_length=300)
-    with store.mutation(actor) as who:
-        current = get_attribution(store, reference)
-        require_transition(
-            f"delay attribution {current.reference}", current.status, wanted, _TRANSITIONS
-        )
-        if wanted in ("agreed", "disputed") and who == current.proposed_by:
+
+    def guard(who: str, current: DelayAttribution, move: str) -> None:
+        if move in ("agreed", "disputed") and who == current.proposed_by:
             raise ConflictError(
                 f"{who} proposed {current.reference}; the other party "
-                f"must {wanted[:-1] if wanted == 'agreed' else 'dispute'} it",
+                f"must {move[:-1] if move == 'agreed' else 'dispute'} it",
                 code="attribution_second_party",
             )
-        store.execute(
-            "UPDATE delay_attributions SET status = ?, decided_by = ?, "
-            "decided_at = ?, decision_note = ? WHERE id = ?",
-            (wanted, who, utc_now_iso(), decision_note, current.id),
-        )
-        store.audit(
-            who,
-            f"attribution.{wanted}",
-            "delay_attribution",
-            current.reference,
-            f"{current.minutes}m {current.cause}/{current.responsibility}",
-        )
-    return get_attribution(store, reference)
+
+    delay_attribution_spec = records.TransitionSpec(
+        statuses=ATTRIBUTION_STATUSES,
+        transitions=_TRANSITIONS,
+        table="delay_attributions",
+        label="delay attribution",
+        action_prefix="attribution.{wanted}",
+        entity="delay_attribution",
+    )
+    return delay_attribution_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_attribution(store, reference),
+        lambda row, _move: f"{row.minutes}m {row.cause}/{row.responsibility}",
+        guard,
+        lambda who, _row, _move: {
+            "decided_by": who,
+            "decided_at": utc_now_iso(),
+            "decision_note": decision_note,
+        },
+    )
 
 
-def attribution_coverage(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def attribution_coverage(store: Store, first: str, last: str) -> values.Report:
     """How much recorded delay is explained, and by whom.
 
     Judged over live running records with a positive delay: total
@@ -276,7 +283,6 @@ def attribution_coverage(store: Store, from_date: str, to_date: str) -> values.R
     Disputed minutes are stated separately -- they are explained
     on paper and contested in fact.
     """
-    first, last = values.year_range_text(from_date, to_date)
     delay_row = store.fetchone(
         "SELECT COUNT(*) AS records, COALESCE(SUM(r.delay_min), 0) AS minutes "
         "FROM running_records r JOIN services s ON s.id = r.service_id "
@@ -307,31 +313,29 @@ def attribution_coverage(store: Store, from_date: str, to_date: str) -> values.R
         by_status[str(row["status"])] = by_status.get(str(row["status"]), 0) + minutes
     attributed = sum(by_status.values())
     settled = by_status.get("agreed", 0) + by_status.get("final", 0)
-    return values.range_entry(
-        first,
-        last,
-        late_records=total_records,
-        delay_minutes=total_minutes,
-        attributed_minutes=attributed,
-        unattributed_minutes=total_minutes - attributed,
-        attributed_percent=(
-            None if total_minutes == 0 else round(attributed / total_minutes * 100, 1)
-        ),
-        settled_minutes=settled,
-        disputed_minutes=by_status.get("disputed", 0),
-        proposed_minutes=by_status.get("proposed", 0),
-        by_cause=[
+    return {
+        "late_records": total_records,
+        "delay_minutes": total_minutes,
+        "attributed_minutes": attributed,
+        "unattributed_minutes": total_minutes - attributed,
+        "attributed_percent": None
+        if total_minutes == 0
+        else round(attributed / total_minutes * 100, 1),
+        "settled_minutes": settled,
+        "disputed_minutes": by_status.get("disputed", 0),
+        "proposed_minutes": by_status.get("proposed", 0),
+        "by_cause": [
             {"cause": cause, "minutes": minutes}
             for cause, minutes in sorted(by_cause.items(), key=lambda kv: (-kv[1], kv[0]))
         ],
-        by_responsibility=[
+        "by_responsibility": [
             {"responsibility": party, "minutes": minutes}
             for party, minutes in sorted(by_responsibility.items(), key=lambda kv: (-kv[1], kv[0]))
         ],
-        by_status=[
+        "by_status": [
             {"status": status, "minutes": by_status.get(status, 0)} for status in _LIVE_STATUSES
         ],
-    )
+    }
 
 
 def unattributed_delays(

@@ -19,7 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import certifications, crew, network, records, values
-from railora.errors import ConflictError, Transitions, require_transition
+from railora.errors import ConflictError, Transitions
 from railora.store import Store
 from railora.values import parse_date, require_choice
 
@@ -182,20 +182,21 @@ def plan_shift(
 def transition_shift(store: Store, actor: str | None, reference: str, target: str) -> StationShift:
     """Move a shift through planned -> active -> completed (or absent)."""
     wanted = require_choice(target, SHIFT_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        shift = get_shift(store, reference)
-        require_transition(
-            f"station shift {shift.reference}", shift.status, wanted, _SHIFT_TRANSITIONS
-        )
-        store.execute("UPDATE station_shifts SET status = ? WHERE id = ?", (wanted, shift.id))
-        store.audit(
-            who,
-            f"station_shift.{wanted}",
-            "station_shift",
-            shift.reference,
-            f"{shift.duty} at {shift.station_code}",
-        )
-    return get_shift(store, reference)
+    station_shift_spec = records.TransitionSpec(
+        statuses=SHIFT_STATUSES,
+        transitions=_SHIFT_TRANSITIONS,
+        table="station_shifts",
+        label="station shift",
+        action_prefix="station_shift.{wanted}",
+        entity="station_shift",
+    )
+    return station_shift_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_shift(store, reference),
+        lambda row, _move: f"{row.duty} at {row.station_code}",
+    )
 
 
 list_shifts = records.station_list_factory(

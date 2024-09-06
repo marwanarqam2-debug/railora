@@ -236,10 +236,8 @@ def _standards() -> dict[str, values.Report]:
         },
         "early_start": {
             "standard": "early start window",
-            "value": (
-                f"{fatigue_risk.EARLY_START_FROM_MIN // 60:02d}:00-"
-                f"{fatigue_risk.EARLY_START_BEFORE_MIN // 60:02d}:00"
-            ),
+            "value": f"{fatigue_risk.EARLY_START_FROM_MIN // 60:02d}:00-"
+            f"{fatigue_risk.EARLY_START_BEFORE_MIN // 60:02d}:00",
             "unit": "clock",
             "note": "starts in this window score as earlies",
         },

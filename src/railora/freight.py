@@ -25,7 +25,6 @@ from railora.errors import (
     ConflictError,
     StateError,
     Transitions,
-    require_transition,
 )
 from railora.store import Store, utc_now_iso
 
@@ -258,24 +257,28 @@ def transition_consignment(
             "delivery needs proof of receipt; use the deliver command",
             code="delivery_proof_required",
         )
-    with store.mutation(actor) as who:
-        consignment = get_consignment(store, reference)
-        require_transition(
-            f"consignment {consignment.reference}",
-            consignment.status,
-            wanted,
-            CONSIGNMENT_TRANSITIONS,
-        )
-        service_in_state(
-            store, consignment, SERVICE_STATES[wanted], f"move a consignment to {wanted}"
-        )
-        store.execute("UPDATE consignments SET status = ? WHERE id = ?", (wanted, consignment.id))
-        record_event(store, consignment.id, wanted, who, note.strip())
-        store.audit(
-            who,
-            f"freight.{wanted}",
-            "consignment",
-            consignment.reference,
-            f"{consignment.status}->{wanted}",
-        )
-    return get_consignment(store, reference)
+
+    def guard(_who: str, consignment: Consignment, move: str) -> None:
+        service_in_state(store, consignment, SERVICE_STATES[move], f"move a consignment to {move}")
+
+    def extra(who: str, consignment: Consignment, move: str) -> dict[str, object]:
+        record_event(store, consignment.id, move, who, note.strip())
+        return {}
+
+    consignment_spec = records.TransitionSpec(
+        statuses=CONSIGNMENT_STATUSES,
+        transitions=CONSIGNMENT_TRANSITIONS,
+        table="consignments",
+        label="consignment",
+        action_prefix="freight.{wanted}",
+        entity="consignment",
+    )
+    return consignment_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_consignment(store, reference),
+        lambda row, move: f"{row.status}->{move}",
+        guard,
+        extra,
+    )

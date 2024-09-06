@@ -23,7 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import performance_regimes, punctuality, records, values
-from railora.errors import ConflictError, Transitions, require_transition
+from railora.errors import ConflictError, Transitions
 from railora.store import Store, utc_now_iso
 
 PLAN_STATUSES = ("draft", "active", "completed", "abandoned")
@@ -264,24 +264,31 @@ def transition_plan(
             "abandoning a plan needs an outcome note saying why",
             code="plan_outcome_required",
         )
-    with store.mutation(actor) as who:
-        current = get_plan(store, reference)
-        require_transition(
-            f"improvement plan {current.reference}", current.status, wanted, _PLAN_TRANSITIONS
-        )
-        if wanted == "active":
-            store.execute(
-                "UPDATE improvement_plans SET status = 'active' WHERE id = ?",
-                (current.id,),
-            )
-        else:
-            store.execute(
-                "UPDATE improvement_plans SET status = ?, closed_by = ?, "
-                "closed_at = ?, outcome_note = ? WHERE id = ?",
-                (wanted, who, utc_now_iso(), note, current.id),
-            )
-        store.audit(who, f"plan.{wanted}", "improvement_plan", current.reference, current.title)
-    return get_plan(store, reference)
+    improvement_plan_spec = records.TransitionSpec(
+        statuses=PLAN_STATUSES,
+        transitions=_PLAN_TRANSITIONS,
+        table="improvement_plans",
+        label="improvement plan",
+        action_prefix="plan.{wanted}",
+        entity="improvement_plan",
+    )
+    return improvement_plan_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_plan(store, reference),
+        lambda row, _move: row.title,
+        None,
+        lambda who, _row, move: (
+            {}
+            if move == "active"
+            else {
+                "closed_by": who,
+                "closed_at": utc_now_iso(),
+                "outcome_note": note,
+            }
+        ),
+    )
 
 
 def add_action(
@@ -350,33 +357,24 @@ def transition_action(
             "closing an action done needs evidence of what changed",
             code="action_evidence_required",
         )
-    with store.mutation(actor) as who:
-        current = get_action(store, reference)
-        require_transition(
-            f"improvement action {current.reference}",
-            current.status,
-            wanted,
-            _ACTION_TRANSITIONS,
-        )
-        if wanted in ("done", "cancelled"):
-            store.execute(
-                "UPDATE improvement_actions SET status = ?, evidence = ?, "
-                "closed_by = ?, closed_at = ? WHERE id = ?",
-                (wanted, checked_evidence, who, utc_now_iso(), current.id),
-            )
-        else:
-            store.execute(
-                "UPDATE improvement_actions SET status = ? WHERE id = ?",
-                (wanted, current.id),
-            )
-        store.audit(
-            who,
-            f"plan.action_{wanted}",
-            "improvement_action",
-            current.reference,
-            current.title,
-        )
-    return get_action(store, reference)
+
+    improvement_action_spec = records.TransitionSpec(
+        statuses=ACTION_STATUSES,
+        transitions=_ACTION_TRANSITIONS,
+        table="improvement_actions",
+        label="improvement action",
+        action_prefix="plan.action",
+        entity="improvement_action",
+    )
+    return improvement_action_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_action(store, reference),
+        lambda row, _move: row.title,
+        None,
+        records.closing_evidence_extra(checked_evidence, ("done", "cancelled")),
+    )
 
 
 def overdue_plans(store: Store, on_date: str) -> values.Report:
