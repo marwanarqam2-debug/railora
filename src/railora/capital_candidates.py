@@ -26,7 +26,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import assets, capital, records, values
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.errors import ConflictError, StateError, Transitions
 from railora.store import Store
 
 CANDIDATE_REASONS = (
@@ -92,6 +92,10 @@ class Candidate(records.ReferencedRecord):
         ("allocated", "allocated_cents"),
         ("spent", "spent_cents"),
     )
+
+    def identity_fields(self) -> values.Report:
+        """The candidate/asset pair every capital report row carries."""
+        return {"candidate": self.reference, "asset_code": self.asset_code}
 
     @property
     def judged_points(self) -> int:
@@ -246,8 +250,8 @@ def set_candidate_status(
     actor: str | None,
     reference: str,
     target: str,
-    *,
     on_date: str | None = None,
+    *,
     note: str = "",
 ) -> Candidate:
     """Approve, reject, cancel or complete a candidate.
@@ -257,17 +261,9 @@ def set_candidate_status(
     resets -- in the same transaction, so the register and the
     programme can never disagree about whether the renewal happened.
     """
-    wanted = values.require_choice(target, CANDIDATE_STATUSES, field="status")
     stated_note = values.note_text(note)
-    with store.mutation(actor) as who:
-        candidate = get_candidate(store, reference)
-        require_transition(
-            f"renewal candidate {candidate.reference}",
-            candidate.status,
-            wanted,
-            _CANDIDATE_TRANSITIONS,
-        )
-        extra: dict[str, object] = {}
+
+    def guard(who: str, candidate: Candidate, wanted: str) -> None:
         if wanted == "approved":
             if who == candidate.created_by:
                 raise ConflictError(
@@ -287,16 +283,6 @@ def set_candidate_status(
                     f"({candidate.latest_total_points} points); approval refuses",
                     code="candidate_defer_verdict",
                 )
-        if wanted == "completed":
-            completed = values.date_or_today(on_date, field="on")
-            assets.renew_asset(
-                store,
-                who,
-                candidate.asset_code,
-                on_date=completed.isoformat(),
-                renewal_cost_cents=candidate.estimated_cost_cents,
-            )
-            extra = {"completed_on": completed.isoformat()}
         if wanted in ("rejected", "cancelled") and candidate.allocated_cents:
             raise StateError(
                 f"candidate {candidate.reference} still holds "
@@ -304,21 +290,37 @@ def set_candidate_status(
                 "release them first",
                 code="candidate_allocated",
             )
-        records.update_status(
+
+    def extra(who: str, candidate: Candidate, wanted: str) -> dict[str, object]:
+        if wanted != "completed":
+            return {}
+        completed = values.date_or_today(on_date, field="on")
+        assets.renew_asset(
             store,
             who,
-            "renewal_candidates",
-            candidate.id,
-            wanted,
-            (
-                f"capital.candidate_{wanted}",
-                "renewal_candidate",
-                candidate.reference,
-                stated_note or candidate.title,
-            ),
-            extra,
+            candidate.asset_code,
+            on_date=completed.isoformat(),
+            renewal_cost_cents=candidate.estimated_cost_cents,
         )
-    return get_candidate(store, reference)
+        return {"completed_on": completed.isoformat()}
+
+    candidate_spec = records.TransitionSpec(
+        statuses=CANDIDATE_STATUSES,
+        transitions=_CANDIDATE_TRANSITIONS,
+        table="renewal_candidates",
+        label="renewal candidate",
+        action_prefix="capital.candidate",
+        entity="renewal_candidate",
+    )
+    return candidate_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_candidate(store, reference),
+        lambda row, _wanted: stated_note or row.title,
+        guard,
+        extra,
+    )
 
 
 def candidate_id_or_none(store: Store, reference: str | None) -> int | None:
@@ -355,15 +357,18 @@ list_deferrals = records.list_factory(
 )
 
 
+@dataclass(frozen=True)
+class DeferralDraft:
+    """A deferral as its approver states it."""
+
+    to_year: int
+    on_date: str
+    reason: str
+    risk_points: int
+
+
 def defer_candidate(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    *,
-    to_year: int,
-    on_date: str,
-    reason: str,
-    risk_points: int,
+    store: Store, actor: str | None, reference: str, draft: DeferralDraft
 ) -> Candidate:
     """Move a candidate's target year later, risk stated and approved.
 
@@ -371,10 +376,10 @@ def defer_candidate(
     proposed the candidate; the risk points accepted are frozen on
     the deferral row and summed in the deferred-risk report.
     """
-    day = values.on_day(on_date)
-    why = values.require_text(reason, field="reason", max_length=500)
-    risk = _points(risk_points, "risk_points")
-    wanted_year = values.int_range(to_year, "to_year", 2000, 2100)
+    day = values.on_day(draft.on_date)
+    why = values.require_text(draft.reason, field="reason", max_length=500)
+    risk = _points(draft.risk_points, "risk_points")
+    wanted_year = values.int_range(draft.to_year, "to_year", 2000, 2100)
     with store.mutation(actor) as who:
         candidate = get_candidate(store, reference)
         if candidate.status not in ("proposed", "approved", "deferred"):

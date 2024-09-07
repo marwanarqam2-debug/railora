@@ -54,6 +54,91 @@ _YEAR_TRANSITIONS: Transitions = {
 }
 
 
+def reprofile_budget(
+    store: Store,
+    actor: str | None,
+    programme_code: str,
+    *,
+    from_year: int,
+    to_year: int,
+    amount_cents: int,
+    reason: str = "",
+) -> values.Report:
+    """Move budget between two planned years of one programme.
+
+    Reprofiling is how a programme answers a slipped renewal
+    without restating the whole envelope: the total is unchanged,
+    only its shape moves. Both years must still be planned -- a
+    frozen year is a promise other people planned against -- and
+    the giving year may not give away money already allocated
+    against it net of contingency. The reason rides the audit
+    row, so the shape's history stays readable.
+    """
+    amount = values.int_range(amount_cents, "amount_cents", 1, 10**11)
+    why = values.note_text(reason)
+    if from_year == to_year:
+        raise ConflictError(
+            "reprofiling moves budget between two different years",
+            code="reprofile_same_year",
+        )
+    with store.mutation(actor) as who:
+        programme = get_programme(store, programme_code)
+        if programme.status == "closed":
+            raise StateError(f"programme {programme.code} is closed", code="programme_closed")
+        giving = get_year(store, programme.code, from_year)
+        receiving = get_year(store, programme.code, to_year)
+        for year in (giving, receiving):
+            if year.status != "planned":
+                raise StateError(
+                    f"{programme.code} {year.year} is {year.status} and cannot be reprofiled",
+                    code="programme_year_frozen",
+                )
+        shrunk = giving.budget_cents - amount
+        allocatable = shrunk - (shrunk * giving.contingency_bp + 5000) // 10000
+        if allocatable < giving.allocated_cents:
+            raise ConflictError(
+                f"{programme.code} {from_year} holds "
+                f"{values.format_money(giving.allocated_cents)} allocated against "
+                f"{values.format_money(giving.allocatable_cents)} allocatable; "
+                f"moving {values.format_money(amount)} would strand commitments",
+                code="reprofile_below_allocated",
+            )
+        store.execute(
+            "UPDATE programme_years SET budget_cents = budget_cents - ? "
+            "WHERE programme_code = ? AND year = ?",
+            (amount, programme.code, from_year),
+        )
+        store.execute(
+            "UPDATE programme_years SET budget_cents = budget_cents + ? "
+            "WHERE programme_code = ? AND year = ?",
+            (amount, programme.code, to_year),
+        )
+        store.audit(
+            who,
+            "capital.reprofile",
+            "capital_programme",
+            programme.code,
+            f"{values.format_money(amount)} {from_year}->{to_year}" + (f": {why}" if why else ""),
+        )
+    return {
+        "programme_code": programme_code,
+        "from_year": get_year(store, programme_code, from_year).to_dict(),
+        "to_year": get_year(store, programme_code, to_year).to_dict(),
+        **records.money_presentation(moved=amount),
+        "reason": why or None,
+    }
+
+
+_YEAR_SPEC = records.TransitionSpec(
+    statuses=YEAR_STATUSES,
+    transitions=_YEAR_TRANSITIONS,
+    table="programme_years",
+    label="programme year",
+    action_prefix="capital.year",
+    entity="programme_year",
+)
+
+
 def present_value_cents(amount_cents: int, years: int, rate_bp: int) -> int:
     """``amount_cents`` discounted ``years`` at ``rate_bp``, exact cents.
 
@@ -283,11 +368,10 @@ class ProgrammeYear(records.Record):
     def presentation_extra(self) -> values.Report:
         return {
             **super().presentation_extra(),
-            "contingency_cents": self.contingency_cents,
-            "contingency": values.format_money(self.contingency_cents),
             "allocatable_cents": self.allocatable_cents,
-            "headroom_cents": self.headroom_cents,
-            "headroom": values.format_money(self.headroom_cents),
+            **records.money_presentation(
+                contingency=self.contingency_cents, headroom=self.headroom_cents
+            ),
             "over_allocated": self.headroom_cents < 0,
         }
 
@@ -417,26 +501,11 @@ def set_year_status(
     store: Store, actor: str | None, programme_code: str, year: int, target: str
 ) -> ProgrammeYear:
     """Freeze, reopen or close one programme year."""
-    wanted = values.require_choice(target, YEAR_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        current = get_year(store, programme_code, year)
-        require_transition(
-            f"programme year {current.programme_code}/{current.year}",
-            current.status,
-            wanted,
-            _YEAR_TRANSITIONS,
-        )
-        records.update_status(
-            store,
-            who,
-            "programme_years",
-            current.id,
-            wanted,
-            (
-                f"capital.year_{wanted}",
-                "programme_year",
-                f"{current.programme_code}/{current.year}",
-                values.format_money(current.budget_cents),
-            ),
-        )
-    return get_year(store, programme_code, year)
+    return _YEAR_SPEC.move(
+        store,
+        actor,
+        target,
+        lambda: get_year(store, programme_code, year),
+        lambda row, _wanted: values.format_money(row.budget_cents),
+        entity_id=lambda row: f"{row.programme_code}/{row.year}",
+    )

@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import capital, records, values
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.errors import ConflictError, StateError, Transitions
 from railora.store import Store
 
 TRANCHE_SOURCES = capital.TRANCHE_SOURCES
@@ -53,8 +53,7 @@ class FundingTranche(records.ReferencedRecord):
     def presentation_extra(self) -> values.Report:
         return {
             **super().presentation_extra(),
-            "unallocated_cents": self.unallocated_cents,
-            "unallocated": values.format_money(self.unallocated_cents),
+            **records.money_presentation(unallocated=self.unallocated_cents),
         }
 
 
@@ -145,15 +144,8 @@ def set_tranche_status(
     not also vouch for it. A tranche holding live allocations can
     neither expire nor cancel until they are released.
     """
-    wanted = values.require_choice(target, TRANCHE_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        tranche = get_tranche(store, reference)
-        require_transition(
-            f"funding tranche {tranche.reference}",
-            tranche.status,
-            wanted,
-            _TRANCHE_TRANSITIONS,
-        )
+
+    def guard(who: str, tranche: FundingTranche, wanted: str) -> None:
         if wanted == "confirmed" and who == tranche.created_by:
             raise ConflictError(
                 f"tranche {tranche.reference} was pledged by {who}; "
@@ -167,22 +159,24 @@ def set_tranche_status(
                 "release them first",
                 code="tranche_allocated",
             )
-        extra: dict[str, object] = {"confirmed_by": who} if wanted == "confirmed" else {}
-        records.update_status(
-            store,
-            who,
-            "funding_tranches",
-            tranche.id,
-            wanted,
-            (
-                f"capital.tranche_{wanted}",
-                "funding_tranche",
-                tranche.reference,
-                f"{tranche.source} {values.format_money(tranche.amount_cents)}",
-            ),
-            extra,
-        )
-    return get_tranche(store, reference)
+
+    funding_tranche_spec = records.TransitionSpec(
+        statuses=TRANCHE_STATUSES,
+        transitions=_TRANCHE_TRANSITIONS,
+        table="funding_tranches",
+        label="funding tranche",
+        action_prefix="capital.tranche",
+        entity="funding_tranche",
+    )
+    return funding_tranche_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_tranche(store, reference),
+        lambda row, _wanted: f"{row.source} {values.format_money(row.amount_cents)}",
+        guard,
+        lambda who, _row, wanted: {"confirmed_by": who} if wanted == "confirmed" else {},
+    )
 
 
 def programme_board(store: Store, code: str) -> values.Report:
@@ -206,13 +200,11 @@ def programme_board(store: Store, code: str) -> values.Report:
         "years": [year.to_dict() for year in years],
         "tranches": [tranche.to_dict() for tranche in tranches],
         "candidates_by_status": candidates,
-        "budget_cents": budget,
-        "budget": values.format_money(budget),
-        "allocated_cents": allocated,
-        "allocated": values.format_money(allocated),
-        "funded_cents": funded,
-        "funded": values.format_money(funded),
-        "funding_gap_cents": budget - funded,
-        "funding_gap": values.format_money(budget - funded),
+        **records.money_presentation(
+            budget=budget,
+            allocated=allocated,
+            funded=funded,
+            funding_gap=budget - funded,
+        ),
         "partial": any(year.headroom_cents < 0 for year in years) or funded < allocated,
     }

@@ -10,10 +10,6 @@ if TYPE_CHECKING:
     import argparse
 
 
-def _note(parser: argparse.ArgumentParser) -> None:
-    helpers.option_flags(parser, "--note")
-
-
 def _dated(parser: argparse.ArgumentParser) -> None:
     helpers.on(parser, required=True)
 
@@ -54,6 +50,10 @@ def add_capital_commands(commands: helpers.SubParsers) -> None:
         "code",
         "year",
     )
+    reprofile = helpers.leaf(capital, "reprofile", "move budget between years", "code")
+    helpers.int_flags(reprofile, "--from-year", "--to-year", required=True)
+    helpers.option_flags(reprofile, "--amount", required=True)
+    helpers.note(reprofile)
     years = helpers.leaf(capital, "years", "list programme years")
     helpers.option_flags(years, "--programme")
     helpers.status(years)
@@ -99,7 +99,7 @@ def add_capital_commands(commands: helpers.SubParsers) -> None:
     _dated(score)
     assess = helpers.leaf(capital, "candidate-assess", "freeze a score", "reference")
     _dated(assess)
-    _note(assess)
+    helpers.note(assess)
     assessments = helpers.leaf(capital, "assessments", "list candidate assessments")
     helpers.option_flags(assessments, "--candidate", "--verdict")
     helpers.leaf_table(
@@ -109,7 +109,7 @@ def add_capital_commands(commands: helpers.SubParsers) -> None:
             ("candidate-reject", "reject a candidate"),
             ("candidate-cancel", "cancel a candidate"),
         ),
-        _note,
+        helpers.note,
         "reference",
     )
     complete = helpers.leaf(
@@ -152,7 +152,7 @@ def add_capital_commands(commands: helpers.SubParsers) -> None:
         "candidate",
         "possession",
     )
-    _note(link)
+    helpers.note(link)
     links = helpers.leaf(capital, "links", "list renewal possession links")
     helpers.option_flags(links, "--candidate")
     helpers.status(links)
@@ -181,7 +181,7 @@ def add_capital_commands(commands: helpers.SubParsers) -> None:
             ("spend-approve", "approve spend (second person)"),
             ("spend-reverse", "reverse spend, row kept"),
         ),
-        _note,
+        helpers.note,
         "reference",
     )
 
@@ -193,6 +193,7 @@ def add_capital_commands(commands: helpers.SubParsers) -> None:
     helpers.option_flags(profiles, "--asset")
     whole_life = helpers.leaf(capital, "whole-life", "renew or stand still", "asset")
     helpers.int_flags(whole_life, "--years", "--discount-bp")
+    helpers.leaf(capital, "sensitivity", "verdict across discount rates", "asset")
     board = helpers.leaf(capital, "whole-life-board", "profiled assets ranked by saving")
     helpers.int_flags(board, "--discount-bp")
 
@@ -208,11 +209,32 @@ def add_capital_commands(commands: helpers.SubParsers) -> None:
     derived = helpers.leaf(capital, "derived", "renewals the evidence asks for")
     _dated(derived)
     helpers.int_flags(derived, "--horizon-years")
+    ranking = helpers.leaf(capital, "ranking", "live candidates ranked by score")
+    _dated(ranking)
+    helpers.option_flags(ranking, "--programme")
+    readiness = helpers.leaf(capital, "readiness", "delivery readiness by candidate")
+    _dated(readiness)
+    plan = helpers.leaf(capital, "funding-plan", "approved candidates against year money", "code")
+    _dated(plan)
+    wave = helpers.leaf(capital, "wave", "renewal wave by expiry year")
+    _dated(wave)
+    helpers.int_flags(wave, "--horizon-years")
+    bundles = helpers.leaf(capital, "bundles", "renewals sharing one possession")
+    _dated(bundles)
+    concentration = helpers.leaf(capital, "concentration", "live money concentration")
+    _dated(concentration)
+    access = helpers.leaf(capital, "access", "possession access by target year")
+    _dated(access)
+    scenario = helpers.leaf(capital, "scenario", "funding plan at scaled budgets", "code")
+    _dated(scenario)
+    helpers.int_flags(scenario, "--scale-bp")
     spend_report = helpers.leaf(capital, "spend-report", "spend in a window")
     helpers.range_args(spend_report)
     helpers.leaf(capital, "contract", "snapshot data contract as JSON Schema")
     helpers.leaf(capital, "contract-check", "live snapshot against its contract")
 
+    forecast = helpers.leaf(capital, "forecast", "year-end spend forecast", "code")
+    _dated(forecast)
     digest = helpers.leaf(capital, "digest", "the period's whole capital story")
     helpers.range_args(digest)
     _dated(digest)

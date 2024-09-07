@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from railora import assets, capital, possessions, records, values
 from railora import capital_candidates as candidates
 from railora import capital_funding as funding
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.errors import ConflictError, StateError, Transitions
 from railora.store import Store
 
 ALLOCATION_STATUSES = ("allocated", "released", "spent")
@@ -192,29 +192,21 @@ def set_allocation_status(
     store: Store, actor: str | None, reference: str, target: str
 ) -> Allocation:
     """Release an allocation back to its envelopes, or mark it spent."""
-    wanted = values.require_choice(target, ALLOCATION_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        allocation = get_allocation(store, reference)
-        require_transition(
-            f"capital allocation {allocation.reference}",
-            allocation.status,
-            wanted,
-            _ALLOCATION_TRANSITIONS,
-        )
-        records.update_status(
-            store,
-            who,
-            "capital_allocations",
-            allocation.id,
-            wanted,
-            (
-                f"capital.allocation_{wanted}",
-                "capital_allocation",
-                allocation.reference,
-                values.format_money(allocation.amount_cents),
-            ),
-        )
-    return get_allocation(store, reference)
+    allocation_spec = records.TransitionSpec(
+        statuses=ALLOCATION_STATUSES,
+        transitions=_ALLOCATION_TRANSITIONS,
+        table="capital_allocations",
+        label="capital allocation",
+        action_prefix="capital.allocation",
+        entity="capital_allocation",
+    )
+    return allocation_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_allocation(store, reference),
+        lambda row, _wanted: values.format_money(row.amount_cents),
+    )
 
 
 @dataclass(frozen=True)
@@ -331,29 +323,21 @@ def link_possession(
 
 def set_link_status(store: Store, actor: str | None, reference: str, target: str) -> PossessionLink:
     """Confirm, complete or cancel a renewal possession link."""
-    wanted = values.require_choice(target, LINK_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        link = get_link(store, reference)
-        require_transition(
-            f"renewal possession link {link.reference}",
-            link.status,
-            wanted,
-            _LINK_TRANSITIONS,
-        )
-        records.update_status(
-            store,
-            who,
-            "renewal_possession_links",
-            link.id,
-            wanted,
-            (
-                f"capital.link_{wanted}",
-                "renewal_possession_link",
-                link.reference,
-                f"possession {link.possession_id} on {link.possession_date}",
-            ),
-        )
-    return get_link(store, reference)
+    possession_link_spec = records.TransitionSpec(
+        statuses=LINK_STATUSES,
+        transitions=_LINK_TRANSITIONS,
+        table="renewal_possession_links",
+        label="renewal possession link",
+        action_prefix="capital.link",
+        entity="renewal_possession_link",
+    )
+    return possession_link_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_link(store, reference),
+        lambda row, _wanted: f"possession {row.possession_id} on {row.possession_date}",
+    )
 
 
 @dataclass(frozen=True)
@@ -456,31 +440,29 @@ def set_spend_status(
     store: Store, actor: str | None, reference: str, target: str, *, note: str = ""
 ) -> Spend:
     """Approve spend (second person) or reverse it, row kept."""
-    wanted = values.require_choice(target, SPEND_STATUSES, field="status")
     stated_note = values.note_text(note)
-    with store.mutation(actor) as who:
-        spend = get_spend(store, reference)
-        require_transition(
-            f"capital spend {spend.reference}", spend.status, wanted, _SPEND_TRANSITIONS
-        )
+
+    def guard(who: str, spend: Spend, wanted: str) -> None:
         if wanted == "approved" and who == spend.created_by:
             raise ConflictError(
                 f"spend {spend.reference} was recorded by {who}; approval takes a second person",
                 code="segregation_of_duties",
             )
-        extra: dict[str, object] = {"approved_by": who} if wanted == "approved" else {}
-        records.update_status(
-            store,
-            who,
-            "capital_spend",
-            spend.id,
-            wanted,
-            (
-                f"capital.spend_{wanted}",
-                "capital_spend",
-                spend.reference,
-                stated_note or values.format_money(spend.amount_cents),
-            ),
-            extra,
-        )
-    return get_spend(store, reference)
+
+    spend_spec = records.TransitionSpec(
+        statuses=SPEND_STATUSES,
+        transitions=_SPEND_TRANSITIONS,
+        table="capital_spend",
+        label="capital spend",
+        action_prefix="capital.spend",
+        entity="capital_spend",
+    )
+    return spend_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_spend(store, reference),
+        lambda row, _wanted: stated_note or values.format_money(row.amount_cents),
+        guard,
+        lambda who, _row, wanted: {"approved_by": who} if wanted == "approved" else {},
+    )

@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import assets, capital, records, values
+from railora.errors import ValidationError
 from railora.store import Store, utc_now_iso
 
 
@@ -49,8 +50,7 @@ class LifecycleProfile(records.Record):
     def presentation_extra(self) -> values.Report:
         return {
             **super().presentation_extra(),
-            "annual_cost_cents": self.annual_cost_cents,
-            "annual_cost": values.format_money(self.annual_cost_cents),
+            **records.money_presentation(annual_cost=self.annual_cost_cents),
         }
 
 
@@ -178,18 +178,58 @@ def whole_life_cost(
         "years": horizon,
         "discount_rate_bp": rate,
         "profile_stated": profile is not None,
-        "annual_cost_cents": annual,
-        "annual_cost": values.format_money(annual),
         "failure_multiplier": failure_multiplier,
-        "renewal_cost_cents": asset.renewal_cost_cents,
-        "renewal_cost": values.format_money(asset.renewal_cost_cents),
-        "renew_total_cents": renew_total,
-        "renew_total": values.format_money(renew_total),
         "stand_still_annual_cents": stand_still_annual,
-        "stand_still_total_cents": stand_still_total,
-        "stand_still_total": values.format_money(stand_still_total),
-        "saving_cents": stand_still_total - renew_total,
-        "saving": values.format_money(stand_still_total - renew_total),
+        **records.money_presentation(
+            annual_cost=annual,
+            renewal_cost=asset.renewal_cost_cents,
+            renew_total=renew_total,
+            stand_still_total=stand_still_total,
+            saving=stand_still_total - renew_total,
+        ),
         "cheaper": "renew" if renew_total < stand_still_total else "stand_still",
         "partial": profile is None,
+    }
+
+
+def sensitivity(
+    store: Store,
+    asset_code: str,
+    *,
+    rates_bp: tuple[int, ...] = (0, 175, capital.DEFAULT_DISCOUNT_RATE_BP, 700),
+) -> values.Report:
+    """The renew-or-stand-still verdict across discount rates.
+
+    A judgement that only holds at one discount rate is a
+    judgement about the rate, not the asset. Sensitivity reruns
+    the whole-life comparison at each stated rate -- undiscounted,
+    half the default, the default, double it unless the caller
+    states others -- and names whether the verdict flips anywhere
+    in the range, so a marginal renewal is argued as marginal.
+    """
+    if not rates_bp or len(rates_bp) > 12:
+        raise ValidationError(
+            "sensitivity states between one and twelve discount rates",
+            code="sensitivity_rates",
+        )
+    judged = [whole_life_cost(store, asset_code, discount_rate_bp=rate) for rate in rates_bp]
+    verdicts = {str(row["cheaper"]) for row in judged}
+    asset = assets.get_asset(store, asset_code)
+    return {
+        "asset_code": asset.code,
+        "condition_grade": asset.condition_grade,
+        "rates_bp": list(rates_bp),
+        "rows": [
+            {
+                "discount_rate_bp": row["discount_rate_bp"],
+                "cheaper": row["cheaper"],
+                "renew_total_cents": row["renew_total_cents"],
+                "stand_still_total_cents": row["stand_still_total_cents"],
+                "saving_cents": row["saving_cents"],
+            }
+            for row in judged
+        ],
+        "verdict_stable": len(verdicts) == 1,
+        "verdicts_seen": sorted(verdicts),
+        "partial": any(bool(row["partial"]) for row in judged),
     }

@@ -11,6 +11,7 @@ import railora.capital_contract as contract
 import railora.capital_delivery as delivery
 import railora.capital_funding as funding
 import railora.capital_lifecycle as lifecycle
+import railora.capital_portfolio as portfolio
 import railora.capital_reference as reference
 import railora.capital_reports as reports
 import railora.capital_scoring as scoring
@@ -99,12 +100,6 @@ def _propose(args: argparse.Namespace, store: Store) -> object:
     return candidates.propose_candidate(store, args.actor, draft).to_dict()
 
 
-def _candidate_status(target: str) -> handlers.Handler:
-    return lambda args, store: candidates.set_candidate_status(
-        store, args.actor, args.reference, target, note=args.note or ""
-    ).to_dict()
-
-
 def _profile_set(args: argparse.Namespace, store: Store) -> object:
     draft = lifecycle.ProfileDraft(
         maintenance_cents_per_year=_money(args.maintenance, "maintenance"),
@@ -114,10 +109,6 @@ def _profile_set(args: argparse.Namespace, store: Store) -> object:
         disposal_cost_cents=_money(args.disposal, "disposal"),
     )
     return lifecycle.set_profile(store, args.actor, args.asset, draft).to_dict()
-
-
-def _transition(fn: object, target: str) -> handlers.Handler:
-    return lambda args, store: fn(store, args.actor, args.reference, target).to_dict()  # type: ignore[operator]
 
 
 CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
@@ -131,6 +122,15 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
     "programmes": handlers.listed_kwargs(capital.list_programmes, status=None),
     "programme": handlers.call(funding.programme_board, "code"),
     "year-budget": _year_budget,
+    "reprofile": lambda args, store: capital.reprofile_budget(
+        store,
+        args.actor,
+        args.code,
+        from_year=args.from_year,
+        to_year=args.to_year,
+        amount_cents=parse_money_cents(args.amount, field="amount"),
+        reason=args.note or "",
+    ),
     "year-freeze": _year_status("frozen"),
     "year-reopen": _year_status("planned"),
     "year-close": _year_status("closed"),
@@ -145,10 +145,15 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
         source=None,
         year=None,
     ),
-    "tranche-confirm": _transition(funding.set_tranche_status, "confirmed"),
-    "tranche-draw": _transition(funding.set_tranche_status, "drawn"),
-    "tranche-expire": _transition(funding.set_tranche_status, "expired"),
-    "tranche-cancel": _transition(funding.set_tranche_status, "cancelled"),
+    **handlers.reference_transitions(
+        funding.set_tranche_status,
+        (
+            ("tranche-confirm", "confirmed"),
+            ("tranche-draw", "drawn"),
+            ("tranche-expire", "expired"),
+            ("tranche-cancel", "cancelled"),
+        ),
+    ),
     "candidate-propose": _propose,
     "candidates": handlers.listed_kwargs(
         candidates.list_candidates,
@@ -170,9 +175,15 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
     "assessments": handlers.listed_kwargs(
         scoring.list_assessments, candidate_reference="candidate", verdict=None
     ),
-    "candidate-approve": _candidate_status("approved"),
-    "candidate-reject": _candidate_status("rejected"),
-    "candidate-cancel": _candidate_status("cancelled"),
+    "candidate-approve": handlers.transition_handler(
+        candidates.set_candidate_status, "approved", note=True
+    ),
+    "candidate-reject": handlers.transition_handler(
+        candidates.set_candidate_status, "rejected", note=True
+    ),
+    "candidate-cancel": handlers.transition_handler(
+        candidates.set_candidate_status, "cancelled", note=True
+    ),
     "candidate-complete": lambda args, store: candidates.set_candidate_status(
         store, args.actor, args.reference, "completed", on_date=args.on_date
     ).to_dict(),
@@ -180,10 +191,12 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
         store,
         args.actor,
         args.reference,
-        to_year=args.to_year,
-        on_date=args.on_date,
-        reason=args.reason,
-        risk_points=args.risk_points,
+        candidates.DeferralDraft(
+            to_year=args.to_year,
+            on_date=args.on_date,
+            reason=args.reason,
+            risk_points=args.risk_points,
+        ),
     ).to_dict(),
     "deferrals": handlers.listed_kwargs(candidates.list_deferrals, candidate_reference="candidate"),
     "allocate": lambda args, store: delivery.allocate(
@@ -201,8 +214,10 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
         status=None,
         year=None,
     ),
-    "allocation-release": _transition(delivery.set_allocation_status, "released"),
-    "allocation-spent": _transition(delivery.set_allocation_status, "spent"),
+    **handlers.reference_transitions(
+        delivery.set_allocation_status,
+        (("allocation-release", "released"), ("allocation-spent", "spent")),
+    ),
     "link-possession": lambda args, store: delivery.link_possession(
         store,
         args.actor,
@@ -216,9 +231,14 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
         status=None,
         possession_id="possession",
     ),
-    "link-confirm": _transition(delivery.set_link_status, "confirmed"),
-    "link-complete": _transition(delivery.set_link_status, "completed"),
-    "link-cancel": _transition(delivery.set_link_status, "cancelled"),
+    **handlers.reference_transitions(
+        delivery.set_link_status,
+        (
+            ("link-confirm", "confirmed"),
+            ("link-complete", "completed"),
+            ("link-cancel", "cancelled"),
+        ),
+    ),
     "spend-record": lambda args, store: delivery.record_spend(
         store,
         args.actor,
@@ -233,12 +253,11 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
     "spend": handlers.listed_kwargs(
         delivery.list_spend, candidate_reference="candidate", status=None, kind=None
     ),
-    "spend-approve": lambda args, store: delivery.set_spend_status(
-        store, args.actor, args.reference, "approved", note=args.note or ""
-    ).to_dict(),
-    "spend-reverse": lambda args, store: delivery.set_spend_status(
-        store, args.actor, args.reference, "reversed", note=args.note or ""
-    ).to_dict(),
+    **handlers.reference_transitions(
+        delivery.set_spend_status,
+        (("spend-approve", "approved"), ("spend-reverse", "reversed")),
+        note=True,
+    ),
     "profile-set": _profile_set,
     "profiles": handlers.listed_kwargs(lifecycle.list_profiles, asset_code="asset"),
     "whole-life": lambda args, store: lifecycle.whole_life_cost(
@@ -249,6 +268,7 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
             capital.DEFAULT_DISCOUNT_RATE_BP if args.discount_bp is None else args.discount_bp
         ),
     ),
+    "sensitivity": handlers.call(lifecycle.sensitivity, "asset"),
     "whole-life-board": lambda args, store: reports.whole_life_board(
         store,
         discount_rate_bp=(
@@ -261,7 +281,27 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
     "derived": lambda args, store: reports.derived_candidates(
         store, on_date=args.on_date, horizon_years=args.horizon_years or 5
     ),
+    "ranking": lambda args, store: reports.ranking(
+        store, programme_code=args.programme, on_date=args.on_date
+    ),
+    "readiness": handlers.call(reports.readiness_board, on_date=None),
+    "funding-plan": lambda args, store: reports.funding_plan(
+        store, args.code, on_date=args.on_date
+    ),
+    "wave": lambda args, store: reports.renewal_wave(
+        store, on_date=args.on_date, horizon_years=args.horizon_years or 10
+    ),
+    "bundles": handlers.call(portfolio.bundle_board, on_date=None),
+    "concentration": handlers.call(portfolio.concentration_board, on_date=None),
+    "access": handlers.call(portfolio.access_board, on_date=None),
+    "scenario": lambda args, store: portfolio.scenario_plan(
+        store,
+        args.code,
+        on_date=args.on_date,
+        scale_bp=10000 if args.scale_bp is None else args.scale_bp,
+    ),
     "spend-report": handlers.call(reports.spend_report, "from_date", "to_date"),
+    "forecast": lambda args, store: analytics.forecast(store, args.code, on_date=args.on_date),
     "contract": lambda _args, _store: contract.contract_schema(),
     "contract-check": handlers.call(analytics.contract_check),
     **handlers.analytics_commands(analytics, reference.serving),

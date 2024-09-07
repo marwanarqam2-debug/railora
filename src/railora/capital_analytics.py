@@ -11,7 +11,7 @@ contract-validated JSON snapshot; the contract itself lives in
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 from railora import asset_reports, capital, capital_contract, records, register_export, values
 from railora import capital_candidates as candidates
@@ -23,15 +23,15 @@ from railora import capital_scoring as scoring
 from railora.store import Store
 
 
-def digest(store: Store, from_date: str, to_date: str, *, on_date: str) -> values.Report:
+@values.dated_report
+def digest(store: Store, from_date: str, to_date: str, *, day: date) -> values.Report:
     """The period's whole capital story with an attention list."""
-    day = values.on_day(on_date)
-    profile = reports.age_profile(store, on_date=on_date)
-    derived = reports.derived_candidates(store, on_date=on_date)
-    deferred = reports.deferred_risk(store, on_date=on_date)
-    funding_view = reports.funding_board(store, on_date=on_date)
+    profile = reports.age_profile(store, on_date=day.isoformat())
+    derived = reports.derived_candidates(store, on_date=day.isoformat())
+    deferred = reports.deferred_risk(store, on_date=day.isoformat())
+    funding_view = reports.funding_board(store, on_date=day.isoformat())
     spend = reports.spend_report(store, from_date, to_date)
-    renewal = asset_reports.renewal_plan(store, on_date=on_date)
+    renewal = asset_reports.renewal_plan(store, on_date=day.isoformat())
     live = [
         candidate
         for candidate in candidates.list_candidates(store)
@@ -43,16 +43,14 @@ def digest(store: Store, from_date: str, to_date: str, *, on_date: str) -> value
             attention.append(
                 {
                     "kind": "unassessed_candidate",
-                    "candidate": candidate.reference,
-                    "asset_code": candidate.asset_code,
+                    **candidate.identity_fields(),
                 }
             )
         if candidate.status == "approved" and not candidate.allocated_cents:
             attention.append(
                 {
                     "kind": "approved_unfunded",
-                    "candidate": candidate.reference,
-                    "asset_code": candidate.asset_code,
+                    **candidate.identity_fields(),
                     "estimated_cost_cents": candidate.estimated_cost_cents,
                 }
             )
@@ -60,14 +58,12 @@ def digest(store: Store, from_date: str, to_date: str, *, on_date: str) -> value
             attention.append(
                 {
                     "kind": "target_year_passed",
-                    "candidate": candidate.reference,
-                    "asset_code": candidate.asset_code,
+                    **candidate.identity_fields(),
                     "target_year": candidate.target_year,
                 }
             )
     return {
         **values.range_fields(from_date, to_date),
-        "on_date": day.isoformat(),
         "programmes": len(capital.list_programmes(store)),
         "live_candidates": len(live),
         "candidates_by_status": records.tally(candidates.list_candidates(store), "status"),
@@ -83,9 +79,9 @@ def digest(store: Store, from_date: str, to_date: str, *, on_date: str) -> value
     }
 
 
-def trend(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def trend(store: Store, first: date, last: date) -> values.Report:
     """Monthly chunks: assessments, deferrals, allocations, spend."""
-    first, last = values.year_range(from_date, to_date)
     months: list[values.Report] = []
     cursor = first.replace(day=1)
     while cursor <= last:
@@ -118,11 +114,62 @@ def trend(store: Store, from_date: str, to_date: str) -> values.Report:
         )
         cursor = month_end + timedelta(days=1)
     return {
-        **values.range_fields(first, last),
         "months": months,
         "total_spend_cents": sum(int(str(m["spend_cents"])) for m in months),
         "total_risk_points_accepted": sum(int(str(m["risk_points_accepted"])) for m in months),
         "partial": any(int(str(m["deferrals"])) for m in months),
+    }
+
+
+@values.dated_report
+def forecast(store: Store, programme_code: str, *, day: date) -> values.Report:
+    """Year-end spend forecast for a programme from its burn rate.
+
+    Approved spend so far this year, divided by the fraction of
+    the year elapsed, projects where the programme lands against
+    the year's allocatable budget net of contingency. The
+    projection is deliberately naive -- straight-line burn, no
+    seasonality -- and says so: it is an early-warning line for
+    the conversation, not a promise. Months of headroom left
+    states how long the remaining allocatable money lasts at
+    the current monthly rate.
+    """
+    programme = capital.get_programme(store, programme_code)
+    year = capital.get_year(store, programme.code, day.year)
+    programme_candidates = {
+        candidate.reference
+        for candidate in candidates.list_candidates(store, programme_code=programme.code)
+    }
+    spent_ytd = sum(
+        row.amount_cents
+        for row in delivery.list_spend(store, status="approved")
+        if row.candidate_reference in programme_candidates
+        and row.spent_on.startswith(f"{day.year}-")
+        and row.spent_on <= day.isoformat()
+    )
+    elapsed_days = (day - day.replace(month=1, day=1)).days + 1
+    year_days = 366 if day.year % 4 == 0 and (day.year % 100 != 0 or day.year % 400 == 0) else 365
+    projected = spent_ytd * year_days // elapsed_days if spent_ytd else 0
+    monthly_burn = spent_ytd * 30 // elapsed_days if spent_ytd else 0
+    remaining = year.allocatable_cents - spent_ytd
+    headroom_months = remaining * 10 // monthly_burn if monthly_burn and remaining > 0 else None
+    return {
+        "programme_code": programme.code,
+        "year": day.year,
+        "elapsed_days": elapsed_days,
+        "year_days": year_days,
+        "basis": "straight-line burn rate, no seasonality",
+        **records.money_presentation(
+            spent_ytd=spent_ytd,
+            projected_year_end=projected,
+            allocatable=year.allocatable_cents,
+            projected_variance=year.allocatable_cents - projected,
+            monthly_burn=monthly_burn,
+            remaining_allocatable=remaining,
+        ),
+        "headroom_months_tenths": headroom_months,
+        "overspend_projected": projected > year.allocatable_cents,
+        "partial": spent_ytd == 0,
     }
 
 

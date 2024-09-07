@@ -21,169 +21,65 @@ from __future__ import annotations
 
 from railora import contract_validation, values
 
-# register -> field -> JSON type(s), in presentation order. The
-# export table in capital_reports states columns; this states the
-# contract those columns must satisfy, and the two are guarded
-# against drift by test.
+# register -> field spec, in presentation order: ``name:s`` string,
+# ``name:i`` integer, ``name:b`` boolean, ``?`` suffix nullable.
+# The export table in capital_analytics states columns; this states
+# the contract those columns must satisfy, and the two are guarded
+# against drift by test. Stating fields as a spec keeps the table
+# readable as data instead of two hundred near-identical lines.
+_CONTRACT_SPEC: dict[str, str] = {
+    "programmes": "code:s name:s starts_year:i ends_year:i discount_rate_bp:i status:s "
+    "approved_by:s? closed_on:s? created_by:s years_budgeted:i "
+    "budget_cents:i budget:s span_years:i",
+    "programme_years": "programme_code:s year:i budget_cents:i budget:s contingency_bp:i "
+    "status:s created_by:s allocated_cents:i allocated:s funded_cents:i "
+    "funded:s contingency_cents:i contingency:s allocatable_cents:i "
+    "headroom_cents:i headroom:s over_allocated:b",
+    "funding_tranches": "reference:s programme_code:s year:i source:s amount_cents:i amount:s "
+    "status:s expires_on:s? confirmed_by:s? note:s created_by:s "
+    "allocated_cents:i allocated:s unallocated_cents:i unallocated:s",
+    "renewal_candidates": "reference:s asset_code:s programme_code:s? title:s reason:s "
+    "estimated_cost_cents:i estimated_cost:s annual_benefit_cents:i "
+    "annual_benefit:s safety_points:i reliability_points:i "
+    "capacity_points:i target_year:i status:s completed_on:s? "
+    "created_by:s asset_kind:s condition_grade:s allocated_cents:i "
+    "allocated:s spent_cents:i spent:s latest_total_points:i? "
+    "latest_verdict:s? judged_points:i benefit_cost_tenths:i "
+    "payback_years_tenths:i? funding_gap_cents:i",
+    "candidate_assessments": "reference:s candidate_reference:s assessed_on:s condition_points:i "
+    "age_points:i defect_points:i benefit_cost_tenths:i total_points:i "
+    "verdict:s note:s assessed_by:s",
+    "capital_allocations": "reference:s candidate_reference:s tranche_reference:s "
+    "programme_code:s year:i amount_cents:i amount:s status:s "
+    "created_by:s",
+    "renewal_possession_links": "reference:s candidate_reference:s possession_id:i "
+    "possession_date:s section:s possession_status:s status:s note:s created_by:s",
+    "renewal_deferrals": "reference:s candidate_reference:s deferred_on:s from_year:i "
+    "to_year:i reason:s risk_points:i approved_by:s created_by:s",
+    "lifecycle_profiles": "asset_code:s maintenance_cents_per_year:i maintenance_per_year:s "
+    "maintenance_per_year_cents:i inspection_cents_per_year:i "
+    "inspection_per_year:s inspection_per_year_cents:i "
+    "failure_cents_per_year:i failure_per_year:s failure_per_year_cents:i "
+    "residual_value_cents:i residual_value:s disposal_cost_cents:i "
+    "disposal_cost:s updated_by:s annual_cost_cents:i annual_cost:s",
+    "capital_spend": "reference:s candidate_reference:s spent_on:s kind:s amount_cents:i "
+    "amount:s invoice_ref:s status:s approved_by:s? created_by:s",
+}
+
+_KIND_NAMES = {"s": "string", "i": "integer", "b": "boolean"}
+
+
+def _parse_spec(spec: str) -> dict[str, str]:
+    fields: dict[str, str] = {}
+    for part in spec.split():
+        name, _, kind = part.partition(":")
+        nullable = kind.endswith("?")
+        fields[name] = _KIND_NAMES[kind.rstrip("?")] + ("|null" if nullable else "")
+    return fields
+
+
 SNAPSHOT_CONTRACT: dict[str, dict[str, str]] = {
-    "programmes": {
-        "code": "string",
-        "name": "string",
-        "starts_year": "integer",
-        "ends_year": "integer",
-        "discount_rate_bp": "integer",
-        "status": "string",
-        "approved_by": "string|null",
-        "closed_on": "string|null",
-        "created_by": "string",
-        "years_budgeted": "integer",
-        "budget_cents": "integer",
-        "budget": "string",
-        "span_years": "integer",
-    },
-    "programme_years": {
-        "programme_code": "string",
-        "year": "integer",
-        "budget_cents": "integer",
-        "budget": "string",
-        "contingency_bp": "integer",
-        "status": "string",
-        "created_by": "string",
-        "allocated_cents": "integer",
-        "allocated": "string",
-        "funded_cents": "integer",
-        "funded": "string",
-        "contingency_cents": "integer",
-        "contingency": "string",
-        "allocatable_cents": "integer",
-        "headroom_cents": "integer",
-        "headroom": "string",
-        "over_allocated": "boolean",
-    },
-    "funding_tranches": {
-        "reference": "string",
-        "programme_code": "string",
-        "year": "integer",
-        "source": "string",
-        "amount_cents": "integer",
-        "amount": "string",
-        "status": "string",
-        "expires_on": "string|null",
-        "confirmed_by": "string|null",
-        "note": "string",
-        "created_by": "string",
-        "allocated_cents": "integer",
-        "allocated": "string",
-        "unallocated_cents": "integer",
-        "unallocated": "string",
-    },
-    "renewal_candidates": {
-        "reference": "string",
-        "asset_code": "string",
-        "programme_code": "string|null",
-        "title": "string",
-        "reason": "string",
-        "estimated_cost_cents": "integer",
-        "estimated_cost": "string",
-        "annual_benefit_cents": "integer",
-        "annual_benefit": "string",
-        "safety_points": "integer",
-        "reliability_points": "integer",
-        "capacity_points": "integer",
-        "target_year": "integer",
-        "status": "string",
-        "completed_on": "string|null",
-        "created_by": "string",
-        "asset_kind": "string",
-        "condition_grade": "string",
-        "allocated_cents": "integer",
-        "allocated": "string",
-        "spent_cents": "integer",
-        "spent": "string",
-        "latest_total_points": "integer|null",
-        "latest_verdict": "string|null",
-        "judged_points": "integer",
-        "benefit_cost_tenths": "integer",
-        "payback_years_tenths": "integer|null",
-        "funding_gap_cents": "integer",
-    },
-    "candidate_assessments": {
-        "reference": "string",
-        "candidate_reference": "string",
-        "assessed_on": "string",
-        "condition_points": "integer",
-        "age_points": "integer",
-        "defect_points": "integer",
-        "benefit_cost_tenths": "integer",
-        "total_points": "integer",
-        "verdict": "string",
-        "note": "string",
-        "assessed_by": "string",
-    },
-    "capital_allocations": {
-        "reference": "string",
-        "candidate_reference": "string",
-        "tranche_reference": "string",
-        "programme_code": "string",
-        "year": "integer",
-        "amount_cents": "integer",
-        "amount": "string",
-        "status": "string",
-        "created_by": "string",
-    },
-    "renewal_possession_links": {
-        "reference": "string",
-        "candidate_reference": "string",
-        "possession_id": "integer",
-        "possession_date": "string",
-        "section": "string",
-        "possession_status": "string",
-        "status": "string",
-        "note": "string",
-        "created_by": "string",
-    },
-    "renewal_deferrals": {
-        "reference": "string",
-        "candidate_reference": "string",
-        "deferred_on": "string",
-        "from_year": "integer",
-        "to_year": "integer",
-        "reason": "string",
-        "risk_points": "integer",
-        "approved_by": "string",
-        "created_by": "string",
-    },
-    "lifecycle_profiles": {
-        "asset_code": "string",
-        "maintenance_cents_per_year": "integer",
-        "maintenance_per_year": "string",
-        "maintenance_per_year_cents": "integer",
-        "inspection_cents_per_year": "integer",
-        "inspection_per_year": "string",
-        "inspection_per_year_cents": "integer",
-        "failure_cents_per_year": "integer",
-        "failure_per_year": "string",
-        "failure_per_year_cents": "integer",
-        "residual_value_cents": "integer",
-        "residual_value": "string",
-        "disposal_cost_cents": "integer",
-        "disposal_cost": "string",
-        "updated_by": "string",
-        "annual_cost_cents": "integer",
-        "annual_cost": "string",
-    },
-    "capital_spend": {
-        "reference": "string",
-        "candidate_reference": "string",
-        "spent_on": "string",
-        "kind": "string",
-        "amount_cents": "integer",
-        "amount": "string",
-        "invoice_ref": "string",
-        "status": "string",
-        "approved_by": "string|null",
-        "created_by": "string",
-    },
+    register: _parse_spec(spec) for register, spec in _CONTRACT_SPEC.items()
 }
 
 

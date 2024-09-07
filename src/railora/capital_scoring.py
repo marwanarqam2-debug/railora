@@ -43,6 +43,19 @@ def defect_points(store: Store, asset: assets.Asset, on_day: date) -> int:
     return min(100, points)
 
 
+def evidence_points(store: Store, asset: assets.Asset, on_day: date) -> int:
+    """Condition, age and defect evidence for one asset, 0-300.
+
+    The three evidence lines every score, derived candidate and
+    ranking reads, stated once so the three answers cannot drift.
+    """
+    return (
+        candidates.CONDITION_POINTS[asset.condition_grade]
+        + age_points(asset, on_day)
+        + defect_points(store, asset, on_day)
+    )
+
+
 def score_candidate(store: Store, candidate: candidates.Candidate, on_day: date) -> values.Report:
     """A candidate's score from live evidence, nothing stored.
 
@@ -138,8 +151,8 @@ def assess_candidate(
     store: Store,
     actor: str | None,
     reference: str,
-    *,
     on_date: str,
+    *,
     note: str = "",
 ) -> Assessment:
     """Freeze a candidate's score on a day, append-only."""
