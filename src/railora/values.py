@@ -9,10 +9,13 @@ smuggle ambiguity into a bare number.
 
 from __future__ import annotations
 
+import functools
+import inspect
 import re
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
+from typing import cast, overload
 
 from railora.errors import ValidationError
 
@@ -171,6 +174,51 @@ def range_entry(start: date | str, end: date | str, **extra: object) -> dict[str
     return {**range_fields(start, end), **extra}
 
 
+def range_report(build: Callable[..., Report]) -> Callable[..., Report]:
+    """A report over a year-capped range, envelope stated once.
+
+    Range boards all opened by validating the same from/to span
+    and closed by restating it as the ``from``/``to`` envelope.
+    The wrapped builder's bound parameters -- the adjacent pair
+    named ``first``/``last``, ``start``/``end`` or ``*_start`` /
+    ``*_end`` -- receive the validated bounds as ``date``
+    objects or ISO text, as it declares them, and it returns
+    its fields; this adds the envelope. Callers still pass
+    ``from_date``/``to_date`` in the bounds' place.
+    """
+    parameters = list(inspect.signature(build).parameters.values())
+    bound_index = next(
+        index
+        for index, param in enumerate(parameters)
+        if param.name in ("first", "start", "start_day") or param.name.endswith("_start")
+    )
+    first_name, last_name = parameters[bound_index].name, parameters[bound_index + 1].name
+    as_dates = "date" in str(parameters[bound_index].annotation)
+
+    @functools.wraps(build)
+    def ranged(*args: object, **kwargs: object) -> Report:
+        if len(args) > bound_index + 1:
+            start_day, end_day = year_range(str(args[bound_index]), str(args[bound_index + 1]))
+            bounds: tuple[object, object] = (
+                (start_day, end_day) if as_dates else (start_day.isoformat(), end_day.isoformat())
+            )
+            args = (*args[:bound_index], *bounds, *args[bound_index + 2 :])
+            return {
+                "from": start_day.isoformat(),
+                "to": end_day.isoformat(),
+                **build(*args, **kwargs),
+            }
+        start_day, end_day = year_range(str(kwargs.pop("from_date")), str(kwargs.pop("to_date")))
+        bounds = (start_day, end_day) if as_dates else (start_day.isoformat(), end_day.isoformat())
+        return {
+            "from": start_day.isoformat(),
+            "to": end_day.isoformat(),
+            **build(*args, **{first_name: bounds[0], last_name: bounds[1]}, **kwargs),
+        }
+
+    return ranged
+
+
 def validated_window(
     starts_min: int, ends_min: int, *, field: str, minimum: int = 1, maximum: int = 1440
 ) -> tuple[int, int]:
@@ -298,6 +346,59 @@ def inspection_interval(default_days: int, stated_days: int | None) -> int:
     """An inspection interval in days, defaulted by kind, bounded once."""
     days = default_days if stated_days is None else stated_days
     return int_range(days, "inspection_interval_days", 1, 3650)
+
+
+@overload
+def dated_report(build: Callable[..., Report]) -> Callable[..., Report]: ...
+
+
+@overload
+def dated_report(
+    build: None = None, *, key: str = "on_date"
+) -> Callable[[Callable[..., Report]], Callable[..., Report]]: ...
+
+
+def dated_report(
+    build: Callable[..., Report] | None = None, *, key: str = "on_date"
+) -> Callable[..., Report] | Callable[[Callable[..., Report]], Callable[..., Report]]:
+    """A report judged on one as-of day, envelope stated once.
+
+    Dated boards all opened by parsing the same ``--on`` date and
+    closed by restating it in the answer envelope. The wrapped
+    builder's date parameter receives the parsed day -- named
+    ``day``, ``_day`` where the board judges registers rather
+    than the date itself, or its own ``*_day`` name -- and it
+    returns its fields; this adds the envelope under ``key``, so
+    a board states only what it judges. Callers still pass
+    ``on_date`` exactly as before.
+    """
+    if build is None:
+        return cast(
+            "Callable[[Callable[..., Report]], Callable[..., Report]]",
+            lambda builder: dated_report(builder, key=key),
+        )
+    parameters = list(inspect.signature(build).parameters.values())
+    day_param = next(
+        param
+        for param in parameters
+        if "date" in str(param.annotation) or param.name.endswith("day")
+    )
+    day_name = day_param.name
+    day_index = parameters.index(day_param)
+    as_text = str(day_param.annotation) == "str"
+
+    @functools.wraps(build)
+    def dated(*args: object, **kwargs: object) -> Report:
+        if len(args) > day_index:
+            day = on_day(str(args[day_index]))
+            passed: object = day.isoformat() if as_text else day
+            args = (*args[:day_index], passed, *args[day_index + 1 :])
+            return {key: day.isoformat(), **build(*args, **kwargs)}
+        day = on_day(str(kwargs.pop("on_date")))
+        passed = day.isoformat() if as_text else day
+        return {key: day.isoformat(), **build(*args, **{day_name: passed}, **kwargs)}
+
+    return dated
 
 
 def dated_entry(day: date, **extra: object) -> dict[str, object]:

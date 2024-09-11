@@ -56,13 +56,13 @@ def service_running(store: Store, service_code: str, service_date: str) -> value
     )
 
 
-def delay_report(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def delay_report(store: Store, first: str, last: str) -> values.Report:
     """Delay over a range: totals, reasons, sources, worst services.
 
     Live records only -- a superseded first report must not count
     twice -- judged by the service date the train ran on.
     """
-    first, last = values.year_range_text(from_date, to_date)
     rows = store.fetchall(
         "SELECT r.delay_min AS delay, r.reason AS reason, r.source AS source, "
         "s.code AS service, s.service_date AS date FROM running_records r "
@@ -92,17 +92,15 @@ def delay_report(store: Store, from_date: str, to_date: str) -> values.Report:
         key=lambda entry: (-int(entry["max_delay_min"]), str(entry["service"])),  # type: ignore[arg-type]
     )[:10]
     late = sum(1 for delay in delays if delay >= running.LATE_THRESHOLD_MIN)
-    return values.range_entry(
-        first,
-        last,
-        records=len(delays),
-        services=len(by_service),
-        late_records=late,
-        late_percent=values.ratio_percent(late, len(delays)),
-        mean_delay_min=values.mean_or_none(sum(delays), len(delays)),
-        max_delay_min=max(delays) if delays else None,
-        early_records=sum(1 for delay in delays if delay < 0),
-        by_reason=[
+    return {
+        "records": len(delays),
+        "services": len(by_service),
+        "late_records": late,
+        "late_percent": values.ratio_percent(late, len(delays)),
+        "mean_delay_min": values.mean_or_none(sum(delays), len(delays)),
+        "max_delay_min": max(delays) if delays else None,
+        "early_records": sum(1 for delay in delays if delay < 0),
+        "by_reason": [
             {
                 "reason": reason,
                 "records": len(reason_delays),
@@ -113,6 +111,6 @@ def delay_report(store: Store, from_date: str, to_date: str) -> values.Report:
                 by_reason.items(), key=lambda item: (-sum(item[1]), item[0])
             )
         ],
-        by_source=records.ranked_counter(by_source, key="source"),
-        worst_services=worst,
-    )
+        "by_source": records.ranked_counter(by_source, key="source"),
+        "worst_services": worst,
+    }

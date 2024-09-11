@@ -10,6 +10,7 @@ each module stay readable whole.
 from __future__ import annotations
 
 from collections import Counter
+from datetime import date
 from typing import cast
 
 from railora import records, signalling, signalling_protection, values
@@ -18,7 +19,8 @@ from railora import signalling_reliability as reliability
 from railora.store import Store
 
 
-def severity_summary(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def severity_summary(store: Store, sev_start: date, sev_end: date) -> values.Report:
     """Failures by severity over a range, weighted as reliability weighs them.
 
     Counts alone flatter a range with one wrong-side failure and
@@ -26,7 +28,6 @@ def severity_summary(store: Store, from_date: str, to_date: str) -> values.Repor
     the risk each severity actually carried, and the open column
     separates history from what is still dark tonight.
     """
-    sev_start, sev_end = values.year_range(from_date, to_date)
     rows = reliability._failure_rows(store, sev_start, sev_end)
     total = len(rows)
     total_weight = sum(values.severity_weight(str(row["severity"])) for row in rows)
@@ -51,22 +52,21 @@ def severity_summary(store: Store, from_date: str, to_date: str) -> values.Repor
             }
         )
     open_critical = severities[0]["open"]
-    return values.range_entry(
-        sev_start,
-        sev_end,
-        failures=total,
-        weighted_score=total_weight,
-        severities=severities,
-        dominant_severity=max(severities, key=lambda entry: cast(int, entry["failures"]))[
+    return {
+        "failures": total,
+        "weighted_score": total_weight,
+        "severities": severities,
+        "dominant_severity": max(severities, key=lambda entry: cast(int, entry["failures"]))[
             "severity"
         ]
         if total
         else None,
-        partial=bool(open_critical),
-    )
+        "partial": bool(open_critical),
+    }
 
 
-def restoration_summary(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def restoration_summary(store: Store, res_start: date, res_end: date) -> values.Report:
     """How quickly failures were restored: median, quartiles and slowest.
 
     The mean outage hides the long tail; the median and upper
@@ -75,7 +75,6 @@ def restoration_summary(store: Store, from_date: str, to_date: str) -> values.Re
     Open failures are counted separately, never averaged in as if
     their outage had already ended.
     """
-    res_start, res_end = values.year_range(from_date, to_date)
     rows = reliability._failure_rows(store, res_start, res_end)
     restored = [row for row in rows if row["status"] == "restored"]
     durations = sorted(reliability._outage_minutes(row, res_end) for row in restored)
@@ -94,33 +93,29 @@ def restoration_summary(store: Store, from_date: str, to_date: str) -> values.Re
     by_mode: dict[str, list[int]] = {}
     for row in restored:
         by_mode.setdefault(str(row["mode"]), []).append(reliability._outage_minutes(row, res_end))
-    return values.range_entry(
-        res_start,
-        res_end,
-        failures=len(rows),
-        restored=len(restored),
-        still_open=len(rows) - len(restored),
-        restoration_percent=values.ratio_percent(len(restored), len(rows)),
-        median_minutes=percentile(0.5),
-        upper_quartile_minutes=percentile(0.75),
-        slowest_minutes=durations[-1] if durations else None,
-        fastest_minutes=durations[0] if durations else None,
-        mean_minutes=values.mean_or_none(sum(durations), len(durations)),
-        restored_within_hour=within_hour,
-        restored_within_day=within_day,
-        within_hour_percent=values.ratio_percent(within_hour, len(durations)),
-        slowest_failure=(
-            {
-                "signal": slowest_row["signal_code"],
-                "mode": slowest_row["mode"],
-                "severity": slowest_row["severity"],
-                "reported_on": slowest_row["reported_on"],
-                "minutes": reliability._outage_minutes(slowest_row, res_end),
-            }
-            if slowest_row is not None
-            else None
-        ),
-        by_mode=[
+    return {
+        "failures": len(rows),
+        "restored": len(restored),
+        "still_open": len(rows) - len(restored),
+        "restoration_percent": values.ratio_percent(len(restored), len(rows)),
+        "median_minutes": percentile(0.5),
+        "upper_quartile_minutes": percentile(0.75),
+        "slowest_minutes": durations[-1] if durations else None,
+        "fastest_minutes": durations[0] if durations else None,
+        "mean_minutes": values.mean_or_none(sum(durations), len(durations)),
+        "restored_within_hour": within_hour,
+        "restored_within_day": within_day,
+        "within_hour_percent": values.ratio_percent(within_hour, len(durations)),
+        "slowest_failure": {
+            "signal": slowest_row["signal_code"],
+            "mode": slowest_row["mode"],
+            "severity": slowest_row["severity"],
+            "reported_on": slowest_row["reported_on"],
+            "minutes": reliability._outage_minutes(slowest_row, res_end),
+        }
+        if slowest_row is not None
+        else None,
+        "by_mode": [
             {
                 "mode": mode,
                 "restored": len(minutes_list),
@@ -129,7 +124,7 @@ def restoration_summary(store: Store, from_date: str, to_date: str) -> values.Re
             }
             for mode, minutes_list in sorted(by_mode.items())
         ],
-    )
+    }
 
 
 def demand_map(store: Store, *, on_date: str) -> values.Report:

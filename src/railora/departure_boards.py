@@ -181,7 +181,8 @@ def board(store: Store, request: BoardRequest) -> values.Report:
     }
 
 
-def alterations_feed(store: Store, on_date: str) -> values.Report:
+@values.dated_report(key="on")
+def alterations_feed(store: Store, day: str) -> values.Report:
     """Every alteration and cancellation for one date, with notice cover.
 
     This is the feed a passenger app or station system polls:
@@ -190,7 +191,6 @@ def alterations_feed(store: Store, on_date: str) -> values.Report:
     with no alteration row still appear, because passengers do
     not care which register cancelled their train.
     """
-    day = values.judged_day(on_date)
     entries = records.dict_rows(
         store,
         "SELECT a.reference AS reference, a.kind AS kind, a.status AS status, "
@@ -238,11 +238,10 @@ def alterations_feed(store: Store, on_date: str) -> values.Report:
             }
         )
     feed = sorted(entries + cancellations, key=lambda entry: str(entry["service"]))
-    return values.dated_entry(
-        values.parse_date(day),
-        entries=feed,
-        entry_count=len(feed),
-        cancellations=sum(1 for entry in feed if entry["kind"] == "cancel"),
-        without_notice=sum(1 for entry in feed if not entry["notice_issued"]),
-        partial=any(not entry["notice_issued"] for entry in feed),
-    )
+    return {
+        "entries": feed,
+        "entry_count": len(feed),
+        "cancellations": sum(1 for entry in feed if entry["kind"] == "cancel"),
+        "without_notice": sum(1 for entry in feed if not entry["notice_issued"]),
+        "partial": any(not entry["notice_issued"] for entry in feed),
+    }

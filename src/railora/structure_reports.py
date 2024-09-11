@@ -173,9 +173,9 @@ def health_index(store: Store, structure_code: str, *, on_date: str) -> values.R
     }
 
 
-def health_register(store: Store, *, on_date: str) -> values.Report:
+@values.dated_report(key="on")
+def health_register(store: Store, *, register_day: date) -> values.Report:
     """Every live structure ranked by health, worst first."""
-    register_day = values.on_day(on_date)
     entries = [
         health_index(store, structure.code, on_date=register_day.isoformat())
         for structure in structures.list_structures(store)
@@ -188,16 +188,15 @@ def health_register(store: Store, *, on_date: str) -> values.Report:
             str(entry["structure"]),
         )
     )
-    return values.dated_entry(
-        register_day,
-        structures=entries,
-        poor_or_worse=sum(
+    return {
+        "structures": entries,
+        "poor_or_worse": sum(
             1
             for entry in entries
             if isinstance(entry["health_index"], (int, float)) and entry["health_index"] < 60
         ),
-        partial=any(bool(entry["partial"]) for entry in entries),
-    )
+        "partial": any(bool(entry["partial"]) for entry in entries),
+    }
 
 
 def structure_plan(store: Store, *, on_date: str, horizon_days: int = 365) -> values.Report:
@@ -259,9 +258,9 @@ def structure_plan(store: Store, *, on_date: str, horizon_days: int = 365) -> va
     )
 
 
-def structure_report(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def structure_report(store: Store, first: str, last: str) -> values.Report:
     """Activity over a range: examinations, defects, works, strikes."""
-    first, last = values.year_range_text(from_date, to_date)
     by_kind = store.query(
         "SELECT kind AS kind, status AS status, COUNT(*) AS structures "
         "FROM structures GROUP BY kind, status ORDER BY kind, status",
@@ -295,30 +294,28 @@ def structure_report(store: Store, from_date: str, to_date: str) -> values.Repor
         for strike in structure_events.list_strikes(store)
         if first <= strike.occurred_on <= last
     ]
-    return values.range_entry(
-        first,
-        last,
-        register=by_kind,
-        examinations=examinations,
-        defects=defect_rows,
-        works={
+    return {
+        "register": by_kind,
+        "examinations": examinations,
+        "defects": defect_rows,
+        "works": {
             "planned": len(works),
             "completed": sum(1 for work in works if work.status == "completed"),
             "estimated_cents": sum(work.estimated_cents for work in works),
             "actual_cents": sum(work.actual_cents or 0 for work in works),
         },
-        strikes={
+        "strikes": {
             "total": len(strikes),
             "damaging": sum(1 for strike in strikes if strike.damage != "none"),
             "delay_min": sum(strike.delay_min for strike in strikes),
             "road_closures": sum(1 for strike in strikes if strike.road_closed),
         },
-    )
+    }
 
 
-def snapshot(store: Store, *, on_date: str) -> values.Report:
+@values.dated_report(key="on")
+def snapshot(store: Store, *, snapshot_day: date) -> values.Report:
     """Register counts and open risk across structures, as of a snapshot_day."""
-    snapshot_day = values.on_day(on_date)
     register = structures.list_structures(store)
     live = [entry for entry in register if entry.status != "retired"]
     defects = [
@@ -331,25 +328,26 @@ def snapshot(store: Store, *, on_date: str) -> values.Report:
     ]
     systems = structure_systems.list_systems(store)
     present_kinds = [k for k in structures.STRUCTURE_KINDS if any(e.kind == k for e in live)]
-    return values.dated_entry(
-        snapshot_day,
-        structures=len(live),
-        by_kind=records.ranked_counter(
+    return {
+        "structures": len(live),
+        "by_kind": records.ranked_counter(
             {kind: sum(1 for e in live if e.kind == kind) for kind in present_kinds},
             key="kind",
         ),
-        closed=sum(1 for entry in live if entry.status == "closed"),
-        restricted=sum(1 for entry in live if entry.status == "restricted"),
-        open_defects=len(defects),
-        grade_4_plus_defects=sum(1 for defect in defects if defect.grade >= 4),
-        overdue_defects=sum(1 for defect in defects if defect.remedial_due_on < str(snapshot_day)),
-        live_restrictions=len(restrictions),
-        closures_in_force=sum(1 for row in restrictions if row.kind == "closure"),
-        failed_systems=sum(1 for entry in systems if entry.status == "failed"),
-        open_strikes=sum(
+        "closed": sum(1 for entry in live if entry.status == "closed"),
+        "restricted": sum(1 for entry in live if entry.status == "restricted"),
+        "open_defects": len(defects),
+        "grade_4_plus_defects": sum(1 for defect in defects if defect.grade >= 4),
+        "overdue_defects": sum(
+            1 for defect in defects if defect.remedial_due_on < str(snapshot_day)
+        ),
+        "live_restrictions": len(restrictions),
+        "closures_in_force": sum(1 for row in restrictions if row.kind == "closure"),
+        "failed_systems": sum(1 for entry in systems if entry.status == "failed"),
+        "open_strikes": sum(
             1 for strike in structure_events.list_strikes(store) if strike.status != "closed"
         ),
-        watches_in_force=len(
+        "watches_in_force": len(
             structure_events.list_watches(store, on_date=snapshot_day.isoformat())
         ),
-    )
+    }

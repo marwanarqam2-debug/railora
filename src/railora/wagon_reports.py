@@ -90,9 +90,9 @@ def _wagon_window(
     }
 
 
-def utilisation(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def utilisation(store: Store, first: date, last: date) -> values.Report:
     """Fleet utilisation over a window, per wagon, type and owner."""
-    first, last = values.year_range(from_date, to_date)
     rows = [_wagon_window(store, profile, first, last) for profile in wagons.list_profiles(store)]
     rows.sort(key=lambda row: (-float(str(row["utilisation_percent"] or 0)), str(row["wagon"])))
 
@@ -124,7 +124,6 @@ def utilisation(store: Store, from_date: str, to_date: str) -> values.Report:
     loaded_total = sum(records.as_int(row["loaded_days"]) for row in rows)
     empty_total = sum(records.as_int(row["empty_days"]) for row in rows)
     return {
-        **values.range_fields(first, last),
         "window_days": window_days,
         "wagons": rows,
         "by_type": rollup("wagon_type"),
@@ -298,9 +297,9 @@ def digest(store: Store, from_date: str, to_date: str, *, on_date: str) -> value
     }
 
 
-def trend(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def trend(store: Store, first: date, last: date) -> values.Report:
     """Weekly chunks: legs, empty share, defects and demurrage."""
-    first, last = values.year_range(from_date, to_date)
     weeks: list[values.Report] = []
     cursor = first
     while cursor <= last:
@@ -328,7 +327,6 @@ def trend(store: Store, from_date: str, to_date: str) -> values.Report:
         )
         cursor = chunk_end + timedelta(days=1)
     return {
-        **values.range_fields(first, last),
         "weeks": weeks,
         "total_loaded_legs": sum(records.as_int(week["loaded_legs"]) for week in weeks),
         "total_empty_legs": sum(records.as_int(week["empty_legs"]) for week in weeks),

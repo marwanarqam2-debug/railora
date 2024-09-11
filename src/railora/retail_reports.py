@@ -19,10 +19,6 @@ from railora import leases, records, retail, values
 from railora.store import Store
 
 
-def _day(on_date: str) -> date:
-    return values.on_day(on_date)
-
-
 def _live_leases(store: Store, day: date) -> list[leases.RetailLease]:
     """Active leases covering the day, in station and unit order."""
     covering = [
@@ -33,11 +29,9 @@ def _live_leases(store: Store, day: date) -> list[leases.RetailLease]:
     return sorted(covering, key=lambda lease: (lease.station_code, lease.unit_code))
 
 
-def occupancy_report(
-    store: Store, on_date: str, *, station_code: str | None = None
-) -> values.Report:
+@values.dated_report
+def occupancy_report(store: Store, day: date, *, station_code: str | None = None) -> values.Report:
     """Letting state of every unit on the day, by station and overall."""
-    day = _day(on_date)
     units = retail.list_units(store, station_code=station_code)
     occupied_ids = {lease.unit_id for lease in _live_leases(store, day)}
     by_station: dict[str, dict[str, int]] = {}
@@ -79,7 +73,6 @@ def occupancy_report(
     total_area = sum(records.as_int(group["area_sqm"]) for group in stations)
     let_area = sum(records.as_int(group["occupied_area_sqm"]) for group in stations)
     return {
-        "on_date": day.isoformat(),
         "stations": stations,
         "units": len(units),
         "occupied": len(occupied_ids & {unit.id for unit in units}),
@@ -91,9 +84,9 @@ def occupancy_report(
     }
 
 
-def rent_roll(store: Store, on_date: str, *, expiring_within_days: int = 90) -> values.Report:
+@values.dated_report
+def rent_roll(store: Store, day: date, *, expiring_within_days: int = 90) -> values.Report:
     """Live leases priced at the day's escalated rent, with expiries."""
-    day = _day(on_date)
     horizon = values.int_range(expiring_within_days, "expiring_within_days", 0, 3650)
     rows: list[values.Report] = []
     monthly_total = 0
@@ -122,7 +115,6 @@ def rent_roll(store: Store, on_date: str, *, expiring_within_days: int = 90) -> 
                 }
             )
     return {
-        "on_date": day.isoformat(),
         "leases": rows,
         "live_leases": len(rows),
         **records.money_presentation(monthly_rent=monthly_total, deposit_held=held_total),
@@ -133,9 +125,9 @@ def rent_roll(store: Store, on_date: str, *, expiring_within_days: int = 90) -> 
     }
 
 
-def arrears_report(store: Store, on_date: str) -> values.Report:
+@values.dated_report
+def arrears_report(store: Store, day: date) -> values.Report:
     """Rent invoices past due on the day, oldest debt first."""
-    day = _day(on_date)
     rent_rows = store.fetchall(
         "SELECT i.reference AS invoice, i.customer_code AS tenant, i.due_on, "
         "l.rent_period AS period, ls.reference AS lease, "
@@ -182,7 +174,6 @@ def arrears_report(store: Store, on_date: str) -> values.Report:
         )
     total = sum(by_tenant.values())
     return {
-        "on_date": day.isoformat(),
         "overdue": arrears_entries,
         "tenants": [
             {"tenant": code, **records.money_presentation(owed=cents)}

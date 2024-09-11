@@ -12,7 +12,7 @@ from the registers at read time, so it cannot drift from them.
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 from railora import crossings, lineside, records, values
 from railora.store import Store
@@ -143,9 +143,9 @@ def inspection_plan(store: Store, on_date: str, horizon_days: int = 30) -> value
     }
 
 
-def risk_register(store: Store, on_date: str) -> values.Report:
+@values.dated_report(key="on")
+def risk_register(store: Store, register_day: date) -> values.Report:
     """Latest risk band of every live register_crossing, unassessed named."""
-    register_day = values.on_day(on_date)
     register_entries: list[values.Report] = []
     unassessed: list[str] = []
     review_overdue: list[str] = []
@@ -204,23 +204,22 @@ def risk_register(store: Store, on_date: str) -> values.Report:
     for entry in register_entries:
         band = str(entry["risk_band"] or "unassessed")
         bands[band] = bands.get(band, 0) + 1
-    return values.dated_entry(
-        register_day,
-        register=register_entries,
-        bands=bands,
-        unassessed=unassessed,
-        review_overdue=review_overdue,
-        high_or_worse=[
+    return {
+        "register": register_entries,
+        "bands": bands,
+        "unassessed": unassessed,
+        "review_overdue": review_overdue,
+        "high_or_worse": [
             str(entry["crossing"])
             for entry in register_entries
             if entry["risk_band"] in ("high", "intolerable")
         ],
-    )
+    }
 
 
-def lineside_summary(store: Store, on_date: str) -> values.Report:
+@values.dated_report(key="on")
+def lineside_summary(store: Store, summary_day: date) -> values.Report:
     """Boundary condition by section and kind, as of a day."""
-    summary_day = values.on_day(on_date)
     by_section = records.dict_rows(
         store,
         "SELECT sec.from_code || '-' || sec.to_code AS section, li.kind AS kind, "
@@ -240,9 +239,8 @@ def lineside_summary(store: Store, on_date: str) -> values.Report:
     open_trespass = store.scalar_int(
         "SELECT COUNT(*) AS n FROM trespass_reports WHERE status = 'open'", (), "n"
     )
-    return values.dated_entry(
-        summary_day,
-        by_section=by_section,
-        open_trespass_reports=open_trespass,
-        remedial_overdue=sum(int(str(row["remedial_overdue"] or 0)) for row in by_section),
-    )
+    return {
+        "by_section": by_section,
+        "open_trespass_reports": open_trespass,
+        "remedial_overdue": sum(int(str(row["remedial_overdue"] or 0)) for row in by_section),
+    }

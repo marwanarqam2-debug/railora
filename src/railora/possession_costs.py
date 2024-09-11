@@ -311,17 +311,18 @@ def cost_summary(store: Store, possession_id: int) -> values.Report:
     }
 
 
-def cost_report(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def cost_report(store: Store, first: str, last: str) -> values.Report:
     """Approved estimates and actuals by category over a possession range."""
-    start, end, estimate_rows = records.range_groups(
+    _start, _end, estimate_rows = records.range_groups(
         store,
         "SELECT e.category AS category, COALESCE(SUM(e.amount_cents), 0) AS cents, "
         "COUNT(DISTINCT e.possession_id) AS possessions "
         "FROM possession_estimates e JOIN possessions p ON p.id = e.possession_id "
         "WHERE e.status = 'approved' AND p.possession_date BETWEEN ? AND ? "
         "GROUP BY e.category",
-        from_date,
-        to_date,
+        first,
+        last,
         "category",
         "cents",
         "possessions",
@@ -332,8 +333,8 @@ def cost_report(store: Store, from_date: str, to_date: str) -> values.Report:
         "SELECT c.category AS category, COALESCE(SUM(c.amount_cents), 0) AS cents "
         "FROM possession_cost_entries c JOIN possessions p ON p.id = c.possession_id "
         "WHERE p.possession_date BETWEEN ? AND ? GROUP BY c.category",
-        from_date,
-        to_date,
+        first,
+        last,
         "category",
         "cents",
         int_fields=("cents",),
@@ -350,10 +351,8 @@ def cost_report(store: Store, from_date: str, to_date: str) -> values.Report:
     ]
     total_estimate = sum(estimates.values())
     total_actual = sum(actuals.values())
-    return values.range_entry(
-        start,
-        end,
-        groups=groups,
-        **_totals(total_estimate, total_actual),
-        possessions_costed=sum(records.as_int(row["possessions"]) for row in estimate_rows),
-    )
+    return {
+        "groups": groups,
+        "None": _totals(total_estimate, total_actual),
+        "possessions_costed": sum(records.as_int(row["possessions"]) for row in estimate_rows),
+    }

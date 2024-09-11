@@ -16,7 +16,7 @@ result must agree with the measurements, never merely assert.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 
 from railora import (
     assets,
@@ -423,7 +423,8 @@ def capacity_board(store: Store, *, on_date: str) -> values.Report:
     }
 
 
-def regen_account(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def regen_account(store: Store, regen_start: date, regen_end: date) -> values.Report:
     """Regenerative-braking credit over a range, by unit and total.
 
     Gross, regenerated and net milli-kWh come from the frozen
@@ -431,7 +432,6 @@ def regen_account(store: Store, from_date: str, to_date: str) -> values.Report:
     electric rate and carbon factor, stated in the answer so the
     valuation basis is never ambiguous.
     """
-    regen_start, regen_end = values.parse_date_range(from_date, to_date, max_days=366)
     regen_electric_rate = energy.get_rate(store, "electric")
     regen_unit_rows = store.fetchall(
         "SELECT u.code AS unit, COUNT(*) AS records, "
@@ -474,25 +474,24 @@ def regen_account(store: Store, from_date: str, to_date: str) -> values.Report:
     account_regen_milli = sum(
         int(regen_unit_row["regenerated_milli"] or 0) for regen_unit_row in regen_unit_rows
     )
-    return values.range_entry(
-        regen_start,
-        regen_end,
-        rate_price_cents_per_kwh=regen_electric_rate.price_cents_per_unit,
-        rate_carbon_grams_per_kwh=regen_electric_rate.carbon_grams_per_unit,
-        gross_kwh=values.format_milli(account_gross_milli),
-        regenerated_kwh=values.format_milli(account_regen_milli),
-        regen_share_percent=round(account_regen_milli * 100 / account_gross_milli, 1)
+    return {
+        "rate_price_cents_per_kwh": regen_electric_rate.price_cents_per_unit,
+        "rate_carbon_grams_per_kwh": regen_electric_rate.carbon_grams_per_unit,
+        "gross_kwh": values.format_milli(account_gross_milli),
+        "regenerated_kwh": values.format_milli(account_regen_milli),
+        "regen_share_percent": round(account_regen_milli * 100 / account_gross_milli, 1)
         if account_gross_milli
         else 0.0,
-        credit_cents=(account_regen_milli * regen_electric_rate.price_cents_per_unit + 500) // 1000,
-        credit=values.format_money(
+        "credit_cents": (account_regen_milli * regen_electric_rate.price_cents_per_unit + 500)
+        // 1000,
+        "credit": values.format_money(
             (account_regen_milli * regen_electric_rate.price_cents_per_unit + 500) // 1000
         ),
-        carbon_saved_kg=round(
+        "carbon_saved_kg": round(
             ((account_regen_milli * regen_electric_rate.carbon_grams_per_unit + 500) // 1000)
             / 1000,
             3,
         ),
-        by_unit=regen_entries,
-        partial=False,
-    )
+        "by_unit": regen_entries,
+        "partial": False,
+    }

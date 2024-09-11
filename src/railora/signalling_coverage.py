@@ -360,7 +360,8 @@ def _route_rows(store: Store, start: date, end: date) -> list[Row]:
     )
 
 
-def route_utilisation(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def route_utilisation(store: Store, start: date, end: date) -> values.Report:
     """How hard interlocking routes worked each section over a range.
 
     Route minutes are the section time locked by set routes;
@@ -368,7 +369,6 @@ def route_utilisation(store: Store, from_date: str, to_date: str) -> values.Repo
     so utilisation can be read as what ran against what was asked
     for. The busiest section and peak day headline the answer.
     """
-    start, end = values.year_range(from_date, to_date)
     rows = _route_rows(store, start, end)
     sections: dict[str, values.Report] = {}
     statuses: Counter[str] = Counter()
@@ -409,13 +409,11 @@ def route_utilisation(store: Store, from_date: str, to_date: str) -> values.Repo
     )
     peak_day = max(day_routes.items(), key=lambda item: (item[1], item[0]), default=None)
     total_minutes = sum(status_minutes.values())
-    return values.range_entry(
-        start,
-        end,
-        routes=len(rows),
-        route_minutes=total_minutes,
-        mean_route_minutes=round(total_minutes / len(rows), 1) if rows else None,
-        by_status=[
+    return {
+        "routes": len(rows),
+        "route_minutes": total_minutes,
+        "mean_route_minutes": round(total_minutes / len(rows), 1) if rows else None,
+        "by_status": [
             {
                 "status": status,
                 "routes": count,
@@ -424,13 +422,13 @@ def route_utilisation(store: Store, from_date: str, to_date: str) -> values.Repo
             }
             for status, count in sorted(statuses.items())
         ],
-        by_section=ranked_sections,
-        busiest_section=ranked_sections[0]["section"] if ranked_sections else None,
-        peak_day=({"date": peak_day[0], "routes": peak_day[1]} if peak_day is not None else None),
-        busiest_signal_pair=records.ranked_counter(signal_pairs, "pair")[:1],
-        service_linked_routes=linked_to_service,
-        unlinked_routes=len(rows) - linked_to_service,
-    )
+        "by_section": ranked_sections,
+        "busiest_section": ranked_sections[0]["section"] if ranked_sections else None,
+        "peak_day": {"date": peak_day[0], "routes": peak_day[1]} if peak_day is not None else None,
+        "busiest_signal_pair": records.ranked_counter(signal_pairs, "pair")[:1],
+        "service_linked_routes": linked_to_service,
+        "unlinked_routes": len(rows) - linked_to_service,
+    }
 
 
 def coverage_report(store: Store, *, on_date: str) -> values.Report:

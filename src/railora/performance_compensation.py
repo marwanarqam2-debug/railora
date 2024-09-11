@@ -36,9 +36,9 @@ def _final_delays(store: Store, first: str, last: str) -> dict[int, int]:
     return {int(row["sid"]): int(row["delay"]) for row in delay_rows}
 
 
-def linkage_report(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def linkage_report(store: Store, first: str, last: str) -> values.Report:
     """Every live claim in a range, cross-checked against the facts."""
-    first, last = values.year_range_text(from_date, to_date)
     actual = _final_delays(store, first, last)
     claim_rows = store.fetchall(
         "SELECT c.id AS claim_id, c.delay_min AS claim_delay, "
@@ -87,18 +87,17 @@ def linkage_report(store: Store, from_date: str, to_date: str) -> values.Report:
                 "flags": flags,
             }
         )
-    return values.range_entry(
-        first,
-        last,
-        claims=claims,
-        claim_count=len(claims),
-        flagged=flagged,
-        clean=len(claims) - flagged,
-        tolerance_min=MISMATCH_TOLERANCE_MIN,
-    )
+    return {
+        "claims": claims,
+        "claim_count": len(claims),
+        "flagged": flagged,
+        "clean": len(claims) - flagged,
+        "tolerance_min": MISMATCH_TOLERANCE_MIN,
+    }
 
 
-def eligible_unclaimed(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def eligible_unclaimed(store: Store, first: str, last: str) -> values.Report:
     """Sold tickets past a compensation threshold with no live claim.
 
     Eligibility is judged on the measured final delay where one
@@ -106,7 +105,6 @@ def eligible_unclaimed(store: Store, from_date: str, to_date: str) -> values.Rep
     basis is stated per ticket: an estimate of exposure must not
     dress an incident guess as a measured fact.
     """
-    first, last = values.year_range_text(from_date, to_date)
     actual = _final_delays(store, first, last)
     incident_rows = store.fetchall(
         "SELECT i.service_id AS sid, MAX(i.delay_min) AS delay FROM incidents i "
@@ -156,29 +154,25 @@ def eligible_unclaimed(store: Store, from_date: str, to_date: str) -> values.Rep
                 "estimated": values.format_money(amount),
             }
         )
-    return values.range_entry(
-        first,
-        last,
-        eligible=eligible,
-        eligible_tickets=len(eligible),
-        exposure_cents=exposure_cents,
-        exposure=values.format_money(exposure_cents),
-    )
+    return {
+        "eligible": eligible,
+        "eligible_tickets": len(eligible),
+        "exposure_cents": exposure_cents,
+        "exposure": values.format_money(exposure_cents),
+    }
 
 
-def compensation_linkage(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def compensation_linkage(store: Store, first: str, last: str) -> values.Report:
     """Linkage checks and unclaimed exposure as one answer."""
-    first, last = values.year_range_text(from_date, to_date)
     linkage = linkage_report(store, first, last)
     unclaimed = eligible_unclaimed(store, first, last)
-    return values.range_entry(
-        first,
-        last,
-        claims_checked=linkage["claim_count"],
-        claims_flagged=linkage["flagged"],
-        claims=linkage["claims"],
-        eligible_tickets=unclaimed["eligible_tickets"],
-        exposure_cents=unclaimed["exposure_cents"],
-        exposure=unclaimed["exposure"],
-        eligible=unclaimed["eligible"],
-    )
+    return {
+        "claims_checked": linkage["claim_count"],
+        "claims_flagged": linkage["flagged"],
+        "claims": linkage["claims"],
+        "eligible_tickets": unclaimed["eligible_tickets"],
+        "exposure_cents": unclaimed["exposure_cents"],
+        "exposure": unclaimed["exposure"],
+        "eligible": unclaimed["eligible"],
+    }

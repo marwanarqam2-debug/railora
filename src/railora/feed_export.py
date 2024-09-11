@@ -320,14 +320,14 @@ def publish_feed(store: Store, actor: str | None, request: FeedRequest) -> value
     return result
 
 
-def feed_health(store: Store, on_date: str, *, at_min: int) -> values.Report:
+@values.dated_report(key="on")
+def feed_health(store: Store, day: str, *, at_min: int) -> values.Report:
     """Stale-feed detection: age of the newest publish per kind.
 
     A full feed refreshes every kind it carries. A kind with no
     publication that day, or one older than its threshold, is
     stale and named; the verdict is partial while any kind is.
     """
-    day = values.judged_day(on_date)
     moment = values.int_range(at_min, "at_min", 0, running.MAX_EVENT_MIN)
     kinds: list[values.Report] = []
     for kind, threshold in feed_contract.STALE_AFTER_MIN.items():
@@ -351,11 +351,10 @@ def feed_health(store: Store, on_date: str, *, at_min: int) -> values.Report:
             }
         )
     stale_kinds = [str(entry["kind"]) for entry in kinds if entry["stale"]]
-    return values.dated_entry(
-        values.parse_date(day),
-        at=values.format_clock(moment),
-        status="degraded" if stale_kinds else "ok",
-        stale_kinds=stale_kinds,
-        kinds=kinds,
-        partial=bool(stale_kinds),
-    )
+    return {
+        "at": values.format_clock(moment),
+        "status": "degraded" if stale_kinds else "ok",
+        "stale_kinds": stale_kinds,
+        "kinds": kinds,
+        "partial": bool(stale_kinds),
+    }
