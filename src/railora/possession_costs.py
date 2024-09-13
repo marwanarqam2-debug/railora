@@ -353,6 +353,6 @@ def cost_report(store: Store, first: str, last: str) -> values.Report:
     total_actual = sum(actuals.values())
     return {
         "groups": groups,
-        "None": _totals(total_estimate, total_actual),
+        **_totals(total_estimate, total_actual),
         "possessions_costed": sum(records.as_int(row["possessions"]) for row in estimate_rows),
     }

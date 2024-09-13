@@ -6,6 +6,7 @@ import json
 import tempfile
 from pathlib import Path
 
+from railora import capital
 from railora import capital_analytics as analytics
 from railora import capital_contract as contract
 from railora import capital_delivery as delivery
@@ -303,9 +304,14 @@ class ReportEdgeTest(CapitalTestCase):
         self.candidate("RAIL1")
         ranking = reports.ranking(self.store, programme_code="CP27", on_date=DAY)
         self.assertEqual(ranking["live_candidates"], 1)
-        empty = reports.ranking(self.store, programme_code="NOPE", on_date=DAY)
+        capital.create_programme(
+            self.store, "sam", "CP28", name="Renewals 2029", starts_year=2029, ends_year=2029
+        )
+        empty = reports.ranking(self.store, programme_code="CP28", on_date=DAY)
         self.assertEqual(empty["live_candidates"], 0)
         self.assertEqual(empty["candidates"], [])
+        with self.assert_error("capital_programme_not_found"):
+            reports.ranking(self.store, programme_code="NOPE", on_date=DAY)
 
     def test_digest_without_candidates_still_answers(self) -> None:
         digest = analytics.digest(self.store, "2026-12-01", "2026-12-31", on_date=DAY)

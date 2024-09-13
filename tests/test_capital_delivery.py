@@ -34,6 +34,7 @@ class AllocationTest(CapitalTestCase):
             )
 
     def test_year_headroom_binds(self) -> None:
+        first = self.tranche()
         second = funding.pledge_tranche(
             self.store, "sam", funding.TrancheDraft("CP27", 2027, "loan", 400_000_00)
         )
@@ -41,7 +42,7 @@ class AllocationTest(CapitalTestCase):
         candidate = self.approved_candidate(
             estimated_cost_cents=460_000_00, annual_benefit_cents=90_000_00
         )
-        self.allocate_from(candidate, self.tranche(), 400_000_00)
+        self.allocate_from(candidate, first, 400_000_00)
         with self.assert_error("allocation_beyond_year"):
             self.allocate_from(candidate, second, 60_000_00)
 

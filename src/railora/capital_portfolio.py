@@ -77,7 +77,8 @@ def bundle_board(store: Store, *, _day: date) -> values.Report:
     bundle_rows: list[values.Report] = []
     saving_total = 0
     bundled_count = 0
-    for (section, year), group in sorted(groups.items()):
+    for (section, year), members in sorted(groups.items()):
+        group = sorted(members, key=lambda candidate: candidate.asset_code)
         if len(group) < 2:
             unbundled.extend(group)
             continue
