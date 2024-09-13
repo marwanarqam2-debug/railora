@@ -3761,24 +3761,17 @@ railora --db network.db --actor sam capital year-budget CP27 --year 2028 --budge
 railora --db network.db --actor pat capital programme-approve CP27
 railora --db network.db --actor sam capital tranche-pledge CP27 --year 2027 --source grant --amount 400000.00 --expires 2027-12-31
 railora --db network.db capital age-profile --on 2022-12-24
-railora --db network.db capital derived --on 2022-12-24
 railora --db network.db --actor sam capital candidate-propose RAIL1 --programme CP27 --title "Renew up line rail" --reason life_expired --benefit 20000.00 --safety-points 80 --target-year 2027
-railora --db network.db --actor sam capital candidate-assess REN0123ABCD --on 2022-12-24
-railora --db network.db --actor pat capital candidate-approve REN0123ABCD
-railora --db network.db --actor sam capital allocate REN0123ABCD FTR0123ABCD --amount 100000.00
+railora --db network.db capital candidates --programme CP27
 railora --db network.db capital funding-board --on 2022-12-24
 railora --db network.db capital deferred-risk --on 2022-12-24
 railora --db network.db --actor sam capital profile-set RAIL1 --maintenance 5000.00 --failure 8000.00
 railora --db network.db capital whole-life RAIL1
-railora --db network.db capital digest --from 2022-12-01 --to 2022-12-31 --on 2022-12-24
 railora --db network.db capital contract-check
 railora --db network.db capital snapshot
 railora --db network.db capital handbook --topic scoring_a_candidate
-railora --db network.db capital wave --on 2022-12-24 --horizon-years 10
-railora --db network.db capital ranking --on 2022-12-24 --programme CP27
 railora --db network.db capital funding-plan CP27 --on 2022-12-24
 railora --db network.db --actor sam capital reprofile CP27 --from-year 2027 --to-year 2028 --amount 50000.00 --note "renewal slipped"
-railora --db network.db capital forecast CP27 --on 2027-06-30
 ```
 
 ### A worked capital round
@@ -3882,10 +3875,8 @@ possession links beside the approved money still waiting for
 confirmed access.
 
 ```bash
-railora capital bundles --on 2022-12-24
-railora capital concentration --on 2022-12-24
-railora capital scenario CP27 --on 2022-12-24 --scale-bp 9000
-railora capital access --on 2022-12-24
+railora --db network.db capital scenario CP27 --on 2022-12-24 --scale-bp 9000
+railora --db network.db capital access --on 2022-12-24
 ```
 
 ### Judging a capital round in the room
