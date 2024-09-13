@@ -147,8 +147,68 @@ class CapitalCliTest(CapitalTestCase):
         self.assertEqual(profile["annual_cost_cents"], 13_000_00)
         judgement = self.cli_ok("capital", "whole-life", "RAIL1")
         self.assertEqual(judgement["cheaper"], "renew")
-        board = self.cli_ok("capital", "whole-life-board")
+        board = self.cli_partial("capital", "whole-life-board")
         self.assertEqual(board["profiled_assets"], 1)
+
+    def test_planning_leaves(self) -> None:
+        candidate = self.approved_candidate()
+        wave = self.cli_partial("capital", "wave", "--on", DAY, "--horizon-years", "10")
+        self.assertEqual(wave["peak_year"], 2022)
+        self.assertEqual(wave["total_bill_cents"], 140_000_00)
+        ranking = self.cli_ok("capital", "ranking", "--on", DAY, "--programme", "CP27")
+        self.assertEqual(ranking["live_candidates"], 1)
+        ranked = ranking["candidates"][0]  # type: ignore[index]
+        self.assertEqual(ranked["candidate"], candidate.reference)
+        self.assertEqual(ranked["rank"], 1)
+        plan = self.cli_ok("capital", "funding-plan", "CP27", "--on", DAY)
+        self.assertEqual(plan["funded_in_plan"], 1)
+        self.assertEqual(plan["total_shortfall_cents"], 0)
+        forecast = self.cli_partial("capital", "forecast", "CP27", "--on", "2027-06-30")
+        self.assertEqual(forecast["spent_ytd_cents"], 0)
+        self.assertEqual(forecast["allocatable_cents"], 450_000_00)
+        moved = self.cli_ok(
+            "capital",
+            "reprofile",
+            "CP27",
+            "--from-year",
+            "2027",
+            "--to-year",
+            "2028",
+            "--amount",
+            "50000.00",
+            "--note",
+            "renewal slipped",
+        )
+        self.assertEqual(moved["moved_cents"], 50_000_00)
+        self.assertEqual(moved["reason"], "renewal slipped")
+        readiness = self.cli_partial("capital", "readiness", "--on", DAY)
+        self.assertEqual(readiness["live_candidates"], 1)
+        self.assertEqual(readiness["ready_candidates"], 0)
+        sensitivity = self.cli_partial("capital", "sensitivity", "RAIL1")
+        self.assertEqual(sensitivity["rates_bp"], [0, 175, 350, 700])
+        handbook = self.cli_ok("capital", "handbook", "--topic", "reading_the_wave")
+        self.assertEqual(handbook["topic"], "reading_the_wave")
+        glossary = self.cli_ok("capital", "glossary", "--term", "renewal_wave")
+        self.assertEqual(glossary["term"], "renewal wave")
+        for topic in (
+            "bundling_renewals",
+            "reading_concentration",
+            "running_a_scenario",
+            "access_at_scale",
+            "judging_a_funding_round",
+            "forecasting_spend",
+            "sensitivity_of_a_verdict",
+            "reviewing_deferred_risk",
+        ):
+            entry = self.cli_ok("capital", "handbook", "--topic", topic)
+            self.assertEqual(entry["topic"], topic)
+            self.assertIn("capital", str(entry["command"]))
+        for term in ("renewal_bundle", "concentration", "budget_scenario", "readiness"):
+            entry = self.cli_ok("capital", "glossary", "--term", term)
+            self.assertEqual(entry["key"], term)
+        for standard in ("bundle_saving", "concentration_share", "scenario_scale"):
+            entry = self.cli_ok("capital", "standards", "--standard", standard)
+            self.assertEqual(entry["key"], standard)
 
     def test_health_and_metrics_name_capital(self) -> None:
         self.candidate()

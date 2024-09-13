@@ -12,13 +12,7 @@ from railora_fixtures import DAY, CapitalTestCase
 class AllocationTest(CapitalTestCase):
     def test_allocate_within_every_envelope(self) -> None:
         candidate = self.approved_candidate()
-        allocation = delivery.allocate(
-            self.store,
-            "sam",
-            candidate.reference,
-            self.tranche().reference,
-            amount_cents=100_000_00,
-        )
+        allocation = self.allocate(candidate, 100_000_00)
         self.assertEqual(allocation.status, "allocated")
         self.assertEqual(allocation.programme_code, "CP27")
         tranche = funding.get_tranche(self.store, self.tranche().reference)
@@ -28,13 +22,7 @@ class AllocationTest(CapitalTestCase):
     def test_envelopes_refuse_by_name(self) -> None:
         candidate = self.approved_candidate()
         with self.assert_error("allocation_beyond_estimate"):
-            delivery.allocate(
-                self.store,
-                "sam",
-                candidate.reference,
-                self.tranche().reference,
-                amount_cents=100_001_00,
-            )
+            self.allocate_from(candidate, self.tranche(), 100_001_00)
         big = self.approved_candidate("PTS1", reason="condition", estimated_cost_cents=500_000_00)
         with self.assert_error("allocation_beyond_tranche"):
             delivery.allocate(
@@ -53,32 +41,14 @@ class AllocationTest(CapitalTestCase):
         candidate = self.approved_candidate(
             estimated_cost_cents=460_000_00, annual_benefit_cents=90_000_00
         )
-        delivery.allocate(
-            self.store,
-            "sam",
-            candidate.reference,
-            self.tranche().reference,
-            amount_cents=400_000_00,
-        )
+        self.allocate_from(candidate, self.tranche(), 400_000_00)
         with self.assert_error("allocation_beyond_year"):
-            delivery.allocate(
-                self.store,
-                "sam",
-                candidate.reference,
-                second.reference,
-                amount_cents=60_000_00,
-            )
+            self.allocate_from(candidate, second, 60_000_00)
 
     def test_unapproved_and_unconfirmed_refused(self) -> None:
         candidate = self.candidate()
         with self.assert_error("candidate_not_approved"):
-            delivery.allocate(
-                self.store,
-                "sam",
-                candidate.reference,
-                self.tranche().reference,
-                amount_cents=100,
-            )
+            self.allocate_from(candidate, self.tranche(), 100)
         approved = self.approved_candidate("PTS1", reason="condition")
         pledged = funding.pledge_tranche(
             self.store, "sam", funding.TrancheDraft("CP27", 2028, "reserve", 100_000_00)
@@ -94,13 +64,7 @@ class AllocationTest(CapitalTestCase):
 
     def test_release_returns_money(self) -> None:
         candidate = self.approved_candidate()
-        allocation = delivery.allocate(
-            self.store,
-            "sam",
-            candidate.reference,
-            self.tranche().reference,
-            amount_cents=50_000_00,
-        )
+        allocation = self.allocate(candidate, 50_000_00)
         released = delivery.set_allocation_status(
             self.store, "sam", allocation.reference, "released"
         )
@@ -115,17 +79,11 @@ class PossessionLinkTest(CapitalTestCase):
     def test_link_on_the_assets_section(self) -> None:
         candidate = self.approved_candidate()
         possession = self.propose_possession(day="2027-03-01")
-        link = delivery.link_possession(
-            self.store,
-            "sam",
-            candidate.reference,
-            possession.id,
-            note="rail renewal",
-        )
+        link = self.link(candidate, possession.id, note="rail renewal")
         self.assertEqual(link.section, "ALP-BRK")
         self.assertEqual(link.status, "planned")
         with self.assert_error("link_exists"):
-            delivery.link_possession(self.store, "sam", candidate.reference, possession.id)
+            self.link(candidate, possession.id)
         confirmed = delivery.set_link_status(self.store, "sam", link.reference, "confirmed")
         self.assertEqual(confirmed.status, "confirmed")
 
@@ -133,7 +91,7 @@ class PossessionLinkTest(CapitalTestCase):
         candidate = self.approved_candidate()
         possession = self.propose_possession(day="2027-03-01", from_code="BRK", to_code="CRD")
         with self.assert_error("link_section_mismatch"):
-            delivery.link_possession(self.store, "sam", candidate.reference, possession.id)
+            self.link(candidate, possession.id)
 
     def test_cancelled_possession_refused(self) -> None:
         candidate = self.approved_candidate()
@@ -142,17 +100,14 @@ class PossessionLinkTest(CapitalTestCase):
 
         possessions.transition_possession(self.store, "sam", possession.id, "cancelled")
         with self.assert_error("possession_cancelled"):
-            delivery.link_possession(self.store, "sam", candidate.reference, possession.id)
+            self.link(candidate, possession.id)
 
 
 class SpendTest(CapitalTestCase):
     def test_record_approve_reverse(self) -> None:
         candidate = self.approved_candidate()
-        spend = delivery.record_spend(
-            self.store,
-            "sam",
-            candidate.reference,
-            delivery.SpendDraft("2027-03-02", "materials", 90_000_00, "INV-1"),
+        spend = self.spend(
+            candidate, delivery.SpendDraft("2027-03-02", "materials", 90_000_00, "INV-1")
         )
         with self.assert_error("segregation_of_duties"):
             delivery.set_spend_status(self.store, "sam", spend.reference, "approved")
@@ -166,12 +121,7 @@ class SpendTest(CapitalTestCase):
     def test_spend_before_approval_refused(self) -> None:
         candidate = self.candidate()
         with self.assert_error("candidate_not_approved"):
-            delivery.record_spend(
-                self.store,
-                "sam",
-                candidate.reference,
-                delivery.SpendDraft(DAY, "design", 100),
-            )
+            self.spend(candidate, delivery.SpendDraft(DAY, "design", 100))
 
 
 class WholeLifeTest(CapitalTestCase):
@@ -218,6 +168,26 @@ class WholeLifeTest(CapitalTestCase):
         self.assertEqual(restated.maintenance_cents_per_year, 200)
         self.assertEqual(restated.updated_by, "pat")
         self.assertEqual(len(lifecycle.list_profiles(self.store)), 1)
+
+    def test_sensitivity_across_discount_rates(self) -> None:
+        lifecycle.set_profile(
+            self.store,
+            "sam",
+            "RAIL1",
+            lifecycle.ProfileDraft(
+                maintenance_cents_per_year=5_000_00,
+                failure_cents_per_year=8_000_00,
+            ),
+        )
+        judged = lifecycle.sensitivity(self.store, "RAIL1")
+        self.assertEqual(judged["rates_bp"], [0, 175, 350, 700])
+        self.assertEqual(len(judged["rows"]), 4)  # type: ignore[arg-type]
+        self.assertFalse(judged["partial"])
+        self.assertIn("verdict_stable", judged)
+        custom = lifecycle.sensitivity(self.store, "RAIL1", rates_bp=(350,))
+        self.assertTrue(custom["verdict_stable"])
+        with self.assert_error("sensitivity_rates"):
+            lifecycle.sensitivity(self.store, "RAIL1", rates_bp=())
 
     def test_possession_clock_helper_sanity(self) -> None:
         # The fixture possession helper parses clocks; stated here so

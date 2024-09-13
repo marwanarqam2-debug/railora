@@ -16,6 +16,7 @@ from railora import (
     assets,
     capital,
     capital_candidates,
+    capital_delivery,
     capital_funding,
     capital_scoring,
     crew,
@@ -755,6 +756,21 @@ class CapitalTestCase(RailoraTestCase):
         super().setUp()
         build_capital_stage(self.store)
 
+    def second_section_asset(self) -> None:
+        """A second rail asset on ALP-BRK, for bundle judgement."""
+        assets.register_asset(
+            self.store,
+            "sam",
+            "RAIL2",
+            kind="rail",
+            name="Down line rail",
+            section_from="ALP",
+            section_to="BRK",
+            condition_grade="poor",
+            installed_on="1995-06-01",
+            renewal_cost_cents=50_000_00,
+        )
+
     def tranche(self) -> capital_funding.FundingTranche:
         return capital_funding.list_tranches(self.store, status="confirmed")[0]
 
@@ -785,3 +801,59 @@ class CapitalTestCase(RailoraTestCase):
         return capital_candidates.set_candidate_status(
             self.store, "pat", candidate.reference, "approved"
         )
+
+    def defer_verdict_candidate(self) -> capital_candidates.Candidate:
+        """A young, good asset proposed with no benefit or points."""
+        return self.candidate(
+            "SIG1",
+            reason="obsolescence",
+            annual_benefit_cents=0,
+            safety_points=0,
+            reliability_points=0,
+            capacity_points=0,
+        )
+
+    def defer(
+        self, candidate: capital_candidates.Candidate, *, to_year: int = 2028
+    ) -> capital_candidates.Candidate:
+        draft = capital_candidates.DeferralDraft(
+            to_year=to_year, on_date=DAY, reason="grant reprofiled", risk_points=45
+        )
+        return capital_candidates.defer_candidate(self.store, "pat", candidate.reference, draft)
+
+    def allocate(
+        self, candidate: capital_candidates.Candidate, amount_cents: int
+    ) -> capital_delivery.Allocation:
+        return capital_delivery.allocate(
+            self.store,
+            "sam",
+            candidate.reference,
+            self.tranche().reference,
+            amount_cents=amount_cents,
+        )
+
+    def allocate_from(
+        self,
+        candidate: capital_candidates.Candidate,
+        tranche: capital_funding.FundingTranche,
+        amount_cents: int,
+    ) -> capital_delivery.Allocation:
+        return capital_delivery.allocate(
+            self.store,
+            "sam",
+            candidate.reference,
+            tranche.reference,
+            amount_cents=amount_cents,
+        )
+
+    def link(
+        self, candidate: capital_candidates.Candidate, possession_id: int, **kwargs: str
+    ) -> capital_delivery.PossessionLink:
+        return capital_delivery.link_possession(
+            self.store, "sam", candidate.reference, possession_id, **kwargs
+        )
+
+    def spend(
+        self, candidate: capital_candidates.Candidate, draft: capital_delivery.SpendDraft
+    ) -> capital_delivery.Spend:
+        return capital_delivery.record_spend(self.store, "sam", candidate.reference, draft)

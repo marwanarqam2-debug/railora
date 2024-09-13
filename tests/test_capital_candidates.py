@@ -47,14 +47,7 @@ class ScoringTest(CapitalTestCase):
         self.assertFalse(score["partial"])
 
     def test_young_good_asset_scores_defer(self) -> None:
-        candidate = self.candidate(
-            "SIG1",
-            reason="obsolescence",
-            annual_benefit_cents=0,
-            safety_points=0,
-            reliability_points=0,
-            capacity_points=0,
-        )
+        candidate = self.defer_verdict_candidate()
         score = scoring.score_candidate(self.store, candidate, date.fromisoformat(DAY))
         self.assertEqual(score["condition_points"], 0)
         self.assertEqual(score["verdict"], "defer")
@@ -89,14 +82,7 @@ class ApprovalTest(CapitalTestCase):
         self.assertEqual(approved.status, "approved")
 
     def test_defer_verdict_refuses_approval(self) -> None:
-        candidate = self.candidate(
-            "SIG1",
-            reason="obsolescence",
-            annual_benefit_cents=0,
-            safety_points=0,
-            reliability_points=0,
-            capacity_points=0,
-        )
+        candidate = self.defer_verdict_candidate()
         scoring.assess_candidate(self.store, "sam", candidate.reference, on_date=DAY)
         with self.assert_error("candidate_defer_verdict"):
             candidates.set_candidate_status(self.store, "pat", candidate.reference, "approved")
@@ -121,15 +107,7 @@ class ApprovalTest(CapitalTestCase):
 class DeferralTest(CapitalTestCase):
     def test_deferral_moves_year_and_records_risk(self) -> None:
         candidate = self.candidate()
-        deferred = candidates.defer_candidate(
-            self.store,
-            "pat",
-            candidate.reference,
-            to_year=2028,
-            on_date=DAY,
-            reason="grant reprofiled",
-            risk_points=45,
-        )
+        deferred = self.defer(candidate)
         self.assertEqual(deferred.status, "deferred")
         self.assertEqual(deferred.target_year, 2028)
         rows = candidates.list_deferrals(self.store, candidate_reference=candidate.reference)
@@ -144,30 +122,23 @@ class DeferralTest(CapitalTestCase):
                 self.store,
                 "sam",
                 candidate.reference,
-                to_year=2028,
-                on_date=DAY,
-                reason="later",
-                risk_points=10,
+                candidates.DeferralDraft(to_year=2028, on_date=DAY, reason="later", risk_points=10),
             )
         with self.assert_error("deferral_not_later"):
             candidates.defer_candidate(
                 self.store,
                 "pat",
                 candidate.reference,
-                to_year=2027,
-                on_date=DAY,
-                reason="same",
-                risk_points=10,
+                candidates.DeferralDraft(to_year=2027, on_date=DAY, reason="same", risk_points=10),
             )
         with self.assert_error("candidate_target_outside"):
             candidates.defer_candidate(
                 self.store,
                 "pat",
                 candidate.reference,
-                to_year=2035,
-                on_date=DAY,
-                reason="much later",
-                risk_points=10,
+                candidates.DeferralDraft(
+                    to_year=2035, on_date=DAY, reason="much later", risk_points=10
+                ),
             )
 
     def test_detail_gathers_the_whole_candidate(self) -> None:

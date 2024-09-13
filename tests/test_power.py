@@ -833,7 +833,7 @@ class ReportTests(PowerTestCase):
         with tempfile.TemporaryDirectory() as v55_database_directory:
             v55_database_upgraded = upgraded_store(v55_database_directory, upto=55)
             try:
-                self.assertEqual(v55_database_upgraded.schema_version, 61)
+                self.assertEqual(v55_database_upgraded.schema_version, 62)
                 v55_database_names = table_names(v55_database_upgraded)
                 self.assertTrue(
                     {

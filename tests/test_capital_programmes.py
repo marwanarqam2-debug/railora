@@ -133,6 +133,43 @@ class YearBudgetTest(CapitalTestCase):
         with self.assert_error("illegal_transition"):
             capital.set_year_status(self.store, "sam", "CP27", 2027, "planned")
 
+    def test_reprofile_moves_budget_between_years(self) -> None:
+        moved = capital.reprofile_budget(
+            self.store,
+            "sam",
+            "CP27",
+            from_year=2027,
+            to_year=2028,
+            amount_cents=100_000_00,
+            reason="rail renewal slipped",
+        )
+        self.assertEqual(moved["moved_cents"], 100_000_00)
+        self.assertEqual(moved["reason"], "rail renewal slipped")
+        self.assertEqual(capital.get_year(self.store, "CP27", 2027).budget_cents, 400_000_00)
+        self.assertEqual(capital.get_year(self.store, "CP27", 2028).budget_cents, 600_000_00)
+
+    def test_reprofile_refusals(self) -> None:
+        with self.assert_error("reprofile_same_year"):
+            capital.reprofile_budget(
+                self.store, "sam", "CP27", from_year=2027, to_year=2027, amount_cents=100
+            )
+        candidate = self.approved_candidate()
+        self.allocate(candidate, 100_000_00)
+        with self.assert_error("reprofile_below_allocated"):
+            capital.reprofile_budget(
+                self.store,
+                "sam",
+                "CP27",
+                from_year=2027,
+                to_year=2028,
+                amount_cents=450_000_00,
+            )
+        capital.set_year_status(self.store, "sam", "CP27", 2028, "frozen")
+        with self.assert_error("programme_year_frozen"):
+            capital.reprofile_budget(
+                self.store, "sam", "CP27", from_year=2027, to_year=2028, amount_cents=100
+            )
+
     def test_missing_year_named(self) -> None:
         with self.assert_error("programme_year_not_found"):
             capital.get_year(self.store, "CP27", 2035)
