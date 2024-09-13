@@ -4010,6 +4010,9 @@ basis points; benefit-cost ratios and payback are exact tenths.
   [--contingency-bp N]` — state or restate a year (default
   contingency 1000bp held back from allocation); a frozen year
   refuses, and a budget cannot shrink below allocations.
+- `capital reprofile CODE --from-year N --to-year N --amount
+  AMOUNT [--note TEXT]` — move budget between two planned years,
+  total unchanged; frozen years and allocated money refuse.
 - `capital year-freeze|year-reopen|year-close CODE YEAR`,
   `capital years [--programme CODE] [--status STATUS]
   [--year N]`
@@ -4079,17 +4082,47 @@ basis points; benefit-cost ratios and payback are exact tenths.
 - `capital whole-life ASSET [--years N] [--discount-bp N]` —
   renew now against standing still, failure cost grown by
   condition (poor doubles, critical trebles); partial when no
-  profile is stated. `capital whole-life-board
-  [--discount-bp N]`
+  profile is stated. `capital sensitivity ASSET` — the verdict
+  across discount rates, naming whether it flips.
+  `capital whole-life-board [--discount-bp N]`
 - `capital age-profile --on DATE` — assets by kind with life
   consumed, structures, power and signals beside them.
 - `capital derived --on DATE [--horizon-years N]` — renewals the
   evidence asks for with no live candidate yet.
 - `capital deferred-risk --on DATE`, `capital funding-board
   --on DATE`, `capital spend-report --from DATE --to DATE`
+- `capital ranking --on DATE [--programme CODE]` — live
+  candidates ranked by frozen score, unassessed below assessed,
+  funding gap beside each name.
+- `capital readiness --on DATE` — live candidates check by
+  check: assessed, verdict, approved, fully allocated, access
+  confirmed, with failed checks named.
+- `capital funding-plan CODE --on DATE` — approved candidates
+  in score order against each target year's remaining headroom,
+  shortfalls named exactly.
+- `capital bundles --on DATE` — live candidates sharing a
+  section and target year, deliverable under one possession,
+  with the shared-access saving stated at the published
+  allowance.
+- `capital concentration --on DATE` — live money by candidate,
+  reason, target year and status in basis points, largest share
+  and Herfindahl figure named.
+- `capital access --on DATE` — possession access by target
+  year: confirmed, planned-only and missing, beside approved
+  money waiting for confirmed access.
+- `capital scenario CODE --on DATE [--scale-bp N]` — the
+  funding plan rerun with year headroom scaled (10000 is the
+  plan itself), naming who scaled money defers; writes nothing.
+- `capital wave --on DATE [--horizon-years N]` — the renewal
+  wave: live assets bucketed by life-expiry year with each
+  year's bill, the part a live candidate covers, and the peak
+  year.
 
 ### Analytics, contract and reference
 
+- `capital forecast CODE --on DATE` — straight-line year-end
+  spend projection against the year's allocatable budget, with
+  months of headroom left at the current burn rate.
 - `capital digest --from DATE --to DATE --on DATE` — the
   period's whole capital story with an attention list.
 - `capital trend --from DATE --to DATE` — monthly assessments,

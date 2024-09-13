@@ -3742,7 +3742,17 @@ cost doubles in poor condition and trebles in critical. The
 age profile reads the whole estate at once, derived candidates
 name the renewals the evidence already asks for, and the
 snapshot leaves only after validation against its data
-contract, published as JSON Schema for consumers.
+contract, published as JSON Schema for consumers. The renewal
+wave buckets the estate by life-expiry year so the peak year
+and its uncovered money are visible before they arrive;
+ranking orders live candidates for a funding round by frozen
+score with the funding gap beside each name, and the funding
+plan walks approved candidates against each target year's
+remaining headroom, naming shortfalls exactly. When a renewal
+slips, reprofiling moves budget between planned years without
+changing the programme total, and the forecast projects
+year-end spend from the straight-line burn rate against the
+year's allocatable budget.
 
 ```bash
 railora --db network.db --actor sam capital programme-create CP27 --name "Renewals 2027-2028" --from-year 2027 --to-year 2028
@@ -3764,4 +3774,287 @@ railora --db network.db capital digest --from 2022-12-01 --to 2022-12-31 --on 20
 railora --db network.db capital contract-check
 railora --db network.db capital snapshot
 railora --db network.db capital handbook --topic scoring_a_candidate
+railora --db network.db capital wave --on 2022-12-24 --horizon-years 10
+railora --db network.db capital ranking --on 2022-12-24 --programme CP27
+railora --db network.db capital funding-plan CP27 --on 2022-12-24
+railora --db network.db --actor sam capital reprofile CP27 --from-year 2027 --to-year 2028 --amount 50000.00 --note "renewal slipped"
+railora --db network.db capital forecast CP27 --on 2027-06-30
 ```
+
+### A worked capital round
+
+Start from the estate, not from a wish list. The age profile
+shows which kinds carry past-life assets and what renewing
+them costs; the wave buckets the same estate by expiry year,
+so a peak year with uncovered money is visible a decade out
+rather than discovered in the budget meeting. Derived
+candidates name the renewals the evidence already asks for --
+past life, poor or critical condition, overdue inspection,
+open critical work -- each with the reason the evidence states.
+Nothing is proposed automatically: a planner reads the
+evidence, proposes the candidate against a programme and a
+target year, and the score freezes the argument append-only.
+
+Scoring is deliberately boring. Condition points come from
+the asset register, age points from life consumed, defect
+points from open work orders weighted by severity with an
+overdue-inspection uplift, and the judged safety, reliability
+and capacity points sit beside a benefit-cost ratio whose
+benefit stream is discounted at the programme rate over the
+asset's expected life. The verdict bands -- fund, consider,
+defer -- are standards read back from the code, so the
+handbook, the CLI and the refusal messages cannot drift
+apart. Approval takes a second person and refuses a defer
+verdict outright; an unassessed candidate cannot be approved
+at all, however obvious the renewal looks from the lineside.
+
+Money is judged in three envelopes at once. A tranche must
+be confirmed by someone other than its pledger before it
+allocates, the programme year allocates only against its
+budget net of contingency, and a candidate cannot be
+allocated past its estimate. The allocation refusal names the
+envelope that binds, so the planner knows whether to find
+another tranche, reprofile budget from a neighbouring year,
+or restate the estimate with evidence. Reprofiling moves
+budget between planned years without changing the programme
+total and refuses to strand money already allocated; frozen
+years refuse entirely, because other people planned against
+them.
+
+Access is part of the plan, not an afterthought. A renewal
+possession link ties an approved candidate to a possession
+on the asset's own section, and a cancelled possession or a
+section mismatch refuses at link time rather than on the
+night. Spend then charges actual money by kind -- design,
+materials, labour, possession, other -- approved by a second
+person, reversible without erasing the row, and allowed to
+pass the estimate because overruns are facts the spend
+report must show. Completion renews the asset in the same
+transaction: life restarts, condition resets, and the
+register and the programme cannot disagree about whether
+the renewal happened.
+
+Deferral is a decision with a price tag. Moving a target
+year states the risk points accepted and takes a second
+person's approval; the deferred-risk report sums years
+slipped, deferral count and risk across the programme, so
+slipping renewals to balance one year shows up as accepted
+risk rather than vanishing. The funding plan walks approved
+candidates in score order against each target year's
+remaining headroom and names shortfalls exactly instead of
+quietly reordering the round, and the forecast projects
+year-end spend from the straight-line burn rate, labelled
+as the naive early-warning line it is.
+
+Whole-life cost keeps the renew-or-stand-still argument
+honest. A lifecycle profile states maintenance, inspection
+and expected failure cost per year beside residual and
+disposal figures; standing still grows the failure line by
+condition, doubling in poor condition and trebling in
+critical, because an asset kept past its condition does not
+fail at the polite rate. Sensitivity reruns the judgement
+across discount rates and names whether the verdict flips,
+so a marginal renewal is argued as marginal. When the
+snapshot leaves the building it leaves as a contract:
+every register declares its fields and JSON types, the
+snapshot validates before export, and the same contract
+renders as JSON Schema for consumers validating on their
+side.
+
+### The portfolio as a whole
+
+Ranking and the funding plan judge candidates one by one; the
+portfolio boards judge how the live renewals behave together.
+Bundling groups candidates sharing a section and a target year,
+where one possession can give several jobs access and the
+access slice of every estimate after the largest need not be
+spent twice -- the saving is stated at a published allowance
+and stays advice until a planner links the possessions.
+Concentration states how much live money one candidate, reason
+or year carries, with a Herfindahl figure over candidate
+shares, so a dominant renewal is recognised as a portfolio
+risk before it slips. A scenario reruns the funding plan with
+year budgets scaled -- nine thousand basis points for a ten
+percent cut -- and names exactly who the smaller money defers,
+writing nothing to the register. The access board closes the
+loop by target year: confirmed, planned-only and missing
+possession links beside the approved money still waiting for
+confirmed access.
+
+```bash
+railora capital bundles --on 2022-12-24
+railora capital concentration --on 2022-12-24
+railora capital scenario CP27 --on 2022-12-24 --scale-bp 9000
+railora capital access --on 2022-12-24
+```
+
+### Judging a capital round in the room
+
+A funding round is argued from four boards in a fixed order,
+because each answers the question the previous one raises.
+Ranking states who deserves money first, by frozen assessment
+total, with unassessed candidates sinking below assessed ones
+so nobody wins a round they have not been scored for. The
+funding plan then walks that order against each target year's
+remaining headroom and names shortfalls exactly; a candidate
+the year cannot cover queues in place rather than being
+quietly reordered behind cheaper work. Readiness asks whether
+the funded work can actually be delivered -- assessed, verdict
+not defer, approved, fully allocated, access confirmed -- and
+names the failed check per candidate, so the next action is
+read off the board. The access board closes the loop at scale:
+approved money waiting for a confirmed possession is a plan
+spending money the railway has not yet made room to spend.
+
+When the money changes, the scenario board reruns the same
+walk at scaled budgets. A ten percent cut is nine thousand
+basis points, and the answer is not a smaller total but a list:
+who the scaled money still funds, who it defers, and the
+shortfall each deferred candidate carries. Because scaling
+writes nothing, the question can be asked live, at several
+scales, without moving a budget or restating a year. If the
+round answers by slipping work instead, deferral states the
+risk points accepted and takes a second person's approval,
+and the deferred-risk board sums what every slipped renewal
+accepted -- points, years and money -- so balancing one year
+by slipping renewals shows up as accepted risk in the next.
+
+Bundling and concentration judge the shape of the portfolio
+rather than its order. Candidates sharing a section and a
+target year can share the possession that gives them the line,
+and the bundle board states the shared-access saving at the
+published allowance beside the combined estimate; the saving
+stays advice until a planner links the possessions, never
+money allocated by a report. Concentration states how much
+live money one candidate, one reason or one year carries, in
+basis points beside a Herfindahl figure over candidate
+shares. A portfolio whose largest job is half its value fails
+differently from a spread one: that job slipping is a
+portfolio event, and the board answers partial in those
+words until the shape changes.
+
+Whole-life judgement keeps the renew-or-stand-still argument
+honest at asset level. The lifecycle profile states
+maintenance, inspection and expected failure cost per year
+beside residual and disposal figures; standing still grows
+the failure line by condition, doubling in poor condition and
+trebling in critical, because an asset kept past its
+condition does not fail at the polite rate. Sensitivity
+reruns the judgement across discount rates and names whether
+the verdict flips, so a marginal renewal is argued as
+marginal rather than presented as settled. The forecast is
+the same honesty applied to spend: a straight-line burn rate
+projected to year end, labelled as the naive early-warning
+line it is, with months of headroom left at the current rate.
+
+None of these boards writes anything. Proposing, assessing,
+approving, allocating, linking, spending, deferring and
+completing are the acts, each audited with its actor in the
+same transaction as the change; boards, plans, scenarios and
+forecasts only read the registers those acts leave behind.
+That separation is what makes the numbers safe to argue from:
+asking a harder question never moves money, and every figure
+on every board can be traced back to a candidate, a tranche,
+an allocation or a possession link that somebody stated.
+
+### Reading the boards together
+
+No single capital board is the answer; each is a lens on the
+same registers, and the lenses disagree in instructive ways.
+The age profile can look calm while the wave shows a peak
+year nobody has proposed work for. Ranking can put a
+candidate first while readiness names the access it still
+lacks. The funding plan can fund every approved candidate
+while concentration warns that one job is half the money.
+The digest gathers the period into one attention list --
+unassessed candidates, approved renewals without funding,
+target years already passed -- precisely so those
+disagreements surface in one place rather than in separate
+meetings. Trend chunks the window into months, so a quarter
+of deferrals reads as a pattern instead of three decisions.
+
+The snapshot is where the boards stop and the contract
+starts. Every register declares its fields and JSON types,
+the snapshot validates before it leaves, and the same
+contract renders as JSON Schema for consumers validating on
+their side. Export one register as CSV for a spreadsheet, or
+the whole snapshot for another system; either way the shape
+is the contract's, not whatever the code happened to emit
+that week. Handbook, glossary and standards are served from
+the same constants the domain enforces, so the words a
+planner reads in guidance are the words a refusal uses when
+a rule binds.
+
+Closing a programme is the mirror of opening one. Closure
+refuses while live candidates remain, because their funding
+history would strand; complete, cancel or reject them first,
+release allocations that will never spend, and let expired
+tranches expire. The closed programme stays readable -- years,
+tranches, allocations, spend -- as the record of what the
+money did, and refuses new candidates and reprofiling alike.
+Expiry is the same discipline at tranche level: money that
+will not arrive expires or cancels before a funding round
+counts it, live allocations must release first, and confirmed
+money expiring inside ninety days is a health warning while
+there is still time to draw, reprofile or replace it.
+
+### What the health warnings mean
+
+Capital health warnings are counts with names, each pointing
+at a board that explains it. Unassessed renewal candidates
+are proposals nobody has scored; deferred renewals are risk
+accepted and waiting for their new year; approved renewals
+without funding are decisions the money has not caught up
+with; target years already passed are candidates the calendar
+overtook. Pledged tranches expiring inside ninety days and
+unapproved capital spend are money in motion that needs a
+second person or a decision. Assets past life is the estate
+itself asking the question the whole domain exists to answer.
+A warning clearing is not the goal -- a warning understood,
+owned and shrinking for a stated reason is.
+
+### From evidence to a funded renewal
+
+The shortest honest path from a worn asset to a funded
+renewal runs through every register once. Derived candidates
+name the asset from evidence -- past life, poor condition,
+critical work, overdue inspection. A planner proposes the
+candidate against a programme and target year, stating the
+benefit and judged points the evidence cannot state. Scoring
+freezes condition, age, defect and benefit-cost into one
+total with a verdict; approval takes a second person and
+refuses a defer verdict. Allocation ties confirmed tranche
+money to the approved candidate inside three envelopes at
+once. A possession link gives it the line, on its own
+section. Spend charges actual money by kind, approved by a
+second person, overruns shown rather than refused.
+Completion renews the asset in the same transaction. Every
+step is audited, every refusal names its rule, and every
+board along the way -- ranking, readiness, funding plan,
+access, concentration -- reads the same registers the acts
+write, so the argument in the room and the record afterwards
+are the same numbers.
+
+Tranche source and candidate reason look like labels and
+behave like arguments. Grant money expires, loan money must
+be repaid, operating surplus competes with its year, reserve
+money is patience; a funding round treats them differently
+because they are different. A safety candidate with no safety
+points argues against itself at scoring. Stating both at the
+start, in closed vocabularies the standards publish, keeps
+later boards honest about what kind of money and what kind
+of renewal they are judging.
+
+### A note on partial answers
+
+Capital boards answer partial when the picture needs action,
+not when the code is unsure. A wave with uncovered money, a
+ranking with unassessed candidates, a funding plan with a
+shortfall, readiness with a failed check, concentration with
+a dominant candidate, access with approved money waiting,
+a forecast with no spend yet -- each is a complete answer
+about an incomplete plan, and the exit status says so.
+Scripts should treat partial as information, not failure:
+the payload names exactly what is missing, and the next act
+-- assess, allocate, link, defer with risk stated -- is the
+one the board was built to prompt.
