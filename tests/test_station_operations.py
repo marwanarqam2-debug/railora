@@ -651,9 +651,9 @@ class ScorecardTests(StationOpsTestCase):
 
 class HandbookInvariantTests(StationOpsTestCase):
     def test_every_topic_names_a_real_register_or_view(self) -> None:
-        from railora import records, station_handbook
+        from railora import record_lists, station_handbook
 
-        known = set(records._REFERENCE_TABLES) | {
+        known = set(record_lists.REFERENCE_TABLES) | {
             "station_scorecard",
             "station_digest",
             "station_snapshot",
