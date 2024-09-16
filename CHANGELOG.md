@@ -6,6 +6,16 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.70.0] - 2023-12-26
+
+### Added
+- Asset renewal and capital planning (schema v62): capital programmes with year budgets and contingency, funding tranches, renewal candidates scored from condition, age, defect and inspection evidence with benefit/cost appraisal, allocations against tranche, year headroom and estimate envelopes, renewal possession links, deferrals with frozen risk points, lifecycle profiles and whole-life cost, capital spend, age profiles, derived candidates, deferred-renewal risk, funding, readiness, ranking, renewal-wave, bundle, concentration, access and scenario boards, digest, trend, forecast, CSV export and a contract-validated snapshot with published JSON Schema.
+- Capital CLI group, health warnings and Prometheus gauges, handbook, glossary and standards reference, guide and architecture documentation.
+
+### Changed
+- Shared status-transition machinery and dated/range report envelopes replace per-register copies; glossary, observability backlog, wagon fitness and punctuality scope split at real seams.
+
+
 ## [0.69.0] - 2023-12-26
 
 ### Added
