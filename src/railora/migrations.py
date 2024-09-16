@@ -14,7 +14,8 @@ real-time running), performance (59, performance and
 punctuality management), welfare (60, crew fatigue,
 welfare and competence), wagon (61, wagon fleet and
 freight terminal operations) and capital (62, asset renewal
-and capital planning) -- so no file grows
+and capital planning) and revenue (63, revenue management
+and fare products) -- so no file grows
 into a god file; the combined tuple is still applied in version order.
 """
 
@@ -33,6 +34,7 @@ from railora.migrations_passenger import PASSENGER_MIGRATIONS
 from railora.migrations_performance import PERFORMANCE_MIGRATIONS
 from railora.migrations_power import POWER_MIGRATIONS
 from railora.migrations_recent import RECENT_MIGRATIONS
+from railora.migrations_revenue import REVENUE_MIGRATIONS
 from railora.migrations_station import STATION_MIGRATIONS
 from railora.migrations_structures import STRUCTURE_MIGRATIONS
 from railora.migrations_wagon import WAGON_MIGRATIONS
@@ -398,4 +400,5 @@ MIGRATIONS = (
     + WELFARE_MIGRATIONS
     + WAGON_MIGRATIONS
     + CAPITAL_MIGRATIONS
+    + REVENUE_MIGRATIONS
 )
