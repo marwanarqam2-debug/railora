@@ -79,7 +79,8 @@ class AdvanceQuota(records.ReferencedRecord):
         }
 
 
-_QUOTA_SELECT = f"SELECT q.*, {_SOLD_SQL} AS sold FROM advance_quotas q "
+# The sold subquery is a literal above; no caller input reaches the SQL.
+_QUOTA_SELECT = f"SELECT q.*, {_SOLD_SQL} AS sold FROM advance_quotas q "  # noqa: S608
 _quota_from_row = records.row_factory(AdvanceQuota)
 
 get_quota = records.reference_getter(
