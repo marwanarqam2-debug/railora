@@ -13,7 +13,7 @@ is derived from the registers on the day it is asked.
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 from railora import (
     assets,
@@ -190,9 +190,9 @@ def power_plan(store: Store, *, on_date: str, horizon_days: int = 90) -> values.
     )
 
 
-def power_report(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def power_report(store: Store, report_start: date, report_end: date) -> values.Report:
     """Power activity over a range: events, outages, delay, permits."""
-    report_start, report_end = values.parse_date_range(from_date, to_date, max_days=366)
     range_events = [
         range_event
         for range_event in power_events.list_events(store)
@@ -210,36 +210,34 @@ def power_report(store: Store, from_date: str, to_date: str) -> values.Report:
     restored_events = [
         range_event for range_event in range_events if range_event.outage_minutes is not None
     ]
-    return values.range_entry(
-        report_start,
-        report_end,
-        events=len(range_events),
-        by_kind=records.ranked_counter(events_by_kind, key="kind"),
-        by_severity=records.ranked_counter(events_by_severity, key="severity"),
-        delay_min=sum(range_event.delay_min for range_event in range_events),
-        outage_minutes=total_outage_minutes,
-        mean_restore_minutes=(
-            round(total_outage_minutes / len(restored_events), 1) if restored_events else None
-        ),
-        still_open=sum(
+    return {
+        "events": len(range_events),
+        "by_kind": records.ranked_counter(events_by_kind, key="kind"),
+        "by_severity": records.ranked_counter(events_by_severity, key="severity"),
+        "delay_min": sum(range_event.delay_min for range_event in range_events),
+        "outage_minutes": total_outage_minutes,
+        "mean_restore_minutes": round(total_outage_minutes / len(restored_events), 1)
+        if restored_events
+        else None,
+        "still_open": sum(
             1 for range_event in range_events if range_event.status in ("open", "investigating")
         ),
-        permits_requested=len(all_permits),
-        permits_active=sum(
+        "permits_requested": len(all_permits),
+        "permits_active": sum(
             1 for counted_permit in all_permits if counted_permit.status == "active"
         ),
-        permits_surrendered=sum(
+        "permits_surrendered": sum(
             1 for counted_permit in all_permits if counted_permit.status == "surrendered"
         ),
-        partial=any(
+        "partial": any(
             range_event.status in ("open", "investigating") for range_event in range_events
         ),
-    )
+    }
 
 
-def event_profile(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def event_profile(store: Store, profile_start: date, profile_end: date) -> values.Report:
     """Events by electrical section over a range, worst delay first."""
-    profile_start, profile_end = values.parse_date_range(from_date, to_date, max_days=366)
     events_by_section: dict[str, list[power_events.PowerEvent]] = {}
     for profile_event in power_events.list_events(store):
         if profile_start.isoformat() <= profile_event.occurred_on <= profile_end.isoformat():
@@ -264,13 +262,11 @@ def event_profile(store: Store, from_date: str, to_date: str) -> values.Report:
             str(profile_entry["electrical"]),
         )
     )
-    return values.range_entry(
-        profile_start,
-        profile_end,
-        sections=profile_entries,
-        count=len(profile_entries),
-        partial=bool(profile_entries),
-    )
+    return {
+        "sections": profile_entries,
+        "count": len(profile_entries),
+        "partial": bool(profile_entries),
+    }
 
 
 def condition_profile(store: Store, *, on_date: str) -> values.Report:

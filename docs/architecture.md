@@ -8,7 +8,9 @@ cli_parser_*.py   command/option declaration, one module per group
 cli_commands_*.py dispatch tables: parsed args -> one domain call
 cli_handlers.py   shared handler plumbing (listed, dated, reference)
 <domain>.py       domain rules and registers (see below)
-records.py        dataclass <-> row/dict mapping, presentation
+records.py        dataclass <-> row/dict mapping, lifecycle transitions
+record_presentation.py presentation mapping and money pairs
+record_references.py minted register references
 record_lists.py   listing factories, filters declared as data
 reference_table.py handbook/glossary serving over entry tables
 store.py          SQLite, migrations, transactions, audit choke point
@@ -70,7 +72,19 @@ and cycle times, `terminal_ops.py` handling slots and bookings,
 demurrage assessments, `dangerous_goods.py` segregation rules judged over
 consists and loads, `freight_sla.py` customer service levels,
 `wagon_reports.py` utilisation, availability, digest and export,
-`wagon_reference.py` handbook/glossary/standards).
+`wagon_reference.py` handbook/glossary/standards); and capital
+(`capital.py` programmes, year budgets and appraisal maths,
+`capital_funding.py` tranches and the programme board,
+`capital_candidates.py` candidates and deferrals,
+`capital_scoring.py` evidence scoring and assessments,
+`capital_delivery.py` allocations, possession links and spend,
+`capital_lifecycle.py` whole-life profiles and judgement,
+`capital_reports.py` age profile, derived candidates and boards,
+`capital_portfolio.py` bundles, concentration, scenarios, access,
+`capital_analytics.py` digest, trend and export,
+`capital_contract.py` the snapshot data contract over the shared
+contract judgement, `capital_reference.py`
+handbook/glossary/standards).
 Interchange
 splits the same way: `contract_validation.py` states the shared
 field-table judgement both data contracts read,
@@ -106,6 +120,22 @@ Rules that hold across the codebase:
   `records.py`, literal column names in listing factories) that
   raise a typed error otherwise. Optional filters are nullable
   bound parameters, not assembled SQL.
+- **Lifecycle transitions are declared, not restated.** A
+  register's state machine is a `records.TransitionSpec` --
+  statuses, transition table, table name, label and audit words
+  -- and `spec.move` runs the one shared shape: validate the
+  target against the closed vocabulary, re-read the row inside
+  the mutation, judge the transition, run the register's own
+  guard (second person, live children, evidence), stamp the
+  closing columns the move states, set status and audit in the
+  same transaction. Registers differ in vocabulary, guard and
+  closing fields; the shape does not, so a new register states
+  its spec and guard instead of restating the plumbing, and
+  audit actions, segregation checks and closing stamps cannot
+  drift between registers. The CLI mirrors the same shape:
+  `handlers.transition_handler` and `reference_transitions`
+  declare lifecycle leaves as name/status pairs over one domain
+  function.
 - **Listings are declared, not restated.** `records` listing
   factories take filter specifications — keyword, column, validator
   — including store-aware filters and section pairs, refuse unknown
@@ -156,3 +186,27 @@ Rules that hold across the codebase:
 The runtime has no third-party dependencies: Python 3.10+ standard library
 and SQLite only. Development tooling (pytest, ruff, mypy, pip-audit) is an
 optional extra, never imported by the package.
+
+Report envelopes are stated once in `values.py` the same way.
+A dated board declares its parsed day parameter and returns
+only its fields under `@values.dated_report`, which parses the
+caller's `on_date`, supplies the day and adds the envelope;
+a range board declares its validated bounds under
+`@values.range_report`, which validates the year-capped span
+once and adds the `from`/`to` envelope. Boards therefore state
+what they judge, not the calendar plumbing around it, and the
+envelope keys cannot drift between registers. The capital
+portfolio boards (`capital_portfolio.py`) read the same live
+registers as ranking and readiness and write nothing: bundles,
+concentration, scaled-budget scenarios and access at scale are
+questions a planner asks, while proposing, allocating,
+linking and spending remain the audited acts.
+
+Lifecycle transitions follow the same rule. A register
+declares a `records.TransitionSpec` -- statuses, transition
+table, table name, label and audit words -- and `spec.move`
+runs the one shared shape: validate the target, re-read the
+row inside the mutation, judge the state machine, run the
+register's guard, stamp closing columns, set status and
+audit in the same transaction. Registers differ in
+vocabulary, guard and closing fields; the shape does not.

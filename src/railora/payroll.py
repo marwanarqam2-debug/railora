@@ -323,9 +323,9 @@ list_payslips = records.list_factory(
 )
 
 
-def payroll_report(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def payroll_report(store: Store, start: date, end: date) -> values.Report:
     """Payslips starting in a range by role and status, with gross totals."""
-    start, end = values.year_range(from_date, to_date)
     slips = [
         slip
         for slip in list_payslips(store)
@@ -351,12 +351,10 @@ def payroll_report(store: Store, from_date: str, to_date: str) -> values.Report:
             records.as_int(group["overtime_minutes"]) + slip.overtime_minutes
         )
         group["gross_cents"] = records.as_int(group["gross_cents"]) + slip.gross_cents
-    return values.range_entry(
-        start,
-        end,
-        groups=[groups[key] for key in sorted(groups)],
-        payslips=len(slips),
-        gross_cents=sum(slip.gross_cents for slip in slips),
-        paid_cents=sum(slip.gross_cents for slip in slips if slip.status == "paid"),
-        partial=any(slip.status in ("draft", "approved") for slip in slips),
-    )
+    return {
+        "groups": [groups[key] for key in sorted(groups)],
+        "payslips": len(slips),
+        "gross_cents": sum(slip.gross_cents for slip in slips),
+        "paid_cents": sum(slip.gross_cents for slip in slips if slip.status == "paid"),
+        "partial": any(slip.status in ("draft", "approved") for slip in slips),
+    }

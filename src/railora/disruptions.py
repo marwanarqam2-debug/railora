@@ -27,7 +27,6 @@ from railora.errors import (
     NotFoundError,
     Transitions,
     ValidationError,
-    require_transition,
 )
 from railora.store import Store
 
@@ -233,49 +232,49 @@ def transition_disruption(
     for declarations that were never activated.
     """
     wanted = values.require_choice(target, ("active", "resolved", "cancelled"), field="status")
-    with store.mutation(actor) as who:
-        moving = get_disruption(store, reference)
-        require_transition(
-            f"disruption {moving.reference}", moving.status, wanted, _DISRUPTION_TRANSITIONS
-        )
-        resolved_day: str | None = None
-        resolved_clock: int | None = None
-        if wanted == "resolved":
-            if on_date is None or at_min is None:
-                raise ValidationError("resolving needs the date and time it ended")
-            resolved_day = values.parse_date(on_date, field="resolved date").isoformat()
-            resolved_clock = values.require_int_range(
-                at_min, field="resolved_min", minimum=0, maximum=1439
-            )
-            if values.moment(resolved_day, resolved_clock) < values.moment(
-                moving.declared_on, moving.declared_min
-            ):
+
+    def resolved_stamp() -> tuple[str, int]:
+        if on_date is None or at_min is None:
+            raise ValidationError("resolving needs the date and time it ended")
+        day = values.parse_date(on_date, field="resolved date").isoformat()
+        clock = values.require_int_range(at_min, field="resolved_min", minimum=0, maximum=1439)
+        return day, clock
+
+    def guard(_who: str, moving: Disruption, move: str) -> None:
+        if move == "resolved":
+            day, clock = resolved_stamp()
+            if values.moment(day, clock) < values.moment(moving.declared_on, moving.declared_min):
                 raise ValidationError("a disruption cannot end before it was declared")
-        if wanted in ("resolved", "cancelled"):
+
+    def extra(who: str, moving: Disruption, move: str) -> dict[str, object]:
+        if move in ("resolved", "cancelled"):
             store.execute(
                 "UPDATE disruption_alterations SET status = 'withdrawn' "
                 "WHERE disruption_id = ? AND status = 'planned'",
                 (moving.id,),
             )
-        store.execute(
-            "UPDATE disruptions SET status = ?, resolved_on = ?, resolved_min = ?, "
-            "resolved_by = ? WHERE id = ?",
-            (
-                wanted,
-                resolved_day,
-                resolved_clock,
-                who if wanted == "resolved" else None,
-                moving.id,
-            ),
-        )
-        store.audit(
-            who,
-            f"disruption.{wanted}",
-            "disruption",
-            moving.reference,
-            f"{moving.status} -> {wanted}",
-        )
-    return get_disruption(store, reference)
+        if move != "resolved":
+            return {"resolved_on": None, "resolved_min": None, "resolved_by": None}
+        day, clock = resolved_stamp()
+        return {"resolved_on": day, "resolved_min": clock, "resolved_by": who}
+
+    disruption_spec = records.TransitionSpec(
+        statuses=("active", "resolved", "cancelled"),
+        transitions=_DISRUPTION_TRANSITIONS,
+        table="disruptions",
+        label="disruption",
+        action_prefix="disruption.{wanted}",
+        entity="disruption",
+    )
+    return disruption_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_disruption(store, reference),
+        lambda row, move: f"{row.status} -> {move}",
+        guard,
+        extra,
+    )
 
 
 def service_affected(

@@ -330,27 +330,26 @@ def book_slot(
 
 
 def transition_booking(store: Store, actor: str | None, reference: str, target: str) -> SlotBooking:
-    wanted = values.require_choice(target, BOOKING_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        booking = get_booking(store, reference)
-        errors.require_transition(
-            f"slot booking {booking.reference}", booking.status, wanted, _BOOKING_TRANSITIONS
-        )
-        records.update_status(
-            store,
-            who,
-            "terminal_slot_bookings",
-            booking.id,
-            wanted,
-            (
-                f"wagon.booking_{wanted}",
-                "terminal_slot_booking",
-                booking.reference,
-                booking.unit_code,
-            ),
-            {"closed_by": who, "closed_at": utc_now_iso()},
-        )
-    return get_booking(store, reference)
+    terminal_slot_booking_spec = records.TransitionSpec(
+        statuses=BOOKING_STATUSES,
+        transitions=_BOOKING_TRANSITIONS,
+        table="terminal_slot_bookings",
+        label="slot booking",
+        action_prefix="wagon.booking",
+        entity="terminal_slot_booking",
+    )
+    return terminal_slot_booking_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_booking(store, reference),
+        lambda row, _wanted: row.unit_code,
+        None,
+        lambda who, _row, _wanted: {
+            "closed_by": who,
+            "closed_at": utc_now_iso(),
+        },
+    )
 
 
 def slot_detail(store: Store, reference: str) -> values.Report:

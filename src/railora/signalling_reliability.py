@@ -72,7 +72,8 @@ def _bump(entry: values.Report, key: str, amount: int = 1) -> None:
     entry[key] = cast(int, entry[key]) + amount
 
 
-def reliability_report(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def reliability_report(store: Store, range_start: date, range_end: date) -> values.Report:
     """Per-signal reliability over a range, worst signals first.
 
     Availability is judged against the whole range: a signal dark
@@ -81,7 +82,6 @@ def reliability_report(store: Store, from_date: str, to_date: str) -> values.Rep
     wrong-side failure outranks a handful of intermittent ones in
     the weighted score, while the raw counts stay visible beside it.
     """
-    range_start, range_end = values.year_range(from_date, to_date)
     range_days = (range_end - range_start).days + 1
     range_minutes = range_days * 1440
     grouped: dict[str, list[sqlite3.Row]] = {}
@@ -130,31 +130,29 @@ def reliability_report(store: Store, from_date: str, to_date: str) -> values.Rep
         for entry in reliability_entries
         if cast(int, entry["open"]) > 0
     )
-    return values.range_entry(
-        range_start,
-        range_end,
-        days=range_days,
-        signals_affected=len(reliability_entries),
-        failures=total_failures,
-        outage_minutes=total_outage,
-        mean_outage_minutes=values.mean_or_none(total_outage, total_failures),
-        worst_signal=reliability_entries[0]["signal"] if reliability_entries else None,
-        repeat_offenders=[
+    return {
+        "days": range_days,
+        "signals_affected": len(reliability_entries),
+        "failures": total_failures,
+        "outage_minutes": total_outage,
+        "mean_outage_minutes": values.mean_or_none(total_outage, total_failures),
+        "worst_signal": reliability_entries[0]["signal"] if reliability_entries else None,
+        "repeat_offenders": [
             entry["signal"] for entry in reliability_entries if cast(int, entry["failures"]) > 1
         ],
-        signals=reliability_entries,
-        partial=bool(open_critical),
-    )
+        "signals": reliability_entries,
+        "partial": bool(open_critical),
+    }
 
 
-def mode_pareto(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def mode_pareto(store: Store, pareto_start: date, pareto_end: date) -> values.Report:
     """Failure modes as a Pareto: share and cumulative share of the range.
 
     The cumulative column is the point of the exercise -- it states
     plainly how few modes account for most of the failure count, so
     a renewal case can be aimed at those modes first.
     """
-    pareto_start, pareto_end = values.year_range(from_date, to_date)
     rows = _failure_rows(store, pareto_start, pareto_end)
     by_mode: dict[str, list[sqlite3.Row]] = {}
     for row in rows:
@@ -181,14 +179,12 @@ def mode_pareto(store: Store, from_date: str, to_date: str) -> values.Report:
     vital = [entry["mode"] for entry in pareto if cast(float, entry["cumulative_percent"]) <= 80]
     if pareto and len(vital) < len(pareto):
         vital.append(pareto[len(vital)]["mode"])
-    return values.range_entry(
-        pareto_start,
-        pareto_end,
-        failures=total,
-        modes=pareto,
-        vital_few=vital,
-        dominant_mode=pareto[0]["mode"] if pareto else None,
-    )
+    return {
+        "failures": total,
+        "modes": pareto,
+        "vital_few": vital,
+        "dominant_mode": pareto[0]["mode"] if pareto else None,
+    }
 
 
 def _degraded_rows(store: Store, start: date, end: date) -> list[sqlite3.Row]:
@@ -217,14 +213,14 @@ def _degraded_minutes(row: sqlite3.Row, *, actual: bool) -> int:
     return max(0, int(finish) - int(row["start_min"]))
 
 
-def degraded_summary(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def degraded_summary(store: Store, degraded_start: date, degraded_end: date) -> values.Report:
     """Degraded working over a range: planned against actual, and who.
 
     Planned minutes are what was authorised, actual minutes what
     completion stated; the difference is the overrun the timetable
     actually absorbed. Cancelled authorisations count in neither.
     """
-    degraded_start, degraded_end = values.year_range(from_date, to_date)
     rows = _degraded_rows(store, degraded_start, degraded_end)
     planned = sum(_degraded_minutes(row, actual=False) for row in rows)
     actual = sum(_degraded_minutes(row, actual=True) for row in rows)
@@ -249,25 +245,25 @@ def degraded_summary(store: Store, from_date: str, to_date: str) -> values.Repor
                 "minutes": minutes,
             }
     completed = statuses.get("completed", 0)
-    return values.range_entry(
-        degraded_start,
-        degraded_end,
-        authorisations=len(rows),
-        by_status=dict(sorted(statuses.items())),
-        planned_minutes=planned,
-        actual_minutes=actual,
-        overrun_minutes=actual - planned,
-        mean_actual_minutes=values.mean_or_none(actual, len(rows) - statuses.get("cancelled", 0)),
-        completion_percent=values.ratio_percent(completed, len(rows)),
-        by_kind=[
+    return {
+        "authorisations": len(rows),
+        "by_status": dict(sorted(statuses.items())),
+        "planned_minutes": planned,
+        "actual_minutes": actual,
+        "overrun_minutes": actual - planned,
+        "mean_actual_minutes": values.mean_or_none(
+            actual, len(rows) - statuses.get("cancelled", 0)
+        ),
+        "completion_percent": values.ratio_percent(completed, len(rows)),
+        "by_kind": [
             {"kind": kind, "authorisations": count, "minutes": kind_minutes[kind]}
             for kind, count in sorted(by_kind.items())
         ],
-        by_section=records.ranked_counter(section_minutes),
-        by_pilotman=records.ranked_counter(pilotman_minutes),
-        failure_justified=sum(1 for row in rows if row["failure_reference"] is not None),
-        longest=longest,
-    )
+        "by_section": records.ranked_counter(section_minutes),
+        "by_pilotman": records.ranked_counter(pilotman_minutes),
+        "failure_justified": sum(1 for row in rows if row["failure_reference"] is not None),
+        "longest": longest,
+    }
 
 
 def _spad_rows(store: Store, start: date, end: date) -> list[sqlite3.Row]:
@@ -295,14 +291,14 @@ def _overshoot_band(metres: int) -> str:
     return "long"
 
 
-def spad_summary(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def spad_summary(store: Store, spad_start: date, spad_end: date) -> values.Report:
     """SPADs over a range by signal, driver and overshoot band.
 
     Repeat signals point at sighting or layout, repeat drivers at
     route knowledge; the summary keeps both rankings side by side
     and states how many events carry a linked incident.
     """
-    spad_start, spad_end = values.year_range(from_date, to_date)
     rows = _spad_rows(store, spad_start, spad_end)
     by_signal: Counter[str] = Counter(str(row["signal_code"]) for row in rows)
     by_driver: Counter[str] = Counter(
@@ -312,37 +308,34 @@ def spad_summary(store: Store, from_date: str, to_date: str) -> values.Report:
     bands: Counter[str] = Counter(_overshoot_band(int(row["overshoot_m"])) for row in rows)
     overshoots = [int(row["overshoot_m"]) for row in rows]
     worst = max(rows, key=lambda row: int(row["overshoot_m"]), default=None)
-    return values.range_entry(
-        spad_start,
-        spad_end,
-        events=len(rows),
-        by_signal=records.ranked_counter(by_signal),
-        by_driver=records.ranked_counter(by_driver),
-        by_place=records.ranked_counter(by_place),
-        overshoot_bands={
+    return {
+        "events": len(rows),
+        "by_signal": records.ranked_counter(by_signal),
+        "by_driver": records.ranked_counter(by_driver),
+        "by_place": records.ranked_counter(by_place),
+        "overshoot_bands": {
             name: bands.get(name, 0) for name in ("at_the_signal", "short", "medium", "long")
         },
-        mean_overshoot_m=values.mean_or_none(sum(overshoots), len(overshoots)),
-        worst_overshoot_m=max(overshoots) if overshoots else None,
-        worst_event=(
-            {
-                "signal": worst["signal_code"],
-                "service": worst["service"],
-                "date": worst["occurred_on"],
-                "driver": worst["driver_code"],
-                "overshoot_m": int(worst["overshoot_m"]),
-            }
-            if worst is not None
-            else None
-        ),
-        with_incident=sum(1 for row in rows if row["incident_id"] is not None),
-        without_driver=sum(1 for row in rows if row["driver_code"] is None),
-        repeat_signals=sorted(name for name, count in by_signal.items() if count > 1),
-        repeat_drivers=sorted(name for name, count in by_driver.items() if count > 1),
-    )
+        "mean_overshoot_m": values.mean_or_none(sum(overshoots), len(overshoots)),
+        "worst_overshoot_m": max(overshoots) if overshoots else None,
+        "worst_event": {
+            "signal": worst["signal_code"],
+            "service": worst["service"],
+            "date": worst["occurred_on"],
+            "driver": worst["driver_code"],
+            "overshoot_m": int(worst["overshoot_m"]),
+        }
+        if worst is not None
+        else None,
+        "with_incident": sum(1 for row in rows if row["incident_id"] is not None),
+        "without_driver": sum(1 for row in rows if row["driver_code"] is None),
+        "repeat_signals": sorted(name for name, count in by_signal.items() if count > 1),
+        "repeat_drivers": sorted(name for name, count in by_driver.items() if count > 1),
+    }
 
 
-def place_reliability(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def place_reliability(store: Store, place_start: date, place_end: date) -> values.Report:
     """Reliability by place: failures, degraded minutes and SPADs together.
 
     A section that fails, needs degraded working and collects SPADs
@@ -350,7 +343,6 @@ def place_reliability(store: Store, from_date: str, to_date: str) -> values.Repo
     same row so the story can be read at a glance. Station signals
     report under their station, section signals under their section.
     """
-    place_start, place_end = values.year_range(from_date, to_date)
     places: dict[str, values.Report] = {}
 
     def bucket(place: str) -> values.Report:
@@ -396,13 +388,11 @@ def place_reliability(store: Store, from_date: str, to_date: str) -> values.Repo
             str(entry["place"]),
         )
     )
-    return values.range_entry(
-        place_start,
-        place_end,
-        places=ranked,
-        worst_place=ranked[0]["place"] if ranked else None,
-        places_affected=len(ranked),
-    )
+    return {
+        "places": ranked,
+        "worst_place": ranked[0]["place"] if ranked else None,
+        "places_affected": len(ranked),
+    }
 
 
 def _month_keys(start: date, end: date) -> list[str]:
@@ -417,14 +407,14 @@ def _month_keys(start: date, end: date) -> list[str]:
     return keys
 
 
-def monthly_trend(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def monthly_trend(store: Store, trend_start: date, trend_end: date) -> values.Report:
     """Month-by-month failures, outage, degraded minutes and SPADs.
 
     Quiet months are rows too: a trend with the gaps removed would
     flatter nobody and mislead everybody. Direction compares the
     second half of the range's failures with the first half.
     """
-    trend_start, trend_end = values.year_range(from_date, to_date)
     months = {
         key: {
             "month": key,
@@ -460,13 +450,11 @@ def monthly_trend(store: Store, from_date: str, to_date: str) -> values.Report:
     else:
         direction = "improving"
     busiest = max(ordered, key=lambda entry: cast(int, entry["failures"]), default=None)
-    return values.range_entry(
-        trend_start,
-        trend_end,
-        months=ordered,
-        direction=direction,
-        busiest_month=busiest["month"] if busiest and busiest["failures"] else None,
-        total_failures=sum(cast(int, entry["failures"]) for entry in ordered),
-        total_degraded_minutes=sum(cast(int, entry["degraded_minutes"]) for entry in ordered),
-        total_spads=sum(cast(int, entry["spads"]) for entry in ordered),
-    )
+    return {
+        "months": ordered,
+        "direction": direction,
+        "busiest_month": busiest["month"] if busiest and busiest["failures"] else None,
+        "total_failures": sum(cast(int, entry["failures"]) for entry in ordered),
+        "total_degraded_minutes": sum(cast(int, entry["degraded_minutes"]) for entry in ordered),
+        "total_spads": sum(cast(int, entry["spads"]) for entry in ordered),
+    }

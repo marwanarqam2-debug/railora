@@ -27,6 +27,7 @@ from railora import (
     terminal_ops,
     values,
     wagon_cycles,
+    wagon_fitness,
     wagon_inspections,
     wagons,
 )
@@ -89,9 +90,9 @@ def _wagon_window(
     }
 
 
-def utilisation(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def utilisation(store: Store, first: date, last: date) -> values.Report:
     """Fleet utilisation over a window, per wagon, type and owner."""
-    first, last = values.year_range(from_date, to_date)
     rows = [_wagon_window(store, profile, first, last) for profile in wagons.list_profiles(store)]
     rows.sort(key=lambda row: (-float(str(row["utilisation_percent"] or 0)), str(row["wagon"])))
 
@@ -123,7 +124,6 @@ def utilisation(store: Store, from_date: str, to_date: str) -> values.Report:
     loaded_total = sum(records.as_int(row["loaded_days"]) for row in rows)
     empty_total = sum(records.as_int(row["empty_days"]) for row in rows)
     return {
-        **values.range_fields(first, last),
         "window_days": window_days,
         "wagons": rows,
         "by_type": rollup("wagon_type"),
@@ -154,7 +154,7 @@ def availability(store: Store, on_date: str, *, wagon_type: str | None = None) -
         problems: list[values.Report] = []
         if profile.status != "available":
             problems.append({"code": "wagon_not_available", "detail": f"wagon is {profile.status}"})
-        problems.extend(wagon_inspections.fitness_problems(store, profile, day))
+        problems.extend(wagon_fitness.fitness_problems(store, profile, day))
         for leg in wagon_cycles.list_assignments(store, unit_code=profile.unit_code):
             if leg.status in wagon_cycles.LIVE_STATUSES and (
                 leg.planned_depart_on <= day.isoformat() <= leg.planned_arrive_on
@@ -198,7 +198,7 @@ def wagon_detail(store: Store, unit_code: str, *, on_date: str | None = None) ->
         **profile.to_dict(),
         "on": day.isoformat(),
         "inspection": wagon_inspections.inspection_state(store, profile, day),
-        "fitness_problems": wagon_inspections.fitness_problems(store, profile, day),
+        "fitness_problems": wagon_fitness.fitness_problems(store, profile, day),
         "open_defects": [
             defect.to_dict() for defect in wagon_inspections.open_defects(store, profile.unit_code)
         ],
@@ -230,7 +230,7 @@ def digest(store: Store, from_date: str, to_date: str, *, on_date: str) -> value
     fleet = wagons.fleet_summary(store)
     used = utilisation(store, from_date, to_date)
     balance = wagon_cycles.flow_balance(store, from_date, to_date)
-    fitness = wagon_inspections.fitness_board(store, judged.isoformat())
+    fitness = wagon_fitness.fitness_board(store, judged.isoformat())
     available = availability(store, judged.isoformat())
     segregation = dangerous_goods.segregation_board(store)
     sla = freight_sla.sla_board(store, judged.isoformat())
@@ -297,9 +297,9 @@ def digest(store: Store, from_date: str, to_date: str, *, on_date: str) -> value
     }
 
 
-def trend(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def trend(store: Store, first: date, last: date) -> values.Report:
     """Weekly chunks: legs, empty share, defects and demurrage."""
-    first, last = values.year_range(from_date, to_date)
     weeks: list[values.Report] = []
     cursor = first
     while cursor <= last:
@@ -327,7 +327,6 @@ def trend(store: Store, from_date: str, to_date: str) -> values.Report:
         )
         cursor = chunk_end + timedelta(days=1)
     return {
-        **values.range_fields(first, last),
         "weeks": weeks,
         "total_loaded_legs": sum(records.as_int(week["loaded_legs"]) for week in weeks),
         "total_empty_legs": sum(records.as_int(week["empty_legs"]) for week in weeks),

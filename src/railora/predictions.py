@@ -306,7 +306,8 @@ def withdraw_prediction(store: Store, actor: str | None, reference: str) -> Pred
     return get_prediction(store, reference)
 
 
-def accuracy_report(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def accuracy_report(store: Store, first: str, last: str) -> values.Report:
     """Predicted against actual: error, bias and within-band rates.
 
     Every prediction issued before its actual event is judged,
@@ -316,7 +317,6 @@ def accuracy_report(store: Store, from_date: str, to_date: str) -> values.Report
     actual, so a positive bias means trains ran earlier than
     passengers were told.
     """
-    first, last = values.year_range_text(from_date, to_date)
     rows = store.fetchall(
         "SELECT p.basis AS basis, p.confidence AS confidence, "
         "p.predicted_min - r.actual_min AS error, p.issued_min AS issued, "
@@ -352,24 +352,22 @@ def accuracy_report(store: Store, from_date: str, to_date: str) -> values.Report
         ]
 
     worst = sorted(judged, key=lambda row: -abs(int(row["error"])))[:10]
-    return values.range_entry(
-        first,
-        last,
-        predictions=len(errors),
-        hindsight_excluded=len(rows) - len(judged),
-        mean_absolute_error_min=values.mean_or_none(
+    return {
+        "predictions": len(errors),
+        "hindsight_excluded": len(rows) - len(judged),
+        "mean_absolute_error_min": values.mean_or_none(
             sum(abs(error) for error in errors), len(errors)
         ),
-        bias_min=values.mean_or_none(sum(errors), len(errors)),
-        within_2_min_percent=values.ratio_percent(
+        "bias_min": values.mean_or_none(sum(errors), len(errors)),
+        "within_2_min_percent": values.ratio_percent(
             sum(1 for error in errors if abs(error) <= 2), len(errors)
         ),
-        within_5_min_percent=values.ratio_percent(
+        "within_5_min_percent": values.ratio_percent(
             sum(1 for error in errors if abs(error) <= 5), len(errors)
         ),
-        by_basis=band("basis"),
-        by_confidence=band("confidence"),
-        worst=[
+        "by_basis": band("basis"),
+        "by_confidence": band("confidence"),
+        "worst": [
             {
                 "service": row["service"],
                 "date": row["date"],
@@ -379,4 +377,4 @@ def accuracy_report(store: Store, from_date: str, to_date: str) -> values.Report
             }
             for row in worst
         ],
-    )
+    }

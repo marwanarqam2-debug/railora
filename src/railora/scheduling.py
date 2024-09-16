@@ -13,8 +13,8 @@ failing on the first.
 
 from __future__ import annotations
 
-from railora import signalling_protection, structure_restrictions, timetable, values
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora import records, signalling_protection, structure_restrictions, timetable, values
+from railora.errors import ConflictError, StateError, Transitions
 from railora.scheduling_conflicts import (
     HEADWAY_MIN,
     PLATFORM_BUFFER_MIN,
@@ -104,10 +104,9 @@ def transition_service(
     store: Store, actor: str | None, code: str, service_date: str, target: str
 ) -> timetable.Service:
     wanted = require_choice(target, timetable.SERVICE_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        service = timetable.get_service(store, code, service_date)
-        require_transition(f"service {service.code}", service.status, wanted, _SERVICE_TRANSITIONS)
-        if wanted == "published":
+
+    def guard(_who: str, service: timetable.Service, move: str) -> None:
+        if move == "published":
             incomplete = structural_problems(service)
             if incomplete:
                 raise StateError(
@@ -126,6 +125,21 @@ def transition_service(
                     f"publishing {service.code} is blocked: {bars[0]}",
                     code="protection_insufficient",
                 )
-        store.execute("UPDATE services SET status = ? WHERE id = ?", (wanted, service.id))
-        store.audit(who, f"service.{wanted}", "service", service.ref, f"{service.status}->{wanted}")
-    return timetable.get_service(store, code, service_date)
+
+    service_spec = records.TransitionSpec(
+        statuses=timetable.SERVICE_STATUSES,
+        transitions=_SERVICE_TRANSITIONS,
+        table="services",
+        label="service",
+        action_prefix="service.{wanted}",
+        entity="service",
+    )
+    return service_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: timetable.get_service(store, code, service_date),
+        lambda row, move: f"{row.status}->{move}",
+        guard,
+        entity_id=lambda row: row.ref,
+    )

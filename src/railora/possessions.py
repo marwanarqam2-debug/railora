@@ -21,7 +21,6 @@ from railora.errors import (
     Transitions,
     ValidationError,
     require_second_person,
-    require_transition,
 )
 from railora.store import Store, utc_now_iso
 
@@ -194,12 +193,9 @@ def transition_possession(
     store: Store, actor: str | None, possession_id: int, target: str
 ) -> Possession:
     wanted = values.require_choice(target, POSSESSION_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        possession = get_possession(store, possession_id)
-        require_transition(
-            f"possession {possession.id}", possession.status, wanted, _POSSESSION_TRANSITIONS
-        )
-        if wanted == "approved":
+
+    def guard(who: str, possession: Possession, move: str) -> None:
+        if move == "approved":
             require_second_person(
                 who,
                 possession.created_by,
@@ -207,23 +203,27 @@ def transition_possession(
             )
             _require_no_conflicts(store, possession, "approving")
             _require_safety_clearance(store, possession)
-            store.execute(
-                "UPDATE possessions SET status = 'approved', approved_by = ? WHERE id = ?",
-                (who, possession.id),
-            )
-        elif wanted == "active":
+        elif move == "active":
             _require_no_conflicts(store, possession, "activating")
-            store.execute("UPDATE possessions SET status = 'active' WHERE id = ?", (possession.id,))
-        else:
-            store.execute("UPDATE possessions SET status = ? WHERE id = ?", (wanted, possession.id))
-        store.audit(
-            who,
-            f"possession.{wanted}",
-            "possession",
-            str(possession.id),
-            f"{possession.status}->{wanted}",
-        )
-    return get_possession(store, possession_id)
+
+    possession_spec = records.TransitionSpec(
+        statuses=POSSESSION_STATUSES,
+        transitions=_POSSESSION_TRANSITIONS,
+        table="possessions",
+        label="possession",
+        action_prefix="possession.{wanted}",
+        entity="possession",
+    )
+    return possession_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_possession(store, possession_id),
+        lambda row, move: f"{row.status}->{move}",
+        guard,
+        lambda who, _row, move: {"approved_by": who} if move == "approved" else {},
+        entity_id=lambda row: str(row.id),
+    )
 
 
 def propose_series(

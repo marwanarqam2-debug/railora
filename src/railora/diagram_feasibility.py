@@ -31,7 +31,7 @@ from railora import (
     timetable,
     values,
 )
-from railora.errors import ConflictError, require_transition
+from railora.errors import ConflictError
 from railora.store import Store
 
 WINDOW_KINDS = ("exam", "repair", "fuel", "wash", "clean")
@@ -200,27 +200,22 @@ def transition_window(
     store: Store, actor: str | None, reference: str, target: str
 ) -> MaintenanceWindow:
     """Book, start, complete or cancel a maintenance window."""
-    wanted_window_status = values.require_choice(target, WINDOW_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        window = get_window(store, reference)
-        require_transition(
-            f"maintenance window {window.reference}",
-            window.status,
-            wanted_window_status,
-            _WINDOW_TRANSITIONS,
-        )
-        store.execute(
-            "UPDATE maintenance_windows SET status = ? WHERE id = ?",
-            (wanted_window_status, window.id),
-        )
-        store.audit(
-            who,
-            f"diagram.window_{wanted_window_status}",
-            "maintenance_window",
-            window.reference,
-            window.unit_code,
-        )
-    return get_window(store, reference)
+    wanted = values.require_choice(target, WINDOW_STATUSES, field="status")
+    window_spec = records.TransitionSpec(
+        statuses=WINDOW_STATUSES,
+        transitions=_WINDOW_TRANSITIONS,
+        table="maintenance_windows",
+        label="maintenance window",
+        action_prefix="diagram.window",
+        entity="maintenance_window",
+    )
+    return window_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_window(store, reference),
+        lambda row, _move: row.unit_code,
+    )
 
 
 def _route_problems(store: Store, unit: stock.StockUnit, service: timetable.Service) -> list[str]:

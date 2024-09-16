@@ -282,27 +282,34 @@ def plan_job(store: Store, actor: str | None, link_reference: str, draft: JobDra
 
 def transition_job(store: Store, actor: str | None, reference: str, target: str) -> ShuntJob:
     """Authorise (second person), complete or cancel a shunt job."""
-    wanted = values.require_choice(target, JOB_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        job = get_job(store, reference)
-        errors.require_transition(
-            f"shunt job {job.reference}", job.status, wanted, _JOB_TRANSITIONS
-        )
-        extra: dict[str, object] = {}
+
+    def guard(who: str, job: ShuntJob, wanted: str) -> None:
         if wanted == "authorised":
             errors.require_second_person(
                 who, job.created_by, "a shunt job is authorised by a second person"
             )
-            extra = {"authorised_by": who}
-        elif wanted == "completed":
-            extra = {"completed_by": who, "completed_at": utc_now_iso()}
-        records.update_status(
-            store,
-            who,
-            "terminal_shunt_jobs",
-            job.id,
-            wanted,
-            (f"wagon.shunt_{wanted}", "terminal_shunt_job", job.reference, job.unit_code),
-            extra,
-        )
-    return get_job(store, reference)
+
+    def extra(who: str, _job: ShuntJob, wanted: str) -> dict[str, object]:
+        if wanted == "authorised":
+            return {"authorised_by": who}
+        if wanted == "completed":
+            return {"completed_by": who, "completed_at": utc_now_iso()}
+        return {}
+
+    terminal_shunt_job_spec = records.TransitionSpec(
+        statuses=JOB_STATUSES,
+        transitions=_JOB_TRANSITIONS,
+        table="terminal_shunt_jobs",
+        label="shunt job",
+        action_prefix="wagon.shunt",
+        entity="terminal_shunt_job",
+    )
+    return terminal_shunt_job_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_job(store, reference),
+        lambda row, _wanted: row.unit_code,
+        guard,
+        extra,
+    )

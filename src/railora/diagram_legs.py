@@ -14,7 +14,7 @@ from itertools import pairwise
 
 from railora import depots, diagrams, network, records, timetable, values
 from railora.diagrams import DiagramLeg, UnitDiagram, get_diagram
-from railora.errors import ConflictError, NotFoundError, StateError, require_transition
+from railora.errors import ConflictError, NotFoundError, StateError
 from railora.store import Store, utc_now_iso
 
 _LEG_SELECT = (
@@ -318,36 +318,35 @@ def transition_diagram(store: Store, actor: str | None, reference: str, target: 
     sequence; deeper feasibility is judged separately and can be
     re-run as the registers move.
     """
-    wanted_status = values.require_choice(target, diagrams.DIAGRAM_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        diagram = get_diagram(store, reference)
-        require_transition(
-            f"diagram {diagram.reference}",
-            diagram.status,
-            wanted_status,
-            diagrams.DIAGRAM_TRANSITIONS,
-        )
-        if wanted_status == "published":
+
+    def guard(_who: str, diagram: UnitDiagram, wanted: str) -> None:
+        if wanted == "published":
             publish_problems = chain_problems(diagram, diagram_legs(store, diagram))
             if publish_problems:
                 raise ConflictError(
                     f"cannot publish {diagram.reference}: {publish_problems[0]}",
                     code="diagram_chain",
                 )
-            store.execute(
-                "UPDATE unit_diagrams SET status = 'published', published_by = ?, "
-                "published_at = ? WHERE id = ?",
-                (who, utc_now_iso(), diagram.id),
-            )
-        else:
-            store.execute(
-                "UPDATE unit_diagrams SET status = ? WHERE id = ?",
-                (wanted_status, diagram.id),
-            )
-        store.audit(
-            who, f"diagram.{wanted_status}", "unit_diagram", diagram.reference, diagram.unit_code
-        )
-    return get_diagram(store, reference)
+
+    unit_diagram_spec = records.TransitionSpec(
+        statuses=diagrams.DIAGRAM_STATUSES,
+        transitions=diagrams.DIAGRAM_TRANSITIONS,
+        table="unit_diagrams",
+        label="diagram",
+        action_prefix="diagram.{wanted}",
+        entity="unit_diagram",
+    )
+    return unit_diagram_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_diagram(store, reference),
+        lambda row, _wanted: row.unit_code,
+        guard,
+        lambda who, _row, wanted: (
+            {"published_by": who, "published_at": utc_now_iso()} if wanted == "published" else {}
+        ),
+    )
 
 
 def copy_diagram(

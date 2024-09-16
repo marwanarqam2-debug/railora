@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import ClassVar
 
 from railora import (
@@ -369,9 +369,9 @@ def diagram_plan(store: Store, *, on_date: str, horizon_days: int = 7) -> values
     )
 
 
-def diagram_report(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def diagram_report(store: Store, report_start: date, report_end: date) -> values.Report:
     """Planning activity over a range: diagrams, swaps, shortfalls."""
-    report_start, report_end = values.parse_date_range(from_date, to_date, max_days=366)
     range_diagrams: list[diagrams.UnitDiagram] = []
     cursor_day = report_start
     while cursor_day <= report_end:
@@ -388,17 +388,15 @@ def diagram_report(store: Store, from_date: str, to_date: str) -> values.Report:
         if report_start.isoformat() <= short.service_date <= report_end.isoformat()
     ]
     live_range = [d for d in range_diagrams if d.status != "cancelled"]
-    return values.range_entry(
-        report_start,
-        report_end,
-        diagrams=len(live_range),
-        published=sum(1 for d in live_range if d.status in ("published", "completed")),
-        contingency=sum(1 for d in live_range if d.kind == "contingency"),
-        service_legs=sum(d.service_legs for d in live_range),
-        swaps_planned=len(range_swaps),
-        swaps_applied=sum(1 for s in range_swaps if s.status == "applied"),
-        short_formations=len(range_shorts),
-        shortfall_seats=sum(s.shortfall_seats for s in range_shorts),
-        notices_issued=sum(1 for s in range_shorts if s.notice_issued),
-        partial=any(s.status == "open" for s in range_shorts),
-    )
+    return {
+        "diagrams": len(live_range),
+        "published": sum(1 for d in live_range if d.status in ("published", "completed")),
+        "contingency": sum(1 for d in live_range if d.kind == "contingency"),
+        "service_legs": sum(d.service_legs for d in live_range),
+        "swaps_planned": len(range_swaps),
+        "swaps_applied": sum(1 for s in range_swaps if s.status == "applied"),
+        "short_formations": len(range_shorts),
+        "shortfall_seats": sum(s.shortfall_seats for s in range_shorts),
+        "notices_issued": sum(1 for s in range_shorts if s.notice_issued),
+        "partial": any(s.status == "open" for s in range_shorts),
+    }

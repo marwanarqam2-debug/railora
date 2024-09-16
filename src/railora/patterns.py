@@ -201,11 +201,11 @@ def _stop_kwargs(stop: timetable.Stop) -> dict[str, int | None]:
     }
 
 
+@values.range_report
 def generate_services(
-    store: Store, actor: str | None, code: str, from_date: str, to_date: str
+    store: Store, actor: str | None, code: str, start: date, end: date
 ) -> values.Report:
     """Materialise draft services for matching dates, skipping existing."""
-    start, end = values.year_range(from_date, to_date)
     generating = get_pattern(store, code)
     if generating.status != "active":
         raise StateError(f"pattern {generating.code} is inactive", code="pattern_inactive")
@@ -231,15 +231,13 @@ def generate_services(
             )
             timetable.copy_stops(store, actor, generating.code, day.isoformat(), generating.stops)
             created.append(day.isoformat())
-    return values.range_entry(
-        start,
-        end,
-        pattern=generating.code,
-        created=created,
-        created_count=len(created),
-        skipped_existing=skipped,
-        partial=bool(skipped),
-    )
+    return {
+        "pattern": generating.code,
+        "created": created,
+        "created_count": len(created),
+        "skipped_existing": skipped,
+        "partial": bool(skipped),
+    }
 
 
 def pattern_coverage(store: Store, code: str) -> values.Report:

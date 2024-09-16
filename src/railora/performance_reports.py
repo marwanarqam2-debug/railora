@@ -27,7 +27,7 @@ from datetime import timedelta
 from typing import ClassVar
 
 from railora import delay_attribution, punctuality, records, values
-from railora.errors import ConflictError, Transitions, require_transition
+from railora.errors import ConflictError, Transitions
 from railora.store import Store, utc_now_iso
 
 PACK_STATUSES = ("draft", "ready", "submitted", "accepted", "returned")
@@ -181,36 +181,43 @@ def transition_pack(
     """
     wanted = values.require_choice(target, PACK_STATUSES, field="status")
     decision_note = values.optional_text(note, field="note", max_length=500)
-    with store.mutation(actor) as who:
-        current = get_pack(store, pack_reference)
-        require_transition(
-            f"regulatory pack {current.reference}", current.status, wanted, _PACK_TRANSITIONS
-        )
-        if wanted == "submitted" and current.measured_arrivals == 0:
+
+    def guard(_who: str, current: RegulatoryPack, move: str) -> None:
+        if move == "submitted" and current.measured_arrivals == 0:
             raise ConflictError(
                 f"pack {current.reference} froze no measured arrivals; "
                 "there is nothing honest to submit",
                 code="pack_unmeasured",
             )
-        if wanted == "submitted":
-            store.execute(
-                "UPDATE regulatory_packs SET status = 'submitted', "
-                "submitted_by = ?, submitted_at = ? WHERE id = ?",
-                (who, utc_now_iso(), current.id),
-            )
-        elif wanted in ("accepted", "returned"):
-            store.execute(
-                "UPDATE regulatory_packs SET status = ?, decided_by = ?, "
-                "decided_at = ?, decision_note = ? WHERE id = ?",
-                (wanted, who, utc_now_iso(), decision_note, current.id),
-            )
-        else:
-            store.execute(
-                "UPDATE regulatory_packs SET status = ? WHERE id = ?",
-                (wanted, current.id),
-            )
-        store.audit(who, f"pack.{wanted}", "regulatory_pack", current.reference, current.title)
-    return get_pack(store, pack_reference)
+
+    def extra(who: str, _current: RegulatoryPack, move: str) -> dict[str, object]:
+        if move == "submitted":
+            return {"submitted_by": who, "submitted_at": utc_now_iso()}
+        if move in ("accepted", "returned"):
+            return {
+                "decided_by": who,
+                "decided_at": utc_now_iso(),
+                "decision_note": decision_note,
+            }
+        return {}
+
+    pack_spec = records.TransitionSpec(
+        statuses=PACK_STATUSES,
+        transitions=_PACK_TRANSITIONS,
+        table="regulatory_packs",
+        label="regulatory pack",
+        action_prefix="pack.{wanted}",
+        entity="regulatory_pack",
+    )
+    return pack_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_pack(store, pack_reference),
+        lambda row, _move: row.title,
+        guard,
+        extra,
+    )
 
 
 def pack_drift(store: Store, reference: str) -> values.Report:

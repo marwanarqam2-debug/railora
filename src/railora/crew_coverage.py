@@ -132,10 +132,9 @@ def candidates(store: Store, service_code: str, service_date: str, role: str) ->
 
 
 def _scan_gaps(
-    store: Store, from_date: str, to_date: str
+    store: Store, start: date, end: date
 ) -> tuple[date, date, int, list[tuple[timetable.Service, list[str]]]]:
     """Coverable services in range and those with missing roles."""
-    start, end = values.year_range(from_date, to_date)
     services = 0
     uncovered: list[tuple[timetable.Service, list[str]]] = []
     for service in timetable.list_services(store):
@@ -150,9 +149,10 @@ def _scan_gaps(
     return start, end, services, uncovered
 
 
-def coverage_gaps(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def coverage_gaps(store: Store, start: date, end: date) -> values.Report:
     """Uncovered required roles on draft/published services in a range."""
-    start, end, services, uncovered = _scan_gaps(store, from_date, to_date)
+    _start, _end, services, uncovered = _scan_gaps(store, start, end)
     gaps: list[values.Report] = []
     by_role: dict[str, int] = {}
     for service, missing in uncovered:
@@ -170,16 +170,14 @@ def coverage_gaps(store: Store, from_date: str, to_date: str) -> values.Report:
                 }
             )
         gaps.append({**service.summary_fields(), "missing_roles": roles})
-    return values.range_entry(
-        start,
-        end,
-        services=services,
-        uncovered_services=len(gaps),
-        gaps=sum(by_role.values()),
-        gaps_by_role=by_role,
-        partial=bool(gaps),
-        entries=gaps,
-    )
+    return {
+        "services": services,
+        "uncovered_services": len(gaps),
+        "gaps": sum(by_role.values()),
+        "gaps_by_role": by_role,
+        "partial": bool(gaps),
+        "entries": gaps,
+    }
 
 
 def fill_gap(
@@ -224,7 +222,8 @@ def fill_gap(
     )
 
 
-def auto_fill(store: Store, actor: str | None, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def auto_fill(store: Store, actor: str | None, start: date, end: date) -> values.Report:
     """Fill every gap in a range with the best candidate at that moment.
 
     Gaps are taken in service order and candidates re-ranked after each
@@ -232,7 +231,7 @@ def auto_fill(store: Store, actor: str | None, from_date: str, to_date: str) -> 
     rules would then refuse. Gaps nobody eligible can cover are reported
     with their reason rather than silently skipped.
     """
-    start, end, _services, uncovered = _scan_gaps(store, from_date, to_date)
+    _start, _end, _services, uncovered = _scan_gaps(store, start, end)
     filled: list[values.Report] = []
     unfilled: list[values.Report] = []
     for service, missing in uncovered:
@@ -244,12 +243,10 @@ def auto_fill(store: Store, actor: str | None, from_date: str, to_date: str) -> 
                 unfilled.append({**outcome, "reason": exc.code, "reason_message": str(exc)})
             else:
                 filled.append({**outcome, "assigned": result["assigned"]})
-    return values.range_entry(
-        start,
-        end,
-        filled=filled,
-        filled_count=len(filled),
-        unfilled=unfilled,
-        unfilled_count=len(unfilled),
-        partial=bool(unfilled),
-    )
+    return {
+        "filled": filled,
+        "filled_count": len(filled),
+        "unfilled": unfilled,
+        "unfilled_count": len(unfilled),
+        "partial": bool(unfilled),
+    }

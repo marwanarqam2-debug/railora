@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import errors, network, records, values
+from railora import network, records, values
 from railora.errors import ConflictError, Transitions
 from railora.store import Store, utc_now_iso
 from railora.values import parse_date, require_choice, require_int_range
@@ -277,30 +277,37 @@ def transition_control(
         if at_min is not None
         else None
     )
-    with store.mutation(actor) as who:
-        control = get_control(store, reference)
-        errors.require_transition(
-            f"crowd control {control.reference}", control.status, wanted, _CONTROL_TRANSITIONS
-        )
-        if wanted == "lifted":
+
+    def guard(_who: str, control: CrowdControl, move: str) -> None:
+        if move == "lifted":
             if minute is None:
                 raise ConflictError(
-                    "lifting a control needs the minute it lifted", code="crowd_control_no_time"
+                    "lifting a control needs the minute it lifted",
+                    code="crowd_control_no_time",
                 )
             if minute < control.starts_min:
                 raise ConflictError(
-                    "a control cannot lift before it starts", code="crowd_control_before_start"
+                    "a control cannot lift before it starts",
+                    code="crowd_control_before_start",
                 )
-            store.execute(
-                "UPDATE crowd_controls SET status = 'lifted', lifted_min = ? WHERE id = ?",
-                (minute, control.id),
-            )
-        else:
-            store.execute("UPDATE crowd_controls SET status = ? WHERE id = ?", (wanted, control.id))
-        store.audit(
-            who, f"crowd.control.{wanted}", "crowd_control", control.reference, control.kind
-        )
-    return get_control(store, reference)
+
+    control_spec = records.TransitionSpec(
+        statuses=CONTROL_STATUSES,
+        transitions=_CONTROL_TRANSITIONS,
+        table="crowd_controls",
+        label="crowd control",
+        action_prefix="crowd.control.{wanted}",
+        entity="crowd_control",
+    )
+    return control_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_control(store, reference),
+        lambda row, _move: row.kind,
+        guard,
+        lambda _who, _row, move: {"lifted_min": minute} if move == "lifted" else {},
+    )
 
 
 list_controls = records.station_list_factory(

@@ -19,7 +19,8 @@ from railora import records, structures, values
 from railora.store import Store
 
 
-def defect_recurrence(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def defect_recurrence(store: Store, first: str, last: str) -> values.Report:
     """Whether defects repeat: same structure, same category, again.
 
     A single defect is an event; the same category returning to the
@@ -27,8 +28,8 @@ def defect_recurrence(store: Store, from_date: str, to_date: str) -> values.Repo
     is not breaking. Closed defects are judged against their
     remedial clock, so recurrence and lateness read together.
     """
-    start, end, defects = records.range_filter(
-        structure_inspections.list_defects(store), "reported_on", from_date, to_date
+    defects = records.in_date_range(
+        structure_inspections.list_defects(store), "reported_on", first, last
     )
     by_category: Counter[str] = Counter(defect.category for defect in defects)
     by_structure: Counter[str] = Counter(defect.structure_code for defect in defects)
@@ -47,34 +48,33 @@ def defect_recurrence(store: Store, from_date: str, to_date: str) -> values.Repo
         (date.fromisoformat(str(defect.closed_on)) - date.fromisoformat(defect.reported_on)).days
         for defect in closed
     ]
-    return values.range_entry(
-        start,
-        end,
-        defects=len(defects),
-        structures_affected=len(by_structure),
-        repeat_pairs=len(repeats),
-        repeat_defects=sum(records.as_int(entry["defects"]) for entry in repeats),
-        mean_grade=values.mean_or_none(sum(d.grade for d in defects), len(defects)),
-        grade_4_plus=sum(1 for defect in defects if defect.grade >= 4),
-        closed=len(closed),
-        closed_on_time_percent=values.ratio_percent(closed_on_time, len(closed)),
-        mean_closure_days=values.mean_or_none(sum(closure_days), len(closure_days)),
-        by_category=records.ranked_counter(dict(by_category), key="category"),
-        by_structure=records.ranked_counter(dict(by_structure), key="structure"),
-        repeats=repeats,
-        partial=bool(repeats),
-    )
+    return {
+        "defects": len(defects),
+        "structures_affected": len(by_structure),
+        "repeat_pairs": len(repeats),
+        "repeat_defects": sum(records.as_int(entry["defects"]) for entry in repeats),
+        "mean_grade": values.mean_or_none(sum(d.grade for d in defects), len(defects)),
+        "grade_4_plus": sum(1 for defect in defects if defect.grade >= 4),
+        "closed": len(closed),
+        "closed_on_time_percent": values.ratio_percent(closed_on_time, len(closed)),
+        "mean_closure_days": values.mean_or_none(sum(closure_days), len(closure_days)),
+        "by_category": records.ranked_counter(dict(by_category), key="category"),
+        "by_structure": records.ranked_counter(dict(by_structure), key="structure"),
+        "repeats": repeats,
+        "partial": bool(repeats),
+    }
 
 
-def works_variance(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def works_variance(store: Store, first: str, last: str) -> values.Report:
     """Estimated against actual remedial spend, by kind and contractor.
 
     Only completed works carry an actual; planned and approved works
     are counted as committed spend so the range shows both what the
     estate has spent and what it has already promised to spend.
     """
-    start, end, works = records.range_filter(
-        structure_inspections.list_works(store), "planned_on", from_date, to_date
+    works = records.in_date_range(
+        structure_inspections.list_works(store), "planned_on", first, last
     )
     completed = [work for work in works if work.actual_cents is not None]
     estimated = sum(work.estimated_cents for work in completed)
@@ -96,34 +96,31 @@ def works_variance(store: Store, from_date: str, to_date: str) -> values.Report:
         key=lambda work: int(work.actual_cents or 0) - work.estimated_cents,
         default=None,
     )
-    return values.range_entry(
-        start,
-        end,
-        works=len(works),
-        completed=len(completed),
-        estimated_cents=estimated,
-        actual_cents=actual,
-        variance_cents=actual - estimated,
-        variance_percent=values.ratio_percent(actual - estimated, estimated),
-        overruns=len(overruns),
-        committed_cents=committed,
-        emergency_works=sum(1 for work in works if work.kind == "emergency"),
-        worst_overrun=(
-            {
-                "reference": worst.reference,
-                "structure": worst.structure_code,
-                "variance_cents": int(worst.actual_cents or 0) - worst.estimated_cents,
-            }
-            if worst is not None and int(worst.actual_cents or 0) > worst.estimated_cents
-            else None
-        ),
-        variance_by_kind=records.ranked_counter(dict(by_kind), key="kind"),
-        variance_by_contractor=records.ranked_counter(dict(by_contractor), key="contractor"),
-        partial=bool(overruns),
-    )
+    return {
+        "works": len(works),
+        "completed": len(completed),
+        "estimated_cents": estimated,
+        "actual_cents": actual,
+        "variance_cents": actual - estimated,
+        "variance_percent": values.ratio_percent(actual - estimated, estimated),
+        "overruns": len(overruns),
+        "committed_cents": committed,
+        "emergency_works": sum(1 for work in works if work.kind == "emergency"),
+        "worst_overrun": {
+            "reference": worst.reference,
+            "structure": worst.structure_code,
+            "variance_cents": int(worst.actual_cents or 0) - worst.estimated_cents,
+        }
+        if worst is not None and int(worst.actual_cents or 0) > worst.estimated_cents
+        else None,
+        "variance_by_kind": records.ranked_counter(dict(by_kind), key="kind"),
+        "variance_by_contractor": records.ranked_counter(dict(by_contractor), key="contractor"),
+        "partial": bool(overruns),
+    }
 
 
-def findings_trend(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def findings_trend(store: Store, first: str, last: str) -> values.Report:
     """Examination findings over a range: severity, condition, inspectors.
 
     A regime can be fully compliant on dates while its findings
@@ -131,8 +128,8 @@ def findings_trend(store: Store, from_date: str, to_date: str) -> values.Report:
     condition question and names how concentrated inspection work
     is among the people signing the examinations.
     """
-    start, end, inspections = records.range_filter(
-        structure_inspections.list_inspections(store), "inspected_on", from_date, to_date
+    inspections = records.in_date_range(
+        structure_inspections.list_inspections(store), "inspected_on", first, last
     )
     by_regime: Counter[str] = Counter(row.regime for row in inspections)
     by_severity: Counter[str] = Counter(row.severity for row in inspections)
@@ -141,27 +138,26 @@ def findings_trend(store: Store, from_date: str, to_date: str) -> values.Report:
     with_findings = [row for row in inspections if row.severity != "none"]
     serious = [row for row in inspections if row.severity in ("major", "critical")]
     structures_seen = {row.structure_code for row in inspections}
-    return values.range_entry(
-        start,
-        end,
-        inspections=len(inspections),
-        structures_examined=len(structures_seen),
-        inspectors=len(by_inspector),
-        with_findings=len(with_findings),
-        findings_percent=values.ratio_percent(len(with_findings), len(inspections)),
-        serious_findings=len(serious),
-        linked_asset_inspections=sum(
+    return {
+        "inspections": len(inspections),
+        "structures_examined": len(structures_seen),
+        "inspectors": len(by_inspector),
+        "with_findings": len(with_findings),
+        "findings_percent": values.ratio_percent(len(with_findings), len(inspections)),
+        "serious_findings": len(serious),
+        "linked_asset_inspections": sum(
             1 for row in inspections if row.asset_inspection_id is not None
         ),
-        by_regime=records.ranked_counter(dict(by_regime), key="regime"),
-        by_severity=records.ranked_counter(dict(by_severity), key="severity"),
-        by_condition=records.ranked_counter(dict(by_condition), key="condition_grade"),
-        by_inspector=records.ranked_counter(dict(by_inspector), key="inspector"),
-        partial=bool(serious),
-    )
+        "by_regime": records.ranked_counter(dict(by_regime), key="regime"),
+        "by_severity": records.ranked_counter(dict(by_severity), key="severity"),
+        "by_condition": records.ranked_counter(dict(by_condition), key="condition_grade"),
+        "by_inspector": records.ranked_counter(dict(by_inspector), key="inspector"),
+        "partial": bool(serious),
+    }
 
 
-def system_reliability(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def system_reliability(store: Store, first: str, last: str) -> values.Report:
     """Tunnel life-safety test outcomes and overdue test clocks.
 
     Pass rates are reported per system kind, because a ventilation
@@ -169,10 +165,8 @@ def system_reliability(store: Store, from_date: str, to_date: str) -> values.Rep
     and systems whose test interval has lapsed by the range end
     are counted even when they produced no test inside the range.
     """
-    start, end, tests = records.range_filter(
-        structure_systems.list_tests(store), "tested_on", from_date, to_date
-    )
-    end_day = date.fromisoformat(end)
+    tests = records.in_date_range(structure_systems.list_tests(store), "tested_on", first, last)
+    end_day = date.fromisoformat(last)
     by_system: dict[str, Counter[str]] = {}
     for test in tests:
         by_system.setdefault(test.system, Counter())[test.result] += 1
@@ -205,33 +199,31 @@ def system_reliability(store: Store, from_date: str, to_date: str) -> values.Rep
                 )
     overdue.sort(key=lambda entry: -records.as_int(entry["days_overdue"]))
     failures = sum(1 for test in tests if test.result == "fail")
-    return values.range_entry(
-        start,
-        end,
-        tests=len(tests),
-        passed=sum(1 for test in tests if test.result == "pass"),
-        degraded=sum(1 for test in tests if test.result == "degraded"),
-        failed=failures,
-        pass_percent=values.ratio_percent(
+    return {
+        "tests": len(tests),
+        "passed": sum(1 for test in tests if test.result == "pass"),
+        "degraded": sum(1 for test in tests if test.result == "degraded"),
+        "failed": failures,
+        "pass_percent": values.ratio_percent(
             sum(1 for test in tests if test.result == "pass"), len(tests)
         ),
-        by_system=systems,
-        overdue_systems=overdue,
-        partial=bool(failures or overdue),
-    )
+        "by_system": systems,
+        "overdue_systems": overdue,
+        "partial": bool(failures or overdue),
+    }
 
 
 _AGE_BANDS = ((25, "under-25"), (50, "25-49"), (100, "50-99"), (150, "100-149"))
 
 
-def age_profile(store: Store, *, on_date: str) -> values.Report:
+@values.dated_report(key="on")
+def age_profile(store: Store, *, profile_day: date) -> values.Report:
     """The estate by age: bands, kinds and the oldest structures.
 
     Structures without a build date are counted, not silently
     dropped, because an unknown age is itself an asset-data gap;
     the mean age is judged only over the dated part of the estate.
     """
-    profile_day = values.on_day(on_date)
     live = [row for row in structures.list_structures(store) if row.status != "retired"]
     bands: Counter[str] = Counter()
     by_kind: Counter[str] = Counter()
@@ -251,21 +243,21 @@ def age_profile(store: Store, *, on_date: str) -> values.Report:
             bands["150-plus"] += 1
     dated.sort(reverse=True)
     oldest = [{"structure": code, "kind": kind, "age_years": age} for age, code, kind in dated[:10]]
-    return values.dated_entry(
-        profile_day,
-        structures=len(live),
-        dated=len(dated),
-        unknown_age=bands.get("unknown", 0),
-        mean_age_years=values.mean_or_none(sum(age for age, _c, _k in dated), len(dated)),
-        centenarians=sum(1 for age, _c, _k in dated if age >= 100),
-        by_age_band=records.ranked_counter(dict(bands), key="band"),
-        by_kind=records.ranked_counter(dict(by_kind), key="kind"),
-        oldest=oldest,
-        partial=bands.get("unknown", 0) > 0,
-    )
+    return {
+        "structures": len(live),
+        "dated": len(dated),
+        "unknown_age": bands.get("unknown", 0),
+        "mean_age_years": values.mean_or_none(sum(age for age, _c, _k in dated), len(dated)),
+        "centenarians": sum(1 for age, _c, _k in dated if age >= 100),
+        "by_age_band": records.ranked_counter(dict(bands), key="band"),
+        "by_kind": records.ranked_counter(dict(by_kind), key="kind"),
+        "oldest": oldest,
+        "partial": bands.get("unknown", 0) > 0,
+    }
 
 
-def restriction_audit(store: Store, *, on_date: str) -> values.Report:
+@values.dated_report(key="on")
+def restriction_audit(store: Store, *, audit_day: date) -> values.Report:
     """Live structural restrictions judged on their remaining life.
 
     A restriction is a promise to fix something by its expiry; this
@@ -274,7 +266,6 @@ def restriction_audit(store: Store, *, on_date: str) -> values.Report:
     their expiry has passed, which need lifting or re-imposing
     rather than drifting.
     """
-    audit_day = values.on_day(on_date)
     rows = structure_restrictions.list_restrictions(store, status="active")
     expiring_soon = []
     expired_active = []
@@ -297,14 +288,13 @@ def restriction_audit(store: Store, *, on_date: str) -> values.Report:
         elif remaining <= 30:
             expiring_soon.append(entry)
     expiring_soon.sort(key=lambda entry: records.as_int(entry["days_remaining"]))
-    return values.dated_entry(
-        audit_day,
-        active_restrictions=len(rows),
-        in_force=sum(1 for row in rows if row.in_force_on(audit_day)),
-        justified_by_defect=justified_by_defect,
-        closures=by_kind.get("closure", 0),
-        expiring_within_30_days=expiring_soon,
-        expired_but_active=expired_active,
-        by_kind=records.ranked_counter(dict(by_kind), key="kind"),
-        partial=bool(expired_active),
-    )
+    return {
+        "active_restrictions": len(rows),
+        "in_force": sum(1 for row in rows if row.in_force_on(audit_day)),
+        "justified_by_defect": justified_by_defect,
+        "closures": by_kind.get("closure", 0),
+        "expiring_within_30_days": expiring_soon,
+        "expired_but_active": expired_active,
+        "by_kind": records.ranked_counter(dict(by_kind), key="kind"),
+        "partial": bool(expired_active),
+    }

@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from typing import cast
 
 from railora import network, records, signalling, timetable, values
-from railora.errors import ConflictError, Transitions, ValidationError, require_transition
+from railora.errors import ConflictError, Transitions, ValidationError
 from railora.store import Store, utc_now_iso
 
 ROUTE_STATUSES = ("set", "released", "cancelled")
@@ -252,15 +252,24 @@ def transition_route(
 ) -> InterlockingRoute:
     """Release or cancel a set route; a released route frees the section."""
     wanted = values.require_choice(target, ROUTE_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        route = get_route(store, reference)
-        require_transition(f"route {route.reference}", route.status, wanted, _ROUTE_TRANSITIONS)
-        store.execute(
-            "UPDATE interlocking_routes SET status = ?, released_by = ? WHERE reference = ?",
-            (wanted, who, route.reference),
-        )
-        store.audit(who, f"signal.route_{wanted}", "signal", route.from_signal, route.reference)
-    return get_route(store, route.reference)
+    route_spec = records.TransitionSpec(
+        statuses=ROUTE_STATUSES,
+        transitions=_ROUTE_TRANSITIONS,
+        table="interlocking_routes",
+        label="route",
+        action_prefix="signal.route",
+        entity="signal",
+    )
+    return route_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_route(store, reference),
+        lambda row, _move: row.reference,
+        None,
+        lambda who, _row, _move: {"released_by": who},
+        entity_id=lambda row: row.from_signal,
+    )
 
 
 list_routes = records.list_factory(

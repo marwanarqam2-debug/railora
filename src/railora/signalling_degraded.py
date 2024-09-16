@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import network, records, signalling_routes, values
-from railora.errors import ConflictError, ValidationError, require_second_person, require_transition
+from railora.errors import ConflictError, ValidationError, require_second_person
 from railora.errors import Transitions as StateMap
 from railora.store import Store, utc_now_iso
 
@@ -209,20 +209,13 @@ def transition_degraded(
     completed_end_min: int | None = None,
 ) -> DegradedAuthorisation:
     """Complete (stating when working actually ended) or cancel."""
-    wanted = values.require_choice(target, DEGRADED_STATUSES, field="status")
     actual_end = (
         None
         if completed_end_min is None
         else values.int_range(completed_end_min, "completed_end_min", 0, 2879)
     )
-    with store.mutation(actor) as who:
-        authorisation = get_degraded(store, reference)
-        require_transition(
-            f"degraded authorisation {authorisation.reference}",
-            authorisation.status,
-            wanted,
-            _DEGRADED_TRANSITIONS,
-        )
+
+    def guard(_who: str, authorisation: DegradedAuthorisation, wanted: str) -> None:
         if (
             wanted == "completed"
             and actual_end is not None
@@ -232,20 +225,27 @@ def transition_degraded(
                 "degraded working cannot end before it started",
                 code="window_order",
             )
-        store.execute(
-            "UPDATE degraded_authorisations SET status = ?, "
-            "completed_end_min = CASE WHEN ? = 'completed' THEN ? "
-            "ELSE completed_end_min END WHERE reference = ?",
-            (wanted, wanted, actual_end, authorisation.reference),
-        )
-        store.audit(
-            who,
-            f"signal.degraded_{wanted}",
-            "section",
-            authorisation.section or str(authorisation.section_id),
-            authorisation.reference,
-        )
-    return get_degraded(store, authorisation.reference)
+
+    degraded_spec = records.TransitionSpec(
+        statuses=DEGRADED_STATUSES,
+        transitions=_DEGRADED_TRANSITIONS,
+        table="degraded_authorisations",
+        label="degraded authorisation",
+        action_prefix="signal.degraded_{wanted}",
+        entity="section",
+    )
+    return degraded_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_degraded(store, reference),
+        lambda row, _move: row.reference,
+        guard,
+        lambda _who, row, wanted: {
+            "completed_end_min": actual_end if wanted == "completed" else row.completed_end_min
+        },
+        entity_id=lambda row: row.section or str(row.section_id),
+    )
 
 
 list_degraded = records.list_factory(

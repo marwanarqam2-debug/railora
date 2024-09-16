@@ -14,7 +14,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from railora import network, records, timetable, values
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.errors import ConflictError, StateError, Transitions
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_clock,
@@ -120,12 +120,7 @@ def report_incident(
 
 
 def transition_incident(store: Store, actor: str | None, incident_id: int, target: str) -> Incident:
-    wanted = require_choice(target, INCIDENT_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        incident = get_incident(store, incident_id)
-        require_transition(
-            f"incident {incident.id}", incident.status, wanted, _INCIDENT_TRANSITIONS
-        )
+    def guard(_who: str, incident: Incident, wanted: str) -> None:
         if wanted == "resolved" and incident.severity == "critical":
             approved = store.scalar_int(
                 "SELECT COUNT(*) AS n FROM incident_reviews "
@@ -147,21 +142,30 @@ def transition_incident(store: Store, actor: str | None, incident_id: int, targe
                     "action(s); close them before resolving",
                     code="incident_open_actions",
                 )
-        store.execute(
-            "UPDATE incidents SET status = ?, "
-            "resolved_by = CASE WHEN ? = 'resolved' THEN ? ELSE resolved_by END, "
-            "resolved_at = CASE WHEN ? = 'resolved' THEN ? ELSE resolved_at END "
-            "WHERE id = ?",
-            (wanted, wanted, who, wanted, utc_now_iso(), incident.id),
-        )
-        store.audit(
-            who,
-            f"incident.{wanted}",
-            "incident",
-            str(incident.id),
-            f"{incident.status}->{wanted}",
-        )
-    return get_incident(store, incident_id)
+
+    def extra(who: str, _incident: Incident, wanted: str) -> dict[str, object]:
+        if wanted != "resolved":
+            return {}
+        return {"resolved_by": who, "resolved_at": utc_now_iso()}
+
+    incident_spec = records.TransitionSpec(
+        statuses=INCIDENT_STATUSES,
+        transitions=_INCIDENT_TRANSITIONS,
+        table="incidents",
+        label="incident",
+        action_prefix="incident.{wanted}",
+        entity="incident",
+    )
+    return incident_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_incident(store, incident_id),
+        lambda row, wanted: f"{row.status}->{wanted}",
+        guard,
+        extra,
+        entity_id=lambda row: str(row.id),
+    )
 
 
 def _open_action_count(store: Store, incident_id: int) -> int:

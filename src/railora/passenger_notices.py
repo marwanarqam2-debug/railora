@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from railora import network, observability, records, timetable, values
-from railora.errors import ConflictError, Transitions, require_transition
+from railora.errors import ConflictError, Transitions
 from railora.store import Store
 
 NOTICE_CHANNELS = ("station", "onboard", "online", "pa", "display", "all")
@@ -226,34 +226,44 @@ def transition_notice(
     wanted = values.require_choice(target, ("published", "expired", "withdrawn"), field="status")
     moment = values.int_range(at_min, "at_min", 0, 2879)
     close_reason = values.optional_text(reason, field="reason", max_length=300)
-    with store.mutation(actor) as who:
-        notice = get_notice(store, reference)
-        require_transition(
-            f"passenger notice {notice.reference}", notice.status, wanted, _NOTICE_TRANSITIONS
-        )
-        if wanted == "published":
-            if moment >= notice.valid_to_min:
-                raise ConflictError(
-                    f"notice {notice.reference} validity ended at "
-                    f"{values.format_clock(notice.valid_to_min)}; draft a new one",
-                    code="notice_validity_passed",
-                )
-            store.execute(
-                "UPDATE passenger_notices SET status = 'published', "
-                "published_by = ?, published_min = ? WHERE id = ?",
-                (who, moment, notice.id),
+
+    def guard(_who: str, notice: PassengerNotice, move: str) -> None:
+        if move == "published" and moment >= notice.valid_to_min:
+            raise ConflictError(
+                f"notice {notice.reference} validity ended at "
+                f"{values.format_clock(notice.valid_to_min)}; draft a new one",
+                code="notice_validity_passed",
             )
-        else:
-            store.execute(
-                "UPDATE passenger_notices SET status = ?, closed_by = ?, "
-                "closed_min = ?, close_reason = ? WHERE id = ?",
-                (wanted, who, moment, close_reason, notice.id),
-            )
-        store.audit(who, f"notice.{wanted}", "passenger_notice", notice.reference, close_reason)
-    observability.log_event(
-        f"notice.{wanted}", entity="passenger_notice", reference=reference, actor=who
+
+    moved_by: list[str] = []
+
+    def extra(who: str, _notice: PassengerNotice, move: str) -> dict[str, object]:
+        moved_by.append(who)
+        if move == "published":
+            return {"published_by": who, "published_min": moment}
+        return {"closed_by": who, "closed_min": moment, "close_reason": close_reason}
+
+    notice_spec = records.TransitionSpec(
+        statuses=("published", "expired", "withdrawn"),
+        transitions=_NOTICE_TRANSITIONS,
+        table="passenger_notices",
+        label="passenger notice",
+        action_prefix="notice.{wanted}",
+        entity="passenger_notice",
     )
-    return get_notice(store, reference)
+    moved = notice_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_notice(store, reference),
+        lambda _row, _move: close_reason,
+        guard,
+        extra,
+    )
+    observability.log_event(
+        f"notice.{wanted}", entity="passenger_notice", reference=reference, actor=moved_by[0]
+    )
+    return moved
 
 
 def live_notices(
@@ -285,7 +295,8 @@ def live_notices(
     )
 
 
-def coverage_report(store: Store, on_date: str) -> values.Report:
+@values.dated_report(key="on")
+def coverage_report(store: Store, day: str) -> values.Report:
     """Whether live disruption and altered services told anyone.
 
     A live disruption with no published passenger notice linked
@@ -293,7 +304,6 @@ def coverage_report(store: Store, on_date: str) -> values.Report:
     published notice naming the service or its disruption, are
     the two silences passengers experience as no information.
     """
-    day = values.judged_day(on_date)
     silent_disruptions = records.dict_rows(
         store,
         "SELECT d.reference AS reference, d.cause AS cause, "
@@ -324,13 +334,12 @@ def coverage_report(store: Store, on_date: str) -> values.Report:
         (day,),
         "n",
     )
-    return values.dated_entry(
-        values.parse_date(day),
-        published_notices=published,
-        silent_disruptions=silent_disruptions,
-        silent_disruption_count=len(silent_disruptions),
-        silent_services=silent_services,
-        silent_service_count=len(silent_services),
-        covered=not silent_disruptions and not silent_services,
-        partial=bool(silent_disruptions or silent_services),
-    )
+    return {
+        "published_notices": published,
+        "silent_disruptions": silent_disruptions,
+        "silent_disruption_count": len(silent_disruptions),
+        "silent_services": silent_services,
+        "silent_service_count": len(silent_services),
+        "covered": not silent_disruptions and not silent_services,
+        "partial": bool(silent_disruptions or silent_services),
+    }

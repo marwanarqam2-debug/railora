@@ -18,9 +18,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import crew, network, records, timetable, values
-from railora.errors import ConflictError, Transitions, require_transition
+from railora.errors import ConflictError, Transitions
 from railora.store import Store, utc_now_iso
-from railora.values import require_choice, require_int_range
+from railora.values import require_int_range
 
 DISPATCH_STATUSES = ("planned", "ready", "dispatched", "held", "cancelled")
 CHECKLIST_STEPS = ("doors_checked", "platform_clear", "signal_observed")
@@ -212,18 +212,14 @@ def transition_dispatch(
     reason: str = "",
 ) -> PlatformDispatch:
     """Ready, hold, dispatch or cancel, with the checklist as the gate."""
-    wanted = require_choice(target, DISPATCH_STATUSES, field="status")
     minute = (
         require_int_range(at_min, field="at", minimum=0, maximum=2879)
         if at_min is not None
         else None
     )
     why = values.optional_text(reason, field="reason", max_length=500)
-    with store.mutation(actor) as who:
-        dispatch = get_dispatch(store, reference)
-        require_transition(
-            f"dispatch {dispatch.reference}", dispatch.status, wanted, _DISPATCH_TRANSITIONS
-        )
+
+    def guard(_who: str, dispatch: PlatformDispatch, wanted: str) -> None:
         if wanted == "ready":
             if not dispatch.checklist_complete:
                 raise ConflictError(
@@ -234,18 +230,9 @@ def transition_dispatch(
                 raise ConflictError(
                     "ready needs the minute it became ready", code="dispatch_no_time"
                 )
-            store.execute(
-                "UPDATE platform_dispatches SET status = 'ready', ready_min = ?, "
-                "hold_reason = '' WHERE id = ?",
-                (minute, dispatch.id),
-            )
         elif wanted == "held":
             if not why:
                 raise ConflictError("holding a train needs a reason", code="dispatch_hold_reason")
-            store.execute(
-                "UPDATE platform_dispatches SET status = 'held', hold_reason = ? WHERE id = ?",
-                (why, dispatch.id),
-            )
         elif wanted == "dispatched":
             if minute is None:
                 raise ConflictError(
@@ -255,24 +242,33 @@ def transition_dispatch(
                 raise ConflictError(
                     "a train cannot leave before it was ready", code="dispatch_before_ready"
                 )
-            store.execute(
-                "UPDATE platform_dispatches SET status = 'dispatched', "
-                "dispatched_min = ? WHERE id = ?",
-                (minute, dispatch.id),
-            )
-        else:  # cancelled
-            store.execute(
-                "UPDATE platform_dispatches SET status = 'cancelled' WHERE id = ?",
-                (dispatch.id,),
-            )
-        store.audit(
-            who,
-            f"dispatch.{wanted}",
-            "platform_dispatch",
-            dispatch.reference,
-            why or (values.format_clock(minute) if minute is not None else ""),
-        )
-    return get_dispatch(store, reference)
+
+    def extra(_who: str, _dispatch: PlatformDispatch, wanted: str) -> dict[str, object]:
+        if wanted == "ready":
+            return {"ready_min": minute, "hold_reason": ""}
+        if wanted == "held":
+            return {"hold_reason": why}
+        if wanted == "dispatched":
+            return {"dispatched_min": minute}
+        return {}
+
+    dispatch_spec = records.TransitionSpec(
+        statuses=DISPATCH_STATUSES,
+        transitions=_DISPATCH_TRANSITIONS,
+        table="platform_dispatches",
+        label="dispatch",
+        action_prefix="dispatch.{wanted}",
+        entity="platform_dispatch",
+    )
+    return dispatch_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_dispatch(store, reference),
+        lambda _row, _move: why or (values.format_clock(minute) if minute is not None else ""),
+        guard,
+        extra,
+    )
 
 
 list_dispatches = records.station_list_factory(

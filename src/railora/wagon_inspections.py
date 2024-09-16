@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from railora import freight_terminals, records, values, wagons
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.errors import ConflictError, StateError, Transitions
 from railora.store import Store, utc_now_iso
 
 INSPECTION_KINDS = (
@@ -348,33 +348,38 @@ def transition_defect(
     store: Store, actor: str | None, reference: str, target: str, *, evidence: str = ""
 ) -> WagonDefect:
     """Repair, rectify with evidence, or defer with a stated reason."""
-    wanted = values.require_choice(target, DEFECT_STATUSES, field="status")
     proof = values.optional_text(evidence, field="evidence", max_length=500)
-    if wanted in ("rectified", "deferred") and not proof:
+    if target in ("rectified", "deferred") and not proof:
         raise ConflictError(
-            f"a defect is {wanted} only with evidence or a stated reason",
+            f"a defect is {target} only with evidence or a stated reason",
             code="defect_evidence_required",
         )
-    with store.mutation(actor) as who:
-        defect = get_defect(store, reference)
-        require_transition(
-            f"wagon defect {defect.reference}", defect.status, wanted, _DEFECT_TRANSITIONS
-        )
+
+    def extra(who: str, defect: WagonDefect, wanted: str) -> dict[str, object]:
         closing = wanted == "rectified"
-        records.update_status(
-            store,
-            who,
-            "wagon_defects",
-            defect.id,
-            wanted,
-            (f"wagon.defect_{wanted}", "wagon_defect", defect.reference, defect.unit_code),
-            {
-                "evidence": proof or defect.evidence,
-                "closed_by": who if closing else None,
-                "closed_at": utc_now_iso() if closing else None,
-            },
-        )
-    return get_defect(store, reference)
+        return {
+            "evidence": proof or defect.evidence,
+            "closed_by": who if closing else None,
+            "closed_at": utc_now_iso() if closing else None,
+        }
+
+    wagon_defect_spec = records.TransitionSpec(
+        statuses=DEFECT_STATUSES,
+        transitions=_DEFECT_TRANSITIONS,
+        table="wagon_defects",
+        label="wagon defect",
+        action_prefix="wagon.defect",
+        entity="wagon_defect",
+    )
+    return wagon_defect_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_defect(store, reference),
+        lambda row, _wanted: row.unit_code,
+        None,
+        extra,
+    )
 
 
 def open_defects(store: Store, unit_code: str) -> list[WagonDefect]:
@@ -476,75 +481,3 @@ def live_detentions(store: Store, unit_id: int) -> list[WagonDetention]:
         (unit_id,),
         _detention_from_row,
     )
-
-
-def fitness_problems(
-    store: Store, profile: wagons.WagonProfile, on_day: date
-) -> list[values.Report]:
-    """Why this wagon may not be assigned on a day: every reason."""
-    problems: list[values.Report] = []
-    for detention in live_detentions(store, profile.unit_id):
-        problems.append(
-            {
-                "code": "wagon_detained",
-                "detail": f"detained for {detention.reason} by {detention.authority} "
-                f"since {detention.detained_on} ({detention.reference})",
-            }
-        )
-    for defect in list_defects(store, unit_code=profile.unit_code):
-        if defect.status in OPEN_DEFECT_STATUSES and defect.severity == "critical":
-            problems.append(
-                {
-                    "code": "wagon_critical_defect",
-                    "detail": f"critical {defect.category} defect {defect.reference} "
-                    f"is {defect.status}, due {defect.due_on}",
-                }
-            )
-    state = inspection_state(store, profile, on_day)
-    if state["state"] in ("never_inspected", "overdue", "failed"):
-        problems.append(
-            {
-                "code": "wagon_inspection_lapsed",
-                "detail": f"inspection state is {state['state']}"
-                + (f", due {state['next_due_on']}" if state["next_due_on"] else ""),
-            }
-        )
-    return problems
-
-
-def require_fit(store: Store, profile: wagons.WagonProfile, on_day: date) -> None:
-    problems = fitness_problems(store, profile, on_day)
-    if problems:
-        raise ConflictError(str(problems[0]["detail"]), code=str(problems[0]["code"]))
-
-
-def fitness_board(store: Store, on_date: str) -> values.Report:
-    """Every profiled wagon's fitness on a day, worst first."""
-    day = values.parse_date(on_date, field="on date")
-    rows: list[values.Report] = []
-    for profile in wagons.list_profiles(store):
-        problems = fitness_problems(store, profile, day)
-        defects = [
-            defect
-            for defect in list_defects(store, unit_code=profile.unit_code)
-            if defect.status in OPEN_DEFECT_STATUSES
-        ]
-        rows.append(
-            {
-                **wagons.identity_fields(profile, owner=False, status=True),
-                "fit": not problems and profile.status == "available",
-                "problems": problems,
-                "open_defects": len(defects),
-                "overdue_defects": sum(1 for defect in defects if defect.due_on < day.isoformat()),
-                "inspection": inspection_state(store, profile, day),
-            }
-        )
-    rows.sort(key=lambda row: (bool(row["fit"]), str(row["wagon"])))
-    unfit = [row for row in rows if not row["fit"]]
-    return {
-        **values.dated_entry(day),
-        "wagons": rows,
-        "fit": len(rows) - len(unfit),
-        "unfit": len(unfit),
-        "partial": bool(unfit),
-    }

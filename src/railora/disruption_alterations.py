@@ -19,7 +19,6 @@ from railora.errors import (
     StateError,
     Transitions,
     ValidationError,
-    require_transition,
 )
 from railora.records import reference_getter
 from railora.store import Store
@@ -245,31 +244,32 @@ def transition_alteration(
     same transaction, so the plan and the timetable cannot disagree.
     """
     wanted = values.require_choice(target, ("applied", "withdrawn"), field="status")
-    with store.mutation(actor) as who:
-        moving_alteration = get_alteration(store, reference)
-        require_transition(
-            f"alteration {moving_alteration.reference}",
-            moving_alteration.status,
-            wanted,
-            _ALTERATION_TRANSITIONS,
-        )
-        if wanted == "applied" and moving_alteration.kind == "cancel":
+
+    def extra(who: str, alteration: Alteration, move: str) -> dict[str, object]:
+        if move == "applied" and alteration.kind == "cancel":
             scheduling.transition_service(
                 store,
                 who,
-                moving_alteration.service_code,
-                moving_alteration.service_date,
+                alteration.service_code,
+                alteration.service_date,
                 "cancelled",
             )
-        store.execute(
-            "UPDATE disruption_alterations SET status = ? WHERE id = ?",
-            (wanted, moving_alteration.id),
-        )
-        store.audit(
-            who,
-            f"alteration.{wanted}",
-            "disruption_alteration",
-            moving_alteration.reference,
-            f"{moving_alteration.kind} {moving_alteration.service_code}",
-        )
-    return get_alteration(store, reference)
+        return {}
+
+    alteration_spec = records.TransitionSpec(
+        statuses=("applied", "withdrawn"),
+        transitions=_ALTERATION_TRANSITIONS,
+        table="disruption_alterations",
+        label="alteration",
+        action_prefix="alteration.{wanted}",
+        entity="disruption_alteration",
+    )
+    return alteration_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_alteration(store, reference),
+        lambda row, _move: f"{row.kind} {row.service_code}",
+        None,
+        extra,
+    )

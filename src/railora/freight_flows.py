@@ -377,10 +377,8 @@ def transition_flow(
     store: Store, actor: str | None, reference: str, target: str, *, note: str = ""
 ) -> FreightFlow:
     """Move a flow along routed -> in_transit -> arrived -> delivered."""
-    wanted = values.require_choice(target, FLOW_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        flow = get_flow(store, reference)
-        errors.require_transition(f"flow {flow.reference}", flow.status, wanted, FLOW_TRANSITIONS)
+
+    def guard(_who: str, flow: FreightFlow, wanted: str) -> None:
         membership = load_membership(store, flow.id)
         if membership is not None and membership["status"] in ("open", "sealed"):
             raise StateError(
@@ -393,13 +391,25 @@ def transition_flow(
                 f"flow {flow.reference} departed in load {membership['reference']}",
                 code="flow_in_load",
             )
-        store.execute("UPDATE freight_flows SET status = ? WHERE id = ?", (wanted, flow.id))
+
+    def extra(who: str, flow: FreightFlow, wanted: str) -> dict[str, object]:
         record_flow_event(store, flow.id, wanted, who, note=note.strip())
-        store.audit(
-            who,
-            f"freight.flow_{wanted}",
-            "freight_flow",
-            flow.reference,
-            f"{flow.status}->{wanted}",
-        )
-    return get_flow(store, flow.reference)
+        return {}
+
+    freight_flow_spec = records.TransitionSpec(
+        statuses=FLOW_STATUSES,
+        transitions=FLOW_TRANSITIONS,
+        table="freight_flows",
+        label="flow",
+        action_prefix="freight.flow",
+        entity="freight_flow",
+    )
+    return freight_flow_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_flow(store, reference),
+        lambda row, wanted: f"{row.status}->{wanted}",
+        guard,
+        extra,
+    )

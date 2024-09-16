@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import records, stock, timetable, values
-from railora.errors import StateError, require_transition
+from railora.errors import StateError
 from railora.store import Store, utc_now_iso
 
 SEVERITIES = ("minor", "major", "critical")
@@ -80,16 +80,28 @@ def resolve_defect(
     store: Store, actor: str | None, defect_id: int, *, resolution: str
 ) -> UnitDefect:
     text = values.require_text(resolution, field="resolution")
-    with store.mutation(actor) as who:
-        defect = get_defect(store, defect_id)
-        require_transition(f"defect {defect.id}", defect.status, "resolved", _TRANSITIONS)
-        store.execute(
-            "UPDATE unit_defects SET status = 'resolved', resolved_by = ?, "
-            "resolved_at = ?, resolution = ? WHERE id = ?",
-            (who, utc_now_iso(), text, defect.id),
-        )
-        store.audit(who, "stock.defect_resolve", "stock_unit", defect.unit, defect.severity)
-    return get_defect(store, defect_id)
+    defect_spec = records.TransitionSpec(
+        statuses=DEFECT_STATUSES,
+        transitions=_TRANSITIONS,
+        table="unit_defects",
+        label="defect",
+        action_prefix="stock.defect_resolve!",
+        entity="stock_unit",
+    )
+    return defect_spec.move(
+        store,
+        actor,
+        "resolved",
+        lambda: get_defect(store, defect_id),
+        lambda row, _move: row.severity,
+        None,
+        lambda who, _row, _move: {
+            "resolved_by": who,
+            "resolved_at": utc_now_iso(),
+            "resolution": text,
+        },
+        entity_id=lambda row: row.unit,
+    )
 
 
 list_defects = records.list_factory(

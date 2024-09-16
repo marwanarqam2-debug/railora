@@ -26,7 +26,6 @@ from railora.errors import (
     StateError,
     Transitions,
     ValidationError,
-    require_transition,
 )
 from railora.store import Store, utc_now_iso
 
@@ -176,10 +175,9 @@ def transition_unit(
     """
     wanted = values.require_choice(status, UNIT_STATUSES, field="status")
     effective = values.date_or_none(on_date, field="on_date")
-    with store.mutation(actor) as who:
-        unit = get_unit(store, station_code, unit_code)
-        require_transition(f"retail unit {unit.ref}", unit.status, wanted, _UNIT_TRANSITIONS)
-        if wanted != "available":
+
+    def guard(_who: str, unit: RetailUnit, move: str) -> None:
+        if move != "available":
             blocking = _covering_lease(store, unit.id, effective)
             if blocking is not None:
                 raise ConflictError(
@@ -187,15 +185,24 @@ def transition_unit(
                     "end or terminate the lease before withdrawing the unit",
                     code="retail_unit_let",
                 )
-        store.execute("UPDATE retail_units SET status = ? WHERE id = ?", (wanted, unit.id))
-        store.audit(
-            who,
-            f"retail.unit_{wanted}",
-            "retail_unit",
-            unit.ref,
-            reason.strip() or f"{unit.status}->{wanted}",
-        )
-    return get_unit(store, station_code, unit_code)
+
+    unit_spec = records.TransitionSpec(
+        statuses=UNIT_STATUSES,
+        transitions=_UNIT_TRANSITIONS,
+        table="retail_units",
+        label="retail unit",
+        action_prefix="retail.unit",
+        entity="retail_unit",
+    )
+    return unit_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_unit(store, station_code, unit_code),
+        lambda row, move: reason.strip() or f"{row.status}->{move}",
+        guard,
+        entity_id=lambda row: row.ref,
+    )
 
 
 def add_tenant(

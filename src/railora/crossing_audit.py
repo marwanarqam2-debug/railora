@@ -13,6 +13,8 @@ named by rule, so fixing the underlying record clears the finding.
 
 from __future__ import annotations
 
+from datetime import date
+
 from railora import crossings, records, values
 from railora.store import Store
 
@@ -23,9 +25,9 @@ def _finding(rule: str, severity: str, crossing: str, detail: str) -> values.Rep
     return {"rule": rule, "severity": severity, "crossing": crossing, "detail": detail}
 
 
-def crossing_audit(store: Store, on_date: str) -> values.Report:
+@values.dated_report(key="on")
+def crossing_audit(store: Store, audit_day: date) -> values.Report:
     """Every cross-register disagreement, worst first, as of a day."""
-    audit_day = values.on_day(on_date)
     findings: list[values.Report] = []
     live_proposals = {
         str(row["crossing_code"])
@@ -163,10 +165,9 @@ def crossing_audit(store: Store, on_date: str) -> values.Report:
     findings.sort(
         key=lambda f: (severity_order[str(f["severity"])], str(f["crossing"]), str(f["rule"]))
     )
-    return values.dated_entry(
-        audit_day,
-        findings=findings,
-        finding_count=len(findings),
-        critical=sum(1 for f in findings if f["severity"] == "critical"),
-        clean=not findings,
-    )
+    return {
+        "findings": findings,
+        "finding_count": len(findings),
+        "critical": sum(1 for f in findings if f["severity"] == "critical"),
+        "clean": not findings,
+    }

@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from railora import diagram_legs, diagrams, records, stock, timetable, values
-from railora.errors import ConflictError, StateError, require_transition
+from railora.errors import ConflictError, StateError
 from railora.store import Store, utc_now_iso
 
 _SERVICE_RENAME: dict[str, str] = {
@@ -250,32 +250,31 @@ def transition_swap(store: Store, actor: str | None, reference: str, target: str
     become unavailable, defective or double-booked since planning
     refuses the swap whole rather than leaving the service short.
     """
-    wanted_swap_status = values.require_choice(target, SWAP_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        swap = get_swap(store, reference)
-        require_transition(
-            f"swap {swap.reference}", swap.status, wanted_swap_status, _SWAP_TRANSITIONS
-        )
-        if wanted_swap_status == "applied":
-            stock.unassign_unit(
-                store, who, swap.service_code, swap.service_date, swap.out_unit_code
-            )
-            stock.assign_unit(store, who, swap.service_code, swap.service_date, swap.in_unit_code)
-            store.execute(
-                "UPDATE diagram_swaps SET status = 'applied', applied_by = ?, "
-                "applied_at = ? WHERE id = ?",
-                (who, utc_now_iso(), swap.id),
-            )
-        else:
-            store.execute("UPDATE diagram_swaps SET status = 'cancelled' WHERE id = ?", (swap.id,))
-        store.audit(
-            who,
-            f"diagram.swap_{wanted_swap_status}",
-            "diagram_swap",
-            swap.reference,
-            f"{swap.out_unit_code}->{swap.in_unit_code}",
-        )
-    return get_swap(store, reference)
+
+    def extra(who: str, swap: DiagramSwap, wanted: str) -> dict[str, object]:
+        if wanted != "applied":
+            return {}
+        stock.unassign_unit(store, who, swap.service_code, swap.service_date, swap.out_unit_code)
+        stock.assign_unit(store, who, swap.service_code, swap.service_date, swap.in_unit_code)
+        return {"applied_by": who, "applied_at": utc_now_iso()}
+
+    diagram_swap_spec = records.TransitionSpec(
+        statuses=SWAP_STATUSES,
+        transitions=_SWAP_TRANSITIONS,
+        table="diagram_swaps",
+        label="swap",
+        action_prefix="diagram.swap",
+        entity="diagram_swap",
+    )
+    return diagram_swap_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_swap(store, reference),
+        lambda row, _wanted: f"{row.out_unit_code}->{row.in_unit_code}",
+        None,
+        extra,
+    )
 
 
 def list_short_formations(
@@ -393,42 +392,41 @@ def transition_short_formation(
     notice_issued: bool | None = None,
 ) -> ShortFormation:
     """Mitigate or close a short formation, stating what was done."""
-    wanted_short_status = values.require_choice(target, SHORT_STATUSES, field="status")
+    wanted = values.require_choice(target, SHORT_STATUSES, field="status")
     chosen_mitigation = values.choice_or_none(mitigation, SHORT_MITIGATIONS, field="mitigation")
-    with store.mutation(actor) as who:
-        short = get_short_formation(store, reference)
-        require_transition(
-            f"short formation {short.reference}",
-            short.status,
-            wanted_short_status,
-            _SHORT_TRANSITIONS,
-        )
-        effective_mitigation = chosen_mitigation or short.mitigation
-        if wanted_short_status == "mitigated" and effective_mitigation == "none":
+
+    def guard(_who: str, short: ShortFormation, move: str) -> None:
+        if move == "mitigated" and (chosen_mitigation or short.mitigation) == "none":
             raise ConflictError(
                 "mitigating states the mitigation: step_up, strengthen, cancel_service or accept",
                 code="short_mitigation_unstated",
             )
-        store.execute(
-            "UPDATE short_formations SET status = ?, mitigation = ?, "
-            "notice_issued = ?, closed_by = ?, closed_at = ? WHERE id = ?",
-            (
-                wanted_short_status,
-                effective_mitigation,
-                int(short.notice_issued if notice_issued is None else notice_issued),
-                who if wanted_short_status == "closed" else None,
-                utc_now_iso() if wanted_short_status == "closed" else None,
-                short.id,
-            ),
-        )
-        store.audit(
-            who,
-            f"diagram.short_{wanted_short_status}",
-            "short_formation",
-            short.reference,
-            effective_mitigation,
-        )
-    return get_short_formation(store, reference)
+
+    def extra(who: str, short: ShortFormation, move: str) -> dict[str, object]:
+        return {
+            "mitigation": chosen_mitigation or short.mitigation,
+            "notice_issued": int(short.notice_issued if notice_issued is None else notice_issued),
+            "closed_by": who if move == "closed" else None,
+            "closed_at": utc_now_iso() if move == "closed" else None,
+        }
+
+    short_formation_spec = records.TransitionSpec(
+        statuses=SHORT_STATUSES,
+        transitions=_SHORT_TRANSITIONS,
+        table="short_formations",
+        label="short formation",
+        action_prefix="diagram.short",
+        entity="short_formation",
+    )
+    return short_formation_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_short_formation(store, reference),
+        lambda row, _move: chosen_mitigation or row.mitigation,
+        guard,
+        extra,
+    )
 
 
 def detect_short_formations(store: Store, on_date: str) -> values.Report:

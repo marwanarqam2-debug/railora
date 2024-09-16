@@ -31,36 +31,6 @@ def _tenths(text: str, field: str) -> int:
     return milli // 100
 
 
-def _attribution_transition(target: str) -> handlers.Handler:
-    return lambda args, store: attribution.transition_attribution(
-        store, args.actor, args.reference, target, note=args.note or ""
-    ).to_dict()
-
-
-def _regime_transition(target: str) -> handlers.Handler:
-    return lambda args, store: regimes.transition_regime(
-        store, args.actor, args.reference, target
-    ).to_dict()
-
-
-def _plan_transition(target: str) -> handlers.Handler:
-    return lambda args, store: plans.transition_plan(
-        store, args.actor, args.reference, target
-    ).to_dict()
-
-
-def _pack_transition(target: str) -> handlers.Handler:
-    return lambda args, store: reports.transition_pack(
-        store, args.actor, args.reference, target, note=args.note or ""
-    ).to_dict()
-
-
-def _action_transition(target: str) -> handlers.Handler:
-    return lambda args, store: plans.transition_action(
-        store, args.actor, args.reference, target
-    ).to_dict()
-
-
 PERFORMANCE_COMMANDS: dict[str, handlers.Handler] = {
     "measure": lambda args, store: punctuality.measure(
         store,
@@ -90,10 +60,18 @@ PERFORMANCE_COMMANDS: dict[str, handlers.Handler] = {
         responsibility=None,
     ),
     "attribution-show": handlers.presented(attribution.get_attribution, "reference"),
-    "attribution-agree": _attribution_transition("agreed"),
-    "attribution-dispute": _attribution_transition("disputed"),
-    "attribution-final": _attribution_transition("final"),
-    "attribution-withdraw": _attribution_transition("withdrawn"),
+    "attribution-agree": handlers.transition_handler(
+        attribution.transition_attribution, "agreed", note=True
+    ),
+    "attribution-dispute": handlers.transition_handler(
+        attribution.transition_attribution, "disputed", note=True
+    ),
+    "attribution-final": handlers.transition_handler(
+        attribution.transition_attribution, "final", note=True
+    ),
+    "attribution-withdraw": handlers.transition_handler(
+        attribution.transition_attribution, "withdrawn", note=True
+    ),
     "attribution-coverage": handlers.range_report(attribution.attribution_coverage),
     "unattributed": lambda args, store: attribution.unattributed_delays(
         store, args.from_date, args.to_date, minimum_min=args.minimum or 5
@@ -125,8 +103,8 @@ PERFORMANCE_COMMANDS: dict[str, handlers.Handler] = {
     ).to_dict(),
     "regimes": handlers.listed_kwargs(regimes.list_regimes, status=None, scope_kind=None),
     "regime-show": handlers.presented(regimes.get_regime, "reference"),
-    "regime-activate": _regime_transition("active"),
-    "regime-close": _regime_transition("closed"),
+    "regime-activate": handlers.transition_handler(regimes.transition_regime, "active"),
+    "regime-close": handlers.transition_handler(regimes.transition_regime, "closed"),
     "regime-evaluate": handlers.call(regimes.evaluate_regime, "reference"),
     "regime-board": lambda args, store: regimes.regime_board(store, args.on_date),
     "plan-create": lambda args, store: plans.create_plan(
@@ -145,8 +123,8 @@ PERFORMANCE_COMMANDS: dict[str, handlers.Handler] = {
     ).to_dict(),
     "plans": handlers.listed_kwargs(plans.list_plans, status=None, target_measure="measure"),
     "plan-show": handlers.call(plans.plan_progress, "reference"),
-    "plan-activate": _plan_transition("active"),
-    "plan-complete": _plan_transition("completed"),
+    "plan-activate": handlers.transition_handler(plans.transition_plan, "active"),
+    "plan-complete": handlers.transition_handler(plans.transition_plan, "completed"),
     "plan-abandon": lambda args, store: plans.transition_plan(
         store, args.actor, args.reference, "abandoned", outcome_note=args.note or ""
     ).to_dict(),
@@ -161,11 +139,11 @@ PERFORMANCE_COMMANDS: dict[str, handlers.Handler] = {
     "actions": lambda args, store: handlers.dicts(
         plans.list_actions(store, args.reference, status=args.status)
     ),
-    "action-start": _action_transition("in_progress"),
+    "action-start": handlers.transition_handler(plans.transition_action, "in_progress"),
     "action-done": lambda args, store: plans.transition_action(
         store, args.actor, args.reference, "done", evidence=args.evidence or ""
     ).to_dict(),
-    "action-cancel": _action_transition("cancelled"),
+    "action-cancel": handlers.transition_handler(plans.transition_action, "cancelled"),
     "overdue": lambda args, store: plans.overdue_plans(store, args.on_date),
     "compensation": handlers.range_report(compensation_linkage.compensation_linkage),
     "pack-create": lambda args, store: reports.prepare_pack(
@@ -179,10 +157,10 @@ PERFORMANCE_COMMANDS: dict[str, handlers.Handler] = {
     "packs": handlers.listed_kwargs(reports.list_packs, status=None),
     "pack-show": handlers.presented(reports.get_pack, "reference"),
     "pack-drift": handlers.call(reports.pack_drift, "reference"),
-    "pack-ready": _pack_transition("ready"),
-    "pack-submit": _pack_transition("submitted"),
-    "pack-accept": _pack_transition("accepted"),
-    "pack-return": _pack_transition("returned"),
+    "pack-ready": handlers.transition_handler(reports.transition_pack, "ready", note=True),
+    "pack-submit": handlers.transition_handler(reports.transition_pack, "submitted", note=True),
+    "pack-accept": handlers.transition_handler(reports.transition_pack, "accepted", note=True),
+    "pack-return": handlers.transition_handler(reports.transition_pack, "returned", note=True),
     "digest": lambda args, store: digest.period_digest(
         store, args.from_date, args.to_date, _scope(args, store)
     ),

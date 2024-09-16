@@ -10,21 +10,19 @@ genuinely differs from its row (joined names, formatted money, clocks).
 from __future__ import annotations
 
 import dataclasses
-import secrets
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
-from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol, TypeVar, cast
 
 from railora import values
-from railora.errors import ConflictError, NotFoundError, StorageError, ValidationError
+from railora.errors import NotFoundError, StorageError, require_transition
 from railora.range_reports import as_int as as_int
 from railora.range_reports import dict_factory as dict_factory
 from railora.range_reports import grouped_range_report as grouped_range_report
 from railora.range_reports import range_groups as range_groups
 from railora.range_reports import range_report as range_report
-from railora.record_lists import REFERENCE_TABLES as _REFERENCE_TABLES
 from railora.record_lists import FilterSpec as FilterSpec
 from railora.record_lists import StoreFilterSpec as StoreFilterSpec
 from railora.record_lists import choice_filter as choice_filter
@@ -44,12 +42,34 @@ from railora.record_lists import station_filtered_list as station_filtered_list
 from railora.record_lists import station_list_factory as station_list_factory
 from railora.record_lists import store_filter as store_filter
 from railora.record_lists import value_filter as value_filter
-from railora.values import clock_window, format_money, normalise_reference
+from railora.record_presentation import money_pair as money_pair
+from railora.record_presentation import money_presentation as money_presentation
+from railora.record_presentation import overdue_entries as overdue_entries
+from railora.record_presentation import to_dict as to_dict
+from railora.record_presentation import variance_fields as variance_fields
+from railora.record_references import linked_reference as linked_reference
+from railora.record_references import linked_reference_id as linked_reference_id
+from railora.record_references import new_reference as new_reference
+from railora.store import utc_now_iso
+from railora.values import clock_window, normalise_reference
 
 if TYPE_CHECKING:
     from railora.store import Store
 
 T = TypeVar("T")
+
+
+class StatusRecord(Protocol):
+    """A register row a lifecycle transition can judge."""
+
+    @property
+    def id(self) -> int: ...
+
+    @property
+    def status(self) -> str: ...
+
+
+S = TypeVar("S", bound=StatusRecord)
 
 
 def require_row(row: sqlite3.Row | None, what: str) -> sqlite3.Row:
@@ -232,17 +252,6 @@ def row_factory(cls: type[T]) -> Callable[[sqlite3.Row], T]:
     return lambda row: from_row(cls, row)
 
 
-_PRESENTATION_RENAMES = {
-    "service_code": "service",
-    "service_date": "date",
-    "possession_date": "date",
-    "fare_code": "fare",
-    "origin_code": "origin",
-    "destination_code": "destination",
-    "travel_class": "class",
-}
-
-
 class AmountRecord(Record):
     """Record whose one money field is ``amount_cents``, presented paired."""
 
@@ -251,132 +260,6 @@ class AmountRecord(Record):
 
     def presentation_extra(self) -> values.Report:
         return money_presentation(amount=self.amount_cents)
-
-
-def variance_fields(estimate_cents: int, actual_cents: int) -> values.Report:
-    """Derived variance of actual against estimate, cents and percent."""
-    variance = actual_cents - estimate_cents
-    return {
-        "variance_cents": variance,
-        "variance_percent": (round(variance / estimate_cents * 100, 1) if estimate_cents else None),
-    }
-
-
-def money_presentation(**fields: int) -> values.Report:
-    """Formatted + cents pairs for money fields, one shared shape.
-
-    ``money_presentation(amount=2200)`` presents ``amount: "22.00"`` and
-    ``amount_cents: 2200``; models with several money fields declare them
-    once here instead of repeating the pair per field.
-    """
-    presented: values.Report = {}
-    for name, cents in fields.items():
-        presented[name] = format_money(cents)
-        presented[f"{name}_cents"] = cents
-    return presented
-
-
-def overdue_entries(items: list[T], day: date, due_on: Callable[[T], str]) -> list[values.Report]:
-    """Presentation dicts for overdue items, with days overdue derived.
-
-    Facilities and penalty notices both list what is past its due date;
-    the day count is computed here so the two lists cannot disagree
-    about what "overdue" means.
-    """
-    entries: list[values.Report] = []
-    for item in items:
-        entry = item.to_dict()  # type: ignore[attr-defined]
-        entry["days_overdue"] = (day - date.fromisoformat(due_on(item))).days
-        entries.append(entry)
-    return entries
-
-
-def money_pair(price_cents: int, refund_cents: int | None) -> values.Report:
-    """Formatted price/refund extras shared by tickets and season passes."""
-    return {
-        "price": format_money(price_cents),
-        "refund": format_money(refund_cents) if refund_cents is not None else None,
-    }
-
-
-def to_dict(
-    obj: object,
-    *,
-    rename: dict[str, str] | None = None,
-    drop: tuple[str, ...] = (),
-    extra: dict[str, Any] | None = None,
-) -> values.Report:
-    """Shallow dataclass-to-dict with renames, drops and computed extras.
-
-    Tuples become lists so the result is JSON-shaped; nested dataclasses are
-    left to the caller, which knows their presentation.
-    """
-    rename = {**_PRESENTATION_RENAMES, **(rename or {})}
-    result: values.Report = {}
-    for field in dataclasses.fields(obj):  # type: ignore[arg-type]
-        if field.name in drop:
-            continue
-        value = getattr(obj, field.name)
-        if isinstance(value, tuple):
-            value = list(value)
-        result[rename.get(field.name, field.name)] = value
-    if extra:
-        result.update(extra)
-    return result
-
-
-_REFERENCE_QUERIES = {
-    table: "SELECT id FROM TABLE WHERE reference = ?".replace("TABLE", table)
-    for table in _REFERENCE_TABLES
-}
-
-
-def new_reference(store: Store, table: str, prefix: str) -> str:
-    """Mint a unique human reference like ``T9F3AC21B`` for a table.
-
-    Each table's lookup is built from the closed _REFERENCE_TABLES tuple,
-    so no caller-supplied identifier ever reaches SQL text; the candidate
-    reference itself is always a bound parameter.
-    """
-    query = _REFERENCE_QUERIES.get(table)
-    if query is None:
-        raise ValidationError(f"no references are minted for {table!r}")
-    while True:
-        reference = prefix + secrets.token_hex(4).upper()
-        if store.fetchone(query, (reference,)) is None:
-            return reference
-
-
-def linked_reference_id(
-    store: Store, table: str, reference: str | None, what: str, code: str
-) -> int | None:
-    """Resolve an optional cross-register reference to its row id.
-
-    Strikes link incidents, watches link weather readings, crowd
-    controls link disruptions: the refusal shape is one, and the
-    lookup query comes from the same closed table tuple references
-    are minted from, so no caller identifier reaches SQL text.
-    """
-    if not reference:
-        return None
-    query = _REFERENCE_QUERIES.get(table)
-    if query is None:
-        raise ValidationError(f"no references are linked for {table!r}")
-    wanted = normalise_reference(reference)
-    row = store.fetchone(query, (wanted,))
-    if row is None:
-        raise ConflictError(f"{what} {wanted} does not exist", code=code)
-    return int(row["id"])
-
-
-def linked_reference(
-    store: Store, table: str, reference: str | None, what: str, code: str
-) -> str | None:
-    """As linked_reference_id, keeping the canonical reference text."""
-    if not reference:
-        return None
-    linked_reference_id(store, table, reference, what, code)
-    return normalise_reference(reference)
 
 
 def spec_row(record: object, spec: str) -> values.Report:
@@ -526,3 +409,115 @@ def overlap_clash(
         "AND starts_min < ? AND ? < ends_min ORDER BY starts_min LIMIT 1"
     )
     return store.fetchone(query, (*params, ends_min, starts_min))
+
+
+@dataclass(frozen=True)
+class TransitionSpec:
+    """One register's lifecycle vocabulary, table and audit words.
+
+    ``move`` runs the transition stated once for every register:
+    validate the target against the closed vocabulary, re-read the
+    row inside the mutation, judge the state machine, run the
+    register's own guard (second person, live children), then set
+    status and audit in the same transaction. Registers differ in
+    table, words and guard; the shape does not, so it lives here
+    beside update_status instead of being restated per register.
+    ``get`` re-reads the row both inside and after the mutation. The
+    audit action is ``{action_prefix}_{wanted}`` unless the prefix
+    carries a ``{wanted}`` placeholder of its own, or ends in
+    ``!`` for a literal action name.
+    """
+
+    statuses: tuple[str, ...]
+    transitions: dict[str, tuple[str, ...]]
+    table: str
+    label: str
+    action_prefix: str
+    entity: str
+
+    def move(
+        self,
+        store: Store,
+        actor: str | None,
+        target: str,
+        get: Callable[[], S],
+        audit_detail: Callable[[S, str], str],
+        guard: Callable[[str, S, str], None] | None = None,
+        extra_for: Callable[[str, S, str], dict[str, object]] | None = None,
+        *,
+        entity_id: Callable[[S], str] | None = None,
+    ) -> S:
+        identify = entity_id or (lambda row: str(vars(row)["reference"]))
+        wanted = values.require_choice(target, self.statuses, field="status")
+        with store.mutation(actor) as who:
+            record = get()
+            require_transition(
+                f"{self.label} {identify(record)}",
+                record.status,
+                wanted,
+                self.transitions,
+            )
+            if guard is not None:
+                guard(who, record, wanted)
+            update_status(
+                store,
+                who,
+                self.table,
+                record.id,
+                wanted,
+                (
+                    self.action_prefix.format(wanted=wanted)
+                    if "{" in self.action_prefix
+                    else self.action_prefix[:-1]
+                    if self.action_prefix.endswith("!")
+                    else f"{self.action_prefix}_{wanted}",
+                    self.entity,
+                    identify(record),
+                    audit_detail(record, wanted),
+                ),
+                extra_for(who, record, wanted) if extra_for is not None else None,
+            )
+        return get()
+
+
+def closing_extra(
+    outcome_note: str | None, closing: tuple[str, ...] | None = None
+) -> Callable[[str, S, str], dict[str, object]]:
+    """The closed_by/at/note columns every judged register stamps.
+
+    With ``closing`` named, only those moves stamp the columns;
+    other moves leave the row's closing fields untouched.
+    """
+
+    def extra(who: str, _record: S, wanted: str) -> dict[str, object]:
+        if closing is not None and wanted not in closing:
+            return {}
+        return {
+            "closed_by": who,
+            "closed_at": utc_now_iso(),
+            "outcome_note": outcome_note,
+        }
+
+    return extra
+
+
+def closing_evidence_extra(
+    evidence: str | Callable[[S], str], closing: tuple[str, ...]
+) -> Callable[[str, S, str], dict[str, object]]:
+    """Evidence plus closed_by/at, stamped only on closing moves.
+
+    Mitigations and improvement actions both close with evidence of
+    what changed; stating the stamp once keeps the two registers
+    from drifting on which moves count as closing.
+    """
+
+    def extra(who: str, record: S, wanted: str) -> dict[str, object]:
+        if wanted not in closing:
+            return {}
+        return {
+            "evidence": evidence(record) if callable(evidence) else evidence,
+            "closed_by": who,
+            "closed_at": utc_now_iso(),
+        }
+
+    return extra

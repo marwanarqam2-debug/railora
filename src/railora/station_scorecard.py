@@ -222,12 +222,10 @@ def _information(store: Store, station: str, first: str, last: str) -> values.Re
     )
 
 
-def station_scorecard(
-    store: Store, station_code: str, from_date: str, to_date: str
-) -> values.Report:
+@values.range_report
+def station_scorecard(store: Store, station_code: str, first: str, last: str) -> values.Report:
     """One station's judged components and weighted overall for a period."""
     scorecard_station = network.require_station_code(store, station_code)
-    first, last = values.year_range_text(from_date, to_date)
     components = {
         "staffing": _staffing(store, scorecard_station, first, last),
         "dispatch": _dispatch(store, scorecard_station, first, last),
@@ -256,7 +254,6 @@ def station_scorecard(
         )
     return {
         "station": scorecard_station,
-        **values.range_fields(first, last),
         "overall_score": overall,
         "overall_grade": scorecard_grade(overall),
         "judged_weight": judged_weight,
@@ -265,9 +262,9 @@ def station_scorecard(
     }
 
 
-def scorecard_report(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def scorecard_report(store: Store, first: str, last: str) -> values.Report:
     """Every station ranked by overall score, unjudged stations last."""
-    first, last = values.year_range_text(from_date, to_date)
     cards = [
         station_scorecard(store, station.code, first, last)
         for station in network.list_stations(store)
@@ -279,4 +276,4 @@ def scorecard_report(store: Store, from_date: str, to_date: str) -> values.Repor
             str(card["station"]),
         )
     )
-    return {**values.range_fields(first, last), "stations": cards}
+    return {"stations": cards}

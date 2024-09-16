@@ -18,8 +18,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import crew, incidents, records, signalling_protection, values
-from railora.errors import ConflictError, StateError, Transitions, require_transition
-from railora.store import Store, utc_now_iso
+from railora.errors import ConflictError, StateError, Transitions
+from railora.store import Store
 
 TRIGGER_KINDS = ("incident", "spad", "near_miss", "assault", "fatality", "other")
 CASE_STATUSES = ("open", "supporting", "returned", "closed")
@@ -210,12 +210,9 @@ def transition_support_case(
     phased = values.require_int_range(
         phased_return_days, field="phased_return_days", minimum=0, maximum=365
     )
-    with store.mutation(actor) as who:
-        subject_case = get_support_case(store, reference)
-        require_transition(
-            f"support case {subject_case.reference}", subject_case.status, wanted, _CASE_TRANSITIONS
-        )
-        if wanted == "returned":
+
+    def guard(_who: str, subject_case: SupportCase, move: str) -> None:
+        if move == "returned":
             if not return_to_work_on:
                 raise ConflictError(
                     "a return states the return-to-work date", code="support_return_date"
@@ -223,31 +220,42 @@ def transition_support_case(
             returned = values.parse_date(return_to_work_on, field="return date")
             if returned.isoformat() < subject_case.opened_on:
                 raise ConflictError(
-                    "return to work cannot precede the case opening", code="support_return_date"
+                    "return to work cannot precede the case opening",
+                    code="support_return_date",
                 )
-            store.execute(
-                "UPDATE crew_support_cases SET status = 'returned', "
-                "return_to_work_on = ?, phased_return_days = ? WHERE id = ?",
-                (returned.isoformat(), phased, subject_case.id),
+        if move == "closed" and subject_case.status != "returned" and not outcome_text:
+            raise ConflictError(
+                "closing support before a return states why", code="support_outcome"
             )
-        elif wanted == "closed":
-            if subject_case.status != "returned" and not outcome_text:
-                raise ConflictError(
-                    "closing support before a return states why", code="support_outcome"
-                )
-            store.execute(
-                "UPDATE crew_support_cases SET status = 'closed', closed_by = ?, "
-                "closed_at = ?, outcome_note = ? WHERE id = ?",
-                (who, utc_now_iso(), outcome_text, subject_case.id),
-            )
-        else:
-            store.execute(
-                "UPDATE crew_support_cases SET status = ? WHERE id = ?", (wanted, subject_case.id)
-            )
-        store.audit(
-            who, f"welfare.case_{wanted}", "support_case", subject_case.reference, outcome_text
-        )
-    return get_support_case(store, reference)
+
+    def extra(who: str, _case: SupportCase, move: str) -> dict[str, object]:
+        if move == "returned":
+            returned = values.parse_date(return_to_work_on or "", field="return date")
+            return {
+                "return_to_work_on": returned.isoformat(),
+                "phased_return_days": phased,
+            }
+        if move == "closed":
+            return records.closing_extra(outcome_text)(who, _case, move)
+        return {}
+
+    support_case_spec = records.TransitionSpec(
+        statuses=CASE_STATUSES,
+        transitions=_CASE_TRANSITIONS,
+        table="crew_support_cases",
+        label="support case",
+        action_prefix="welfare.case",
+        entity="support_case",
+    )
+    return support_case_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_support_case(store, reference),
+        lambda _row, _move: outcome_text,
+        guard,
+        extra,
+    )
 
 
 def case_detail(store: Store, reference: str) -> values.Report:
@@ -336,28 +344,17 @@ def transition_check(
     """Complete with an outcome, mark missed after due, or cancel."""
     wanted = values.require_choice(target, CHECK_STATUSES, field="status")
     note_text = values.optional_text(note, field="note", max_length=500)
-    with store.mutation(actor) as who:
-        subject_check = get_check(store, reference)
-        require_transition(
-            f"welfare check {subject_check.reference}",
-            subject_check.status,
-            wanted,
-            _CHECK_TRANSITIONS,
-        )
-        if wanted == "completed":
-            judged = values.require_choice(outcome or "", CHECK_OUTCOMES, field="outcome")
+
+    def guard(_who: str, subject_check: WelfareCheck, move: str) -> None:
+        if move == "completed":
+            values.require_choice(outcome or "", CHECK_OUTCOMES, field="outcome")
             completed = values.date_or_today(on_date, field="completed date")
             if completed.isoformat() < subject_check.due_on and not note_text:
                 raise ConflictError(
                     "completing a check before its due date states why it moved",
                     code="welfare_early_completion",
                 )
-            store.execute(
-                "UPDATE welfare_checks SET status = 'completed', outcome = ?, "
-                "checker = ?, completed_on = ?, note = ? WHERE id = ?",
-                (judged, who, completed.isoformat(), note_text, subject_check.id),
-            )
-        elif wanted == "missed":
+        if move == "missed":
             judged_on = values.date_or_today(on_date, field="on date")
             if judged_on.isoformat() <= subject_check.due_on:
                 raise ConflictError(
@@ -365,23 +362,35 @@ def transition_check(
                     f"until after {subject_check.due_on}",
                     code="welfare_not_missed",
                 )
-            store.execute(
-                "UPDATE welfare_checks SET status = 'missed', note = ? WHERE id = ?",
-                (note_text, subject_check.id),
-            )
-        else:
-            store.execute(
-                "UPDATE welfare_checks SET status = 'cancelled', note = ? WHERE id = ?",
-                (note_text, subject_check.id),
-            )
-        store.audit(
-            who,
-            f"welfare.check_{wanted}",
-            "welfare_check",
-            subject_check.reference,
-            note_text,
-        )
-    return get_check(store, reference)
+
+    def extra(who: str, _check: WelfareCheck, move: str) -> dict[str, object]:
+        if move != "completed":
+            return {"note": note_text}
+        completed = values.date_or_today(on_date, field="completed date")
+        return {
+            "outcome": values.require_choice(outcome or "", CHECK_OUTCOMES, field="outcome"),
+            "checker": who,
+            "completed_on": completed.isoformat(),
+            "note": note_text,
+        }
+
+    welfare_check_spec = records.TransitionSpec(
+        statuses=CHECK_STATUSES,
+        transitions=_CHECK_TRANSITIONS,
+        table="welfare_checks",
+        label="welfare check",
+        action_prefix="welfare.check",
+        entity="welfare_check",
+    )
+    return welfare_check_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_check(store, reference),
+        lambda _row, _move: note_text,
+        guard,
+        extra,
+    )
 
 
 def welfare_board(store: Store, on_date: str) -> values.Report:

@@ -1,0 +1,725 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "candidate_assessments": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "age_points": {
+            "type": "integer"
+          },
+          "assessed_by": {
+            "type": "string"
+          },
+          "assessed_on": {
+            "type": "string"
+          },
+          "benefit_cost_tenths": {
+            "type": "integer"
+          },
+          "candidate_reference": {
+            "type": "string"
+          },
+          "condition_points": {
+            "type": "integer"
+          },
+          "defect_points": {
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "total_points": {
+            "type": "integer"
+          },
+          "verdict": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "candidate_reference",
+          "assessed_on",
+          "condition_points",
+          "age_points",
+          "defect_points",
+          "benefit_cost_tenths",
+          "total_points",
+          "verdict",
+          "note",
+          "assessed_by"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "capital_allocations": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "amount_cents": {
+            "type": "integer"
+          },
+          "candidate_reference": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "programme_code": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tranche_reference": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reference",
+          "candidate_reference",
+          "tranche_reference",
+          "programme_code",
+          "year",
+          "amount_cents",
+          "amount",
+          "status",
+          "created_by"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "capital_spend": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "amount_cents": {
+            "type": "integer"
+          },
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "candidate_reference": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "invoice_ref": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "spent_on": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "candidate_reference",
+          "spent_on",
+          "kind",
+          "amount_cents",
+          "amount",
+          "invoice_ref",
+          "status",
+          "approved_by",
+          "created_by"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "counts": {
+      "type": "object"
+    },
+    "format": {
+      "type": "string"
+    },
+    "funding_tranches": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "allocated": {
+            "type": "string"
+          },
+          "allocated_cents": {
+            "type": "integer"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "amount_cents": {
+            "type": "integer"
+          },
+          "confirmed_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "expires_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "programme_code": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "unallocated": {
+            "type": "string"
+          },
+          "unallocated_cents": {
+            "type": "integer"
+          },
+          "year": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reference",
+          "programme_code",
+          "year",
+          "source",
+          "amount_cents",
+          "amount",
+          "status",
+          "expires_on",
+          "confirmed_by",
+          "note",
+          "created_by",
+          "allocated_cents",
+          "allocated",
+          "unallocated_cents",
+          "unallocated"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "lifecycle_profiles": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "annual_cost": {
+            "type": "string"
+          },
+          "annual_cost_cents": {
+            "type": "integer"
+          },
+          "asset_code": {
+            "type": "string"
+          },
+          "disposal_cost": {
+            "type": "string"
+          },
+          "disposal_cost_cents": {
+            "type": "integer"
+          },
+          "failure_cents_per_year": {
+            "type": "integer"
+          },
+          "failure_per_year": {
+            "type": "string"
+          },
+          "failure_per_year_cents": {
+            "type": "integer"
+          },
+          "inspection_cents_per_year": {
+            "type": "integer"
+          },
+          "inspection_per_year": {
+            "type": "string"
+          },
+          "inspection_per_year_cents": {
+            "type": "integer"
+          },
+          "maintenance_cents_per_year": {
+            "type": "integer"
+          },
+          "maintenance_per_year": {
+            "type": "string"
+          },
+          "maintenance_per_year_cents": {
+            "type": "integer"
+          },
+          "residual_value": {
+            "type": "string"
+          },
+          "residual_value_cents": {
+            "type": "integer"
+          },
+          "updated_by": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_code",
+          "maintenance_cents_per_year",
+          "maintenance_per_year",
+          "maintenance_per_year_cents",
+          "inspection_cents_per_year",
+          "inspection_per_year",
+          "inspection_per_year_cents",
+          "failure_cents_per_year",
+          "failure_per_year",
+          "failure_per_year_cents",
+          "residual_value_cents",
+          "residual_value",
+          "disposal_cost_cents",
+          "disposal_cost",
+          "updated_by",
+          "annual_cost_cents",
+          "annual_cost"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "programme_years": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "allocatable_cents": {
+            "type": "integer"
+          },
+          "allocated": {
+            "type": "string"
+          },
+          "allocated_cents": {
+            "type": "integer"
+          },
+          "budget": {
+            "type": "string"
+          },
+          "budget_cents": {
+            "type": "integer"
+          },
+          "contingency": {
+            "type": "string"
+          },
+          "contingency_bp": {
+            "type": "integer"
+          },
+          "contingency_cents": {
+            "type": "integer"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "funded": {
+            "type": "string"
+          },
+          "funded_cents": {
+            "type": "integer"
+          },
+          "headroom": {
+            "type": "string"
+          },
+          "headroom_cents": {
+            "type": "integer"
+          },
+          "over_allocated": {
+            "type": "boolean"
+          },
+          "programme_code": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "programme_code",
+          "year",
+          "budget_cents",
+          "budget",
+          "contingency_bp",
+          "status",
+          "created_by",
+          "allocated_cents",
+          "allocated",
+          "funded_cents",
+          "funded",
+          "contingency_cents",
+          "contingency",
+          "allocatable_cents",
+          "headroom_cents",
+          "headroom",
+          "over_allocated"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "programmes": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "budget": {
+            "type": "string"
+          },
+          "budget_cents": {
+            "type": "integer"
+          },
+          "closed_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "discount_rate_bp": {
+            "type": "integer"
+          },
+          "ends_year": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "span_years": {
+            "type": "integer"
+          },
+          "starts_year": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "years_budgeted": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "starts_year",
+          "ends_year",
+          "discount_rate_bp",
+          "status",
+          "approved_by",
+          "closed_on",
+          "created_by",
+          "years_budgeted",
+          "budget_cents",
+          "budget",
+          "span_years"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "renewal_candidates": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "allocated": {
+            "type": "string"
+          },
+          "allocated_cents": {
+            "type": "integer"
+          },
+          "annual_benefit": {
+            "type": "string"
+          },
+          "annual_benefit_cents": {
+            "type": "integer"
+          },
+          "asset_code": {
+            "type": "string"
+          },
+          "asset_kind": {
+            "type": "string"
+          },
+          "benefit_cost_tenths": {
+            "type": "integer"
+          },
+          "capacity_points": {
+            "type": "integer"
+          },
+          "completed_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "condition_grade": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "estimated_cost": {
+            "type": "string"
+          },
+          "estimated_cost_cents": {
+            "type": "integer"
+          },
+          "funding_gap_cents": {
+            "type": "integer"
+          },
+          "judged_points": {
+            "type": "integer"
+          },
+          "latest_total_points": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "latest_verdict": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payback_years_tenths": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "programme_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "reliability_points": {
+            "type": "integer"
+          },
+          "safety_points": {
+            "type": "integer"
+          },
+          "spent": {
+            "type": "string"
+          },
+          "spent_cents": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "target_year": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "asset_code",
+          "programme_code",
+          "title",
+          "reason",
+          "estimated_cost_cents",
+          "estimated_cost",
+          "annual_benefit_cents",
+          "annual_benefit",
+          "safety_points",
+          "reliability_points",
+          "capacity_points",
+          "target_year",
+          "status",
+          "completed_on",
+          "created_by",
+          "asset_kind",
+          "condition_grade",
+          "allocated_cents",
+          "allocated",
+          "spent_cents",
+          "spent",
+          "latest_total_points",
+          "latest_verdict",
+          "judged_points",
+          "benefit_cost_tenths",
+          "payback_years_tenths",
+          "funding_gap_cents"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "renewal_deferrals": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "approved_by": {
+            "type": "string"
+          },
+          "candidate_reference": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "deferred_on": {
+            "type": "string"
+          },
+          "from_year": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "risk_points": {
+            "type": "integer"
+          },
+          "to_year": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reference",
+          "candidate_reference",
+          "deferred_on",
+          "from_year",
+          "to_year",
+          "reason",
+          "risk_points",
+          "approved_by",
+          "created_by"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "renewal_possession_links": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate_reference": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "possession_date": {
+            "type": "string"
+          },
+          "possession_id": {
+            "type": "integer"
+          },
+          "possession_status": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "candidate_reference",
+          "possession_id",
+          "possession_date",
+          "section",
+          "possession_status",
+          "status",
+          "note",
+          "created_by"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "type": "integer"
+    },
+    "version": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "programmes",
+    "programme_years",
+    "funding_tranches",
+    "renewal_candidates",
+    "candidate_assessments",
+    "capital_allocations",
+    "renewal_possession_links",
+    "renewal_deferrals",
+    "lifecycle_profiles",
+    "capital_spend"
+  ],
+  "title": "Railora capital snapshot",
+  "type": "object"
+}

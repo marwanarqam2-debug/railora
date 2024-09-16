@@ -30,10 +30,10 @@ from railora import (
     invoicing_customers,
     records,
     values,
-    wagon_inspections,
+    wagon_fitness,
     wagons,
 )
-from railora.errors import ConflictError, Transitions, require_transition
+from railora.errors import ConflictError, Transitions
 from railora.store import Store
 
 LOAD_STATES = ("loaded", "empty")
@@ -193,7 +193,7 @@ def plan_assignment(store: Store, actor: str | None, draft: AssignmentDraft) -> 
         profile = wagons.require_compatible(
             store, draft.unit_code, hazard_class=hazard, weight_kg=weight
         )
-        wagon_inspections.require_fit(store, profile, depart)
+        wagon_fitness.require_fit(store, profile, depart)
         clash = _overlap(store, profile.unit_id, depart, arrive)
         if clash is not None:
             raise ConflictError(
@@ -258,42 +258,47 @@ def transition_assignment(
     """Move an assignment, stamping the actual date each step states."""
     wanted = values.require_choice(target, ASSIGNMENT_STATUSES, field="status")
     day = values.parse_date(on_date, field="on date") if on_date else date.today()
-    with store.mutation(actor) as who:
-        assignment = get_assignment(store, reference)
-        require_transition(
-            f"wagon assignment {assignment.reference}",
-            assignment.status,
-            wanted,
-            _TRANSITIONS,
-        )
-        stamps: dict[str, str] = {}
-        if wanted == "in_transit":
-            stamps["departed_on"] = day.isoformat()
-        elif wanted == "arrived":
-            if assignment.departed_on and day.isoformat() < assignment.departed_on:
-                raise ConflictError("arrival is before departure", code="assignment_arrival_date")
-            stamps["arrived_on"] = day.isoformat()
-        elif wanted == "released":
+
+    def guard(_who: str, assignment: WagonAssignment, move: str) -> None:
+        if (
+            move == "arrived"
+            and assignment.departed_on
+            and day.isoformat() < assignment.departed_on
+        ):
+            raise ConflictError("arrival is before departure", code="assignment_arrival_date")
+        if move == "released":
             arrived_on = assignment.arrived_on or day.isoformat()
             if day.isoformat() < arrived_on:
                 raise ConflictError("release is before arrival", code="assignment_release_date")
-            stamps["arrived_on"] = arrived_on
+
+    def extra(_who: str, assignment: WagonAssignment, move: str) -> dict[str, object]:
+        stamps: dict[str, object] = {}
+        if move == "in_transit":
+            stamps["departed_on"] = day.isoformat()
+        elif move == "arrived":
+            stamps["arrived_on"] = day.isoformat()
+        elif move == "released":
+            stamps["arrived_on"] = assignment.arrived_on or day.isoformat()
             stamps["released_on"] = day.isoformat()
-        assignments_sql = ", ".join(f"{column} = ?" for column in stamps)
-        store.execute(
-            "UPDATE wagon_assignments SET status = ?"  # noqa: S608
-            + (f", {assignments_sql}" if assignments_sql else "")
-            + " WHERE id = ?",
-            (wanted, *stamps.values(), assignment.id),
-        )
-        store.audit(
-            who,
-            f"wagon.assignment_{wanted}",
-            "wagon_assignment",
-            assignment.reference,
-            f"{assignment.unit_code} {day.isoformat()}",
-        )
-    return get_assignment(store, reference)
+        return stamps
+
+    assignment_spec = records.TransitionSpec(
+        statuses=ASSIGNMENT_STATUSES,
+        transitions=_TRANSITIONS,
+        table="wagon_assignments",
+        label="wagon assignment",
+        action_prefix="wagon.assignment",
+        entity="wagon_assignment",
+    )
+    return assignment_spec.move(
+        store,
+        actor,
+        wanted,
+        lambda: get_assignment(store, reference),
+        lambda row, _move: f"{row.unit_code} {day.isoformat()}",
+        guard,
+        extra,
+    )
 
 
 def assignment_detail(store: Store, reference: str) -> values.Report:
@@ -319,9 +324,9 @@ def assignment_detail(store: Store, reference: str) -> values.Report:
     }
 
 
-def cycle_times(store: Store, unit_code: str, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def cycle_times(store: Store, unit_code: str, first: str, last: str) -> values.Report:
     """One wagon's cycle: loaded, empty, dwell and turnaround days."""
-    first, last = values.year_range_text(from_date, to_date)
     profile = wagons.get_profile(store, unit_code)
     legs = [
         leg
@@ -346,7 +351,6 @@ def cycle_times(store: Store, unit_code: str, from_date: str, to_date: str) -> v
                 turnarounds.append(gap)
     total_days = loaded_days + empty_days + dwell_days
     return {
-        **values.range_fields(first, last),
         "wagon": profile.unit_code,
         "wagon_type": profile.wagon_type,
         "legs": len(legs),
@@ -372,9 +376,9 @@ def cycle_times(store: Store, unit_code: str, from_date: str, to_date: str) -> v
     }
 
 
-def flow_balance(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def flow_balance(store: Store, first: str, last: str) -> values.Report:
     """Loaded against empty legs by corridor, the repositioning bill."""
-    first, last = values.year_range_text(from_date, to_date)
     corridors: dict[tuple[str, str], values.Report] = {}
     for leg in list_assignments(store):
         if leg.status == "cancelled" or not (first <= leg.planned_depart_on <= last):
@@ -413,7 +417,6 @@ def flow_balance(store: Store, from_date: str, to_date: str) -> values.Report:
     loaded_total = sum(records.as_int(row["loaded_legs"]) for row in rows)
     empty_total = sum(records.as_int(row["empty_legs"]) for row in rows)
     return {
-        **values.range_fields(first, last),
         "corridors": rows,
         "loaded_legs": loaded_total,
         "empty_legs": empty_total,

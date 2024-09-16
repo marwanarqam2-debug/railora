@@ -94,11 +94,34 @@ def presented(fn: Callable[..., Presentable], *pos: str, **kw: str | None) -> Ha
     return lambda a, s: _invoke(fn, a, s, pos, kw).to_dict()  # type: ignore[attr-defined]
 
 
-def transition_handler(fn: object, target: str) -> Handler:
-    """One lifecycle leaf: transition the named record, present it."""
+def transition_handler(
+    fn: object, target: str, *, note: bool = False, evidence: bool = False
+) -> Handler:
+    """One lifecycle leaf: transition the named record, present it.
+
+    Every register's leaves restated the same lambda -- actor,
+    reference, target, optional note or evidence, present as
+    dict -- differing only in the domain function. Stating the
+    leaf once here keeps the wiring from drifting per register.
+    """
+    if note:
+        return lambda args, store: fn(  # type: ignore[operator]
+            store, args.actor, args.reference, target, note=args.note or ""
+        ).to_dict()
+    if evidence:
+        return lambda args, store: fn(  # type: ignore[operator]
+            store, args.actor, args.reference, target, evidence=args.evidence or ""
+        ).to_dict()
     return lambda args, store: fn(  # type: ignore[operator]
         store, args.actor, args.reference, target
     ).to_dict()
+
+
+def reference_transitions(
+    fn: object, pairs: tuple[tuple[str, str], ...], *, note: bool = False
+) -> dict[str, Handler]:
+    """Lifecycle leaves for one register, declared as name/status pairs."""
+    return {name: transition_handler(fn, status, note=note) for name, status in pairs}
 
 
 def listed_kwargs(fn: Callable[..., list[T]], *pos: str, **kw: str | None) -> Handler:

@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import errors, records, structures, values
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.errors import ConflictError, StateError, Transitions
 from railora.store import Store, utc_now_iso
 
 WORK_KINDS = ("remedial", "preventive", "renewal", "emergency")
@@ -162,25 +162,19 @@ def transition_work(
     date and actual cost, and closes the linked defect only when
     the completer explicitly says the remedy held.
     """
-    wanted = values.require_choice(target, WORK_STATUSES, field="status")
     day = values.parse_date(on_date, field="on") if on_date else None
     actual = (
         values.int_range(actual_cents, "actual_cents", 0, 10**11)
         if actual_cents is not None
         else None
     )
-    with store.mutation(actor) as who:
-        work = get_work(store, reference)
-        require_transition(f"work {work.reference}", work.status, wanted, _WORK_TRANSITIONS)
+
+    def guard(who: str, work: StructureWork, wanted: str) -> None:
         if wanted == "approved":
             errors.require_second_person(
                 who,
                 work.created_by,
                 "structure work must be approved by someone other than its planner",
-            )
-            store.execute(
-                "UPDATE structure_works SET status = 'approved', approved_by = ? WHERE id = ?",
-                (who, work.id),
             )
         elif wanted == "completed":
             if day is None or actual is None:
@@ -193,20 +187,38 @@ def transition_work(
                     "work cannot complete before its planned date",
                     code="structure_work_order",
                 )
-            store.execute(
-                "UPDATE structure_works SET status = 'completed', "
-                "completed_on = ?, actual_cents = ? WHERE id = ?",
-                (day.isoformat(), actual, work.id),
-            )
-            if close_defect and work.defect_id is not None:
+
+    def extra(who: str, work: StructureWork, wanted: str) -> dict[str, object]:
+        if wanted == "approved":
+            return {"approved_by": who}
+        if wanted == "completed":
+            if day is not None and close_defect and work.defect_id is not None:
                 store.execute(
                     "UPDATE structure_defects SET status = 'closed', "
                     "closed_on = ?, closed_by = ?, close_note = ? WHERE id = ?",
                     (day.isoformat(), who, f"remedied by {work.reference}", work.defect_id),
                 )
-        else:
-            store.execute("UPDATE structure_works SET status = ? WHERE id = ?", (wanted, work.id))
-        store.audit(
-            who, f"structure.work_{wanted}", "structure", work.structure_code, work.reference
-        )
-    return get_work(store, reference)
+            return {
+                "completed_on": day.isoformat() if day is not None else None,
+                "actual_cents": actual,
+            }
+        return {}
+
+    work_spec = records.TransitionSpec(
+        statuses=WORK_STATUSES,
+        transitions=_WORK_TRANSITIONS,
+        table="structure_works",
+        label="work",
+        action_prefix="structure.work_{wanted}",
+        entity="structure",
+    )
+    return work_spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_work(store, reference),
+        lambda work, _move: work.reference,
+        guard,
+        extra,
+        entity_id=lambda work: work.structure_code,
+    )

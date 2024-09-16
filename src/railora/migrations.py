@@ -12,14 +12,16 @@ and traction power), diagrams (57, train planning and unit
 diagramming) and passenger (58, passenger information and
 real-time running), performance (59, performance and
 punctuality management), welfare (60, crew fatigue,
-welfare and competence) and wagon (61, wagon fleet and
-freight terminal operations) -- so no file grows
+welfare and competence), wagon (61, wagon fleet and
+freight terminal operations) and capital (62, asset renewal
+and capital planning) -- so no file grows
 into a god file; the combined tuple is still applied in version order.
 """
 
 from __future__ import annotations
 
 from railora import migrations_sql as ms
+from railora.migrations_capital import CAPITAL_MIGRATIONS
 from railora.migrations_current import CURRENT_MIGRATIONS
 from railora.migrations_diagrams import DIAGRAM_MIGRATIONS
 from railora.migrations_fresh import FRESH_MIGRATIONS
@@ -395,4 +397,5 @@ MIGRATIONS = (
     + PERFORMANCE_MIGRATIONS
     + WELFARE_MIGRATIONS
     + WAGON_MIGRATIONS
+    + CAPITAL_MIGRATIONS
 )

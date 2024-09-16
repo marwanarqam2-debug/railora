@@ -347,7 +347,7 @@ class MigrationTests(ServiceTestCase):
     def test_v53_database_upgrades_to_current(self) -> None:
         upgraded = upgraded_store(self.tmp.name, upto=53)
         try:
-            self.assertEqual(upgraded.schema_version, 61)
+            self.assertEqual(upgraded.schema_version, 62)
             names = table_names(upgraded)
             for table in (
                 "cleaning_inspections",
@@ -373,7 +373,7 @@ class MigrationTests(ServiceTestCase):
 
     def test_crossing_register_survives_reopen(self) -> None:
         build_crossing(self.store)
-        self.assertEqual(self.store.schema_version, 61)
+        self.assertEqual(self.store.schema_version, 62)
         self.assertEqual(crossings.get_crossing(self.store, "LC1").kind, "passive")
 
 

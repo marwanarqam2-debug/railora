@@ -15,18 +15,6 @@ from railora import cli_handlers as handlers
 from railora.store import Store
 
 
-def _report_transition(target: str) -> handlers.Handler:
-    return lambda args, store: reports.transition_report(
-        store, args.actor, args.reference, target, note=args.note or ""
-    ).to_dict()
-
-
-def _mitigation_transition(target: str) -> handlers.Handler:
-    return lambda args, store: reports.transition_mitigation(
-        store, args.actor, args.reference, target, evidence=args.evidence or ""
-    ).to_dict()
-
-
 def _check_transition(target: str) -> handlers.Handler:
     return lambda args, store: crew_welfare.transition_check(
         store,
@@ -106,10 +94,14 @@ WELFARE_COMMANDS: dict[str, handlers.Handler] = {
         reports.list_reports, crew_code="crew", status=None, severity=None, source=None
     ),
     "report-show": handlers.call(reports.report_detail, "reference"),
-    "report-triage": _report_transition("triaged"),
-    "report-mitigating": _report_transition("mitigating"),
-    "report-close": _report_transition("closed"),
-    "report-withdraw": _report_transition("withdrawn"),
+    "report-triage": handlers.transition_handler(reports.transition_report, "triaged", note=True),
+    "report-mitigating": handlers.transition_handler(
+        reports.transition_report, "mitigating", note=True
+    ),
+    "report-close": handlers.transition_handler(reports.transition_report, "closed", note=True),
+    "report-withdraw": handlers.transition_handler(
+        reports.transition_report, "withdrawn", note=True
+    ),
     "mitigation-add": lambda args, store: reports.add_mitigation(
         store,
         args.actor,
@@ -119,9 +111,15 @@ WELFARE_COMMANDS: dict[str, handlers.Handler] = {
     "mitigations": handlers.listed_kwargs(
         reports.list_mitigations, report_reference="report", status=None, kind=None
     ),
-    "mitigation-start": _mitigation_transition("in_progress"),
-    "mitigation-done": _mitigation_transition("done"),
-    "mitigation-cancel": _mitigation_transition("cancelled"),
+    "mitigation-start": handlers.transition_handler(
+        reports.transition_mitigation, "in_progress", evidence=True
+    ),
+    "mitigation-done": handlers.transition_handler(
+        reports.transition_mitigation, "done", evidence=True
+    ),
+    "mitigation-cancel": handlers.transition_handler(
+        reports.transition_mitigation, "cancelled", evidence=True
+    ),
     "overdue": handlers.call(reports.overdue_mitigations, "on_date"),
     "case-open": _open_case,
     "cases": handlers.listed_kwargs(

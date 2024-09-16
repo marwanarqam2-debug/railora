@@ -13,6 +13,12 @@ from json import loads as json_loads
 from pathlib import Path
 
 from railora import (
+    assets,
+    capital,
+    capital_candidates,
+    capital_delivery,
+    capital_funding,
+    capital_scoring,
     crew,
     crew_reports,
     crew_roster,
@@ -679,3 +685,175 @@ def table_names(store: Store) -> set[str]:
     return {
         row["name"] for row in store.fetchall("SELECT name FROM sqlite_master WHERE type = 'table'")
     }
+
+
+def build_capital_stage(store: Store) -> None:
+    """Network, three assets of differing age, an approved programme.
+
+    RAIL1 is critical and past its 30-year life, PTS1 poor and
+    near expiry, SIG1 good and young; CP27 budgets 2027-2028 at
+    five million a year with a confirmed grant tranche in 2027,
+    so candidate, scoring and allocation suites share one stage.
+    """
+    build_network(store)
+    assets.register_asset(
+        store,
+        "sam",
+        "RAIL1",
+        kind="rail",
+        name="Up line rail",
+        section_from="ALP",
+        section_to="BRK",
+        condition_grade="critical",
+        installed_on="1990-01-01",
+        renewal_cost_cents=100_000_00,
+    )
+    assets.register_asset(
+        store,
+        "sam",
+        "PTS1",
+        kind="points",
+        name="Alpine points",
+        station_code="ALP",
+        condition_grade="poor",
+        installed_on="2010-01-01",
+        renewal_cost_cents=40_000_00,
+    )
+    assets.register_asset(
+        store,
+        "sam",
+        "SIG1",
+        kind="signalling",
+        name="Alpine signalling",
+        station_code="ALP",
+        condition_grade="good",
+        installed_on="2024-01-01",
+        renewal_cost_cents=60_000_00,
+    )
+    capital.create_programme(
+        store,
+        "sam",
+        "CP27",
+        name="Renewals 2027-2028",
+        starts_year=2027,
+        ends_year=2028,
+    )
+    capital.set_year_budget(store, "sam", "CP27", 2027, budget_cents=500_000_00)
+    capital.set_year_budget(store, "sam", "CP27", 2028, budget_cents=500_000_00)
+    capital.set_programme_status(store, "pat", "CP27", "active")
+    tranche = capital_funding.pledge_tranche(
+        store,
+        "sam",
+        capital_funding.TrancheDraft("CP27", 2027, "grant", 400_000_00, expires_on="2027-12-31"),
+    )
+    capital_funding.set_tranche_status(store, "pat", tranche.reference, "confirmed")
+
+
+class CapitalTestCase(RailoraTestCase):
+    """The capital stage: assets, programme, confirmed grant."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        build_capital_stage(self.store)
+
+    def second_section_asset(self) -> None:
+        """A second rail asset on ALP-BRK, for bundle judgement."""
+        assets.register_asset(
+            self.store,
+            "sam",
+            "RAIL2",
+            kind="rail",
+            name="Down line rail",
+            section_from="ALP",
+            section_to="BRK",
+            condition_grade="poor",
+            installed_on="1995-06-01",
+            renewal_cost_cents=50_000_00,
+        )
+
+    def tranche(self) -> capital_funding.FundingTranche:
+        return capital_funding.list_tranches(self.store, status="confirmed")[0]
+
+    def candidate(
+        self, asset_code: str = "RAIL1", **kwargs: object
+    ) -> capital_candidates.Candidate:
+        defaults: dict[str, object] = {
+            "title": f"Renew {asset_code}",
+            "reason": "life_expired",
+            "annual_benefit_cents": 20_000_00,
+            "safety_points": 80,
+            "reliability_points": 60,
+            "capacity_points": 20,
+            "target_year": 2027,
+            "programme_code": "CP27",
+        }
+        draft = capital_candidates.CandidateDraft(
+            asset_code=asset_code,
+            **{**defaults, **kwargs},  # type: ignore[arg-type]
+        )
+        return capital_candidates.propose_candidate(self.store, "sam", draft)
+
+    def approved_candidate(
+        self, asset_code: str = "RAIL1", **kwargs: object
+    ) -> capital_candidates.Candidate:
+        candidate = self.candidate(asset_code, **kwargs)
+        capital_scoring.assess_candidate(self.store, "sam", candidate.reference, on_date=DAY)
+        return capital_candidates.set_candidate_status(
+            self.store, "pat", candidate.reference, "approved"
+        )
+
+    def defer_verdict_candidate(self) -> capital_candidates.Candidate:
+        """A young, good asset proposed with no benefit or points."""
+        return self.candidate(
+            "SIG1",
+            reason="obsolescence",
+            annual_benefit_cents=0,
+            safety_points=0,
+            reliability_points=0,
+            capacity_points=0,
+        )
+
+    def defer(
+        self, candidate: capital_candidates.Candidate, *, to_year: int = 2028
+    ) -> capital_candidates.Candidate:
+        draft = capital_candidates.DeferralDraft(
+            to_year=to_year, on_date=DAY, reason="grant reprofiled", risk_points=45
+        )
+        return capital_candidates.defer_candidate(self.store, "pat", candidate.reference, draft)
+
+    def allocate(
+        self, candidate: capital_candidates.Candidate, amount_cents: int
+    ) -> capital_delivery.Allocation:
+        return capital_delivery.allocate(
+            self.store,
+            "sam",
+            candidate.reference,
+            self.tranche().reference,
+            amount_cents=amount_cents,
+        )
+
+    def allocate_from(
+        self,
+        candidate: capital_candidates.Candidate,
+        tranche: capital_funding.FundingTranche,
+        amount_cents: int,
+    ) -> capital_delivery.Allocation:
+        return capital_delivery.allocate(
+            self.store,
+            "sam",
+            candidate.reference,
+            tranche.reference,
+            amount_cents=amount_cents,
+        )
+
+    def link(
+        self, candidate: capital_candidates.Candidate, possession_id: int, **kwargs: str
+    ) -> capital_delivery.PossessionLink:
+        return capital_delivery.link_possession(
+            self.store, "sam", candidate.reference, possession_id, **kwargs
+        )
+
+    def spend(
+        self, candidate: capital_candidates.Candidate, draft: capital_delivery.SpendDraft
+    ) -> capital_delivery.Spend:
+        return capital_delivery.record_spend(self.store, "sam", candidate.reference, draft)

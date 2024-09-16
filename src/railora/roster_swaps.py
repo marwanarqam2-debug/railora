@@ -235,7 +235,8 @@ def cancel_swap(store: Store, actor: str | None, reference: str) -> values.Repor
     return _decide_swap(store, actor, reference, decision="cancelled", note=None)
 
 
-def fatigue_report(store: Store, from_date: str, to_date: str) -> values.Report:
+@values.range_report
+def fatigue_report(store: Store, start: date, end: date) -> values.Report:
     """Fatigue score per member from the roster payroll also prices.
 
     Score points are transparent arithmetic, not a black box: one per
@@ -243,7 +244,6 @@ def fatigue_report(store: Store, from_date: str, to_date: str) -> values.Report:
     four, and one per weekly hour beyond forty. Payslip minutes priced
     in the range ride along so fatigue and pay can be read together.
     """
-    start, end = values.year_range(from_date, to_date)
     scored_members: list[values.Report] = []
     for member in crew.list_members(store):
         duties = [
@@ -300,13 +300,11 @@ def fatigue_report(store: Store, from_date: str, to_date: str) -> values.Report:
     scored_members.sort(
         key=lambda item: (-records.as_int(item["fatigue_score"]), str(item["crew"]))
     )
-    return values.range_entry(
-        start,
-        end,
-        members=scored_members,
-        flagged=sum(1 for item in scored_members if item["band"] in ("high", "severe")),
-        partial=any(item["band"] in ("high", "severe") for item in scored_members),
-    )
+    return {
+        "members": scored_members,
+        "flagged": sum(1 for item in scored_members if item["band"] in ("high", "severe")),
+        "partial": any(item["band"] in ("high", "severe") for item in scored_members),
+    }
 
 
 def escalation_report(store: Store, from_date: str, to_date: str, *, on_date: str) -> values.Report:
