@@ -94,7 +94,13 @@ class CorporateAccount(records.Record):
 
 # The exposure subqueries are literals above; nothing caller-supplied
 # reaches the SQL text.
-_ACCOUNT_SELECT = f"SELECT a.*, {_EXPOSURE_SQL} AS exposure_cents, {_PENDING_SQL} AS pending_cents FROM corporate_accounts a "  # noqa: S608
+_ACCOUNT_SELECT = (
+    "SELECT a.*, "  # noqa: S608
+    + _EXPOSURE_SQL
+    + " AS exposure_cents, "
+    + _PENDING_SQL
+    + " AS pending_cents FROM corporate_accounts a "
+)
 _account_from_row = records.row_factory(CorporateAccount)
 
 get_account = records.key_getter(
