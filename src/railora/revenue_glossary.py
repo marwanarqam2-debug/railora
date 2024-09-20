@@ -1,0 +1,274 @@
+"""Revenue management glossary: terms as the code enforces them.
+
+Split from :mod:`railora.revenue_reference` beside the handbook;
+each term is pinned to the meaning refusals, quotes and boards use,
+so the revenue desk, the booking desk and finance argue from one
+vocabulary.
+"""
+
+from __future__ import annotations
+
+import railora.reference_table as reference_table
+import railora.values as values
+
+GLOSSARY: dict[str, values.Report] = reference_table.glossary_table(
+    {
+        "fare_product": (
+            "fare product",
+            (
+                "The base price of a leg: base plus per-zone, first class by "
+                "percentage. A catalogue entry offers it; the product itself "
+                "has no channel, validity or advance terms."
+            ),
+        ),
+        "catalogue_entry": (
+            "catalogue entry",
+            (
+                "One fare product offered through one channel and class scope, "
+                "inside a validity window, bought a stated number of days "
+                "ahead, at a stated discount. Draft, active or retired."
+            ),
+        ),
+        "channel": (
+            "channel",
+            (
+                "Where an entry sells: station, online, mobile, corporate, "
+                "agent, or all. A quote through the wrong channel refuses by "
+                "name."
+            ),
+        ),
+        "advance_window": (
+            "advance window",
+            (
+                "The days of notice an entry requires: bought at least the "
+                "minimum and at most the maximum days before travel."
+            ),
+        ),
+        "refund_policy": (
+            "refund policy",
+            (
+                "A named ladder of hour tiers an operator states and a second "
+                "person activates; catalogue entries point at the promise "
+                "they sell against."
+            ),
+        ),
+        "policy_tier": (
+            "policy tier",
+            (
+                "One rung: at least this many hours before departure, refund "
+                "this share and charge this exchange fee. One rung per hour."
+            ),
+        ),
+        "pricing_rule": (
+            "pricing rule",
+            (
+                "A signed basis-point adjustment to one entry's price when "
+                "its condition holds, applied in priority order after the "
+                "catalogue discount."
+            ),
+        ),
+        "threshold": (
+            "threshold",
+            (
+                "What a rule's condition measures: load basis points for "
+                "demand, peak and offpeak; notice days in hundredths for "
+                "advance; party size in hundredths for group."
+            ),
+        ),
+        "load_factor": (
+            "load factor",
+            (
+                "Live tickets over capacity -- stated inventory where it "
+                "exists, else formation seats -- in basis points, judged at "
+                "quote time."
+            ),
+        ),
+        "managed_quote": (
+            "managed quote",
+            (
+                "A leg priced through catalogue discount and live rules, "
+                "every step stated, held between the price floor and ceiling "
+                "shares of the undiscounted leg price."
+            ),
+        ),
+        "price_floor": (
+            "price floor",
+            (
+                "The smallest share of the leg price dynamic pricing may "
+                "reach; discount rules compounding past it are bound there "
+                "and the quote says so."
+            ),
+        ),
+        "price_ceiling": (
+            "price ceiling",
+            (
+                "The largest multiple of the leg price surcharges may reach; "
+                "demand answers, it does not triple by accident."
+            ),
+        ),
+        "price_ladder": (
+            "price ladder",
+            (
+                "The same entry quoted as the train fills, beside the "
+                "recommended adjustment at each load; monotonic is healthy."
+            ),
+        ),
+        "advance_quota": (
+            "advance quota",
+            (
+                "At most this many seats on one service and class sell under "
+                "one entry, however much inventory remains."
+            ),
+        ),
+        "quota_sold": (
+            "quota sold",
+            (
+                "Live tickets on the entry's fare, service, date and class, "
+                "derived at read time; a refund hands the seat back."
+            ),
+        ),
+        "corporate_account": (
+            "corporate account",
+            (
+                "A company travelling on account at a stated discount, "
+                "inside a credit limit, on stated terms, optionally linked "
+                "to the freight customer who is billed."
+            ),
+        ),
+        "exposure": (
+            "exposure",
+            (
+                "Pending plus invoiced corporate charges: what the account "
+                "owes the railway right now, against its credit limit."
+            ),
+        ),
+        "headroom": (
+            "headroom",
+            (
+                "Credit limit minus exposure; a charge must fit inside it "
+                "or the account stops travelling on account until it pays."
+            ),
+        ),
+        "corporate_charge": (
+            "corporate charge",
+            (
+                "One amount raised against an account, priced from a ticket "
+                "through its discount or stated outright, pending, invoiced, "
+                "paid or void."
+            ),
+        ),
+        "revenue_operator": (
+            "revenue operator",
+            (
+                "A railway sharing through-ticket revenue: the home operator "
+                "and the neighbours whose metals a through ticket rides."
+            ),
+        ),
+        "allocation_agreement": (
+            "allocation agreement",
+            (
+                "One operator's dated share of ticket revenue, network-wide "
+                "or on one leg; one live share per operator and scope."
+            ),
+        ),
+        "allocation_run": (
+            "allocation run",
+            (
+                "One period's retained revenue frozen line by line per "
+                "operator, approved by a second person and settled dated."
+            ),
+        ),
+        "retained_revenue": (
+            "retained revenue",
+            (
+                "What tickets actually kept: price plus class and exchange "
+                "fees, and for refunded tickets what the ladder retained. "
+                "The figure splits and forecasts judge."
+            ),
+        ),
+        "rounding_remainder": (
+            "rounding remainder",
+            (
+                "The cents left when shares are rounded half-up, given to "
+                "the largest share so lines sum to the total exactly."
+            ),
+        ),
+        "revenue_forecast": (
+            "revenue forecast",
+            (
+                "Expected tickets and revenue for a period on a named basis "
+                "with claimed confidence, judged against retained actuals."
+            ),
+        ),
+        "forecast_accuracy": (
+            "forecast accuracy",
+            (
+                "One minus the relative error against actuals, in basis "
+                "points; confidence is met when accuracy reaches the claim."
+            ),
+        ),
+        "evasion_survey": (
+            "evasion survey",
+            (
+                "Tickets checked and found invalid at the average fare "
+                "evaded; accepted surveys are the quoted leakage figure."
+            ),
+        ),
+        "invalid_rate": (
+            "invalid rate",
+            (
+                "Invalid tickets as basis points of checked, in a survey or "
+                "in the inspection register's observed counts."
+            ),
+        ),
+        "estimated_leakage": (
+            "estimated leakage",
+            (
+                "Retained revenue scaled by the survey invalid rate: the "
+                "fare money evasion is estimated to have taken in a period."
+            ),
+        ),
+        "penalty_recovery": (
+            "penalty recovery",
+            (
+                "Paid penalty notices and late fees, set beside estimated "
+                "leakage so enforcement argues from both figures."
+            ),
+        ),
+        "refund_exposure": (
+            "refund exposure",
+            (
+                "Net paid value of sold tickets still to travel on "
+                "refundable fares: the ceiling a disruption day could claim."
+            ),
+        ),
+        "revenue_mix": (
+            "revenue mix",
+            (
+                "The period's money by stream -- tickets, passes, freight, "
+                "penalties, corporate -- with each stream's share."
+            ),
+        ),
+        "yield": (
+            "yield",
+            (
+                "Retained revenue per ticket and per available seat: what "
+                "the timetable earns, not merely what it sells."
+            ),
+        ),
+        "basis_point": (
+            "basis point",
+            (
+                "A hundredth of a percent. Discounts, shares, load and "
+                "confidence are integer basis points, exact by hand."
+            ),
+        ),
+        "snapshot_contract": (
+            "snapshot contract",
+            (
+                "Every revenue register's fields and JSON types, validated "
+                "before export; unknown fields are violations."
+            ),
+        ),
+    }
+)
