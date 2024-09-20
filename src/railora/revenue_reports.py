@@ -18,12 +18,12 @@ from datetime import date, timedelta
 from railora import (
     records,
     revenue,
-    revenue_allocation as allocation,
-    revenue_corporate as corporate,
-    revenue_pricing as pricing,
-    revenue_quotas as quotas,
     values,
 )
+from railora import revenue_allocation as allocation
+from railora import revenue_corporate as corporate
+from railora import revenue_pricing as pricing
+from railora import revenue_quotas as quotas
 from railora.store import Store
 
 
