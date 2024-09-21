@@ -243,8 +243,8 @@ class PricingTest(RevenueTestCase):
     def test_price_floor_binds(self) -> None:
         self.add_rule(kind="loyalty", threshold_bp=0, adjustment_bp=-9000, priority=10)
         self.add_rule(
-            kind="corporate",
-            threshold_bp=0,
+            kind="advance",
+            threshold_bp=2100,
             adjustment_bp=-9000,
             priority=20,
             name="Early",
