@@ -433,4 +433,11 @@ REFERENCE_TABLES = (
     "renewal_possession_links",
     "renewal_deferrals",
     "capital_spend",
+    "pricing_rules",
+    "advance_quotas",
+    "corporate_charges",
+    "allocation_agreements",
+    "allocation_runs",
+    "revenue_forecasts",
+    "evasion_surveys",
 )

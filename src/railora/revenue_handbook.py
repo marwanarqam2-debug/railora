@@ -165,7 +165,8 @@ HANDBOOK: dict[str, values.Report] = reference_table.handbook_table(
                 "points before a run can be built on them."
             ),
             (
-                "revenue agreement-create HOME --share-bp 7000 --valid-from 2027-01-01 --valid-to 2027-12-31"
+                "revenue agreement-create HOME --share-bp 7000 "
+                "--valid-from 2027-01-01 --valid-to 2027-12-31"
             ),
         ),
         "building_an_allocation_run": (
