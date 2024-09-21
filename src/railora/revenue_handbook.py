@@ -57,7 +57,7 @@ HANDBOOK: dict[str, values.Report] = reference_table.handbook_table(
             ),
             (
                 'revenue catalogue-create ADV21 --fare STD --title "Advance 21" '
-                "--from 2027-01-01 --to 2027-12-31 --channel online "
+                "--valid-from 2027-01-01 --valid-to 2027-12-31 --channel online "
                 "--advance-min 21 --discount-bp 3000 --policy FLEX"
             ),
         ),
@@ -164,7 +164,9 @@ HANDBOOK: dict[str, values.Report] = reference_table.handbook_table(
                 "shares covering a period must sum to the whole 10000 basis "
                 "points before a run can be built on them."
             ),
-            ("revenue agreement-create HOME --share-bp 7000 --from 2027-01-01 --to 2027-12-31"),
+            (
+                "revenue agreement-create HOME --share-bp 7000 --valid-from 2027-01-01 --valid-to 2027-12-31"
+            ),
         ),
         "building_an_allocation_run": (
             "Building and settling an allocation run",

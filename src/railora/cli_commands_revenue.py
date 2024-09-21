@@ -1,0 +1,294 @@
+"""Revenue command dispatch: catalogue to evasion board."""
+
+from __future__ import annotations
+
+import argparse
+
+import railora.revenue as revenue
+import railora.revenue_allocation as allocation
+import railora.revenue_analytics as analytics
+import railora.revenue_contract as contract
+import railora.revenue_corporate as corporate
+import railora.revenue_pricing as pricing
+import railora.revenue_quotas as quotas
+import railora.revenue_reference as reference
+import railora.revenue_reports as reports
+from railora import cli_handlers as handlers
+from railora.store import Store
+from railora.values import parse_money_cents
+
+
+def _money(text: str | None, field: str) -> int:
+    return parse_money_cents(text, field=field) if text else 0
+
+
+def _catalogue_create(args: argparse.Namespace, store: Store) -> object:
+    draft = revenue.CatalogueDraft(
+        code=args.code,
+        fare_code=args.fare,
+        title=args.title,
+        valid_from=args.valid_from,
+        valid_to=args.valid_to,
+        channel=args.channel or "all",
+        travel_class=args.travel_class or "any",
+        advance_min_days=args.advance_min or 0,
+        advance_max_days=(
+            revenue.MAX_ADVANCE_DAYS if args.advance_max is None else args.advance_max
+        ),
+        discount_bp=args.discount_bp or 0,
+        refund_policy_code=args.policy,
+    )
+    return revenue.create_entry(store, args.actor, draft).to_dict()
+
+
+def _quote(args: argparse.Namespace, store: Store) -> object:
+    request = pricing.QuoteRequest(
+        catalogue_code=args.code,
+        origin=args.origin,
+        destination=args.destination,
+        travel_date=args.travel,
+        purchase_date=args.purchase,
+        travel_class=args.travel_class or "standard",
+        channel=args.channel or "online",
+        party_size=args.party or 1,
+        loyalty_member=args.loyalty,
+        service_code=args.service,
+        load_bp=args.load_bp,
+        departure_hour=args.departure_hour,
+    )
+    return pricing.managed_quote(store, request)
+
+
+def _rule_create(args: argparse.Namespace, store: Store) -> object:
+    draft = pricing.RuleDraft(
+        catalogue_code=args.code,
+        name=args.name,
+        kind=args.kind,
+        adjustment_bp=args.adjustment_bp,
+        priority=args.priority,
+        threshold_bp=args.threshold_bp or 0,
+    )
+    return pricing.create_rule(store, args.actor, draft).to_dict()
+
+
+def _quota_create(args: argparse.Namespace, store: Store) -> object:
+    draft = quotas.QuotaDraft(
+        catalogue_code=args.code,
+        service_code=args.service,
+        service_date=args.date,
+        quota_seats=args.seats,
+        travel_class=args.travel_class or "standard",
+    )
+    return quotas.create_quota(store, args.actor, draft).to_dict()
+
+
+def _account_create(args: argparse.Namespace, store: Store) -> object:
+    draft = corporate.AccountDraft(
+        code=args.code,
+        name=args.name,
+        credit_limit_cents=parse_money_cents(args.limit, field="limit"),
+        discount_bp=args.discount_bp or 0,
+        terms_days=30 if args.terms is None else args.terms,
+        freight_customer_code=args.customer,
+    )
+    return corporate.create_account(store, args.actor, draft).to_dict()
+
+
+def _agreement_create(args: argparse.Namespace, store: Store) -> object:
+    draft = allocation.AgreementDraft(
+        operator_code=args.operator,
+        share_bp=args.share_bp,
+        valid_from=args.valid_from,
+        valid_to=args.valid_to,
+        origin_code=args.origin,
+        destination_code=args.destination,
+    )
+    return allocation.create_agreement(store, args.actor, draft).to_dict()
+
+
+def _forecast_create(args: argparse.Namespace, store: Store) -> object:
+    draft = allocation.ForecastDraft(
+        period_from=args.from_date,
+        period_to=args.to_date,
+        basis=args.basis,
+        expected_tickets=args.tickets,
+        expected_cents=parse_money_cents(args.amount, field="amount"),
+        confidence_bp=5000 if args.confidence_bp is None else args.confidence_bp,
+        note=args.note or "",
+    )
+    return allocation.create_forecast(store, args.actor, draft).to_dict()
+
+
+def _survey_record(args: argparse.Namespace, store: Store) -> object:
+    draft = allocation.SurveyDraft(
+        surveyed_on=args.on_date,
+        checked_count=args.checked,
+        invalid_count=args.invalid,
+        average_fare_cents=parse_money_cents(args.average_fare, field="average_fare"),
+        station_code=args.station,
+        note=args.note or "",
+    )
+    return allocation.record_survey(store, args.actor, draft).to_dict()
+
+
+def _code_status(fn: object, target: str) -> handlers.Handler:
+    return lambda args, store: fn(store, args.actor, args.code, target).to_dict()  # type: ignore[operator]
+
+
+REVENUE_COMMANDS: dict[str, handlers.Handler] = {
+    "policy-create": lambda args, store: revenue.create_policy(
+        store, args.actor, args.code, name=args.name
+    ).to_dict(),
+    "policy-activate": _code_status(revenue.set_policy_status, "active"),
+    "policy-retire": _code_status(revenue.set_policy_status, "retired"),
+    "policies": handlers.listed_kwargs(revenue.list_policies, status=None),
+    "tier-add": lambda args, store: revenue.add_tier(
+        store,
+        args.actor,
+        args.code,
+        min_hours=args.min_hours,
+        refund_bp=args.refund_bp,
+        exchange_fee_cents=_money(args.exchange_fee, "exchange_fee"),
+    ).to_dict(),
+    "tiers": handlers.listed_kwargs(revenue.list_tiers, policy_code="policy"),
+    "refund-quote": lambda args, store: revenue.refund_quote(
+        store,
+        args.code,
+        amount_cents=parse_money_cents(args.amount, field="amount"),
+        hours_before=args.hours,
+    ),
+    "catalogue-create": _catalogue_create,
+    "catalogue-activate": lambda args, store: revenue.set_entry_status(
+        store, args.actor, args.code, "active", on_date=args.on_date
+    ).to_dict(),
+    "catalogue-retire": lambda args, store: revenue.set_entry_status(
+        store, args.actor, args.code, "retired", on_date=args.on_date
+    ).to_dict(),
+    "catalogue": lambda args, store: handlers.dicts(
+        revenue.list_entries(
+            store,
+            status=args.status,
+            channel=args.channel,
+            travel_class=args.travel_class,
+            fare_code=args.fare,
+        )
+    ),
+    "entry": handlers.call(revenue.entry_detail, "code"),
+    "quote": _quote,
+    "ladder": lambda args, store: pricing.price_ladder(
+        store,
+        args.code,
+        origin=args.origin,
+        destination=args.destination,
+        travel_date=args.travel,
+    ),
+    "rule-create": _rule_create,
+    **handlers.reference_transitions(
+        pricing.set_rule_status,
+        (("rule-activate", "active"), ("rule-retire", "retired")),
+    ),
+    "rules": handlers.listed_kwargs(
+        pricing.list_rules, catalogue_code="catalogue", status=None, kind=None
+    ),
+    "quota-create": _quota_create,
+    **handlers.reference_transitions(
+        quotas.set_quota_status,
+        (("quota-close", "closed"), ("quota-reopen", "open")),
+    ),
+    "quotas": lambda args, store: handlers.dicts(
+        quotas.list_quotas(
+            store,
+            catalogue_code=args.catalogue,
+            service_code=args.service,
+            service_date=args.date,
+            travel_class=args.travel_class,
+            status=args.status,
+        )
+    ),
+    "quota-check": lambda args, store: quotas.check_quota(
+        store,
+        args.code,
+        args.service,
+        args.date,
+        travel_class=args.travel_class or "standard",
+        seats=args.seats or 1,
+    ),
+    "account-create": _account_create,
+    "account-activate": _code_status(corporate.set_account_status, "active"),
+    "account-suspend": _code_status(corporate.set_account_status, "suspended"),
+    "account-close": _code_status(corporate.set_account_status, "closed"),
+    "accounts": handlers.listed_kwargs(corporate.list_accounts, status=None),
+    "statement": handlers.call(corporate.account_statement, "code", on_date=None),
+    "charge-raise": lambda args, store: corporate.raise_charge(
+        store,
+        args.actor,
+        args.code,
+        amount_cents=(parse_money_cents(args.amount, field="amount") if args.amount else None),
+        ticket_reference=args.ticket,
+        charged_on=args.on_date,
+        note=args.note or "",
+    ).to_dict(),
+    "charge-invoice": lambda args, store: corporate.set_charge_status(
+        store, args.actor, args.reference, "invoiced", invoice_reference=args.invoice
+    ).to_dict(),
+    "charge-pay": handlers.transition_handler(corporate.set_charge_status, "paid", note=True),
+    "charge-void": handlers.transition_handler(corporate.set_charge_status, "void", note=True),
+    "charges": handlers.listed_kwargs(corporate.list_charges, account_code="account", status=None),
+    "operator-create": lambda args, store: allocation.create_operator(
+        store, args.actor, args.code, name=args.name
+    ).to_dict(),
+    "operator-activate": _code_status(allocation.set_operator_status, "active"),
+    "operator-deactivate": _code_status(allocation.set_operator_status, "inactive"),
+    "operators": handlers.listed_kwargs(allocation.list_operators, status=None),
+    "agreement-create": _agreement_create,
+    **handlers.reference_transitions(
+        allocation.set_agreement_status,
+        (
+            ("agreement-activate", "active"),
+            ("agreement-expire", "expired"),
+            ("agreement-cancel", "cancelled"),
+        ),
+    ),
+    "agreements": handlers.listed_kwargs(
+        allocation.list_agreements, operator_code="operator", status=None
+    ),
+    "run-build": lambda args, store: allocation.build_run(
+        store, args.actor, args.from_date, args.to_date
+    ).to_dict(),
+    "run-approve": lambda args, store: allocation.set_run_status(
+        store, args.actor, args.reference, "approved", on_date=args.on_date
+    ).to_dict(),
+    "run-settle": lambda args, store: allocation.set_run_status(
+        store, args.actor, args.reference, "settled", on_date=args.on_date
+    ).to_dict(),
+    "run-void": lambda args, store: allocation.set_run_status(
+        store, args.actor, args.reference, "void", on_date=args.on_date
+    ).to_dict(),
+    "runs": handlers.listed_kwargs(allocation.list_runs, status=None),
+    "run": handlers.call(allocation.run_detail, "reference"),
+    "forecast-create": _forecast_create,
+    **handlers.reference_transitions(
+        allocation.set_forecast_status,
+        (("forecast-publish", "published"), ("forecast-supersede", "superseded")),
+    ),
+    "forecasts": handlers.listed_kwargs(allocation.list_forecasts, status=None, basis=None),
+    "forecast": handlers.call(allocation.forecast_view, "reference"),
+    "survey-record": _survey_record,
+    **handlers.reference_transitions(
+        allocation.set_survey_status,
+        (("survey-accept", "accepted"), ("survey-void", "void")),
+    ),
+    "surveys": handlers.listed_kwargs(allocation.list_surveys, status=None, station_code="station"),
+    "catalogue-board": handlers.call(reports.catalogue_board, on_date=None),
+    "refund-exposure": handlers.call(reports.refund_exposure, on_date=None),
+    "quota-board": handlers.call(reports.quota_board, on_date=None),
+    "corporate-board": handlers.call(reports.corporate_board, on_date=None),
+    "allocation-board": handlers.call(reports.allocation_board, on_date=None),
+    "forecast-board": handlers.call(reports.forecast_board, on_date=None),
+    "yield": handlers.call(reports.yield_board, "from_date", "to_date"),
+    "evasion": handlers.call(reports.evasion_board, "from_date", "to_date"),
+    "mix": handlers.call(reports.revenue_mix, "from_date", "to_date"),
+    "contract": lambda _args, _store: contract.contract_schema(),
+    "contract-check": handlers.call(analytics.contract_check),
+    **handlers.analytics_commands(analytics, reference.serving),
+}

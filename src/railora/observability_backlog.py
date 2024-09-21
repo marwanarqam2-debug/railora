@@ -86,6 +86,37 @@ BACKLOG_COUNTS: tuple[tuple[str, str], ...] = (
         "(SELECT COUNT(*) FROM capital_spend WHERE status = 'recorded') ",
     ),
     (
+        "catalogue_entries_expiring_30d",
+        "(SELECT COUNT(*) FROM fare_catalogue WHERE status = 'active' "
+        "AND valid_to >= ? AND valid_to <= date(?, '+30 days')) ",
+    ),
+    (
+        "draft_pricing_rules",
+        "(SELECT COUNT(*) FROM pricing_rules WHERE status = 'draft') ",
+    ),
+    (
+        "corporate_charges_pending",
+        "(SELECT COUNT(*) FROM corporate_charges WHERE status = 'pending') ",
+    ),
+    (
+        "corporate_accounts_suspended_exposed",
+        "(SELECT COUNT(*) FROM corporate_accounts a WHERE a.status = 'suspended' "
+        "AND EXISTS (SELECT 1 FROM corporate_charges ch "
+        "WHERE ch.account_code = a.code AND ch.status IN ('pending', 'invoiced'))) ",
+    ),
+    (
+        "allocation_runs_unapproved",
+        "(SELECT COUNT(*) FROM allocation_runs WHERE status = 'draft') ",
+    ),
+    (
+        "allocation_runs_unsettled",
+        "(SELECT COUNT(*) FROM allocation_runs WHERE status = 'approved') ",
+    ),
+    (
+        "evasion_surveys_unaccepted",
+        "(SELECT COUNT(*) FROM evasion_surveys WHERE status = 'recorded') ",
+    ),
+    (
         "assets_past_life",
         "(SELECT COUNT(*) FROM infrastructure_assets "
         "WHERE status = 'active' AND date(COALESCE(last_renewed_on, installed_on), "
