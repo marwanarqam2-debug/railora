@@ -84,7 +84,16 @@ consists and loads, `freight_sla.py` customer service levels,
 `capital_analytics.py` digest, trend and export,
 `capital_contract.py` the snapshot data contract over the shared
 contract judgement, `capital_reference.py`
-handbook/glossary/standards).
+handbook/glossary/standards); and revenue (`revenue.py` fare
+catalogue and refund policies, `revenue_pricing.py` dynamic
+rules and the managed quote, `revenue_quotas.py` advance
+quotas, `revenue_corporate.py` corporate accounts and charges
+linked to freight invoicing, `revenue_allocation.py` operator
+shares, allocation runs, forecasts and evasion surveys,
+`revenue_reports.py` the dated and range boards,
+`revenue_analytics.py` digest, trend and export,
+`revenue_contract.py` the snapshot contract,
+`revenue_reference.py` handbook/glossary/standards).
 Interchange
 splits the same way: `contract_validation.py` states the shared
 field-table judgement both data contracts read,

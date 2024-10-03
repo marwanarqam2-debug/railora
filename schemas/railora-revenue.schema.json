@@ -1,0 +1,778 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Railora revenue snapshot",
+  "type": "object",
+  "properties": {
+    "format": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer"
+    },
+    "schema_version": {
+      "type": "integer"
+    },
+    "counts": {
+      "type": "object"
+    },
+    "refund_policies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "tier_count": {
+            "type": "integer"
+          },
+          "catalogue_entries": {
+            "type": "integer"
+          },
+          "live": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "status",
+          "approved_by",
+          "created_by",
+          "tier_count",
+          "catalogue_entries",
+          "live"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "refund_policy_tiers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "policy_code": {
+            "type": "string"
+          },
+          "min_hours": {
+            "type": "integer"
+          },
+          "refund_bp": {
+            "type": "integer"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "exchange_fee": {
+            "type": "string"
+          },
+          "exchange_fee_cents": {
+            "type": "integer"
+          },
+          "refund_percent_tenths": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "policy_code",
+          "min_hours",
+          "refund_bp",
+          "created_by",
+          "exchange_fee",
+          "exchange_fee_cents",
+          "refund_percent_tenths"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "fare_catalogue": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "fare": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "class": {
+            "type": "string"
+          },
+          "valid_from": {
+            "type": "string"
+          },
+          "valid_to": {
+            "type": "string"
+          },
+          "advance_min_days": {
+            "type": "integer"
+          },
+          "advance_max_days": {
+            "type": "integer"
+          },
+          "discount_bp": {
+            "type": "integer"
+          },
+          "refund_policy_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "active_rules": {
+            "type": "integer"
+          },
+          "open_quotas": {
+            "type": "integer"
+          },
+          "advance_window_days": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "fare",
+          "title",
+          "channel",
+          "class",
+          "valid_from",
+          "valid_to",
+          "advance_min_days",
+          "advance_max_days",
+          "discount_bp",
+          "refund_policy_code",
+          "status",
+          "approved_by",
+          "created_by",
+          "active_rules",
+          "open_quotas",
+          "advance_window_days"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pricing_rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "catalogue_code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "threshold_bp": {
+            "type": "integer"
+          },
+          "adjustment_bp": {
+            "type": "integer"
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "threshold_reading": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "catalogue_code",
+          "name",
+          "kind",
+          "threshold_bp",
+          "adjustment_bp",
+          "priority",
+          "status",
+          "created_by",
+          "threshold_reading"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "advance_quotas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "catalogue_code": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "class": {
+            "type": "string"
+          },
+          "quota_seats": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "sold": {
+            "type": "integer"
+          },
+          "remaining": {
+            "type": "integer"
+          },
+          "exhausted": {
+            "type": "boolean"
+          },
+          "utilisation_bp": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "reference",
+          "catalogue_code",
+          "service",
+          "date",
+          "class",
+          "quota_seats",
+          "status",
+          "created_by",
+          "sold",
+          "remaining",
+          "exhausted",
+          "utilisation_bp"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "corporate_accounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "discount_bp": {
+            "type": "integer"
+          },
+          "credit_limit_cents": {
+            "type": "integer"
+          },
+          "credit_limit": {
+            "type": "string"
+          },
+          "terms_days": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "freight_customer_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "exposure_cents": {
+            "type": "integer"
+          },
+          "exposure": {
+            "type": "string"
+          },
+          "pending_cents": {
+            "type": "integer"
+          },
+          "pending": {
+            "type": "string"
+          },
+          "headroom": {
+            "type": "string"
+          },
+          "headroom_cents": {
+            "type": "integer"
+          },
+          "utilisation_bp": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "over_limit": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "discount_bp",
+          "credit_limit_cents",
+          "credit_limit",
+          "terms_days",
+          "status",
+          "freight_customer_code",
+          "created_by",
+          "exposure_cents",
+          "exposure",
+          "pending_cents",
+          "pending",
+          "headroom",
+          "headroom_cents",
+          "utilisation_bp",
+          "over_limit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "corporate_charges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "account_code": {
+            "type": "string"
+          },
+          "ticket_reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount_cents": {
+            "type": "integer"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "charged_on": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "invoice_reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "account_code",
+          "ticket_reference",
+          "amount_cents",
+          "amount",
+          "charged_on",
+          "status",
+          "invoice_reference",
+          "note",
+          "created_by"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "revenue_operators": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "active_agreements": {
+            "type": "integer"
+          },
+          "allocated_cents": {
+            "type": "integer"
+          },
+          "allocated": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "status",
+          "created_by",
+          "active_agreements",
+          "allocated_cents",
+          "allocated"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "allocation_agreements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "operator_code": {
+            "type": "string"
+          },
+          "origin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "destination": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "share_bp": {
+            "type": "integer"
+          },
+          "valid_from": {
+            "type": "string"
+          },
+          "valid_to": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "network_wide": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reference",
+          "operator_code",
+          "origin",
+          "destination",
+          "share_bp",
+          "valid_from",
+          "valid_to",
+          "status",
+          "created_by",
+          "network_wide"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "allocation_runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "period_from": {
+            "type": "string"
+          },
+          "period_to": {
+            "type": "string"
+          },
+          "total_cents": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "settled_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "line_count": {
+            "type": "integer"
+          },
+          "lines_total_cents": {
+            "type": "integer"
+          },
+          "lines_total": {
+            "type": "string"
+          },
+          "balanced": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reference",
+          "period_from",
+          "period_to",
+          "total_cents",
+          "total",
+          "status",
+          "approved_by",
+          "settled_on",
+          "created_by",
+          "line_count",
+          "lines_total_cents",
+          "lines_total",
+          "balanced"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "allocation_lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "run_reference": {
+            "type": "string"
+          },
+          "operator_code": {
+            "type": "string"
+          },
+          "share_bp": {
+            "type": "integer"
+          },
+          "amount_cents": {
+            "type": "integer"
+          },
+          "amount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_reference",
+          "operator_code",
+          "share_bp",
+          "amount_cents",
+          "amount"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "revenue_forecasts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "period_from": {
+            "type": "string"
+          },
+          "period_to": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "expected_tickets": {
+            "type": "integer"
+          },
+          "expected_cents": {
+            "type": "integer"
+          },
+          "expected": {
+            "type": "string"
+          },
+          "confidence_bp": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "period_from",
+          "period_to",
+          "basis",
+          "expected_tickets",
+          "expected_cents",
+          "expected",
+          "confidence_bp",
+          "status",
+          "note",
+          "created_by"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "evasion_surveys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "surveyed_on": {
+            "type": "string"
+          },
+          "station_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checked_count": {
+            "type": "integer"
+          },
+          "invalid_count": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "average_fare": {
+            "type": "string"
+          },
+          "average_fare_cents": {
+            "type": "integer"
+          },
+          "invalid_rate_bp": {
+            "type": "integer"
+          },
+          "estimated_loss": {
+            "type": "string"
+          },
+          "estimated_loss_cents": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reference",
+          "surveyed_on",
+          "station_code",
+          "checked_count",
+          "invalid_count",
+          "status",
+          "note",
+          "created_by",
+          "average_fare",
+          "average_fare_cents",
+          "invalid_rate_bp",
+          "estimated_loss",
+          "estimated_loss_cents"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "refund_policies",
+    "refund_policy_tiers",
+    "fare_catalogue",
+    "pricing_rules",
+    "advance_quotas",
+    "corporate_accounts",
+    "corporate_charges",
+    "revenue_operators",
+    "allocation_agreements",
+    "allocation_runs",
+    "allocation_lines",
+    "revenue_forecasts",
+    "evasion_surveys"
+  ]
+}

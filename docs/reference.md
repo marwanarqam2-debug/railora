@@ -4142,6 +4142,130 @@ basis points; benefit-cost ratios and payback are exact tenths.
   `capital glossary [--term TERM] [--search WORD]`,
   `capital standards [--standard NAME] [--search WORD]`
 
+
+## revenue
+
+Revenue management and fare products: catalogue entries over
+fare products, refund policy ladders, dynamic pricing rules,
+advance quotas, corporate accounts, operator allocation,
+forecasts and evasion surveys. Money is integer USD cents,
+shares and discounts integer basis points; activation and
+approval take a second person where stated.
+
+### Policies and catalogue
+
+- `revenue policy-create CODE --name TEXT` — open a draft
+  refund policy. `revenue tier-add CODE --min-hours N
+  --refund-bp N [--exchange-fee AMOUNT]` — state one rung
+  (draft only, one per hour). `revenue policy-activate|policy-retire
+  CODE`, `revenue policies [--status STATUS]`,
+  `revenue tiers [--policy CODE]`.
+- `revenue refund-quote CODE --amount AMOUNT --hours N` — the
+  governing rung, refund, retained amount and exchange fee.
+- `revenue catalogue-create CODE --fare FARE --title TEXT
+  --valid-from DATE --valid-to DATE [--channel CHANNEL]
+  [--class any|standard|first] [--advance-min N]
+  [--advance-max N] [--discount-bp N] [--policy CODE]` — draft
+  an entry. `revenue catalogue-activate|catalogue-retire CODE
+  [--on DATE]`, `revenue catalogue [--status STATUS]
+  [--channel CHANNEL] [--class CLASS] [--fare FARE]`,
+  `revenue entry CODE` — one entry whole with its policy ladder.
+
+### Pricing and quotas
+
+- `revenue quote CODE ORIGIN DESTINATION --travel DATE
+  --purchase DATE [--class CLASS] [--channel CHANNEL]
+  [--party N] [--loyalty] [--service CODE] [--load-bp N]
+  [--departure-hour N]` — managed quote with every step stated;
+  ineligible purchases refuse with every reason named.
+- `revenue ladder CODE ORIGIN DESTINATION --travel DATE` —
+  price as the train fills, with recommended adjustments.
+- `revenue rule-create CODE --name TEXT --kind KIND
+  --adjustment-bp N --priority N [--threshold-bp N]` — kinds:
+  demand, advance, peak, offpeak, weekend, group, corporate,
+  loyalty. `revenue rule-activate|rule-retire REFERENCE`,
+  `revenue rules [--catalogue CODE] [--status STATUS]
+  [--kind KIND]`.
+- `revenue quota-create CODE SERVICE DATE --seats N
+  [--class CLASS]`, `revenue quota-close|quota-reopen
+  REFERENCE`, `revenue quotas [--catalogue CODE]
+  [--service CODE] [--date DATE] [--class CLASS]
+  [--status STATUS]`, `revenue quota-check CODE SERVICE DATE
+  [--class CLASS] [--seats N]` — capped, sold, remaining and
+  whether the sale is allowed.
+
+### Corporate accounts
+
+- `revenue account-create CODE --name TEXT --limit AMOUNT
+  [--discount-bp N] [--terms N] [--customer CODE]`,
+  `revenue account-activate|account-suspend|account-close CODE`,
+  `revenue accounts [--status STATUS]`,
+  `revenue statement CODE [--on DATE]` — exposure, headroom and
+  pending-charge ageing against terms.
+- `revenue charge-raise CODE [--amount AMOUNT] [--ticket REF]
+  [--on DATE] [--note TEXT]` — priced from a ticket through the
+  discount, or stated; must fit headroom.
+  `revenue charge-invoice REFERENCE --invoice REF`,
+  `revenue charge-pay|charge-void REFERENCE [--note TEXT]`,
+  `revenue charges [--account CODE] [--status STATUS]`.
+
+### Allocation, forecasts and evasion
+
+- `revenue operator-create CODE --name TEXT`,
+  `revenue operator-activate|operator-deactivate CODE`,
+  `revenue operators [--status STATUS]`.
+- `revenue agreement-create OPERATOR --share-bp N
+  --valid-from DATE --valid-to DATE [--origin CODE]
+  [--destination CODE]`, `revenue
+  agreement-activate|agreement-expire|agreement-cancel
+  REFERENCE`, `revenue agreements [--operator CODE]
+  [--status STATUS]`.
+- `revenue run-build --from DATE --to DATE` — freeze the
+  period split (network-wide shares must sum to 10000bp).
+  `revenue run-approve|run-settle|run-void REFERENCE
+  [--on DATE]`, `revenue runs [--status STATUS]`,
+  `revenue run REFERENCE` — one run whole with frozen lines.
+- `revenue forecast-create --from DATE --to DATE --basis BASIS
+  --tickets N --amount AMOUNT [--confidence-bp N]
+  [--note TEXT]`, `revenue forecast-publish|forecast-supersede
+  REFERENCE`, `revenue forecasts [--status STATUS]
+  [--basis BASIS]`, `revenue forecast REFERENCE` — judged
+  against retained actuals.
+- `revenue survey-record --on DATE --checked N --invalid N
+  --average-fare AMOUNT [--station CODE] [--note TEXT]`,
+  `revenue survey-accept|survey-void REFERENCE`,
+  `revenue surveys [--status STATUS] [--station CODE]`.
+
+### Boards, analytics, contract and reference
+
+- `revenue catalogue-board --on DATE`,
+  `revenue refund-exposure --on DATE`,
+  `revenue quota-board --on DATE`,
+  `revenue corporate-board --on DATE`,
+  `revenue allocation-board --on DATE`,
+  `revenue forecast-board --on DATE` — dated boards; partial
+  when work is found.
+- `revenue yield --from DATE --to DATE`,
+  `revenue evasion --from DATE --to DATE`,
+  `revenue mix --from DATE --to DATE`.
+- `revenue digest --from DATE --to DATE --on DATE`,
+  `revenue trend --from DATE --to DATE`.
+- `revenue export KIND` — one register as CSV:
+  `refund_policies`, `refund_policy_tiers`, `fare_catalogue`,
+  `pricing_rules`, `advance_quotas`, `corporate_accounts`,
+  `corporate_charges`, `revenue_operators`,
+  `allocation_agreements`, `allocation_runs`,
+  `allocation_lines`, `revenue_forecasts`, `evasion_surveys`.
+  `revenue snapshot` — all thirteen as one JSON-ready
+  snapshot, validated against the data contract.
+- `revenue contract` — the snapshot contract as JSON Schema
+  (also `schemas/railora-revenue.schema.json`, guarded against
+  drift by test). `revenue contract-check` — the live snapshot
+  judged against it.
+- `revenue handbook [--topic TOPIC] [--search WORD]`,
+  `revenue glossary [--term TERM] [--search WORD]`,
+  `revenue standards [--standard NAME] [--search WORD]`
+
 ## export / import / backup / restore
 
 - `export PATH [--csv]` — JSON carries stations, sections, fares,

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import tempfile
+from pathlib import Path
 
 from railora import observability, revenue_analytics, revenue_contract, revenue_reference
 from railora_fixtures import DAY, RevenueTestCase, table_names, upgraded_store
@@ -182,6 +184,11 @@ class RevenueContractTest(RevenueTestCase):
         self.assertFalse(verdict["valid"])
         problems = {str(v["problem"]) for v in verdict["violations"]}  # type: ignore[union-attr]
         self.assertIn("unknown field", problems)
+
+    def test_schema_file_matches_contract(self) -> None:
+        path = Path(__file__).parent.parent / "schemas" / "railora-revenue.schema.json"
+        on_disk = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(on_disk, revenue_contract.contract_schema())
 
     def test_reference_tables_served(self) -> None:
         self.assertIn("stating_a_refund_policy", revenue_reference.handbook_topics())
