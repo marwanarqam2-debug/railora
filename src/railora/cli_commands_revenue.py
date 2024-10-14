@@ -9,10 +9,12 @@ import railora.revenue_allocation as allocation
 import railora.revenue_analytics as analytics
 import railora.revenue_contract as contract
 import railora.revenue_corporate as corporate
+import railora.revenue_links as links
 import railora.revenue_pricing as pricing
 import railora.revenue_quotas as quotas
 import railora.revenue_reference as reference
 import railora.revenue_reports as reports
+import railora.revenue_scenarios as scenarios
 from railora import cli_handlers as handlers
 from railora.store import Store
 from railora.values import parse_money_cents
@@ -20,6 +22,16 @@ from railora.values import parse_money_cents
 
 def _money(text: str | None, field: str) -> int:
     return parse_money_cents(text, field=field) if text else 0
+
+
+def _journey(args: argparse.Namespace) -> links.Journey:
+    return links.Journey(
+        catalogue_code=args.code,
+        origin=args.origin,
+        destination=args.destination,
+        travel_date=args.travel,
+        purchase_date=args.purchase,
+    )
 
 
 def _catalogue_create(args: argparse.Namespace, store: Store) -> object:
@@ -207,11 +219,13 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
     ),
     "quota-check": lambda args, store: quotas.check_quota(
         store,
-        args.code,
-        args.service,
-        args.date,
-        travel_class=args.travel_class or "standard",
-        seats=args.seats or 1,
+        quotas.QuotaSale(
+            catalogue_code=args.code,
+            service_code=args.service,
+            service_date=args.date,
+            travel_class=args.travel_class or "standard",
+            seats=args.seats or 1,
+        ),
     ),
     "account-create": _account_create,
     "account-activate": _code_status(corporate.set_account_status, "active"),
@@ -288,6 +302,123 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
     "yield": handlers.call(reports.yield_board, "from_date", "to_date"),
     "evasion": handlers.call(reports.evasion_board, "from_date", "to_date"),
     "mix": handlers.call(reports.revenue_mix, "from_date", "to_date"),
+    "scenario-elasticity": lambda args, _store: scenarios.elasticity_scenario(
+        price_cents=_money(args.price, "price"),
+        tickets=args.tickets,
+        price_change_bp=args.price_change_bp,
+        elasticity_bp=args.elasticity_bp,
+    ),
+    "scenario-catalogue": lambda args, store: scenarios.catalogue_scenario(
+        store,
+        args.code,
+        origin=args.origin,
+        destination=args.destination,
+        travel_date=args.travel,
+        purchase_date=args.purchase,
+        capacity=args.capacity,
+    ),
+    "scenario-refund": lambda args, store: scenarios.refund_scenario(
+        store,
+        args.code,
+        amount_cents=_money(args.amount, "amount"),
+        hours=[int(part) for part in args.hours.split(",") if part.strip()],
+    ),
+    "scenario-quota": lambda args, store: scenarios.quota_scenario(
+        store,
+        args.reference,
+        demand_seats=args.demand,
+        fare_cents=_money(args.fare, "fare"),
+    ),
+    "scenario-corporate": lambda args, store: scenarios.corporate_scenario(
+        store, args.code, extra_cents=_money(args.extra, "extra")
+    ),
+    "scenario-allocation": lambda args, store: scenarios.allocation_scenario(
+        store,
+        total_cents=_money(args.total, "total"),
+        shift_bp=args.shift_bp,
+        on_date=args.on_date,
+    ),
+    "scenario-forecast": lambda args, store: scenarios.forecast_scenario(
+        store, args.reference, growth_bp=args.growth_bp
+    ),
+    "scenario-evasion": lambda args, store: scenarios.evasion_scenario(
+        store,
+        args.reference,
+        inspection_uplift_bp=args.uplift_bp,
+        recovery_bp=args.recovery_bp,
+    ),
+    "rule-board": handlers.call(scenarios.rule_board),
+    "channel-board": handlers.call(scenarios.channel_board, on_date=None),
+    "concentration-board": handlers.call(scenarios.concentration_board),
+    "scenario-breakeven": lambda args, _store: scenarios.breakeven_elasticity(
+        price_change_bp=args.price_change_bp
+    ),
+    "scenario-discount": lambda args, store: scenarios.discount_scenario(
+        store,
+        args.code,
+        extra_discount_bp=args.extra_discount_bp,
+        base_tickets=args.tickets,
+        fare_cents=_money(args.fare, "fare"),
+        elasticity_bp=args.elasticity_bp,
+    ),
+    "scenario-quota-sizing": lambda args, store: scenarios.quota_sizing(
+        store,
+        args.reference,
+        forecast_demand=args.demand,
+        target_utilisation_bp=args.target_utilisation_bp,
+    ),
+    "scenario-limit": lambda args, store: scenarios.corporate_limit_scenario(
+        store, args.code, cover_days=args.cover_days
+    ),
+    "allocation-preview": lambda args, store: scenarios.allocation_preview(
+        store, period_from=args.from_date, period_to=args.to_date
+    ),
+    "inspection-plan": lambda args, store: scenarios.inspection_plan(
+        store,
+        period_from=args.from_date,
+        period_to=args.to_date,
+        target_rate_bp=args.target_rate_bp,
+    ),
+    "member-quote": lambda args, store: links.member_quote(
+        store, args.member, _journey(args), on_date=args.on_date
+    ),
+    "pass-compare": lambda args, store: links.pass_comparison(
+        store,
+        _journey(args),
+        duration_days=args.duration_days,
+        trips_per_week=args.trips_per_week,
+    ),
+    "quota-inventory": handlers.call(links.quota_inventory, "reference"),
+    "group-quote": lambda args, store: links.group_quote(
+        store, _journey(args), party_size=args.party, service_code=args.service
+    ),
+    "member-board": lambda args, store: links.member_board(store, on_date=args.on_date),
+    "fare-calendar": lambda args, store: scenarios.fare_calendar(
+        store,
+        args.code,
+        origin=args.origin,
+        destination=args.destination,
+        travel_date=args.travel,
+        notice_days=[int(part) for part in args.notice.split(",") if part.strip()],
+    ),
+    "entry-compare": lambda args, store: scenarios.entry_comparison(
+        store,
+        args.code,
+        args.other,
+        origin=args.origin,
+        destination=args.destination,
+        travel_date=args.travel,
+        purchase_date=args.purchase,
+    ),
+    "policy-compare": lambda args, store: scenarios.policy_comparison(
+        store,
+        args.code,
+        args.other,
+        amount_cents=_money(args.amount, "amount"),
+        hours=args.hours,
+    ),
+    "operator-history": handlers.call(scenarios.operator_history, "code"),
+    "forecast-calibration": handlers.call(scenarios.forecast_calibration),
     "contract": lambda _args, _store: contract.contract_schema(),
     "contract-check": handlers.call(analytics.contract_check),
     **handlers.analytics_commands(analytics, reference.serving),

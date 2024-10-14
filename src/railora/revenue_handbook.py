@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import railora.reference_table as reference_table
 import railora.values as values
+from railora.revenue_handbook_more import HANDBOOK_MORE
 
 HANDBOOK: dict[str, values.Report] = reference_table.handbook_table(
     {
@@ -232,5 +233,152 @@ HANDBOOK: dict[str, values.Report] = reference_table.handbook_table(
             ),
             "revenue snapshot",
         ),
+        "running_a_scenario": (
+            "Running a revenue scenario",
+            (
+                "Scenarios read the live registers and write nothing: one "
+                "stated change -- a fare movement, a deeper discount, a "
+                "quota cap, a share shift -- priced against the figures "
+                "the boards state. Run them in the meeting, discard them "
+                "after; the audit trail records decisions, not arguments."
+            ),
+            "revenue scenario-elasticity --price 42.00 --tickets 800 "
+            "--price-change-bp 1000 --elasticity-bp 5000",
+        ),
+        "stating_elasticity": (
+            "Stating demand elasticity",
+            (
+                "Elasticity is demand movement per fare movement, in "
+                "basis points: 10000 means a ten percent rise loses ten "
+                "percent of demand. The scenario never assumes it -- the "
+                "caller states it, and the break-even leaf names the "
+                "elasticity at which the same change stops earning."
+            ),
+            "revenue scenario-breakeven --price-change-bp 1000",
+        ),
+        "deepening_a_discount": (
+            "Deepening a catalogue discount",
+            (
+                "A further discount off an already discounted entry is "
+                "judged from the fare passengers pay now, with the entry's "
+                "current and deepened discount stated beside the revenue "
+                "verdict. The price floor still bounds what any rule set "
+                "may charge, however deep the discount runs."
+            ),
+            "revenue scenario-discount ADV21 --fare 8.80 "
+            "--extra-discount-bp 1000 --tickets 400 --elasticity-bp 12000",
+        ),
+        "sizing_a_quota": (
+            "Sizing an advance quota",
+            (
+                "Size the cap from the demand it rations: forecast demand "
+                "scaled to a target utilisation, never below seats "
+                "already sold. The quota scenario prices the spill above "
+                "the cap at the entry fare, so raising a cap is argued "
+                "from capped revenue and spill together."
+            ),
+            "revenue scenario-quota-sizing QTA1 --demand 120 --target-utilisation-bp 8000",
+        ),
+        "sizing_a_credit_limit": (
+            "Sizing a corporate credit limit",
+            (
+                "An account's own charges size its limit: average daily "
+                "charging over its history, scaled to the cover wanted "
+                "between invoice runs. The concentration board names the "
+                "largest holder of exposure, because one account holding "
+                "most of it is a credit decision taken by default."
+            ),
+            "revenue scenario-limit ACME --cover-days 45",
+        ),
+        "previewing_an_allocation": (
+            "Previewing an allocation run",
+            (
+                "Preview the split before freezing it: the same live "
+                "agreements and retained revenue a run would settle, "
+                "answered without writing. Shares short of the whole "
+                "answer partial with the shortfall named, and the share "
+                "shift scenario prices moving basis points between "
+                "operators before anyone proposes it."
+            ),
+            "revenue allocation-preview --from 2027-01-01 --to 2027-01-31",
+        ),
+        "planning_inspection": (
+            "Planning inspection effort",
+            (
+                "Accepted surveys price the leakage; the inspection plan "
+                "states the excess invalid tickets above a target rate "
+                "and what closing that gap is worth at the surveyed "
+                "average fare. The evasion scenario prices a stated "
+                "uplift and recovery share against one survey's loss."
+            ),
+            "revenue inspection-plan --from 2027-01-01 --to 2027-01-31 --target-rate-bp 200",
+        ),
+        "reading_rule_and_channel_boards": (
+            "Reading rule and channel boards",
+            (
+                "The rule board summarises the whole rule set by kind -- "
+                "live counts, deepest discount, steepest surcharge -- "
+                "because a set nobody can summarise was never approved "
+                "as a whole. The channel board names channels with no "
+                "live entry, where passengers are offered nothing managed."
+            ),
+            "revenue rule-board",
+        ),
+        "quoting_a_member": (
+            "Quoting a loyalty member",
+            (
+                "The member quote runs the managed pricing rules with the "
+                "loyalty flag set, states the tier discount beside the "
+                "quoted price, and prices points earned at one per whole "
+                "dollar retained. Expiring points are named so the desk "
+                "can warn before they lapse unspent."
+            ),
+            "revenue member-quote M1 ADV21 ALP CRD --travel 2027-02-01 --purchase 2027-01-01",
+        ),
+        "comparing_a_season_pass": (
+            "Comparing a season pass",
+            (
+                "The pass prices through the season multiple on the "
+                "entry's fare product; singles price through the managed "
+                "quote. Break-even trips state where the pass starts "
+                "earning, and the passenger's weekly rhythm says whether "
+                "they reach it inside the pass's life."
+            ),
+            "revenue pass-compare ADV21 ALP CRD --travel 2027-02-01 "
+            "--purchase 2027-01-01 --duration-days 30 --trips-per-week 5",
+        ),
+        "reconciling_quota_and_inventory": (
+            "Reconciling quota and inventory",
+            (
+                "Quota remaining above inventory available makes the cap "
+                "decoration; buckets closed with quota remaining promises "
+                "seats inventory will not release. The reconciliation "
+                "names both disagreements beside the bucket figures, so "
+                "the entry and the inventory can be restated together."
+            ),
+            "revenue quota-inventory QTA1",
+        ),
+        "pricing_a_group": (
+            "Pricing a group together",
+            (
+                "Group rules fire on party size inside the managed quote, "
+                "and the advance quota is judged for every seat at once "
+                "where a service is named. A party split by a cap is a "
+                "refusal to give before payment, not after it."
+            ),
+            "revenue group-quote ADV21 ALP CRD --travel 2027-02-01 "
+            "--purchase 2027-01-01 --party 12 --service IC1",
+        ),
+        "sizing_loyalty_offers": (
+            "Sizing loyalty offers to their audience",
+            (
+                "Tiers, outstanding points liability and live loyalty "
+                "rules belong in one answer: a rule with no rewarded "
+                "members, or rewarded members with no rule, is a promise "
+                "pointing at nobody. The member board names either gap."
+            ),
+            "revenue member-board --on 2027-02-01",
+        ),
     }
 )
+HANDBOOK.update(HANDBOOK_MORE)

@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import argparse
 
 from railora import cli_parser_helpers as helpers
 
-if TYPE_CHECKING:
-    import argparse
-
 
 def _dated(parser: argparse.ArgumentParser) -> None:
+    """A required --on date, as dated revenue boards take it."""
     helpers.on(parser, required=True)
 
 
@@ -258,6 +256,119 @@ def add_revenue_commands(commands: helpers.SubParsers) -> None:
         ),
         helpers.range_args,
     )
+    elasticity = helpers.leaf(revenue, "scenario-elasticity", "fare change vs elasticity")
+    helpers.option_flags(elasticity, "--price", required=True)
+    helpers.int_flags(
+        elasticity, "--tickets", "--price-change-bp", "--elasticity-bp", required=True
+    )
+    scenario_cat = helpers.leaf(
+        revenue,
+        "scenario-catalogue",
+        "entry revenue as train fills",
+        "code",
+        "origin",
+        "destination",
+    )
+    helpers.option_flags(scenario_cat, "--travel", "--purchase", required=True)
+    helpers.int_flags(scenario_cat, "--capacity", required=True)
+    scenario_refund = helpers.leaf(revenue, "scenario-refund", "policy retained curve", "code")
+    helpers.option_flags(scenario_refund, "--amount", "--hours", required=True)
+    scenario_quota = helpers.leaf(
+        revenue, "scenario-quota", "quota cap against demand", "reference"
+    )
+    helpers.int_flags(scenario_quota, "--demand", required=True)
+    helpers.option_flags(scenario_quota, "--fare", required=True)
+    scenario_corp = helpers.leaf(
+        revenue, "scenario-corporate", "account after one more charge", "code"
+    )
+    helpers.option_flags(scenario_corp, "--extra", required=True)
+    scenario_alloc = helpers.leaf(revenue, "scenario-allocation", "share shift between operators")
+    helpers.option_flags(scenario_alloc, "--total", required=True)
+    helpers.int_flags(scenario_alloc, "--shift-bp", required=True)
+    _dated(scenario_alloc)
+    scenario_fc = helpers.leaf(
+        revenue, "scenario-forecast", "forecast at stated growth", "reference"
+    )
+    helpers.int_flags(scenario_fc, "--growth-bp", required=True)
+    scenario_ev = helpers.leaf(
+        revenue, "scenario-evasion", "inspection uplift recovery", "reference"
+    )
+    helpers.int_flags(scenario_ev, "--uplift-bp", "--recovery-bp", required=True)
+    helpers.leaf(revenue, "rule-board", "pricing rules by kind and spread")
+    channel = helpers.leaf(revenue, "channel-board", "live entries by channel")
+    _dated(channel)
+    helpers.leaf(revenue, "concentration-board", "corporate exposure concentration")
+
+    breakeven = helpers.leaf(revenue, "scenario-breakeven", "elasticity that stops earning")
+    helpers.int_flags(breakeven, "--price-change-bp", required=True)
+    discount = helpers.leaf(revenue, "scenario-discount", "deepen an entry discount", "code")
+    helpers.option_flags(discount, "--fare", required=True)
+    helpers.int_flags(
+        discount, "--extra-discount-bp", "--tickets", "--elasticity-bp", required=True
+    )
+    sizing = helpers.leaf(revenue, "scenario-quota-sizing", "cap implied by demand", "reference")
+    helpers.int_flags(sizing, "--demand", "--target-utilisation-bp", required=True)
+    limit = helpers.leaf(revenue, "scenario-limit", "credit limit from history", "code")
+    helpers.int_flags(limit, "--cover-days", required=True)
+    preview = helpers.leaf(revenue, "allocation-preview", "preview a run split")
+    helpers.range_args(preview)
+    plan = helpers.leaf(revenue, "inspection-plan", "effort implied by a target rate")
+    helpers.range_args(plan)
+    helpers.int_flags(plan, "--target-rate-bp", required=True)
+
+    member = helpers.leaf(
+        revenue,
+        "member-quote",
+        "managed quote for a loyalty member",
+        "member",
+        "code",
+        "origin",
+        "destination",
+    )
+    helpers.option_flags(member, "--travel", "--purchase", required=True)
+    helpers.on(member)
+    compare = helpers.leaf(
+        revenue,
+        "pass-compare",
+        "season pass vs catalogue singles",
+        "code",
+        "origin",
+        "destination",
+    )
+    helpers.option_flags(compare, "--travel", "--purchase", required=True)
+    helpers.int_flags(compare, "--duration-days", "--trips-per-week", required=True)
+    helpers.leaf(revenue, "quota-inventory", "quota beside inventory buckets", "reference")
+    group = helpers.leaf(
+        revenue, "group-quote", "party priced together", "code", "origin", "destination"
+    )
+    helpers.option_flags(group, "--travel", "--purchase", required=True)
+    helpers.option_flags(group, "--service")
+    helpers.int_flags(group, "--party", required=True)
+    member_board = helpers.leaf(revenue, "member-board", "tiers beside loyalty rules")
+    helpers.on(member_board)
+
+    calendar = helpers.leaf(
+        revenue, "fare-calendar", "entry priced by notice", "code", "origin", "destination"
+    )
+    helpers.option_flags(calendar, "--travel", "--notice", required=True)
+    entry_compare = helpers.leaf(
+        revenue,
+        "entry-compare",
+        "two entries on one leg",
+        "code",
+        "other",
+        "origin",
+        "destination",
+    )
+    helpers.option_flags(entry_compare, "--travel", "--purchase", required=True)
+    policy_compare = helpers.leaf(
+        revenue, "policy-compare", "two refund policies at one notice", "code", "other"
+    )
+    helpers.option_flags(policy_compare, "--amount", required=True)
+    helpers.int_flags(policy_compare, "--hours", required=True)
+    helpers.leaf(revenue, "operator-history", "agreements and settled lines", "code")
+    helpers.leaf(revenue, "forecast-calibration", "confidence against accuracy")
+
     helpers.leaf(revenue, "contract", "snapshot data contract as JSON Schema")
     helpers.leaf(revenue, "contract-check", "live snapshot against its contract")
 

@@ -8,8 +8,7 @@ vocabulary.
 
 from __future__ import annotations
 
-import railora.reference_table as reference_table
-import railora.values as values
+from railora import reference_table, values
 
 GLOSSARY: dict[str, values.Report] = reference_table.glossary_table(
     {
@@ -268,6 +267,76 @@ GLOSSARY: dict[str, values.Report] = reference_table.glossary_table(
             (
                 "Every revenue register's fields and JSON types, validated "
                 "before export; unknown fields are violations."
+            ),
+        ),
+        "elasticity": (
+            "elasticity",
+            (
+                "Demand movement per fare movement in basis points: "
+                "10000 means a ten percent rise loses ten percent of "
+                "demand. Stated by the caller, never assumed."
+            ),
+        ),
+        "break_even_elasticity": (
+            "break-even elasticity",
+            (
+                "The elasticity at which a stated fare change stops "
+                "earning: demand falls by exactly the share that "
+                "cancels the fare movement."
+            ),
+        ),
+        "spill": (
+            "spill",
+            (
+                "Demand above a quota cap: passengers the entry cannot "
+                "sell to, who may buy dearer or not travel."
+            ),
+        ),
+        "scenario": (
+            "scenario",
+            (
+                "One stated change priced against the live registers, "
+                "writing nothing. Decisions are audited; arguments "
+                "are not."
+            ),
+        ),
+        "peak_load": (
+            "peak load",
+            (
+                "The load factor at which an entry's expected revenue "
+                "is highest in its catalogue scenario."
+            ),
+        ),
+        "retained_curve": (
+            "retained curve",
+            (
+                "What a refund policy retains at each notice hour; "
+                "its steepest step is the cliff complaints live on."
+            ),
+        ),
+        "cover_days": (
+            "cover days",
+            ("Days of average charging a credit limit is sized to carry between invoice runs."),
+        ),
+        "concentration": (
+            "concentration",
+            (
+                "How much corporate exposure one account holds; the "
+                "largest share is named on the concentration board."
+            ),
+        ),
+        "allocation_preview": (
+            "allocation preview",
+            (
+                "A run's split answered without freezing it, from the "
+                "same agreements and retained revenue."
+            ),
+        ),
+        "target_rate": (
+            "target rate",
+            (
+                "The invalid-ticket rate inspection planning aims at; "
+                "excess above it is priced at the surveyed fare."
             ),
         ),
     }

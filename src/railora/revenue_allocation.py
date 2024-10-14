@@ -471,12 +471,7 @@ def build_run(store: Store, actor: str | None, period_from: str, period_to: str)
 
 
 def set_run_status(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    target: str,
-    *,
-    on_date: str | None = None,
+    store: Store, actor: str | None, reference: str, target: str, on_date: str | None = None
 ) -> AllocationRun:
     """Approve a run (second person), settle it dated, or void it."""
     wanted = values.require_choice(target, RUN_STATUSES, field="status")

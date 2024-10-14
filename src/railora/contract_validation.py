@@ -108,3 +108,114 @@ def verdict(problems: list[values.Report], counts: dict[str, int]) -> values.Rep
         "problem_count": len(problems),
         "partial": bool(problems),
     }
+
+
+# -- Snapshot contracts -------------------------------------------------
+# A domain snapshot contract states each register's fields as a
+# compact spec (``name:s`` string, ``name:i`` integer, ``name:b``
+# boolean, ``name:a`` array, ``?`` suffix nullable). Parsing,
+# judging and JSON Schema rendering are one shape for every domain
+# publishing a snapshot; a domain supplies only its spec and title.
+
+_SNAPSHOT_KINDS = {"s": "string", "i": "integer", "b": "boolean", "a": "array"}
+_TABLE_KINDS = {"string": "text", "integer": "int", "boolean": "bool", "array": "array"}
+
+
+def snapshot_contract(spec_table: dict[str, str]) -> dict[str, dict[str, str]]:
+    """Parse a register field-spec table into declared JSON types."""
+    contract: dict[str, dict[str, str]] = {}
+    for register, spec in spec_table.items():
+        declared: dict[str, str] = {}
+        for token in spec.split():
+            field, marker = token.rsplit(":", 1)
+            json_kind = _SNAPSHOT_KINDS[marker[0]]
+            declared[field] = json_kind + "|null" if marker.endswith("?") else json_kind
+        contract[register] = declared
+    return contract
+
+
+def _snapshot_specs(contract: dict[str, dict[str, str]]) -> FieldSpecs:
+    """Field-table spelling of a snapshot contract for row judging.
+
+    Nullable declarations drop the required marker so a present
+    null passes; presence itself is checked by the caller below,
+    because absence is never a synonym for null in money data.
+    """
+    return specs_from_field_types(
+        {
+            register: {
+                field: _TABLE_KINDS[declared.removesuffix("|null")]
+                + ("" if declared.endswith("|null") else "!")
+                for field, declared in fields.items()
+            }
+            for register, fields in contract.items()
+        }
+    )
+
+
+def validate_snapshot_contract(
+    snapshot: values.Report, contract: dict[str, dict[str, str]]
+) -> values.Report:
+    """Judge a snapshot against its contract, violation by violation."""
+    specs = _snapshot_specs(contract)
+    found: list[values.Report] = []
+
+    def flag(register: str, row: int | None, field: str, problem: str) -> None:
+        found.append({"register": register, "row": row, "field": field, "problem": problem})
+
+    for register, fields in contract.items():
+        rows = snapshot.get(register)
+        if not isinstance(rows, list):
+            problem = "register missing from snapshot" if rows is None else "must be an array"
+            flag(register, None, register, problem)
+            continue
+        for position, row in enumerate(rows):
+            for issue in row_problems(specs, register, position, row):
+                flag(register, position, str(issue["field"]), str(issue["problem"]))
+            if not isinstance(row, dict):
+                continue
+            for field, declared in fields.items():
+                if field not in row and declared.endswith("|null"):
+                    flag(register, position, field, "required field missing")
+                elif declared == "array" and not isinstance(row.get(field), list):
+                    flag(register, position, field, "must be a JSON array")
+    return {
+        "format": snapshot.get("format"),
+        "registers_checked": list(contract),
+        "violation_count": len(found),
+        "violations": found,
+        "valid": not found,
+        "partial": bool(found),
+    }
+
+
+def snapshot_json_schema(contract: dict[str, dict[str, str]], *, title: str) -> values.Report:
+    """A snapshot contract as JSON Schema for outside consumers."""
+    register_schemas: dict[str, object] = {}
+    for register, fields in contract.items():
+        properties = {
+            field: {"type": declared.split("|") if "|" in declared else declared}
+            for field, declared in fields.items()
+        }
+        register_schemas[register] = {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": list(fields),
+                "properties": properties,
+            },
+        }
+    envelope: dict[str, object] = {
+        "format": {"type": "string"},
+        "version": {"type": "integer"},
+        "schema_version": {"type": "integer"},
+        "counts": {"type": "object"},
+    }
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": title,
+        "type": "object",
+        "properties": {**envelope, **register_schemas},
+        "required": ["format", "version", *contract],
+    }

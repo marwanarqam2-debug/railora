@@ -66,135 +66,16 @@ _CONTRACT_SPEC: dict[str, str] = {
     "amount:s invoice_ref:s status:s approved_by:s? created_by:s",
 }
 
-_KIND_NAMES = {"s": "string", "i": "integer", "b": "boolean"}
-
-
-def _parse_spec(spec: str) -> dict[str, str]:
-    fields: dict[str, str] = {}
-    for part in spec.split():
-        name, _, kind = part.partition(":")
-        nullable = kind.endswith("?")
-        fields[name] = _KIND_NAMES[kind.rstrip("?")] + ("|null" if nullable else "")
-    return fields
-
-
-SNAPSHOT_CONTRACT: dict[str, dict[str, str]] = {
-    register: _parse_spec(spec) for register, spec in _CONTRACT_SPEC.items()
-}
-
-
-def _field_types() -> dict[str, dict[str, str]]:
-    """The contract in the shared field-table spelling.
-
-    ``integer``/``string``/``boolean`` become ``int!``/``text!``/
-    ``bool!`` (required, never null); a ``|null`` field drops the
-    ``!`` so the shared judgement allows null while the presence
-    check below still requires the field itself.
-    """
-    kinds = {"integer": "int", "string": "text", "boolean": "bool"}
-    return {
-        register: {
-            field: kinds[declared.split("|")[0]] + ("" if declared.endswith("|null") else "!")
-            for field, declared in fields.items()
-        }
-        for register, fields in SNAPSHOT_CONTRACT.items()
-    }
+SNAPSHOT_CONTRACT: dict[str, dict[str, str]] = contract_validation.snapshot_contract(_CONTRACT_SPEC)
 
 
 def validate_snapshot(snapshot: values.Report) -> values.Report:
-    """Judge a snapshot against the contract, violation by violation.
-
-    Field judgement is the shared contract machinery
-    (:mod:`railora.contract_validation`) every data contract in
-    the product reads, so this contract cannot quietly accept
-    what the import contract refuses. On top of it, a register
-    missing whole and a nullable field missing from a row are
-    named here, because the snapshot always presents both. The
-    answer is partial when any violation stands, so a consumer
-    can refuse the file for a stated reason.
-    """
-    specs = contract_validation.specs_from_field_types(_field_types())
-    violations: list[values.Report] = []
-    for register, fields in SNAPSHOT_CONTRACT.items():
-        rows = snapshot.get(register)
-        if rows is None:
-            violations.append(
-                {
-                    "register": register,
-                    "row": None,
-                    "field": register,
-                    "problem": "register missing from snapshot",
-                }
-            )
-            continue
-        if not isinstance(rows, list):
-            violations.append(
-                {
-                    "register": register,
-                    "row": None,
-                    "field": register,
-                    "problem": "register must be an array",
-                }
-            )
-            continue
-        for index, row in enumerate(rows):
-            for problem in contract_validation.row_problems(specs, register, index, row):
-                violations.append(
-                    {
-                        "register": register,
-                        "row": index,
-                        "field": problem["field"],
-                        "problem": problem["problem"],
-                    }
-                )
-            if isinstance(row, dict):
-                for field, declared in fields.items():
-                    if declared.endswith("|null") and field not in row:
-                        violations.append(
-                            {
-                                "register": register,
-                                "row": index,
-                                "field": field,
-                                "problem": "required field missing",
-                            }
-                        )
-    return {
-        "format": snapshot.get("format"),
-        "registers_checked": list(SNAPSHOT_CONTRACT),
-        "violation_count": len(violations),
-        "violations": violations,
-        "valid": not violations,
-        "partial": bool(violations),
-    }
+    """Judge a snapshot against the contract, violation by violation."""
+    return contract_validation.validate_snapshot_contract(snapshot, SNAPSHOT_CONTRACT)
 
 
 def contract_schema() -> values.Report:
     """The contract as JSON Schema, for consumers validating alone."""
-    registers: dict[str, object] = {}
-    for register, fields in SNAPSHOT_CONTRACT.items():
-        properties: dict[str, object] = {}
-        for field, declared in fields.items():
-            kinds = declared.split("|")
-            properties[field] = {"type": kinds[0]} if len(kinds) == 1 else {"type": kinds}
-        registers[register] = {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": properties,
-                "required": list(fields),
-                "additionalProperties": False,
-            },
-        }
-    return {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "title": "Railora capital snapshot",
-        "type": "object",
-        "properties": {
-            "format": {"type": "string"},
-            "version": {"type": "integer"},
-            "schema_version": {"type": "integer"},
-            "counts": {"type": "object"},
-            **registers,
-        },
-        "required": ["format", "version", *SNAPSHOT_CONTRACT],
-    }
+    return contract_validation.snapshot_json_schema(
+        SNAPSHOT_CONTRACT, title="Railora capital snapshot"
+    )

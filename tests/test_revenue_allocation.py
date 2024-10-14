@@ -122,18 +122,15 @@ class ForecastTest(RevenueTestCase):
         )
 
     def test_forecast_board_flags_missed_confidence(self) -> None:
-        forecast = allocation.create_forecast(
-            self.store,
-            "sam",
-            allocation.ForecastDraft(
-                period_from=DEC[0],
-                period_to=DEC[1],
-                basis="manual",
-                expected_tickets=100,
-                expected_cents=100000,
-                confidence_bp=9000,
-            ),
+        draft = allocation.ForecastDraft(
+            period_from=DEC[0],
+            period_to=DEC[1],
+            basis="manual",
+            expected_tickets=100,
+            expected_cents=100000,
+            confidence_bp=9000,
         )
+        forecast = allocation.create_forecast(self.store, "sam", draft)
         allocation.set_forecast_status(self.store, "sam", forecast.reference, "published")
         board = reports.forecast_board(self.store, on_date=DAY)
         self.assertEqual(board["confidence_missed"], [forecast.reference])
@@ -200,12 +197,7 @@ class BoardTest(RevenueTestCase):
         quotas.create_quota(
             self.store,
             "sam",
-            quotas.QuotaDraft(
-                catalogue_code="ADV21",
-                service_code="IC1",
-                service_date=DAY,
-                quota_seats=1,
-            ),
+            quotas.QuotaDraft("ADV21", "IC1", DAY, quota_seats=1),
         )
         self.sell()
         quota_board = reports.quota_board(self.store, on_date=DAY)

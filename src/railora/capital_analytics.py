@@ -11,7 +11,7 @@ contract-validated JSON snapshot; the contract itself lives in
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 
 from railora import asset_reports, capital, capital_contract, records, register_export, values
 from railora import capital_candidates as candidates
@@ -83,14 +83,8 @@ def digest(store: Store, from_date: str, to_date: str, *, day: date) -> values.R
 def trend(store: Store, first: date, last: date) -> values.Report:
     """Monthly chunks: assessments, deferrals, allocations, spend."""
     months: list[values.Report] = []
-    cursor = first.replace(day=1)
-    while cursor <= last:
-        month_end = (
-            cursor.replace(year=cursor.year + 1, month=1) - timedelta(days=1)
-            if cursor.month == 12
-            else cursor.replace(month=cursor.month + 1) - timedelta(days=1)
-        )
-        low, high = cursor.isoformat(), month_end.isoformat()
+    for month_start, month_end in values.month_windows(first, last):
+        low, high = month_start.isoformat(), month_end.isoformat()
         assessed = [
             row for row in scoring.list_assessments(store) if low <= row.assessed_on <= high
         ]
@@ -112,7 +106,6 @@ def trend(store: Store, first: date, last: date) -> values.Report:
                 "spend_cents": sum(row.amount_cents for row in spent),
             }
         )
-        cursor = month_end + timedelta(days=1)
     return {
         "months": months,
         "total_spend_cents": sum(int(str(m["spend_cents"])) for m in months),
@@ -173,14 +166,10 @@ def forecast(store: Store, programme_code: str, *, day: date) -> values.Report:
     }
 
 
-def _rows(loader: object, store: Store) -> list[values.Report]:
-    return [row.to_dict() for row in loader(store)]  # type: ignore[operator]
-
-
 REGISTERS: register_export.RegisterTable = {
     "programmes": (
         ("code", "name", "starts_year", "ends_year", "discount_rate_bp", "status", "budget_cents"),
-        lambda store: _rows(capital.list_programmes, store),
+        lambda store: register_export.rows_of(capital.list_programmes, store),
     ),
     "programme_years": (
         (
@@ -193,7 +182,7 @@ REGISTERS: register_export.RegisterTable = {
             "funded_cents",
             "headroom_cents",
         ),
-        lambda store: _rows(capital.list_years, store),
+        lambda store: register_export.rows_of(capital.list_years, store),
     ),
     "funding_tranches": (
         (
@@ -206,7 +195,7 @@ REGISTERS: register_export.RegisterTable = {
             "expires_on",
             "allocated_cents",
         ),
-        lambda store: _rows(funding.list_tranches, store),
+        lambda store: register_export.rows_of(funding.list_tranches, store),
     ),
     "renewal_candidates": (
         (
@@ -223,7 +212,7 @@ REGISTERS: register_export.RegisterTable = {
             "spent_cents",
             "latest_verdict",
         ),
-        lambda store: _rows(candidates.list_candidates, store),
+        lambda store: register_export.rows_of(candidates.list_candidates, store),
     ),
     "candidate_assessments": (
         (
@@ -234,7 +223,7 @@ REGISTERS: register_export.RegisterTable = {
             "benefit_cost_tenths",
             "verdict",
         ),
-        lambda store: _rows(scoring.list_assessments, store),
+        lambda store: register_export.rows_of(scoring.list_assessments, store),
     ),
     "capital_allocations": (
         (
@@ -246,7 +235,7 @@ REGISTERS: register_export.RegisterTable = {
             "amount_cents",
             "status",
         ),
-        lambda store: _rows(delivery.list_allocations, store),
+        lambda store: register_export.rows_of(delivery.list_allocations, store),
     ),
     "renewal_possession_links": (
         (
@@ -257,7 +246,7 @@ REGISTERS: register_export.RegisterTable = {
             "section",
             "status",
         ),
-        lambda store: _rows(delivery.list_links, store),
+        lambda store: register_export.rows_of(delivery.list_links, store),
     ),
     "renewal_deferrals": (
         (
@@ -269,7 +258,7 @@ REGISTERS: register_export.RegisterTable = {
             "risk_points",
             "approved_by",
         ),
-        lambda store: _rows(candidates.list_deferrals, store),
+        lambda store: register_export.rows_of(candidates.list_deferrals, store),
     ),
     "lifecycle_profiles": (
         (
@@ -279,7 +268,7 @@ REGISTERS: register_export.RegisterTable = {
             "failure_cents_per_year",
             "annual_cost_cents",
         ),
-        lambda store: _rows(lifecycle.list_profiles, store),
+        lambda store: register_export.rows_of(lifecycle.list_profiles, store),
     ),
     "capital_spend": (
         (
@@ -291,7 +280,7 @@ REGISTERS: register_export.RegisterTable = {
             "invoice_ref",
             "status",
         ),
-        lambda store: _rows(delivery.list_spend, store),
+        lambda store: register_export.rows_of(delivery.list_spend, store),
     ),
 }
 
@@ -303,12 +292,9 @@ def export_csv(store: Store, kind: str) -> str:
 
 def snapshot(store: Store) -> values.Report:
     """Every capital register as one contract-validated snapshot."""
-    gathered = register_export.snapshot(store, "railora-capital", REGISTERS)
-    verdict = capital_contract.validate_snapshot(gathered)
-    gathered["contract_valid"] = verdict["valid"]
-    gathered["contract_violations"] = verdict["violations"]
-    gathered["partial"] = not verdict["valid"]
-    return gathered
+    return register_export.validated_snapshot(
+        store, "railora-capital", REGISTERS, capital_contract.validate_snapshot
+    )
 
 
 def contract_check(store: Store) -> values.Report:

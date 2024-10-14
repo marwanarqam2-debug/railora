@@ -44,6 +44,17 @@ _SOLD_SQL = (
 
 
 @dataclass(frozen=True)
+class QuotaSale:
+    """One managed sale a quota is asked to judge."""
+
+    catalogue_code: str
+    service_code: str
+    service_date: str
+    travel_class: str = "standard"
+    seats: int = 1
+
+
+@dataclass(frozen=True)
 class AdvanceQuota(records.ReferencedRecord):
     id: int
     reference: str
@@ -206,15 +217,7 @@ def set_quota_status(store: Store, actor: str | None, reference: str, target: st
     )
 
 
-def check_quota(
-    store: Store,
-    catalogue_code: str,
-    service_code: str,
-    service_date: str,
-    *,
-    travel_class: str = "standard",
-    seats: int = 1,
-) -> values.Report:
+def check_quota(store: Store, sale: QuotaSale) -> values.Report:
     """Judge whether a managed sale fits inside its quota.
 
     No quota stated is an answer, not an error: the entry sells
@@ -222,10 +225,10 @@ def check_quota(
     exhausted quota refuses with the figures, so the booking desk
     can offer the next fare instead of guessing.
     """
-    wanted_seats = values.int_range(seats, "seats", 1, 500)
-    chosen = values.require_choice(travel_class, tickets.TRAVEL_CLASSES, field="class")
-    entry = revenue.get_entry(store, catalogue_code)
-    service = timetable.get_service(store, service_code, service_date)
+    wanted_seats = values.int_range(sale.seats, "seats", 1, 500)
+    chosen = values.require_choice(sale.travel_class, tickets.TRAVEL_CLASSES, field="class")
+    entry = revenue.get_entry(store, sale.catalogue_code)
+    service = timetable.get_service(store, sale.service_code, sale.service_date)
     matches = [
         quota
         for quota in list_quotas(store, catalogue_code=entry.code)
@@ -260,27 +263,12 @@ def check_quota(
     }
 
 
-def require_quota(
-    store: Store,
-    catalogue_code: str,
-    service_code: str,
-    service_date: str,
-    *,
-    travel_class: str = "standard",
-    seats: int = 1,
-) -> values.Report:
+def require_quota(store: Store, sale: QuotaSale) -> values.Report:
     """``check_quota`` as a gate: refuse the sale the quota forbids."""
-    verdict = check_quota(
-        store,
-        catalogue_code,
-        service_code,
-        service_date,
-        travel_class=travel_class,
-        seats=seats,
-    )
+    verdict = check_quota(store, sale)
     if not verdict["allowed"]:
         raise ConflictError(
-            f"advance quota {verdict['quota']} on {service_code} {service_date} "
+            f"advance quota {verdict['quota']} on {sale.service_code} {sale.service_date} "
             f"is {verdict['quota_status']} with {verdict['remaining']} of "
             f"{verdict['quota_seats']} seats remaining",
             code="quota_exhausted",

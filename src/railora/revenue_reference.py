@@ -16,8 +16,10 @@ import railora.revenue as revenue
 import railora.values as values
 from railora import revenue_allocation as allocation
 from railora import revenue_corporate as corporate
+from railora import revenue_links as links
 from railora import revenue_pricing as pricing
 from railora import revenue_quotas as quotas
+from railora import revenue_scenarios as scenarios
 from railora.revenue_glossary import GLOSSARY as GLOSSARY
 from railora.revenue_handbook import HANDBOOK as HANDBOOK
 
@@ -144,6 +146,30 @@ def _standards() -> dict[str, values.Report]:
             "value": ", ".join(allocation.SURVEY_STATUSES),
             "unit": "codes",
             "note": "accepted surveys are the quoted figure",
+        },
+        "scenario_loads": {
+            "standard": "catalogue scenario load points",
+            "value": ", ".join(str(load) for load in scenarios.SCENARIO_LOADS_BP),
+            "unit": "basis points of capacity",
+            "note": "expected revenue is priced at each stated load",
+        },
+        "max_elasticity": {
+            "standard": "maximum stated elasticity",
+            "value": scenarios.MAX_ELASTICITY_BP,
+            "unit": "basis points per basis point",
+            "note": "elasticity is stated by the caller, never assumed",
+        },
+        "tier_discounts": {
+            "standard": "loyalty tier discounts",
+            "value": ", ".join(f"{tier} {bp}bp" for tier, bp in links.TIER_DISCOUNT_BP.items()),
+            "unit": "basis points off the quoted price",
+            "note": "the standing offer beside any loyalty rule",
+        },
+        "points_earning": {
+            "standard": "points earned per purchase",
+            "value": "1 per whole dollar retained",
+            "unit": "points",
+            "note": "priced in the member quote before payment",
         },
         "handbook_topics": {
             "standard": "revenue handbook topics",

@@ -499,3 +499,19 @@ def moment(day: str, minute: int) -> int:
 def minutes_between(later: datetime, earlier: datetime) -> int:
     """Whole minutes from earlier to later, for departure ladders."""
     return int((later - earlier).total_seconds() // 60)
+
+
+def month_windows(first: date, last: date) -> list[tuple[date, date]]:
+    """Calendar-month windows covering a range, first to last.
+
+    Trend reports chunk a window into months; the chunking --
+    partial first and last months included whole -- is stated
+    once here so monthly boards agree on month boundaries.
+    """
+    windows: list[tuple[date, date]] = []
+    year, month = first.year, first.month
+    while (year, month) <= (last.year, last.month):
+        following = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
+        windows.append((date(year, month, 1), following - timedelta(days=1)))
+        year, month = following.year, following.month
+    return windows

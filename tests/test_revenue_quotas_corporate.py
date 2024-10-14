@@ -44,14 +44,14 @@ class QuotaTest(RevenueTestCase):
         self.assertEqual(quotas.get_quota(self.store, quota.reference).sold, 0)
 
     def test_check_quota_answers(self) -> None:
-        uncapped = quotas.check_quota(self.store, "ADV21", "IC1", DAY)
+        uncapped = quotas.check_quota(self.store, quotas.QuotaSale("ADV21", "IC1", DAY))
         self.assert_fields(uncapped, capped=False, allowed=True)
         self.quota(seats=1)
         self.sell()
-        verdict = quotas.check_quota(self.store, "ADV21", "IC1", DAY)
+        verdict = quotas.check_quota(self.store, quotas.QuotaSale("ADV21", "IC1", DAY))
         self.assert_fields(verdict, capped=True, allowed=False, remaining=0)
         with self.assert_error("quota_exhausted"):
-            quotas.require_quota(self.store, "ADV21", "IC1", DAY)
+            quotas.require_quota(self.store, quotas.QuotaSale("ADV21", "IC1", DAY))
 
     def test_duplicate_quota_refused(self) -> None:
         self.quota()
@@ -61,7 +61,7 @@ class QuotaTest(RevenueTestCase):
     def test_closed_quota_refuses_and_reopens(self) -> None:
         quota = self.quota()
         quotas.set_quota_status(self.store, "sam", quota.reference, "closed")
-        verdict = quotas.check_quota(self.store, "ADV21", "IC1", DAY)
+        verdict = quotas.check_quota(self.store, quotas.QuotaSale("ADV21", "IC1", DAY))
         self.assertFalse(verdict["allowed"])
         reopened = quotas.set_quota_status(self.store, "sam", quota.reference, "open")
         self.assertEqual(reopened.status, "open")

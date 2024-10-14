@@ -12,7 +12,7 @@ contract-validated JSON snapshot; the contract itself lives in
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 
 from railora import records, register_export, revenue, revenue_contract, values
 from railora import revenue_allocation as allocation
@@ -55,7 +55,9 @@ def digest(store: Store, from_date: str, to_date: str, *, day: date) -> values.R
         )
     return {
         **values.range_fields(from_date, to_date),
-        "live_catalogue_entries": len(values.report_rows(catalogue["live_entries"])),
+        "live_catalogue_entries": len(
+            values.report_rows(catalogue["live_entries"])
+        ),
         "open_quotas": quota["open_quotas"],
         "corporate_exposure_cents": corp["exposure_cents"],
         "covering_share_bp": alloc["covering_share_bp"],
@@ -71,14 +73,8 @@ def digest(store: Store, from_date: str, to_date: str, *, day: date) -> values.R
 def trend(store: Store, first: date, last: date) -> values.Report:
     """Monthly chunks: retained revenue, tickets, charges, surveys."""
     months: list[values.Report] = []
-    cursor = first.replace(day=1)
-    while cursor <= last:
-        month_end = (
-            cursor.replace(year=cursor.year + 1, month=1) - timedelta(days=1)
-            if cursor.month == 12
-            else cursor.replace(month=cursor.month + 1) - timedelta(days=1)
-        )
-        low, high = cursor.isoformat(), month_end.isoformat()
+    for month_start, month_end in values.month_windows(first, last):
+        low, high = month_start.isoformat(), month_end.isoformat()
         retained = allocation.retained_revenue_cents(store, low, high)
         charges = [
             charge
@@ -107,16 +103,11 @@ def trend(store: Store, first: date, last: date) -> values.Report:
                 ),
             }
         )
-        cursor = month_end + timedelta(days=1)
     return {
         "months": months,
         "total_retained_cents": sum(int(str(m["retained_cents"])) for m in months),
         "partial": any(int(str(m["retained_cents"])) == 0 for m in months),
     }
-
-
-def _rows(loader: object, store: Store) -> list[values.Report]:
-    return [row.to_dict() for row in loader(store)]  # type: ignore[operator]
 
 
 def _allocation_lines(store: Store) -> list[values.Report]:
@@ -136,11 +127,11 @@ def _allocation_lines(store: Store) -> list[values.Report]:
 REGISTERS: register_export.RegisterTable = {
     "refund_policies": (
         ("code", "name", "status", "tier_count", "catalogue_entries"),
-        lambda store: _rows(revenue.list_policies, store),
+        lambda store: register_export.rows_of(revenue.list_policies, store),
     ),
     "refund_policy_tiers": (
         ("policy_code", "min_hours", "refund_bp", "exchange_fee_cents"),
-        lambda store: _rows(revenue.list_tiers, store),
+        lambda store: register_export.rows_of(revenue.list_tiers, store),
     ),
     "fare_catalogue": (
         (
@@ -154,7 +145,7 @@ REGISTERS: register_export.RegisterTable = {
             "discount_bp",
             "status",
         ),
-        lambda store: _rows(revenue.list_entries, store),
+        lambda store: register_export.rows_of(revenue.list_entries, store),
     ),
     "pricing_rules": (
         (
@@ -167,7 +158,7 @@ REGISTERS: register_export.RegisterTable = {
             "priority",
             "status",
         ),
-        lambda store: _rows(pricing.list_rules, store),
+        lambda store: register_export.rows_of(pricing.list_rules, store),
     ),
     "advance_quotas": (
         (
@@ -181,7 +172,7 @@ REGISTERS: register_export.RegisterTable = {
             "remaining",
             "status",
         ),
-        lambda store: _rows(quotas.list_quotas, store),
+        lambda store: register_export.rows_of(quotas.list_quotas, store),
     ),
     "corporate_accounts": (
         (
@@ -193,7 +184,7 @@ REGISTERS: register_export.RegisterTable = {
             "headroom_cents",
             "status",
         ),
-        lambda store: _rows(corporate.list_accounts, store),
+        lambda store: register_export.rows_of(corporate.list_accounts, store),
     ),
     "corporate_charges": (
         (
@@ -205,11 +196,11 @@ REGISTERS: register_export.RegisterTable = {
             "status",
             "invoice_reference",
         ),
-        lambda store: _rows(corporate.list_charges, store),
+        lambda store: register_export.rows_of(corporate.list_charges, store),
     ),
     "revenue_operators": (
         ("code", "name", "status", "active_agreements", "allocated_cents"),
-        lambda store: _rows(allocation.list_operators, store),
+        lambda store: register_export.rows_of(allocation.list_operators, store),
     ),
     "allocation_agreements": (
         (
@@ -222,7 +213,7 @@ REGISTERS: register_export.RegisterTable = {
             "valid_to",
             "status",
         ),
-        lambda store: _rows(allocation.list_agreements, store),
+        lambda store: register_export.rows_of(allocation.list_agreements, store),
     ),
     "allocation_runs": (
         (
@@ -234,7 +225,7 @@ REGISTERS: register_export.RegisterTable = {
             "line_count",
             "balanced",
         ),
-        lambda store: _rows(allocation.list_runs, store),
+        lambda store: register_export.rows_of(allocation.list_runs, store),
     ),
     "allocation_lines": (
         ("run_reference", "operator_code", "share_bp", "amount_cents"),
@@ -251,7 +242,7 @@ REGISTERS: register_export.RegisterTable = {
             "confidence_bp",
             "status",
         ),
-        lambda store: _rows(allocation.list_forecasts, store),
+        lambda store: register_export.rows_of(allocation.list_forecasts, store),
     ),
     "evasion_surveys": (
         (
@@ -264,7 +255,7 @@ REGISTERS: register_export.RegisterTable = {
             "estimated_loss_cents",
             "status",
         ),
-        lambda store: _rows(allocation.list_surveys, store),
+        lambda store: register_export.rows_of(allocation.list_surveys, store),
     ),
 }
 
@@ -276,15 +267,12 @@ def export_csv(store: Store, kind: str) -> str:
 
 def snapshot(store: Store) -> values.Report:
     """Every revenue register as one contract-validated snapshot."""
-    gathered = register_export.snapshot(store, "railora-revenue", REGISTERS)
-    verdict = revenue_contract.validate_snapshot(gathered)
-    gathered["contract_valid"] = verdict["valid"]
-    gathered["contract_violations"] = verdict["violations"]
-    gathered["partial"] = not verdict["valid"]
-    return gathered
+    return register_export.validated_snapshot(
+        store, "railora-revenue", REGISTERS, revenue_contract.validate_snapshot
+    )
 
 
 def contract_check(store: Store) -> values.Report:
     """The live snapshot judged against its data contract."""
-    gathered = register_export.snapshot(store, "railora-revenue", REGISTERS)
-    return revenue_contract.validate_snapshot(gathered)
+    payload = register_export.snapshot(store, "railora-revenue", REGISTERS)
+    return revenue_contract.validate_snapshot(payload)
