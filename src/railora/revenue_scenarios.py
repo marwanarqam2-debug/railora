@@ -666,10 +666,8 @@ def inspection_plan(
 def fare_calendar(
     store: Store,
     catalogue_code: str,
+    leg: tuple[str, str, str],
     *,
-    origin: str,
-    destination: str,
-    travel_date: str,
     notice_days: list[int],
 ) -> values.Report:
     """One entry priced by notice: what waiting costs the passenger.
@@ -682,14 +680,15 @@ def fare_calendar(
     """
     if not notice_days:
         raise ValidationError("state at least one notice", code="scenario_notice")
+    origin, destination, travel_date = leg
     travel_day = values.parse_date(travel_date, field="travel_date")
     entry = revenue.get_entry(store, catalogue_code)
     rungs: list[values.Report] = []
     for notice in sorted(set(notice_days), reverse=True):
         checked = _bounded(notice, "notice_days", 0, 365)
         purchase_day = travel_day - timedelta(days=checked)
-        leg = (origin, destination, travel_day.isoformat(), purchase_day.isoformat())
-        quote = _entry_quote(store, entry, leg, departure_hour=8)
+        dated_leg = (origin, destination, travel_day.isoformat(), purchase_day.isoformat())
+        quote = _entry_quote(store, entry, dated_leg, departure_hour=8)
         rungs.append(
             {
                 "notice_days": checked,
@@ -711,13 +710,8 @@ def fare_calendar(
 
 def entry_comparison(
     store: Store,
-    first_code: str,
-    second_code: str,
-    *,
-    origin: str,
-    destination: str,
-    travel_date: str,
-    purchase_date: str,
+    codes: tuple[str, str],
+    leg: tuple[str, str, str, str],
 ) -> values.Report:
     """Two entries on one leg, priced the same day for the same trip.
 
@@ -727,7 +721,8 @@ def entry_comparison(
     before the passenger chooses it.
     """
     rows: list[values.Report] = []
-    for code in (first_code, second_code):
+    origin, destination, travel_date, purchase_date = leg
+    for code in codes:
         entry = revenue.get_entry(store, code)
         quote = _entry_quote(store, entry, (origin, destination, travel_date, purchase_date))
         rows.append(
@@ -760,10 +755,15 @@ def policy_comparison(
         rows.append(
             {
                 "policy": quote["policy"],
-                "refund_share_bp": quote["refund_bp"],
-                "refund_cents": quote["refund_cents"],
-                "retained_cents": quote["retained_cents"],
-                "fee_cents": quote["exchange_fee_cents"],
+                **{
+                    presented: quote[source]
+                    for presented, source in (
+                        ("refund_share_bp", "refund_bp"),
+                        ("refund_cents", "refund_cents"),
+                        ("retained_cents", "retained_cents"),
+                        ("fee_cents", "exchange_fee_cents"),
+                    )
+                },
             }
         )
     generous = max(rows, key=lambda row: int(str(row["refund_cents"])))

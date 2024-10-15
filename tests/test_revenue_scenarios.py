@@ -88,6 +88,20 @@ class QuotaCorporateScenarioTest(RevenueTestCase):
         self.assertTrue(over["partial"])
 
 
+def december_forecast(
+    case: RevenueTestCase, *, tickets: int, cents: int, confidence: int
+) -> allocation.RevenueForecast:
+    draft = allocation.ForecastDraft(
+        period_from="2026-12-01",
+        period_to="2026-12-31",
+        basis="trend",
+        expected_tickets=tickets,
+        expected_cents=cents,
+        confidence_bp=confidence,
+    )
+    return allocation.create_forecast(case.store, "sam", draft)
+
+
 def accepted_survey(case: RevenueTestCase) -> allocation.EvasionSurvey:
     survey = allocation.record_survey(
         case.store,
@@ -124,18 +138,7 @@ class AllocationScenarioTest(RevenueTestCase):
         self.assertEqual(result["lines"], [])
 
     def test_forecast_growth_restated(self) -> None:
-        forecast = allocation.create_forecast(
-            self.store,
-            "sam",
-            allocation.ForecastDraft(
-                period_from="2026-12-01",
-                period_to="2026-12-31",
-                basis="trend",
-                expected_tickets=100,
-                expected_cents=100000,
-                confidence_bp=8000,
-            ),
-        )
+        forecast = december_forecast(self, tickets=100, cents=100000, confidence=8000)
         result = scenarios.forecast_scenario(self.store, forecast.reference, growth_bp=1000)
         self.assertEqual(result["expected_tickets_after"], 110)
         self.assertEqual(result["expected_after_cents"], 110000)
@@ -383,12 +386,7 @@ class RevenueLinksTest(RevenueTestCase):
 class ComparisonTest(RevenueTestCase):
     def test_fare_calendar_waiting_cost(self) -> None:
         result = scenarios.fare_calendar(
-            self.store,
-            "ADV21",
-            origin="ALP",
-            destination="CRD",
-            travel_date="2027-02-15",
-            notice_days=[42, 21],
+            self.store, "ADV21", ("ALP", "CRD", "2027-02-15"), notice_days=[42, 21]
         )
         rungs = result["rungs"]
         assert isinstance(rungs, list)
@@ -414,13 +412,7 @@ class ComparisonTest(RevenueTestCase):
         )
         revenue.set_entry_status(self.store, "pat", entry.code, "active")
         result = scenarios.entry_comparison(
-            self.store,
-            "ADV21",
-            "ADV10",
-            origin="ALP",
-            destination="CRD",
-            travel_date="2027-01-24",
-            purchase_date="2027-01-01",
+            self.store, ("ADV21", "ADV10"), ("ALP", "CRD", "2027-01-24", "2027-01-01")
         )
         self.assertEqual(result["cheaper"], "ADV21")
         self.assertEqual(result["saving_cents"], 110)
@@ -452,18 +444,7 @@ class ComparisonTest(RevenueTestCase):
         allocation.set_run_status(self.store, "sam", run.reference, "settled", on_date=DAY)
         history = scenarios.operator_history(self.store, "HOME")
         self.assertEqual(history["settled_total_cents"], 770)
-        forecast = allocation.create_forecast(
-            self.store,
-            "sam",
-            allocation.ForecastDraft(
-                period_from="2026-12-01",
-                period_to="2026-12-31",
-                basis="trend",
-                expected_tickets=1,
-                expected_cents=1100,
-                confidence_bp=9000,
-            ),
-        )
+        forecast = december_forecast(self, tickets=1, cents=1100, confidence=9000)
         allocation.set_forecast_status(self.store, "sam", forecast.reference, "published")
         calibration = scenarios.forecast_calibration(self.store)
         self.assertEqual(calibration["published_forecasts"], 1)

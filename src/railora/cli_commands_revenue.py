@@ -396,19 +396,13 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
     "fare-calendar": lambda args, store: scenarios.fare_calendar(
         store,
         args.code,
-        origin=args.origin,
-        destination=args.destination,
-        travel_date=args.travel,
+        (args.origin, args.destination, args.travel),
         notice_days=[int(part) for part in args.notice.split(",") if part.strip()],
     ),
     "entry-compare": lambda args, store: scenarios.entry_comparison(
         store,
-        args.code,
-        args.other,
-        origin=args.origin,
-        destination=args.destination,
-        travel_date=args.travel,
-        purchase_date=args.purchase,
+        (args.code, args.other),
+        (args.origin, args.destination, args.travel, args.purchase),
     ),
     "policy-compare": lambda args, store: scenarios.policy_comparison(
         store,
