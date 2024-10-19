@@ -93,6 +93,8 @@ shares, allocation runs, forecasts and evasion surveys,
 `revenue_reports.py` the dated and range boards,
 `revenue_analytics.py` digest, trend and export,
 `revenue_contract.py` the snapshot contract,
+`revenue_scenarios.py` what-if arithmetic and comparisons,
+`revenue_links.py` loyalty, pass, group and inventory links,
 `revenue_reference.py` handbook/glossary/standards).
 Interchange
 splits the same way: `contract_validation.py` states the shared

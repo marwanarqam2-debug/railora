@@ -281,7 +281,11 @@ MIT. Copyright (c) 2022 Marwan Othman.
   revenue to the cent, forecasts judged against actuals, and
   fare-evasion surveys pricing leakage beside inspection counts
   and penalty recovery, with boards, digest, export and a
-  contract-validated snapshot.
+  contract-validated snapshot, what-if scenarios at stated
+  elasticity with break-even thresholds, fare calendars, entry
+  and policy comparisons, allocation previews, forecast
+  calibration, and loyalty, season-pass, group and inventory
+  links beside the managed fare.
 - **Data** — JSON export/import with per-row error reporting and a
   dry-run data-contract check (`validate-import`) that reports
   unknown fields, wrong types, duplicates and disagreeing rows by

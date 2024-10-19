@@ -4164,3 +4164,33 @@ digest gathers the whole period -- expiring entries, exhausted
 quotas, ageing charges, incomplete shares, missed confidence,
 leakage above recovery -- into one attention list. Partial
 answers name the work; they are information, not failure.
+
+### Scenarios before decisions
+
+Boards state what the registers hold; scenarios state what a
+decision would do, writing nothing. A fare rise is argued at a
+stated elasticity -- demand movement per fare movement -- with
+the break-even elasticity naming where the argument actually
+turns. The catalogue scenario prices expected revenue as the
+train fills and names the peak load; the fare calendar prices
+one entry by notice and states the cost of waiting. Quota spill
+and quota sizing argue caps from demand; corporate scenarios
+check headroom and size limits from charge history; allocation
+preview and share shift show counterparties their deltas before
+approval; forecast calibration sets claimed confidence beside
+landed accuracy. Links put the managed fare beside the
+passenger's other options: a member quote with tier discount
+and points earned, a season pass against catalogue singles with
+break-even trips, a group priced together with its quota judged
+whole, and a quota reconciled against inventory buckets.
+
+```bash
+railora --db network.db revenue scenario-breakeven --price-change-bp 1000
+railora --db network.db revenue fare-calendar ADV21 ALP CRD --travel 2027-03-01 --notice 56,42,28,21
+railora --db network.db revenue allocation-preview --from 2027-01-01 --to 2027-01-31
+railora --db network.db revenue forecast-calibration
+railora --db network.db revenue rule-board
+railora --db network.db revenue channel-board --on 2027-02-01
+railora --db network.db revenue concentration-board
+railora --db network.db revenue member-board --on 2027-02-01
+```

@@ -9,6 +9,7 @@ vocabulary.
 from __future__ import annotations
 
 from railora import reference_table, values
+from railora.revenue_glossary_more import GLOSSARY_MORE
 
 GLOSSARY: dict[str, values.Report] = reference_table.glossary_table(
     {
@@ -341,3 +342,4 @@ GLOSSARY: dict[str, values.Report] = reference_table.glossary_table(
         ),
     }
 )
+GLOSSARY.update(GLOSSARY_MORE)

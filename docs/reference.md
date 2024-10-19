@@ -4236,6 +4236,49 @@ approval take a second person where stated.
   `revenue survey-accept|survey-void REFERENCE`,
   `revenue surveys [--status STATUS] [--station CODE]`.
 
+### Scenarios, links and comparisons
+
+Scenarios read the live registers and write nothing; partial
+means the stated change costs, spills, exceeds or disagrees.
+
+- `revenue scenario-elasticity --price AMOUNT --tickets N
+  --price-change-bp N --elasticity-bp N`,
+  `revenue scenario-breakeven --price-change-bp N`,
+  `revenue scenario-catalogue CODE ORIGIN DESTINATION
+  --travel DATE --purchase DATE --capacity N`,
+  `revenue scenario-refund CODE --amount AMOUNT --hours H,H,H`,
+  `revenue scenario-discount CODE --fare AMOUNT
+  --extra-discount-bp N --tickets N --elasticity-bp N`.
+- `revenue scenario-quota REFERENCE --demand N --fare AMOUNT`,
+  `revenue scenario-quota-sizing REFERENCE --demand N
+  --target-utilisation-bp N`,
+  `revenue scenario-corporate CODE --extra AMOUNT`,
+  `revenue scenario-limit CODE --cover-days N`.
+- `revenue scenario-allocation --total AMOUNT --shift-bp N
+  --on DATE`, `revenue allocation-preview --from DATE --to DATE`,
+  `revenue scenario-forecast REFERENCE --growth-bp N`,
+  `revenue forecast-calibration`,
+  `revenue scenario-evasion REFERENCE --uplift-bp N
+  --recovery-bp N`,
+  `revenue inspection-plan --from DATE --to DATE
+  --target-rate-bp N`.
+- `revenue fare-calendar CODE ORIGIN DESTINATION --travel DATE
+  --notice D,D,D`,
+  `revenue entry-compare CODE OTHER ORIGIN DESTINATION
+  --travel DATE --purchase DATE`,
+  `revenue policy-compare CODE OTHER --amount AMOUNT --hours N`,
+  `revenue operator-history CODE`.
+- `revenue member-quote MEMBER CODE ORIGIN DESTINATION
+  --travel DATE --purchase DATE [--on DATE]`,
+  `revenue pass-compare CODE ORIGIN DESTINATION --travel DATE
+  --purchase DATE --duration-days N --trips-per-week N`,
+  `revenue quota-inventory REFERENCE`,
+  `revenue group-quote CODE ORIGIN DESTINATION --travel DATE
+  --purchase DATE --party N [--service CODE]`,
+  `revenue member-board [--on DATE]`,
+  `revenue rule-board`, `revenue channel-board --on DATE`,
+  `revenue concentration-board`.
+
 ### Boards, analytics, contract and reference
 
 - `revenue catalogue-board --on DATE`,
