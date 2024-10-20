@@ -60,7 +60,7 @@ DIAGRAM_COMMANDS: dict[str, handlers.Handler] = {
     "list": handlers.listed_kwargs(
         diagrams.list_diagrams, on_date=None, unit_code="unit", status=None, kind=None
     ),
-    "show": handlers.call(legs.diagram_detail, "reference"),
+    "show": handlers.by_reference(legs.diagram_detail),
     "publish": _diagram_transition("published"),
     "complete": _diagram_transition("completed"),
     "cancel": _diagram_transition("cancelled"),
@@ -91,7 +91,7 @@ DIAGRAM_COMMANDS: dict[str, handlers.Handler] = {
         kind=args.kind,
         disruption_reference=args.disruption,
     ).to_dict(),
-    "feasibility": handlers.call(feasibility.feasibility, "reference"),
+    "feasibility": handlers.by_reference(feasibility.feasibility),
     "board": handlers.dated_report(feasibility.day_board),
     "window": lambda args, store: feasibility.book_window(
         store,
@@ -160,11 +160,11 @@ DIAGRAM_COMMANDS: dict[str, handlers.Handler] = {
         to_seq=args.to_seq,
     ).to_dict(),
     "crew-links": handlers.listed_kwargs(reports.list_crew_links, "reference"),
-    "crew-linkage": handlers.call(reports.crew_linkage, "reference"),
-    "efficiency": handlers.call(reports.efficiency, "reference"),
+    "crew-linkage": handlers.by_reference(reports.crew_linkage),
+    "efficiency": handlers.by_reference(reports.efficiency),
     "efficiency-day": handlers.dated_report(reports.day_efficiency),
     "contingency": handlers.dated_report(reports.contingency_board),
-    "snapshot": handlers.call(reports.snapshot, on_date=None),
+    "snapshot": handlers.dated_board(reports.snapshot),
     "plan": handlers.horizon_plan(reports.diagram_plan, default_days=7),
     "report": handlers.range_report(reports.diagram_report),
     **handlers.reference_commands(reference.serving),

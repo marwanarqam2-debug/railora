@@ -240,7 +240,7 @@ WAGON_COMMANDS: dict[str, handlers.Handler] = {
         origin_terminal="origin",
         destination_terminal="destination",
     ),
-    "assignment-show": handlers.call(cycles.assignment_detail, "reference"),
+    "assignment-show": handlers.by_reference(cycles.assignment_detail),
     **handlers.transitions(
         lambda args, store, target: cycles.transition_assignment(
             store, args.actor, args.reference, target, on_date=args.on_date
@@ -264,7 +264,7 @@ WAGON_COMMANDS: dict[str, handlers.Handler] = {
         status=None,
         slot_date="date",
     ),
-    "slot-show": handlers.call(terminal.slot_detail, "reference"),
+    "slot-show": handlers.by_reference(terminal.slot_detail),
     "slot-close": handlers.transition_handler(terminal.set_slot_status, "closed"),
     "slot-reopen": handlers.transition_handler(terminal.set_slot_status, "open"),
     "slot-cancel": handlers.transition_handler(terminal.set_slot_status, "cancelled"),
@@ -324,7 +324,7 @@ WAGON_COMMANDS: dict[str, handlers.Handler] = {
     ).to_dict(),
     "dg-rule-retire": handlers.presented(dangerous.retire_rule, "actor", "reference"),
     "dg-consist": _consist,
-    "dg-check-load": handlers.call(dangerous.check_load, "reference"),
+    "dg-check-load": handlers.by_reference(dangerous.check_load),
     "dg-board": handlers.call(dangerous.segregation_board),
     "sla-create": _sla_create,
     "sla-list": handlers.listed_kwargs(

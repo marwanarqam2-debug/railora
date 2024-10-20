@@ -153,7 +153,7 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
     ).to_dict(),
     "policy-activate": _code_status(revenue.set_policy_status, "active"),
     "policy-retire": _code_status(revenue.set_policy_status, "retired"),
-    "policies": handlers.listed_kwargs(revenue.list_policies, status=None),
+    "policies": handlers.listed_status(revenue.list_policies),
     "tier-add": lambda args, store: revenue.add_tier(
         store,
         args.actor,
@@ -185,7 +185,7 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
             fare_code=args.fare,
         )
     ),
-    "entry": handlers.call(revenue.entry_detail, "code"),
+    "entry": handlers.by_code(revenue.entry_detail),
     "quote": _quote,
     "ladder": lambda args, store: pricing.price_ladder(
         store,
@@ -231,7 +231,7 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
     "account-activate": _code_status(corporate.set_account_status, "active"),
     "account-suspend": _code_status(corporate.set_account_status, "suspended"),
     "account-close": _code_status(corporate.set_account_status, "closed"),
-    "accounts": handlers.listed_kwargs(corporate.list_accounts, status=None),
+    "accounts": handlers.listed_status(corporate.list_accounts),
     "statement": handlers.call(corporate.account_statement, "code", on_date=None),
     "charge-raise": lambda args, store: corporate.raise_charge(
         store,
@@ -253,7 +253,7 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
     ).to_dict(),
     "operator-activate": _code_status(allocation.set_operator_status, "active"),
     "operator-deactivate": _code_status(allocation.set_operator_status, "inactive"),
-    "operators": handlers.listed_kwargs(allocation.list_operators, status=None),
+    "operators": handlers.listed_status(allocation.list_operators),
     "agreement-create": _agreement_create,
     **handlers.reference_transitions(
         allocation.set_agreement_status,
@@ -278,27 +278,27 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
     "run-void": lambda args, store: allocation.set_run_status(
         store, args.actor, args.reference, "void", on_date=args.on_date
     ).to_dict(),
-    "runs": handlers.listed_kwargs(allocation.list_runs, status=None),
-    "run": handlers.call(allocation.run_detail, "reference"),
+    "runs": handlers.listed_status(allocation.list_runs),
+    "run": handlers.by_reference(allocation.run_detail),
     "forecast-create": _forecast_create,
     **handlers.reference_transitions(
         allocation.set_forecast_status,
         (("forecast-publish", "published"), ("forecast-supersede", "superseded")),
     ),
     "forecasts": handlers.listed_kwargs(allocation.list_forecasts, status=None, basis=None),
-    "forecast": handlers.call(allocation.forecast_view, "reference"),
+    "forecast": handlers.by_reference(allocation.forecast_view),
     "survey-record": _survey_record,
     **handlers.reference_transitions(
         allocation.set_survey_status,
         (("survey-accept", "accepted"), ("survey-void", "void")),
     ),
     "surveys": handlers.listed_kwargs(allocation.list_surveys, status=None, station_code="station"),
-    "catalogue-board": handlers.call(reports.catalogue_board, on_date=None),
-    "refund-exposure": handlers.call(reports.refund_exposure, on_date=None),
-    "quota-board": handlers.call(reports.quota_board, on_date=None),
-    "corporate-board": handlers.call(reports.corporate_board, on_date=None),
-    "allocation-board": handlers.call(reports.allocation_board, on_date=None),
-    "forecast-board": handlers.call(reports.forecast_board, on_date=None),
+    "catalogue-board": handlers.dated_board(reports.catalogue_board),
+    "refund-exposure": handlers.dated_board(reports.refund_exposure),
+    "quota-board": handlers.dated_board(reports.quota_board),
+    "corporate-board": handlers.dated_board(reports.corporate_board),
+    "allocation-board": handlers.dated_board(reports.allocation_board),
+    "forecast-board": handlers.dated_board(reports.forecast_board),
     "yield": handlers.call(reports.yield_board, "from_date", "to_date"),
     "evasion": handlers.call(reports.evasion_board, "from_date", "to_date"),
     "mix": handlers.call(reports.revenue_mix, "from_date", "to_date"),
@@ -348,7 +348,7 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
         recovery_bp=args.recovery_bp,
     ),
     "rule-board": handlers.call(scenarios.rule_board),
-    "channel-board": handlers.call(scenarios.channel_board, on_date=None),
+    "channel-board": handlers.dated_board(scenarios.channel_board),
     "concentration-board": handlers.call(scenarios.concentration_board),
     "scenario-breakeven": lambda args, _store: scenarios.breakeven_elasticity(
         price_change_bp=args.price_change_bp
@@ -388,7 +388,7 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
         duration_days=args.duration_days,
         trips_per_week=args.trips_per_week,
     ),
-    "quota-inventory": handlers.call(links.quota_inventory, "reference"),
+    "quota-inventory": handlers.by_reference(links.quota_inventory),
     "group-quote": lambda args, store: links.group_quote(
         store, _journey(args), party_size=args.party, service_code=args.service
     ),
@@ -411,7 +411,7 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
         amount_cents=_money(args.amount, "amount"),
         hours=args.hours,
     ),
-    "operator-history": handlers.call(scenarios.operator_history, "code"),
+    "operator-history": handlers.by_code(scenarios.operator_history),
     "forecast-calibration": handlers.call(scenarios.forecast_calibration),
     "contract": lambda _args, _store: contract.contract_schema(),
     "contract-check": handlers.call(analytics.contract_check),
