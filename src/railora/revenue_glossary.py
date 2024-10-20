@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from railora import reference_table, values
 from railora.revenue_glossary_boards import BOARD_TERMS
+from railora.revenue_glossary_finance import FINANCE_TERMS
 from railora.revenue_glossary_more import GLOSSARY_MORE
 
 GLOSSARY: dict[str, values.Report] = reference_table.glossary_table(
@@ -345,3 +346,4 @@ GLOSSARY: dict[str, values.Report] = reference_table.glossary_table(
 )
 GLOSSARY.update(GLOSSARY_MORE)
 GLOSSARY.update(BOARD_TERMS)
+GLOSSARY.update(FINANCE_TERMS)
