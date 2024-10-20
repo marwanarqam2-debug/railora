@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import railora.reference_table as reference_table
 import railora.values as values
+from railora.revenue_handbook_boards import BOARD_TOPICS
 from railora.revenue_handbook_more import HANDBOOK_MORE
 
 HANDBOOK: dict[str, values.Report] = reference_table.handbook_table(
@@ -382,3 +383,4 @@ HANDBOOK: dict[str, values.Report] = reference_table.handbook_table(
     }
 )
 HANDBOOK.update(HANDBOOK_MORE)
+HANDBOOK.update(BOARD_TOPICS)
