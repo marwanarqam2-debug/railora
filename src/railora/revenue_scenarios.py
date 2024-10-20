@@ -69,6 +69,13 @@ def elasticity_scenario(
 ) -> values.Report:
     """One fare change judged against stated demand elasticity.
 
+    Method: demand movement is price movement times elasticity,
+    signed against the fare; volume is floored at zero because a
+    railway cannot sell negative tickets however elastic the
+    market is claimed to be. Revenue compares priced volume at
+    both fares in exact cents, so rounding never decides the
+    verdict on its own.
+
     ``elasticity_bp`` is demand movement per price movement:
     10000 means a 10% rise loses 10% of demand. Revenue after is
     priced tickets at the new fare, rounded the way money is;
@@ -119,6 +126,11 @@ def catalogue_scenario(
 ) -> values.Report:
     """Expected revenue from one entry as the train fills.
 
+    Method: each load point seats that share of capacity and
+    prices those seats through the live managed quote, rules
+    and bounds included. The peak is the load with highest
+    expected revenue, which need not be the fullest train.
+
     The managed quote is taken at each scenario load, and the
     seats that load implies are priced at that quote, so the
     desk sees where a rule set stops earning: a fuller train at
@@ -157,6 +169,10 @@ def refund_scenario(
     store: Store, policy_code: str, *, amount_cents: int, hours: list[int]
 ) -> values.Report:
     """A policy's retained curve at stated notice hours.
+
+    Method: every hour is quoted through the policy itself in
+    descending notice order, so the curve is the sold promise
+    sampled, never a restatement that could drift from it.
 
     Each hour is quoted through the policy itself, so the curve
     is the promise passengers were sold, not a restatement of it.

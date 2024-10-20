@@ -48,6 +48,11 @@ def member_quote(
 ) -> values.Report:
     """A managed quote for a named loyalty member, tier stated.
 
+    Method: balance and tier read live from loyalty lots; the
+    quote runs with the loyalty flag so rules fire as at sale;
+    tier discount applies to the quoted price, and points earn
+    on the tier price actually paid.
+
     The quote itself runs through the pricing rules with the
     loyalty flag set, so a loyalty rule fires exactly as it
     would at sale. The member's tier discount is stated beside
@@ -82,6 +87,11 @@ def pass_comparison(
     store: Store, journey: Journey, *, duration_days: int, trips_per_week: int
 ) -> values.Report:
     """Season pass against repeated catalogue singles, break-even named.
+
+    Method: pass price through the season multiple on the
+    entry fare product, singles through the managed quote,
+    break-even rounded up because part of a trip cannot be
+    bought to reach it.
 
     The pass prices through the season multiple on the entry's
     fare product; singles price through the managed quote. The
