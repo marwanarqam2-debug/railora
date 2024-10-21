@@ -1,0 +1,197 @@
+"""Revenue method: the arithmetic every revenue figure follows.
+
+Boards, scenarios and links all reduce to a handful of stated
+methods: basis-point adjustment with half-up rounding, retained
+revenue from ticket states, allocation splits exact to the
+cent, elasticity verdicts, quota derivation from live tickets,
+and forecast accuracy against retained actuals. This module
+states each method once, with a worked example computed from
+the same functions the domain uses, so an auditor can check
+the arithmetic without reading every board that applies it.
+
+Money is integer USD cents throughout. Shares, discounts, load
+and confidence are integer basis points: 10000 is the whole.
+Rounding is half-up at the cent, stated wherever a share of
+money is taken, because a rounding rule nobody stated is a
+dispute waiting for its first invoice.
+"""
+
+from __future__ import annotations
+
+from railora import records, revenue, values
+from railora import revenue_allocation as allocation
+from railora import revenue_scenarios as scenarios
+from railora.store import Store
+
+METHODS: dict[str, dict[str, str]] = {
+    "basis_point_adjustment": {
+        "statement": "adjusted = amount * (10000 + adjustment_bp) / 10000, half-up",
+        "example": "880 cents at +1000bp is 968 cents",
+        "used_by": "catalogue discount, pricing rules, tier discount, growth",
+        "guard": "adjustments outside the stated range refuse, never clamp",
+    },
+    "share_of_money": {
+        "statement": "share = amount * share_bp / 10000, half-up",
+        "example": "1100 cents at 7000bp is 770 cents",
+        "used_by": "allocation lines, refund shares, evasion recovery",
+        "guard": "shares above the whole refuse at statement time",
+    },
+    "retained_revenue": {
+        "statement": "sold or used: price + class change + exchange fee",
+        "example": "a used 1100-cent ticket retains 1100 cents",
+        "used_by": "yield, allocation runs, forecast actuals, mix",
+        "guard": "refunded tickets retain price minus refund plus fee",
+    },
+    "allocation_split": {
+        "statement": "each line takes its share half-up; remainder to largest",
+        "example": "101 cents at 7000/3000bp splits 71 and 30",
+        "used_by": "allocation runs, previews and share-shift scenarios",
+        "guard": "network shares must sum to 10000bp before a run builds",
+    },
+    "elasticity_verdict": {
+        "statement": "demand movement is fare movement times elasticity, opposed",
+        "example": "1000bp dearer at 5000bp elasticity loses 500bp of demand",
+        "used_by": "elasticity and discount scenarios",
+        "guard": "volume floors at zero; elasticity is stated, never assumed",
+    },
+    "break_even_elasticity": {
+        "statement": "demand may fall 10000*c/(10000+c) for a rise of c bp",
+        "example": "a 1000bp rise breaks even at 9090bp elasticity",
+        "used_by": "fare-change arguments in the room",
+        "guard": "a zero fare movement has nothing to break even against",
+    },
+    "quota_derivation": {
+        "statement": "sold counts live tickets on entry fare, service, class",
+        "example": "one sold ticket against a cap of two leaves one seat",
+        "used_by": "quota check, quota board, group quote",
+        "guard": "refunds hand the quota seat back with the inventory seat",
+    },
+    "forecast_accuracy": {
+        "statement": "accuracy is 10000 minus absolute variance share, floored",
+        "example": "1100 actual against 1000 expected is 9000bp accurate",
+        "used_by": "forecast view, board and calibration",
+        "guard": "confidence is claimed at publication, judged afterwards",
+    },
+    "evasion_leakage": {
+        "statement": "retained revenue scaled by invalid over valid surveyed",
+        "example": "1100 retained at 5 invalid of 100 checked leaks about 57",
+        "used_by": "evasion board, inspection plan, uplift scenario",
+        "guard": "only accepted surveys price leakage",
+    },
+    "price_bounds": {
+        "statement": "managed price held between floor and ceiling of leg price",
+        "example": "an 1100-cent leg floors at 55 and ceilings at 3300 cents",
+        "used_by": "every managed quote, ladder and scenario price",
+        "guard": "the quote states when a bound binds",
+    },
+    "corporate_exposure": {
+        "statement": "pending plus invoiced charges against the credit limit",
+        "example": "990 cents charged on a 100000 limit leaves 99010 headroom",
+        "used_by": "statement, corporate board, concentration, scenarios",
+        "guard": "paid follows the linked invoice, never precedes it",
+    },
+    "tier_discount": {
+        "statement": "bronze none, silver 500bp, gold 1000bp off quoted price",
+        "example": "an 880-cent quote is 836 cents for a silver member",
+        "used_by": "member quote and member board",
+        "guard": "points earn on the tier price actually paid",
+    },
+    "pass_break_even": {
+        "statement": "pass price divided by managed single, rounded up",
+        "example": "a 26400-cent pass at 880 singles breaks even at 30 trips",
+        "used_by": "pass comparison at the booking desk",
+        "guard": "part of a trip cannot be bought to reach break-even",
+    },
+    "quota_sizing": {
+        "statement": "forecast demand scaled to target utilisation, floored at sold",
+        "example": "120 demand at 8000bp target implies a cap of 150 seats",
+        "used_by": "quota sizing scenario and weekly review",
+        "guard": "a cap under sold seats refuses its first passenger",
+    },
+    "limit_sizing": {
+        "statement": "average daily charging times cover days",
+        "example": "600 cents a day over 30 cover days fits an 18000 limit",
+        "used_by": "corporate limit scenario and billing cycle",
+        "guard": "no charge history means no fitted limit is invented",
+    },
+    "calibration_gap": {
+        "statement": "claimed confidence minus landed accuracy, averaged",
+        "example": "claiming 9000 and landing 10000 is a gap of -1000bp",
+        "used_by": "forecast calibration and monthly publication",
+        "guard": "only published forecasts are judged together",
+    },
+}
+
+
+def method_table() -> values.Report:
+    """Every stated method with its worked example and guard."""
+    return {
+        "methods": [{"method": name, **statement} for name, statement in METHODS.items()],
+        "method_count": len(METHODS),
+        "partial": False,
+    }
+
+
+def method_entry(name: str) -> values.Report:
+    """One method whole, or the names that exist."""
+    key = name.strip().lower()
+    if key not in METHODS:
+        return {
+            "method": key,
+            "known_methods": sorted(METHODS),
+            "partial": True,
+        }
+    return {"method": key, **METHODS[key], "partial": False}
+
+
+def worked_examples(store: Store) -> values.Report:
+    """The worked examples recomputed live from domain functions.
+
+    Each figure is produced by the same arithmetic the boards
+    use, beside the stated example, so drift between method
+    text and code shows up as a mismatch rather than a rumour.
+    """
+    split = allocation.split_cents(101, [("HOME", 7000), ("NEIGH", 3000)])
+    elasticity = scenarios.elasticity_scenario(
+        price_cents=1000, tickets=100, price_change_bp=1000, elasticity_bp=5000
+    )
+    breakeven = scenarios.breakeven_elasticity(price_change_bp=1000)
+    return {
+        "adjusted_cents_example": revenue.adjusted_cents(880, 1000),
+        "share_cents_example": revenue.share_cents(1100, 7000),
+        "split_example": [
+            {"operator_code": code, "share_bp": share, "amount_cents": amount}
+            for code, share, amount in split
+        ],
+        "elasticity_tickets_after": elasticity["tickets_after"],
+        "elasticity_verdict": elasticity["verdict"],
+        "breakeven_elasticity_bp": breakeven["breakeven_elasticity_bp"],
+        "price_floor_example": revenue.share_cents(1100, 500),
+        "price_ceiling_example": revenue.share_cents(1100, 30000),
+        "silver_tier_example": revenue.adjusted_cents(880, -500),
+        "schema_version": store.schema_version,
+        "partial": False,
+    }
+
+
+def audit_trail(store: Store, *, limit: int = 20) -> values.Report:
+    """Recent revenue audit actions, newest first.
+
+    Every revenue mutation writes its audit row in the same
+    transaction; this reads the revenue-prefixed actions back
+    so the desk can trace who stated, activated, approved or
+    settled what, without opening the whole audit register.
+    """
+    wanted = values.int_range(limit, "limit", 1, 200)
+    rows = records.dict_rows(
+        store,
+        "SELECT actor, action, entity, entity_id, detail, at "
+        "FROM audit_log WHERE action LIKE 'revenue.%' "
+        "ORDER BY id DESC LIMIT ?",
+        (wanted,),
+    )
+    return {
+        "actions": rows,
+        "action_count": len(rows),
+        "partial": not rows,
+    }

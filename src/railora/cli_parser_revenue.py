@@ -369,6 +369,12 @@ def add_revenue_commands(commands: helpers.SubParsers) -> None:
     helpers.leaf(revenue, "operator-history", "agreements and settled lines", "code")
     helpers.leaf(revenue, "forecast-calibration", "confidence against accuracy")
 
+    helpers.leaf(revenue, "method", "revenue arithmetic methods stated")
+    helpers.leaf(revenue, "method-entry", "one arithmetic method whole", "name")
+    helpers.leaf(revenue, "worked-examples", "method examples recomputed live")
+    audit = helpers.leaf(revenue, "audit-trail", "recent revenue audit actions")
+    helpers.int_flags(audit, "--limit")
+
     helpers.leaf(revenue, "contract", "snapshot data contract as JSON Schema")
     helpers.leaf(revenue, "contract-check", "live snapshot against its contract")
 

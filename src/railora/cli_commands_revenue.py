@@ -10,6 +10,7 @@ import railora.revenue_analytics as analytics
 import railora.revenue_contract as contract
 import railora.revenue_corporate as corporate
 import railora.revenue_links as links
+import railora.revenue_method as method
 import railora.revenue_pricing as pricing
 import railora.revenue_quotas as quotas
 import railora.revenue_reference as reference
@@ -413,6 +414,10 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
     ),
     "operator-history": handlers.by_code(scenarios.operator_history),
     "forecast-calibration": handlers.call(scenarios.forecast_calibration),
+    "method": lambda _args, _store: method.method_table(),
+    "method-entry": lambda args, _store: method.method_entry(args.name),
+    "worked-examples": handlers.call(method.worked_examples),
+    "audit-trail": lambda args, store: method.audit_trail(store, limit=args.limit or 20),
     "contract": lambda _args, _store: contract.contract_schema(),
     "contract-check": handlers.call(analytics.contract_check),
     **handlers.analytics_commands(analytics, reference.serving),

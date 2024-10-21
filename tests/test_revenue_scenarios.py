@@ -450,3 +450,41 @@ class ComparisonTest(RevenueTestCase):
         self.assertEqual(calibration["published_forecasts"], 1)
         self.assertEqual(calibration["mean_gap_bp"], -1000)
         self.assertFalse(calibration["partial"])
+
+
+class RevenueMethodTest(RevenueTestCase):
+    def test_method_table_and_entry(self) -> None:
+        from railora import revenue_method as method
+
+        table = method.method_table()
+        self.assertGreaterEqual(int(str(table["method_count"])), 16)
+        entry = method.method_entry("allocation_split")
+        self.assertIn("remainder", str(entry["statement"]))
+        missing = method.method_entry("nope")
+        self.assertTrue(missing["partial"])
+
+    def test_worked_examples_match_statements(self) -> None:
+        from railora import revenue_method as method
+
+        examples = method.worked_examples(self.store)
+        self.assertEqual(examples["adjusted_cents_example"], 968)
+        self.assertEqual(examples["share_cents_example"], 770)
+        self.assertEqual(examples["breakeven_elasticity_bp"], 9090)
+        self.assertEqual(examples["price_floor_example"], 55)
+
+    def test_audit_trail_reads_revenue_actions(self) -> None:
+        from railora import revenue_method as method
+
+        trail = method.audit_trail(self.store, limit=5)
+        self.assertGreater(int(str(trail["action_count"])), 0)
+        actions = trail["actions"]
+        assert isinstance(actions, list)
+        self.assertTrue(all(str(row["action"]).startswith("revenue.") for row in actions))
+
+    def test_method_cli_leaves(self) -> None:
+        table = self.cli_ok("revenue", "method")
+        self.assertGreaterEqual(int(str(table["method_count"])), 16)
+        entry = self.cli_ok("revenue", "method-entry", "retained_revenue")
+        self.assertIn("exchange fee", str(entry["statement"]))
+        examples = self.cli_ok("revenue", "worked-examples")
+        self.assertEqual(examples["silver_tier_example"], 836)
