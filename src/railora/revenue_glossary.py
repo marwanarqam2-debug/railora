@@ -9,6 +9,7 @@ vocabulary.
 from __future__ import annotations
 
 from railora import reference_table, values
+from railora.revenue_glossary_audit import AUDIT_TERMS
 from railora.revenue_glossary_boards import BOARD_TERMS
 from railora.revenue_glossary_finance import FINANCE_TERMS
 from railora.revenue_glossary_more import GLOSSARY_MORE
@@ -349,3 +350,4 @@ GLOSSARY.update(GLOSSARY_MORE)
 GLOSSARY.update(BOARD_TERMS)
 GLOSSARY.update(FINANCE_TERMS)
 GLOSSARY.update(PASSENGER_TERMS)
+GLOSSARY.update(AUDIT_TERMS)
