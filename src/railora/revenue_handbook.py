@@ -14,6 +14,7 @@ import railora.values as values
 from railora.revenue_handbook_audit import AUDIT_TOPICS
 from railora.revenue_handbook_boards import BOARD_TOPICS
 from railora.revenue_handbook_finance import FINANCE_TOPICS
+from railora.revenue_handbook_method import METHOD_TOPICS
 from railora.revenue_handbook_more import HANDBOOK_MORE
 from railora.revenue_handbook_ops import OPS_TOPICS
 from railora.revenue_handbook_passenger import PASSENGER_TOPICS
@@ -392,3 +393,4 @@ HANDBOOK.update(OPS_TOPICS)
 HANDBOOK.update(FINANCE_TOPICS)
 HANDBOOK.update(PASSENGER_TOPICS)
 HANDBOOK.update(AUDIT_TOPICS)
+HANDBOOK.update(METHOD_TOPICS)
