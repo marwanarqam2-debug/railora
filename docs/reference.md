@@ -4279,6 +4279,12 @@ means the stated change costs, spills, exceeds or disagrees.
   `revenue rule-board`, `revenue channel-board --on DATE`,
   `revenue concentration-board`.
 
+- `revenue method`, `revenue method-entry NAME`,
+  `revenue worked-examples`,
+  `revenue audit-trail [--limit N]` — stated arithmetic
+  methods with worked examples recomputed live, and recent
+  revenue audit actions newest first.
+
 ### Boards, analytics, contract and reference
 
 - `revenue catalogue-board --on DATE`,
