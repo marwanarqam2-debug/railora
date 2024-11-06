@@ -16,6 +16,7 @@ from railora.revenue_glossary_finance import FINANCE_TERMS
 from railora.revenue_glossary_method import METHOD_TERMS
 from railora.revenue_glossary_more import GLOSSARY_MORE
 from railora.revenue_glossary_passenger import PASSENGER_TERMS
+from railora.revenue_glossary_season import SEASON_TERMS
 
 GLOSSARY: dict[str, values.Report] = reference_table.glossary_table(
     {
@@ -355,3 +356,4 @@ GLOSSARY.update(PASSENGER_TERMS)
 GLOSSARY.update(AUDIT_TERMS)
 GLOSSARY.update(METHOD_TERMS)
 GLOSSARY.update(DESK_TERMS)
+GLOSSARY.update(SEASON_TERMS)
