@@ -11,6 +11,7 @@ from __future__ import annotations
 from railora import reference_table, values
 from railora.revenue_glossary_audit import AUDIT_TERMS
 from railora.revenue_glossary_boards import BOARD_TERMS
+from railora.revenue_glossary_counterparty import COUNTERPARTY_TERMS
 from railora.revenue_glossary_desk import DESK_TERMS
 from railora.revenue_glossary_finance import FINANCE_TERMS
 from railora.revenue_glossary_method import METHOD_TERMS
@@ -357,3 +358,4 @@ GLOSSARY.update(AUDIT_TERMS)
 GLOSSARY.update(METHOD_TERMS)
 GLOSSARY.update(DESK_TERMS)
 GLOSSARY.update(SEASON_TERMS)
+GLOSSARY.update(COUNTERPARTY_TERMS)
