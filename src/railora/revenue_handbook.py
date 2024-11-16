@@ -21,6 +21,7 @@ from railora.revenue_handbook_more import HANDBOOK_MORE
 from railora.revenue_handbook_ops import OPS_TOPICS
 from railora.revenue_handbook_passenger import PASSENGER_TOPICS
 from railora.revenue_handbook_season import SEASON_TOPICS
+from railora.revenue_handbook_training import TRAINING_TOPICS
 
 HANDBOOK: dict[str, values.Report] = reference_table.handbook_table(
     {
@@ -400,3 +401,4 @@ HANDBOOK.update(METHOD_TOPICS)
 HANDBOOK.update(DESK_TOPICS)
 HANDBOOK.update(SEASON_TOPICS)
 HANDBOOK.update(COUNTERPARTY_TOPICS)
+HANDBOOK.update(TRAINING_TOPICS)
