@@ -29,7 +29,13 @@ from railora.store import Store
 
 @values.dated_report
 def catalogue_board(store: Store, *, day: date) -> values.Report:
-    """The catalogue as it stands: live offers, expiry, gaps."""
+    """The catalogue as it stands: live offers, expiry, gaps.
+
+    Expiry is judged thirty days ahead from the stated day, live
+    entries are active rows regardless of window, and gaps name
+    live entries with no pricing rules or no refund policy --
+    offers selling without management or promise.
+    """
     entries = revenue.list_entries(store)
     horizon = (day + timedelta(days=30)).isoformat()
     expiring = [
@@ -148,7 +154,13 @@ def refund_exposure(store: Store, *, day: date) -> values.Report:
 
 @values.dated_report
 def quota_board(store: Store, *, _day: date) -> values.Report:
-    """Advance quotas by fullness: exhausted and nearly-full first."""
+    """Advance quotas by fullness: exhausted and nearly-full first.
+
+    Sold derives from live tickets on each entry fare, service
+    and class, so refunds reopen quota seats immediately.
+    Nearly-full means utilisation at or above eighty percent
+    with seats remaining; exhausted means none remain.
+    """
     open_quotas = quotas.list_quotas(store, status="open")
     ranked = sorted(
         open_quotas,
@@ -172,7 +184,12 @@ def quota_board(store: Store, *, _day: date) -> values.Report:
 
 @values.dated_report
 def corporate_board(store: Store, *, day: date) -> values.Report:
-    """Corporate exposure, headroom and ageing across accounts."""
+    """Corporate exposure, headroom and ageing across accounts.
+
+    Exposure sums pending and invoiced charges; ageing counts
+    pending charges older than each account's terms on the
+    stated day. Over-limit accounts are named, not averaged.
+    """
     accounts = corporate.list_accounts(store)
     overdue = 0
     for account in accounts:
@@ -200,7 +217,12 @@ def corporate_board(store: Store, *, day: date) -> values.Report:
 
 @values.dated_report
 def allocation_board(store: Store, *, day: date) -> values.Report:
-    """Shares covering today, runs by state, money settled so far."""
+    """Shares covering today, runs by state, money settled so far.
+
+    Covering share sums network-wide agreements whose validity
+    includes the stated day. Settlement requires the whole
+    10000 basis points; shortfall answers partial with figure.
+    """
     agreements = allocation.list_agreements(store, status="active")
     covering = [
         agreement
@@ -228,7 +250,12 @@ def allocation_board(store: Store, *, day: date) -> values.Report:
 
 @values.dated_report
 def forecast_board(store: Store, *, _day: date) -> values.Report:
-    """Published forecasts judged against retained actuals."""
+    """Published forecasts judged against retained actuals.
+
+    Accuracy folds absolute variance against expectation;
+    confidence missed names forecasts landing below their
+    claimed confidence, by reference for follow-up.
+    """
     published = allocation.list_forecasts(store, status="published")
     views = [allocation.forecast_view(store, forecast.reference) for forecast in published]
     accuracies = [
