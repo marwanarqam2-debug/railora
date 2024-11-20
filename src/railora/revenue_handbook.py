@@ -15,6 +15,7 @@ from railora.revenue_handbook_audit import AUDIT_TOPICS
 from railora.revenue_handbook_boards import BOARD_TOPICS
 from railora.revenue_handbook_counterparty import COUNTERPARTY_TOPICS
 from railora.revenue_handbook_desk import DESK_TOPICS
+from railora.revenue_handbook_disruption import DISRUPTION_TOPICS
 from railora.revenue_handbook_finance import FINANCE_TOPICS
 from railora.revenue_handbook_governance import GOVERNANCE_TOPICS
 from railora.revenue_handbook_method import METHOD_TOPICS
@@ -404,3 +405,4 @@ HANDBOOK.update(SEASON_TOPICS)
 HANDBOOK.update(COUNTERPARTY_TOPICS)
 HANDBOOK.update(TRAINING_TOPICS)
 HANDBOOK.update(GOVERNANCE_TOPICS)
+HANDBOOK.update(DISRUPTION_TOPICS)

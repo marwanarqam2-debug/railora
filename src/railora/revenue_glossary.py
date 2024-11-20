@@ -13,6 +13,7 @@ from railora.revenue_glossary_audit import AUDIT_TERMS
 from railora.revenue_glossary_boards import BOARD_TERMS
 from railora.revenue_glossary_counterparty import COUNTERPARTY_TERMS
 from railora.revenue_glossary_desk import DESK_TERMS
+from railora.revenue_glossary_disruption import DISRUPTION_TERMS
 from railora.revenue_glossary_finance import FINANCE_TERMS
 from railora.revenue_glossary_governance import GOVERNANCE_TERMS
 from railora.revenue_glossary_method import METHOD_TERMS
@@ -363,3 +364,4 @@ GLOSSARY.update(SEASON_TERMS)
 GLOSSARY.update(COUNTERPARTY_TERMS)
 GLOSSARY.update(TRAINING_TERMS)
 GLOSSARY.update(GOVERNANCE_TERMS)
+GLOSSARY.update(DISRUPTION_TERMS)
