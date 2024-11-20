@@ -43,7 +43,12 @@ def _entry_quote(
     leg: tuple[str, str, str, str],
     **extra: object,
 ) -> values.Report:
-    """Managed quote for an entry on its own channel and class scope."""
+    """Managed quote for an entry on its own channel and class scope.
+
+    Channel and travel class come from the entry itself, so a
+    scenario prices the offer passengers on that channel meet,
+    not an idealised version of it.
+    """
     origin, destination, travel_date, purchase_date = leg
     return pricing.managed_quote(
         store,
@@ -236,7 +241,12 @@ def quota_scenario(
 
 
 def corporate_scenario(store: Store, account_code: str, *, extra_cents: int) -> values.Report:
-    """An account after one more stated charge, before raising it."""
+    """An account after one more stated charge, before raising it.
+
+    Headroom is judged against the account limit, and the
+    verdict names whether the charge would be allowed at all;
+    suspended accounts refuse regardless of headroom.
+    """
     account = corporate.get_account(store, account_code)
     extra = _bounded(extra_cents, "extra_cents", 0, 10**9)
     exposure_after = account.exposure_cents + extra
@@ -408,7 +418,12 @@ def rule_board(store: Store) -> values.Report:
 
 @values.dated_report
 def channel_board(store: Store, *, day: date) -> values.Report:
-    """Live catalogue entries by channel, discount depth beside."""
+    """Live catalogue entries by channel, discount depth beside.
+
+    Uncovered channels name where passengers buy unmanaged
+    fares today. Average discount is live-entry arithmetic,
+    not sales-weighted; yield boards carry the money view.
+    """
     entries = [
         entry
         for entry in revenue.list_entries(store, status="active")
@@ -764,7 +779,12 @@ def entry_comparison(
 def policy_comparison(
     store: Store, first_code: str, second_code: str, *, amount_cents: int, hours: int
 ) -> values.Report:
-    """Two refund policies at one notice, retained money compared."""
+    """Two refund policies at one notice, retained money compared.
+
+    Refund and retained shares per policy at the same notice
+    hour, so generosity is priced before a policy replaces
+    another on the catalogue.
+    """
     rows = []
     for code in (first_code, second_code):
         quote = revenue.refund_quote(store, code, amount_cents=amount_cents, hours_before=hours)
