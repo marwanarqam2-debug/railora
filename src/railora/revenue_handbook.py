@@ -22,6 +22,7 @@ from railora.revenue_handbook_method import METHOD_TOPICS
 from railora.revenue_handbook_more import HANDBOOK_MORE
 from railora.revenue_handbook_ops import OPS_TOPICS
 from railora.revenue_handbook_passenger import PASSENGER_TOPICS
+from railora.revenue_handbook_review import REVIEW_TOPICS
 from railora.revenue_handbook_season import SEASON_TOPICS
 from railora.revenue_handbook_training import TRAINING_TOPICS
 
@@ -406,3 +407,4 @@ HANDBOOK.update(COUNTERPARTY_TOPICS)
 HANDBOOK.update(TRAINING_TOPICS)
 HANDBOOK.update(GOVERNANCE_TOPICS)
 HANDBOOK.update(DISRUPTION_TOPICS)
+HANDBOOK.update(REVIEW_TOPICS)

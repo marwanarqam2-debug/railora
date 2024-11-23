@@ -19,6 +19,7 @@ from railora.revenue_glossary_governance import GOVERNANCE_TERMS
 from railora.revenue_glossary_method import METHOD_TERMS
 from railora.revenue_glossary_more import GLOSSARY_MORE
 from railora.revenue_glossary_passenger import PASSENGER_TERMS
+from railora.revenue_glossary_review import REVIEW_TERMS
 from railora.revenue_glossary_season import SEASON_TERMS
 from railora.revenue_glossary_training import TRAINING_TERMS
 
@@ -365,3 +366,4 @@ GLOSSARY.update(COUNTERPARTY_TERMS)
 GLOSSARY.update(TRAINING_TERMS)
 GLOSSARY.update(GOVERNANCE_TERMS)
 GLOSSARY.update(DISRUPTION_TERMS)
+GLOSSARY.update(REVIEW_TERMS)
