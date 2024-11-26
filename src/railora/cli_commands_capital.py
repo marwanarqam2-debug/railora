@@ -167,7 +167,7 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
     "candidate-score": lambda args, store: scoring.score_candidate(
         store,
         candidates.get_candidate(store, args.reference),
-        handlers.dated_board(args),
+        handlers.dated(args),
     ),
     "candidate-assess": lambda args, store: scoring.assess_candidate(
         store, args.actor, args.reference, on_date=args.on_date, note=args.note or ""

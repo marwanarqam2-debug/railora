@@ -55,9 +55,7 @@ def digest(store: Store, from_date: str, to_date: str, *, day: date) -> values.R
         )
     return {
         **values.range_fields(from_date, to_date),
-        "live_catalogue_entries": len(
-            values.report_rows(catalogue["live_entries"])
-        ),
+        "live_catalogue_entries": len(values.report_rows(catalogue["live_entries"])),
         "open_quotas": quota["open_quotas"],
         "corporate_exposure_cents": corp["exposure_cents"],
         "covering_share_bp": alloc["covering_share_bp"],
