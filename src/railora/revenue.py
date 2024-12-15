@@ -32,6 +32,7 @@ from datetime import date
 
 from railora import records, tickets, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.revenue_entry_detail import entry_detail as entry_detail
 from railora.store import Store
 
 CHANNELS = ("station", "online", "mobile", "corporate", "agent", "all")
@@ -539,19 +540,3 @@ def eligibility_reasons(
             f"{entry.advance_max_days} days before travel"
         )
     return reasons
-
-
-def entry_detail(store: Store, code: str) -> values.Report:
-    """One catalogue entry whole: fare, policy ladder, rules, quotas."""
-    entry = get_entry(store, code)
-    fare = tickets.get_fare(store, entry.fare_code)
-    tiers = (
-        list_tiers(store, policy_code=entry.refund_policy_code) if entry.refund_policy_code else []
-    )
-    return {
-        **entry.to_dict(),
-        "fare_name": fare.name,
-        "fare_refundable": fare.refundable,
-        "refund_tiers": [tier.to_dict() for tier in tiers],
-        "partial": entry.status != "active",
-    }
