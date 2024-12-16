@@ -335,10 +335,6 @@ def trend(store: Store, first: date, last: date) -> values.Report:
     }
 
 
-def _rows(loader: object, store: Store) -> list[values.Report]:
-    return [row.to_dict() for row in loader(store)]  # type: ignore[operator]
-
-
 REGISTERS: register_export.RegisterTable = {
     "wagon_profiles": (
         (
@@ -352,15 +348,15 @@ REGISTERS: register_export.RegisterTable = {
             "owner_code",
             "status",
         ),
-        lambda store: _rows(wagons.list_profiles, store),
+        lambda store: register_export.rows_of(wagons.list_profiles, store),
     ),
     "wagon_inspections": (
         ("reference", "unit_code", "kind", "inspected_on", "inspector", "result", "next_due_on"),
-        lambda store: _rows(wagon_inspections.list_inspections, store),
+        lambda store: register_export.rows_of(wagon_inspections.list_inspections, store),
     ),
     "wagon_defects": (
         ("reference", "unit_code", "category", "severity", "reported_on", "due_on", "status"),
-        lambda store: _rows(wagon_inspections.list_defects, store),
+        lambda store: register_export.rows_of(wagon_inspections.list_defects, store),
     ),
     "wagon_detentions": (
         (
@@ -373,7 +369,7 @@ REGISTERS: register_export.RegisterTable = {
             "status",
             "released_on",
         ),
-        lambda store: _rows(wagon_inspections.list_detentions, store),
+        lambda store: register_export.rows_of(wagon_inspections.list_detentions, store),
     ),
     "wagon_assignments": (
         (
@@ -389,7 +385,7 @@ REGISTERS: register_export.RegisterTable = {
             "planned_arrive_on",
             "status",
         ),
-        lambda store: _rows(wagon_cycles.list_assignments, store),
+        lambda store: register_export.rows_of(wagon_cycles.list_assignments, store),
     ),
     "terminal_slots": (
         (
@@ -401,7 +397,7 @@ REGISTERS: register_export.RegisterTable = {
             "booked_wagons",
             "status",
         ),
-        lambda store: _rows(terminal_ops.list_slots, store),
+        lambda store: register_export.rows_of(terminal_ops.list_slots, store),
     ),
     "shunt_jobs": (
         (
@@ -414,7 +410,7 @@ REGISTERS: register_export.RegisterTable = {
             "shunter_code",
             "status",
         ),
-        lambda store: _rows(terminal_ops.list_jobs, store),
+        lambda store: register_export.rows_of(terminal_ops.list_jobs, store),
     ),
     "demurrage": (
         (
@@ -426,15 +422,15 @@ REGISTERS: register_export.RegisterTable = {
             "amount_cents",
             "status",
         ),
-        lambda store: _rows(terminal_ops.list_demurrage, store),
+        lambda store: register_export.rows_of(terminal_ops.list_demurrage, store),
     ),
     "dg_rules": (
         ("reference", "hazard_a", "hazard_b", "rule", "separation_wagons", "status"),
-        lambda store: _rows(dangerous_goods.list_rules, store),
+        lambda store: register_export.rows_of(dangerous_goods.list_rules, store),
     ),
     "service_levels": (
         ("reference", "customer_code", "metric", "target", "starts_on", "ends_on", "status"),
-        lambda store: _rows(freight_sla.list_slas, store),
+        lambda store: register_export.rows_of(freight_sla.list_slas, store),
     ),
     "sla_assessments": (
         (
@@ -450,7 +446,7 @@ REGISTERS: register_export.RegisterTable = {
             "bonus_cents",
             "status",
         ),
-        lambda store: _rows(freight_sla.list_assessments, store),
+        lambda store: register_export.rows_of(freight_sla.list_assessments, store),
     ),
 }
 

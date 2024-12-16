@@ -93,7 +93,7 @@ WELFARE_COMMANDS: dict[str, handlers.Handler] = {
     "reports": handlers.listed_kwargs(
         reports.list_reports, crew_code="crew", status=None, severity=None, source=None
     ),
-    "report-show": handlers.call(reports.report_detail, "reference"),
+    "report-show": handlers.by_reference(reports.report_detail),
     "report-triage": handlers.transition_handler(reports.transition_report, "triaged", note=True),
     "report-mitigating": handlers.transition_handler(
         reports.transition_report, "mitigating", note=True
@@ -125,7 +125,7 @@ WELFARE_COMMANDS: dict[str, handlers.Handler] = {
     "cases": handlers.listed_kwargs(
         crew_welfare.list_cases, crew_code="crew", status=None, trigger_kind="trigger"
     ),
-    "case-show": handlers.call(crew_welfare.case_detail, "reference"),
+    "case-show": handlers.by_reference(crew_welfare.case_detail),
     "case-support": lambda args, store: crew_welfare.transition_support_case(
         store, args.actor, args.reference, "supporting"
     ).to_dict(),
@@ -157,7 +157,7 @@ WELFARE_COMMANDS: dict[str, handlers.Handler] = {
     ).to_dict(),
     "currency": handlers.call(competence.member_currency, "crew", on_date=None),
     "knowledge": handlers.call(competence.knowledge_currency, "crew", on_date=None),
-    "medical": handlers.call(competence.medical_board, on_date=None),
+    "medical": handlers.dated_board(competence.medical_board),
     "reassessment": lambda args, store: competence.reassessment_due(
         store, on_date=args.on_date, within_days=args.within_days or 90
     ),

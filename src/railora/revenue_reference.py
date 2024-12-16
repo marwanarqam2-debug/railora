@@ -1,0 +1,378 @@
+"""Revenue handbook, glossary and standards.
+
+The revenue desk, the booking desk and finance share words --
+catalogue entry, load factor, quota, exposure, retained revenue,
+leakage -- that must mean one thing when a price is argued over.
+Each handbook topic states the working method, each glossary term
+is pinned to the meaning the code enforces, and each standard is
+read back from the domain constants themselves, so guidance and
+refusal stay aligned.
+"""
+
+from __future__ import annotations
+
+import railora.reference_table as reference_table
+import railora.revenue as revenue
+import railora.values as values
+from railora import revenue_allocation as allocation
+from railora import revenue_corporate as corporate
+from railora import revenue_links as links
+from railora import revenue_pricing as pricing
+from railora import revenue_quotas as quotas
+from railora import revenue_scenarios as scenarios
+from railora.revenue_glossary import GLOSSARY as GLOSSARY
+from railora.revenue_handbook import HANDBOOK as HANDBOOK
+from railora.revenue_standards_more import more_standards
+
+
+def _standards() -> dict[str, values.Report]:
+    """Revenue limits read back from the domain constants."""
+    return {
+        "channels": {
+            "standard": "catalogue channels",
+            "value": ", ".join(revenue.CHANNELS),
+            "unit": "codes",
+            "note": "all sells through every channel",
+        },
+        "class_scopes": {
+            "standard": "catalogue class scopes",
+            "value": ", ".join(revenue.CLASS_SCOPES),
+            "unit": "codes",
+            "note": "any sells both classes",
+        },
+        "lifecycle": {
+            "standard": "catalogue and policy lifecycle",
+            "value": ", ".join(revenue.LIFECYCLE_STATUSES),
+            "unit": "codes",
+            "note": "activation is a second person; retirement keeps the row",
+        },
+        "max_discount": {
+            "standard": "maximum catalogue discount",
+            "value": revenue.MAX_DISCOUNT_BP,
+            "unit": "basis points",
+            "note": "the price floor binds below this in any case",
+        },
+        "advance_window": {
+            "standard": "advance purchase window",
+            "value": f"0-{revenue.MAX_ADVANCE_DAYS}",
+            "unit": "days of notice",
+            "note": "stated per entry as minimum and maximum",
+        },
+        "rule_kinds": {
+            "standard": "pricing rule kinds",
+            "value": ", ".join(pricing.RULE_KINDS),
+            "unit": "codes",
+            "note": "the threshold means what the kind measures",
+        },
+        "adjustment_range": {
+            "standard": "pricing adjustment range",
+            "value": f"{pricing.MIN_ADJUSTMENT_BP}..{pricing.MAX_ADJUSTMENT_BP}",
+            "unit": "basis points",
+            "note": "signed; zero is refused as not a rule",
+        },
+        "peak_hours": {
+            "standard": "peak departure hours",
+            "value": ", ".join(str(hour) for hour in pricing.PEAK_HOURS),
+            "unit": "hours",
+            "note": "peak rules also need their load threshold",
+        },
+        "price_floor": {
+            "standard": "dynamic price floor",
+            "value": pricing.PRICE_FLOOR_BP,
+            "unit": "basis points of leg price",
+            "note": "compounding discounts bind here and the quote says so",
+        },
+        "price_ceiling": {
+            "standard": "dynamic price ceiling",
+            "value": pricing.PRICE_CEILING_BP,
+            "unit": "basis points of leg price",
+            "note": "surcharges answer demand, they do not triple by accident",
+        },
+        "quota_statuses": {
+            "standard": "quota lifecycle",
+            "value": ", ".join(quotas.QUOTA_STATUSES),
+            "unit": "codes",
+            "note": "closed quotas refuse managed sales with the figures",
+        },
+        "max_quota_seats": {
+            "standard": "maximum quota seats",
+            "value": quotas.MAX_QUOTA_SEATS,
+            "unit": "seats",
+            "note": "one quota per entry, service and class",
+        },
+        "account_statuses": {
+            "standard": "corporate account lifecycle",
+            "value": ", ".join(corporate.ACCOUNT_STATUSES),
+            "unit": "codes",
+            "note": "closure refuses while exposure remains",
+        },
+        "charge_statuses": {
+            "standard": "corporate charge lifecycle",
+            "value": ", ".join(corporate.CHARGE_STATUSES),
+            "unit": "codes",
+            "note": "paid follows the invoice, never precedes it",
+        },
+        "max_corporate_discount": {
+            "standard": "maximum corporate discount",
+            "value": corporate.MAX_CORPORATE_DISCOUNT_BP,
+            "unit": "basis points",
+            "note": "applied once when a ticket charge is priced",
+        },
+        "agreement_statuses": {
+            "standard": "allocation agreement lifecycle",
+            "value": ", ".join(allocation.AGREEMENT_STATUSES),
+            "unit": "codes",
+            "note": "one live share per operator and scope",
+        },
+        "run_statuses": {
+            "standard": "allocation run lifecycle",
+            "value": ", ".join(allocation.RUN_STATUSES),
+            "unit": "codes",
+            "note": "approval is a second person; settlement is dated",
+        },
+        "share_total": {
+            "standard": "allocation share total",
+            "value": 10000,
+            "unit": "basis points",
+            "note": "network-wide shares covering a period sum to the whole",
+        },
+        "forecast_bases": {
+            "standard": "forecast bases",
+            "value": ", ".join(allocation.FORECAST_BASES),
+            "unit": "codes",
+            "note": "the basis is stated so a miss can be learned from",
+        },
+        "survey_statuses": {
+            "standard": "evasion survey lifecycle",
+            "value": ", ".join(allocation.SURVEY_STATUSES),
+            "unit": "codes",
+            "note": "accepted surveys are the quoted figure",
+        },
+        "scenario_loads": {
+            "standard": "catalogue scenario load points",
+            "value": ", ".join(str(load) for load in scenarios.SCENARIO_LOADS_BP),
+            "unit": "basis points of capacity",
+            "note": "expected revenue is priced at each stated load",
+        },
+        "max_elasticity": {
+            "standard": "maximum stated elasticity",
+            "value": scenarios.MAX_ELASTICITY_BP,
+            "unit": "basis points per basis point",
+            "note": "elasticity is stated by the caller, never assumed",
+        },
+        "tier_discounts": {
+            "standard": "loyalty tier discounts",
+            "value": ", ".join(f"{tier} {bp}bp" for tier, bp in links.TIER_DISCOUNT_BP.items()),
+            "unit": "basis points off the quoted price",
+            "note": "the standing offer beside any loyalty rule",
+        },
+        "points_earning": {
+            "standard": "points earned per purchase",
+            "value": "1 per whole dollar retained",
+            "unit": "points",
+            "note": "priced in the member quote before payment",
+        },
+        "catalogue_board": {
+            "standard": "catalogue board",
+            "value": "live offers, expiry, gaps",
+            "unit": "report",
+            "note": "partial when an entry expires inside thirty days",
+        },
+        "yield_board": {
+            "standard": "yield board",
+            "value": "retained revenue and average fare",
+            "unit": "report",
+            "note": "partial when the period retained nothing",
+        },
+        "refund_exposure_board": {
+            "standard": "refund exposure board",
+            "value": "future tickets and refundable money",
+            "unit": "report",
+            "note": "a liability figure, not a refund forecast",
+        },
+        "quota_board": {
+            "standard": "quota board",
+            "value": "advance quotas by fullness",
+            "unit": "report",
+            "note": "exhausted quotas named before nearly-full ones",
+        },
+        "corporate_board": {
+            "standard": "corporate board",
+            "value": "exposure, headroom, ageing",
+            "unit": "report",
+            "note": "partial when charges age past terms",
+        },
+        "allocation_board": {
+            "standard": "allocation board",
+            "value": "shares covering today, runs waiting",
+            "unit": "report",
+            "note": "incomplete shares block settlement honestly",
+        },
+        "forecast_board": {
+            "standard": "forecast board",
+            "value": "published forecasts against actuals",
+            "unit": "report",
+            "note": "missed confidence named by forecast",
+        },
+        "evasion_board": {
+            "standard": "evasion board",
+            "value": "leakage beside checks and recovery",
+            "unit": "report",
+            "note": "partial when leakage exceeds recovery",
+        },
+        "revenue_mix_board": {
+            "standard": "revenue mix board",
+            "value": "period money by stream",
+            "unit": "report",
+            "note": "shares in basis points of the whole",
+        },
+        "rule_board": {
+            "standard": "rule board",
+            "value": "rules by kind and spread",
+            "unit": "report",
+            "note": "draft rules answer partial",
+        },
+        "channel_board": {
+            "standard": "channel board",
+            "value": "live entries by channel",
+            "unit": "report",
+            "note": "uncovered channels named",
+        },
+        "concentration_board": {
+            "standard": "concentration board",
+            "value": "corporate exposure concentration",
+            "unit": "report",
+            "note": "suspended exposure separated and partial",
+        },
+        "member_board": {
+            "standard": "member board",
+            "value": "loyalty tiers beside loyalty rules",
+            "unit": "report",
+            "note": "gaps between audience and offer named",
+        },
+        "elasticity_scenario": {
+            "standard": "elasticity scenario",
+            "value": "fare change at stated elasticity",
+            "unit": "report",
+            "note": "verdict earns, costs or neutral",
+        },
+        "breakeven_scenario": {
+            "standard": "break-even scenario",
+            "value": "elasticity that stops earning",
+            "unit": "report",
+            "note": "one threshold for the whole argument",
+        },
+        "catalogue_scenario": {
+            "standard": "catalogue scenario",
+            "value": "expected revenue as train fills",
+            "unit": "report",
+            "note": "peak load named either way",
+        },
+        "refund_scenario": {
+            "standard": "refund scenario",
+            "value": "retained curve by notice hour",
+            "unit": "report",
+            "note": "steepest step is the complaint cliff",
+        },
+        "quota_scenario": {
+            "standard": "quota scenario",
+            "value": "cap against stated demand",
+            "unit": "report",
+            "note": "spill priced at the entry fare",
+        },
+        "corporate_scenario": {
+            "standard": "corporate scenario",
+            "value": "account after one more charge",
+            "unit": "report",
+            "note": "fits only inside headroom and active",
+        },
+        "allocation_scenario": {
+            "standard": "allocation scenario",
+            "value": "share shift between operators",
+            "unit": "report",
+            "note": "deltas sum to zero by construction",
+        },
+        "forecast_scenario": {
+            "standard": "forecast scenario",
+            "value": "forecast restated at growth",
+            "unit": "report",
+            "note": "confidence claim kept beside expectation",
+        },
+        "evasion_scenario": {
+            "standard": "evasion scenario",
+            "value": "inspection uplift recovery",
+            "unit": "report",
+            "note": "uplift and recovery both stated",
+        },
+        "fare_calendar": {
+            "standard": "fare calendar",
+            "value": "entry priced by notice days",
+            "unit": "report",
+            "note": "waiting cost stated in cents",
+        },
+        "entry_comparison": {
+            "standard": "entry comparison",
+            "value": "two entries on one leg",
+            "unit": "report",
+            "note": "cheaper offer's conditions stay visible",
+        },
+        "policy_comparison": {
+            "standard": "policy comparison",
+            "value": "two policies at one notice",
+            "unit": "report",
+            "note": "more generous policy named",
+        },
+        "operator_history": {
+            "standard": "operator history",
+            "value": "agreements and settled lines",
+            "unit": "report",
+            "note": "frozen registers, not remembered totals",
+        },
+        "forecast_calibration": {
+            "standard": "forecast calibration",
+            "value": "confidence against accuracy",
+            "unit": "report",
+            "note": "mean gap measures optimism",
+        },
+        "member_quote": {
+            "standard": "member quote",
+            "value": "managed quote for a loyalty member",
+            "unit": "report",
+            "note": "tier discount and points stated",
+        },
+        "pass_comparison": {
+            "standard": "pass comparison",
+            "value": "season pass against singles",
+            "unit": "report",
+            "note": "break-even trips named",
+        },
+        "quota_inventory": {
+            "standard": "quota inventory",
+            "value": "quota beside inventory buckets",
+            "unit": "report",
+            "note": "disagreements named, not averaged",
+        },
+        "group_quote": {
+            "standard": "group quote",
+            "value": "party priced together",
+            "unit": "report",
+            "note": "quota judged for every seat at once",
+        },
+        "method_table": {
+            "standard": "arithmetic method table",
+            "value": "statement, example, used-by, guard",
+            "unit": "report",
+            "note": "worked examples recompute live",
+        },
+        "audit_trail_standard": {
+            "standard": "revenue audit trail",
+            "value": "revenue-prefixed actions newest first",
+            "unit": "report",
+            "note": "every mutation audits in its transaction",
+        },
+        **more_standards(),
+    }
+
+
+serving = reference_table.ReferenceServing(HANDBOOK, GLOSSARY, _standards)
+serving.install(globals())

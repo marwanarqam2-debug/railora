@@ -156,6 +156,20 @@ def metrics_text(store: Store) -> str:
         ("railora_renewal_links_by_status", "renewal_possession_links", "status"),
         ("railora_capital_spend_by_status", "capital_spend", "status"),
         ("railora_capital_spend_by_kind", "capital_spend", "kind"),
+        ("railora_fare_catalogue_by_status", "fare_catalogue", "status"),
+        ("railora_fare_catalogue_by_channel", "fare_catalogue", "channel"),
+        ("railora_refund_policies_by_status", "refund_policies", "status"),
+        ("railora_pricing_rules_by_status", "pricing_rules", "status"),
+        ("railora_pricing_rules_by_kind", "pricing_rules", "kind"),
+        ("railora_advance_quotas_by_status", "advance_quotas", "status"),
+        ("railora_corporate_accounts_by_status", "corporate_accounts", "status"),
+        ("railora_corporate_charges_by_status", "corporate_charges", "status"),
+        ("railora_revenue_operators_by_status", "revenue_operators", "status"),
+        ("railora_allocation_agreements_by_status", "allocation_agreements", "status"),
+        ("railora_allocation_runs_by_status", "allocation_runs", "status"),
+        ("railora_revenue_forecasts_by_status", "revenue_forecasts", "status"),
+        ("railora_revenue_forecasts_by_basis", "revenue_forecasts", "basis"),
+        ("railora_evasion_surveys_by_status", "evasion_surveys", "status"),
     )
     template = "SELECT ? AS metric, COLUMN AS status, COUNT(*) AS n FROM TABLE GROUP BY COLUMN"
     status_rows = store.fetchall(

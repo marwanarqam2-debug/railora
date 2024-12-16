@@ -240,7 +240,7 @@ class PerformanceCliTests(ServiceTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             upgraded = upgraded_store(tmp, upto=58)
             try:
-                self.assertEqual(upgraded.schema_version, 62)
+                self.assertEqual(upgraded.schema_version, 63)
                 names = table_names(upgraded)
                 for table in (
                     "performance_regimes",

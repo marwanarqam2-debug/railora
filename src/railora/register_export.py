@@ -74,3 +74,30 @@ def write_csv(store: Store, registers: RegisterTable, kind: str, path: str) -> v
         "bytes": len(text.encode("utf-8")),
         "rows": max(0, text.count("\n") - 1),
     }
+
+
+def rows_of(loader: object, store: Store) -> list[values.Report]:
+    """Register rows as presentation dicts, for export tables."""
+    return [row.to_dict() for row in loader(store)]  # type: ignore[operator]
+
+
+def validated_snapshot(
+    store: Store,
+    format_name: str,
+    registers: RegisterTable,
+    validate: Callable[[values.Report], values.Report],
+) -> values.Report:
+    """A snapshot gathered and judged before it leaves.
+
+    Every contract snapshot ends the same way -- gather, validate,
+    stamp the verdict -- so the tail lives here and a domain
+    supplies only its register table and contract judgement.
+    """
+    payload = snapshot(store, format_name, registers)
+    judgement = validate(payload)
+    payload.update(
+        contract_valid=judgement["valid"],
+        contract_violations=judgement["violations"],
+        partial=not judgement["valid"],
+    )
+    return payload

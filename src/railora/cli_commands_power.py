@@ -108,7 +108,7 @@ POWER_COMMANDS: dict[str, handlers.Handler] = {
         store, args.actor, args.code, args.status, reason=args.reason or ""
     ).to_dict(),
     "check-unit": handlers.call(compatibility.check_unit, "code", "unit"),
-    "clearance": handlers.call(compatibility.clearance_check, "code"),
+    "clearance": handlers.by_code(compatibility.clearance_check),
     "permit-request": lambda args, store: permits.request_permit(
         store, args.actor, args.code, int(args.possession), reason=args.reason
     ).to_dict(),
@@ -144,10 +144,10 @@ POWER_COMMANDS: dict[str, handlers.Handler] = {
     "event-investigate": _event_transition("investigating"),
     "event-restore": _event_transition("restored"),
     "event-close": _event_transition("closed"),
-    "degraded": handlers.call(events.degraded_working, on_date=None),
+    "degraded": handlers.dated_board(events.degraded_working),
     "feeder-demand": handlers.call(capacity.feeder_demand, "code", on_date=None),
     "section-demand": handlers.call(capacity.electrical_demand, "code", on_date=None),
-    "capacity-board": handlers.call(capacity.capacity_board, on_date=None),
+    "capacity-board": handlers.dated_board(capacity.capacity_board),
     "regen": handlers.range_report(capacity.regen_account),
     "pantograph": lambda args, store: capacity.record_pantograph(
         store,
@@ -165,12 +165,12 @@ POWER_COMMANDS: dict[str, handlers.Handler] = {
     "pantograph-show": handlers.presented(capacity.get_pantograph, "reference"),
     "pantograph-due": handlers.dated_report(capacity.pantograph_due),
     "health-index": handlers.call(reports.health_index, "code", on_date=None),
-    "health-register": handlers.call(reports.health_register, on_date=None),
+    "health-register": handlers.dated_board(reports.health_register),
     "plan": lambda args, store: reports.power_plan(
         store, on_date=args.on_date, horizon_days=args.horizon_days or 90
     ),
-    "snapshot": handlers.call(reports.snapshot, on_date=None),
-    "condition-profile": handlers.call(reports.condition_profile, on_date=None),
+    "snapshot": handlers.dated_board(reports.snapshot),
+    "condition-profile": handlers.dated_board(reports.condition_profile),
     "report": handlers.range_report(reports.power_report),
     "event-profile": handlers.range_report(reports.event_profile),
     **handlers.reference_commands(reference.serving),

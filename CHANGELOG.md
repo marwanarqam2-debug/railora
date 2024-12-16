@@ -6,6 +6,32 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.71.0] - 2023-12-26
+
+### Added
+- Revenue management group (`revenue`, schema v63): fare catalogue
+  entries wrapping fare products by channel, class scope, validity
+  and advance window at stated discounts.
+- Refund policy engine: named hour-tier ladders with exchange
+  fees, second-person activation, frozen active promises, quotes
+  and retained curves.
+- Dynamic pricing rules (demand, peak, offpeak, advance, group,
+  weekend, corporate, loyalty) compounding in priority order
+  between price floor and ceiling, with managed quotes stating
+  every step and price ladders by load.
+- Advance-purchase quotas derived from live tickets, corporate
+  accounts with credit headroom, charges and freight-invoice
+  links, statements and concentration.
+- Operator allocation agreements and runs splitting retained
+  revenue exact to the cent, revenue forecasts judged against
+  retained actuals, and fare-evasion surveys with leakage boards.
+- Scenarios, loyalty and season-pass links, group quotes, fare
+  calendars, comparisons, stated method arithmetic with worked
+  examples, handbook, glossary and enforced standards.
+- Boards, digest, trend, mix, CSV export, contract-validated
+  snapshot and schema, health warnings and Prometheus gauges.
+
+
 ## [0.70.0] - 2023-12-26
 
 ### Added

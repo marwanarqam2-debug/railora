@@ -268,6 +268,24 @@ MIT. Copyright (c) 2022 Marwan Othman.
   scenarios, possession access at scale, budget reprofiling
   between planned years, straight-line spend forecasts, and a
   snapshot validated against a published data contract.
+- **Revenue management and fare products** — a fare catalogue
+  wrapping fare products by channel, class scope, validity and
+  advance-purchase window at stated discounts, refund/exchange
+  policies as stated hour-tier ladders frozen on activation,
+  dynamic pricing rules by demand, notice, peak, weekend, group,
+  corporate and loyalty with every quote step stated between a
+  price floor and ceiling, advance-purchase quotas capping cheap
+  seats per service, corporate accounts with credit headroom,
+  ticket-priced charges and freight-invoice links, operator
+  allocation agreements and frozen period runs splitting retained
+  revenue to the cent, forecasts judged against actuals, and
+  fare-evasion surveys pricing leakage beside inspection counts
+  and penalty recovery, with boards, digest, export and a
+  contract-validated snapshot, what-if scenarios at stated
+  elasticity with break-even thresholds, fare calendars, entry
+  and policy comparisons, allocation previews, forecast
+  calibration, and loyalty, season-pass, group and inventory
+  links beside the managed fare.
 - **Data** — JSON export/import with per-row error reporting and a
   dry-run data-contract check (`validate-import`) that reports
   unknown fields, wrong types, duplicates and disagreeing rows by

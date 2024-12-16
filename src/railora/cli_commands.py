@@ -40,6 +40,7 @@ from railora.cli_commands_operations import OPERATIONS_COMMANDS
 from railora.cli_commands_passenger import PASSENGER_COMMANDS
 from railora.cli_commands_performance import PERFORMANCE_COMMANDS
 from railora.cli_commands_power import POWER_COMMANDS
+from railora.cli_commands_revenue import REVENUE_COMMANDS
 from railora.cli_commands_station import STATION_COMMANDS
 from railora.cli_commands_structures import STRUCTURE_COMMANDS
 from railora.cli_commands_wagon import WAGON_COMMANDS
@@ -334,4 +335,5 @@ COMMANDS: dict[str, dict[str, Handler]] = {
     "welfare": WELFARE_COMMANDS,
     "wagon": WAGON_COMMANDS,
     "capital": CAPITAL_COMMANDS,
+    "revenue": REVENUE_COMMANDS,
 }

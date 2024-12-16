@@ -4049,3 +4049,148 @@ Scripts should treat partial as information, not failure:
 the payload names exactly what is missing, and the next act
 -- assess, allocate, link, defer with risk stated -- is the
 one the board was built to prompt.
+
+## Revenue management and fare products
+
+The railway could always price a leg, nest fare buckets inside
+seat inventory, refund by a fixed ladder and inspect tickets for
+penalty fares. The revenue group holds the managed layer above
+those registers. A catalogue entry wraps one fare product for
+one channel and class scope, inside a validity window, bought a
+stated number of days ahead, at a stated discount; it is drafted,
+activated by a second person and retired rather than deleted, so
+every quota, rule and sale can name the offer it came from.
+Refunds stop being a ladder buried in code: a refund policy is a
+named set of hour tiers -- at least this many hours before
+departure, refund this share, charge this exchange fee -- stated
+while draft, frozen once active, and pointed at by the entries
+that sell against it. The bare fare product keeps the published
+code ladder; a policy is how a managed product refunds
+differently, on purpose and on the record.
+
+Dynamic pricing rules adjust an entry's price when their
+condition holds, in priority order, compounding after the
+catalogue discount and held between a floor and a ceiling share
+of the undiscounted leg price. The threshold means what the kind
+measures: load factor in basis points for demand, peak and
+offpeak, notice days in hundredths for advance, party size in
+hundredths for group, and the calendar, channel or member flag
+for weekend, corporate and loyalty. Load is judged live from
+tickets over stated inventory capacity or formation seats, and a
+quote states every step -- leg price, discount, each rule that
+fired with the running price, any bound that applied -- because
+a dynamic price nobody can reproduce is a complaint waiting to
+happen. The ladder quotes the same entry as the train fills,
+beside the yield desk's recommended adjustment at each load, so
+the curve can be checked for monotonicity before passengers
+meet it.
+
+Advance-purchase quotas cap how many seats on one service and
+class sell under one entry, however much inventory remains: how
+an advance fare stays an advance fare instead of quietly
+becoming the fare everyone paid. Sold is derived from live
+tickets on the entry's fare, so a refund hands the quota seat
+back in the same instant it frees the inventory seat. Corporate
+accounts let a company's travellers charge the house at a stated
+discount, inside a credit limit, on stated terms; charges are
+priced from tickets or stated outright, must fit the headroom,
+and ride the freight invoicing register through the account's
+linked customer instead of a second billing engine. A charge is
+paid when its invoice is, suspension stops new charges without
+touching money owed, and closure refuses while exposure remains.
+
+Through revenue is shared under dated allocation agreements --
+each operator's share, network-wide or on one leg, one live
+share per operator and scope. An allocation run freezes one
+period's retained ticket revenue split line by line, exact to
+the cent with the rounding remainder given to the largest
+share, approved by a second person and settled dated. Retained
+revenue counts what refunds kept, not gross sales, so no
+operator is paid from money handed back. Forecasts state what a
+period should earn on a named basis with a claimed confidence,
+and retained actuals judge them. Evasion surveys price the
+leakage: tickets checked, tickets invalid, the average fare
+evaded, accepted surveys quotable, set on the evasion board
+beside observed inspection counts and penalty recovery so the
+case for more inspection shifts is argued from all three
+figures.
+
+```bash
+railora --db network.db --actor sam revenue policy-create FLEX --name "Flexible advance"
+railora --db network.db --actor sam revenue tier-add FLEX --min-hours 48 --refund-bp 9000
+railora --db network.db --actor sam revenue tier-add FLEX --min-hours 0 --refund-bp 0 --exchange-fee 5.00
+railora --db network.db --actor pat revenue policy-activate FLEX
+railora --db network.db --actor sam revenue catalogue-create ADV21 --fare STD --title "Advance 21" --valid-from 2027-01-01 --valid-to 2027-12-31 --channel online --advance-min 21 --discount-bp 3000 --policy FLEX
+railora --db network.db --actor pat revenue catalogue-activate ADV21
+railora --db network.db revenue quote ADV21 ALP BRK --travel 2027-02-01 --purchase 2027-01-01
+railora --db network.db revenue ladder ADV21 ALP BRK --travel 2027-02-01
+railora --db network.db --actor sam revenue quota-create ADV21 IC1 2027-02-01 --seats 40
+railora --db network.db revenue quota-check ADV21 IC1 2027-02-01
+railora --db network.db --actor sam revenue account-create ACME --name "Acme Ltd" --limit 5000.00 --discount-bp 1000
+railora --db network.db revenue statement ACME --on 2027-02-15
+railora --db network.db revenue catalogue-board --on 2027-02-01
+railora --db network.db revenue yield --from 2027-01-01 --to 2027-01-31
+railora --db network.db revenue contract-check
+railora --db network.db revenue snapshot
+railora --db network.db revenue handbook --topic capping_advance_seats
+```
+
+### A worked revenue round
+
+Start from the offer, not from the price. State the refund
+policy first and have a second person activate it, because the
+catalogue entry will sell against that promise and activation
+refuses a draft policy. Draft the entry with its channel,
+validity and advance window, activate it, then state pricing
+rules one priority at a time and read the ladder: the curve as
+the train fills should never price a fuller train cheaper than
+an emptier one, and the recommended adjustment beside each rung
+is advice for stating rules, never applied silently. Cap the
+advance seats with a quota on the services where cheap seats
+would otherwise eat the train, and check the quota board for
+exhausted and nearly-full quotas before the next timetable
+change rather than after the complaints.
+
+Money follows the same discipline. Corporate charges age on
+the statement against the account's terms, so billing work is
+named before month end. Allocation shares covering today must
+sum to the whole on the allocation board before a run is built;
+the run then freezes the split other operators are paid from,
+and settlement is dated so the payment can be traced. Forecasts
+are published before the period, not fitted after it, and the
+forecast board measures accuracy against retained actuals.
+Evasion surveys are accepted before they are quoted, and the
+digest gathers the whole period -- expiring entries, exhausted
+quotas, ageing charges, incomplete shares, missed confidence,
+leakage above recovery -- into one attention list. Partial
+answers name the work; they are information, not failure.
+
+### Scenarios before decisions
+
+Boards state what the registers hold; scenarios state what a
+decision would do, writing nothing. A fare rise is argued at a
+stated elasticity -- demand movement per fare movement -- with
+the break-even elasticity naming where the argument actually
+turns. The catalogue scenario prices expected revenue as the
+train fills and names the peak load; the fare calendar prices
+one entry by notice and states the cost of waiting. Quota spill
+and quota sizing argue caps from demand; corporate scenarios
+check headroom and size limits from charge history; allocation
+preview and share shift show counterparties their deltas before
+approval; forecast calibration sets claimed confidence beside
+landed accuracy. Links put the managed fare beside the
+passenger's other options: a member quote with tier discount
+and points earned, a season pass against catalogue singles with
+break-even trips, a group priced together with its quota judged
+whole, and a quota reconciled against inventory buckets.
+
+```bash
+railora --db network.db revenue scenario-breakeven --price-change-bp 1000
+railora --db network.db revenue fare-calendar ADV21 ALP BRK --travel 2027-03-01 --notice 56,42,28,21
+railora --db network.db revenue allocation-preview --from 2027-01-01 --to 2027-01-31
+railora --db network.db revenue forecast-calibration
+railora --db network.db revenue rule-board
+railora --db network.db revenue channel-board --on 2027-02-01
+railora --db network.db revenue concentration-board
+railora --db network.db revenue member-board --on 2027-02-01
+```

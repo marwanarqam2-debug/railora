@@ -119,8 +119,8 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
     "programme-close": lambda args, store: capital.set_programme_status(
         store, args.actor, args.code, "closed", on_date=args.on_date
     ).to_dict(),
-    "programmes": handlers.listed_kwargs(capital.list_programmes, status=None),
-    "programme": handlers.call(funding.programme_board, "code"),
+    "programmes": handlers.listed_status(capital.list_programmes),
+    "programme": handlers.by_code(funding.programme_board),
     "year-budget": _year_budget,
     "reprofile": lambda args, store: capital.reprofile_budget(
         store,
@@ -275,25 +275,25 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
             capital.DEFAULT_DISCOUNT_RATE_BP if args.discount_bp is None else args.discount_bp
         ),
     ),
-    "age-profile": handlers.call(reports.age_profile, on_date=None),
-    "deferred-risk": handlers.call(reports.deferred_risk, on_date=None),
-    "funding-board": handlers.call(reports.funding_board, on_date=None),
+    "age-profile": handlers.dated_board(reports.age_profile),
+    "deferred-risk": handlers.dated_board(reports.deferred_risk),
+    "funding-board": handlers.dated_board(reports.funding_board),
     "derived": lambda args, store: reports.derived_candidates(
         store, on_date=args.on_date, horizon_years=args.horizon_years or 5
     ),
     "ranking": lambda args, store: reports.ranking(
         store, programme_code=args.programme, on_date=args.on_date
     ),
-    "readiness": handlers.call(reports.readiness_board, on_date=None),
+    "readiness": handlers.dated_board(reports.readiness_board),
     "funding-plan": lambda args, store: reports.funding_plan(
         store, args.code, on_date=args.on_date
     ),
     "wave": lambda args, store: reports.renewal_wave(
         store, on_date=args.on_date, horizon_years=args.horizon_years or 10
     ),
-    "bundles": handlers.call(portfolio.bundle_board, on_date=None),
-    "concentration": handlers.call(portfolio.concentration_board, on_date=None),
-    "access": handlers.call(portfolio.access_board, on_date=None),
+    "bundles": handlers.dated_board(portfolio.bundle_board),
+    "concentration": handlers.dated_board(portfolio.concentration_board),
+    "access": handlers.dated_board(portfolio.access_board),
     "scenario": lambda args, store: portfolio.scenario_plan(
         store,
         args.code,

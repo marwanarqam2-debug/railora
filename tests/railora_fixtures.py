@@ -857,3 +857,97 @@ class CapitalTestCase(RailoraTestCase):
         self, candidate: capital_candidates.Candidate, draft: capital_delivery.SpendDraft
     ) -> capital_delivery.Spend:
         return capital_delivery.record_spend(self.store, "sam", candidate.reference, draft)
+
+
+def build_revenue_stage(store: Store) -> None:
+    """Ticketing stage plus a live catalogue, policy and account.
+
+    FLEX refunds 90% at 48h and nothing inside it for a 5.00
+    exchange fee; ADV21 offers STD online at a 20% discount with
+    21 days of notice against that policy; ACME travels on account
+    at 10% inside a 1000.00 limit. Pricing, quota, corporate and
+    board suites share the stage so their figures agree.
+    """
+    from railora import revenue, revenue_corporate
+
+    build_ticketing(store, seats=10)
+    revenue.create_policy(store, "sam", "FLEX", name="Flexible advance")
+    revenue.add_tier(store, "sam", "FLEX", min_hours=48, refund_bp=9000)
+    revenue.add_tier(store, "sam", "FLEX", min_hours=0, refund_bp=0, exchange_fee_cents=500)
+    revenue.set_policy_status(store, "pat", "FLEX", "active")
+    revenue.create_entry(
+        store,
+        "sam",
+        revenue.CatalogueDraft(
+            code="ADV21",
+            fare_code="STD",
+            title="Advance 21",
+            valid_from="2026-01-01",
+            valid_to="2027-12-31",
+            channel="online",
+            advance_min_days=21,
+            discount_bp=2000,
+            refund_policy_code="FLEX",
+        ),
+    )
+    revenue.set_entry_status(store, "pat", "ADV21", "active", on_date=DAY)
+    revenue_corporate.create_account(
+        store,
+        "sam",
+        revenue_corporate.AccountDraft(
+            code="ACME",
+            name="Acme Ltd",
+            credit_limit_cents=1000_00,
+            discount_bp=1000,
+            terms_days=30,
+        ),
+    )
+
+
+class RevenueTestCase(RailoraTestCase):
+    """The revenue stage: ticketing, live entry and policy, account."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        build_revenue_stage(self.store)
+
+    def sell(self, origin: str = "ALP", destination: str = "CRD") -> tickets.Ticket:
+        return tickets.sell_ticket(self.store, "sam", "IC1", DAY, "STD", origin, destination)
+
+    def add_rule(self, **kwargs: object) -> object:
+        from railora import revenue_pricing
+
+        defaults: dict[str, object] = {
+            "catalogue_code": "ADV21",
+            "name": "Filling fast",
+            "kind": "demand",
+            "threshold_bp": 5000,
+            "adjustment_bp": 1000,
+            "priority": 10,
+        }
+        rule = revenue_pricing.create_rule(
+            self.store,
+            "sam",
+            revenue_pricing.RuleDraft(**{**defaults, **kwargs}),  # type: ignore[arg-type]
+        )
+        return revenue_pricing.set_rule_status(self.store, "pat", rule.reference, "active")
+
+    def add_operators(self) -> None:
+        """HOME 70% and NEIGH 30% network-wide through 2027."""
+        from railora import revenue_allocation
+
+        for code, share in (("HOME", 7000), ("NEIGH", 3000)):
+            revenue_allocation.create_operator(self.store, "sam", code, name=code)
+            agreement = revenue_allocation.create_agreement(
+                self.store,
+                "sam",
+                revenue_allocation.AgreementDraft(
+                    operator_code=code,
+                    share_bp=share,
+                    valid_from="2026-01-01",
+                    valid_to="2027-12-31",
+                ),
+            )
+            revenue_allocation.set_agreement_status(
+                self.store, "pat", agreement.reference, "active"
+            )

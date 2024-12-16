@@ -374,3 +374,23 @@ def range_report(fn: Callable[[Store, str, str], values.Report]) -> Handler:
 def dated_report(fn: Callable[[Store, str], values.Report]) -> Handler:
     """A dated-report handler: --on straight into the domain call."""
     return lambda a, s: fn(s, a.on_date)
+
+
+def dated_board(fn: Callable[..., object]) -> Handler:
+    """A dated board leaf: the required --on date feeds on_date."""
+    return call(fn, on_date=None)
+
+
+def listed_status(fn: Callable[..., list[T]]) -> Handler:
+    """A register listing filtered by --status alone."""
+    return listed_kwargs(fn, status=None)
+
+
+def by_reference(fn: Callable[..., object]) -> Handler:
+    """One record whole, named by its reference positional."""
+    return call(fn, "reference")
+
+
+def by_code(fn: Callable[..., object]) -> Handler:
+    """One record whole, named by its code positional."""
+    return call(fn, "code")
