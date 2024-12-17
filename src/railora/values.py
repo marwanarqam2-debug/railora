@@ -119,6 +119,11 @@ def parse_date(text: str, *, field: str = "date") -> date:
     return parsed
 
 
+def as_int(value: object) -> int:
+    """A report value as an int, zero where it is not numeric."""
+    return value if isinstance(value, int) else 0
+
+
 def as_float(value: object) -> float:
     """A report value as a float, zero where it is not numeric."""
     return float(value) if isinstance(value, (int, float)) else 0.0
