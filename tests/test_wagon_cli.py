@@ -147,7 +147,7 @@ class WagonCliTest(WagonTestCase):
         self.assertIn("WAG1,tank", text)
         snapshot = self.cli_ok("wagon", "snapshot")
         self.assertEqual(snapshot["format"], "railora-wagon")
-        self.assertEqual(snapshot["schema_version"], 63)
+        self.assertEqual(snapshot["schema_version"], 64)
         self.assertEqual(snapshot["counts"]["wagon_profiles"], 3)  # type: ignore[index]
 
     def test_health_and_metrics_carry_wagon_signals(self) -> None:
@@ -161,7 +161,7 @@ class WagonCliTest(WagonTestCase):
         self.assertIn('railora_wagons_by_type{status="tank"} 1', metrics)
         self.assertIn('railora_wagon_assignments_by_status{status="planned"} 1', metrics)
         payload = self.cli_ok("health", "--on", "2026-12-24")
-        self.assertEqual(payload["schema_version"], 63)
+        self.assertEqual(payload["schema_version"], 64)
 
 
 class WagonReportTest(WagonTestCase):
@@ -198,7 +198,7 @@ class WagonReportTest(WagonTestCase):
         with tempfile.TemporaryDirectory() as directory:
             upgraded = upgraded_store(directory, upto=60)
             try:
-                self.assertEqual(upgraded.schema_version, 63)
+                self.assertEqual(upgraded.schema_version, 64)
                 names = table_names(upgraded)
                 expected = ("wagon_profiles", *record_lists.REFERENCE_TABLES[-19:-7])
                 self.assertEqual(len(expected), 13)
