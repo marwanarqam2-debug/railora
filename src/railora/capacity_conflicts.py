@@ -196,13 +196,13 @@ def nearest_departure(store: Store, request: PathRequest) -> values.Report | Non
         if judged == "clear":
             return {
                 "departure": values.format_clock(minute),
-                "verdict": verdict,
+                "verdict": judged,
                 "shift_min": minute - request.desired_min,
             }
         if judged == "tight" and best_tight is None:
             best_tight = {
                 "departure": values.format_clock(minute),
-                "verdict": verdict,
+                "verdict": judged,
                 "shift_min": minute - request.desired_min,
             }
     return best_tight
