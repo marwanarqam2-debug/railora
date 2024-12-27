@@ -31,6 +31,7 @@ from railora import (
     timetable,
     timetable_repeat,
 )
+from railora.cli_commands_capacity import CAPACITY_COMMANDS
 from railora.cli_commands_capital import CAPITAL_COMMANDS
 from railora.cli_commands_commercial import COMMERCIAL_COMMANDS
 from railora.cli_commands_crew import CREW_COMMANDS
@@ -336,4 +337,5 @@ COMMANDS: dict[str, dict[str, Handler]] = {
     "wagon": WAGON_COMMANDS,
     "capital": CAPITAL_COMMANDS,
     "revenue": REVENUE_COMMANDS,
+    "capacity": CAPACITY_COMMANDS,
 }

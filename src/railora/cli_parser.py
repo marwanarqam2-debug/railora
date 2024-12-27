@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 
 from railora import __version__
+from railora.cli_parser_capacity import add_capacity_commands
 from railora.cli_parser_capital import add_capital_commands
 from railora.cli_parser_commercial import add_commercial_commands
 from railora.cli_parser_diagrams import add_diagram_commands
@@ -174,4 +175,5 @@ def build_parser() -> argparse.ArgumentParser:
     add_wagon_commands(commands)
     add_capital_commands(commands)
     add_revenue_commands(commands)
+    add_capacity_commands(commands)
     return parser
