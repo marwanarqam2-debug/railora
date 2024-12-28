@@ -103,6 +103,7 @@ def main(
         except RailoraError as exc:
             outcome["exit_status"] = exc.exit_status
             outcome["error_code"] = exc.code
+            outcome["error_type"] = type(exc).__name__
             if args.json:
                 print(json.dumps(exc.to_dict(), sort_keys=True), file=stderr)
             else:

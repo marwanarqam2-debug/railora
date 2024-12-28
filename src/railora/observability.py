@@ -44,6 +44,7 @@ class JsonFormatter(logging.Formatter):
             "exit_status",
             "duration_ms",
             "error_code",
+            "error_type",
             "event",
             "entity",
             "reference",
@@ -89,6 +90,7 @@ def log_command(
                 "exit_status": exit_status,
                 "duration_ms": duration_ms,
                 "error_code": outcome.get("error_code"),
+                "error_type": outcome.get("error_type"),
             },
         )
 
