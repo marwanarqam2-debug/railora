@@ -317,18 +317,13 @@ def set_programme_status(
                     code="programme_open_candidates",
                 )
             extra = {"closed_on": values.date_or_today(on_date, field="on").isoformat()}
-        columns = {"status": wanted, **extra}
-        assignments = ", ".join(f"{column} = ?" for column in columns)
-        store.execute(
-            f"UPDATE capital_programmes SET {assignments} WHERE code = ?",  # noqa: S608
-            (*columns.values(), programme.code),
-        )
-        store.audit(
+        records.update_by_code(
+            store,
             who,
-            f"capital.programme_{wanted}",
-            "capital_programme",
+            "capital_programmes",
             programme.code,
-            programme.name,
+            {"status": wanted, **extra},
+            (f"capital.programme_{wanted}", "capital_programme", programme.code, programme.name),
         )
     return get_programme(store, code)
 

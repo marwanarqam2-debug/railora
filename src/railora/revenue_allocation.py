@@ -500,18 +500,19 @@ def set_run_status(
             extra = {"approved_by": who}
         if wanted == "settled":
             extra = {"settled_on": settled.isoformat()}
-        columns = {"status": wanted, **extra}
-        assignments = ", ".join(f"{column} = ?" for column in columns)
-        store.execute(
-            f"UPDATE allocation_runs SET {assignments} WHERE id = ?",  # noqa: S608
-            (*columns.values(), run.id),
-        )
-        store.audit(
+        records.update_status(
+            store,
             who,
-            f"revenue.allocation_{wanted}",
-            "allocation_run",
-            run.reference,
-            f"{run.period_from}..{run.period_to} {values.format_money(run.total_cents)}",
+            "allocation_runs",
+            run.id,
+            wanted,
+            (
+                f"revenue.allocation_{wanted}",
+                "allocation_run",
+                run.reference,
+                f"{run.period_from}..{run.period_to} {values.format_money(run.total_cents)}",
+            ),
+            extra=extra,
         )
     return get_run(store, reference)
 

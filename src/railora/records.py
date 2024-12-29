@@ -17,7 +17,12 @@ from datetime import date
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol, TypeVar, cast
 
 from railora import values
-from railora.errors import NotFoundError, StorageError, require_transition
+from railora.errors import (
+    NotFoundError,
+    StorageError,
+    ValidationError,
+    require_transition,
+)
 from railora.range_reports import as_int as as_int
 from railora.range_reports import dict_factory as dict_factory
 from railora.range_reports import grouped_range_report as grouped_range_report
@@ -351,9 +356,11 @@ def insert_register(
     tuple and audit tail per table, with the column order stated
     twice and free to drift from the values. Naming the values once
     derives both; the stamp pair names the by/at columns the actor
-    and clock fill. Table and column names are literals from the
-    calling module; every value stays a bound parameter.
+    and clock fill. Table and column names are checked against the
+    live schema allowlist before SQL text is built; every value
+    stays a bound parameter.
     """
+    store.require_table_columns(table, (*values, *stamp))
     columns = ", ".join(values)
     placeholders = ", ".join("?" for _ in values)
     sql = (
@@ -377,14 +384,41 @@ def update_status(
     Every lifecycle transition ended with the same UPDATE-plus-audit
     pair, differing only in table, closing columns and audit words;
     stating the pair once keeps status and audit from drifting.
-    Table and column names are literals from the calling module;
-    every value stays a bound parameter.
+    Table and column names are checked against the live schema
+    allowlist before SQL text is built; every value stays a bound
+    parameter.
     """
     columns = {"status": status, **(extra or {})}
+    store.require_table_columns(table, tuple(columns))
     assignments = ", ".join(f"{column} = ?" for column in columns)
     store.execute(
         f"UPDATE {table} SET {assignments} WHERE id = ?",  # noqa: S608
         (*columns.values(), row_id),
+    )
+    store.audit(who, *audit)
+
+
+def update_by_code(
+    store: Store,
+    who: str,
+    table: str,
+    code: str,
+    columns: dict[str, object],
+    audit: tuple[str, str, str, str],
+) -> None:
+    """Set columns on a code-keyed register row and audit it.
+
+    Code-keyed lifecycles (profiles, proposals, programmes,
+    policies, catalogue entries) each restated the same
+    assignments-plus-UPDATE-plus-audit tail; stating it once here
+    puts every one of them through the schema identifier
+    allowlist instead of a per-module f-string.
+    """
+    store.require_table_columns(table, (*columns, "code"))
+    assignments = ", ".join(f"{column} = ?" for column in columns)
+    store.execute(
+        f"UPDATE {table} SET {assignments} WHERE code = ?",  # noqa: S608
+        (*columns.values(), code),
     )
     store.audit(who, *audit)
 
@@ -401,9 +435,19 @@ def overlap_clash(
     """First live row whose minute window overlaps a proposed window.
 
     Shifts, crowd controls and gate counts all refuse overlapping
-    windows over the same key; table and column names are literals
-    from the calling module, values stay bound parameters.
+    windows over the same key. Table and selected columns are
+    checked against the live schema allowlist; the ``where``
+    fragment is a literal from the calling module and is refused
+    if it carries a statement separator or comment marker, and
+    every value stays a bound parameter.
     """
+    selected = tuple(part.strip().split()[-1] for part in columns.split(","))
+    store.require_table_columns(table, (*selected, "starts_min", "ends_min"))
+    if any(marker in where for marker in (";", "--", "/*")):
+        raise ValidationError(
+            "overlap where fragment is not an allowed literal",
+            code="sql_identifier_not_allowed",
+        )
     query = (
         f"SELECT {columns} FROM {table} WHERE {where} "  # noqa: S608
         "AND starts_min < ? AND ? < ends_min ORDER BY starts_min LIMIT 1"

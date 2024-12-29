@@ -109,8 +109,15 @@ class WagonDetention(_WagonRecord):
     released_by: str | None
 
 
+# Closed allowlist for the select builder below: the three wagon
+# registers and their aliases. Anything else is refused at import
+# time, when these module-level selects are built.
+_SELECT_TABLES = {"wagon_inspections": "i", "wagon_defects": "d", "wagon_detentions": "t"}
+
+
 def _select(table: str, alias: str, columns: str, joins: str = "") -> str:
-    # Table, alias and columns are literals from this module only.
+    if _SELECT_TABLES.get(table) != alias:
+        raise ValueError(f"wagon select {table!r}/{alias!r} is not allowlisted")
     return (
         f"SELECT {alias}.id, {alias}.reference, u.code AS unit_code, "  # noqa: S608
         f"{columns}, {alias}.created_by FROM {table} {alias} "

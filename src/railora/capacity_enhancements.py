@@ -224,18 +224,13 @@ def set_proposal_status(
                     code="segregation_of_duties",
                 )
             extra = {"approved_by": who}
-        columns = {"status": wanted, **extra}
-        assignments = ", ".join(f"{column} = ?" for column in columns)
-        store.execute(
-            f"UPDATE enhancement_proposals SET {assignments} WHERE code = ?",  # noqa: S608
-            (*columns.values(), proposal.code),
-        )
-        store.audit(
+        records.update_by_code(
+            store,
             who,
-            f"capacity.proposal_{wanted}",
-            "enhancement_proposal",
+            "enhancement_proposals",
             proposal.code,
-            proposal.title,
+            {"status": wanted, **extra},
+            (f"capacity.proposal_{wanted}", "enhancement_proposal", proposal.code, proposal.title),
         )
     observability.log_event(
         f"capacity.proposal_{wanted}",

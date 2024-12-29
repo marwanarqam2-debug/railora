@@ -301,12 +301,14 @@ def set_policy_status(store: Store, actor: str | None, code: str, target: str) -
                     code="policy_no_tiers",
                 )
             extra = {"approved_by": who}
-        assignments = ", ".join(f"{column} = ?" for column in {"status": wanted, **extra})
-        store.execute(
-            f"UPDATE refund_policies SET {assignments} WHERE code = ?",  # noqa: S608
-            (*{"status": wanted, **extra}.values(), policy.code),
+        records.update_by_code(
+            store,
+            who,
+            "refund_policies",
+            policy.code,
+            {"status": wanted, **extra},
+            (f"revenue.policy_{wanted}", "refund_policy", policy.code, policy.name),
         )
-        store.audit(who, f"revenue.policy_{wanted}", "refund_policy", policy.code, policy.name)
     return get_policy(store, code)
 
 
@@ -493,13 +495,14 @@ def set_entry_status(
                         code="policy_not_active",
                     )
             extra = {"approved_by": who}
-        columns = {"status": wanted, **extra}
-        assignments = ", ".join(f"{column} = ?" for column in columns)
-        store.execute(
-            f"UPDATE fare_catalogue SET {assignments} WHERE code = ?",  # noqa: S608
-            (*columns.values(), entry.code),
+        records.update_by_code(
+            store,
+            who,
+            "fare_catalogue",
+            entry.code,
+            {"status": wanted, **extra},
+            (f"revenue.catalogue_{wanted}", "fare_catalogue", entry.code, entry.title),
         )
-        store.audit(who, f"revenue.catalogue_{wanted}", "fare_catalogue", entry.code, entry.title)
     return get_entry(store, code)
 
 

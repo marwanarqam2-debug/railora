@@ -256,18 +256,13 @@ def set_profile_status(store: Store, actor: str | None, code: str, target: str) 
                     code="profile_overlap",
                 )
             extra = {"approved_by": who}
-        columns = {"status": wanted, **extra}
-        assignments = ", ".join(f"{column} = ?" for column in columns)
-        store.execute(
-            f"UPDATE capacity_profiles SET {assignments} WHERE code = ?",  # noqa: S608
-            (*columns.values(), profile.code),
-        )
-        store.audit(
+        records.update_by_code(
+            store,
             who,
-            f"capacity.profile_{wanted}",
-            "capacity_profile",
+            "capacity_profiles",
             profile.code,
-            profile.section_label,
+            {"status": wanted, **extra},
+            (f"capacity.profile_{wanted}", "capacity_profile", profile.code, profile.section_label),
         )
     observability.log_event(
         f"capacity.profile_{wanted}",

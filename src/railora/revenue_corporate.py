@@ -400,18 +400,19 @@ def set_charge_status(
                 )
         if cleaned_note:
             extra = {**extra, "note": cleaned_note}
-        columns = {"status": wanted, **extra}
-        assignments = ", ".join(f"{column} = ?" for column in columns)
-        store.execute(
-            f"UPDATE corporate_charges SET {assignments} WHERE id = ?",  # noqa: S608
-            (*columns.values(), charge.id),
-        )
-        store.audit(
+        records.update_status(
+            store,
             who,
-            f"revenue.charge_{wanted}",
-            "corporate_charge",
-            charge.reference,
-            f"{charge.account_code} {values.format_money(charge.amount_cents)}",
+            "corporate_charges",
+            charge.id,
+            wanted,
+            (
+                f"revenue.charge_{wanted}",
+                "corporate_charge",
+                charge.reference,
+                f"{charge.account_code} {values.format_money(charge.amount_cents)}",
+            ),
+            extra=extra,
         )
     return get_charge(store, reference)
 

@@ -9,6 +9,7 @@ rules re-read under the write lock; nested calls join the outer transaction.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -33,6 +34,7 @@ class Store:
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
         self._depth = 0
+        self._table_columns: dict[str, frozenset[str]] = {}
         existed = self.path.exists()
         try:
             self._conn = sqlite3.connect(str(self.path), isolation_level=None)
@@ -153,6 +155,46 @@ class Store:
             raise
         else:
             self._conn.execute(f"RELEASE {name}")
+
+    def require_table_columns(self, table: str, columns: Sequence[str]) -> None:
+        """Runtime allowlist for identifiers assembled into SQL text.
+
+        Values are always bound parameters, but table and column
+        names cannot be. The allowlist is the live schema itself:
+        the table must exist and every column must be a column of
+        it, checked before any SQL text is built, so a caller
+        passing a non-identifier -- or a real column of the wrong
+        table -- is refused with a typed error instead of reaching
+        the database. Results are cached per store; migrations run
+        before any domain call, so the schema cannot change under
+        the cache within one connection's life.
+        """
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", table):
+            raise ValidationError(
+                f"SQL table {table!r} is not an allowed identifier",
+                code="sql_identifier_not_allowed",
+            )
+        known = self._table_columns.get(table)
+        if known is None:
+            row = self.fetchone(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+                (table,),
+            )
+            if row is None:
+                raise ValidationError(
+                    f"SQL table {table!r} is not in the schema allowlist",
+                    code="sql_identifier_not_allowed",
+                )
+            # ``table`` is regex-checked and proven to exist above;
+            # PRAGMA cannot bind its argument as a parameter.
+            known = frozenset(str(info[1]) for info in self.fetchall(f"PRAGMA table_info({table})"))
+            self._table_columns[table] = known
+        for column in columns:
+            if column not in known:
+                raise ValidationError(
+                    f"SQL column {column!r} is not a column of {table}",
+                    code="sql_identifier_not_allowed",
+                )
 
     def execute(self, sql: str, params: Sequence[object] = ()) -> sqlite3.Cursor:
         try:
