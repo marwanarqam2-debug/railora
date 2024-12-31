@@ -47,26 +47,55 @@ def blocked_sections(
     return blocked
 
 
+def handled_kg_by_terminal(
+    store: Store,
+    terminals: list[FreightTerminal],
+    planned_on: str,
+    *,
+    exclude_flow_id: int = 0,
+) -> dict[str, int]:
+    """Tonnage each terminal already handles that day, in two queries.
+
+    A flow counts once per terminal it touches -- as origin, as
+    destination, or passing through the terminal's station as a
+    hub leg. Routing used to ask this per station on the route,
+    one query each; the day's flows and their leg stations are
+    fetched once and judged in memory, so route length no longer
+    multiplies query count.
+    """
+    flows = store.fetchall(
+        "SELECT id, weight_kg, origin_terminal, destination_terminal "
+        "FROM freight_flows WHERE planned_on = ? AND status <> 'cancelled' AND id <> ?",
+        (planned_on, exclude_flow_id),
+    )
+    leg_stations: dict[int, set[str]] = {}
+    for row in store.fetchall(
+        "SELECT l.flow_id AS flow_id, l.from_code AS from_code, l.to_code AS to_code "
+        "FROM freight_flow_legs l JOIN freight_flows f ON f.id = l.flow_id "
+        "WHERE f.planned_on = ? AND f.status <> 'cancelled' AND f.id <> ?",
+        (planned_on, exclude_flow_id),
+    ):
+        leg_stations.setdefault(int(row["flow_id"]), set()).update(
+            (str(row["from_code"]), str(row["to_code"]))
+        )
+    handled: dict[str, int] = {}
+    for terminal in terminals:
+        handled[terminal.code] = sum(
+            int(flow["weight_kg"])
+            for flow in flows
+            if terminal.code in (flow["origin_terminal"], flow["destination_terminal"])
+            or terminal.station_code in leg_stations.get(int(flow["id"]), set())
+        )
+    return handled
+
+
 def handled_kg(
     store: Store, terminal: FreightTerminal, planned_on: str, *, exclude_flow_id: int = 0
 ) -> int:
-    """Tonnage a terminal already handles that day, hub passes included once."""
-    station = terminal.station_code
-    return store.scalar_int(
-        "SELECT COALESCE(SUM(weight_kg), 0) AS kg FROM freight_flows "
-        "WHERE planned_on = ? AND status <> 'cancelled' AND id <> ? AND ("
-        "origin_terminal = ? OR destination_terminal = ? OR id IN ("
-        "SELECT flow_id FROM freight_flow_legs WHERE from_code = ? OR to_code = ?))",
-        (
-            planned_on,
-            exclude_flow_id,
-            terminal.code,
-            terminal.code,
-            station,
-            station,
-        ),
-        "kg",
-    )
+    """Tonnage one terminal already handles that day, hub passes once."""
+    return handled_kg_by_terminal(store, [terminal], planned_on, exclude_flow_id=exclude_flow_id)[
+        terminal.code
+    ]
 
 
 def route_and_price(
@@ -95,13 +124,18 @@ def route_and_price(
             code="flow_no_route",
         ) from missing
     terminals = freight_terminals.terminals_by_station(store)
+    route_terminals = [
+        terminal
+        for station_code in route.stations
+        if (terminal := terminals.get(station_code)) is not None and terminal.status == "active"
+    ]
+    handled = handled_kg_by_terminal(
+        store, route_terminals, planned_on, exclude_flow_id=exclude_flow_id
+    )
     tonnes = math.ceil(weight_kg / 1000)
     handling = 0
-    for station_code in route.stations:
-        terminal = terminals.get(station_code)
-        if terminal is None or terminal.status != "active":
-            continue
-        already = handled_kg(store, terminal, planned_on, exclude_flow_id=exclude_flow_id)
+    for terminal in route_terminals:
+        already = handled[terminal.code]
         if already + weight_kg > terminal.handling_capacity_kg:
             raise ConflictError(
                 f"terminal {terminal.code} handles {terminal.handling_capacity_kg} kg/day, "
