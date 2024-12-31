@@ -192,12 +192,31 @@ def range_report(build: Callable[..., Report]) -> Callable[..., Report]:
     ``from_date``/``to_date`` in the bounds' place.
     """
     parameters = list(inspect.signature(build).parameters.values())
-    bound_index = next(
+    starts = [
         index
         for index, param in enumerate(parameters)
         if param.name in ("first", "start", "start_day") or param.name.endswith("_start")
-    )
+    ]
+    # Fail at decoration time, not at call time: a renamed bound
+    # parameter must break import loudly rather than silently
+    # rebind the range onto the wrong argument.
+    if len(starts) != 1 or starts[0] + 1 >= len(parameters):
+        raise TypeError(
+            f"range_report builder {build.__qualname__} must declare exactly one "
+            "adjacent first/last, start/end or *_start/*_end parameter pair"
+        )
+    bound_index = starts[0]
     first_name, last_name = parameters[bound_index].name, parameters[bound_index + 1].name
+    if last_name not in ("last", "end", "end_day") and not last_name.endswith("_end"):
+        raise TypeError(
+            f"range_report builder {build.__qualname__} bound pair "
+            f"{first_name}/{last_name} is not a recognised range pair"
+        )
+    if str(parameters[bound_index].annotation) not in ("date", "str"):
+        raise TypeError(
+            f"range_report builder {build.__qualname__} bound parameter "
+            f"{first_name} must be annotated date or str"
+        )
     as_dates = "date" in str(parameters[bound_index].annotation)
 
     @functools.wraps(build)
@@ -383,11 +402,24 @@ def dated_report(
             lambda builder: dated_report(builder, key=key),
         )
     parameters = list(inspect.signature(build).parameters.values())
-    day_param = next(
+    candidates = [
         param
         for param in parameters
         if "date" in str(param.annotation) or param.name.endswith("day")
-    )
+    ]
+    # As range_report: a renamed day parameter breaks import
+    # loudly instead of silently rebinding the as-of day.
+    if len(candidates) != 1:
+        raise TypeError(
+            f"dated_report builder {build.__qualname__} must declare exactly one "
+            "day parameter (annotated date, or named *day)"
+        )
+    day_param = candidates[0]
+    if str(day_param.annotation) not in ("date", "str"):
+        raise TypeError(
+            f"dated_report builder {build.__qualname__} day parameter "
+            f"{day_param.name} must be annotated date or str"
+        )
     day_name = day_param.name
     day_index = parameters.index(day_param)
     as_text = str(day_param.annotation) == "str"
