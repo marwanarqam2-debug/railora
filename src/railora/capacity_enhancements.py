@@ -26,7 +26,12 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from railora import capacity, network, observability, records, values
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.errors import (
+    ConflictError,
+    StateError,
+    Transitions,
+    require_second_person,
+)
 from railora.store import Store
 
 PROPOSAL_KINDS = (
@@ -192,12 +197,8 @@ def create_proposal(store: Store, actor: str | None, draft: ProposalDraft) -> En
                 f"{kind} +{added} paths/h for {values.format_money(cost)}",
             ),
         )
-    observability.log_event(
-        "capacity.proposal_created",
-        entity="enhancement_proposal",
-        reference=proposal_code,
-        actor=actor,
-        detail=kind,
+    observability.log_mutation(
+        "capacity.proposal_created", "enhancement_proposal", proposal_code, actor, kind
     )
     return get_proposal(store, proposal_code)
 
@@ -206,39 +207,37 @@ def set_proposal_status(
     store: Store, actor: str | None, code: str, target: str
 ) -> EnhancementProposal:
     """Appraise, approve (second person), reject or defer a proposal."""
-    wanted = values.require_choice(target, PROPOSAL_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        proposal = get_proposal(store, code)
-        require_transition(
-            f"enhancement proposal {proposal.code}",
-            proposal.status,
-            wanted,
-            _PROPOSAL_TRANSITIONS,
-        )
-        extra: dict[str, object] = {}
+
+    def guard(who: str, proposal: EnhancementProposal, wanted: str) -> None:
         if wanted == "approved":
-            if who == proposal.created_by:
-                raise ConflictError(
-                    f"enhancement proposal {proposal.code} was proposed by {who}; "
-                    "approval takes a second person",
-                    code="segregation_of_duties",
-                )
-            extra = {"approved_by": who}
-        records.update_by_code(
-            store,
-            who,
-            "enhancement_proposals",
-            proposal.code,
-            {"status": wanted, **extra},
-            (f"capacity.proposal_{wanted}", "enhancement_proposal", proposal.code, proposal.title),
-        )
-    observability.log_event(
-        f"capacity.proposal_{wanted}",
+            require_second_person(
+                who,
+                proposal.created_by,
+                f"enhancement proposal {proposal.code} was proposed by {who}; "
+                "approval takes a second person",
+            )
+
+    spec = records.TransitionSpec(
+        statuses=PROPOSAL_STATUSES,
+        transitions=_PROPOSAL_TRANSITIONS,
+        table="enhancement_proposals",
+        label="enhancement proposal",
+        action_prefix="capacity.proposal",
         entity="enhancement_proposal",
-        reference=code,
-        actor=actor,
+        key="code",
     )
-    return get_proposal(store, code)
+    moved = spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_proposal(store, code),
+        lambda proposal, _wanted: proposal.title,
+        guard,
+        lambda who, _proposal, wanted: {"approved_by": who} if wanted == "approved" else {},
+        entity_id=lambda proposal: proposal.code,
+    )
+    observability.log_mutation(f"capacity.proposal_{target}", "enhancement_proposal", code, actor)
+    return moved
 
 
 def proposal_board(store: Store) -> values.Report:
@@ -393,12 +392,8 @@ def plan_access(
                 f"{section.label} {day} displaces {displaced} paths: {why}",
             ),
         )
-    observability.log_event(
-        "capacity.access_planned",
-        entity="engineering_access",
-        reference=reference,
-        actor=actor,
-        detail=f"displaces {displaced}",
+    observability.log_mutation(
+        "capacity.access_planned", "engineering_access", reference, actor, f"displaces {displaced}"
     )
     return get_access(store, reference)
 
@@ -407,47 +402,37 @@ def set_access_status(
     store: Store, actor: str | None, reference: str, target: str
 ) -> EngineeringAccess:
     """Approve access (second person), complete it, or cancel it."""
-    wanted = values.require_choice(target, ACCESS_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        access = get_access(store, reference)
-        require_transition(
-            f"engineering access {access.reference}",
-            access.status,
-            wanted,
-            _ACCESS_TRANSITIONS,
-        )
-        extra: dict[str, object] = {}
+
+    def guard(who: str, access: EngineeringAccess, wanted: str) -> None:
         if wanted == "approved":
-            if who == access.created_by:
-                raise ConflictError(
-                    f"engineering access {access.reference} was planned by {who}; "
-                    "approval takes a second person",
-                    code="segregation_of_duties",
-                )
-            extra = {"approved_by": who}
+            require_second_person(
+                who,
+                access.created_by,
+                f"engineering access {access.reference} was planned by {who}; "
+                "approval takes a second person",
+            )
         if wanted == "completed" and access.approved_by is None:
             raise StateError("unapproved access cannot complete", code="access_unapproved")
-        records.update_status(
-            store,
-            who,
-            "engineering_access",
-            access.id,
-            wanted,
-            (
-                f"capacity.access_{wanted}",
-                "engineering_access",
-                access.reference,
-                access.section_label,
-            ),
-            extra=extra,
-        )
-    observability.log_event(
-        f"capacity.access_{wanted}",
+
+    spec = records.TransitionSpec(
+        statuses=ACCESS_STATUSES,
+        transitions=_ACCESS_TRANSITIONS,
+        table="engineering_access",
+        label="engineering access",
+        action_prefix="capacity.access",
         entity="engineering_access",
-        reference=reference,
-        actor=actor,
     )
-    return get_access(store, reference)
+    moved = spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_access(store, reference),
+        lambda access, _wanted: access.section_label,
+        guard,
+        lambda who, _access, wanted: {"approved_by": who} if wanted == "approved" else {},
+    )
+    observability.log_mutation(f"capacity.access_{target}", "engineering_access", reference, actor)
+    return moved
 
 
 def access_board(store: Store, *, on_date: str) -> values.Report:

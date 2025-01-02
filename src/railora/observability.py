@@ -126,6 +126,18 @@ def log_event(
     )
 
 
+def log_mutation(
+    event: str, entity: str, reference: str, actor: str | None, detail: str = ""
+) -> None:
+    """Positional shorthand for a domain mutation event.
+
+    Registers that log every lifecycle move state the event,
+    entity, reference and actor in one line; the keyword form
+    above stays for callers naming fields out of order.
+    """
+    log_event(event, entity=entity, reference=reference, actor=actor, detail=detail)
+
+
 def health(store: Store, *, on_date: str | None = None) -> values.Report:
     """Database integrity, schema, headline counts and operational warnings.
 

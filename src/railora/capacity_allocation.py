@@ -25,7 +25,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import capacity, network, observability, records, values
-from railora.errors import ConflictError, Transitions, require_transition
+from railora.errors import ConflictError, Transitions, require_second_person
 from railora.store import Store
 
 ALLOCATION_STATUSES = ("draft", "approved", "superseded")
@@ -164,11 +164,8 @@ def create_allocation(
                 f"{section.label} {day} {sum(shares.values())} paths divided",
             ),
         )
-    observability.log_event(
-        "capacity.allocation_created",
-        entity="capacity_allocation",
-        reference=reference,
-        actor=actor,
+    observability.log_mutation(
+        "capacity.allocation_created", "capacity_allocation", reference, actor
     )
     return get_allocation(store, reference)
 
@@ -235,66 +232,57 @@ def set_allocation_status(
     overlapping window -- two approved divisions of one window
     promise the same paths twice.
     """
-    wanted = values.require_choice(target, ALLOCATION_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        allocation = get_allocation(store, reference)
-        require_transition(
-            f"capacity allocation {allocation.reference}",
-            allocation.status,
-            wanted,
-            _TRANSITIONS,
-        )
-        extra: dict[str, object] = {}
-        if wanted == "approved":
-            if who == allocation.created_by:
-                raise ConflictError(
-                    f"capacity allocation {allocation.reference} was stated by {who}; "
-                    "approval takes a second person",
-                    code="segregation_of_duties",
-                )
-            available, _standard = _available(store, allocation)
-            if allocation.total_paths > available:
-                raise ConflictError(
-                    f"allocation divides {allocation.total_paths} paths but "
-                    f"{allocation.section_label} carries {available} in that window",
-                    code="allocation_over_capacity",
-                )
-            for other in list_allocations(
-                store, status="approved", alloc_date=allocation.alloc_date
-            ):
-                if other.id == allocation.id or other.section_id != allocation.section_id:
-                    continue
-                if (
-                    other.window_start_min < allocation.window_end_min
-                    and allocation.window_start_min < other.window_end_min
-                ):
-                    raise ConflictError(
-                        f"capacity allocation {other.reference} already divides "
-                        f"{allocation.section_label} in an overlapping window",
-                        code="allocation_overlap",
-                    )
-            extra = {"approved_by": who}
-        records.update_status(
-            store,
+
+    def guard(who: str, allocation: CapacityAllocation, wanted: str) -> None:
+        if wanted != "approved":
+            return
+        require_second_person(
             who,
-            "capacity_allocations",
-            allocation.id,
-            wanted,
-            (
-                f"capacity.allocation_{wanted}",
-                "capacity_allocation",
-                allocation.reference,
-                allocation.section_label,
-            ),
-            extra=extra,
+            allocation.created_by,
+            f"capacity allocation {allocation.reference} was stated by {who}; "
+            "approval takes a second person",
         )
-    observability.log_event(
-        f"capacity.allocation_{wanted}",
+        available, _standard = _available(store, allocation)
+        if allocation.total_paths > available:
+            raise ConflictError(
+                f"allocation divides {allocation.total_paths} paths but "
+                f"{allocation.section_label} carries {available} in that window",
+                code="allocation_over_capacity",
+            )
+        for other in list_allocations(store, status="approved", alloc_date=allocation.alloc_date):
+            if other.id == allocation.id or other.section_id != allocation.section_id:
+                continue
+            if (
+                other.window_start_min < allocation.window_end_min
+                and allocation.window_start_min < other.window_end_min
+            ):
+                raise ConflictError(
+                    f"capacity allocation {other.reference} already divides "
+                    f"{allocation.section_label} in an overlapping window",
+                    code="allocation_overlap",
+                )
+
+    spec = records.TransitionSpec(
+        statuses=ALLOCATION_STATUSES,
+        transitions=_TRANSITIONS,
+        table="capacity_allocations",
+        label="capacity allocation",
+        action_prefix="capacity.allocation",
         entity="capacity_allocation",
-        reference=reference,
-        actor=actor,
     )
-    return get_allocation(store, reference)
+    moved = spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_allocation(store, reference),
+        lambda allocation, _wanted: allocation.section_label,
+        guard,
+        lambda who, _allocation, wanted: {"approved_by": who} if wanted == "approved" else {},
+    )
+    observability.log_mutation(
+        f"capacity.allocation_{target}", "capacity_allocation", reference, actor
+    )
+    return moved
 
 
 def allocation_board(store: Store, *, on_date: str) -> values.Report:

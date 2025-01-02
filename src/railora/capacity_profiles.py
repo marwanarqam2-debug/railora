@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import network, observability, records, values
-from railora.errors import ConflictError, Transitions, require_transition
+from railora.errors import ConflictError, Transitions, require_second_person
 from railora.store import Store
 
 PERIOD_KINDS = ("peak", "shoulder", "offpeak", "night", "weekend")
@@ -200,12 +200,12 @@ def create_profile(store: Store, actor: str | None, draft: ProfileDraft) -> Capa
                 f"{section.label} {period} headway {headway}min buffer {buffer}min",
             ),
         )
-    observability.log_event(
+    observability.log_mutation(
         "capacity.profile_created",
-        entity="capacity_profile",
-        reference=profile_code,
-        actor=actor,
-        detail=f"{period} profile drafted",
+        "capacity_profile",
+        profile_code,
+        actor,
+        f"{period} profile drafted",
     )
     return get_profile(store, profile_code)
 
@@ -235,41 +235,45 @@ def set_profile_status(store: Store, actor: str | None, code: str, target: str) 
     two ceilings judging one window would let a planner quote
     whichever answer suits the meeting.
     """
-    wanted = values.require_choice(target, LIFECYCLE_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        profile = get_profile(store, code)
-        require_transition(f"capacity profile {profile.code}", profile.status, wanted, _LIFECYCLE)
-        extra: dict[str, object] = {}
-        if wanted == "active":
-            if who == profile.created_by:
-                raise ConflictError(
-                    f"capacity profile {profile.code} was stated by {who}; "
-                    "activation takes a second person",
-                    code="segregation_of_duties",
-                )
-            clash = _active_overlap(store, profile)
-            if clash is not None:
-                raise ConflictError(
-                    f"capacity profile {clash.code} already judges "
-                    f"{profile.section_label} {profile.period_kind} in that window",
-                    code="profile_overlap",
-                )
-            extra = {"approved_by": who}
-        records.update_by_code(
-            store,
+
+    def guard(who: str, profile: CapacityProfile, wanted: str) -> None:
+        if wanted != "active":
+            return
+        require_second_person(
             who,
-            "capacity_profiles",
-            profile.code,
-            {"status": wanted, **extra},
-            (f"capacity.profile_{wanted}", "capacity_profile", profile.code, profile.section_label),
+            profile.created_by,
+            f"capacity profile {profile.code} was stated by {who}; "
+            "activation takes a second person",
         )
-    observability.log_event(
-        f"capacity.profile_{wanted}",
+        clash = _active_overlap(store, profile)
+        if clash is not None:
+            raise ConflictError(
+                f"capacity profile {clash.code} already judges "
+                f"{profile.section_label} {profile.period_kind} in that window",
+                code="profile_overlap",
+            )
+
+    spec = records.TransitionSpec(
+        statuses=LIFECYCLE_STATUSES,
+        transitions=_LIFECYCLE,
+        table="capacity_profiles",
+        label="capacity profile",
+        action_prefix="capacity.profile",
         entity="capacity_profile",
-        reference=code,
-        actor=actor,
+        key="code",
     )
-    return get_profile(store, code)
+    moved = spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_profile(store, code),
+        lambda profile, _wanted: profile.section_label,
+        guard,
+        lambda who, _profile, wanted: {"approved_by": who} if wanted == "active" else {},
+        entity_id=lambda profile: profile.code,
+    )
+    observability.log_mutation(f"capacity.profile_{target}", "capacity_profile", code, actor)
+    return moved
 
 
 @dataclass(frozen=True)

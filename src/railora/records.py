@@ -65,10 +65,12 @@ T = TypeVar("T")
 
 
 class StatusRecord(Protocol):
-    """A register row a lifecycle transition can judge."""
+    """A register row a lifecycle transition can judge.
 
-    @property
-    def id(self) -> int: ...
+    Surrogate-keyed rows also carry ``id`` and code-keyed rows
+    ``code``; TransitionSpec.key says which identity the update
+    uses, so the protocol only requires the status both share.
+    """
 
     @property
     def status(self) -> str: ...
@@ -478,6 +480,10 @@ class TransitionSpec:
     label: str
     action_prefix: str
     entity: str
+    # ``id`` for surrogate-keyed registers, ``code`` for the
+    # code-keyed ones (profiles, proposals, programmes) whose
+    # lifecycle tail update_by_code states.
+    key: str = "id"
 
     def move(
         self,
@@ -503,24 +509,28 @@ class TransitionSpec:
             )
             if guard is not None:
                 guard(who, record, wanted)
-            update_status(
-                store,
-                who,
-                self.table,
-                record.id,
-                wanted,
-                (
-                    self.action_prefix.format(wanted=wanted)
-                    if "{" in self.action_prefix
-                    else self.action_prefix[:-1]
-                    if self.action_prefix.endswith("!")
-                    else f"{self.action_prefix}_{wanted}",
-                    self.entity,
-                    identify(record),
-                    audit_detail(record, wanted),
-                ),
-                extra_for(who, record, wanted) if extra_for is not None else None,
+            audit = (
+                self.action_prefix.format(wanted=wanted)
+                if "{" in self.action_prefix
+                else self.action_prefix[:-1]
+                if self.action_prefix.endswith("!")
+                else f"{self.action_prefix}_{wanted}",
+                self.entity,
+                identify(record),
+                audit_detail(record, wanted),
             )
+            extra = extra_for(who, record, wanted) if extra_for is not None else None
+            if self.key == "code":
+                update_by_code(
+                    store,
+                    who,
+                    self.table,
+                    str(vars(record)["code"]),
+                    {"status": wanted, **(extra or {})},
+                    audit,
+                )
+            else:
+                update_status(store, who, self.table, int(vars(record)["id"]), wanted, audit, extra)
         return get()
 
 

@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from railora import capacity, network, observability, records, timetable, values
-from railora.errors import ConflictError, Transitions, require_transition
+from railora.errors import ConflictError, Transitions, require_second_person
 from railora.store import Store
 
 RATINGS = ("robust", "adequate", "tight", "fragile")
@@ -254,12 +254,12 @@ def assess_service(
                 f"{measured['service']}@{measured['date']} rated {measured['rating']}",
             ),
         )
-    observability.log_event(
+    observability.log_mutation(
         "capacity.robustness_assessed",
-        entity="robustness_assessment",
-        reference=reference,
-        actor=actor,
-        detail=str(measured["rating"]),
+        "robustness_assessment",
+        reference,
+        actor,
+        str(measured["rating"]),
     )
     return get_assessment(store, reference)
 
@@ -268,41 +268,36 @@ def set_assessment_status(
     store: Store, actor: str | None, reference: str, target: str
 ) -> RobustnessAssessment:
     """Accept an assessment (second person) or void it."""
-    wanted = values.require_choice(target, ASSESSMENT_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        assessment = get_assessment(store, reference)
-        require_transition(
-            f"robustness assessment {assessment.reference}",
-            assessment.status,
-            wanted,
-            _TRANSITIONS,
-        )
-        if wanted == "accepted" and who == assessment.created_by:
-            raise ConflictError(
+
+    def guard(who: str, assessment: RobustnessAssessment, wanted: str) -> None:
+        if wanted == "accepted":
+            require_second_person(
+                who,
+                assessment.created_by,
                 f"robustness assessment {assessment.reference} was recorded by {who}; "
                 "acceptance takes a second person",
-                code="segregation_of_duties",
             )
-        records.update_status(
-            store,
-            who,
-            "robustness_assessments",
-            assessment.id,
-            wanted,
-            (
-                f"capacity.robustness_{wanted}",
-                "robustness_assessment",
-                assessment.reference,
-                assessment.rating,
-            ),
-        )
-    observability.log_event(
-        f"capacity.robustness_{wanted}",
+
+    spec = records.TransitionSpec(
+        statuses=ASSESSMENT_STATUSES,
+        transitions=_TRANSITIONS,
+        table="robustness_assessments",
+        label="robustness assessment",
+        action_prefix="capacity.robustness",
         entity="robustness_assessment",
-        reference=reference,
-        actor=actor,
     )
-    return get_assessment(store, reference)
+    moved = spec.move(
+        store,
+        actor,
+        target,
+        lambda: get_assessment(store, reference),
+        lambda assessment, _wanted: assessment.rating,
+        guard,
+    )
+    observability.log_mutation(
+        f"capacity.robustness_{target}", "robustness_assessment", reference, actor
+    )
+    return moved
 
 
 def robustness_board(store: Store, *, on_date: str) -> values.Report:

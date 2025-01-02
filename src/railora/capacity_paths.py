@@ -257,13 +257,7 @@ def submit_request(store: Store, actor: str | None, draft: RequestDraft) -> Path
                 reference,
                 f"{len(clashes)} clashes at submission",
             )
-    observability.log_event(
-        "capacity.path_submitted",
-        entity="path_request",
-        reference=reference,
-        actor=actor,
-        detail=kind,
-    )
+    observability.log_mutation("capacity.path_submitted", "path_request", reference, actor, kind)
     return get_request(store, reference)
 
 
@@ -307,9 +301,7 @@ def retime_request(
             request.reference,
             f"desired {values.format_clock(desired)} judged {status}",
         )
-    observability.log_event(
-        "capacity.path_retimed", entity="path_request", reference=reference, actor=actor
-    )
+    observability.log_mutation("capacity.path_retimed", "path_request", reference, actor)
     return get_request(store, reference)
 
 
@@ -368,7 +360,5 @@ def decide_request(
             (f"capacity.path_{wanted}", "path_request", request.reference, note.strip() or wanted),
             extra={"decided_by": who, "decision_note": note.strip()},
         )
-    observability.log_event(
-        f"capacity.path_{wanted}", entity="path_request", reference=reference, actor=actor
-    )
+    observability.log_mutation(f"capacity.path_{wanted}", "path_request", reference, actor)
     return get_request(store, reference)
