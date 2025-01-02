@@ -3,7 +3,12 @@
 Exports are plain JSON an operator can read and diff. Imports apply in
 one transaction with a savepoint per row: a bad row is reported by number
 with its typed error and skipped, good rows commit, and a crash rolls the
-whole file back. Unknown fields in an import row are refused, never
+whole file back. Re-importing a file is idempotent: a row identical to
+one already present (judged against the current export shape, with
+station/section defaults filled and a seasonal plan's status ignored,
+since plans land as drafts) is counted as skipped, not an error, so a
+retried import is a no-op. A row that reuses a code with different
+facts still conflicts and is reported. Unknown fields in an import row are refused, never
 silently ignored; the full data contract lives in
 railora.interchange_contract and can be checked dry with
 validate_import before anything is written. CSV exports, export/import files, backup and restore
@@ -69,26 +74,61 @@ def _reject_unknown(row: dict[str, Any], allowed: set[str], kind: str, index: in
         )
 
 
+def _normalised_row(kind: str, row: dict[str, Any]) -> dict[str, Any]:
+    """One import/export row in the shape idempotency judges.
+
+    Station and section rows may omit defaulted fields in an
+    import file but never in an export, so defaults are filled on
+    both sides. A seasonal plan's status is dropped: plans land
+    as drafts on import whatever the file says, so status is not
+    part of the row's identity.
+    """
+    normalised = dict(row)
+    if kind == "station":
+        normalised.setdefault("zone", 1)
+        normalised.setdefault("step_free", False)
+        normalised.setdefault("opened_on", None)
+    elif kind == "section":
+        normalised.setdefault("tracks", 2)
+        normalised.setdefault("max_speed_kmh", 100)
+        normalised.setdefault("electrified", False)
+    elif kind == "seasonal_plan":
+        normalised.pop("status", None)
+    return normalised
+
+
 def _import_rows(
     store: Store,
     kind: str,
     rows: list[Any],
     fields: set[str],
     add: Callable[[dict[str, Any]], None],
-) -> tuple[int, list[values.Report]]:
-    """Apply one kind of import row, savepoint per row, errors by number."""
+    existing: list[dict[str, Any]],
+) -> tuple[int, int, list[values.Report]]:
+    """Apply one kind of import row, savepoint per row, errors by number.
+
+    A row identical to one already present -- or to an earlier
+    row in the same file -- is skipped and counted, making a
+    retried import a no-op rather than a page of conflicts.
+    """
     imported = 0
+    skipped = 0
     errors: list[values.Report] = []
+    seen = [_normalised_row(kind, row) for row in existing]
     for index, raw in enumerate(rows, 1):
         try:
+            row = _require_row_object(raw, kind, index)
+            _reject_unknown(row, fields, kind, index)
+            if _normalised_row(kind, row) in seen:
+                skipped += 1
+                continue
             with store.savepoint(f"{kind}_{index}"):
-                row = _require_row_object(raw, kind, index)
-                _reject_unknown(row, fields, kind, index)
                 add(row)
+            seen.append(_normalised_row(kind, row))
             imported += 1
         except (RailoraError, KeyError, TypeError, ValueError) as exc:
             errors.append({"kind": kind, "row": index, "error": _error_text(exc)})
-    return imported, errors
+    return imported, skipped, errors
 
 
 def import_network(store: Store, actor: str | None, payload: Any) -> values.Report:
@@ -153,6 +193,10 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
         "passenger_notices": 0,
     }
     errors: list[values.Report] = []
+    skipped = dict.fromkeys(imported, 0)
+    # The current export shape is the idempotency yardstick: a row
+    # identical to one already present is a retry, not a conflict.
+    existing = export_network(store)
 
     def row_kwargs(row: dict[str, Any], spec: dict[str, tuple[str, Any]]) -> dict[str, Any]:
         """Coerce import row fields to domain kwargs from one spec table.
@@ -416,9 +460,23 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
             ("running_record", running_rows, _RUNNING_FIELDS, add_running),
             ("passenger_notice", notice_rows, _PASSENGER_NOTICE_FIELDS, add_passenger_notice),
         ):
-            imported[f"{kind}s"], kind_errors = _import_rows(store, kind, rows, fields, add)
+            plural = f"{kind}s"
+            present = existing.get(plural)
+            imported[plural], skipped[plural], kind_errors = _import_rows(
+                store,
+                kind,
+                rows,
+                fields,
+                add,
+                present if isinstance(present, list) else [],
+            )
             errors.extend(kind_errors)
-    return {"imported": imported, "errors": errors, "partial": bool(errors)}
+    return {
+        "imported": imported,
+        "skipped": skipped,
+        "errors": errors,
+        "partial": bool(errors),
+    }
 
 
 def import_schema() -> values.Report:
