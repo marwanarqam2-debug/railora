@@ -124,6 +124,17 @@ def reference_transitions(
     return {name: transition_handler(fn, status, note=note) for name, status in pairs}
 
 
+def code_transitions(fn: object, pairs: tuple[tuple[str, str], ...]) -> dict[str, Handler]:
+    """Lifecycle leaves for a code-keyed register, as name/status pairs."""
+
+    def leaf(status: str) -> Handler:
+        return lambda args, store: fn(  # type: ignore[operator]
+            store, args.actor, args.code, status
+        ).to_dict()
+
+    return {name: leaf(status) for name, status in pairs}
+
+
 def listed_kwargs(fn: Callable[..., list[T]], *pos: str, **kw: str | None) -> Handler:
     """As call, presenting every row of a domain listing."""
     return lambda a, s: dicts(_invoke(fn, a, s, pos, kw))  # type: ignore[arg-type]

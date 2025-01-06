@@ -148,7 +148,7 @@ def headway_analysis(
     section_to: str,
     *,
     on_date: str,
-    period_kind: str | None = None,
+    period: str | None = None,
 ) -> values.Report:
     """How tightly successive trains follow on one section and date.
 
@@ -161,7 +161,7 @@ def headway_analysis(
     """
     section = network.require_section(store, section_from, section_to)
     day = values.parse_date(on_date, field="date")
-    standard = profiles.standard_for(store, section, on_date=day, period_kind=period_kind)
+    standard = profiles.standard_for(store, section, on_date=day, period_kind=period)
     legs = [leg for leg in day_traversals(store, day.isoformat()) if leg.section_id == section.id]
     groups: dict[str, list[DayTraversal]] = {}
     for leg in legs:
@@ -190,7 +190,7 @@ def headway_analysis(
     return {
         "section": section.label,
         "date": day.isoformat(),
-        "period": period_kind,
+        "period": period,
         "standard": standard.to_dict(),
         "traversals": len(legs),
         "gaps_measured": len(gaps),

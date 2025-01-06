@@ -110,20 +110,16 @@ def _robustness(args: argparse.Namespace, store: Store) -> object:
 
 CAPACITY_COMMANDS: dict[str, handlers.Handler] = {
     "profile-create": _profile_create,
-    "profile-activate": lambda args, store: capacity.set_profile_status(
-        store, args.actor, args.code, "active"
-    ).to_dict(),
-    "profile-retire": lambda args, store: capacity.set_profile_status(
-        store, args.actor, args.code, "retired"
-    ).to_dict(),
-    "profiles": lambda args, store: handlers.dicts(
-        capacity.list_profiles(
-            store,
-            status=args.status,
-            period_kind=args.period,
-            section_from=args.section_from,
-            section_to=args.section_to,
-        )
+    **handlers.code_transitions(
+        capacity.set_profile_status,
+        (("profile-activate", "active"), ("profile-retire", "retired")),
+    ),
+    "profiles": handlers.listed_kwargs(
+        capacity.list_profiles,
+        status=None,
+        period_kind="period",
+        section_from=None,
+        section_to=None,
     ),
     "utilisation": lambda args, store: capacity.section_utilisation(
         store,
@@ -134,116 +130,101 @@ CAPACITY_COMMANDS: dict[str, handlers.Handler] = {
         window_start_min=_clock(args.window_start, "window_start"),
         window_end_min=_clock(args.window_end, "window_end"),
     ),
-    "headway": lambda args, store: capacity.headway_analysis(
-        store, args.from_code, args.to_code, on_date=args.date, period_kind=args.period
+    "headway": handlers.call(
+        capacity.headway_analysis,
+        "from_code",
+        "to_code",
+        on_date="date",
+        period_kind="period",
     ),
     "path-submit": _path_submit,
-    "path-assess": lambda args, store: paths.assess_request(store, args.reference),
+    "path-assess": handlers.call(paths.assess_request, "reference"),
     "path-retime": lambda args, store: paths.retime_request(
         store,
         args.actor,
         args.reference,
         desired_min=parse_clock(args.desired, field="desired"),
     ).to_dict(),
-    "path-accept": lambda args, store: paths.decide_request(
-        store, args.actor, args.reference, "accepted"
-    ).to_dict(),
-    "path-reject": lambda args, store: paths.decide_request(
-        store, args.actor, args.reference, "rejected", note=args.note
-    ).to_dict(),
-    "path-withdraw": lambda args, store: paths.decide_request(
-        store, args.actor, args.reference, "withdrawn"
-    ).to_dict(),
-    "paths": lambda args, store: handlers.dicts(
-        paths.list_requests(store, status=args.status, kind=args.kind, travel_date=args.date)
+    **handlers.reference_transitions(
+        paths.decide_request,
+        (("path-accept", "accepted"), ("path-withdraw", "withdrawn")),
+    ),
+    "path-reject": handlers.transition_handler(paths.decide_request, "rejected", note=True),
+    "paths": handlers.listed_kwargs(
+        paths.list_requests, status=None, kind=None, travel_date="date"
     ),
     "allocation-create": _allocation_create,
-    "allocation-approve": lambda args, store: allocation.set_allocation_status(
-        store, args.actor, args.reference, "approved"
-    ).to_dict(),
-    "allocation-supersede": lambda args, store: allocation.set_allocation_status(
-        store, args.actor, args.reference, "superseded"
-    ).to_dict(),
-    "allocation": lambda args, store: allocation.allocation_detail(store, args.reference),
-    "allocations": lambda args, store: handlers.dicts(
-        allocation.list_allocations(
-            store,
-            status=args.status,
-            alloc_date=args.date,
-            section_from=args.section_from,
-            section_to=args.section_to,
-        )
+    **handlers.reference_transitions(
+        allocation.set_allocation_status,
+        (("allocation-approve", "approved"), ("allocation-supersede", "superseded")),
+    ),
+    "allocation": handlers.call(allocation.allocation_detail, "reference"),
+    "allocations": handlers.listed_kwargs(
+        allocation.list_allocations,
+        status=None,
+        alloc_date="date",
+        section_from=None,
+        section_to=None,
     ),
     "robustness": _robustness,
     "robustness-assess": lambda args, store: robustness.assess_service(
-        store, args.actor, args.code, args.date, assessed_on=args.on_date, note=args.note or ""
+        store,
+        args.actor,
+        args.code,
+        args.date,
+        assessed_on=args.on_date,
+        note=args.note or "",
     ).to_dict(),
-    "assessment-accept": lambda args, store: robustness.set_assessment_status(
-        store, args.actor, args.reference, "accepted"
-    ).to_dict(),
-    "assessment-void": lambda args, store: robustness.set_assessment_status(
-        store, args.actor, args.reference, "void"
-    ).to_dict(),
-    "assessments": lambda args, store: handlers.dicts(
-        robustness.list_assessments(
-            store, status=args.status, rating=args.rating, service_code=args.service
-        )
+    **handlers.reference_transitions(
+        robustness.set_assessment_status,
+        (("assessment-accept", "accepted"), ("assessment-void", "void")),
+    ),
+    "assessments": handlers.listed_kwargs(
+        robustness.list_assessments, status=None, rating=None, service_code="service"
     ),
     "proposal-create": _proposal_create,
-    "proposal-appraise": lambda args, store: enhancements.set_proposal_status(
-        store, args.actor, args.code, "appraised"
-    ).to_dict(),
-    "proposal-approve": lambda args, store: enhancements.set_proposal_status(
-        store, args.actor, args.code, "approved"
-    ).to_dict(),
-    "proposal-reject": lambda args, store: enhancements.set_proposal_status(
-        store, args.actor, args.code, "rejected"
-    ).to_dict(),
-    "proposal-defer": lambda args, store: enhancements.set_proposal_status(
-        store, args.actor, args.code, "deferred"
-    ).to_dict(),
-    "proposals": lambda args, store: handlers.dicts(
-        enhancements.list_proposals(
-            store,
-            status=args.status,
-            kind=args.kind,
-            section_from=args.section_from,
-            section_to=args.section_to,
-        )
+    **handlers.code_transitions(
+        enhancements.set_proposal_status,
+        (
+            ("proposal-appraise", "appraised"),
+            ("proposal-approve", "approved"),
+            ("proposal-reject", "rejected"),
+            ("proposal-defer", "deferred"),
+        ),
+    ),
+    "proposals": handlers.listed_kwargs(
+        enhancements.list_proposals,
+        status=None,
+        kind=None,
+        section_from=None,
+        section_to=None,
     ),
     "access-plan": _access_plan,
-    "access-approve": lambda args, store: enhancements.set_access_status(
-        store, args.actor, args.reference, "approved"
-    ).to_dict(),
-    "access-complete": lambda args, store: enhancements.set_access_status(
-        store, args.actor, args.reference, "completed"
-    ).to_dict(),
-    "access-cancel": lambda args, store: enhancements.set_access_status(
-        store, args.actor, args.reference, "cancelled"
-    ).to_dict(),
-    "access": lambda args, store: handlers.dicts(
-        enhancements.list_access(
-            store,
-            status=args.status,
-            access_date=args.date,
-            section_from=args.section_from,
-            section_to=args.section_to,
-        )
+    **handlers.reference_transitions(
+        enhancements.set_access_status,
+        (
+            ("access-approve", "approved"),
+            ("access-complete", "completed"),
+            ("access-cancel", "cancelled"),
+        ),
+    ),
+    "access": handlers.listed_kwargs(
+        enhancements.list_access,
+        status=None,
+        access_date="date",
+        section_from=None,
+        section_to=None,
     ),
     "bottlenecks": lambda args, store: reports.bottleneck_board(
         store, on_date=args.on_date, period_kind=args.period or "peak"
     ),
-    "request-board": lambda args, store: reports.request_board(store, on_date=args.on_date),
-    "robustness-board": lambda args, store: robustness.robustness_board(
-        store, on_date=args.on_date
-    ),
-    "allocation-board": lambda args, store: allocation.allocation_board(
-        store, on_date=args.on_date
-    ),
-    "access-board": lambda args, store: enhancements.access_board(store, on_date=args.on_date),
-    "digest": lambda args, store: reports.digest(store, on_date=args.on_date),
+    "request-board": handlers.call(reports.request_board, on_date="on_date"),
+    "robustness-board": handlers.call(robustness.robustness_board, on_date="on_date"),
+    "allocation-board": handlers.call(allocation.allocation_board, on_date="on_date"),
+    "access-board": handlers.call(enhancements.access_board, on_date="on_date"),
+    "digest": handlers.call(reports.digest, on_date="on_date"),
     "proposal-board": lambda _args, store: enhancements.proposal_board(store),
-    "export": lambda args, store: reports.export_csv(store, args.kind),
+    "export": handlers.call(reports.export_csv, "kind"),
     "snapshot": lambda _args, store: reports.snapshot(store),
     "contract": lambda _args, _store: contract.contract_schema(),
     "contract-check": lambda _args, store: reports.contract_check(store),

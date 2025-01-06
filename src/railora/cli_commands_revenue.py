@@ -144,16 +144,14 @@ def _survey_record(args: argparse.Namespace, store: Store) -> object:
     return allocation.record_survey(store, args.actor, draft).to_dict()
 
 
-def _code_status(fn: object, target: str) -> handlers.Handler:
-    return lambda args, store: fn(store, args.actor, args.code, target).to_dict()  # type: ignore[operator]
-
-
 REVENUE_COMMANDS: dict[str, handlers.Handler] = {
     "policy-create": lambda args, store: revenue.create_policy(
         store, args.actor, args.code, name=args.name
     ).to_dict(),
-    "policy-activate": _code_status(revenue.set_policy_status, "active"),
-    "policy-retire": _code_status(revenue.set_policy_status, "retired"),
+    **handlers.code_transitions(
+        revenue.set_policy_status,
+        (("policy-activate", "active"), ("policy-retire", "retired")),
+    ),
     "policies": handlers.listed_status(revenue.list_policies),
     "tier-add": lambda args, store: revenue.add_tier(
         store,
@@ -229,9 +227,14 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
         ),
     ),
     "account-create": _account_create,
-    "account-activate": _code_status(corporate.set_account_status, "active"),
-    "account-suspend": _code_status(corporate.set_account_status, "suspended"),
-    "account-close": _code_status(corporate.set_account_status, "closed"),
+    **handlers.code_transitions(
+        corporate.set_account_status,
+        (
+            ("account-activate", "active"),
+            ("account-suspend", "suspended"),
+            ("account-close", "closed"),
+        ),
+    ),
     "accounts": handlers.listed_status(corporate.list_accounts),
     "statement": handlers.call(corporate.account_statement, "code", on_date=None),
     "charge-raise": lambda args, store: corporate.raise_charge(
@@ -252,8 +255,10 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
     "operator-create": lambda args, store: allocation.create_operator(
         store, args.actor, args.code, name=args.name
     ).to_dict(),
-    "operator-activate": _code_status(allocation.set_operator_status, "active"),
-    "operator-deactivate": _code_status(allocation.set_operator_status, "inactive"),
+    **handlers.code_transitions(
+        allocation.set_operator_status,
+        (("operator-activate", "active"), ("operator-deactivate", "inactive")),
+    ),
     "operators": handlers.listed_status(allocation.list_operators),
     "agreement-create": _agreement_create,
     **handlers.reference_transitions(

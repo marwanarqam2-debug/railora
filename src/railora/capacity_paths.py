@@ -309,7 +309,7 @@ def decide_request(
     store: Store,
     actor: str | None,
     reference: str,
-    target: str,
+    decision: str,
     *,
     note: str = "",
 ) -> PathRequest:
@@ -322,7 +322,7 @@ def decide_request(
     that tells the operator why; withdrawal is the requester's
     own act and needs no second pair of eyes.
     """
-    wanted = values.require_choice(target, REQUEST_STATUSES, field="status")
+    wanted = values.require_choice(decision, REQUEST_STATUSES, field="status")
     if wanted not in ("accepted", "rejected", "withdrawn"):
         raise StateError(f"path requests are not decided to {wanted}", code="request_decision")
     with store.mutation(actor) as who:
