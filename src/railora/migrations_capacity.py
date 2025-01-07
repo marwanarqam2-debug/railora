@@ -105,7 +105,7 @@ CAPACITY_MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 {ms.CREATED_BY_AT}
                 CHECK (valid_to >= valid_from),
                 CHECK (window_end_min > window_start_min),
-                CHECK (status = 'draft' OR approved_by IS NOT NULL)
+                CHECK (status <> 'active' OR approved_by IS NOT NULL)
             )
             """,
             "CREATE INDEX capacity_profiles_section_idx "

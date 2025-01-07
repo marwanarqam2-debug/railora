@@ -128,7 +128,7 @@ def section_utilisation(
         "window_end": values.format_clock(end),
         "window_minutes": end - start,
         "tracks": section.tracks,
-        "profiles.directions": profiles.directions(section),
+        "directions": profiles.directions(section),
         "standard": standard.to_dict(),
         "paths_available": available,
         "paths_used": used,
@@ -153,7 +153,7 @@ def headway_analysis(
     """How tightly successive trains follow on one section and date.
 
     Gaps are measured between traversal starts in the same
-    direction -- on a single-track section both profiles.directions share
+    direction -- on a single-track section both directions share
     the road, so every successive pair counts. A gap below the
     profile headway is a path the timetable squeezes in beyond
     the stated standard; the tightest pairs are named so the

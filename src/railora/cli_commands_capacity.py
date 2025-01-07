@@ -135,7 +135,7 @@ CAPACITY_COMMANDS: dict[str, handlers.Handler] = {
         "from_code",
         "to_code",
         on_date="date",
-        period_kind="period",
+        period=None,
     ),
     "path-submit": _path_submit,
     "path-assess": handlers.call(paths.assess_request, "reference"),

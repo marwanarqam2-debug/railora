@@ -1,0 +1,529 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "capacity_allocations": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "alloc_date": {
+            "type": "string"
+          },
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "empty_paths": {
+            "type": "integer"
+          },
+          "engineering_paths": {
+            "type": "integer"
+          },
+          "freight_paths": {
+            "type": "integer"
+          },
+          "passenger_paths": {
+            "type": "integer"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "reserve_paths": {
+            "type": "integer"
+          },
+          "section": {
+            "type": "string"
+          },
+          "section_id": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total_paths": {
+            "type": "integer"
+          },
+          "window_end": {
+            "type": "string"
+          },
+          "window_start": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "section_id",
+          "alloc_date",
+          "passenger_paths",
+          "freight_paths",
+          "empty_paths",
+          "engineering_paths",
+          "reserve_paths",
+          "status",
+          "approved_by",
+          "created_by",
+          "section",
+          "window_start",
+          "window_end",
+          "total_paths"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "capacity_profiles": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "buffer_min": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "headway_min": {
+            "type": "integer"
+          },
+          "max_utilisation_bp": {
+            "type": "integer"
+          },
+          "paths_per_hour": {
+            "type": "integer"
+          },
+          "period_kind": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          },
+          "section_id": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "valid_from": {
+            "type": "string"
+          },
+          "valid_to": {
+            "type": "string"
+          },
+          "window_end": {
+            "type": "string"
+          },
+          "window_minutes": {
+            "type": "integer"
+          },
+          "window_start": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "section_id",
+          "period_kind",
+          "valid_from",
+          "valid_to",
+          "headway_min",
+          "buffer_min",
+          "max_utilisation_bp",
+          "status",
+          "approved_by",
+          "created_by",
+          "section",
+          "window_start",
+          "window_end",
+          "window_minutes",
+          "paths_per_hour"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "counts": {
+      "type": "object"
+    },
+    "engineering_access": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "access_date": {
+            "type": "string"
+          },
+          "access_minutes": {
+            "type": "integer"
+          },
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "free_access": {
+            "type": "boolean"
+          },
+          "minutes_per_displaced_path": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "paths_displaced": {
+            "type": "integer"
+          },
+          "possession_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          },
+          "section_id": {
+            "type": "integer"
+          },
+          "start": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "section_id",
+          "possession_id",
+          "access_date",
+          "paths_displaced",
+          "reason",
+          "status",
+          "approved_by",
+          "created_by",
+          "section",
+          "start",
+          "end",
+          "access_minutes",
+          "minutes_per_displaced_path",
+          "free_access"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "enhancement_proposals": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "added_paths_per_hour": {
+            "type": "integer"
+          },
+          "annual_benefit": {
+            "type": "string"
+          },
+          "annual_benefit_cents": {
+            "type": "integer"
+          },
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "benefit_cost_bp": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "cost": {
+            "type": "string"
+          },
+          "cost_cents": {
+            "type": "integer"
+          },
+          "cost_per_path": {
+            "type": "string"
+          },
+          "cost_per_path_cents": {
+            "type": "integer"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "payback_years_tenths": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "section": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "title",
+          "kind",
+          "added_paths_per_hour",
+          "status",
+          "approved_by",
+          "note",
+          "created_by",
+          "section",
+          "cost",
+          "annual_benefit",
+          "cost_cents",
+          "annual_benefit_cents",
+          "benefit_cost_bp",
+          "payback_years_tenths",
+          "cost_per_path",
+          "cost_per_path_cents"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "format": {
+      "type": "string"
+    },
+    "path_request_legs": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "entry": {
+            "type": "string"
+          },
+          "exit": {
+            "type": "string"
+          },
+          "from_code": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "request_reference": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          },
+          "section_id": {
+            "type": "integer"
+          },
+          "seq": {
+            "type": "integer"
+          },
+          "to_code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_reference",
+          "seq",
+          "section_id",
+          "from_code",
+          "to_code",
+          "section",
+          "entry",
+          "exit",
+          "minutes"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "path_requests": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "created_by": {
+            "type": "string"
+          },
+          "decided_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decision_note": {
+            "type": "string"
+          },
+          "desired": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "earliest": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "latest": {
+            "type": "string"
+          },
+          "leg_count": {
+            "type": "integer"
+          },
+          "open": {
+            "type": "boolean"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "travel_date": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "kind",
+          "origin",
+          "destination",
+          "travel_date",
+          "priority",
+          "status",
+          "decided_by",
+          "decision_note",
+          "created_by",
+          "leg_count",
+          "earliest",
+          "latest",
+          "desired",
+          "open"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "robustness_assessments": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "assessed_on": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "min_buffer_min": {
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "rating": {
+            "type": "string"
+          },
+          "recovery_bp": {
+            "type": "integer"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total_buffer_min": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reference",
+          "service",
+          "date",
+          "assessed_on",
+          "total_buffer_min",
+          "min_buffer_min",
+          "recovery_bp",
+          "rating",
+          "status",
+          "note",
+          "created_by"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "type": "integer"
+    },
+    "version": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "capacity_profiles",
+    "path_requests",
+    "path_request_legs",
+    "capacity_allocations",
+    "enhancement_proposals",
+    "engineering_access",
+    "robustness_assessments"
+  ],
+  "title": "Railora capacity snapshot",
+  "type": "object"
+}

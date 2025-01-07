@@ -439,7 +439,7 @@ def access_board(store: Store, *, on_date: str) -> values.Report:
     """One date's access trade-off: hours bought, paths spent, by section."""
     day = values.parse_date(on_date, field="date").isoformat()
     plans = list_access(store, access_date=day)
-    live = [plan for plan in plans if plan.status in ("proposed", "approved")]
+    live = [plan for plan in plans if plan.status != "cancelled"]
     return {
         "date": day,
         "plans": [plan.to_dict() for plan in plans],
