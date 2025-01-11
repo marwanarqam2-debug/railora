@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import loyalty, passes, records, revenue, values
+from railora import inventory, loyalty, passes, records, revenue, values
 from railora import revenue_pricing as pricing
 from railora import revenue_quotas as quotas
 from railora.store import Store
@@ -152,8 +152,6 @@ def quota_inventory(store: Store, reference: str) -> values.Report:
     buckets close while quota remains, the entry promises seats
     inventory will not release. Both disagreements are named.
     """
-    from railora import inventory
-
     quota = quotas.get_quota(store, reference)
     view = inventory.inventory_view(
         store,

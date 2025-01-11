@@ -387,14 +387,12 @@ def dated_report(
 ) -> Callable[..., Report] | Callable[[Callable[..., Report]], Callable[..., Report]]:
     """A report judged on one as-of day, envelope stated once.
 
-    Dated boards all opened by parsing the same ``--on`` date and
-    closed by restating it in the answer envelope. The wrapped
-    builder's date parameter receives the parsed day -- named
-    ``day``, ``_day`` where the board judges registers rather
-    than the date itself, or its own ``*_day`` name -- and it
-    returns its fields; this adds the envelope under ``key``, so
-    a board states only what it judges. Callers still pass
-    ``on_date`` exactly as before.
+    The builder's day parameter (``day``, ``_day`` or ``*_day``,
+    annotated ``date`` or ``str``) receives the parsed day and it
+    returns its fields; this adds the envelope under ``key``.
+    Callers still pass ``on_date`` exactly as before. A builder
+    without exactly one such parameter fails at decoration, so a
+    rename breaks import instead of silently rebinding the day.
     """
     if build is None:
         return cast(
@@ -402,24 +400,13 @@ def dated_report(
             lambda builder: dated_report(builder, key=key),
         )
     parameters = list(inspect.signature(build).parameters.values())
-    candidates = [
-        param
-        for param in parameters
-        if "date" in str(param.annotation) or param.name.endswith("day")
-    ]
-    # As range_report: a renamed day parameter breaks import
-    # loudly instead of silently rebinding the as-of day.
-    if len(candidates) != 1:
+    candidates = [p for p in parameters if "date" in str(p.annotation) or p.name.endswith("day")]
+    if len(candidates) != 1 or str(candidates[0].annotation) not in ("date", "str"):
         raise TypeError(
             f"dated_report builder {build.__qualname__} must declare exactly one "
-            "day parameter (annotated date, or named *day)"
+            "day parameter annotated date or str"
         )
     day_param = candidates[0]
-    if str(day_param.annotation) not in ("date", "str"):
-        raise TypeError(
-            f"dated_report builder {build.__qualname__} day parameter "
-            f"{day_param.name} must be annotated date or str"
-        )
     day_name = day_param.name
     day_index = parameters.index(day_param)
     as_text = str(day_param.annotation) == "str"
