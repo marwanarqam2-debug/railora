@@ -4315,6 +4315,99 @@ means the stated change costs, spills, exceeds or disagrees.
   `revenue glossary [--term TERM] [--search WORD]`,
   `revenue standards [--standard NAME] [--search WORD]`
 
+## capacity
+
+Network capacity and timetable planning: capacity profiles,
+section utilisation and headway analysis, path requests with
+conflict depth, passenger/freight/engineering allocation,
+timetable robustness, enhancement proposals and
+engineering-access trade-offs. Shares are integer basis points;
+activation, acceptance and approval take a second person where
+stated. Utilisation, headway gaps, buffers and conflict depth
+are derived live from the published timetable; path-request legs
+and robustness assessments are frozen as judged.
+
+### Profiles, utilisation and headway
+
+- `capacity profile-create CODE --section-from FROM
+  --section-to TO --period peak|shoulder|offpeak|night|weekend
+  --valid-from DATE --valid-to DATE --window-start HH:MM
+  --window-end HH:MM [--headway N] [--buffer N]
+  [--max-utilisation-bp N]` — draft a planning standard.
+  `capacity profile-activate|profile-retire CODE`,
+  `capacity profiles [--status STATUS] [--period PERIOD]
+  [--section-from FROM] [--section-to TO]`.
+- `capacity utilisation FROM TO --date DATE [--period PERIOD]
+  [--window-start HH:MM] [--window-end HH:MM]` — paths used and
+  available, utilisation and occupation in basis points, judged
+  against the profile ceiling; partial when over it.
+- `capacity headway FROM TO --date DATE [--period PERIOD]` —
+  successive-train gaps, tightest pairs named, gaps below the
+  profile headway counted.
+
+### Path requests
+
+- `capacity path-submit ORIGIN DESTINATION --kind
+  passenger|freight|empty|engineering --date DATE
+  --earliest HH:MM --latest HH:MM --desired HH:MM
+  [--priority N]` — submit; blocked at birth means conflicted.
+- `capacity path-assess REFERENCE` — conflict depth, verdict
+  (clear, tight or blocked) and the nearest clear departure in
+  the stated window. `capacity path-retime REFERENCE
+  --desired HH:MM` — retime an open request and re-judge it.
+- `capacity path-accept|path-withdraw REFERENCE`,
+  `capacity path-reject REFERENCE --note TEXT`,
+  `capacity paths [--status STATUS] [--kind KIND] [--date DATE]`.
+
+### Allocation, robustness, enhancements and access
+
+- `capacity allocation-create FROM TO --date DATE
+  --window-start HH:MM --window-end HH:MM [--passenger N]
+  [--freight N] [--empty N] [--engineering N] [--reserve N]`,
+  `capacity allocation-approve|allocation-supersede REFERENCE`,
+  `capacity allocation REFERENCE` — shares, remainder and
+  committed use judged. `capacity allocations [--status STATUS]
+  [--date DATE] [--section-from FROM] [--section-to TO]`.
+- `capacity robustness CODE DATE [--delay N]` — one service's
+  buffer position and rating, or what a starting delay becomes
+  after its buffers absorb it. `capacity robustness-assess CODE
+  DATE [--on DATE] [--note TEXT]` — freeze the judgement.
+  `capacity assessment-accept|assessment-void REFERENCE`,
+  `capacity assessments [--status STATUS] [--rating RATING]
+  [--service CODE]`.
+- `capacity proposal-create CODE --title TEXT --kind
+  headway|extra_track|passing_loop|signalling|platform|junction|timetable
+  --added-paths N --cost AMOUNT [--benefit AMOUNT]
+  [--section-from FROM] [--section-to TO] [--note TEXT]`,
+  `capacity proposal-appraise|proposal-approve|proposal-reject|proposal-defer
+  CODE`, `capacity proposals [--status STATUS] [--kind KIND]
+  [--section-from FROM] [--section-to TO]`.
+- `capacity access-plan FROM TO --date DATE --start HH:MM
+  --end HH:MM --reason TEXT [--possession ID]` — displaced paths
+  counted at plan time. `capacity access-approve|access-complete|access-cancel
+  REFERENCE`, `capacity access [--status STATUS] [--date DATE]
+  [--section-from FROM] [--section-to TO]`.
+
+### Boards, export and contract
+
+- `capacity bottlenecks --on DATE [--period PERIOD]`,
+  `capacity request-board --on DATE`,
+  `capacity robustness-board --on DATE`,
+  `capacity allocation-board --on DATE`,
+  `capacity access-board --on DATE`,
+  `capacity digest --on DATE` — dated boards; partial when work
+  is found. `capacity proposal-board` — ranked by benefit-cost.
+- `capacity export KIND` — one register as CSV:
+  `capacity_profiles`, `path_requests`, `path_request_legs`,
+  `capacity_allocations`, `enhancement_proposals`,
+  `engineering_access`, `robustness_assessments`.
+  `capacity snapshot` — all seven as one JSON-ready snapshot,
+  validated against the data contract.
+- `capacity contract` — the snapshot contract as JSON Schema
+  (also `schemas/railora-capacity.schema.json`, guarded against
+  drift by test). `capacity contract-check` — the live snapshot
+  judged against it.
+
 ## export / import / backup / restore
 
 - `export PATH [--csv]` — JSON carries stations, sections, fares,
@@ -4322,6 +4415,9 @@ means the stated change costs, spills, exceeds or disagrees.
   sections, unit diagrams with their legs, running records,
   passenger notices and seasonal plans.
 - `import PATH` — partial imports exit 1 with per-row errors.
+  Re-importing identical rows is idempotent: they are counted
+  as skipped, not errors, so a retried import is a no-op; a
+  reused code with different facts still conflicts.
 - `validate-import PATH` — contract-check an import file without
   importing: unknown fields, wrong JSON types, missing required
   fields, duplicate codes or section pairs, and feeder/electrical

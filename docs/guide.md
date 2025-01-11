@@ -4194,3 +4194,70 @@ railora --db network.db revenue channel-board --on 2027-02-01
 railora --db network.db revenue concentration-board
 railora --db network.db revenue member-board --on 2027-02-01
 ```
+
+## Network capacity and timetable planning
+
+A timetable that does not clash can still be full. The capacity
+group states the planning standard first: a capacity profile per
+section and period kind naming the headway paths are spaced by,
+the buffer held between them and the utilisation ceiling beyond
+which the timetable is judged fragile. Activation takes a second
+person, and a second active standard over the same section,
+period and overlapping window is refused -- two ceilings judging
+one window would let a planner quote whichever answer suits the
+meeting. Where no active profile covers a section, the default
+standard (6-minute headway, 2-minute buffer, 85% ceiling)
+applies and the answer says it is a default, not a stated
+standard.
+
+Utilisation counts paths used against paths available in a
+window -- directions times window minutes divided by headway,
+one direction on single track where both ways share the road --
+and occupation counts traversal minutes inside the window, so a
+long freight crossing the boundary is neither invisible nor
+double-counted. Headway analysis measures the gaps successive
+trains actually keep and names the tightest pairs.
+
+An operator who wants a train the timetable does not yet hold
+submits a path request: kind, route, date, an earliest/latest
+window and a desired departure. Submission freezes the legs the
+shortest route implies and judges conflict depth against the
+published timetable, approved possessions and paths already
+accepted. A blocked request is marked conflicted at birth, the
+assessment names the nearest departure in the window that would
+run clear, and retiming inside the window re-freezes and
+re-judges. Acceptance takes a second person and refuses a
+blocked path outright; there is no force flag, because a path
+through a possession is not a decision, it is an incident.
+
+Allocation divides one window's paths between passenger,
+freight, empty-stock and engineering use with a reserve held
+back, judged against both the window's capacity and the trains
+already holding paths. Robustness measures where a service's
+buffers sit -- leg slack beyond fastest running, dwell beyond
+the minimum -- rates the position, and answers what a starting
+delay becomes after those buffers absorb what they can, leg by
+leg. Enhancement proposals price added paths per hour against
+annual benefit with derived payback; engineering-access plans
+count the paths a closure displaces at plan time, so the
+trade-off is stated before approval, not discovered on the day.
+The digest gathers one date's open work into one attention list,
+and the snapshot export is validated against a published data
+contract (`schemas/railora-capacity.schema.json`) before it
+leaves.
+
+```bash
+railora --db network.db --actor sam capacity profile-create PEAK1 --section-from ALP --section-to BRK --period peak --valid-from 2022-01-01 --valid-to 2027-12-31 --window-start 07:00 --window-end 10:00 --headway 10
+railora --db network.db --actor pat capacity profile-activate PEAK1
+railora --db network.db capacity utilisation ALP BRK --date 2022-12-24 --period peak
+railora --db network.db capacity headway BRK CRD --date 2022-12-24
+railora --db network.db --actor sam capacity path-submit ALP CRD --kind freight --date 2022-12-24 --earliest 08:00 --latest 12:00 --desired 11:00
+railora --db network.db capacity paths --status submitted
+railora --db network.db --actor sam capacity allocation-create ALP BRK --date 2022-12-24 --window-start 07:00 --window-end 10:00 --passenger 10 --freight 4 --reserve 2
+railora --db network.db capacity robustness IC1 2022-12-24
+railora --db network.db capacity robustness IC1 2022-12-24 --delay 7
+railora --db network.db --actor sam capacity proposal-create LOOP1 --title "Passing loop" --kind passing_loop --added-paths 2 --cost 500000.00 --benefit 80000.00 --section-from BRK --section-to CRD
+railora --db network.db capacity proposals --status proposed
+railora --db network.db capacity allocations --date 2022-12-24
+railora --db network.db capacity contract-check
+```
