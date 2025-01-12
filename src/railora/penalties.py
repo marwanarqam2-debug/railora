@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from railora import network, records, ticket_changes, tickets, values
-from railora.errors import ConflictError, StateError, Transitions, require_second_person
+from railora.errors import ConflictError, StateError, Transitions, second_person
 from railora.store import Store, utc_now_iso
 
 # reason -> (floor cents, multiple of the leg fare), the greater applies.
@@ -251,7 +251,7 @@ def decide_appeal(
     day = values.parse_date(on_date, field="decision date")
 
     def guard(who: str, notice: PenaltyNotice, _move: str) -> None:
-        require_second_person(
+        second_person(
             who,
             notice.issued_by,
             "a penalty appeal must be decided by someone other than its issuer",
@@ -308,7 +308,7 @@ def pay_notice(store: Store, actor: str | None, reference: str, *, on_date: str)
             if day.isoformat() > notice.due_on
             else 0
         )
-        ticket_changes.require_second_person(notice.amount_cents + late_fee, who, notice.issued_by)
+        ticket_changes.second_person(notice.amount_cents + late_fee, who, notice.issued_by)
         store.execute(
             "UPDATE penalty_notices SET status = 'paid', late_fee_cents = ?, "
             "paid_by = ?, paid_on = ? WHERE id = ?",

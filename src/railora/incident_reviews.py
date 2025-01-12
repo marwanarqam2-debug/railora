@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import incidents, records, values
-from railora.errors import ConflictError, StateError, require_second_person
+from railora.errors import ConflictError, StateError, second_person
 from railora.store import Store, utc_now_iso
 
 ROOT_CAUSE_CATEGORIES = (
@@ -178,9 +178,7 @@ def decide_review(
                 f"only a submitted review can be decided; this one is {review.status}",
                 code="review_not_submitted",
             )
-        require_second_person(
-            who, review.submitted_by, "the submitter cannot decide their own review"
-        )
+        second_person(who, review.submitted_by, "the submitter cannot decide their own review")
         store.execute(
             "UPDATE incident_reviews SET status = ?, decided_by = ?, decided_at = ?, "
             "decision_note = ? WHERE id = ?",

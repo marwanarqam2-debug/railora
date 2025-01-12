@@ -327,7 +327,7 @@ def record_denied_boarding(
                 f"ticket {reference} already has a denied-boarding record",
                 code="denied_boarding_recorded",
             )
-        ticket_changes.require_second_person(amount, who, str(ticket["sold_by"]))
+        ticket_changes.second_person(amount, who, str(ticket["sold_by"]))
         denied_ref = records.new_reference(store, "denied_boardings", "D")
         store.insert_id(
             "INSERT INTO denied_boardings(reference, ticket_reference, service_code, "

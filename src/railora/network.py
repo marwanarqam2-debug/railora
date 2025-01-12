@@ -16,6 +16,7 @@ from typing import ClassVar
 
 from railora import records, values
 from railora.errors import ConflictError, NotFoundError, ValidationError
+from railora.records import insert_register
 from railora.store import Store
 from railora.values import (
     parse_date,
@@ -98,19 +99,17 @@ def add_station(
     with store.mutation(actor) as who:
         if store.fetchone("SELECT code FROM stations WHERE code = ?", (station.code,)):
             raise ConflictError(f"station {station.code} already exists", code="station_exists")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO stations(code, name, platforms, zone, step_free, opened_on, "
-            "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                station.code,
-                station.name,
-                station.platforms,
-                station.zone,
-                int(station.step_free),
-                station.opened_on,
-            ),
+            "stations",
             ("station.add", "station", station.code, station.name),
+            code=station.code,
+            name=station.name,
+            platforms=station.platforms,
+            zone=station.zone,
+            step_free=int(station.step_free),
+            opened_on=station.opened_on,
         )
     return station
 
@@ -173,19 +172,17 @@ def add_section(
             raise ConflictError(
                 f"a section already connects {start} and {end}", code="section_exists"
             )
-        section_id = store.insert_audited(
+        section_id = insert_register(
+            store,
             who,
-            "INSERT INTO sections(from_code, to_code, length_m, tracks, max_speed_kmh, "
-            "electrified, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                start,
-                end,
-                length,
-                track_count,
-                speed,
-                int(bool(electrified)),
-            ),
+            "sections",
             ("section.add", "section", lambda row_id: str(row_id), f"{start}-{end}"),
+            from_code=start,
+            to_code=end,
+            length_m=length,
+            tracks=track_count,
+            max_speed_kmh=speed,
+            electrified=int(bool(electrified)),
         )
     return get_section(store, section_id)
 

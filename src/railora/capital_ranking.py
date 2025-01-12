@@ -9,9 +9,10 @@ from __future__ import annotations
 
 from datetime import date
 
-from railora import assets, records, values
+from railora import assets, values
 from railora import capital_candidates as candidates
 from railora import capital_scoring as scoring
+from railora.records import money_fields
 from railora.store import Store
 
 
@@ -42,7 +43,7 @@ def ranking(store: Store, *, programme_code: str | None = None, day: date) -> va
                 "total_points": candidate.latest_total_points,
                 "verdict": candidate.latest_verdict,
                 "evidence_points": evidence,
-                **records.money_presentation(
+                **money_fields(
                     estimated_cost=candidate.estimated_cost_cents,
                     allocated=candidate.allocated_cents,
                     funding_gap=(candidate.estimated_cost_cents - candidate.allocated_cents),
@@ -64,7 +65,7 @@ def ranking(store: Store, *, programme_code: str | None = None, day: date) -> va
         "programme_code": programme_code,
         "live_candidates": len(rows),
         "unassessed": sum(1 for row in rows if row["total_points"] is None),
-        **records.money_presentation(total_funding_gap=gap),
+        **money_fields(total_funding_gap=gap),
         "candidates": rows,
         "partial": any(row["total_points"] is None for row in rows),
     }
@@ -109,7 +110,7 @@ def renewal_wave(store: Store, *, day: date, horizon_years: int = 10) -> values.
                     1 for asset in group if asset.condition_grade in ("poor", "critical")
                 ),
                 "with_live_candidate": sum(1 for asset in group if asset.code in covered_assets),
-                **records.money_presentation(
+                **money_fields(
                     renewal_bill=bill,
                     covered=covered,
                     uncovered=bill - covered,
@@ -124,6 +125,6 @@ def renewal_wave(store: Store, *, day: date, horizon_years: int = 10) -> values.
         "years": rows,
         "peak_year": peak["year"] if peak else None,
         "assets_beyond_horizon": beyond,
-        **records.money_presentation(total_bill=total_bill, total_uncovered=total_uncovered),
+        **money_fields(total_bill=total_bill, total_uncovered=total_uncovered),
         "partial": total_uncovered > 0,
     }

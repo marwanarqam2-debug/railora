@@ -24,6 +24,7 @@ from dataclasses import dataclass
 
 from railora import performance_regimes, punctuality, records, values
 from railora.errors import ConflictError, Transitions
+from railora.records import choice_filters, insert_register
 from railora.store import Store, utc_now_iso
 
 PLAN_STATUSES = ("draft", "active", "completed", "abandoned")
@@ -103,7 +104,7 @@ list_plans = records.list_factory(
     _plan_from_row,
     "p.due_on, p.reference",
     (
-        *records.choice_filters(
+        *choice_filters(
             ("status", "p.status", PLAN_STATUSES),
             ("target_measure", "p.target_measure", TARGET_MEASURES),
         ),
@@ -174,26 +175,22 @@ def create_plan(store: Store, actor: str | None, draft: PlanDraft) -> Improvemen
             regime = performance_regimes.get_regime(store, draft.regime_reference)
             regime_id = regime.id
         reference = records.new_reference(store, "improvement_plans", "PLN")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO improvement_plans(reference, title, regime_id, "
-            "scope_kind, scope_code, owner, starts_on, due_on, "
-            "target_measure, baseline_tenths, target_tenths, "
-            "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                title,
-                regime_id,
-                scope.kind,
-                scope.code,
-                owner,
-                starts.isoformat(),
-                due.isoformat(),
-                measure,
-                baseline,
-                target,
-            ),
+            "improvement_plans",
             ("plan.create", "improvement_plan", reference, f"{scope.label} {measure}"),
+            reference=reference,
+            title=title,
+            regime_id=regime_id,
+            scope_kind=scope.kind,
+            scope_code=scope.code,
+            owner=owner,
+            starts_on=starts.isoformat(),
+            due_on=due.isoformat(),
+            target_measure=measure,
+            baseline_tenths=baseline,
+            target_tenths=target,
         )
     return get_plan(store, reference)
 
@@ -317,12 +314,16 @@ def add_action(
                 code="action_after_plan",
             )
         reference = records.new_reference(store, "improvement_actions", "ACT")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO improvement_actions(reference, plan_id, title, "
-            "owner, due_on, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (reference, plan.id, checked_title, checked_owner, due),
+            "improvement_actions",
             ("plan.action_add", "improvement_action", reference, plan.reference),
+            reference=reference,
+            plan_id=plan.id,
+            title=checked_title,
+            owner=checked_owner,
+            due_on=due,
         )
     return get_action(store, reference)
 

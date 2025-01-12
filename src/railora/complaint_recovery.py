@@ -131,9 +131,9 @@ def resolve_complaint(
             raise ConflictError(
                 f"a {wanted} outcome needs a positive amount", code="complaint_outcome_amount"
             )
-        ticket_changes.require_second_person(amount, who, complaint.filed_by)
+        ticket_changes.second_person(amount, who, complaint.filed_by)
         if complaint.assigned_to:
-            ticket_changes.require_second_person(amount, who, complaint.assigned_to)
+            ticket_changes.second_person(amount, who, complaint.assigned_to)
         voucher_reference = None
         claim_id = None
         if wanted == "refund":

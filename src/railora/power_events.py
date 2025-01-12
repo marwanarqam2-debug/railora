@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 from railora import electrification, records, values
 from railora.errors import ConflictError, ValidationError, require_transition
+from railora.records import store_filter
 from railora.store import Store
 
 EVENT_KINDS = (
@@ -100,7 +101,7 @@ list_events = records.list_factory(
     _event_from_row,
     "p.occurred_on, p.occurred_min, p.reference",
     (
-        records.store_filter(
+        store_filter(
             "electrical_code",
             "p.electrical_code",
             lambda store, code: electrification.electrical_code_or_none(store, code),

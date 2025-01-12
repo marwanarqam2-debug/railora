@@ -18,9 +18,10 @@ from railora.errors import (
     ConflictError,
     StateError,
     ValidationError,
-    require_second_person,
     require_transition,
+    second_person,
 )
+from railora.records import store_filter
 from railora.store import Store
 
 PERMIT_STATUSES = ("requested", "approved", "active", "surrendered", "cancelled")
@@ -78,7 +79,7 @@ list_permits = records.list_factory(
     _permit_from_row,
     "i.id",
     (
-        records.store_filter(
+        store_filter(
             "electrical_code",
             "i.electrical_code",
             lambda store, code: electrification.electrical_code_or_none(store, code),
@@ -173,7 +174,7 @@ def transition_permit(
         )
         permit_electrical = electrification.get_electrical(store, moving_permit.electrical_code)
         if target_status == "approved":
-            require_second_person(
+            second_person(
                 who,
                 moving_permit.requested_by,
                 "an isolation permit must be approved by someone other than its requester",
@@ -209,7 +210,7 @@ def transition_permit(
             )
             electrification.apply_electrical_status(store, permit_electrical.code, "isolated")
         elif target_status == "surrendered":
-            require_second_person(
+            second_person(
                 who,
                 moving_permit.activated_by,
                 "an isolation permit must be surrendered by someone other than who activated it",

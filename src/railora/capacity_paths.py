@@ -32,6 +32,7 @@ from typing import ClassVar
 
 from railora import capacity, capacity_conflicts, network, observability, records, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.records import choice_filters, insert_register
 from railora.store import Store
 
 RequestLeg = capacity_conflicts.RequestLeg
@@ -99,7 +100,7 @@ list_requests = records.list_factory(
     _request_from_row,
     "r.travel_date, r.priority, r.desired_min",
     (
-        *records.choice_filters(
+        *choice_filters(
             ("status", "r.status", REQUEST_STATUSES),
             ("kind", "r.kind", REQUEST_KINDS),
         ),
@@ -220,27 +221,25 @@ def submit_request(store: Store, actor: str | None, draft: RequestDraft) -> Path
         destination = network.get_station(store, draft.destination).code
         values.require_distinct_stations(origin, destination)
         reference = records.new_reference(store, "path_requests", "PATH")
-        request_id = records.insert_register(
+        request_id = insert_register(
             store,
             who,
             "path_requests",
-            {
-                "reference": reference,
-                "kind": kind,
-                "origin_code": origin,
-                "destination_code": destination,
-                "travel_date": day,
-                "earliest_min": earliest,
-                "latest_min": latest,
-                "desired_min": desired,
-                "priority": priority,
-            },
             (
                 "capacity.path_submit",
                 "path_request",
                 reference,
                 f"{kind} {origin}-{destination} {day} desired {values.format_clock(desired)}",
             ),
+            reference=reference,
+            kind=kind,
+            origin_code=origin,
+            destination_code=destination,
+            travel_date=day,
+            earliest_min=earliest,
+            latest_min=latest,
+            desired_min=desired,
+            priority=priority,
         )
         legs = _freeze_legs(store, request_id, origin, destination, day=day, depart_min=desired)
         clashes = capacity_conflicts.judge_legs(

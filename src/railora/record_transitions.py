@@ -120,6 +120,41 @@ class TransitionSpec:
     # lifecycle tail update_by_code states.
     key: str = "id"
 
+    @classmethod
+    def code(
+        cls,
+        statuses: tuple[str, ...],
+        transitions: dict[str, tuple[str, ...]],
+        table: str,
+        label: str,
+        action_prefix: str,
+    ) -> TransitionSpec:
+        """A spec for a code-keyed register; entity is the label underscored."""
+        entity = label.replace(" ", "_")
+        return cls(statuses, transitions, table, label, action_prefix, entity, key="code")
+
+    def move_code(
+        self,
+        store: Store,
+        actor: str | None,
+        target: str,
+        get: Callable[[], S],
+        audit_detail: Callable[[S, str], str],
+        guard: Callable[[str, S, str], None] | None = None,
+        extra_for: Callable[[str, S, str], dict[str, object]] | None = None,
+    ) -> S:
+        """``move`` for a code-keyed register: its code is its identity."""
+        return self.move(
+            store,
+            actor,
+            target,
+            get,
+            audit_detail,
+            guard,
+            extra_for,
+            entity_id=lambda row: str(vars(row)["code"]),
+        )
+
     def move(
         self,
         store: Store,

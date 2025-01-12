@@ -32,6 +32,7 @@ from railora.errors import (
     StateError,
     ValidationError,
 )
+from railora.records import insert_register
 from railora.store import Store
 from railora.values import (
     choice_or_none,
@@ -235,16 +236,15 @@ def create_service(
             "SELECT id FROM services WHERE code = ? AND service_date = ?", (wanted, day)
         ):
             raise ConflictError(f"service {wanted} already exists on {day}", code="service_exists")
-        service_id = store.insert_audited(
+        service_id = insert_register(
+            store,
             who,
-            "INSERT INTO services(code, service_date, kind, status, created_by, created_at) "
-            "VALUES (?, ?, ?, 'draft', ?, ?)",
-            (
-                wanted,
-                day,
-                service_kind,
-            ),
+            "services",
             ("service.create", "service", f"{wanted}@{day}", service_kind),
+            code=wanted,
+            service_date=day,
+            kind=service_kind,
+            status="draft",
         )
     row = store.fetchone("SELECT * FROM services WHERE id = ?", (service_id,))
     row = records.require_row(row, "service")

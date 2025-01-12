@@ -31,6 +31,7 @@ from dataclasses import dataclass
 
 from railora import network, records, revenue, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.records import insert_register, money_fields, store_filter
 from railora.revenue_allocation_base import FORECAST_BASES as FORECAST_BASES
 from railora.revenue_allocation_base import FORECAST_STATUSES as FORECAST_STATUSES
 from railora.revenue_allocation_base import SURVEY_STATUSES as SURVEY_STATUSES
@@ -50,6 +51,7 @@ from railora.revenue_forecasts import set_survey_status as set_survey_status
 from railora.store import Store
 
 OPERATOR_STATUSES = ("active", "inactive")
+_OPERATOR_TRANSITIONS = {"active": ("inactive",), "inactive": ("active",)}
 AGREEMENT_STATUSES = ("draft", "active", "expired", "cancelled")
 RUN_STATUSES = ("draft", "approved", "settled", "void")
 
@@ -148,40 +150,44 @@ def create_operator(store: Store, actor: str | None, code: str, *, name: str) ->
                 f"revenue operator {operator_code} already exists",
                 code="operator_exists",
             )
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO revenue_operators(code, name, status, created_by, created_at) "
-            "VALUES (?, ?, 'active', ?, ?)",
-            (operator_code, heading),
+            "revenue_operators",
             ("revenue.operator_create", "revenue_operator", operator_code, heading),
+            code=operator_code,
+            name=heading,
+            status="active",
         )
     return get_operator(store, operator_code)
 
 
 def set_operator_status(store: Store, actor: str | None, code: str, target: str) -> RevenueOperator:
     """Deactivate an operator with no live agreements, or reactivate."""
-    wanted = values.require_choice(target, OPERATOR_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        operator = get_operator(store, code)
-        if operator.status == wanted:
-            raise StateError(
-                f"operator {operator.code} is already {wanted}",
-                code="operator_status_unchanged",
-            )
+
+    def guard(_who: str, operator: RevenueOperator, wanted: str) -> None:
         if wanted == "inactive" and operator.active_agreements:
             raise StateError(
                 f"operator {operator.code} holds {operator.active_agreements} "
                 "active agreement(s); expire them first",
                 code="operator_agreements_live",
             )
-        store.execute(
-            "UPDATE revenue_operators SET status = ? WHERE code = ?",
-            (wanted, operator.code),
-        )
-        store.audit(
-            who, f"revenue.operator_{wanted}", "revenue_operator", operator.code, operator.name
-        )
-    return get_operator(store, code)
+
+    operator_spec = records.TransitionSpec.code(
+        OPERATOR_STATUSES,
+        _OPERATOR_TRANSITIONS,
+        "revenue_operators",
+        "revenue operator",
+        "revenue.operator",
+    )
+    return operator_spec.move_code(
+        store,
+        actor,
+        target,
+        lambda: get_operator(store, code),
+        lambda operator, _w: operator.name,
+        guard,
+    )
 
 
 @dataclass(frozen=True)
@@ -221,7 +227,7 @@ list_agreements = records.list_factory(
     _agreement_from_row,
     "valid_from, operator_code, reference",
     (
-        records.store_filter("operator_code", "operator_code", operator_code_or_none),
+        store_filter("operator_code", "operator_code", operator_code_or_none),
         records.choice_filter("status", "status", AGREEMENT_STATUSES, field="status"),
     ),
 )
@@ -270,26 +276,24 @@ def create_agreement(store: Store, actor: str | None, draft: AgreementDraft) -> 
         if origin and destination:
             values.require_distinct_stations(origin, destination)
         reference = records.new_reference(store, "allocation_agreements", "AGR")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "allocation_agreements",
-            {
-                "reference": reference,
-                "operator_code": operator.code,
-                "origin_code": origin,
-                "destination_code": destination,
-                "share_bp": share,
-                "valid_from": first.isoformat(),
-                "valid_to": last.isoformat(),
-                "status": "draft",
-            },
             (
                 "revenue.agreement_create",
                 "allocation_agreement",
                 reference,
                 f"{operator.code} {share}bp {first}..{last}",
             ),
+            reference=reference,
+            operator_code=operator.code,
+            origin_code=origin,
+            destination_code=destination,
+            share_bp=share,
+            valid_from=first.isoformat(),
+            valid_to=last.isoformat(),
+            status="draft",
         )
     return get_agreement(store, reference)
 
@@ -443,25 +447,23 @@ def build_run(store: Store, actor: str | None, period_from: str, period_to: str)
             )
         total = retained_revenue_cents(store, first, last)
         reference = records.new_reference(store, "allocation_runs", "ALR")
-        run_id = records.insert_register(
+        run_id = insert_register(
             store,
             who,
             "allocation_runs",
-            {
-                "reference": reference,
-                "period_from": first,
-                "period_to": last,
-                "total_cents": total,
-                "status": "draft",
-                "approved_by": None,
-                "settled_on": None,
-            },
             (
                 "revenue.allocation_run",
                 "allocation_run",
                 reference,
                 f"{first}..{last} {values.format_money(total)} across {len(agreements)} operators",
             ),
+            reference=reference,
+            period_from=first,
+            period_to=last,
+            total_cents=total,
+            status="draft",
+            approved_by=None,
+            settled_on=None,
         )
         shares = [(a.operator_code, a.share_bp) for a in agreements]
         for operator_code, share, amount in split_cents(total, shares):
@@ -527,5 +529,5 @@ def run_detail(store: Store, reference: str) -> values.Report:
         (run.id,),
     )
     for line in lines:
-        line.update(records.money_presentation(amount=int(str(line["amount_cents"]))))
+        line.update(money_fields(amount=int(str(line["amount_cents"]))))
     return {**run.to_dict(), "lines": lines, "partial": not run.balanced}

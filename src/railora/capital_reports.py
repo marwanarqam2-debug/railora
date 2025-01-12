@@ -36,6 +36,7 @@ from railora import capital_lifecycle as lifecycle
 from railora import capital_scoring as scoring
 from railora.capital_ranking import ranking as ranking
 from railora.capital_ranking import renewal_wave as renewal_wave
+from railora.records import money_fields
 from railora.store import Store
 
 
@@ -108,7 +109,7 @@ def age_profile(store: Store, *, day: date) -> values.Report:
         "assets": len(live),
         "by_kind": kind_rows,
         "past_life_assets": sum(int(str(row["past_life"])) for row in kind_rows),
-        **records.money_presentation(past_life_renewal_cost=past_cost),
+        **money_fields(past_life_renewal_cost=past_cost),
         "structures": structures,
         "power": power,
         "signals": signals,
@@ -178,7 +179,7 @@ def derived_candidates(store: Store, *, day: date, horizon_years: int = 5) -> va
     return {
         "horizon_years": horizon,
         "candidate_count": len(rows),
-        **records.money_presentation(estimated_cost=total),
+        **money_fields(estimated_cost=total),
         "candidates": rows,
         "partial": bool(rows),
     }
@@ -212,7 +213,7 @@ def deferred_risk(store: Store, *, day: date) -> values.Report:
     return {
         "deferred_candidates": len(rows),
         "total_risk_points": total_risk,
-        **records.money_presentation(deferred_cost=total_cost),
+        **money_fields(deferred_cost=total_cost),
         "candidates": rows,
         "partial": bool(rows),
     }
@@ -235,7 +236,7 @@ def funding_board(store: Store, *, day: date) -> values.Report:
     funded = sum(year.funded_cents for year in years)
     return {
         "years": rows,
-        **records.money_presentation(
+        **money_fields(
             budget=budget,
             allocated=allocated,
             funded=funded,
@@ -273,7 +274,7 @@ def spend_report(store: Store, first: str, last: str) -> values.Report:
     total = sum(spend.amount_cents for spend in rows)
     return {
         "entries": len(rows),
-        **records.money_presentation(spend=total),
+        **money_fields(spend=total),
         "by_kind_cents": by_kind,
         "approved_cents": sum(spend.amount_cents for spend in rows if spend.status == "approved"),
         "overruns": overruns,
@@ -340,7 +341,7 @@ def funding_walk(
                 "target_year": candidate.target_year,
                 "total_points": candidate.latest_total_points,
                 "funded": shortfall == 0,
-                **records.money_presentation(
+                **money_fields(
                     funding_gap=gap,
                     covered=covered,
                     shortfall=shortfall,
@@ -380,7 +381,7 @@ def funding_plan(store: Store, programme_code: str, *, _day: date) -> values.Rep
     year_rows = [
         {
             "year": year,
-            **records.money_presentation(remaining_headroom=left),
+            **money_fields(remaining_headroom=left),
         }
         for year, left in sorted(remaining.items())
     ]
@@ -389,7 +390,7 @@ def funding_plan(store: Store, programme_code: str, *, _day: date) -> values.Rep
         "programme_status": programme.status,
         "approved_candidates": len(rows),
         "funded_in_plan": sum(1 for row in rows if row["funded_in_plan"]),
-        **records.money_presentation(total_shortfall=shortfall_total),
+        **money_fields(total_shortfall=shortfall_total),
         "candidates": rows,
         "years": year_rows,
         "partial": shortfall_total > 0,

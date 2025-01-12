@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 from railora import network, records, timetable, values
 from railora.errors import ConflictError, StateError, Transitions
+from railora.records import insert_register
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_clock,
@@ -205,18 +206,16 @@ def add_action(
                 "report a new incident instead",
                 code="incident_resolved",
             )
-        action_id = store.insert_audited(
+        action_id = insert_register(
+            store,
             who,
-            "INSERT INTO incident_actions"
-            "(incident_id, title, owner, due_date, status, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, 'open', ?, ?)",
-            (
-                incident.id,
-                action_title,
-                action_owner,
-                due,
-            ),
+            "incident_actions",
             ("incident.action_add", "incident_action", lambda row_id: str(row_id), action_title),
+            incident_id=incident.id,
+            title=action_title,
+            owner=action_owner,
+            due_date=due,
+            status="open",
         )
     return get_action(store, action_id)
 

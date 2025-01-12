@@ -15,6 +15,7 @@ from typing import cast
 
 from railora import records, signalling, values
 from railora.errors import ConflictError, StateError, ValidationError
+from railora.records import store_filter
 from railora.store import Store
 
 FAILURE_MODES = ("dark", "aspect_failure", "intermittent", "track_circuit", "power", "wrong_side")
@@ -176,7 +177,7 @@ list_failures = records.list_factory(
     "CASE f.severity WHEN 'critical' THEN 0 WHEN 'major' THEN 1 ELSE 2 END, "
     "f.reported_on DESC, f.id DESC",
     (
-        records.store_filter("signal_code", "f.signal_code", signalling.signal_code_or_none),
+        store_filter("signal_code", "f.signal_code", signalling.signal_code_or_none),
         records.choice_filter("status", "f.status", ("open", "restored"), field="status"),
         records.choice_filter("mode", "f.mode", FAILURE_MODES, field="failure mode"),
     ),

@@ -25,7 +25,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import capacity, network, observability, records, values
-from railora.errors import ConflictError, Transitions, require_second_person
+from railora.errors import ConflictError, Transitions, second_person
+from railora.records import insert_register
 from railora.store import Store
 
 ALLOCATION_STATUSES = ("draft", "approved", "superseded")
@@ -145,24 +146,26 @@ def create_allocation(
     with store.mutation(actor) as who:
         section = network.require_section(store, draft.section_from, draft.section_to)
         reference = records.new_reference(store, "capacity_allocations", "ALLOC")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "capacity_allocations",
-            {
-                "reference": reference,
-                "section_id": section.id,
-                "alloc_date": day,
-                "window_start_min": start,
-                "window_end_min": end,
-                **shares,
-            },
             (
                 "capacity.allocation_create",
                 "capacity_allocation",
                 reference,
                 f"{section.label} {day} {sum(shares.values())} paths divided",
             ),
+            reference=reference,
+            section_id=section.id,
+            alloc_date=day,
+            window_start_min=start,
+            window_end_min=end,
+            passenger_paths=shares["passenger_paths"],
+            freight_paths=shares["freight_paths"],
+            empty_paths=shares["empty_paths"],
+            engineering_paths=shares["engineering_paths"],
+            reserve_paths=shares["reserve_paths"],
         )
     observability.log_mutation(
         "capacity.allocation_created", "capacity_allocation", reference, actor
@@ -236,7 +239,7 @@ def set_allocation_status(
     def guard(who: str, allocation: CapacityAllocation, wanted: str) -> None:
         if wanted != "approved":
             return
-        require_second_person(
+        second_person(
             who,
             allocation.created_by,
             f"capacity allocation {allocation.reference} was stated by {who}; "

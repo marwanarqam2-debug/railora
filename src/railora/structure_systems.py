@@ -18,6 +18,7 @@ from datetime import date, timedelta
 
 from railora import records, structures, values
 from railora.errors import ConflictError, StateError
+from railora.records import insert_register
 from railora.store import Store, utc_now_iso
 
 SYSTEM_KINDS = (
@@ -175,22 +176,19 @@ def register_system(
                 f"{chosen} system {heading} already exists in {tunnel.code}",
                 code="tunnel_system_exists",
             )
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO tunnel_systems(structure_code, system, name, status, "
-            "installed_on, test_interval_days, spacing_m, capacity_note, "
-            "created_by, created_at) "
-            "VALUES (?, ?, ?, 'operational', ?, ?, ?, ?, ?, ?)",
-            (
-                tunnel.code,
-                chosen,
-                heading,
-                installed.isoformat(),
-                interval,
-                spacing,
-                note,
-            ),
+            "tunnel_systems",
             ("structure.system_register", "structure", tunnel.code, f"{chosen} {heading}"),
+            structure_code=tunnel.code,
+            system=chosen,
+            name=heading,
+            status="operational",
+            installed_on=installed.isoformat(),
+            test_interval_days=interval,
+            spacing_m=spacing,
+            capacity_note=note,
         )
     return get_system(store, structure_code, chosen, heading)
 

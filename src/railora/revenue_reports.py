@@ -24,6 +24,7 @@ from railora import revenue_allocation as allocation
 from railora import revenue_corporate as corporate
 from railora import revenue_pricing as pricing
 from railora import revenue_quotas as quotas
+from railora.records import money_fields
 from railora.store import Store
 
 
@@ -84,7 +85,7 @@ def yield_board(store: Store, first: date, last: date) -> values.Report:
     )
     for row in by_fare:
         row.update(
-            records.money_presentation(
+            money_fields(
                 gross=int(str(row["gross_cents"])),
                 refunds=int(str(row["refund_cents"])),
             )
@@ -105,7 +106,7 @@ def yield_board(store: Store, first: date, last: date) -> values.Report:
         "n",
     )
     return {
-        **records.money_presentation(retained=retained),
+        **money_fields(retained=retained),
         "tickets": tickets,
         "refunded_tickets": refunded,
         "average_fare_cents": retained // tickets if tickets else None,
@@ -142,7 +143,7 @@ def refund_exposure(store: Store, *, day: date) -> values.Report:
     )
     return {
         "future_sold_tickets": sum(int(str(row["tickets"])) for row in rows),
-        **records.money_presentation(
+        **money_fields(
             refundable_exposure=refundable_value,
             non_refundable_value=non_refundable_value,
             total_exposure=refundable_value + non_refundable_value,
@@ -198,7 +199,7 @@ def corporate_board(store: Store, *, day: date) -> values.Report:
     return {
         "accounts": len(accounts),
         "by_status": records.tally(accounts, "status"),
-        **records.money_presentation(
+        **money_fields(
             exposure=sum(account.exposure_cents for account in accounts),
             pending=sum(account.pending_cents for account in accounts),
             headroom=sum(account.headroom_cents for account in accounts),
@@ -239,7 +240,7 @@ def allocation_board(store: Store, *, day: date) -> values.Report:
         "shares_complete": share_total == 10000,
         "leg_agreements": sum(1 for a in agreements if not a.network_wide),
         "runs_by_status": records.tally(runs, "status"),
-        **records.money_presentation(
+        **money_fields(
             settled=sum(run.total_cents for run in runs if run.status == "settled"),
             approved_unsettled=sum(run.total_cents for run in runs if run.status == "approved"),
         ),
@@ -322,7 +323,7 @@ def evasion_board(store: Store, first: date, last: date) -> values.Report:
         "survey_checked": checked,
         "survey_invalid": invalid,
         "invalid_rate_bp": invalid_rate_bp,
-        **records.money_presentation(
+        **money_fields(
             sample_loss=sample_loss,
             estimated_leakage=estimated_leakage,
             penalty_recovered=recovered,
@@ -386,11 +387,11 @@ def revenue_mix(store: Store, first: date, last: date) -> values.Report:
         "streams": [
             {
                 "stream": name,
-                **records.money_presentation(amount=amount),
+                **money_fields(amount=amount),
                 "share_bp": amount * 10000 // total if total else None,
             }
             for name, amount in sorted(streams.items(), key=lambda item: -item[1])
         ],
-        **records.money_presentation(total=total),
+        **money_fields(total=total),
         "partial": total == 0,
     }

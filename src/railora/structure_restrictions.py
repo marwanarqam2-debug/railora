@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import network, records, structure_inspections, structures, timetable, values
-from railora.errors import ConflictError, StateError, require_second_person
+from railora.errors import ConflictError, StateError, second_person
 from railora.store import Store
 
 RESTRICTION_KINDS = ("speed", "axle_load", "gauge", "closure")
@@ -228,7 +228,7 @@ def lift_restriction(
                 f"structure restriction {restriction.reference} is already lifted",
                 code="structure_restriction_state",
             )
-        require_second_person(
+        second_person(
             who,
             restriction.imposed_by,
             "a structure restriction must be lifted by someone other than its imposer",

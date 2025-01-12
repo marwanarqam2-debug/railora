@@ -27,6 +27,7 @@ from railora.errors import (
     Transitions,
     ValidationError,
 )
+from railora.records import insert_register
 from railora.store import Store, utc_now_iso
 
 UNIT_KINDS = ("cafe", "shop", "kiosk", "vending", "office", "storage", "advertising")
@@ -95,24 +96,22 @@ def add_unit(
                 f"retail unit {unit_code} already exists at {unit_station}",
                 code="retail_unit_exists",
             )
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO retail_units(station_code, code, kind, name, area_sqm, "
-            "status, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, 'available', ?, ?)",
-            (
-                unit_station,
-                unit_code,
-                chosen_kind,
-                unit_name,
-                area,
-            ),
+            "retail_units",
             (
                 "retail.unit_add",
                 "retail_unit",
                 f"{unit_station}/{unit_code}",
                 f"{chosen_kind} {area}sqm",
             ),
+            station_code=unit_station,
+            code=unit_code,
+            kind=chosen_kind,
+            name=unit_name,
+            area_sqm=area,
+            status="available",
         )
     return get_unit(store, unit_station, unit_code)
 

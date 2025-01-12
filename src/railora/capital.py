@@ -30,8 +30,8 @@ from railora.errors import (
     NotFoundError,
     StateError,
     Transitions,
-    require_transition,
 )
+from railora.records import insert_register, money_fields, store_filter
 from railora.store import Store, utc_now_iso
 
 PROGRAMME_STATUSES = ("draft", "active", "closed")
@@ -124,7 +124,7 @@ def reprofile_budget(
         "programme_code": programme_code,
         "from_year": get_year(store, programme_code, from_year).to_dict(),
         "to_year": get_year(store, programme_code, to_year).to_dict(),
-        **records.money_presentation(moved=amount),
+        **money_fields(moved=amount),
         "reason": why or None,
     }
 
@@ -279,30 +279,20 @@ def set_programme_status(
     store: Store, actor: str | None, code: str, target: str, *, on_date: str | None = None
 ) -> Programme:
     """Approve a draft programme or close an active one, second person."""
-    wanted = values.require_choice(target, PROGRAMME_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        programme = get_programme(store, code)
-        require_transition(
-            f"capital programme {programme.code}",
-            programme.status,
-            wanted,
-            _PROGRAMME_TRANSITIONS,
-        )
+
+    def guard(who: str, programme: Programme, wanted: str) -> None:
         if who == programme.created_by:
             raise ConflictError(
                 f"programme {programme.code} was created by {who}; "
                 "approval and closure take a second person",
                 code="segregation_of_duties",
             )
-        extra: dict[str, object] = {}
-        if wanted == "active":
-            if programme.years_budgeted < programme.span_years:
-                raise StateError(
-                    f"programme {programme.code} budgets {programme.years_budgeted} of "
-                    f"{programme.span_years} years; budget every year before approval",
-                    code="programme_years_missing",
-                )
-            extra = {"approved_by": who}
+        if wanted == "active" and programme.years_budgeted < programme.span_years:
+            raise StateError(
+                f"programme {programme.code} budgets {programme.years_budgeted} of "
+                f"{programme.span_years} years; budget every year before approval",
+                code="programme_years_missing",
+            )
         if wanted == "closed":
             open_candidates = store.scalar_int(
                 "SELECT COUNT(*) AS total FROM renewal_candidates "
@@ -316,16 +306,28 @@ def set_programme_status(
                     "candidate(s); settle them before closure",
                     code="programme_open_candidates",
                 )
-            extra = {"closed_on": values.date_or_today(on_date, field="on").isoformat()}
-        records.update_by_code(
-            store,
-            who,
-            "capital_programmes",
-            programme.code,
-            {"status": wanted, **extra},
-            (f"capital.programme_{wanted}", "capital_programme", programme.code, programme.name),
-        )
-    return get_programme(store, code)
+
+    def extra(who: str, _programme: Programme, wanted: str) -> dict[str, object]:
+        if wanted == "active":
+            return {"approved_by": who}
+        return {"closed_on": values.date_or_today(on_date, field="on").isoformat()}
+
+    capital_programme_spec = records.TransitionSpec.code(
+        PROGRAMME_STATUSES,
+        _PROGRAMME_TRANSITIONS,
+        "capital_programmes",
+        "capital programme",
+        "capital.programme",
+    )
+    return capital_programme_spec.move_code(
+        store,
+        actor,
+        target,
+        lambda: get_programme(store, code),
+        lambda programme, _w: programme.name,
+        guard,
+        extra,
+    )
 
 
 @dataclass(frozen=True)
@@ -364,9 +366,7 @@ class ProgrammeYear(records.Record):
         return {
             **super().presentation_extra(),
             "allocatable_cents": self.allocatable_cents,
-            **records.money_presentation(
-                contingency=self.contingency_cents, headroom=self.headroom_cents
-            ),
+            **money_fields(contingency=self.contingency_cents, headroom=self.headroom_cents),
             "over_allocated": self.headroom_cents < 0,
         }
 
@@ -402,7 +402,7 @@ list_years = records.list_factory(
     _year_from_row,
     "y.programme_code, y.year",
     (
-        records.store_filter("programme_code", "y.programme_code", programme_code_or_none),
+        store_filter("programme_code", "y.programme_code", programme_code_or_none),
         records.choice_filter("status", "y.status", YEAR_STATUSES, field="status"),
         records.value_filter("year", "y.year"),
     ),
@@ -463,23 +463,21 @@ def set_year_budget(
                 (budget, contingency, programme.code, wanted_year),
             )
         else:
-            records.insert_register(
+            insert_register(
                 store,
                 who,
                 "programme_years",
-                {
-                    "programme_code": programme.code,
-                    "year": wanted_year,
-                    "budget_cents": budget,
-                    "contingency_bp": contingency,
-                    "status": "planned",
-                },
                 (
                     "capital.year_budget",
                     "programme_year",
                     f"{programme.code}/{wanted_year}",
                     values.format_money(budget),
                 ),
+                programme_code=programme.code,
+                year=wanted_year,
+                budget_cents=budget,
+                contingency_bp=contingency,
+                status="planned",
             )
             return get_year(store, programme.code, wanted_year)
         store.audit(

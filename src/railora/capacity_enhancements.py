@@ -30,8 +30,9 @@ from railora.errors import (
     ConflictError,
     StateError,
     Transitions,
-    require_second_person,
+    second_person,
 )
+from railora.records import choice_filters, insert_register, money_fields
 from railora.store import Store
 
 PROPOSAL_KINDS = (
@@ -105,7 +106,7 @@ class EnhancementProposal(records.Record):
             **super().presentation_extra(),
             "benefit_cost_bp": self.benefit_cost_bp,
             "payback_years_tenths": self.payback_years_tenths,
-            **records.money_presentation(cost_per_path=self.cost_per_path_cents),
+            **money_fields(cost_per_path=self.cost_per_path_cents),
         }
 
 
@@ -128,7 +129,7 @@ list_proposals = records.list_factory(
     _proposal_from_row,
     "p.code",
     (
-        *records.choice_filters(
+        *choice_filters(
             ("status", "p.status", PROPOSAL_STATUSES),
             ("kind", "p.kind", PROPOSAL_KINDS),
         ),
@@ -175,27 +176,25 @@ def create_proposal(store: Store, actor: str | None, draft: ProposalDraft) -> En
                 f"enhancement proposal {proposal_code} already exists",
                 code="proposal_exists",
             )
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO enhancement_proposals(code, title, section_id, kind, "
-            "added_paths_per_hour, cost_cents, annual_benefit_cents, status, note, "
-            "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'proposed', ?, ?, ?)",
-            (
-                proposal_code,
-                title,
-                section.id if section else None,
-                kind,
-                added,
-                cost,
-                benefit,
-                values.optional_text(draft.note, field="note"),
-            ),
+            "enhancement_proposals",
             (
                 "capacity.proposal_create",
                 "enhancement_proposal",
                 proposal_code,
                 f"{kind} +{added} paths/h for {values.format_money(cost)}",
             ),
+            code=proposal_code,
+            title=title,
+            section_id=section.id if section else None,
+            kind=kind,
+            added_paths_per_hour=added,
+            cost_cents=cost,
+            annual_benefit_cents=benefit,
+            status="proposed",
+            note=values.optional_text(draft.note, field="note"),
         )
     observability.log_mutation(
         "capacity.proposal_created", "enhancement_proposal", proposal_code, actor, kind
@@ -210,23 +209,21 @@ def set_proposal_status(
 
     def guard(who: str, proposal: EnhancementProposal, wanted: str) -> None:
         if wanted == "approved":
-            require_second_person(
+            second_person(
                 who,
                 proposal.created_by,
                 f"enhancement proposal {proposal.code} was proposed by {who}; "
                 "approval takes a second person",
             )
 
-    spec = records.TransitionSpec(
-        statuses=PROPOSAL_STATUSES,
-        transitions=_PROPOSAL_TRANSITIONS,
-        table="enhancement_proposals",
-        label="enhancement proposal",
-        action_prefix="capacity.proposal",
-        entity="enhancement_proposal",
-        key="code",
+    proposal_spec = records.TransitionSpec.code(
+        PROPOSAL_STATUSES,
+        _PROPOSAL_TRANSITIONS,
+        "enhancement_proposals",
+        "enhancement proposal",
+        "capacity.proposal",
     )
-    moved = spec.move(
+    moved = proposal_spec.move_code(
         store,
         actor,
         target,
@@ -234,7 +231,6 @@ def set_proposal_status(
         lambda proposal, _wanted: proposal.title,
         guard,
         lambda who, _proposal, wanted: {"approved_by": who} if wanted == "approved" else {},
-        entity_id=lambda proposal: proposal.code,
     )
     observability.log_mutation(f"capacity.proposal_{target}", "enhancement_proposal", code, actor)
     return moved
@@ -371,26 +367,24 @@ def plan_access(
                 )
         displaced = displaced_paths(store, section.id, on_date=day, start_min=start, end_min=end)
         reference = records.new_reference(store, "engineering_access", "ACCESS")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "engineering_access",
-            {
-                "reference": reference,
-                "section_id": section.id,
-                "possession_id": possession_id,
-                "access_date": day,
-                "start_min": start,
-                "end_min": end,
-                "paths_displaced": displaced,
-                "reason": why,
-            },
             (
                 "capacity.access_plan",
                 "engineering_access",
                 reference,
                 f"{section.label} {day} displaces {displaced} paths: {why}",
             ),
+            reference=reference,
+            section_id=section.id,
+            possession_id=possession_id,
+            access_date=day,
+            start_min=start,
+            end_min=end,
+            paths_displaced=displaced,
+            reason=why,
         )
     observability.log_mutation(
         "capacity.access_planned", "engineering_access", reference, actor, f"displaces {displaced}"
@@ -405,7 +399,7 @@ def set_access_status(
 
     def guard(who: str, access: EngineeringAccess, wanted: str) -> None:
         if wanted == "approved":
-            require_second_person(
+            second_person(
                 who,
                 access.created_by,
                 f"engineering access {access.reference} was planned by {who}; "

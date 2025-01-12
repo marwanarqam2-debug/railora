@@ -20,6 +20,7 @@ from typing import ClassVar
 
 from railora import network, observability, records, timetable, values
 from railora.errors import ConflictError, Transitions
+from railora.records import choice_filters, insert_register
 from railora.store import Store
 
 NOTICE_CHANNELS = ("station", "onboard", "online", "pa", "display", "all")
@@ -132,7 +133,7 @@ list_notices = records.list_factory(
     (
         records.date_filter("on_date", "n.valid_on", field="date"),
         records.station_filter("n.station_code"),
-        *records.choice_filters(
+        *choice_filters(
             ("status", "n.status", NOTICE_STATUSES),
             ("channel", "n.channel", NOTICE_CHANNELS),
             ("severity", "n.severity", NOTICE_SEVERITIES),
@@ -189,27 +190,23 @@ def create_notice(store: Store, actor: str | None, draft: NoticeDraft) -> Passen
             "weather_notice_missing",
         )
         reference = records.new_reference(store, "passenger_notices", "PN")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO passenger_notices(reference, headline, body, channel, "
-            "severity, station_code, service_id, disruption_id, "
-            "weather_notice_reference, valid_on, valid_from_min, valid_to_min, "
-            "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                checked_headline,
-                checked_body,
-                checked_channel,
-                checked_severity,
-                station,
-                service_id,
-                disruption_id,
-                weather_reference,
-                valid_day,
-                valid_from,
-                valid_to,
-            ),
+            "passenger_notices",
             ("notice.create", "passenger_notice", reference, checked_channel),
+            reference=reference,
+            headline=checked_headline,
+            body=checked_body,
+            channel=checked_channel,
+            severity=checked_severity,
+            station_code=station,
+            service_id=service_id,
+            disruption_id=disruption_id,
+            weather_notice_reference=weather_reference,
+            valid_on=valid_day,
+            valid_from_min=valid_from,
+            valid_to_min=valid_to,
         )
     return get_notice(store, reference)
 

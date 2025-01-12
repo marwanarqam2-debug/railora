@@ -40,10 +40,10 @@ def variance_fields(estimate_cents: int, actual_cents: int) -> values.Report:
     }
 
 
-def money_presentation(**fields: int) -> values.Report:
+def money_fields(**fields: int) -> values.Report:
     """Formatted + cents pairs for money fields, one shared shape.
 
-    ``money_presentation(amount=2200)`` presents ``amount: "22.00"`` and
+    ``money_fields(amount=2200)`` presents ``amount: "22.00"`` and
     ``amount_cents: 2200``; models with several money fields declare them
     once here instead of repeating the pair per field.
     """
@@ -101,3 +101,6 @@ def to_dict(
     if extra:
         result.update(extra)
     return result
+
+
+money_presentation = money_fields

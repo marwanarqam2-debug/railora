@@ -34,6 +34,7 @@ from datetime import date, timedelta
 
 from railora import network, records, revenue, stock, tickets, timetable, values
 from railora.errors import ConflictError, Transitions
+from railora.records import choice_filters, insert_register, money_fields, store_filter
 from railora.store import Store
 
 RULE_KINDS = (
@@ -104,8 +105,8 @@ list_rules = records.list_factory(
     _rule_from_row,
     "catalogue_code, priority, reference",
     (
-        records.store_filter("catalogue_code", "catalogue_code", revenue.catalogue_code_or_none),
-        *records.choice_filters(
+        store_filter("catalogue_code", "catalogue_code", revenue.catalogue_code_or_none),
+        *choice_filters(
             ("status", "status", RULE_STATUSES),
             ("kind", "kind", RULE_KINDS),
         ),
@@ -173,26 +174,24 @@ def create_rule(store: Store, actor: str | None, draft: RuleDraft) -> PricingRul
                 code="catalogue_retired",
             )
         reference = records.new_reference(store, "pricing_rules", "PRC")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "pricing_rules",
-            {
-                "reference": reference,
-                "catalogue_code": entry.code,
-                "name": name,
-                "kind": kind,
-                "threshold_bp": threshold,
-                "adjustment_bp": adjustment,
-                "priority": priority,
-                "status": "draft",
-            },
             (
                 "revenue.rule_create",
                 "pricing_rule",
                 reference,
                 f"{kind} {adjustment:+}bp at priority {priority} on {entry.code}",
             ),
+            reference=reference,
+            catalogue_code=entry.code,
+            name=name,
+            kind=kind,
+            threshold_bp=threshold,
+            adjustment_bp=adjustment,
+            priority=priority,
+            status="draft",
         )
     return get_rule(store, reference)
 
@@ -366,7 +365,7 @@ def managed_quote(store: Store, request: QuoteRequest) -> values.Report:
         {
             "step": "catalogue_discount",
             "adjustment_bp": -entry.discount_bp,
-            **records.money_presentation(price_after=price),
+            **money_fields(price_after=price),
         }
     ]
     fired: list[str] = []
@@ -390,7 +389,7 @@ def managed_quote(store: Store, request: QuoteRequest) -> values.Report:
                 "kind": rule.kind,
                 "name": rule.name,
                 "adjustment_bp": rule.adjustment_bp,
-                **records.money_presentation(price_after=price),
+                **money_fields(price_after=price),
             }
         )
     floor = revenue.share_cents(leg_price, PRICE_FLOOR_BP)
@@ -416,7 +415,7 @@ def managed_quote(store: Store, request: QuoteRequest) -> values.Report:
         "rules_fired": fired,
         "steps": steps,
         "bound_applied": bound,
-        **records.money_presentation(leg_price=leg_price, price=price, party_total=price * party),
+        **money_fields(leg_price=leg_price, price=price, party_total=price * party),
         "partial": load_bp is None,
     }
 

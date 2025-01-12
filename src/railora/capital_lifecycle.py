@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 from railora import assets, capital, records, values
 from railora.errors import ValidationError
+from railora.records import money_fields, store_filter
 from railora.store import Store, utc_now_iso
 
 
@@ -50,7 +51,7 @@ class LifecycleProfile(records.Record):
     def presentation_extra(self) -> values.Report:
         return {
             **super().presentation_extra(),
-            **records.money_presentation(annual_cost=self.annual_cost_cents),
+            **money_fields(annual_cost=self.annual_cost_cents),
         }
 
 
@@ -72,7 +73,7 @@ list_profiles = records.list_factory(
     _PROFILE_SELECT,
     _profile_from_row,
     "asset_code",
-    (records.store_filter("asset_code", "asset_code", assets.asset_code_or_none),),
+    (store_filter("asset_code", "asset_code", assets.asset_code_or_none),),
 )
 
 
@@ -180,7 +181,7 @@ def whole_life_cost(
         "profile_stated": profile is not None,
         "failure_multiplier": failure_multiplier,
         "stand_still_annual_cents": stand_still_annual,
-        **records.money_presentation(
+        **money_fields(
             annual_cost=annual,
             renewal_cost=asset.renewal_cost_cents,
             renew_total=renew_total,

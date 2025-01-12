@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 from railora import network, records, stock, values
 from railora.errors import ConflictError, StateError
-from railora.records import get_one
+from railora.records import get_one, insert_register, store_filter
 from railora.store import Store
 
 DEPOT_STATUSES = ("active", "closed")
@@ -88,19 +88,17 @@ def add_depot(
         add_station = network.get_station(store, station_code)
         if store.fetchone("SELECT code FROM fuel_depots WHERE code = ?", (depot_code,)):
             raise ConflictError(f"fuel depot {depot_code} already exists", code="depot_exists")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO fuel_depots(code, station_code, name, capacity_milli_litres, "
-            "reorder_milli_litres, status, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
-            (
-                depot_code,
-                add_station.code,
-                depot_name,
-                capacity,
-                reorder,
-            ),
+            "fuel_depots",
             ("fuel.depot_add", "fuel_depot", depot_code, add_station.code),
+            code=depot_code,
+            station_code=add_station.code,
+            name=depot_name,
+            capacity_milli_litres=capacity,
+            reorder_milli_litres=reorder,
+            status="active",
         )
     return get_depot(store, depot_code)
 
@@ -185,21 +183,18 @@ def _record(
     unit_id: int | None = None,
     unit_price: int | None = None,
 ) -> FuelMovement:
-    movement_id = store.insert_audited(
+    movement_id = insert_register(
+        store,
         who,
-        "INSERT INTO fuel_movements(depot_code, kind, unit_id, quantity_milli_litres, "
-        "unit_price_cents_per_litre, cost_cents, moved_on, created_by, created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (
-            depot.code,
-            kind,
-            unit_id,
-            quantity,
-            unit_price,
-            cost_cents,
-            moved_on,
-        ),
+        "fuel_movements",
         (f"fuel.{kind}", "fuel_depot", depot.code, values.format_milli(quantity)),
+        depot_code=depot.code,
+        kind=kind,
+        unit_id=unit_id,
+        quantity_milli_litres=quantity,
+        unit_price_cents_per_litre=unit_price,
+        cost_cents=cost_cents,
+        moved_on=moved_on,
     )
     return get_one(
         store, _MOVEMENT_SELECT + "WHERE m.id = ?", movement_id, _movement_from_row, "fuel movement"
@@ -297,7 +292,7 @@ list_movements = records.list_factory(
     _movement_from_row,
     "m.moved_on, m.id",
     (
-        records.store_filter(
+        store_filter(
             "depot_code",
             "m.depot_code",
             lambda store, code: get_depot(store, code).code if code else None,

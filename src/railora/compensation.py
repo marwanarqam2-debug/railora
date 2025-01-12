@@ -20,6 +20,7 @@ from dataclasses import dataclass
 
 from railora import incidents, records, ticket_changes, tickets, values
 from railora.errors import ConflictError, StateError, Transitions
+from railora.records import store_filter
 from railora.store import Store, utc_now_iso
 from railora.values import format_money, percent_of, require_choice
 
@@ -157,9 +158,9 @@ def transition_claim(
 
     def guard(who: str, claim: CompensationClaim, move: str) -> None:
         if move == "approved":
-            ticket_changes.require_second_person(claim.amount_cents, who, claim.filed_by)
+            ticket_changes.second_person(claim.amount_cents, who, claim.filed_by)
         if move == "paid" and claim.decided_by is not None:
-            ticket_changes.require_second_person(claim.amount_cents, who, claim.decided_by)
+            ticket_changes.second_person(claim.amount_cents, who, claim.decided_by)
 
     def extra(who: str, _claim: CompensationClaim, move: str) -> dict[str, object]:
         if move in ("approved", "rejected"):
@@ -195,7 +196,7 @@ list_claims = records.list_factory(
     _from_row,
     "c.id",
     (
-        records.store_filter(
+        store_filter(
             "incident_id",
             "c.incident_id",
             lambda store, ref: incidents.get_incident(store, int(ref)).id if ref else None,

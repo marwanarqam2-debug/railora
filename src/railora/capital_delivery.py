@@ -23,6 +23,7 @@ from railora import assets, capital, possessions, records, values
 from railora import capital_candidates as candidates
 from railora import capital_funding as funding
 from railora.errors import ConflictError, StateError, Transitions
+from railora.records import choice_filters, insert_register, store_filter
 from railora.store import Store
 
 ALLOCATION_STATUSES = ("allocated", "released", "spent")
@@ -90,9 +91,9 @@ list_allocations = records.list_factory(
     _allocation_from_row,
     "a.programme_code, a.year, a.reference",
     (
-        records.store_filter("candidate_reference", "a.candidate_id", _candidate_id),
-        records.store_filter("tranche_reference", "a.tranche_id", _tranche_id),
-        records.store_filter("programme_code", "a.programme_code", capital.programme_code_or_none),
+        store_filter("candidate_reference", "a.candidate_id", _candidate_id),
+        store_filter("tranche_reference", "a.tranche_id", _tranche_id),
+        store_filter("programme_code", "a.programme_code", capital.programme_code_or_none),
         records.choice_filter("status", "a.status", ALLOCATION_STATUSES, field="status"),
         records.value_filter("year", "a.year"),
     ),
@@ -165,25 +166,23 @@ def allocate(
                 code="allocation_beyond_estimate",
             )
         reference = records.new_reference(store, "capital_allocations", "CAL")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "capital_allocations",
-            {
-                "reference": reference,
-                "candidate_id": candidate.id,
-                "tranche_id": tranche.id,
-                "programme_code": tranche.programme_code,
-                "year": tranche.year,
-                "amount_cents": amount,
-                "status": "allocated",
-            },
             (
                 "capital.allocate",
                 "capital_allocation",
                 reference,
                 f"{values.format_money(amount)} from {tranche.reference} to {candidate.reference}",
             ),
+            reference=reference,
+            candidate_id=candidate.id,
+            tranche_id=tranche.id,
+            programme_code=tranche.programme_code,
+            year=tranche.year,
+            amount_cents=amount,
+            status="allocated",
         )
     return get_allocation(store, reference)
 
@@ -243,7 +242,7 @@ list_links = records.list_factory(
     _link_from_row,
     "p.possession_date, l.reference",
     (
-        records.store_filter("candidate_reference", "l.candidate_id", _candidate_id),
+        store_filter("candidate_reference", "l.candidate_id", _candidate_id),
         records.choice_filter("status", "l.status", LINK_STATUSES, field="status"),
         records.value_filter("possession_id", "l.possession_id"),
     ),
@@ -299,17 +298,10 @@ def link_possession(
                 code="link_exists",
             )
         reference = records.new_reference(store, "renewal_possession_links", "RPL")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "renewal_possession_links",
-            {
-                "reference": reference,
-                "candidate_id": candidate.id,
-                "possession_id": possession.id,
-                "status": "planned",
-                "note": stated_note,
-            },
             (
                 "capital.link_possession",
                 "renewal_possession_link",
@@ -317,6 +309,11 @@ def link_possession(
                 f"{candidate.reference} in possession {possession.id} "
                 f"on {possession.possession_date}",
             ),
+            reference=reference,
+            candidate_id=candidate.id,
+            possession_id=possession.id,
+            status="planned",
+            note=stated_note,
         )
     return get_link(store, reference)
 
@@ -373,8 +370,8 @@ list_spend = records.list_factory(
     _spend_from_row,
     "sp.spent_on, sp.reference",
     (
-        records.store_filter("candidate_reference", "sp.candidate_id", _candidate_id),
-        *records.choice_filters(
+        store_filter("candidate_reference", "sp.candidate_id", _candidate_id),
+        *choice_filters(
             ("status", "sp.status", SPEND_STATUSES),
             ("kind", "sp.kind", SPEND_KINDS),
         ),
@@ -413,25 +410,23 @@ def record_spend(
                 code="candidate_not_approved",
             )
         reference = records.new_reference(store, "capital_spend", "CSP")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "capital_spend",
-            {
-                "reference": reference,
-                "candidate_id": candidate.id,
-                "spent_on": day.isoformat(),
-                "kind": kind,
-                "amount_cents": amount,
-                "invoice_ref": invoice,
-                "status": "recorded",
-            },
             (
                 "capital.spend_record",
                 "capital_spend",
                 reference,
                 f"{kind} {values.format_money(amount)} on {candidate.reference}",
             ),
+            reference=reference,
+            candidate_id=candidate.id,
+            spent_on=day.isoformat(),
+            kind=kind,
+            amount_cents=amount,
+            invoice_ref=invoice,
+            status="recorded",
         )
     return get_spend(store, reference)
 

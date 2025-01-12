@@ -39,7 +39,7 @@ CHECK_IN_OPENS_MIN = 180
 CHECK_IN_GRACE_MIN = 30
 
 
-def require_second_person(refund_cents: int, who: str, seller: str) -> None:
+def second_person(refund_cents: int, who: str, seller: str) -> None:
     """Large refunds must be made by someone other than the seller."""
     if refund_cents > LARGE_REFUND_CENTS and who == seller:
         raise ConflictError(
@@ -85,7 +85,7 @@ def refund_ticket(
         minutes_before = minutes_between(departure_dt, refund_moment)
         percent = refund_percent(minutes_before)
         refund = percent_of(ticket.price_cents, percent)
-        require_second_person(refund, who, ticket.sold_by)
+        second_person(refund, who, ticket.sold_by)
         store.execute(
             "UPDATE tickets SET status = 'refunded', refund_cents = ?, refunded_by = ?, "
             "refunded_at = ? WHERE id = ?",
@@ -196,7 +196,7 @@ def change_ticket_class(
                 )
             minutes_before = minutes_between(departure_dt, change_moment)
             adjustment = -percent_of(-difference, refund_percent(minutes_before))
-            require_second_person(-adjustment, who, ticket.sold_by)
+            second_person(-adjustment, who, ticket.sold_by)
         store.execute(
             "UPDATE tickets SET travel_class = ?, "
             "class_change_cents = class_change_cents + ?, "

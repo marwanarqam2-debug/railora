@@ -20,7 +20,7 @@ from railora.errors import (
     ConflictError,
     Transitions,
     ValidationError,
-    require_second_person,
+    second_person,
 )
 from railora.store import Store, utc_now_iso
 
@@ -196,7 +196,7 @@ def transition_possession(
 
     def guard(who: str, possession: Possession, move: str) -> None:
         if move == "approved":
-            require_second_person(
+            second_person(
                 who,
                 possession.created_by,
                 "a possession must be approved by someone other than its creator",

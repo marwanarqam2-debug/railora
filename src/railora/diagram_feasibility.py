@@ -32,6 +32,7 @@ from railora import (
     values,
 )
 from railora.errors import ConflictError
+from railora.records import insert_register
 from railora.store import Store
 
 WINDOW_KINDS = ("exam", "repair", "fuel", "wash", "clean")
@@ -173,25 +174,22 @@ def book_window(
                         code="window_overlap",
                     )
         window_reference = records.new_reference(store, "maintenance_windows", "MW")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO maintenance_windows(reference, unit_id, depot_code, kind, "
-            "starts_on, starts_min, ends_on, ends_min, status, "
-            "maintenance_record_id, notes, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?, ?, ?)",
-            (
-                window_reference,
-                window_unit.id,
-                window_depot.code,
-                window_kind,
-                window_start_day.isoformat(),
-                window_start_min,
-                window_end_day.isoformat(),
-                window_end_min,
-                maintenance_record_id,
-                window_notes,
-            ),
+            "maintenance_windows",
             ("diagram.window", "maintenance_window", window_reference, window_unit.code),
+            reference=window_reference,
+            unit_id=window_unit.id,
+            depot_code=window_depot.code,
+            kind=window_kind,
+            starts_on=window_start_day.isoformat(),
+            starts_min=window_start_min,
+            ends_on=window_end_day.isoformat(),
+            ends_min=window_end_min,
+            status="planned",
+            maintenance_record_id=maintenance_record_id,
+            notes=window_notes,
         )
     return get_window(store, window_reference)
 

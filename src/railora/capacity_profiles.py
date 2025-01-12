@@ -21,7 +21,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import network, observability, records, values
-from railora.errors import ConflictError, Transitions, require_second_person
+from railora.errors import ConflictError, Transitions, second_person
+from railora.records import choice_filters, insert_register
 from railora.store import Store
 
 PERIOD_KINDS = ("peak", "shoulder", "offpeak", "night", "weekend")
@@ -125,7 +126,7 @@ list_profiles = records.list_factory(
     _profile_from_row,
     "p.code",
     (
-        *records.choice_filters(
+        *choice_filters(
             ("status", "p.status", LIFECYCLE_STATUSES),
             ("period_kind", "p.period_kind", PERIOD_KINDS, "period"),
         ),
@@ -175,30 +176,27 @@ def create_profile(store: Store, actor: str | None, draft: ProfileDraft) -> Capa
             raise ConflictError(
                 f"capacity profile {profile_code} already exists", code="profile_exists"
             )
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO capacity_profiles(code, section_id, period_kind, valid_from, "
-            "valid_to, window_start_min, window_end_min, headway_min, buffer_min, "
-            "max_utilisation_bp, status, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)",
-            (
-                profile_code,
-                section.id,
-                period,
-                first.isoformat(),
-                last.isoformat(),
-                start,
-                end,
-                headway,
-                buffer,
-                ceiling,
-            ),
+            "capacity_profiles",
             (
                 "capacity.profile_create",
                 "capacity_profile",
                 profile_code,
                 f"{section.label} {period} headway {headway}min buffer {buffer}min",
             ),
+            code=profile_code,
+            section_id=section.id,
+            period_kind=period,
+            valid_from=first.isoformat(),
+            valid_to=last.isoformat(),
+            window_start_min=start,
+            window_end_min=end,
+            headway_min=headway,
+            buffer_min=buffer,
+            max_utilisation_bp=ceiling,
+            status="draft",
         )
     observability.log_mutation(
         "capacity.profile_created",
@@ -239,7 +237,7 @@ def set_profile_status(store: Store, actor: str | None, code: str, target: str) 
     def guard(who: str, profile: CapacityProfile, wanted: str) -> None:
         if wanted != "active":
             return
-        require_second_person(
+        second_person(
             who,
             profile.created_by,
             f"capacity profile {profile.code} was stated by {who}; "
@@ -253,16 +251,14 @@ def set_profile_status(store: Store, actor: str | None, code: str, target: str) 
                 code="profile_overlap",
             )
 
-    spec = records.TransitionSpec(
-        statuses=LIFECYCLE_STATUSES,
-        transitions=_LIFECYCLE,
-        table="capacity_profiles",
-        label="capacity profile",
-        action_prefix="capacity.profile",
-        entity="capacity_profile",
-        key="code",
+    capacity_profile_spec = records.TransitionSpec.code(
+        LIFECYCLE_STATUSES,
+        _LIFECYCLE,
+        "capacity_profiles",
+        "capacity profile",
+        "capacity.profile",
     )
-    moved = spec.move(
+    moved = capacity_profile_spec.move_code(
         store,
         actor,
         target,
@@ -270,7 +266,6 @@ def set_profile_status(store: Store, actor: str | None, code: str, target: str) 
         lambda profile, _wanted: profile.section_label,
         guard,
         lambda who, _profile, wanted: {"approved_by": who} if wanted == "active" else {},
-        entity_id=lambda profile: profile.code,
     )
     observability.log_mutation(f"capacity.profile_{target}", "capacity_profile", code, actor)
     return moved

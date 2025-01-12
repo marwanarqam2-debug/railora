@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from railora import errors, freight_terminals, invoicing_customers, records, values
 from railora.errors import ConflictError, StateError, ValidationError
 from railora.freight_flow_routing import route_and_price, store_legs
+from railora.records import money_fields
 from railora.store import Store, utc_now_iso
 
 HAZARD_CLASSES = ("none", "flammable", "corrosive", "toxic", "explosive")
@@ -67,7 +68,7 @@ class FreightFlow(records.ReferencedRecord):
 
     def presentation_extra(self) -> values.Report:
         return {
-            **records.money_presentation(
+            **money_fields(
                 price=self.price_cents, handling=self.handling_cents, total=self.total_cents
             ),
             "price_cents": self.price_cents,

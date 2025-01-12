@@ -102,7 +102,7 @@ def require_transition(label: str, current: str, target: str, transitions: Trans
         )
 
 
-def require_second_person(who: str, other: str | None, message: str) -> None:
+def second_person(who: str, other: str | None, message: str) -> None:
     """Refuse self-approval: the actor must differ from the originator.
 
     Segregation of duties recurs across approvals -- possessions,

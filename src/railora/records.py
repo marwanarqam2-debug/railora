@@ -46,6 +46,7 @@ from railora.record_lists import station_filtered_list as station_filtered_list
 from railora.record_lists import station_list_factory as station_list_factory
 from railora.record_lists import store_filter as store_filter
 from railora.record_lists import value_filter as value_filter
+from railora.record_presentation import money_fields as money_fields
 from railora.record_presentation import money_pair as money_pair
 from railora.record_presentation import money_presentation as money_presentation
 from railora.record_presentation import overdue_entries as overdue_entries
@@ -174,7 +175,7 @@ class Record:
     presentation_clocks: ClassVar[tuple[tuple[str, str], ...]] = ()
 
     def presentation_extra(self) -> values.Report:
-        extra = money_presentation(
+        extra = money_fields(
             **{name: getattr(self, attr) for name, attr in self.presentation_money}
         )
         extra.update({name: getattr(self, attr) for name, attr in self.presentation_computed})
@@ -255,7 +256,7 @@ class AmountRecord(Record):
     presentation_drop = ("amount_cents",)
 
     def presentation_extra(self) -> values.Report:
-        return money_presentation(amount=self.amount_cents)
+        return money_fields(amount=self.amount_cents)
 
 
 def spec_row(record: object, spec: str) -> values.Report:
@@ -336,10 +337,10 @@ def insert_register(
     store: Store,
     who: str,
     table: str,
-    values: dict[str, object],
     audit: tuple[str, str, str | Callable[[int], str], str],
     *,
     stamp: tuple[str, str] = ("created_by", "created_at"),
+    **columns: object,
 ) -> int:
     """Insert one stamped register row from named values, audited.
 
@@ -351,14 +352,14 @@ def insert_register(
     live schema allowlist before SQL text is built; every value
     stays a bound parameter.
     """
-    store.require_table_columns(table, (*values, *stamp))
-    columns = ", ".join(values)
-    placeholders = ", ".join("?" for _ in values)
+    store.require_table_columns(table, (*columns, *stamp))
+    names = ", ".join(columns)
+    placeholders = ", ".join("?" for _ in columns)
     sql = (
-        f"INSERT INTO {table}({columns}, {stamp[0]}, {stamp[1]}) "  # noqa: S608
+        f"INSERT INTO {table}({names}, {stamp[0]}, {stamp[1]}) "  # noqa: S608
         f"VALUES ({placeholders}, ?, ?)"
     )
-    return store.insert_audited(who, sql, tuple(values.values()), audit)
+    return store.insert_audited(who, sql, tuple(columns.values()), audit)
 
 
 def overlap_clash(

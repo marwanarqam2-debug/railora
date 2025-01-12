@@ -15,7 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import network, records, scheduling, timetable, values, weather
-from railora.errors import ConflictError, StateError, ValidationError, require_second_person
+from railora.errors import ConflictError, StateError, ValidationError, second_person
+from railora.records import store_filter
 from railora.store import Store, utc_now_iso
 from railora.weather_seasons import SeasonalPlan, get_plan
 
@@ -169,7 +170,7 @@ def activate_plan(
         else:
             if not why:
                 raise ValidationError("manual activation states its reason", code="season_manual")
-            require_second_person(who, authorised_by, "manual activation needs an authoriser")
+            second_person(who, authorised_by, "manual activation needs an authoriser")
         reference = records.new_reference(store, "seasonal_activations", "SA")
         store.execute(
             "INSERT INTO seasonal_activations(reference, plan_code, reading_id, status, "
@@ -228,7 +229,7 @@ list_activations = records.list_factory(
     _activation_from_row,
     "a.activated_on, a.activated_min, a.reference",
     (
-        records.store_filter(
+        store_filter(
             "plan_code",
             "a.plan_code",
             lambda store, code: get_plan(store, code).code if code else None,

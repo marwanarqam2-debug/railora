@@ -20,6 +20,7 @@ from datetime import date, timedelta
 
 from railora import freight_terminals, records, values, wagons
 from railora.errors import ConflictError, StateError, Transitions
+from railora.records import choice_filters, insert_register
 from railora.store import Store, utc_now_iso
 
 INSPECTION_KINDS = (
@@ -140,7 +141,7 @@ list_inspections = records.list_factory(
     "i.inspected_on DESC, i.reference",
     (
         wagons.unit_filter("i.unit_id"),
-        *records.choice_filters(
+        *choice_filters(
             ("kind", "i.kind", INSPECTION_KINDS), ("result", "i.result", INSPECTION_RESULTS)
         ),
     ),
@@ -163,7 +164,7 @@ list_defects = records.list_factory(
     "d.due_on, d.reference",
     (
         wagons.unit_filter("d.unit_id"),
-        *records.choice_filters(
+        *choice_filters(
             ("status", "d.status", DEFECT_STATUSES),
             ("severity", "d.severity", DEFECT_SEVERITIES),
             ("category", "d.category", DEFECT_CATEGORIES),
@@ -187,7 +188,7 @@ list_detentions = records.list_factory(
     "t.detained_on DESC, t.reference",
     (
         wagons.unit_filter("t.unit_id"),
-        *records.choice_filters(
+        *choice_filters(
             ("status", "t.status", DETENTION_STATUSES), ("reason", "t.reason", DETENTION_REASONS)
         ),
         records.code_filter("terminal_code", "t.terminal_code", field="terminal code"),
@@ -234,22 +235,20 @@ def record_inspection(
         if due < inspected:
             raise ConflictError("next due date is before the inspection", code="inspection_due")
         reference = records.new_reference(store, "wagon_inspections", "WIN")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "wagon_inspections",
-            {
-                "reference": reference,
-                "unit_id": profile.unit_id,
-                "kind": kind,
-                "inspected_on": inspected.isoformat(),
-                "inspector": inspector,
-                "result": result,
-                "next_due_on": due.isoformat(),
-                "brake_force_kn": brake_force,
-                "note": note,
-            },
             ("wagon.inspection", "wagon_inspection", reference, f"{profile.unit_code} {result}"),
+            reference=reference,
+            unit_id=profile.unit_id,
+            kind=kind,
+            inspected_on=inspected.isoformat(),
+            inspector=inspector,
+            result=result,
+            next_due_on=due.isoformat(),
+            brake_force_kn=brake_force,
+            note=note,
         )
     return get_inspection(store, reference)
 
@@ -332,21 +331,19 @@ def report_defect(
                 code="defect_already_open",
             )
         reference = records.new_reference(store, "wagon_defects", "WDF")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "wagon_defects",
-            {
-                "reference": reference,
-                "unit_id": unit.id,
-                "inspection_id": inspection_id,
-                "category": category,
-                "severity": severity,
-                "description": description,
-                "reported_on": reported.isoformat(),
-                "due_on": due.isoformat(),
-            },
             ("wagon.defect_report", "wagon_defect", reference, f"{unit.code} {severity}"),
+            reference=reference,
+            unit_id=unit.id,
+            inspection_id=inspection_id,
+            category=category,
+            severity=severity,
+            description=description,
+            reported_on=reported.isoformat(),
+            due_on=due.isoformat(),
         )
     return get_defect(store, reference)
 
@@ -433,20 +430,18 @@ def detain_wagon(
                 code="wagon_already_detained",
             )
         reference = records.new_reference(store, "wagon_detentions", "WDT")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "wagon_detentions",
-            {
-                "reference": reference,
-                "unit_id": unit.id,
-                "terminal_code": terminal,
-                "reason": reason,
-                "authority": authority,
-                "detained_on": detained.isoformat(),
-                "note": note,
-            },
             ("wagon.detain", "wagon_detention", reference, f"{unit.code} {reason}"),
+            reference=reference,
+            unit_id=unit.id,
+            terminal_code=terminal,
+            reason=reason,
+            authority=authority,
+            detained_on=detained.isoformat(),
+            note=note,
         )
     return get_detention(store, reference)
 

@@ -33,6 +33,7 @@ from railora import (
     values,
 )
 from railora.errors import ConflictError
+from railora.records import choice_filters
 from railora.store import Store
 
 FEED_FORMATS = ("json", "csv")
@@ -123,7 +124,7 @@ list_publications = records.list_factory(
     "feed_date, generated_min, reference",
     (
         records.date_filter("on_date", "feed_date", field="date"),
-        *records.choice_filters(
+        *choice_filters(
             ("feed_kind", "feed_kind", feed_contract.FEED_KINDS, "kind"),
             ("status", "status", ("published", "failed")),
         ),

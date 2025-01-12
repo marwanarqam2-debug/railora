@@ -36,6 +36,7 @@ from typing import cast
 
 from railora import inspections, network, passes, penalties, records, tickets, timetable, values
 from railora.errors import ConflictError, StateError
+from railora.records import store_filter
 from railora.store import Store, utc_now_iso
 
 CHECK_RESULTS = ("valid", "invalid", "no_ticket")
@@ -297,12 +298,12 @@ list_checks = records.list_factory(
     _check_from_row,
     "c.checked_on, c.id",
     (
-        records.store_filter(
+        store_filter(
             "shift_reference",
             "c.shift_id",
             lambda store, ref: inspections.get_shift(store, ref).id if ref else None,
         ),
-        records.store_filter(
+        store_filter(
             "passenger_name",
             "UPPER(c.passenger_name)",
             lambda _store, name: name.upper() if name else None,

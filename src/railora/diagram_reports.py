@@ -30,6 +30,7 @@ from railora import (
     values,
 )
 from railora.errors import ConflictError, StateError
+from railora.records import insert_register
 from railora.store import Store
 
 LINK_ROLES = ("driver", "conductor", "shunter")
@@ -111,17 +112,21 @@ def link_crew(
                 code="crew_link_legs",
             )
         try:
-            store.insert_audited(
+            insert_register(
+                store,
                 who,
-                "INSERT INTO diagram_crew_links(diagram_id, crew_id, role, "
-                "from_seq, to_seq, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (link_diagram.id, link_member.id, link_role, link_from, link_to),
+                "diagram_crew_links",
                 (
                     "diagram.crew_link",
                     "unit_diagram",
                     link_diagram.reference,
                     link_member.code,
                 ),
+                diagram_id=link_diagram.id,
+                crew_id=link_member.id,
+                role=link_role,
+                from_seq=link_from,
+                to_seq=link_to,
             )
         except sqlite3.IntegrityError as exc:
             raise ConflictError(

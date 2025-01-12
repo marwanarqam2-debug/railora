@@ -17,6 +17,7 @@ from datetime import date
 
 from railora import crew, incidents, records, timetable, values
 from railora.errors import ConflictError, StateError, Transitions
+from railora.records import store_filter
 from railora.store import Store, utc_now_iso
 
 REPORT_SOURCES = ("self", "supervisor", "colleague", "system")
@@ -125,7 +126,7 @@ list_mitigations = records.list_factory(
     _mitigation_from_row,
     "g.due_on, g.reference",
     (
-        records.store_filter(
+        store_filter(
             "report_reference",
             "g.report_id",
             lambda store, ref: get_report(store, ref).id if ref else None,

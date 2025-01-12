@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import assets, network, records, values
-from railora.errors import ConflictError, StateError, ValidationError, require_second_person
+from railora.errors import ConflictError, StateError, ValidationError, second_person
 from railora.store import Store
 
 RESTRICTION_STATUSES = ("active", "lifted")
@@ -186,7 +186,7 @@ def lift_restriction(
                 f"speed restriction {restriction.reference} is already lifted",
                 code="restriction_state",
             )
-        require_second_person(
+        second_person(
             who,
             restriction.imposed_by,
             "a speed restriction must be lifted by someone other than its imposer",

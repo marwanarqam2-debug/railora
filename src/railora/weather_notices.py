@@ -18,7 +18,8 @@ from dataclasses import dataclass
 
 from railora import network, records, values, weather
 from railora import weather_restrictions as restrictions
-from railora.errors import StateError, ValidationError, require_second_person
+from railora.errors import StateError, ValidationError, second_person
+from railora.records import insert_register
 from railora.store import Store
 
 CHANNELS = ("station", "onboard", "website", "app", "all")
@@ -102,24 +103,21 @@ def draft_notice(
             else None
         )
         reference = records.new_reference(store, "weather_notices", "WN")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO weather_notices(reference, headline, body, channel, "
-            "valid_from, valid_to, station_code, reading_reference, "
-            "restriction_reference, status, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)",
-            (
-                reference,
-                headline.strip(),
-                body.strip(),
-                notice_channel,
-                start.isoformat(),
-                end.isoformat(),
-                station,
-                notices_reading,
-                restriction,
-            ),
+            "weather_notices",
             ("weather.notice_draft", "weather_notice", reference, notice_channel),
+            reference=reference,
+            headline=headline.strip(),
+            body=body.strip(),
+            channel=notice_channel,
+            valid_from=start.isoformat(),
+            valid_to=end.isoformat(),
+            station_code=station,
+            reading_reference=notices_reading,
+            restriction_reference=restriction,
+            status="draft",
         )
         return get_notice(store, reference)
 
@@ -145,7 +143,7 @@ def publish_notice(store: Store, actor: str, reference: str, *, on_date: str) ->
         if publish_day > notices_notice.valid_to:
             raise ValidationError("the notice validity has already passed", code="notice_validity")
         if _announces_closure(store, notices_notice):
-            require_second_person(who, notices_notice.created_by, "publishing a closure notice")
+            second_person(who, notices_notice.created_by, "publishing a closure notice")
         store.execute(
             "UPDATE weather_notices SET status = 'published', published_by = ?, "
             "published_on = ? WHERE reference = ?",

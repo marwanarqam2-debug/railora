@@ -16,7 +16,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from railora import network, records, values
-from railora.errors import ConflictError, StateError, ValidationError, require_second_person
+from railora.errors import ConflictError, StateError, ValidationError, second_person
+from railora.records import store_filter
 from railora.store import Store
 
 ITEM_CATEGORIES = (
@@ -130,7 +131,7 @@ list_items = records.list_factory(
             field="status",
         ),
         records.choice_filter("category", "category", ITEM_CATEGORIES, field="category"),
-        records.store_filter(
+        store_filter(
             "station",
             "found_at_station",
             lambda store, code: network.require_station_code(store, code) if code else None,
@@ -193,7 +194,7 @@ def decide_claim(
                 f"item {decided_item.reference} has no claim awaiting a decision",
                 code="lost_property_no_claim",
             )
-        require_second_person(
+        second_person(
             who,
             decided_item.registered_by,
             "the person who registered an item cannot decide its claim",

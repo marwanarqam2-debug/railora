@@ -16,6 +16,7 @@ from datetime import date, timedelta
 
 from railora import crew, duty_rules, records, values
 from railora.errors import ConflictError, StateError, ValidationError
+from railora.records import store_filter
 from railora.store import Store, utc_now_iso
 
 CERT_KINDS = ("medical", "traction", "route", "safety", "first_aid")
@@ -195,7 +196,7 @@ _list_certifications = records.list_factory(
     _cert_from_row,
     "m.code, c.kind, c.expires_on",
     (
-        records.store_filter(
+        store_filter(
             "crew_code",
             "c.crew_id",
             lambda store, code: crew.get_member(store, code).id if code else None,

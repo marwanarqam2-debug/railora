@@ -24,6 +24,7 @@ from dataclasses import dataclass
 
 from railora import freight_flows, invoicing_customers, records, stock, values
 from railora.errors import ConflictError, NotFoundError
+from railora.records import choice_filters, insert_register, store_filter
 from railora.store import Store, utc_now_iso
 
 WAGON_TYPES = (
@@ -141,9 +142,7 @@ def profile_or_none(store: Store, unit_id: int) -> WagonProfile | None:
 
 def unit_filter(column: str) -> records.StoreFilterSpec:
     """The unit_code list filter every wagon register shares."""
-    return records.store_filter(
-        "unit_code", column, lambda s, c: require_wagon(s, c).id if c else None
-    )
+    return store_filter("unit_code", column, lambda s, c: require_wagon(s, c).id if c else None)
 
 
 list_profiles = records.list_factory(
@@ -151,7 +150,7 @@ list_profiles = records.list_factory(
     _profile_from_row,
     "u.code",
     (
-        *records.choice_filters(
+        *choice_filters(
             ("wagon_type", "p.wagon_type", WAGON_TYPES),
             ("brake_system", "p.brake_system", BRAKE_SYSTEMS, "brake"),
             ("status", "u.status", stock.UNIT_STATUSES),
@@ -241,24 +240,22 @@ def register_wagon(
             if draft.owner_code
             else None
         )
-        records.insert_register(
+        insert_register(
             store,
             who,
             "wagon_profiles",
-            {
-                "unit_id": unit.id,
-                "wagon_type": fields[0],
-                "tare_kg": fields[1],
-                "volume_litres": fields[2],
-                "brake_system": fields[3],
-                "coupler_kind": fields[4],
-                "loading_gauge": fields[5],
-                "owner_code": owner,
-                "permitted_hazards": fields[6],
-                "inspection_interval_days": fields[7],
-                "built_year": fields[8],
-            },
             ("wagon.register", "wagon", unit.code, str(fields[0])),
+            unit_id=unit.id,
+            wagon_type=fields[0],
+            tare_kg=fields[1],
+            volume_litres=fields[2],
+            brake_system=fields[3],
+            coupler_kind=fields[4],
+            loading_gauge=fields[5],
+            owner_code=owner,
+            permitted_hazards=fields[6],
+            inspection_interval_days=fields[7],
+            built_year=fields[8],
         )
     return get_profile(store, unit_code)
 

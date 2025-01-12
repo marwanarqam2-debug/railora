@@ -21,10 +21,11 @@ from __future__ import annotations
 
 from datetime import date
 
-from railora import assets, capital, records, values
+from railora import assets, capital, values
 from railora import capital_candidates as candidates
 from railora import capital_delivery as delivery
 from railora import capital_reports as reports
+from railora.records import money_fields
 from railora.store import Store
 
 # Sharing one possession across bundled renewals saves the access,
@@ -94,7 +95,7 @@ def bundle_board(store: Store, *, _day: date) -> values.Report:
                 "candidates": [candidate.reference for candidate in group],
                 "asset_codes": [candidate.asset_code for candidate in group],
                 "approved": sum(1 for candidate in group if candidate.status == "approved"),
-                **records.money_presentation(
+                **money_fields(
                     combined_estimate=sum(estimates),
                     shared_access_saving=saving,
                     bundled_cost=sum(estimates) - saving,
@@ -108,7 +109,7 @@ def bundle_board(store: Store, *, _day: date) -> values.Report:
         "bundled_candidates": bundled_count,
         "unbundled_candidates": len(unbundled),
         "saving_allowance_bp": BUNDLE_SAVING_BP,
-        **records.money_presentation(total_saving=saving_total),
+        **money_fields(total_saving=saving_total),
         "partial": bool(unbundled),
     }
 
@@ -130,7 +131,7 @@ def _concentration_rows(live: list[candidates.Candidate], key: str) -> list[valu
                 key: name,
                 "candidates": len(group),
                 "share_bp": _share_bp(money, total),
-                **records.money_presentation(estimate=money),
+                **money_fields(estimate=money),
             }
         )
     rows.sort(key=lambda row: -int(str(row["share_bp"])))
@@ -161,7 +162,7 @@ def concentration_board(store: Store, *, _day: date) -> values.Report:
     )
     return {
         "live_candidates": len(live),
-        **records.money_presentation(live_estimate=total),
+        **money_fields(live_estimate=total),
         "largest_candidate": largest.reference if largest else None,
         "largest_asset": largest.asset_code if largest else None,
         "largest_share_bp": largest_share,
@@ -214,7 +215,7 @@ def scenario_plan(
         "approved_candidates": len(rows),
         "funded_in_scenario": sum(1 for row in rows if row["funded_in_scenario"]),
         "deferred_by_scenario": sum(1 for row in rows if not row["funded_in_scenario"]),
-        **records.money_presentation(total_shortfall=shortfall_total),
+        **money_fields(total_shortfall=shortfall_total),
         "candidates": rows,
         "partial": shortfall_total > 0,
     }
@@ -261,11 +262,11 @@ def access_board(store: Store, *, _day: date) -> values.Report:
                 "access_planned_only": len(planned_only),
                 "access_missing": len(without),
                 "access_percent": len(with_access) * 100 // len(group),
-                **records.money_presentation(approved_waiting_for_access=waiting),
+                **money_fields(approved_waiting_for_access=waiting),
             }
         )
     return {
         "years": rows,
-        **records.money_presentation(approved_waiting_for_access=waiting_total),
+        **money_fields(approved_waiting_for_access=waiting_total),
         "partial": waiting_total > 0,
     }

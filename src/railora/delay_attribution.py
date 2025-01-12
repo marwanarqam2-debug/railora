@@ -26,6 +26,7 @@ from typing import ClassVar
 
 from railora import records, running, values
 from railora.errors import ConflictError, StateError, Transitions
+from railora.records import choice_filters
 from railora.store import Store, utc_now_iso
 
 #: Running-record delay reasons (minus ``none``: an on-time train
@@ -104,7 +105,7 @@ list_attributions = records.list_factory(
     (
         records.date_filter("on_date", "s.service_date", field="date"),
         records.code_filter("service_code", "s.code", field="service code"),
-        *records.choice_filters(
+        *choice_filters(
             ("status", "a.status", ATTRIBUTION_STATUSES),
             ("cause", "a.cause", ATTRIBUTION_CAUSES),
             ("responsibility", "a.responsibility", RESPONSIBILITIES),
@@ -225,12 +226,7 @@ def propose_attribution(
 
 
 def transition_attribution(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    target: str,
-    *,
-    note: str = "",
+    store: Store, actor: str | None, reference: str, target: str, *, note: str = ""
 ) -> DelayAttribution:
     """Agree, dispute, finalise or withdraw one attribution.
 

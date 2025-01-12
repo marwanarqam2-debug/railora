@@ -35,7 +35,7 @@ def pay_group(store: Store, actor: str | None, reference: str) -> groups.GroupBo
                 f"{paying.seats_requested} travellers; name every seat before payment",
                 code="group_members_incomplete",
             )
-        ticket_changes.require_second_person(paying.total_cents, who, paying.created_by)
+        ticket_changes.second_person(paying.total_cents, who, paying.created_by)
         store.execute(
             "UPDATE group_bookings SET status = 'paid', paid_cents = ?, paid_by = ?, "
             "paid_at = ? WHERE id = ?",

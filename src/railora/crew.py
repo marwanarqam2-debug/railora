@@ -18,6 +18,7 @@ from datetime import date
 
 from railora import duty_rules, network, records, stock, timetable
 from railora.errors import ConflictError, StateError
+from railora.records import insert_register, store_filter
 from railora.store import Store, utc_now_iso
 from railora.values import (
     choice_or_none,
@@ -122,17 +123,15 @@ def add_member(
         home = network.get_station(store, home_station)
         if store.fetchone("SELECT id FROM crew_members WHERE code = ?", (member_code,)):
             raise ConflictError(f"crew member {member_code} already exists", code="crew_exists")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO crew_members(code, name, role, home_station, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (
-                member_code,
-                member_name,
-                member_role,
-                home.code,
-            ),
+            "crew_members",
             ("crew.add", "crew_member", member_code, member_role),
+            code=member_code,
+            name=member_name,
+            role=member_role,
+            home_station=home.code,
         )
     return get_member(store, member_code)
 
@@ -183,7 +182,7 @@ list_unavailability = records.list_factory(
     _unavailability_from_row,
     "u.from_date, c.code, u.id",
     (
-        records.store_filter(
+        store_filter(
             "crew_code",
             "c.code",
             lambda store, code: (
@@ -234,19 +233,17 @@ def add_unavailability(
                     f"on {service.service_date} inside that absence",
                     code="crew_rostered_during_absence",
                 )
-        record_id = store.insert_audited(
+        record_id = insert_register(
+            store,
             who,
-            "INSERT INTO crew_unavailability(crew_id, kind, from_date, to_date, "
-            "reason, status, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
-            (
-                member.id,
-                chosen,
-                start.isoformat(),
-                end.isoformat(),
-                why,
-            ),
+            "crew_unavailability",
             ("crew.unavailable", "crew_member", member.code, chosen),
+            crew_id=member.id,
+            kind=chosen,
+            from_date=start.isoformat(),
+            to_date=end.isoformat(),
+            reason=why,
+            status="active",
         )
     return get_unavailability(store, record_id)
 

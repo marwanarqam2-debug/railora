@@ -20,6 +20,7 @@ from datetime import date, timedelta
 
 from railora import records, timetable, values
 from railora.errors import ConflictError, StateError, ValidationError
+from railora.records import insert_register
 from railora.store import Store
 
 PATTERN_STATUSES = ("active", "inactive")
@@ -106,18 +107,17 @@ def create_pattern(
             raise ConflictError(
                 f"service pattern {pattern_code} already exists", code="pattern_exists"
             )
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO service_patterns(code, kind, weekdays, valid_from, valid_to, "
-            "status, created_by, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
-            (
-                pattern_code,
-                service_kind,
-                days,
-                start.isoformat(),
-                end.isoformat(),
-            ),
+            "service_patterns",
             ("service.pattern_create", "service_pattern", pattern_code, days),
+            code=pattern_code,
+            kind=service_kind,
+            weekdays=days,
+            valid_from=start.isoformat(),
+            valid_to=end.isoformat(),
+            status="active",
         )
     return get_pattern(store, pattern_code)
 

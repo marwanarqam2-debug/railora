@@ -15,6 +15,7 @@ from datetime import date
 
 from railora import incidents, records, safety, values
 from railora.errors import StateError, ValidationError
+from railora.records import insert_register, store_filter
 from railora.store import Store, utc_now_iso
 
 ACTION_STATUSES = safety.ACTION_STATUSES
@@ -81,21 +82,19 @@ def add_action(
         _linked_incident(store, incident_id)
         _linked_review(store, review_id)
         reference = records.new_reference(store, "safety_actions", "SA")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO safety_actions(reference, hazard_id, incident_id, review_id, "
-            "title, owner, due_on, status, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)",
-            (
-                reference,
-                hazard_id,
-                incident_id,
-                review_id,
-                heading,
-                action_owner,
-                due,
-            ),
+            "safety_actions",
             ("safety.action_add", "safety_action", reference, heading),
+            reference=reference,
+            hazard_id=hazard_id,
+            incident_id=incident_id,
+            review_id=review_id,
+            title=heading,
+            owner=action_owner,
+            due_on=due,
+            status="open",
         )
     return get_action(store, reference)
 
@@ -141,7 +140,7 @@ list_actions = records.list_factory(
     "a.due_on, a.id",
     (
         records.choice_filter("status", "a.status", ACTION_STATUSES, field="status"),
-        records.store_filter(
+        store_filter(
             "hazard_reference",
             "a.hazard_id",
             lambda store, ref: safety.get_hazard(store, ref).id if ref else None,

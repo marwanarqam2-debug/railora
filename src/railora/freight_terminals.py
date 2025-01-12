@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 from railora import network, records, values
 from railora.errors import ConflictError, StateError, ValidationError
+from railora.records import insert_register
 from railora.store import Store
 
 TERMINAL_STATUSES = ("active", "closed")
@@ -88,20 +89,18 @@ def add_terminal(
                 f"station {host.code} already hosts terminal {host_clash['code']}",
                 code="station_has_terminal",
             )
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO freight_terminals(code, station_code, name, handling_capacity_kg, "
-            "handling_fee_cents_per_tonne, dwell_fee_cents_per_tonne_day, status, created_by, "
-            "created_at) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?)",
-            (
-                terminal_code,
-                host.code,
-                terminal_name,
-                capacity,
-                handling_fee,
-                dwell_fee,
-            ),
+            "freight_terminals",
             ("freight.terminal_add", "freight_terminal", terminal_code, host.code),
+            code=terminal_code,
+            station_code=host.code,
+            name=terminal_name,
+            handling_capacity_kg=capacity,
+            handling_fee_cents_per_tonne=handling_fee,
+            dwell_fee_cents_per_tonne_day=dwell_fee,
+            status="active",
         )
     return get_terminal(store, terminal_code)
 

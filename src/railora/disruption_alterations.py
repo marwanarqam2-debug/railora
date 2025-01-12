@@ -20,7 +20,7 @@ from railora.errors import (
     Transitions,
     ValidationError,
 )
-from railora.records import reference_getter
+from railora.records import insert_register, reference_getter, store_filter
 from railora.store import Store
 
 ALTERATION_KINDS = ("cancel", "short_turn", "divert", "retime")
@@ -188,28 +188,25 @@ def add_alteration(
             store, altered_service, alteration_kind, at_station, via_station, delay_min
         )
         alteration_reference = records.new_reference(store, "disruption_alterations", "A")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO disruption_alterations(reference, disruption_id, service_code, "
-            "service_date, kind, at_station, via_station, delay_min, note, created_by, "
-            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                alteration_reference,
-                parent.id,
-                altered_service.code,
-                altered_service.service_date,
-                alteration_kind,
-                shaped_at,
-                shaped_via,
-                shaped_delay,
-                alteration_note,
-            ),
+            "disruption_alterations",
             (
                 "disruption.alter",
                 "disruption",
                 parent.reference,
                 f"{alteration_kind} {altered_service.ref}",
             ),
+            reference=alteration_reference,
+            disruption_id=parent.id,
+            service_code=altered_service.code,
+            service_date=altered_service.service_date,
+            kind=alteration_kind,
+            at_station=shaped_at,
+            via_station=shaped_via,
+            delay_min=shaped_delay,
+            note=alteration_note,
         )
     return get_alteration(store, alteration_reference)
 
@@ -224,7 +221,7 @@ list_alterations = records.list_factory(
     _alteration_from_row,
     "a.service_date, a.reference",
     (
-        records.store_filter(
+        store_filter(
             "disruption_reference",
             "d.reference",
             lambda _store, ref: values.normalise_reference(ref) if ref else None,

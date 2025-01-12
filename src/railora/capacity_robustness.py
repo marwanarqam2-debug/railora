@@ -25,7 +25,8 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from railora import capacity, network, observability, records, timetable, values
-from railora.errors import ConflictError, Transitions, require_second_person
+from railora.errors import ConflictError, Transitions, second_person
+from railora.records import choice_filters, insert_register
 from railora.store import Store
 
 RATINGS = ("robust", "adequate", "tight", "fragile")
@@ -205,7 +206,7 @@ list_assessments = records.list_factory(
     _assessment_from_row,
     "assessed_on, reference",
     (
-        *records.choice_filters(
+        *choice_filters(
             ("status", "status", ASSESSMENT_STATUSES),
             ("rating", "rating", RATINGS),
         ),
@@ -232,27 +233,25 @@ def assess_service(
         )
     with store.mutation(actor) as who:
         reference = records.new_reference(store, "robustness_assessments", "ROB")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "robustness_assessments",
-            {
-                "reference": reference,
-                "service_code": str(measured["service"]),
-                "service_date": str(measured["date"]),
-                "assessed_on": day,
-                "total_buffer_min": values.as_int(measured["total_buffer_min"]),
-                "min_buffer_min": values.as_int(measured["min_buffer_min"]),
-                "recovery_bp": values.as_int(measured["recovery_bp"]),
-                "rating": str(measured["rating"]),
-                "note": values.optional_text(note, field="note"),
-            },
             (
                 "capacity.robustness_assess",
                 "robustness_assessment",
                 reference,
                 f"{measured['service']}@{measured['date']} rated {measured['rating']}",
             ),
+            reference=reference,
+            service_code=str(measured["service"]),
+            service_date=str(measured["date"]),
+            assessed_on=day,
+            total_buffer_min=values.as_int(measured["total_buffer_min"]),
+            min_buffer_min=values.as_int(measured["min_buffer_min"]),
+            recovery_bp=values.as_int(measured["recovery_bp"]),
+            rating=str(measured["rating"]),
+            note=values.optional_text(note, field="note"),
         )
     observability.log_mutation(
         "capacity.robustness_assessed",
@@ -271,7 +270,7 @@ def set_assessment_status(
 
     def guard(who: str, assessment: RobustnessAssessment, wanted: str) -> None:
         if wanted == "accepted":
-            require_second_person(
+            second_person(
                 who,
                 assessment.created_by,
                 f"robustness assessment {assessment.reference} was recorded by {who}; "
