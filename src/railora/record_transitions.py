@@ -37,6 +37,10 @@ class StatusRecord(Protocol):
 
 
 S = TypeVar("S", bound=StatusRecord)
+Getter = Callable[[], S]
+Detail = Callable[[S, str], str]
+Guard = Callable[[str, S, str], None]
+Extra = Callable[[str, S, str], dict[str, object]]
 
 
 def update_status(
@@ -138,18 +142,18 @@ class TransitionSpec:
         store: Store,
         actor: str | None,
         target: str,
-        get: Callable[[], S],
-        audit_detail: Callable[[S, str], str],
-        guard: Callable[[str, S, str], None] | None = None,
-        extra_for: Callable[[str, S, str], dict[str, object]] | None = None,
+        fetch: Getter[S],
+        detail: Detail[S],
+        guard: Guard[S] | None = None,
+        extra_for: Extra[S] | None = None,
     ) -> S:
         """``move`` for a code-keyed register: its code is its identity."""
         return self.move(
             store,
             actor,
             target,
-            get,
-            audit_detail,
+            fetch,
+            detail,
             guard,
             extra_for,
             entity_id=lambda row: str(vars(row)["code"]),
@@ -160,10 +164,10 @@ class TransitionSpec:
         store: Store,
         actor: str | None,
         target: str,
-        get: Callable[[], S],
-        audit_detail: Callable[[S, str], str],
-        guard: Callable[[str, S, str], None] | None = None,
-        extra_for: Callable[[str, S, str], dict[str, object]] | None = None,
+        get: Getter[S],
+        audit_detail: Detail[S],
+        guard: Guard[S] | None = None,
+        extra_for: Extra[S] | None = None,
         *,
         entity_id: Callable[[S], str] | None = None,
     ) -> S:
@@ -205,9 +209,7 @@ class TransitionSpec:
         return get()
 
 
-def closing_extra(
-    outcome_note: str | None, closing: tuple[str, ...] | None = None
-) -> Callable[[str, S, str], dict[str, object]]:
+def closing_extra(outcome_note: str | None, closing: tuple[str, ...] | None = None) -> Extra[S]:
     """The closed_by/at/note columns every judged register stamps.
 
     With ``closing`` named, only those moves stamp the columns;
@@ -228,7 +230,7 @@ def closing_extra(
 
 def closing_evidence_extra(
     evidence: str | Callable[[S], str], closing: tuple[str, ...]
-) -> Callable[[str, S, str], dict[str, object]]:
+) -> Extra[S]:
     """Evidence plus closed_by/at, stamped only on closing moves.
 
     Mitigations and improvement actions both close with evidence of
