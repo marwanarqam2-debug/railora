@@ -30,7 +30,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from railora import records, tickets, values
+from railora import observability, records, tickets, values
 from railora.errors import ConflictError, StateError, Transitions
 from railora.records import choice_filters, insert_register, money_fields, store_filter
 from railora.revenue_entry_detail import entry_detail as entry_detail
@@ -132,6 +132,7 @@ def create_policy(store: Store, actor: str | None, code: str, *, name: str) -> R
             name=heading,
             status="draft",
         )
+    observability.log_mutation("revenue.policy_created", "refund_policy", policy_code, actor)
     return get_policy(store, policy_code)
 
 
@@ -454,6 +455,7 @@ def create_entry(store: Store, actor: str | None, draft: CatalogueDraft) -> Cata
             refund_policy_code=policy.code if policy else None,
             status="draft",
         )
+    observability.log_mutation("revenue.catalogue_created", "fare_catalogue", entry_code, actor)
     return get_entry(store, entry_code)
 
 

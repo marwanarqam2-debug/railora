@@ -19,6 +19,7 @@ from typing import ClassVar
 
 from railora import diagram_legs, diagrams, records, stock, timetable, values
 from railora.errors import ConflictError, StateError
+from railora.records import insert_register
 from railora.store import Store, utc_now_iso
 
 _SERVICE_RENAME: dict[str, str] = {
@@ -219,24 +220,22 @@ def plan_swap(
         seats_before = sum(formed.seats for formed in formation_units)
         seats_after = seats_before - out_unit.seats + in_unit.seats
         swap_reference = records.new_reference(store, "diagram_swaps", "SWP")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO diagram_swaps(reference, diagram_id, service_id, "
-            "out_unit_id, in_unit_id, reason, status, seats_before, seats_after, "
-            "notice_issued, planned_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, 'planned', ?, ?, ?, ?, ?)",
-            (
-                swap_reference,
-                swap_diagram.id if swap_diagram else None,
-                swap_service.id,
-                out_unit.id,
-                in_unit.id,
-                swap_reason,
-                seats_before,
-                seats_after,
-                int(notice_issued),
-            ),
+            "diagram_swaps",
             ("diagram.swap_plan", "diagram_swap", swap_reference, swap_service.ref),
+            reference=swap_reference,
+            diagram_id=swap_diagram.id if swap_diagram else None,
+            service_id=swap_service.id,
+            out_unit_id=out_unit.id,
+            in_unit_id=in_unit.id,
+            reason=swap_reason,
+            status="planned",
+            seats_before=seats_before,
+            seats_after=seats_after,
+            notice_issued=int(notice_issued),
+            stamp=("planned_by", "created_at"),
         )
     return get_swap(store, swap_reference)
 
@@ -360,24 +359,21 @@ def record_short_formation(
                 code="short_exists",
             )
         short_reference = records.new_reference(store, "short_formations", "SHF")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO short_formations(reference, service_id, diagram_id, "
-            "planned_seats, actual_seats, cause, mitigation, status, "
-            "notice_issued, recorded_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                short_reference,
-                short_service.id,
-                short_diagram.id if short_diagram else None,
-                planned,
-                actual,
-                short_cause,
-                short_mitigation,
-                "mitigated" if short_mitigation != "none" else "open",
-                int(notice_issued),
-            ),
+            "short_formations",
             ("diagram.short_record", "short_formation", short_reference, short_service.ref),
+            reference=short_reference,
+            service_id=short_service.id,
+            diagram_id=short_diagram.id if short_diagram else None,
+            planned_seats=planned,
+            actual_seats=actual,
+            cause=short_cause,
+            mitigation=short_mitigation,
+            status="mitigated" if short_mitigation != "none" else "open",
+            notice_issued=int(notice_issued),
+            stamp=("recorded_by", "created_at"),
         )
     return get_short_formation(store, short_reference)
 

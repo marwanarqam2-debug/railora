@@ -258,7 +258,7 @@ def set_profile_status(store: Store, actor: str | None, code: str, target: str) 
         "capacity profile",
         "capacity.profile",
     )
-    moved = capacity_profile_spec.move_code(
+    return capacity_profile_spec.move_code(
         store,
         actor,
         target,
@@ -267,8 +267,6 @@ def set_profile_status(store: Store, actor: str | None, code: str, target: str) 
         guard,
         lambda who, _profile, wanted: {"approved_by": who} if wanted == "active" else {},
     )
-    observability.log_mutation(f"capacity.profile_{target}", "capacity_profile", code, actor)
-    return moved
 
 
 @dataclass(frozen=True)

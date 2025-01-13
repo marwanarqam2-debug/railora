@@ -15,7 +15,7 @@ from typing import cast
 
 from railora import records, signalling, values
 from railora.errors import ConflictError, StateError, ValidationError
-from railora.records import store_filter
+from railora.records import insert_register, store_filter
 from railora.store import Store
 
 FAILURE_MODES = ("dark", "aspect_failure", "intermittent", "track_circuit", "power", "wrong_side")
@@ -117,21 +117,20 @@ def report_failure(
                 code="failure_already_open",
             )
         reference = records.new_reference(store, "signal_failures", "SF")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO signal_failures(reference, signal_code, mode, severity, "
-            "description, reported_on, reported_min, status, reported_by, "
-            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)",
-            (
-                reference,
-                signal.code,
-                failure_mode,
-                level,
-                text,
-                day.isoformat(),
-                minute,
-            ),
+            "signal_failures",
             ("signal.failure", "signal", signal.code, f"{reference} {failure_mode} {level}"),
+            reference=reference,
+            signal_code=signal.code,
+            mode=failure_mode,
+            severity=level,
+            description=text,
+            reported_on=day.isoformat(),
+            reported_min=minute,
+            status="open",
+            stamp=("reported_by", "created_at"),
         )
     return get_failure(store, reference)
 

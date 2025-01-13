@@ -23,7 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from railora import invoicing, invoicing_customers, records, revenue, tickets, values
+from railora import invoicing, invoicing_customers, observability, records, revenue, tickets, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.records import insert_register, money_fields, store_filter
 from railora.store import Store
@@ -172,6 +172,7 @@ def create_account(store: Store, actor: str | None, draft: AccountDraft) -> Corp
             status="active",
             freight_customer_code=customer.code if customer else None,
         )
+    observability.log_mutation("revenue.account_created", "corporate_account", account_code, actor)
     return get_account(store, account_code)
 
 

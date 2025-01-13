@@ -24,6 +24,7 @@ from railora.catering_menu import list_items as list_items
 from railora.catering_menu import reprice_item as reprice_item
 from railora.catering_menu import set_item_active as set_item_active
 from railora.errors import StateError, ValidationError
+from railora.records import insert_register
 from railora.store import Store
 
 ORDER_TRANSITIONS: dict[str, tuple[str, ...]] = {
@@ -117,19 +118,17 @@ def place_order(
         if placed.isoformat() > ticket.service_date:
             raise ValidationError("an order cannot be placed after the service date")
         reference = records.new_reference(store, "catering_orders", "C")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO catering_orders(reference, ticket_reference, service_code, "
-            "service_date, placed_on, placed_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                ticket.reference,
-                ticket.service_code,
-                ticket.service_date,
-                placed.isoformat(),
-            ),
+            "catering_orders",
             ("catering.order_place", "catering_order", reference, ticket.reference),
+            reference=reference,
+            ticket_reference=ticket.reference,
+            service_code=ticket.service_code,
+            service_date=ticket.service_date,
+            placed_on=placed.isoformat(),
+            stamp=("placed_by", "created_at"),
         )
     return get_order(store, reference)
 

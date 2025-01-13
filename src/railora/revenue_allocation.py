@@ -29,7 +29,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import network, records, revenue, values
+from railora import network, observability, records, revenue, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
 from railora.records import insert_register, money_fields, store_filter
 from railora.revenue_allocation_base import FORECAST_BASES as FORECAST_BASES
@@ -159,6 +159,7 @@ def create_operator(store: Store, actor: str | None, code: str, *, name: str) ->
             name=heading,
             status="active",
         )
+    observability.log_mutation("revenue.operator_created", "revenue_operator", operator_code, actor)
     return get_operator(store, operator_code)
 
 
@@ -295,6 +296,9 @@ def create_agreement(store: Store, actor: str | None, draft: AgreementDraft) -> 
             valid_to=last.isoformat(),
             status="draft",
         )
+    observability.log_mutation(
+        "revenue.agreement_created", "allocation_agreement", reference, actor
+    )
     return get_agreement(store, reference)
 
 

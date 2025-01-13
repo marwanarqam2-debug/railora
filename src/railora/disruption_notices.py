@@ -15,6 +15,7 @@ from railora import disruptions, network, records, values
 from railora.disruption_alterations import require_live_disruption
 from railora.disruptions import get_disruption
 from railora.errors import StateError, ValidationError
+from railora.records import insert_register
 from railora.store import Store
 
 NOTICE_CHANNELS = ("station", "onboard", "online")
@@ -72,21 +73,19 @@ def issue_notice(
             raise ValidationError("a notice cannot predate its disruption")
         notice_station = network.require_station_code(store, station) if station else None
         notice_reference = records.new_reference(store, "disruption_notices", "N")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO disruption_notices(reference, disruption_id, channel, "
-            "station_code, message, issued_on, issued_min, issued_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                notice_reference,
-                parent_notice.id,
-                notice_channel,
-                notice_station,
-                notice_message,
-                notice_day.isoformat(),
-                notice_clock,
-            ),
+            "disruption_notices",
             ("disruption.notice", "disruption", parent_notice.reference, notice_channel),
+            reference=notice_reference,
+            disruption_id=parent_notice.id,
+            channel=notice_channel,
+            station_code=notice_station,
+            message=notice_message,
+            issued_on=notice_day.isoformat(),
+            issued_min=notice_clock,
+            stamp=("issued_by", "created_at"),
         )
     return get_notice(store, notice_reference)
 

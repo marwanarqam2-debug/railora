@@ -21,7 +21,7 @@ from railora.errors import (
     require_transition,
     second_person,
 )
-from railora.records import store_filter
+from railora.records import insert_register, store_filter
 from railora.store import Store
 
 PERMIT_STATUSES = ("requested", "approved", "active", "surrendered", "cancelled")
@@ -127,13 +127,17 @@ def request_permit(
                 code="permit_possession_state",
             )
         permit_reference = records.new_reference(store, "isolation_permits", "IP")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO isolation_permits(reference, electrical_code, possession_id, "
-            "reason, status, requested_by, created_at) "
-            "VALUES (?, ?, ?, ?, 'requested', ?, ?)",
-            (permit_reference, permit_section.code, permit_possession.id, permit_reason),
+            "isolation_permits",
             ("power.permit_request", "isolation_permit", permit_reference, permit_section.code),
+            reference=permit_reference,
+            electrical_code=permit_section.code,
+            possession_id=permit_possession.id,
+            reason=permit_reason,
+            status="requested",
+            stamp=("requested_by", "created_at"),
         )
     return get_permit(store, permit_reference)
 

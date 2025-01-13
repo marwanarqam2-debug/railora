@@ -28,6 +28,7 @@ from railora.errors import (
     Transitions,
     ValidationError,
 )
+from railora.records import insert_register
 from railora.store import Store
 
 DISRUPTION_CAUSES = (
@@ -177,23 +178,21 @@ def declare_disruption(
                 code="disruption_duplicate",
             )
         declared_reference = records.new_reference(store, "disruptions", "D")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO disruptions(reference, cause, severity, title, station_code, "
-            "section_id, declared_on, declared_min, expected_end_min, declared_by, "
-            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                declared_reference,
-                declared_cause,
-                declared_severity,
-                declared_title,
-                station_code,
-                section_id,
-                declared_day.isoformat(),
-                declared_clock,
-                expected_clock,
-            ),
+            "disruptions",
             ("disruption.declare", "disruption", declared_reference, declared_title),
+            reference=declared_reference,
+            cause=declared_cause,
+            severity=declared_severity,
+            title=declared_title,
+            station_code=station_code,
+            section_id=section_id,
+            declared_on=declared_day.isoformat(),
+            declared_min=declared_clock,
+            expected_end_min=expected_clock,
+            stamp=("declared_by", "created_at"),
         )
     return get_disruption(store, declared_reference)
 

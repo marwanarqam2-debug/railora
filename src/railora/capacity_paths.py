@@ -335,6 +335,12 @@ def decide_request(
                 "the decision takes a second person",
                 code="segregation_of_duties",
             )
+        if wanted == "withdrawn" and who != request.created_by:
+            raise ConflictError(
+                f"path request {request.reference} was submitted by "
+                f"{request.created_by}; withdrawal is the requester's own act",
+                code="segregation_of_duties",
+            )
         if wanted == "rejected" and not note.strip():
             raise ConflictError("a rejected path request states why", code="request_decision_note")
         if wanted == "accepted":

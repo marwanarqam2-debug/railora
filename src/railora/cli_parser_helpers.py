@@ -45,7 +45,7 @@ def on(parser: argparse.ArgumentParser, *, required: bool = False) -> None:
 
 
 def note(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--note", default=None)
+    parser.add_argument("--note", default="")
 
 
 def range_args(
@@ -135,7 +135,7 @@ def option_flags(parser: argparse.ArgumentParser, *flags: str, required: bool = 
     of each group restating its own two-line loop.
     """
     for flag in flags:
-        parser.add_argument(flag, required=required, default=None)
+        parser.add_argument(flag, required=required, default="" if flag == "--note" else None)
 
 
 def int_flags(parser: argparse.ArgumentParser, *flags: str, required: bool = False) -> None:

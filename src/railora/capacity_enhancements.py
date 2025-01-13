@@ -223,7 +223,7 @@ def set_proposal_status(
         "enhancement proposal",
         "capacity.proposal",
     )
-    moved = proposal_spec.move_code(
+    return proposal_spec.move_code(
         store,
         actor,
         target,
@@ -232,8 +232,6 @@ def set_proposal_status(
         guard,
         lambda who, _proposal, wanted: {"approved_by": who} if wanted == "approved" else {},
     )
-    observability.log_mutation(f"capacity.proposal_{target}", "enhancement_proposal", code, actor)
-    return moved
 
 
 def proposal_board(store: Store) -> values.Report:
@@ -416,7 +414,7 @@ def set_access_status(
         action_prefix="capacity.access",
         entity="engineering_access",
     )
-    moved = spec.move(
+    return spec.move(
         store,
         actor,
         target,
@@ -425,8 +423,6 @@ def set_access_status(
         guard,
         lambda who, _access, wanted: {"approved_by": who} if wanted == "approved" else {},
     )
-    observability.log_mutation(f"capacity.access_{target}", "engineering_access", reference, actor)
-    return moved
 
 
 def access_board(store: Store, *, on_date: str) -> values.Report:

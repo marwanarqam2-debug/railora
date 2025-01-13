@@ -97,25 +97,24 @@ def report_incident(
         station_code = None
         if at_station is not None:
             station_code = network.get_station(store, at_station).code
-        incident_id = store.insert_audited(
+        incident_id = insert_register(
+            store,
             who,
-            "INSERT INTO incidents(service_id, category, severity, delay_min, at_station, "
-            "description, status, reported_by, reported_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)",
-            (
-                report_service.id,
-                chosen_category,
-                chosen_severity,
-                delay,
-                station_code,
-                text,
-            ),
+            "incidents",
             (
                 "incident.report",
                 "incident",
                 lambda row_id: str(row_id),
                 f"{report_service.ref} +{delay}m",
             ),
+            service_id=report_service.id,
+            category=chosen_category,
+            severity=chosen_severity,
+            delay_min=delay,
+            at_station=station_code,
+            description=text,
+            status="open",
+            stamp=("reported_by", "reported_at"),
         )
     return get_incident(store, incident_id)
 

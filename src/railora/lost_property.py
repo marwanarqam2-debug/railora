@@ -17,7 +17,7 @@ from datetime import date, timedelta
 
 from railora import network, records, values
 from railora.errors import ConflictError, StateError, ValidationError, second_person
-from railora.records import store_filter
+from railora.records import insert_register, store_filter
 from railora.store import Store
 
 ITEM_CATEGORIES = (
@@ -95,21 +95,19 @@ def register_item(
     with store.mutation(actor) as who:
         station = network.require_station_code(store, found_at_station)
         reference = records.new_reference(store, "lost_property", "LP")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO lost_property(reference, category, description, "
-            "found_at_station, found_on, service_code, estimated_value_cents, "
-            "registered_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                chosen_category,
-                detail,
-                station,
-                found_day.isoformat(),
-                service,
-                value,
-            ),
+            "lost_property",
             ("lost_property.register", "lost_property", reference, chosen_category),
+            reference=reference,
+            category=chosen_category,
+            description=detail,
+            found_at_station=station,
+            found_on=found_day.isoformat(),
+            service_code=service,
+            estimated_value_cents=value,
+            stamp=("registered_by", "created_at"),
         )
     return get_item(store, reference)
 

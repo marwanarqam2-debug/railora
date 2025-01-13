@@ -285,7 +285,7 @@ def set_assessment_status(
         action_prefix="capacity.robustness",
         entity="robustness_assessment",
     )
-    moved = spec.move(
+    return spec.move(
         store,
         actor,
         target,
@@ -293,10 +293,6 @@ def set_assessment_status(
         lambda assessment, _wanted: assessment.rating,
         guard,
     )
-    observability.log_mutation(
-        f"capacity.robustness_{target}", "robustness_assessment", reference, actor
-    )
-    return moved
 
 
 def robustness_board(store: Store, *, on_date: str) -> values.Report:

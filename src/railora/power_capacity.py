@@ -30,6 +30,7 @@ from railora import (
     values,
 )
 from railora.errors import ConflictError, ValidationError
+from railora.records import insert_register
 from railora.store import Store
 
 PANTOGRAPH_RESULTS = ("pass", "monitor", "fail")
@@ -157,28 +158,26 @@ def record_pantograph(
                 code="pantograph_unit",
             )
         inspection_reference = records.new_reference(store, "pantograph_inspections", "PA")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO pantograph_inspections(reference, unit_id, inspected_on, "
-            "inspector, carbon_tenths_mm, uplift_force_n, condition_grade, result, "
-            "findings, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                inspection_reference,
-                inspected_unit.id,
-                inspected_day.isoformat(),
-                pantograph_examiner,
-                carbon_tenths,
-                uplift_n,
-                pantograph_condition,
-                stated_result,
-                pantograph_findings,
-            ),
+            "pantograph_inspections",
             (
                 "power.pantograph",
                 "pantograph_inspection",
                 inspection_reference,
                 f"{inspected_unit.code} {stated_result}",
             ),
+            reference=inspection_reference,
+            unit_id=inspected_unit.id,
+            inspected_on=inspected_day.isoformat(),
+            inspector=pantograph_examiner,
+            carbon_tenths_mm=carbon_tenths,
+            uplift_force_n=uplift_n,
+            condition_grade=pantograph_condition,
+            result=stated_result,
+            findings=pantograph_findings,
+            stamp=("recorded_by", "created_at"),
         )
         if stated_result == "fail" and inspected_unit.status == "available":
             stock.apply_status_change(store, who, inspected_unit, "maintenance")

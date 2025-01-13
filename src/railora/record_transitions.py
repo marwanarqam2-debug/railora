@@ -16,7 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, TypeVar
 
-from railora import values
+from railora import events, values
 from railora.errors import require_transition
 from railora.store import utc_now_iso
 
@@ -201,6 +201,7 @@ class TransitionSpec:
                 )
             else:
                 update_status(store, who, self.table, int(vars(record)["id"]), wanted, audit, extra)
+        events.log_mutation(audit[0], self.entity, audit[2], actor, audit[3])
         return get()
 
 

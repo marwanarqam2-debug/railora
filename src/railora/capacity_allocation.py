@@ -273,7 +273,7 @@ def set_allocation_status(
         action_prefix="capacity.allocation",
         entity="capacity_allocation",
     )
-    moved = spec.move(
+    return spec.move(
         store,
         actor,
         target,
@@ -282,10 +282,6 @@ def set_allocation_status(
         guard,
         lambda who, _allocation, wanted: {"approved_by": who} if wanted == "approved" else {},
     )
-    observability.log_mutation(
-        f"capacity.allocation_{target}", "capacity_allocation", reference, actor
-    )
-    return moved
 
 
 def allocation_board(store: Store, *, on_date: str) -> values.Report:

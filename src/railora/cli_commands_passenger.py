@@ -37,7 +37,7 @@ def _actual_report(args: argparse.Namespace) -> running.ActualReport:
         _minutes(args.actual, args.day_offset, "actual"),
         reason=args.reason or "none",
         source=args.source or "manual",
-        note=args.note or "",
+        note=args.note,
     )
 
 

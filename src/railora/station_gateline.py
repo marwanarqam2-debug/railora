@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 from railora import network, records, values
 from railora.errors import ConflictError
+from railora.records import insert_register
 from railora.store import Store
 from railora.values import parse_date, require_choice, require_int_range
 
@@ -246,26 +247,22 @@ def report_failure(
             "gateline_shift_link",
         )
         reference = records.new_reference(store, "gateline_failures", "GF")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO gateline_failures(reference, station_code, gate_code, "
-            "kind, failed_on, failed_min, passengers_affected, "
-            "manual_gate_opened, validator_fault_reference, "
-            "inspection_shift_id, reported_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                failure_station,
-                gate,
-                chosen_kind,
-                day,
-                minute,
-                affected,
-                int(manual_gate_opened),
-                fault_ref,
-                shift_id,
-            ),
+            "gateline_failures",
             ("gateline.failure", "gateline_failure", reference, chosen_kind),
+            reference=reference,
+            station_code=failure_station,
+            gate_code=gate,
+            kind=chosen_kind,
+            failed_on=day,
+            failed_min=minute,
+            passengers_affected=affected,
+            manual_gate_opened=int(manual_gate_opened),
+            validator_fault_reference=fault_ref,
+            inspection_shift_id=shift_id,
+            stamp=("reported_by", "created_at"),
         )
     return get_failure(store, reference)
 

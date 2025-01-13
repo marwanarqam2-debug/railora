@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import records, values
+from railora import observability, records, values
 from railora.errors import (
     ConflictError,
     NotFoundError,
@@ -272,6 +272,9 @@ def create_programme(
             programme_code,
             f"{first}-{last} at {rate}bp",
         )
+    observability.log_mutation(
+        "capital.programme_created", "capital_programme", programme_code, actor
+    )
     return get_programme(store, programme_code)
 
 

@@ -106,7 +106,7 @@ def transition_handler(
     """
     if note:
         return lambda args, store: fn(  # type: ignore[operator]
-            store, args.actor, args.reference, target, note=args.note or ""
+            store, args.actor, args.reference, target, note=args.note
         ).to_dict()
     if evidence:
         return lambda args, store: fn(  # type: ignore[operator]
@@ -117,7 +117,7 @@ def transition_handler(
     ).to_dict()
 
 
-def reference_transitions(
+def ref_transitions(
     fn: object, pairs: tuple[tuple[str, str], ...], *, note: bool = False
 ) -> dict[str, Handler]:
     """Lifecycle leaves for one register, declared as name/status pairs."""

@@ -20,6 +20,7 @@ from dataclasses import dataclass
 
 from railora import certifications, crew, network, records, values
 from railora.errors import ConflictError, Transitions
+from railora.records import insert_register
 from railora.store import Store
 from railora.values import parse_date, require_choice
 
@@ -158,23 +159,21 @@ def plan_shift(
             _require_certificate(store, member, cert, day)
         _require_no_overlap(store, member.code, day, starts, ends)
         reference = records.new_reference(store, "station_shifts", "SS")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO station_shifts(reference, station_code, crew_code, duty, "
-            "shift_date, starts_min, ends_min, required_cert, note, planned_by, "
-            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                shift_station,
-                member.code,
-                chosen_duty,
-                day,
-                starts,
-                ends,
-                cert,
-                note_text,
-            ),
+            "station_shifts",
             ("station_shift.plan", "station_shift", reference, chosen_duty),
+            reference=reference,
+            station_code=shift_station,
+            crew_code=member.code,
+            duty=chosen_duty,
+            shift_date=day,
+            starts_min=starts,
+            ends_min=ends,
+            required_cert=cert,
+            note=note_text,
+            stamp=("planned_by", "created_at"),
         )
     return get_shift(store, reference)
 

@@ -83,7 +83,7 @@ def _proposal_create(args: argparse.Namespace, store: Store) -> object:
         ),
         section_from=args.section_from,
         section_to=args.section_to,
-        note=args.note or "",
+        note=args.note,
     )
     return enhancements.create_proposal(store, args.actor, draft).to_dict()
 
@@ -145,7 +145,7 @@ CAPACITY_COMMANDS: dict[str, handlers.Handler] = {
         args.reference,
         desired_min=parse_clock(args.desired, field="desired"),
     ).to_dict(),
-    **handlers.reference_transitions(
+    **handlers.ref_transitions(
         paths.decide_request,
         (("path-accept", "accepted"), ("path-withdraw", "withdrawn")),
     ),
@@ -154,7 +154,7 @@ CAPACITY_COMMANDS: dict[str, handlers.Handler] = {
         paths.list_requests, status=None, kind=None, travel_date="date"
     ),
     "allocation-create": _allocation_create,
-    **handlers.reference_transitions(
+    **handlers.ref_transitions(
         allocation.set_allocation_status,
         (("allocation-approve", "approved"), ("allocation-supersede", "superseded")),
     ),
@@ -173,9 +173,9 @@ CAPACITY_COMMANDS: dict[str, handlers.Handler] = {
         args.code,
         args.date,
         assessed_on=args.on_date,
-        note=args.note or "",
+        note=args.note,
     ).to_dict(),
-    **handlers.reference_transitions(
+    **handlers.ref_transitions(
         robustness.set_assessment_status,
         (("assessment-accept", "accepted"), ("assessment-void", "void")),
     ),
@@ -200,7 +200,7 @@ CAPACITY_COMMANDS: dict[str, handlers.Handler] = {
         section_to=None,
     ),
     "access-plan": _access_plan,
-    **handlers.reference_transitions(
+    **handlers.ref_transitions(
         enhancements.set_access_status,
         (
             ("access-approve", "approved"),
