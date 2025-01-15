@@ -108,7 +108,7 @@ def draft_notice(
             who,
             "weather_notices",
             ("weather.notice_draft", "weather_notice", reference, notice_channel),
-            reference=reference,
+            reference,
             headline=headline.strip(),
             body=body.strip(),
             channel=notice_channel,

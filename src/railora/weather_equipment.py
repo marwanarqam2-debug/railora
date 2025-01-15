@@ -103,7 +103,7 @@ def record_check(
             who,
             "weather_equipment_checks",
             ("weather.equipment_check", "weather_equipment_check", reference, audit_detail),
-            reference=reference,
+            reference,
             unit_code=equipment_unit.code,
             kind=equipment_kind,
             result=equipment_result,

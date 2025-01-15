@@ -182,7 +182,7 @@ def impose_restriction(
                 structure.code,
                 f"{chosen} until {expires.isoformat()}: {why}",
             ),
-            reference=reference,
+            reference,
             structure_code=structure.code,
             section_id=structure.section_id,
             kind=chosen,

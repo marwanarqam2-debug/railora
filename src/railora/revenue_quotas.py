@@ -183,7 +183,7 @@ def create_quota(store: Store, actor: str | None, draft: QuotaDraft) -> AdvanceQ
                 reference,
                 f"{entry.code} capped at {seats} {travel_class} seats on {service.ref}",
             ),
-            reference=reference,
+            reference,
             catalogue_code=entry.code,
             service_code=service.code,
             service_date=service.service_date,

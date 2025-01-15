@@ -68,7 +68,7 @@ def raise_work_order(
         who,
         "asset_work_orders",
         ("asset.work_order_raise", "asset", asset.code, f"{reference} {severity}"),
-        reference=reference,
+        reference,
         asset_code=asset.code,
         inspection_id=inspection_id,
         title=title,

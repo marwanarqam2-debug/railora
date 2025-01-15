@@ -235,7 +235,7 @@ def plan_assignment(store: Store, actor: str | None, draft: AssignmentDraft) -> 
                 reference,
                 f"{profile.unit_code} {load_state} {origin.code}->{destination.code}",
             ),
-            reference=reference,
+            reference,
             unit_id=profile.unit_id,
             flow_id=flow_id,
             customer_code=customer,

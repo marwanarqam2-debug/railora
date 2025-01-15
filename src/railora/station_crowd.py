@@ -250,7 +250,7 @@ def plan_control(
             who,
             "crowd_controls",
             ("crowd.control.plan", "crowd_control", reference, chosen_kind),
-            reference=reference,
+            reference,
             station_code=control_station,
             kind=chosen_kind,
             area=chosen_area,

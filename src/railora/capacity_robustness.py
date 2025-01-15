@@ -243,7 +243,7 @@ def assess_service(
                 reference,
                 f"{measured['service']}@{measured['date']} rated {measured['rating']}",
             ),
-            reference=reference,
+            reference,
             service_code=str(measured["service"]),
             service_date=str(measured["date"]),
             assessed_on=day,

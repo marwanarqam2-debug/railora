@@ -223,7 +223,7 @@ def record_audit(
                 audit_station,
                 f"{result} {points} until {expires}",
             ),
-            reference=reference,
+            reference,
             station_code=audit_station,
             audited_on=day.isoformat(),
             auditor=who_audited,

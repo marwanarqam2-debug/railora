@@ -144,7 +144,7 @@ def create_regime(store: Store, actor: str | None, draft: RegimeDraft) -> Perfor
             who,
             "performance_regimes",
             ("regime.create", "performance_regime", reference, f"{scope.label} {name}"),
-            reference=reference,
+            reference,
             name=name,
             scope_kind=scope.kind,
             scope_code=scope.code,

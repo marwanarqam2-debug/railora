@@ -123,7 +123,7 @@ def place_order(
             who,
             "catering_orders",
             ("catering.order_place", "catering_order", reference, ticket.reference),
-            reference=reference,
+            reference,
             ticket_reference=ticket.reference,
             service_code=ticket.service_code,
             service_date=ticket.service_date,

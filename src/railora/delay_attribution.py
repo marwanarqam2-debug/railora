@@ -211,7 +211,7 @@ def propose_attribution(
                 reference,
                 f"{record.reference} {minutes}m {cause}/{responsibility}",
             ),
-            reference=reference,
+            reference,
             running_record_id=record.id,
             incident_id=proposal.incident_id,
             cause=cause,

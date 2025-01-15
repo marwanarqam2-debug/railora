@@ -325,7 +325,7 @@ def add_checklist_item(
             who,
             "seasonal_checklist_items",
             ("weather.checklist_add", "seasonal_plan", seasons_plan.code, heading),
-            reference=reference,
+            reference,
             plan_code=seasons_plan.code,
             title=heading,
             owner=responsible,

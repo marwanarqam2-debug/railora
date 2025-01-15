@@ -228,7 +228,7 @@ def propose_candidate(store: Store, actor: str | None, draft: CandidateDraft) ->
                 reference,
                 f"{asset.code} {reason} {values.format_money(estimate)} by {target}",
             ),
-            reference=reference,
+            reference,
             asset_code=asset.code,
             programme_code=programme.code if programme else None,
             title=title,

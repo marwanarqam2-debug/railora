@@ -156,7 +156,7 @@ def create_allocation(
                 reference,
                 f"{section.label} {day} {sum(shares.values())} paths divided",
             ),
-            reference=reference,
+            reference,
             section_id=section.id,
             alloc_date=day,
             window_start_min=start,

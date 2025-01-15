@@ -122,7 +122,7 @@ def pledge_tranche(store: Store, actor: str | None, draft: TrancheDraft) -> Fund
                 reference,
                 f"{source} {values.format_money(amount)} for {programme.code}/{year.year}",
             ),
-            reference=reference,
+            reference,
             programme_code=programme.code,
             year=year.year,
             source=source,

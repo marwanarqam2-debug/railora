@@ -231,7 +231,7 @@ def submit_request(store: Store, actor: str | None, draft: RequestDraft) -> Path
                 reference,
                 f"{kind} {origin}-{destination} {day} desired {values.format_clock(desired)}",
             ),
-            reference=reference,
+            reference,
             kind=kind,
             origin_code=origin,
             destination_code=destination,

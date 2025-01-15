@@ -116,7 +116,7 @@ def impose_on_section(
             asset.code,
             f"{reference} {limit} km/h until {expires}",
         ),
-        reference=reference,
+        reference,
         asset_code=asset.code,
         inspection_id=inspection_id,
         section_id=section.id,

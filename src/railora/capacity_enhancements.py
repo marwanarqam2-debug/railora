@@ -375,7 +375,7 @@ def plan_access(
                 reference,
                 f"{section.label} {day} displaces {displaced} paths: {why}",
             ),
-            reference=reference,
+            reference,
             section_id=section.id,
             possession_id=possession_id,
             access_date=day,

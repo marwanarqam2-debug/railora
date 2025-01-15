@@ -195,7 +195,7 @@ def create_notice(store: Store, actor: str | None, draft: NoticeDraft) -> Passen
             who,
             "passenger_notices",
             ("notice.create", "passenger_notice", reference, checked_channel),
-            reference=reference,
+            reference,
             headline=checked_headline,
             body=checked_body,
             channel=checked_channel,

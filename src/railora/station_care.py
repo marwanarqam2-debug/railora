@@ -15,6 +15,7 @@ them.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import ClassVar
 
 from railora import network, records, values
 from railora.errors import ConflictError, Transitions
@@ -54,7 +55,7 @@ class VulnerableCase(records.ReferencedRecord):
     escalation_reason: str
     created_by: str
 
-    presentation_drop_extra = ("reported_min", "found_min")
+    presentation_drop_extra: ClassVar[tuple[str, ...]] = ("reported_min", "found_min")
 
     @property
     def open(self) -> bool:
@@ -130,7 +131,7 @@ def report_case(
             who,
             "vulnerable_cases",
             ("vulnerable.report", "vulnerable_case", reference, chosen_kind),
-            reference=reference,
+            reference,
             station_code=case_station,
             kind=chosen_kind,
             reported_on=day,

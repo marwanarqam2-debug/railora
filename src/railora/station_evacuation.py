@@ -86,7 +86,7 @@ def schedule_drill(
             who,
             "evacuation_drills",
             ("evacuation.schedule", "evacuation_drill", reference, chosen_kind),
-            reference=reference,
+            reference,
             station_code=drill_station,
             kind=chosen_kind,
             scheduled_on=day,

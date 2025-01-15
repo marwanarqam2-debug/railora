@@ -284,7 +284,7 @@ def publish_feed(store: Store, actor: str | None, request: FeedRequest) -> value
             who,
             "feed_publications",
             ("feed.publish", "feed_publication", reference, str(payload["kind"])),
-            reference=reference,
+            reference,
             feed_kind=payload["kind"],
             feed_date=payload["date"],
             generated_min=payload["generated_min"],

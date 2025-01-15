@@ -115,7 +115,7 @@ def add_rule(
             who,
             "dg_segregation_rules",
             ("wagon.dg_rule_add", "dg_segregation_rule", reference, f"{first}/{second} {kind}"),
-            reference=reference,
+            reference,
             hazard_a=first,
             hazard_b=second,
             rule=kind,

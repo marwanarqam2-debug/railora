@@ -252,7 +252,7 @@ def report_failure(
             who,
             "gateline_failures",
             ("gateline.failure", "gateline_failure", reference, chosen_kind),
-            reference=reference,
+            reference,
             station_code=failure_station,
             gate_code=gate,
             kind=chosen_kind,

@@ -321,7 +321,7 @@ def raise_charge(
                 f"{account.code} {values.format_money(amount)}"
                 + (f" for ticket {ticket_ref}" if ticket_ref else ""),
             ),
-            reference=reference,
+            reference,
             account_code=account.code,
             ticket_reference=ticket_ref,
             amount_cents=amount,

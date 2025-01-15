@@ -100,7 +100,7 @@ def register_item(
             who,
             "lost_property",
             ("lost_property.register", "lost_property", reference, chosen_category),
-            reference=reference,
+            reference,
             category=chosen_category,
             description=detail,
             found_at_station=station,

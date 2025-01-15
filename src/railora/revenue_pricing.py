@@ -184,7 +184,7 @@ def create_rule(store: Store, actor: str | None, draft: RuleDraft) -> PricingRul
                 reference,
                 f"{kind} {adjustment:+}bp at priority {priority} on {entry.code}",
             ),
-            reference=reference,
+            reference,
             catalogue_code=entry.code,
             name=name,
             kind=kind,

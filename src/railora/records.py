@@ -338,6 +338,7 @@ def insert_register(
     who: str,
     table: str,
     audit: tuple[str, str, str | Callable[[int], str], str],
+    reference: str | None = None,
     *,
     stamp: tuple[str, str] = ("created_by", "created_at"),
     **columns: object,
@@ -350,8 +351,11 @@ def insert_register(
     derives both; the stamp pair names the by/at columns the actor
     and clock fill. Table and column names are checked against the
     live schema allowlist before SQL text is built; every value
-    stays a bound parameter.
+    stays a bound parameter. A minted ``reference`` is stated
+    positionally, as the audit tuple already names it.
     """
+    if reference is not None:
+        columns = {"reference": reference, **columns}
     store.require_table_columns(table, (*columns, *stamp))
     names = ", ".join(columns)
     placeholders = ", ".join("?" for _ in columns)

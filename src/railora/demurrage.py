@@ -159,7 +159,7 @@ def assess_demurrage(
                 reference,
                 f"{assignment.reference} {quote['amount']}",
             ),
-            reference=reference,
+            reference,
             assignment_id=assignment.id,
             terminal_code=assignment.destination_terminal,
             free_days=records.as_int(quote["free_days"]),

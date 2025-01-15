@@ -122,7 +122,7 @@ def report_failure(
             who,
             "signal_failures",
             ("signal.failure", "signal", signal.code, f"{reference} {failure_mode} {level}"),
-            reference=reference,
+            reference,
             signal_code=signal.code,
             mode=failure_mode,
             severity=level,

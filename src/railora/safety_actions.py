@@ -87,7 +87,7 @@ def add_action(
             who,
             "safety_actions",
             ("safety.action_add", "safety_action", reference, heading),
-            reference=reference,
+            reference,
             hazard_id=hazard_id,
             incident_id=incident_id,
             review_id=review_id,

@@ -164,7 +164,7 @@ def plan_shift(
             who,
             "station_shifts",
             ("station_shift.plan", "station_shift", reference, chosen_duty),
-            reference=reference,
+            reference,
             station_code=shift_station,
             crew_code=member.code,
             duty=chosen_duty,

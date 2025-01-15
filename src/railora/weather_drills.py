@@ -73,7 +73,7 @@ def schedule_drill(
             who,
             "weather_drills",
             ("weather.drill_schedule", "weather_drill", reference, drill_scenario),
-            reference=reference,
+            reference,
             title=title.strip(),
             scenario=drill_scenario,
             kind=drill_kind,

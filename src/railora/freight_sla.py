@@ -165,7 +165,7 @@ def create_sla(store: Store, actor: str | None, draft: SlaDraft) -> ServiceLevel
             who,
             "freight_service_levels",
             ("wagon.sla_create", "freight_service_level", reference, f"{customer.code} {metric}"),
-            reference=reference,
+            reference,
             customer_code=customer.code,
             origin_terminal=origin,
             destination_terminal=destination,

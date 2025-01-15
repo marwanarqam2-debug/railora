@@ -109,7 +109,7 @@ def create_load(
                 reference,
                 f"{origin.code}->{destination.code}",
             ),
-            reference=reference,
+            reference,
             origin_terminal=origin.code,
             destination_terminal=destination.code,
             planned_on=day,
