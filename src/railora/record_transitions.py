@@ -209,14 +209,14 @@ class TransitionSpec:
         return get()
 
 
-def closing_extra(outcome_note: str | None, closing: tuple[str, ...] | None = None) -> Extra[S]:
+def closing_extra(outcome_note: str | None, closing: tuple[str, ...] | None = None) -> Extra[StatusRecord]:
     """The closed_by/at/note columns every judged register stamps.
 
     With ``closing`` named, only those moves stamp the columns;
     other moves leave the row's closing fields untouched.
     """
 
-    def extra(who: str, _record: S, wanted: str) -> dict[str, object]:
+    def extra(who: str, _record: StatusRecord, wanted: str) -> dict[str, object]:
         if closing is not None and wanted not in closing:
             return {}
         return {

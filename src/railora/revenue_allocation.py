@@ -51,7 +51,7 @@ from railora.revenue_forecasts import set_survey_status as set_survey_status
 from railora.store import Store
 
 OPERATOR_STATUSES = ("active", "inactive")
-_OPERATOR_TRANSITIONS = {"active": ("inactive",), "inactive": ("active",)}
+_OPERATOR_TRANSITIONS: Transitions = {"active": ("inactive",), "inactive": ("active",)}
 AGREEMENT_STATUSES = ("draft", "active", "expired", "cancelled")
 RUN_STATUSES = ("draft", "approved", "settled", "void")
 
