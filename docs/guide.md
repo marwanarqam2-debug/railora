@@ -4122,7 +4122,7 @@ railora --db network.db --actor sam revenue tier-add FLEX --min-hours 0 --refund
 railora --db network.db --actor pat revenue policy-activate FLEX
 railora --db network.db --actor sam revenue catalogue-create ADV21 --fare STD --title "Advance 21" --valid-from 2027-01-01 --valid-to 2027-12-31 --channel online --advance-min 21 --discount-bp 3000 --policy FLEX
 railora --db network.db --actor pat revenue catalogue-activate ADV21
-railora --db network.db revenue quote ADV21 ALP BRK --travel 2027-02-01 --purchase 2027-01-01
+railora --db network.db revenue quote ADV21 ALP BRK --travel 2027-02-01 --purchase 2027-01-01 --load-bp 5000
 railora --db network.db revenue ladder ADV21 ALP BRK --travel 2027-02-01
 railora --db network.db --actor sam revenue quota-create ADV21 IC1 2027-02-01 --seats 40
 railora --db network.db revenue quota-check ADV21 IC1 2027-02-01
