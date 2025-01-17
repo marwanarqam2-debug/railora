@@ -209,7 +209,9 @@ class TransitionSpec:
         return get()
 
 
-def closing_extra(outcome_note: str | None, closing: tuple[str, ...] | None = None) -> Extra[StatusRecord]:
+def closing_extra(
+    outcome_note: str | None, closing: tuple[str, ...] | None = None
+) -> Extra[StatusRecord]:
     """The closed_by/at/note columns every judged register stamps.
 
     With ``closing`` named, only those moves stamp the columns;
