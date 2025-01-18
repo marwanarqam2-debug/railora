@@ -18,11 +18,9 @@ product keeps the published code ladder in
 :mod:`railora.ticket_changes`; a policy is how a managed product
 refunds differently, on purpose and on the record.
 
-Dynamic pricing lives in :mod:`railora.revenue_pricing`, quotas and
-corporate accounts beside it, allocation and forecasts in
-:mod:`railora.revenue_allocation`, boards in
-:mod:`railora.revenue_reports`. Money is integer USD cents and
-every share integer basis points, exact and reproducible by hand.
+Dynamic pricing, quotas, corporate accounts, allocation and
+boards live in the sibling revenue modules. Money is integer USD
+cents and every share integer basis points.
 """
 
 from __future__ import annotations
