@@ -4124,6 +4124,10 @@ railora --db network.db --actor sam revenue catalogue-create ADV21 --fare STD --
 railora --db network.db --actor pat revenue catalogue-activate ADV21
 railora --db network.db revenue quote ADV21 ALP BRK --travel 2027-02-01 --purchase 2027-01-01 --load-bp 5000
 railora --db network.db revenue ladder ADV21 ALP BRK --travel 2027-02-01
+railora --db network.db --actor sam service create IC1 2027-02-01
+railora --db network.db --actor sam service stop IC1 2027-02-01 ALP --dep 09:00 --platform 1
+railora --db network.db --actor sam service stop IC1 2027-02-01 BRK --arr 09:15 --platform 2
+railora --db network.db --actor sam service publish IC1 2027-02-01
 railora --db network.db --actor sam revenue quota-create ADV21 IC1 2027-02-01 --seats 40
 railora --db network.db revenue quota-check ADV21 IC1 2027-02-01
 railora --db network.db --actor sam revenue account-create ACME --name "Acme Ltd" --limit 5000.00 --discount-bp 1000
