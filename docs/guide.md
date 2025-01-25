@@ -4133,7 +4133,7 @@ railora --db network.db revenue quota-check ADV21 IC1 2027-02-01
 railora --db network.db --actor sam revenue account-create ACME --name "Acme Ltd" --limit 5000.00 --discount-bp 1000
 railora --db network.db revenue statement ACME --on 2027-02-15
 railora --db network.db revenue catalogue-board --on 2027-02-01
-railora --db network.db revenue yield --from 2027-01-01 --to 2027-01-31
+railora --db network.db revenue yield --from 2022-12-01 --to 2022-12-31
 railora --db network.db revenue contract-check
 railora --db network.db revenue snapshot
 railora --db network.db revenue handbook --topic capping_advance_seats
