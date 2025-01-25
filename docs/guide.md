@@ -4191,7 +4191,7 @@ whole, and a quota reconciled against inventory buckets.
 ```bash
 railora --db network.db revenue scenario-breakeven --price-change-bp 1000
 railora --db network.db revenue fare-calendar ADV21 ALP BRK --travel 2027-03-01 --notice 56,42,28,21
-railora --db network.db revenue allocation-preview --from 2027-01-01 --to 2027-01-31
+railora --db network.db revenue allocation-preview --from 2022-12-01 --to 2022-12-31
 railora --db network.db revenue forecast-calibration
 railora --db network.db revenue rule-board
 railora --db network.db revenue channel-board --on 2027-02-01
