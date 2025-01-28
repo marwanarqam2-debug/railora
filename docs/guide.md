@@ -4258,7 +4258,7 @@ railora --db network.db --actor sam capacity path-submit ALP CRD --kind freight 
 railora --db network.db capacity paths --status submitted
 railora --db network.db --actor sam capacity allocation-create ALP BRK --date 2022-12-24 --window-start 07:00 --window-end 10:00 --passenger 10 --freight 4 --reserve 2
 railora --db network.db capacity robustness IC1 2022-12-24
-railora --db network.db capacity robustness IC1 2022-12-24 --delay 7
+railora --db network.db capacity robustness IC1 2022-12-24 --delay 3
 railora --db network.db --actor sam capacity proposal-create LOOP1 --title "Passing loop" --kind passing_loop --added-paths 2 --cost 500000.00 --benefit 80000.00 --section-from BRK --section-to CRD
 railora --db network.db capacity proposals --status proposed
 railora --db network.db capacity allocations --date 2022-12-24
