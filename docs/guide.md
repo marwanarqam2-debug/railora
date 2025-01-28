@@ -4248,6 +4248,8 @@ contract (`schemas/railora-capacity.schema.json`) before it
 leaves.
 
 ```bash
+railora --db network.db --actor sam station add CRD "Cinderford" --platforms 2 --zone 2
+railora --db network.db --actor sam section add BRK CRD --length-m 12000 --tracks 1 --max-speed-kmh 100
 railora --db network.db --actor sam capacity profile-create PEAK1 --section-from ALP --section-to BRK --period peak --valid-from 2022-01-01 --valid-to 2027-12-31 --window-start 07:00 --window-end 10:00 --headway 10
 railora --db network.db --actor pat capacity profile-activate PEAK1
 railora --db network.db capacity utilisation ALP BRK --date 2022-12-24 --period peak
