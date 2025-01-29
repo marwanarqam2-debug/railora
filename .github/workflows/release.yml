@@ -4,8 +4,11 @@ on:
   push:
     tags: ["v*"]
 
+# contents: write is scoped to this tag-only workflow so the
+# publish step can attach artifacts to the GitHub Release; CI
+# stays read-only. No index credentials are used or needed.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   verify-and-build:
@@ -27,8 +30,22 @@ jobs:
         run: pytest --cov=railora --cov-report=term-missing
       - name: Build sdist and wheel
         run: uv build
+      - name: Checksum manifest over the artifacts
+        run: |
+          python tools/release_manifest.py dist
+          python tools/release_manifest.py --check dist
       - name: Smoke-test the container
         run: |
           docker build -t railora:release .
           docker run --rm -v railora-release:/data railora:release init
           docker run --rm -v railora-release:/data railora:release health
+      - name: Publish artifacts to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" dist/* --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" dist/* \
+              --verify-tag --generate-notes
+          fi
