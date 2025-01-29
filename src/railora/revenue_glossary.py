@@ -23,7 +23,7 @@ from railora.revenue_glossary_review import REVIEW_TERMS
 from railora.revenue_glossary_season import SEASON_TERMS
 from railora.revenue_glossary_training import TRAINING_TERMS
 
-GLOSSARY: dict[str, values.Report] = reference_table.glossary_table(
+_BASE: dict[str, values.Report] = reference_table.glossary_table(
     {
         "fare_product": (
             "fare product",
@@ -161,14 +161,6 @@ GLOSSARY: dict[str, values.Report] = reference_table.glossary_table(
                 "or the account stops travelling on account until it pays."
             ),
         ),
-        "corporate_charge": (
-            "corporate charge",
-            (
-                "One amount raised against an account, priced from a ticket "
-                "through its discount or stated outright, pending, invoiced, "
-                "paid or void."
-            ),
-        ),
         "revenue_operator": (
             "revenue operator",
             (
@@ -196,13 +188,6 @@ GLOSSARY: dict[str, values.Report] = reference_table.glossary_table(
                 "What tickets actually kept: price plus class and exchange "
                 "fees, and for refunded tickets what the ladder retained. "
                 "The figure splits and forecasts judge."
-            ),
-        ),
-        "rounding_remainder": (
-            "rounding remainder",
-            (
-                "The cents left when shares are rounded half-up, given to "
-                "the largest share so lines sum to the total exactly."
             ),
         ),
         "revenue_forecast": (
@@ -238,13 +223,6 @@ GLOSSARY: dict[str, values.Report] = reference_table.glossary_table(
             (
                 "Retained revenue scaled by the survey invalid rate: the "
                 "fare money evasion is estimated to have taken in a period."
-            ),
-        ),
-        "penalty_recovery": (
-            "penalty recovery",
-            (
-                "Paid penalty notices and late fees, set beside estimated "
-                "leakage so enforcement argues from both figures."
             ),
         ),
         "refund_exposure": (
@@ -354,16 +332,19 @@ GLOSSARY: dict[str, values.Report] = reference_table.glossary_table(
         ),
     }
 )
-GLOSSARY.update(GLOSSARY_MORE)
-GLOSSARY.update(BOARD_TERMS)
-GLOSSARY.update(FINANCE_TERMS)
-GLOSSARY.update(PASSENGER_TERMS)
-GLOSSARY.update(AUDIT_TERMS)
-GLOSSARY.update(METHOD_TERMS)
-GLOSSARY.update(DESK_TERMS)
-GLOSSARY.update(SEASON_TERMS)
-GLOSSARY.update(COUNTERPARTY_TERMS)
-GLOSSARY.update(TRAINING_TERMS)
-GLOSSARY.update(GOVERNANCE_TERMS)
-GLOSSARY.update(DISRUPTION_TERMS)
-GLOSSARY.update(REVIEW_TERMS)
+GLOSSARY = reference_table.merge_shelves(
+    _BASE,
+    GLOSSARY_MORE,
+    BOARD_TERMS,
+    FINANCE_TERMS,
+    PASSENGER_TERMS,
+    AUDIT_TERMS,
+    METHOD_TERMS,
+    DESK_TERMS,
+    SEASON_TERMS,
+    COUNTERPARTY_TERMS,
+    TRAINING_TERMS,
+    GOVERNANCE_TERMS,
+    DISRUPTION_TERMS,
+    REVIEW_TERMS,
+)

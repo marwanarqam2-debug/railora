@@ -26,7 +26,7 @@ from railora.revenue_handbook_review import REVIEW_TOPICS
 from railora.revenue_handbook_season import SEASON_TOPICS
 from railora.revenue_handbook_training import TRAINING_TOPICS
 
-HANDBOOK: dict[str, values.Report] = reference_table.handbook_table(
+_BASE: dict[str, values.Report] = reference_table.handbook_table(
     {
         "stating_a_refund_policy": (
             "Stating a refund policy",
@@ -394,17 +394,20 @@ HANDBOOK: dict[str, values.Report] = reference_table.handbook_table(
         ),
     }
 )
-HANDBOOK.update(HANDBOOK_MORE)
-HANDBOOK.update(BOARD_TOPICS)
-HANDBOOK.update(OPS_TOPICS)
-HANDBOOK.update(FINANCE_TOPICS)
-HANDBOOK.update(PASSENGER_TOPICS)
-HANDBOOK.update(AUDIT_TOPICS)
-HANDBOOK.update(METHOD_TOPICS)
-HANDBOOK.update(DESK_TOPICS)
-HANDBOOK.update(SEASON_TOPICS)
-HANDBOOK.update(COUNTERPARTY_TOPICS)
-HANDBOOK.update(TRAINING_TOPICS)
-HANDBOOK.update(GOVERNANCE_TOPICS)
-HANDBOOK.update(DISRUPTION_TOPICS)
-HANDBOOK.update(REVIEW_TOPICS)
+HANDBOOK = reference_table.merge_shelves(
+    _BASE,
+    HANDBOOK_MORE,
+    BOARD_TOPICS,
+    OPS_TOPICS,
+    FINANCE_TOPICS,
+    PASSENGER_TOPICS,
+    AUDIT_TOPICS,
+    METHOD_TOPICS,
+    DESK_TOPICS,
+    SEASON_TOPICS,
+    COUNTERPARTY_TOPICS,
+    TRAINING_TOPICS,
+    GOVERNANCE_TOPICS,
+    DISRUPTION_TOPICS,
+    REVIEW_TOPICS,
+)

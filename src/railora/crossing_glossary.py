@@ -9,12 +9,12 @@ handbook topic all point at the same thing.
 
 from __future__ import annotations
 
-from railora import values
+from railora import reference_table, values
 from railora.crossing_glossary_terms import MORE_TERMS
 from railora.errors import ValidationError
 
 # key -> (term, definition, see also)
-_TERMS: dict[str, tuple[str, str, str]] = {
+_BASE_TERMS: dict[str, tuple[str, str, str]] = {
     "active_crossing": (
         "active crossing",
         (
@@ -265,7 +265,7 @@ _TERMS: dict[str, tuple[str, str, str]] = {
     ),
 }
 
-_TERMS.update(MORE_TERMS)
+_TERMS = reference_table.merge_shelves(_BASE_TERMS, MORE_TERMS)
 
 
 def _entry(key: str) -> values.Report:
