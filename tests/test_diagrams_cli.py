@@ -209,15 +209,18 @@ class InterchangeContractTests(ServiceTestCase):
             diagram_export_import_payload
         )
         self.assertTrue(diagram_export_import_validation["valid"], diagram_export_import_validation)
-        # Import into the same database: diagram_export_import_diagram row conflicts by
-        # unit-day and is reported, leg attaches to the draft.
+        # Import into the same database: identical rows are skipped
+        # idempotently, so a retried import is a no-op, not an error.
         diagram_export_import_result = interchange.import_network(
             self.store, "sam", diagram_export_import_payload
         )
         imported = diagram_export_import_result["imported"]
         assert isinstance(imported, dict)
         self.assertEqual(imported["unit_diagrams"], 0)
-        self.assertTrue(diagram_export_import_result["partial"])
+        skipped = diagram_export_import_result["skipped"]
+        assert isinstance(skipped, dict)
+        self.assertEqual(skipped["unit_diagrams"], 1)
+        self.assertFalse(diagram_export_import_result["partial"])
 
     def test_contract_reports_diagram_problems(self) -> None:
         contract_reports_diagram_payload = {

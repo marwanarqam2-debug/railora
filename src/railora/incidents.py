@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 from railora import network, records, timetable, values
 from railora.errors import ConflictError, StateError, Transitions
+from railora.records import insert_register
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_clock,
@@ -96,25 +97,24 @@ def report_incident(
         station_code = None
         if at_station is not None:
             station_code = network.get_station(store, at_station).code
-        incident_id = store.insert_audited(
+        incident_id = insert_register(
+            store,
             who,
-            "INSERT INTO incidents(service_id, category, severity, delay_min, at_station, "
-            "description, status, reported_by, reported_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)",
-            (
-                report_service.id,
-                chosen_category,
-                chosen_severity,
-                delay,
-                station_code,
-                text,
-            ),
+            "incidents",
             (
                 "incident.report",
                 "incident",
                 lambda row_id: str(row_id),
                 f"{report_service.ref} +{delay}m",
             ),
+            service_id=report_service.id,
+            category=chosen_category,
+            severity=chosen_severity,
+            delay_min=delay,
+            at_station=station_code,
+            description=text,
+            status="open",
+            stamp=("reported_by", "reported_at"),
         )
     return get_incident(store, incident_id)
 
@@ -205,18 +205,16 @@ def add_action(
                 "report a new incident instead",
                 code="incident_resolved",
             )
-        action_id = store.insert_audited(
+        action_id = insert_register(
+            store,
             who,
-            "INSERT INTO incident_actions"
-            "(incident_id, title, owner, due_date, status, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, 'open', ?, ?)",
-            (
-                incident.id,
-                action_title,
-                action_owner,
-                due,
-            ),
+            "incident_actions",
             ("incident.action_add", "incident_action", lambda row_id: str(row_id), action_title),
+            incident_id=incident.id,
+            title=action_title,
+            owner=action_owner,
+            due_date=due,
+            status="open",
         )
     return get_action(store, action_id)
 

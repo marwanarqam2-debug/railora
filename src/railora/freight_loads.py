@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from railora import dangerous_goods, errors, freight_flows, invoicing, records, values
 from railora.errors import ConflictError, StateError
 from railora.freight_terminals import terminal_corridor
+from railora.records import insert_register
 from railora.store import Store, utc_now_iso
 
 LOAD_STATUSES = ("open", "sealed", "departed", "cancelled")
@@ -98,24 +99,22 @@ def create_load(
     with store.mutation(actor) as who:
         origin, destination = terminal_corridor(store, origin_terminal, destination_terminal)
         reference = records.new_reference(store, "freight_loads", "LD")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO freight_loads(reference, origin_terminal, destination_terminal, "
-            "planned_on, capacity_kg, status, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, 'open', ?, ?)",
-            (
-                reference,
-                origin.code,
-                destination.code,
-                day,
-                capacity,
-            ),
+            "freight_loads",
             (
                 "freight.load_create",
                 "freight_load",
                 reference,
                 f"{origin.code}->{destination.code}",
             ),
+            reference,
+            origin_terminal=origin.code,
+            destination_terminal=destination.code,
+            planned_on=day,
+            capacity_kg=capacity,
+            status="open",
         )
     return get_load(store, reference)
 

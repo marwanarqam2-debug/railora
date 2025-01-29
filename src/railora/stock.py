@@ -24,6 +24,7 @@ from railora import (
     values,
 )
 from railora.errors import ConflictError, NotFoundError, StateError, Transitions, require_transition
+from railora.records import insert_register, store_filter
 from railora.store import Store
 from railora.values import require_choice, require_code, require_int_range
 
@@ -138,32 +139,28 @@ def add_unit(
         home = network.get_station(store, home_station)
         if store.fetchone("SELECT id FROM stock_units WHERE code = ?", (unit_code,)):
             raise ConflictError(f"unit {unit_code} already exists", code="unit_exists")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO stock_units(code, kind, power, seats, capacity_kg, max_speed_kmh, "
-            "home_station, status, regenerative, length_m, axle_load_tenths_t, "
-            "gauge_mm, height_mm, collector_kind, supply_voltage_v, max_current_a, "
-            "rated_power_kw, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, 'available', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                unit_code,
-                unit_kind,
-                unit_power,
-                seat_count,
-                capacity,
-                speed,
-                home.code,
-                int(regenerative),
-                length,
-                axle,
-                gauge,
-                height,
-                collector,
-                voltage,
-                current,
-                rated,
-            ),
+            "stock_units",
             ("stock.add", "stock_unit", unit_code, unit_kind),
+            code=unit_code,
+            kind=unit_kind,
+            power=unit_power,
+            seats=seat_count,
+            capacity_kg=capacity,
+            max_speed_kmh=speed,
+            home_station=home.code,
+            status="available",
+            regenerative=int(regenerative),
+            length_m=length,
+            axle_load_tenths_t=axle,
+            gauge_mm=gauge,
+            height_mm=height,
+            collector_kind=collector,
+            supply_voltage_v=voltage,
+            max_current_a=current,
+            rated_power_kw=rated,
         )
     return get_unit(store, unit_code)
 
@@ -178,7 +175,7 @@ get_unit = records.key_getter(
 
 def unit_filter(column: str, keyword: str = "unit_code") -> records.StoreFilterSpec:
     """A list filter naming a stock unit, validated against the register."""
-    return records.store_filter(
+    return store_filter(
         keyword, column, lambda store, code: get_unit(store, code).code if code else None
     )
 

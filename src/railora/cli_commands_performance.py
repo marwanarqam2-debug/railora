@@ -48,7 +48,7 @@ PERFORMANCE_COMMANDS: dict[str, handlers.Handler] = {
             args.responsibility,
             args.minutes,
             incident_id=args.incident,
-            note=args.note or "",
+            note=args.note,
         ),
     ).to_dict(),
     "attributions": handlers.listed_kwargs(
@@ -126,7 +126,7 @@ PERFORMANCE_COMMANDS: dict[str, handlers.Handler] = {
     "plan-activate": handlers.transition_handler(plans.transition_plan, "active"),
     "plan-complete": handlers.transition_handler(plans.transition_plan, "completed"),
     "plan-abandon": lambda args, store: plans.transition_plan(
-        store, args.actor, args.reference, "abandoned", outcome_note=args.note or ""
+        store, args.actor, args.reference, "abandoned", outcome_note=args.note
     ).to_dict(),
     "action-add": lambda args, store: plans.add_action(
         store,

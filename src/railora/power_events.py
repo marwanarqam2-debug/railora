@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 from railora import electrification, records, values
 from railora.errors import ConflictError, ValidationError, require_transition
+from railora.records import insert_register, store_filter
 from railora.store import Store
 
 EVENT_KINDS = (
@@ -100,7 +101,7 @@ list_events = records.list_factory(
     _event_from_row,
     "p.occurred_on, p.occurred_min, p.reference",
     (
-        records.store_filter(
+        store_filter(
             "electrical_code",
             "p.electrical_code",
             lambda store, code: electrification.electrical_code_or_none(store, code),
@@ -176,25 +177,23 @@ def record_event(
             store, "disruptions", disruption_reference, "disruption", "disruption_not_found"
         )
         event_reference = records.new_reference(store, "power_events", "PE")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO power_events(reference, electrical_code, kind, occurred_on, "
-            "occurred_min, severity, delay_min, incident_id, disruption_id, description, "
-            "status, reported_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)",
-            (
-                event_reference,
-                event_section.code,
-                event_kind,
-                event_day.isoformat(),
-                event_minute,
-                event_severity,
-                event_delay_min,
-                linked_incident_id,
-                linked_disruption_id,
-                event_description,
-            ),
+            "power_events",
             ("power.event", "power_event", event_reference, f"{event_kind} {event_section.code}"),
+            reference=event_reference,
+            electrical_code=event_section.code,
+            kind=event_kind,
+            occurred_on=event_day.isoformat(),
+            occurred_min=event_minute,
+            severity=event_severity,
+            delay_min=event_delay_min,
+            incident_id=linked_incident_id,
+            disruption_id=linked_disruption_id,
+            description=event_description,
+            status="open",
+            stamp=("reported_by", "created_at"),
         )
         darkened_status = "isolated" if event_kind in _DARKENING else "degraded"
         if event_section.status == "energised" or darkened_status == "isolated":

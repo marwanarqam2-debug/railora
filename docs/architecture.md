@@ -126,11 +126,13 @@ Rules that hold across the codebase:
   database newer than the build is refused, never guessed at.
   Shipped migration text is never edited; a correction is a new
   version.
-- **SQL values are always bound parameters.** Identifiers reach SQL text
-  only through closed allowlists (the reference-table tuple in
-  `records.py`, literal column names in listing factories) that
-  raise a typed error otherwise. Optional filters are nullable
-  bound parameters, not assembled SQL.
+- **SQL values are always bound parameters.** Identifiers assembled
+  into SQL text are checked at runtime against the live schema
+  allowlist (`Store.require_table_columns`: the table must exist
+  and every column must belong to it) or a closed tuple (the
+  reference-table tuple in `records.py`), raising a typed error
+  otherwise. Optional filters are nullable bound parameters, not
+  assembled SQL.
 - **Lifecycle transitions are declared, not restated.** A
   register's state machine is a `records.TransitionSpec` --
   statuses, transition table, table name, label and audit words

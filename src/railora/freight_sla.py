@@ -29,6 +29,7 @@ from railora import (
     wagon_cycles,
 )
 from railora.errors import ConflictError, StateError, Transitions
+from railora.records import choice_filters, insert_register, money_fields
 from railora.store import Store
 
 METRICS = ("on_time_percent", "transit_days", "wagon_supply_percent")
@@ -70,7 +71,7 @@ class ServiceLevel(records.ReferencedRecord):
         return {
             "target": round(self.target_tenths / 10, 1),
             "target_tenths": self.target_tenths,
-            **records.money_presentation(
+            **money_fields(
                 penalty_per_point=self.penalty_cents_per_point,
                 bonus_per_point=self.bonus_cents_per_point,
             ),
@@ -87,7 +88,7 @@ list_slas = records.list_factory(
     "customer_code, reference",
     (
         records.code_filter("customer_code", "customer_code", field="customer code"),
-        *records.choice_filters(("status", "status", SLA_STATUSES), ("metric", "metric", METRICS)),
+        *choice_filters(("status", "status", SLA_STATUSES), ("metric", "metric", METRICS)),
     ),
 )
 
@@ -159,23 +160,21 @@ def create_sla(store: Store, actor: str | None, draft: SlaDraft) -> ServiceLevel
                 code="sla_overlap",
             )
         reference = records.new_reference(store, "freight_service_levels", "SLA")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "freight_service_levels",
-            {
-                "reference": reference,
-                "customer_code": customer.code,
-                "origin_terminal": origin,
-                "destination_terminal": destination,
-                "metric": metric,
-                "target_tenths": target,
-                "penalty_cents_per_point": penalty,
-                "bonus_cents_per_point": bonus,
-                "starts_on": starts.isoformat(),
-                "ends_on": ends.isoformat(),
-            },
             ("wagon.sla_create", "freight_service_level", reference, f"{customer.code} {metric}"),
+            reference,
+            customer_code=customer.code,
+            origin_terminal=origin,
+            destination_terminal=destination,
+            metric=metric,
+            target_tenths=target,
+            penalty_cents_per_point=penalty,
+            bonus_cents_per_point=bonus,
+            starts_on=starts.isoformat(),
+            ends_on=ends.isoformat(),
         )
     return get_sla(store, reference)
 
@@ -284,7 +283,7 @@ class SlaAssessment(records.ReferencedRecord):
         return {
             "measured": round(self.measured_tenths / 10, 1),
             "measured_tenths": self.measured_tenths,
-            **records.money_presentation(penalty=self.penalty_cents, bonus=self.bonus_cents),
+            **money_fields(penalty=self.penalty_cents, bonus=self.bonus_cents),
             "net_cents": self.bonus_cents - self.penalty_cents,
         }
 
@@ -341,27 +340,25 @@ def assess_sla(
                 code="sla_already_assessed",
             )
         assessment_reference = records.new_reference(store, "freight_sla_assessments", "SLM")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "freight_sla_assessments",
-            {
-                "reference": assessment_reference,
-                "sla_id": sla.id,
-                "period_from": first.isoformat(),
-                "period_to": last.isoformat(),
-                "sample_count": records.as_int(measured["sample_count"]),
-                "measured_tenths": records.as_int(measured["measured_tenths"]),
-                "breach_count": records.as_int(measured["breach_count"]),
-                "penalty_cents": records.as_int(measured["penalty_cents"]),
-                "bonus_cents": records.as_int(measured["bonus_cents"]),
-            },
             (
                 "wagon.sla_assess",
                 "freight_sla_assessment",
                 assessment_reference,
                 f"{sla.reference} measured {measured['measured']}",
             ),
+            reference=assessment_reference,
+            sla_id=sla.id,
+            period_from=first.isoformat(),
+            period_to=last.isoformat(),
+            sample_count=records.as_int(measured["sample_count"]),
+            measured_tenths=records.as_int(measured["measured_tenths"]),
+            breach_count=records.as_int(measured["breach_count"]),
+            penalty_cents=records.as_int(measured["penalty_cents"]),
+            bonus_cents=records.as_int(measured["bonus_cents"]),
         )
     return get_assessment(store, assessment_reference)
 

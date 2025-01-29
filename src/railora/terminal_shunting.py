@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 import railora.errors as errors
 from railora import crew, depots, freight_terminals, records, values, wagons
+from railora.records import insert_register
 from railora.store import Store, utc_now_iso
 
 LINK_STATUSES = ("open", "closed")
@@ -88,20 +89,18 @@ def add_link(
                 f"link {link_code} already exists at {terminal.code}", code="shunt_link_exists"
             )
         reference = records.new_reference(store, "terminal_shunt_links", "TSH")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "terminal_shunt_links",
-            {
-                "reference": reference,
-                "terminal_code": terminal.code,
-                "code": link_code,
-                "name": link_name,
-                "depot_code": depot,
-                "capacity_wagons": capacity,
-                "max_length_m": max_length,
-            },
             ("wagon.shunt_link_add", "terminal_shunt_link", reference, terminal.code),
+            reference,
+            terminal_code=terminal.code,
+            code=link_code,
+            name=link_name,
+            depot_code=depot,
+            capacity_wagons=capacity,
+            max_length_m=max_length,
         )
     return get_link(store, reference)
 
@@ -259,23 +258,21 @@ def plan_job(store: Store, actor: str | None, link_reference: str, draft: JobDra
                     code="shunt_crew_overlap",
                 )
         reference = records.new_reference(store, "terminal_shunt_jobs", "TSJ")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "terminal_shunt_jobs",
-            {
-                "reference": reference,
-                "link_id": link.id,
-                "unit_id": unit.id,
-                "direction": direction,
-                "planned_on": day.isoformat(),
-                "starts_min": start,
-                "ends_min": end,
-                "driver_code": driver.code,
-                "shunter_code": shunter.code,
-                "reason": reason,
-            },
             ("wagon.shunt_plan", "terminal_shunt_job", reference, f"{unit.code} {direction}"),
+            reference,
+            link_id=link.id,
+            unit_id=unit.id,
+            direction=direction,
+            planned_on=day.isoformat(),
+            starts_min=start,
+            ends_min=end,
+            driver_code=driver.code,
+            shunter_code=shunter.code,
+            reason=reason,
         )
     return get_job(store, reference)
 
@@ -285,7 +282,7 @@ def transition_job(store: Store, actor: str | None, reference: str, target: str)
 
     def guard(who: str, job: ShuntJob, wanted: str) -> None:
         if wanted == "authorised":
-            errors.require_second_person(
+            errors.second_person(
                 who, job.created_by, "a shunt job is authorised by a second person"
             )
 

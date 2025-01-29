@@ -21,6 +21,7 @@ from typing import ClassVar
 
 from railora import depots, network, records, stock, values
 from railora.errors import ConflictError, NotFoundError
+from railora.records import insert_register
 from railora.store import Store
 
 DIAGRAM_KINDS = ("base", "contingency")
@@ -228,25 +229,22 @@ def create_diagram(
                 code="diagram_exists",
             )
         diagram_reference = records.new_reference(store, "unit_diagrams", "DIA")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO unit_diagrams(reference, diagram_date, unit_id, kind, "
-            "disruption_id, status, start_station, end_station, depot_code, "
-            "min_turnaround_min, required_seats, notes, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                diagram_reference,
-                diagram_day.isoformat(),
-                diagram_unit.id,
-                diagram_kind,
-                disruption_id,
-                diagram_start,
-                diagram_end,
-                diagram_depot,
-                turnaround_floor,
-                seats_required,
-                diagram_notes,
-            ),
+            "unit_diagrams",
             ("diagram.create", "unit_diagram", diagram_reference, diagram_unit.code),
+            reference=diagram_reference,
+            diagram_date=diagram_day.isoformat(),
+            unit_id=diagram_unit.id,
+            kind=diagram_kind,
+            disruption_id=disruption_id,
+            status="draft",
+            start_station=diagram_start,
+            end_station=diagram_end,
+            depot_code=diagram_depot,
+            min_turnaround_min=turnaround_floor,
+            required_seats=seats_required,
+            notes=diagram_notes,
         )
     return get_diagram(store, diagram_reference)

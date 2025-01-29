@@ -25,6 +25,7 @@ from typing import ClassVar
 
 from railora import punctuality, records, values
 from railora.errors import ConflictError, Transitions
+from railora.records import choice_filters, insert_register
 from railora.store import Store, utc_now_iso
 
 REGIME_STATUSES = ("draft", "active", "closed")
@@ -89,7 +90,7 @@ list_regimes = records.list_factory(
     _from_row,
     "period_from, scope_kind, scope_code, reference",
     (
-        *records.choice_filters(
+        *choice_filters(
             ("status", "status", REGIME_STATUSES),
             ("scope_kind", "scope_kind", punctuality.SCOPE_KINDS),
         ),
@@ -138,31 +139,24 @@ def create_regime(store: Store, actor: str | None, draft: RegimeDraft) -> Perfor
     penalty = values.int_range(draft.penalty_cents_per_point, "penalty_per_point", 0, 100_000_000)
     with store.mutation(actor) as who:
         reference = records.new_reference(store, "performance_regimes", "REG")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO performance_regimes(reference, name, scope_kind, "
-            "scope_code, period_from, period_to, ppm_threshold_min, "
-            "target_right_time_tenths, target_ppm_tenths, "
-            "max_cancellation_tenths, max_mean_delay_tenths, "
-            "bonus_cents_per_point, penalty_cents_per_point, "
-            "created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                name,
-                scope.kind,
-                scope.code,
-                first.isoformat(),
-                last.isoformat(),
-                threshold,
-                right_time,
-                ppm,
-                cancellations,
-                mean_delay,
-                bonus,
-                penalty,
-            ),
+            "performance_regimes",
             ("regime.create", "performance_regime", reference, f"{scope.label} {name}"),
+            reference,
+            name=name,
+            scope_kind=scope.kind,
+            scope_code=scope.code,
+            period_from=first.isoformat(),
+            period_to=last.isoformat(),
+            ppm_threshold_min=threshold,
+            target_right_time_tenths=right_time,
+            target_ppm_tenths=ppm,
+            max_cancellation_tenths=cancellations,
+            max_mean_delay_tenths=mean_delay,
+            bonus_cents_per_point=bonus,
+            penalty_cents_per_point=penalty,
         )
     return get_regime(store, reference)
 

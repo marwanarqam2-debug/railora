@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 from railora import network, records, values
 from railora.errors import ConflictError, Transitions
+from railora.records import insert_register
 from railora.store import Store, utc_now_iso
 from railora.values import parse_date, require_choice, require_int_range
 
@@ -244,25 +245,21 @@ def plan_control(
                 code="crowd_control_overlap",
             )
         reference = records.new_reference(store, "crowd_controls", "CT")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO crowd_controls(reference, station_code, kind, area, "
-            "starts_on, starts_min, ends_min, reason, disruption_id, "
-            "assistance_note, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                control_station,
-                chosen_kind,
-                chosen_area,
-                day,
-                starts,
-                ends,
-                why,
-                disruption,
-                note,
-            ),
+            "crowd_controls",
             ("crowd.control.plan", "crowd_control", reference, chosen_kind),
+            reference,
+            station_code=control_station,
+            kind=chosen_kind,
+            area=chosen_area,
+            starts_on=day,
+            starts_min=starts,
+            ends_min=ends,
+            reason=why,
+            disruption_id=disruption,
+            assistance_note=note,
         )
     return get_control(store, reference)
 

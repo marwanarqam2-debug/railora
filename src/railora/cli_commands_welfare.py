@@ -23,7 +23,7 @@ def _check_transition(target: str) -> handlers.Handler:
         target,
         outcome=getattr(args, "outcome", None),
         on_date=args.on_date,
-        note=args.note or "",
+        note=args.note,
     ).to_dict()
 
 
@@ -76,7 +76,7 @@ def _assess(args: argparse.Namespace, store: Store) -> object:
         subject=args.subject or "",
         score_percent=args.score,
         certification_id=args.certificate,
-        note=args.note or "",
+        note=args.note,
     )
     return competence.record_assessment(store, args.actor, draft).to_dict()
 
@@ -138,7 +138,7 @@ WELFARE_COMMANDS: dict[str, handlers.Handler] = {
         phased_return_days=args.phased_days or 0,
     ).to_dict(),
     "case-close": lambda args, store: crew_welfare.transition_support_case(
-        store, args.actor, args.reference, "closed", note=args.note or ""
+        store, args.actor, args.reference, "closed", note=args.note
     ).to_dict(),
     "check-schedule": _schedule_check,
     "checks": handlers.listed_kwargs(

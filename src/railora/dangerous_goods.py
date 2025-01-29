@@ -24,6 +24,7 @@ from itertools import combinations
 
 from railora import freight_flows, records, values, wagons
 from railora.errors import ConflictError, StateError
+from railora.records import choice_filters, insert_register
 from railora.store import Store
 
 HAZARD_CLASSES = freight_flows.HAZARD_CLASSES
@@ -55,7 +56,7 @@ list_rules = records.list_factory(
     "SELECT * FROM dg_segregation_rules ",
     _rule_from_row,
     "hazard_a, hazard_b",
-    (*records.choice_filters(("status", "status", RULE_STATUSES), ("rule", "rule", RULE_KINDS)),),
+    (*choice_filters(("status", "status", RULE_STATUSES), ("rule", "rule", RULE_KINDS)),),
 )
 
 
@@ -109,19 +110,17 @@ def add_rule(
                 code="segregation_rule_exists",
             )
         reference = records.new_reference(store, "dg_segregation_rules", "DGR")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "dg_segregation_rules",
-            {
-                "reference": reference,
-                "hazard_a": first,
-                "hazard_b": second,
-                "rule": kind,
-                "separation_wagons": separation,
-                "note": remark,
-            },
             ("wagon.dg_rule_add", "dg_segregation_rule", reference, f"{first}/{second} {kind}"),
+            reference,
+            hazard_a=first,
+            hazard_b=second,
+            rule=kind,
+            separation_wagons=separation,
+            note=remark,
         )
     return get_rule(store, reference)
 

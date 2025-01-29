@@ -18,9 +18,10 @@ from railora.errors import (
     ConflictError,
     StateError,
     ValidationError,
-    require_second_person,
     require_transition,
+    second_person,
 )
+from railora.records import insert_register, store_filter
 from railora.store import Store
 
 PERMIT_STATUSES = ("requested", "approved", "active", "surrendered", "cancelled")
@@ -78,7 +79,7 @@ list_permits = records.list_factory(
     _permit_from_row,
     "i.id",
     (
-        records.store_filter(
+        store_filter(
             "electrical_code",
             "i.electrical_code",
             lambda store, code: electrification.electrical_code_or_none(store, code),
@@ -126,13 +127,17 @@ def request_permit(
                 code="permit_possession_state",
             )
         permit_reference = records.new_reference(store, "isolation_permits", "IP")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO isolation_permits(reference, electrical_code, possession_id, "
-            "reason, status, requested_by, created_at) "
-            "VALUES (?, ?, ?, ?, 'requested', ?, ?)",
-            (permit_reference, permit_section.code, permit_possession.id, permit_reason),
+            "isolation_permits",
             ("power.permit_request", "isolation_permit", permit_reference, permit_section.code),
+            reference=permit_reference,
+            electrical_code=permit_section.code,
+            possession_id=permit_possession.id,
+            reason=permit_reason,
+            status="requested",
+            stamp=("requested_by", "created_at"),
         )
     return get_permit(store, permit_reference)
 
@@ -173,7 +178,7 @@ def transition_permit(
         )
         permit_electrical = electrification.get_electrical(store, moving_permit.electrical_code)
         if target_status == "approved":
-            require_second_person(
+            second_person(
                 who,
                 moving_permit.requested_by,
                 "an isolation permit must be approved by someone other than its requester",
@@ -209,7 +214,7 @@ def transition_permit(
             )
             electrification.apply_electrical_status(store, permit_electrical.code, "isolated")
         elif target_status == "surrendered":
-            require_second_person(
+            second_person(
                 who,
                 moving_permit.activated_by,
                 "an isolation permit must be surrendered by someone other than who activated it",

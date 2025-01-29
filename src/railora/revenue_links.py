@@ -13,9 +13,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from railora import loyalty, passes, records, revenue, values
+from railora import inventory, loyalty, passes, records, revenue, values
 from railora import revenue_pricing as pricing
 from railora import revenue_quotas as quotas
+from railora.records import money_fields
 from railora.store import Store
 
 TIER_DISCOUNT_BP = {"bronze": 0, "silver": 500, "gold": 1000}
@@ -71,7 +72,7 @@ def member_quote(
         "balance_points": balance["balance_points"],
         "expiring_within_30_days": balance["expiring_within_30_days"],
         "catalogue": journey.catalogue_code.strip().upper(),
-        **records.money_presentation(
+        **money_fields(
             quoted_price=price,
             tier_price=tier_price,
             tier_saving=price - tier_price,
@@ -132,7 +133,7 @@ def pass_comparison(
         "trips_per_week": weekly,
         "expected_trips": expected_trips,
         "break_even_trips": break_even,
-        **records.money_presentation(
+        **money_fields(
             season_pass=pass_cents,
             single_fare=single,
             singles_total=singles_total,
@@ -152,8 +153,6 @@ def quota_inventory(store: Store, reference: str) -> values.Report:
     buckets close while quota remains, the entry promises seats
     inventory will not release. Both disagreements are named.
     """
-    from railora import inventory
-
     quota = quotas.get_quota(store, reference)
     view = inventory.inventory_view(
         store,
@@ -221,7 +220,7 @@ def group_quote(
     return {
         "catalogue": journey.catalogue_code.strip().upper(),
         "party_size": party,
-        **records.money_presentation(
+        **money_fields(
             per_person=int(str(quote["price_cents"])),
             party_total=int(str(quote["party_total_cents"])),
         ),

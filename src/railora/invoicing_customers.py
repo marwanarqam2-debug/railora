@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from railora import records, values
 from railora.errors import ConflictError, StateError
-from railora.records import key_getter
+from railora.records import insert_register, key_getter
 from railora.store import Store
 
 CUSTOMER_STATUSES = ("active", "suspended")
@@ -65,17 +65,16 @@ def add_customer(
             raise ConflictError(
                 f"freight customer {customer_code} already exists", code="customer_exists"
             )
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO freight_customers(code, name, credit_limit_cents, terms_days, "
-            "status, created_by, created_at) VALUES (?, ?, ?, ?, 'active', ?, ?)",
-            (
-                customer_code,
-                customer_name,
-                limit,
-                terms,
-            ),
+            "freight_customers",
             ("freight.customer_add", "freight_customer", customer_code, customer_name),
+            code=customer_code,
+            name=customer_name,
+            credit_limit_cents=limit,
+            terms_days=terms,
+            status="active",
         )
     return get_customer(store, customer_code)
 

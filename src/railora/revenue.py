@@ -18,11 +18,9 @@ product keeps the published code ladder in
 :mod:`railora.ticket_changes`; a policy is how a managed product
 refunds differently, on purpose and on the record.
 
-Dynamic pricing lives in :mod:`railora.revenue_pricing`, quotas and
-corporate accounts beside it, allocation and forecasts in
-:mod:`railora.revenue_allocation`, boards in
-:mod:`railora.revenue_reports`. Money is integer USD cents and
-every share integer basis points, exact and reproducible by hand.
+Dynamic pricing, quotas, corporate accounts, allocation and
+boards live in the sibling revenue modules. Money is integer USD
+cents and every share integer basis points.
 """
 
 from __future__ import annotations
@@ -30,8 +28,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from railora import records, tickets, values
-from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora import observability, records, tickets, values
+from railora.errors import ConflictError, StateError, Transitions
+from railora.records import choice_filters, insert_register, money_fields, store_filter
 from railora.revenue_entry_detail import entry_detail as entry_detail
 from railora.store import Store
 
@@ -122,13 +121,16 @@ def create_policy(store: Store, actor: str | None, code: str, *, name: str) -> R
     with store.mutation(actor) as who:
         if store.fetchone("SELECT code FROM refund_policies WHERE code = ?", (policy_code,)):
             raise ConflictError(f"refund policy {policy_code} already exists", code="policy_exists")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO refund_policies(code, name, status, created_by, created_at) "
-            "VALUES (?, ?, 'draft', ?, ?)",
-            (policy_code, heading),
+            "refund_policies",
             ("revenue.policy_create", "refund_policy", policy_code, heading),
+            code=policy_code,
+            name=heading,
+            status="draft",
         )
+    observability.log_mutation("revenue.policy_created", "refund_policy", policy_code, actor)
     return get_policy(store, policy_code)
 
 
@@ -162,7 +164,7 @@ list_tiers = records.list_factory(
     "SELECT * FROM refund_policy_tiers ",
     _tier_from_row,
     "policy_code, min_hours DESC",
-    (records.store_filter("policy_code", "policy_code", policy_code_or_none),),
+    (store_filter("policy_code", "policy_code", policy_code_or_none),),
 )
 
 
@@ -201,22 +203,20 @@ def add_tier(
                 f"policy {policy.code} already states a rung at {hours}h",
                 code="policy_tier_exists",
             )
-        tier_id = records.insert_register(
+        tier_id = insert_register(
             store,
             who,
             "refund_policy_tiers",
-            {
-                "policy_code": policy.code,
-                "min_hours": hours,
-                "refund_bp": share,
-                "exchange_fee_cents": fee,
-            },
             (
                 "revenue.policy_tier",
                 "refund_policy",
                 policy.code,
                 f"{hours}h refunds {share}bp, exchange fee {values.format_money(fee)}",
             ),
+            policy_code=policy.code,
+            min_hours=hours,
+            refund_bp=share,
+            exchange_fee_cents=fee,
         )
     row = records.require_row(
         store.fetchone("SELECT * FROM refund_policy_tiers WHERE id = ?", (tier_id,)),
@@ -267,9 +267,7 @@ def refund_quote(
         "hours_before": hours,
         "tier_min_hours": tier.min_hours if tier else None,
         "refund_bp": tier.refund_bp if tier else 0,
-        **records.money_presentation(
-            amount=amount, refund=refund, retained=amount - refund, exchange_fee=fee
-        ),
+        **money_fields(amount=amount, refund=refund, retained=amount - refund, exchange_fee=fee),
         "partial": policy.status != "active",
     }
 
@@ -283,31 +281,37 @@ def set_policy_status(store: Store, actor: str | None, code: str, target: str) -
     entries stop quoting it and say so -- because blocking
     retirement would keep a bad promise live.
     """
-    wanted = values.require_choice(target, LIFECYCLE_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        policy = get_policy(store, code)
-        require_transition(f"refund policy {policy.code}", policy.status, wanted, _LIFECYCLE)
-        extra: dict[str, object] = {}
-        if wanted == "active":
-            if who == policy.created_by:
-                raise ConflictError(
-                    f"policy {policy.code} was stated by {who}; activation takes a second person",
-                    code="segregation_of_duties",
-                )
-            if not policy.tier_count:
-                raise StateError(
-                    f"refund policy {policy.code} states no tiers; "
-                    "state the ladder before activation",
-                    code="policy_no_tiers",
-                )
-            extra = {"approved_by": who}
-        assignments = ", ".join(f"{column} = ?" for column in {"status": wanted, **extra})
-        store.execute(
-            f"UPDATE refund_policies SET {assignments} WHERE code = ?",  # noqa: S608
-            (*{"status": wanted, **extra}.values(), policy.code),
-        )
-        store.audit(who, f"revenue.policy_{wanted}", "refund_policy", policy.code, policy.name)
-    return get_policy(store, code)
+
+    def guard(who: str, policy: RefundPolicy, wanted: str) -> None:
+        if wanted != "active":
+            return
+        if who == policy.created_by:
+            raise ConflictError(
+                f"policy {policy.code} was stated by {who}; activation takes a second person",
+                code="segregation_of_duties",
+            )
+        if not policy.tier_count:
+            raise StateError(
+                f"refund policy {policy.code} states no tiers; state the ladder before activation",
+                code="policy_no_tiers",
+            )
+
+    refund_policy_spec = records.TransitionSpec.code(
+        LIFECYCLE_STATUSES,
+        _LIFECYCLE,
+        "refund_policies",
+        "refund policy",
+        "revenue.policy",
+    )
+    return refund_policy_spec.move_code(
+        store,
+        actor,
+        target,
+        lambda: get_policy(store, code),
+        lambda policy, _w: policy.name,
+        guard,
+        lambda who, _p, w: {"approved_by": who} if w == "active" else {},
+    )
 
 
 @dataclass(frozen=True)
@@ -366,7 +370,7 @@ list_entries = records.list_factory(
     _entry_from_row,
     "c.code",
     (
-        *records.choice_filters(
+        *choice_filters(
             ("status", "c.status", LIFECYCLE_STATUSES),
             ("channel", "c.channel", CHANNELS),
             ("travel_class", "c.travel_class", CLASS_SCOPES, "class"),
@@ -426,32 +430,30 @@ def create_entry(store: Store, actor: str | None, draft: CatalogueDraft) -> Cata
             raise ConflictError(
                 f"catalogue entry {entry_code} already exists", code="catalogue_exists"
             )
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO fare_catalogue(code, fare_code, title, channel, travel_class, "
-            "valid_from, valid_to, advance_min_days, advance_max_days, discount_bp, "
-            "refund_policy_code, status, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)",
-            (
-                entry_code,
-                fare.code,
-                title,
-                channel,
-                scope,
-                first.isoformat(),
-                last.isoformat(),
-                advance_min,
-                advance_max,
-                discount,
-                policy.code if policy else None,
-            ),
+            "fare_catalogue",
             (
                 "revenue.catalogue_create",
                 "fare_catalogue",
                 entry_code,
                 f"{fare.code} via {channel} {first}..{last} at -{discount}bp",
             ),
+            code=entry_code,
+            fare_code=fare.code,
+            title=title,
+            channel=channel,
+            travel_class=scope,
+            valid_from=first.isoformat(),
+            valid_to=last.isoformat(),
+            advance_min_days=advance_min,
+            advance_max_days=advance_max,
+            discount_bp=discount,
+            refund_policy_code=policy.code if policy else None,
+            status="draft",
         )
+    observability.log_mutation("revenue.catalogue_created", "fare_catalogue", entry_code, actor)
     return get_entry(store, entry_code)
 
 
@@ -465,42 +467,48 @@ def set_entry_status(
     is not itself active -- selling against a draft promise is how
     refund disputes start.
     """
-    wanted = values.require_choice(target, LIFECYCLE_STATUSES, field="status")
     judged = values.date_or_today(on_date, field="on")
-    with store.mutation(actor) as who:
-        entry = get_entry(store, code)
-        require_transition(f"catalogue entry {entry.code}", entry.status, wanted, _LIFECYCLE)
-        extra: dict[str, object] = {}
-        if wanted == "active":
-            if who == entry.created_by:
-                raise ConflictError(
-                    f"catalogue entry {entry.code} was drafted by {who}; "
-                    "activation takes a second person",
-                    code="segregation_of_duties",
-                )
-            if entry.valid_to < judged.isoformat():
+
+    def guard(who: str, entry: CatalogueEntry, wanted: str) -> None:
+        if wanted != "active":
+            return
+        if who == entry.created_by:
+            raise ConflictError(
+                f"catalogue entry {entry.code} was drafted by {who}; "
+                "activation takes a second person",
+                code="segregation_of_duties",
+            )
+        if entry.valid_to < judged.isoformat():
+            raise StateError(
+                f"catalogue entry {entry.code} ended {entry.valid_to}; "
+                "an expired offer cannot go on sale",
+                code="catalogue_expired",
+            )
+        if entry.refund_policy_code:
+            policy = get_policy(store, entry.refund_policy_code)
+            if policy.status != "active":
                 raise StateError(
-                    f"catalogue entry {entry.code} ended {entry.valid_to}; "
-                    "an expired offer cannot go on sale",
-                    code="catalogue_expired",
+                    f"refund policy {policy.code} is {policy.status}; "
+                    "activate the promise before selling against it",
+                    code="policy_not_active",
                 )
-            if entry.refund_policy_code:
-                policy = get_policy(store, entry.refund_policy_code)
-                if policy.status != "active":
-                    raise StateError(
-                        f"refund policy {policy.code} is {policy.status}; "
-                        "activate the promise before selling against it",
-                        code="policy_not_active",
-                    )
-            extra = {"approved_by": who}
-        columns = {"status": wanted, **extra}
-        assignments = ", ".join(f"{column} = ?" for column in columns)
-        store.execute(
-            f"UPDATE fare_catalogue SET {assignments} WHERE code = ?",  # noqa: S608
-            (*columns.values(), entry.code),
-        )
-        store.audit(who, f"revenue.catalogue_{wanted}", "fare_catalogue", entry.code, entry.title)
-    return get_entry(store, code)
+
+    fare_catalogue_spec = records.TransitionSpec.code(
+        LIFECYCLE_STATUSES,
+        _LIFECYCLE,
+        "fare_catalogue",
+        "catalogue entry",
+        "revenue.catalogue",
+    )
+    return fare_catalogue_spec.move_code(
+        store,
+        actor,
+        target,
+        lambda: get_entry(store, code),
+        lambda entry, _w: entry.title,
+        guard,
+        lambda who, _e, w: {"approved_by": who} if w == "active" else {},
+    )
 
 
 def eligibility_reasons(

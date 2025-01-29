@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from railora import network, records, values
 from railora import revenue_allocation as allocation
 from railora.errors import ConflictError
+from railora.records import choice_filters, insert_register, money_fields
 from railora.revenue_allocation_base import (
     _FORECAST_TRANSITIONS,
     _SURVEY_TRANSITIONS,
@@ -54,7 +55,7 @@ list_forecasts = records.list_factory(
     _forecast_from_row,
     "period_from, reference",
     (
-        *records.choice_filters(
+        *choice_filters(
             ("status", "status", FORECAST_STATUSES),
             ("basis", "basis", FORECAST_BASES),
         ),
@@ -85,27 +86,25 @@ def create_forecast(store: Store, actor: str | None, draft: ForecastDraft) -> Re
     note = values.note_text(draft.note)
     with store.mutation(actor) as who:
         reference = records.new_reference(store, "revenue_forecasts", "FCT")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "revenue_forecasts",
-            {
-                "reference": reference,
-                "period_from": first,
-                "period_to": last,
-                "basis": basis,
-                "expected_tickets": expected_tickets,
-                "expected_cents": expected,
-                "confidence_bp": confidence,
-                "status": "draft",
-                "note": note,
-            },
             (
                 "revenue.forecast_create",
                 "revenue_forecast",
                 reference,
                 f"{basis} {first}..{last} {values.format_money(expected)}",
             ),
+            reference,
+            period_from=first,
+            period_to=last,
+            basis=basis,
+            expected_tickets=expected_tickets,
+            expected_cents=expected,
+            confidence_bp=confidence,
+            status="draft",
+            note=note,
         )
     return get_forecast(store, reference)
 
@@ -146,7 +145,7 @@ def forecast_view(store: Store, reference: str) -> values.Report:
     return {
         **forecast.to_dict(),
         "actual_tickets": actual_tickets,
-        **records.money_presentation(actual=actual_cents),
+        **money_fields(actual=actual_cents),
         **variance,
         "accuracy_bp": accuracy_bp,
         "confidence_met": (accuracy_bp is not None and accuracy_bp >= forecast.confidence_bp),
@@ -183,7 +182,7 @@ class EvasionSurvey(records.ReferencedRecord):
         return {
             **super().presentation_extra(),
             "invalid_rate_bp": self.invalid_rate_bp,
-            **records.money_presentation(estimated_loss=self.estimated_loss_cents),
+            **money_fields(estimated_loss=self.estimated_loss_cents),
         }
 
 
@@ -233,26 +232,24 @@ def record_survey(store: Store, actor: str | None, draft: SurveyDraft) -> Evasio
             network.get_station(store, draft.station_code).code if draft.station_code else None
         )
         reference = records.new_reference(store, "evasion_surveys", "EVS")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "evasion_surveys",
-            {
-                "reference": reference,
-                "surveyed_on": surveyed.isoformat(),
-                "station_code": station,
-                "checked_count": checked,
-                "invalid_count": invalid,
-                "average_fare_cents": average,
-                "status": "recorded",
-                "note": note,
-            },
             (
                 "revenue.survey_record",
                 "evasion_survey",
                 reference,
                 f"{invalid}/{checked} invalid on {surveyed}",
             ),
+            reference,
+            surveyed_on=surveyed.isoformat(),
+            station_code=station,
+            checked_count=checked,
+            invalid_count=invalid,
+            average_fare_cents=average,
+            status="recorded",
+            note=note,
         )
     return get_survey(store, reference)
 

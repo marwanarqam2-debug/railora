@@ -18,6 +18,7 @@ from datetime import date
 
 from railora import network, records, stock, timetable, values
 from railora.errors import ConflictError, StateError, ValidationError
+from railora.records import insert_register
 from railora.store import Store
 
 COMPONENT_KINDS = ("engine", "bogie", "brake", "wheelset", "door", "hvac", "battery")
@@ -176,25 +177,24 @@ def install_component(
                 f"component serial {serial_text} is already installed",
                 code="component_serial_installed",
             )
-        component_id = store.insert_audited(
+        component_id = insert_register(
+            store,
             who,
-            "INSERT INTO unit_components(unit_id, kind, serial, status, installed_on, "
-            "life_km, life_days, installed_by, installed_at) "
-            "VALUES (?, ?, ?, 'installed', ?, ?, ?, ?, ?)",
-            (
-                install_unit.id,
-                chosen_kind,
-                serial_text,
-                installed.isoformat(),
-                km_limit,
-                day_limit,
-            ),
+            "unit_components",
             (
                 "stock.component_install",
                 "stock_unit",
                 install_unit.code,
                 f"{chosen_kind} {serial_text}",
             ),
+            unit_id=install_unit.id,
+            kind=chosen_kind,
+            serial=serial_text,
+            status="installed",
+            installed_on=installed.isoformat(),
+            life_km=km_limit,
+            life_days=day_limit,
+            stamp=("installed_by", "installed_at"),
         )
     return component_view(store, get_component(store, component_id))
 

@@ -20,6 +20,7 @@ from railora import revenue_corporate as corporate
 from railora import revenue_pricing as pricing
 from railora import revenue_quotas as quotas
 from railora import revenue_reports as reports
+from railora.records import money_fields
 from railora.store import Store
 
 
@@ -118,7 +119,7 @@ def _allocation_lines(store: Store) -> list[values.Report]:
         (),
     )
     for line in lines:
-        line.update(records.money_presentation(amount=int(str(line["amount_cents"]))))
+        line.update(money_fields(amount=int(str(line["amount_cents"]))))
     return lines
 
 

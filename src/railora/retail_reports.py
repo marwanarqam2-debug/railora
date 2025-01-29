@@ -16,6 +16,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from railora import leases, records, retail, values
+from railora.records import money_fields
 from railora.store import Store
 
 
@@ -102,7 +103,7 @@ def rent_roll(store: Store, day: date, *, expiring_within_days: int = 90) -> val
             "unit": lease.unit_code,
             "tenant": lease.tenant_code,
             "ends_on": lease.ends_on,
-            **records.money_presentation(rent_monthly=monthly),
+            **money_fields(rent_monthly=monthly),
             "annualised_cents": monthly * 12,
         }
         rows.append(row)
@@ -117,7 +118,7 @@ def rent_roll(store: Store, day: date, *, expiring_within_days: int = 90) -> val
     return {
         "leases": rows,
         "live_leases": len(rows),
-        **records.money_presentation(monthly_rent=monthly_total, deposit_held=held_total),
+        **money_fields(monthly_rent=monthly_total, deposit_held=held_total),
         "annualised_cents": monthly_total * 12,
         "expiring_within_days": horizon,
         "expiring": expiring,
@@ -167,7 +168,7 @@ def arrears_report(store: Store, day: date) -> values.Report:
                 "period": row["period"],
                 "due_on": row["due_on"],
                 "days_overdue": (day - date.fromisoformat(str(row["due_on"]))).days,
-                **records.money_presentation(balance=balance),
+                **money_fields(balance=balance),
                 "deposit_held_cents": int(row["deposit_held_cents"]),
                 "deposit_covers": int(row["deposit_held_cents"]) >= balance,
             }
@@ -176,9 +177,9 @@ def arrears_report(store: Store, day: date) -> values.Report:
     return {
         "overdue": arrears_entries,
         "tenants": [
-            {"tenant": code, **records.money_presentation(owed=cents)}
+            {"tenant": code, **money_fields(owed=cents)}
             for code, cents in sorted(by_tenant.items(), key=lambda item: -item[1])
         ],
-        **records.money_presentation(total_overdue=total),
+        **money_fields(total_overdue=total),
         "partial": bool(arrears_entries),
     }

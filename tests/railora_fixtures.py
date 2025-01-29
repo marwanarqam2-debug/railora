@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 import tempfile
 import unittest
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from io import StringIO
@@ -208,6 +208,11 @@ class RailoraTestCase(unittest.TestCase):
             framing.append("--json")
         code = cli_main([*framing, *argv], out=out, err=err)
         return code, out.getvalue(), err.getvalue()
+
+    def assert_refused(self, code: str, call: Callable[[], object]) -> None:
+        """Assert one call is refused with exactly this error code."""
+        with self.assert_error(code):
+            call()
 
     @contextmanager
     def assert_error(self, code: str) -> Iterator[None]:

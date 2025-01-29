@@ -20,6 +20,7 @@ from railora import capital_funding as funding
 from railora import capital_lifecycle as lifecycle
 from railora import capital_reports as reports
 from railora import capital_scoring as scoring
+from railora.records import money_fields
 from railora.store import Store
 
 
@@ -152,7 +153,7 @@ def forecast(store: Store, programme_code: str, *, day: date) -> values.Report:
         "elapsed_days": elapsed_days,
         "year_days": year_days,
         "basis": "straight-line burn rate, no seasonality",
-        **records.money_presentation(
+        **money_fields(
             spent_ytd=spent_ytd,
             projected_year_end=projected,
             allocatable=year.allocatable_cents,

@@ -11,11 +11,12 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from railora import records, revenue, values
+from railora import revenue, values
 from railora import revenue_allocation as allocation
 from railora import revenue_corporate as corporate
 from railora import revenue_quotas as quotas
 from railora.errors import ValidationError
+from railora.records import money_fields
 from railora.revenue_scenario_base import _bounded, _entry_quote, elasticity_scenario
 from railora.store import Store
 
@@ -155,7 +156,7 @@ def corporate_limit_scenario(store: Store, account_code: str, *, cover_days: int
         "history_from": first,
         "history_to": last,
         "cover_days": cover,
-        **records.money_presentation(
+        **money_fields(
             charged_total=total,
             average_daily=daily,
             current_limit=account.credit_limit_cents,
@@ -193,7 +194,7 @@ def allocation_preview(store: Store, *, period_from: str, period_to: str) -> val
         **values.range_fields(first, last),
         "covering_share_bp": covering,
         "operators": len(agreements),
-        **records.money_presentation(retained_total=total),
+        **money_fields(retained_total=total),
         "lines": lines,
         "partial": covering != 10000,
     }
@@ -230,7 +231,7 @@ def inspection_plan(
         "invalid_rate_bp": invalid * 10000 // checked if checked else None,
         "target_rate_bp": target,
         "excess_invalid": excess,
-        **records.money_presentation(estimated_loss=loss, improvement_value=excess * average_fare),
+        **money_fields(estimated_loss=loss, improvement_value=excess * average_fare),
         "partial": excess > 0 or not surveys,
     }
 
@@ -383,7 +384,7 @@ def operator_history(store: Store, operator_code: str) -> values.Report:
         "operator_status": operator.status,
         "agreements": [agreement.to_dict() for agreement in agreements],
         "settled_lines": settled_lines,
-        **records.money_presentation(
+        **money_fields(
             allocated_total=operator.allocated_cents,
             settled_total=sum(int(str(line["amount_cents"])) for line in settled_lines),
         ),

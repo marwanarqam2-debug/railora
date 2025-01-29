@@ -23,7 +23,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from railora import records, values, weather
-from railora.errors import ConflictError, StateError, ValidationError, require_second_person
+from railora.errors import ConflictError, StateError, ValidationError, second_person
+from railora.records import insert_register, store_filter
 from railora.store import Store
 
 PLAN_KINDS = ("leaf_fall", "winter", "heat", "flood")
@@ -174,32 +175,27 @@ def create_plan(
     with store.mutation(actor) as who:
         if store.fetchone("SELECT code FROM seasonal_plans WHERE code = ?", (plan_code,)):
             raise ConflictError(f"seasonal plan {plan_code} already exists", code="season_exists")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO seasonal_plans(code, kind, name, valid_from, valid_to, status, "
-            "trigger_phenomenon, trigger_severity, adhesion_risk_at_least, "
-            "temp_at_least_tenths, temp_at_most_tenths, gust_at_least_kmh, "
-            "precip_at_least_tenths_mm, speed_cap_kmh, extra_minutes_per_leg, "
-            "treatment_interval_days, created_by, created_at) VALUES "
-            "(?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                plan_code,
-                plan_kind,
-                title,
-                starts.isoformat(),
-                ends.isoformat(),
-                phenomenon,
-                severity,
-                thresholds["adhesion_risk_at_least"],
-                thresholds["temp_at_least_tenths"],
-                thresholds["temp_at_most_tenths"],
-                thresholds["gust_at_least_kmh"],
-                thresholds["precip_at_least_tenths_mm"],
-                cap,
-                extra,
-                interval,
-            ),
+            "seasonal_plans",
             ("weather.season_draft", "seasonal_plan", plan_code, plan_kind),
+            code=plan_code,
+            kind=plan_kind,
+            name=title,
+            valid_from=starts.isoformat(),
+            valid_to=ends.isoformat(),
+            status="draft",
+            trigger_phenomenon=phenomenon,
+            trigger_severity=severity,
+            adhesion_risk_at_least=thresholds["adhesion_risk_at_least"],
+            temp_at_least_tenths=thresholds["temp_at_least_tenths"],
+            temp_at_most_tenths=thresholds["temp_at_most_tenths"],
+            gust_at_least_kmh=thresholds["gust_at_least_kmh"],
+            precip_at_least_tenths_mm=thresholds["precip_at_least_tenths_mm"],
+            speed_cap_kmh=cap,
+            extra_minutes_per_leg=extra,
+            treatment_interval_days=interval,
         )
     return get_plan(store, plan_code)
 
@@ -215,7 +211,7 @@ def transition_plan(store: Store, actor: str | None, code: str, target: str) -> 
                     f"plan {seasons_plan.code} is {seasons_plan.status}, not draft to approve",
                     code="season_state",
                 )
-            require_second_person(who, seasons_plan.created_by, "approval needs a second person")
+            second_person(who, seasons_plan.created_by, "approval needs a second person")
             store.execute(
                 "UPDATE seasonal_plans SET status = 'active', approved_by = ? WHERE code = ?",
                 (who, seasons_plan.code),
@@ -324,18 +320,17 @@ def add_checklist_item(
                 code="season_checklist_duplicate",
             )
         reference = records.new_reference(store, "seasonal_checklist_items", "SC")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO seasonal_checklist_items(reference, plan_code, title, owner, "
-            "due_on, status, created_by, created_at) VALUES (?, ?, ?, ?, ?, 'open', ?, ?)",
-            (
-                reference,
-                seasons_plan.code,
-                heading,
-                responsible,
-                due.isoformat(),
-            ),
+            "seasonal_checklist_items",
             ("weather.checklist_add", "seasonal_plan", seasons_plan.code, heading),
+            reference,
+            plan_code=seasons_plan.code,
+            title=heading,
+            owner=responsible,
+            due_on=due.isoformat(),
+            status="open",
         )
     return get_item(store, reference)
 
@@ -362,9 +357,7 @@ def settle_checklist_item(
                 code="season_checklist_state",
             )
         if wanted == "waived":
-            require_second_person(
-                who, seasons_item.owner, "waiving needs someone other than the owner"
-            )
+            second_person(who, seasons_item.owner, "waiving needs someone other than the owner")
         store.execute(
             "UPDATE seasonal_checklist_items SET status = ?, completed_by = ?, "
             "completed_on = ?, note = ? WHERE id = ?",
@@ -385,7 +378,7 @@ list_checklist = records.list_factory(
     _item_from_row,
     "due_on, reference",
     (
-        records.store_filter(
+        store_filter(
             "plan_code",
             "plan_code",
             lambda store, code: get_plan(store, code).code if code else None,

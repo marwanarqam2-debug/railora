@@ -10,7 +10,7 @@ a second-person act on an unpaid invoice.
 from __future__ import annotations
 
 from railora import invoicing, values
-from railora.errors import ConflictError, StateError, ValidationError, require_second_person
+from railora.errors import ConflictError, StateError, ValidationError, second_person
 from railora.store import Store, utc_now_iso
 
 PAYMENT_METHODS = ("cash", "card", "bank_transfer")
@@ -91,9 +91,7 @@ def credit_note(
     issued = invoicing.day_or_today(issued_on, "issued date")
     with store.mutation(actor) as who:
         invoice = _open_invoice(store, reference, "credit")
-        require_second_person(
-            who, invoice.created_by, "the invoice creator cannot issue its credit note"
-        )
+        second_person(who, invoice.created_by, "the invoice creator cannot issue its credit note")
         _require_within_balance(invoice, amount, "credit", "invoice_overcredit")
         store.execute(
             "INSERT INTO freight_credit_notes(invoice_id, amount_cents, reason, issued_on, "

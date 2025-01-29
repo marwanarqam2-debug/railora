@@ -27,6 +27,7 @@ from railora.demurrage import (
     list_demurrage,
     transition_demurrage,
 )
+from railora.records import choice_filters, insert_register
 from railora.store import Store, utc_now_iso
 from railora.terminal_shunting import (
     JOB_STATUSES,
@@ -138,9 +139,7 @@ list_slots = records.list_factory(
     "s.slot_date, s.starts_min, s.reference",
     (
         records.code_filter("terminal_code", "s.terminal_code", field="terminal code"),
-        *records.choice_filters(
-            ("kind", "s.kind", SLOT_KINDS), ("status", "s.status", SLOT_STATUSES)
-        ),
+        *choice_filters(("kind", "s.kind", SLOT_KINDS), ("status", "s.status", SLOT_STATUSES)),
         records.date_filter("slot_date", "s.slot_date", field="slot date"),
     ),
     group_by="s.id",
@@ -181,20 +180,18 @@ def create_slot(
                 code="slot_overlap",
             )
         reference = records.new_reference(store, "terminal_handling_slots", "TSL")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "terminal_handling_slots",
-            {
-                "reference": reference,
-                "terminal_code": terminal.code,
-                "slot_date": day.isoformat(),
-                "starts_min": start,
-                "ends_min": end,
-                "kind": slot_kind,
-                "capacity_wagons": capacity,
-            },
             ("wagon.slot_create", "terminal_slot", reference, f"{terminal.code} {slot_kind}"),
+            reference,
+            terminal_code=terminal.code,
+            slot_date=day.isoformat(),
+            starts_min=start,
+            ends_min=end,
+            kind=slot_kind,
+            capacity_wagons=capacity,
         )
     return get_slot(store, reference)
 
@@ -309,22 +306,20 @@ def book_slot(
                 )
             assignment_id = assignment.id
         reference = records.new_reference(store, "terminal_slot_bookings", "TSB")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "terminal_slot_bookings",
-            {
-                "reference": reference,
-                "slot_id": slot.id,
-                "assignment_id": assignment_id,
-                "unit_id": unit.id,
-            },
             (
                 "wagon.slot_book",
                 "terminal_slot_booking",
                 reference,
                 f"{unit.code} {slot.reference}",
             ),
+            reference,
+            slot_id=slot.id,
+            assignment_id=assignment_id,
+            unit_id=unit.id,
         )
     return get_booking(store, reference)
 

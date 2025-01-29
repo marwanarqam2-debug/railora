@@ -26,6 +26,7 @@ from typing import ClassVar
 
 from railora import records, running, values
 from railora.errors import ConflictError, StateError, Transitions
+from railora.records import choice_filters, insert_register
 from railora.store import Store, utc_now_iso
 
 #: Running-record delay reasons (minus ``none``: an on-time train
@@ -104,7 +105,7 @@ list_attributions = records.list_factory(
     (
         records.date_filter("on_date", "s.service_date", field="date"),
         records.code_filter("service_code", "s.code", field="service code"),
-        *records.choice_filters(
+        *choice_filters(
             ("status", "a.status", ATTRIBUTION_STATUSES),
             ("cause", "a.cause", ATTRIBUTION_CAUSES),
             ("responsibility", "a.responsibility", RESPONSIBILITIES),
@@ -200,37 +201,30 @@ def propose_attribution(
                 code="attribution_duplicate",
             )
         reference = records.new_reference(store, "delay_attributions", "ATT")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO delay_attributions(reference, running_record_id, "
-            "incident_id, cause, responsibility, minutes, note, "
-            "proposed_by, proposed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                record.id,
-                proposal.incident_id,
-                cause,
-                responsibility,
-                minutes,
-                note,
-            ),
+            "delay_attributions",
             (
                 "attribution.propose",
                 "delay_attribution",
                 reference,
                 f"{record.reference} {minutes}m {cause}/{responsibility}",
             ),
+            reference,
+            running_record_id=record.id,
+            incident_id=proposal.incident_id,
+            cause=cause,
+            responsibility=responsibility,
+            minutes=minutes,
+            note=note,
+            stamp=("proposed_by", "proposed_at"),
         )
     return get_attribution(store, reference)
 
 
 def transition_attribution(
-    store: Store,
-    actor: str | None,
-    reference: str,
-    target: str,
-    *,
-    note: str = "",
+    store: Store, actor: str | None, reference: str, target: str, *, note: str = ""
 ) -> DelayAttribution:
     """Agree, dispute, finalise or withdraw one attribution.
 

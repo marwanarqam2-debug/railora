@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import network, records, signalling_routes, values
-from railora.errors import ConflictError, ValidationError, require_second_person
+from railora.errors import ConflictError, ValidationError, second_person
 from railora.errors import Transitions as StateMap
 from railora.store import Store, utc_now_iso
 
@@ -147,7 +147,7 @@ def authorise_degraded(
             (requester, "degraded working must be authorised by someone other than its requester"),
             (pilot, "the pilotman cannot authorise their own degraded working"),
         ):
-            require_second_person(who, other, wording)
+            second_person(who, other, wording)
         section = network.require_section(store, section_from, section_to)
         if working == "pilotman" and section.tracks != 1:
             raise ConflictError(

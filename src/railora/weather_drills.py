@@ -16,6 +16,7 @@ from datetime import timedelta
 
 from railora import records, values
 from railora.errors import StateError, ValidationError
+from railora.records import insert_register
 from railora.store import Store
 
 SCENARIOS = ("leaf_fall", "winter", "heat", "flood", "fog", "wind")
@@ -67,20 +68,18 @@ def schedule_drill(
             raise ValidationError("a drill needs a title and a named lead", code="drill_text")
         day = values.parse_date(scheduled_on, field="scheduled_on").isoformat()
         reference = records.new_reference(store, "weather_drills", "WD")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO weather_drills(reference, title, scenario, kind, "
-            "scheduled_on, status, lead, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, 'scheduled', ?, ?, ?)",
-            (
-                reference,
-                title.strip(),
-                drill_scenario,
-                drill_kind,
-                day,
-                lead.strip(),
-            ),
+            "weather_drills",
             ("weather.drill_schedule", "weather_drill", reference, drill_scenario),
+            reference,
+            title=title.strip(),
+            scenario=drill_scenario,
+            kind=drill_kind,
+            scheduled_on=day,
+            status="scheduled",
+            lead=lead.strip(),
         )
         return get_drill(store, reference)
 

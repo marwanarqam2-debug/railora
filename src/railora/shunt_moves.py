@@ -19,7 +19,7 @@ from railora.errors import (
     ConflictError,
     StateError,
     Transitions,
-    require_second_person,
+    second_person,
 )
 from railora.errors import require_transition as require_move_transition
 from railora.store import Store, utc_now_iso
@@ -209,9 +209,7 @@ def transition_move(store: Store, actor: str | None, reference: str, target: str
             f"shunt move {move.reference}", move.status, wanted, _MOVE_TRANSITIONS
         )
         if wanted == "authorised":
-            require_second_person(
-                who, move.planned_by, "a shunt move is authorised by a second person"
-            )
+            second_person(who, move.planned_by, "a shunt move is authorised by a second person")
         if wanted == "completed":
             unit = stock.get_unit(store, move.unit_code)
             allocation = _live_allocation(store, move.depot_code, move.from_road, unit)

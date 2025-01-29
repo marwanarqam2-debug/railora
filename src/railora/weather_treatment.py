@@ -23,7 +23,7 @@ from datetime import date, timedelta
 
 from railora import crew, network, records, stock, timetable, values, weather
 from railora import weather_restrictions as restrictions
-from railora.errors import ConflictError, StateError, ValidationError, require_second_person
+from railora.errors import ConflictError, StateError, ValidationError, second_person
 from railora.store import Store, utc_now_iso
 
 TREATMENT_KINDS = ("sanding", "railhead_treatment", "de_icing", "snow_clearing", "leaf_clearing")
@@ -330,9 +330,7 @@ def transition_run(
                 code="treatment_state",
             )
         if wanted == "authorised":
-            require_second_person(
-                who, treatment_run.planned_by, "authorising needs a second person"
-            )
+            second_person(who, treatment_run.planned_by, "authorising needs a second person")
             treatment_section = network.get_section(store, treatment_run.section_id)
             _require_clear(
                 store,

@@ -18,6 +18,7 @@ from datetime import timedelta
 
 from railora import network, records, values
 from railora.errors import ConflictError, Transitions, ValidationError
+from railora.records import insert_register
 from railora.store import Store
 from railora.values import (
     format_clock,
@@ -142,26 +143,23 @@ def add_facility(
                 f"facility {facility_code} already exists at {station_code}",
                 code="facility_exists",
             )
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO station_facilities(station_code, code, kind, name, status, "
-            "capacity, step_free, opens_min, closes_min, inspection_interval_days, "
-            "last_inspected_on, next_inspection_due, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                station_code,
-                facility_code,
-                chosen_kind,
-                facility_name,
-                places,
-                int(bool(step_free) or chosen_kind in STEP_FREE_KINDS),
-                opens,
-                closes,
-                interval,
-                inspected.isoformat() if inspected else None,
-                due.isoformat() if due else None,
-            ),
+            "station_facilities",
             ("facility.add", "facility", f"{station_code}/{facility_code}", chosen_kind),
+            station_code=station_code,
+            code=facility_code,
+            kind=chosen_kind,
+            name=facility_name,
+            status="open",
+            capacity=places,
+            step_free=int(bool(step_free) or chosen_kind in STEP_FREE_KINDS),
+            opens_min=opens,
+            closes_min=closes,
+            inspection_interval_days=interval,
+            last_inspected_on=inspected.isoformat() if inspected else None,
+            next_inspection_due=due.isoformat() if due else None,
         )
     return get_facility(store, station_code, facility_code)
 

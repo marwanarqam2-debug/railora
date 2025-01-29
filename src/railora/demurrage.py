@@ -14,6 +14,7 @@ from datetime import date
 
 import railora.errors as errors
 from railora import records, values, wagon_cycles
+from railora.records import insert_register, money_fields
 from railora.store import Store
 
 DEMURRAGE_STATUSES = ("assessed", "waived", "disputed", "settled")
@@ -110,7 +111,7 @@ def demurrage_quote(
         "dwell_days": dwell,
         "free_days": free,
         "chargeable_days": chargeable,
-        **records.money_presentation(rate_per_day=rate, amount=chargeable * rate),
+        **money_fields(rate_per_day=rate, amount=chargeable * rate),
     }
 
 
@@ -148,26 +149,24 @@ def assess_demurrage(
                 code="demurrage_already_assessed",
             )
         reference = records.new_reference(store, "demurrage_assessments", "DEM")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "demurrage_assessments",
-            {
-                "reference": reference,
-                "assignment_id": assignment.id,
-                "terminal_code": assignment.destination_terminal,
-                "free_days": records.as_int(quote["free_days"]),
-                "chargeable_days": records.as_int(quote["chargeable_days"]),
-                "rate_cents_per_day": records.as_int(quote["rate_per_day_cents"]),
-                "amount_cents": records.as_int(quote["amount_cents"]),
-                "assessed_on": assessed.isoformat(),
-            },
             (
                 "wagon.demurrage_assess",
                 "demurrage_assessment",
                 reference,
                 f"{assignment.reference} {quote['amount']}",
             ),
+            reference,
+            assignment_id=assignment.id,
+            terminal_code=assignment.destination_terminal,
+            free_days=records.as_int(quote["free_days"]),
+            chargeable_days=records.as_int(quote["chargeable_days"]),
+            rate_cents_per_day=records.as_int(quote["rate_per_day_cents"]),
+            amount_cents=records.as_int(quote["amount_cents"]),
+            assessed_on=assessed.isoformat(),
         )
     return get_demurrage(store, reference)
 
@@ -184,7 +183,7 @@ def transition_demurrage(
 
     def guard(who: str, assessment: Demurrage, wanted: str) -> None:
         if wanted == "waived":
-            errors.require_second_person(
+            errors.second_person(
                 who, assessment.created_by, "demurrage is waived by a second person"
             )
 

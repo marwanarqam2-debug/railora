@@ -18,6 +18,8 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from railora import __version__, reports, values
+from railora.events import log_event as log_event
+from railora.events import log_mutation as log_mutation
 from railora.observability_metrics import metrics_text as metrics_text
 from railora.observability_warnings import WARNING_COUNTS
 from railora.store import Store
@@ -44,6 +46,7 @@ class JsonFormatter(logging.Formatter):
             "exit_status",
             "duration_ms",
             "error_code",
+            "error_type",
             "event",
             "entity",
             "reference",
@@ -89,39 +92,9 @@ def log_command(
                 "exit_status": exit_status,
                 "duration_ms": duration_ms,
                 "error_code": outcome.get("error_code"),
+                "error_type": outcome.get("error_type"),
             },
         )
-
-
-def log_event(
-    event: str,
-    *,
-    entity: str,
-    reference: str,
-    actor: str | None = None,
-    detail: str = "",
-) -> None:
-    """One structured domain-event line, beside the command line.
-
-    Command logging says a leaf ran; an event says what changed --
-    a running record corrected, a notice published, a feed found
-    stale -- with the entity and reference an operator needs to
-    find it again. Domain modules call this after the mutation
-    commits its audit row, never instead of it: the log is for
-    automation watching, the audit table is the record. The
-    child logger inherits the configured JSON handler, so events
-    and commands arrive in one stream with one shape.
-    """
-    logging.getLogger(f"{LOGGER_NAME}.events").info(
-        event,
-        extra={
-            "event": event,
-            "entity": entity,
-            "reference": reference,
-            "actor": actor,
-            "detail": detail or None,
-        },
-    )
 
 
 def health(store: Store, *, on_date: str | None = None) -> values.Report:

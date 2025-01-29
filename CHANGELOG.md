@@ -6,6 +6,45 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.72.0] - 2023-12-26
+
+### Added
+- Network capacity and timetable planning group (`capacity`,
+  schema v64): capacity profiles stating headway, buffer and
+  utilisation ceiling per section and period, with second-person
+  activation and overlap refusal.
+- Section utilisation and headway analysis measured live from the
+  published timetable, with default standards named as defaults.
+- Path requests with frozen legs, conflict depth against services,
+  possessions and accepted paths, nearest clear departure, retime
+  and second-person acceptance refusing blocked paths.
+- Passenger/freight/empty/engineering capacity allocation with
+  reserve, committed-use headroom and unallocated-section board.
+- Timetable robustness ratings, delay-absorption scenarios and
+  frozen assessments; enhancement proposals appraised by derived
+  payback; engineering-access plans counting displaced paths.
+- Capacity boards, digest, CSV export and a snapshot validated
+  against a published data contract
+  (`schemas/railora-capacity.schema.json`).
+- Structured domain-event logging for every lifecycle transition,
+  and error-type fields on command log lines.
+
+### Changed
+- Register creations and lifecycles run through shared helpers:
+  table and column names are checked against the live schema
+  allowlist before SQL is built, and code-keyed lifecycles share
+  one transition spec with the reference-keyed registers.
+- Re-importing identical rows is idempotent: they are counted as
+  skipped, not errors; a reused code with different facts still
+  conflicts.
+- Report decorators validate their builder signatures at
+  decoration time, so a renamed parameter fails at import.
+- Freight terminal handled tonnage is batched instead of queried
+  per station.
+- Guide examples for revenue quote, quota, yield and capacity now
+  run end to end against a fresh database.
+
+
 ## [0.71.0] - 2023-12-26
 
 ### Added

@@ -28,6 +28,7 @@ from typing import ClassVar
 
 from railora import delay_attribution, punctuality, records, values
 from railora.errors import ConflictError, Transitions
+from railora.records import choice_filters
 from railora.store import Store, utc_now_iso
 
 PACK_STATUSES = ("draft", "ready", "submitted", "accepted", "returned")
@@ -94,7 +95,7 @@ list_packs = records.list_factory(
     _SELECT,
     _from_row,
     "period_from, reference",
-    (*records.choice_filters(("status", "status", PACK_STATUSES)),),
+    (*choice_filters(("status", "status", PACK_STATUSES)),),
 )
 
 

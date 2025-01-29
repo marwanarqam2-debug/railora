@@ -16,7 +16,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from railora import network, records, values
-from railora.errors import ConflictError, StateError, ValidationError, require_second_person
+from railora.errors import ConflictError, StateError, ValidationError, second_person
+from railora.records import insert_register, store_filter
 from railora.store import Store
 
 ITEM_CATEGORIES = (
@@ -94,21 +95,19 @@ def register_item(
     with store.mutation(actor) as who:
         station = network.require_station_code(store, found_at_station)
         reference = records.new_reference(store, "lost_property", "LP")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO lost_property(reference, category, description, "
-            "found_at_station, found_on, service_code, estimated_value_cents, "
-            "registered_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                chosen_category,
-                detail,
-                station,
-                found_day.isoformat(),
-                service,
-                value,
-            ),
+            "lost_property",
             ("lost_property.register", "lost_property", reference, chosen_category),
+            reference,
+            category=chosen_category,
+            description=detail,
+            found_at_station=station,
+            found_on=found_day.isoformat(),
+            service_code=service,
+            estimated_value_cents=value,
+            stamp=("registered_by", "created_at"),
         )
     return get_item(store, reference)
 
@@ -130,7 +129,7 @@ list_items = records.list_factory(
             field="status",
         ),
         records.choice_filter("category", "category", ITEM_CATEGORIES, field="category"),
-        records.store_filter(
+        store_filter(
             "station",
             "found_at_station",
             lambda store, code: network.require_station_code(store, code) if code else None,
@@ -193,7 +192,7 @@ def decide_claim(
                 f"item {decided_item.reference} has no claim awaiting a decision",
                 code="lost_property_no_claim",
             )
-        require_second_person(
+        second_person(
             who,
             decided_item.registered_by,
             "the person who registered an item cannot decide its claim",

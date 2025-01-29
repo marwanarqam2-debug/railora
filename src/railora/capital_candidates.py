@@ -27,6 +27,7 @@ from dataclasses import dataclass
 
 from railora import assets, capital, records, values
 from railora.errors import ConflictError, StateError, Transitions
+from railora.records import choice_filters, insert_register, store_filter
 from railora.store import Store
 
 CANDIDATE_REASONS = (
@@ -144,9 +145,9 @@ list_candidates = records.list_factory(
     _candidate_from_row,
     "c.target_year, c.reference",
     (
-        records.store_filter("asset_code", "c.asset_code", assets.asset_code_or_none),
-        records.store_filter("programme_code", "c.programme_code", capital.programme_code_or_none),
-        *records.choice_filters(
+        store_filter("asset_code", "c.asset_code", assets.asset_code_or_none),
+        store_filter("programme_code", "c.programme_code", capital.programme_code_or_none),
+        *choice_filters(
             ("status", "c.status", CANDIDATE_STATUSES),
             ("reason", "c.reason", CANDIDATE_REASONS),
         ),
@@ -217,30 +218,28 @@ def propose_candidate(store: Store, actor: str | None, draft: CandidateDraft) ->
                 code="candidate_exists",
             )
         reference = records.new_reference(store, "renewal_candidates", "REN")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "renewal_candidates",
-            {
-                "reference": reference,
-                "asset_code": asset.code,
-                "programme_code": programme.code if programme else None,
-                "title": title,
-                "reason": reason,
-                "estimated_cost_cents": estimate,
-                "annual_benefit_cents": benefit,
-                "safety_points": safety,
-                "reliability_points": reliability,
-                "capacity_points": capacity,
-                "target_year": target,
-                "status": "proposed",
-            },
             (
                 "capital.candidate_propose",
                 "renewal_candidate",
                 reference,
                 f"{asset.code} {reason} {values.format_money(estimate)} by {target}",
             ),
+            reference,
+            asset_code=asset.code,
+            programme_code=programme.code if programme else None,
+            title=title,
+            reason=reason,
+            estimated_cost_cents=estimate,
+            annual_benefit_cents=benefit,
+            safety_points=safety,
+            reliability_points=reliability,
+            capacity_points=capacity,
+            target_year=target,
+            status="proposed",
         )
     return get_candidate(store, reference)
 
@@ -353,7 +352,7 @@ list_deferrals = records.list_factory(
     _DEFERRAL_SELECT,
     _deferral_from_row,
     "d.deferred_on DESC, d.id DESC",
-    (records.store_filter("candidate_reference", "d.candidate_id", candidate_id_or_none),),
+    (store_filter("candidate_reference", "d.candidate_id", candidate_id_or_none),),
 )
 
 
@@ -408,26 +407,24 @@ def defer_candidate(
                     code="candidate_target_outside",
                 )
         minted = records.new_reference(store, "renewal_deferrals", "DEF")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "renewal_deferrals",
-            {
-                "reference": minted,
-                "candidate_id": candidate.id,
-                "deferred_on": day.isoformat(),
-                "from_year": candidate.target_year,
-                "to_year": wanted_year,
-                "reason": why,
-                "risk_points": risk,
-                "approved_by": who,
-            },
             (
                 "capital.candidate_defer",
                 "renewal_candidate",
                 candidate.reference,
                 f"{candidate.target_year} to {wanted_year}, risk {risk}: {why}",
             ),
+            reference=minted,
+            candidate_id=candidate.id,
+            deferred_on=day.isoformat(),
+            from_year=candidate.target_year,
+            to_year=wanted_year,
+            reason=why,
+            risk_points=risk,
+            approved_by=who,
         )
         store.execute(
             "UPDATE renewal_candidates SET target_year = ?, status = 'deferred' WHERE id = ?",

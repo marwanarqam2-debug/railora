@@ -16,7 +16,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import incidents, records, values
-from railora.errors import ConflictError, StateError, require_second_person
+from railora.errors import ConflictError, StateError, second_person
+from railora.records import insert_register
 from railora.store import Store, utc_now_iso
 
 ROOT_CAUSE_CATEGORIES = (
@@ -84,12 +85,14 @@ def open_review(store: Store, actor: str | None, incident_id: int) -> IncidentRe
                 f"incident {incident.id} already has review {existing['id']}",
                 code="review_exists",
             )
-        review_id = store.insert_audited(
+        review_id = insert_register(
+            store,
             who,
-            "INSERT INTO incident_reviews(incident_id, status, opened_by, opened_at) "
-            "VALUES (?, 'draft', ?, ?)",
-            (incident.id,),
+            "incident_reviews",
             ("incident.review_open", "incident", str(incident.id), incident.severity),
+            incident_id=incident.id,
+            status="draft",
+            stamp=("opened_by", "opened_at"),
         )
     return get_review(store, review_id)
 
@@ -178,9 +181,7 @@ def decide_review(
                 f"only a submitted review can be decided; this one is {review.status}",
                 code="review_not_submitted",
             )
-        require_second_person(
-            who, review.submitted_by, "the submitter cannot decide their own review"
-        )
+        second_person(who, review.submitted_by, "the submitter cannot decide their own review")
         store.execute(
             "UPDATE incident_reviews SET status = ?, decided_by = ?, decided_at = ?, "
             "decision_note = ? WHERE id = ?",

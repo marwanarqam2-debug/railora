@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 from railora import records, tickets, values
 from railora.errors import ConflictError, StateError, ValidationError
+from railora.records import insert_register, money_fields
 from railora.store import Store
 
 GROUP_STATUSES = ("enquiry", "confirmed", "paid", "cancelled")
@@ -54,7 +55,7 @@ class GroupBooking(records.LegRecord):
     presentation_drop_extra = ("price_cents", "paid_cents")
 
     def presentation_extra(self) -> values.Report:
-        return records.money_presentation(
+        return money_fields(
             unit_price=self.price_cents,
             gross=self.gross_cents,
             total=self.total_cents,
@@ -178,15 +179,13 @@ def add_member(store: Store, actor: str | None, reference: str, traveller: str) 
                 f"{name} is already named in group {group.reference}",
                 code="group_member_duplicate",
             )
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO group_members(group_id, passenger_name, created_by, created_at) "
-            "VALUES (?, ?, ?, ?)",
-            (
-                group.id,
-                name,
-            ),
+            "group_members",
             ("ticket.group_member_add", "group_booking", group.reference, name),
+            group_id=group.id,
+            passenger_name=name,
         )
     return group_detail(store, reference)
 

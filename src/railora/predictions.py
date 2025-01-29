@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 from railora import observability, records, running, timetable, values
 from railora.errors import ConflictError, StateError, ValidationError
+from railora.records import choice_filters
 from railora.store import Store
 
 PREDICTION_BASES = ("running", "alteration", "timetable", "manual")
@@ -67,7 +68,7 @@ list_predictions = records.list_factory(
         records.date_filter("on_date", "s.service_date", field="date"),
         records.code_filter("service_code", "s.code", field="service code"),
         records.station_filter("p.station_code"),
-        *records.choice_filters(
+        *choice_filters(
             ("status", "p.status", PREDICTION_STATUSES),
             ("basis", "p.basis", PREDICTION_BASES),
         ),

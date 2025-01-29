@@ -20,7 +20,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import network, records, structure_inspections, structures, timetable, values
-from railora.errors import ConflictError, StateError, require_second_person
+from railora.errors import ConflictError, StateError, second_person
+from railora.records import insert_register
 from railora.store import Store
 
 RESTRICTION_KINDS = ("speed", "axle_load", "gauge", "closure")
@@ -171,31 +172,29 @@ def impose_restriction(
                 code="structure_restriction_not_tighter",
             )
         reference = records.new_reference(store, "structure_restrictions", "XR")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO structure_restrictions(reference, structure_code, "
-            "section_id, kind, limit_kmh, max_axle_tenths_t, max_height_mm, "
-            "reason, defect_id, imposed_on, expires_on, status, imposed_by, "
-            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)",
-            (
-                reference,
-                structure.code,
-                structure.section_id,
-                chosen,
-                speed,
-                axle,
-                height,
-                why,
-                defect_id,
-                imposed.isoformat(),
-                expires.isoformat(),
-            ),
+            "structure_restrictions",
             (
                 "structure.restriction_impose",
                 "structure",
                 structure.code,
                 f"{chosen} until {expires.isoformat()}: {why}",
             ),
+            reference,
+            structure_code=structure.code,
+            section_id=structure.section_id,
+            kind=chosen,
+            limit_kmh=speed,
+            max_axle_tenths_t=axle,
+            max_height_mm=height,
+            reason=why,
+            defect_id=defect_id,
+            imposed_on=imposed.isoformat(),
+            expires_on=expires.isoformat(),
+            status="active",
+            stamp=("imposed_by", "created_at"),
         )
         if chosen == "closure" and structure.status == "active":
             store.execute(
@@ -228,7 +227,7 @@ def lift_restriction(
                 f"structure restriction {restriction.reference} is already lifted",
                 code="structure_restriction_state",
             )
-        require_second_person(
+        second_person(
             who,
             restriction.imposed_by,
             "a structure restriction must be lifted by someone other than its imposer",

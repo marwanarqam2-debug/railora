@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 from railora import errors, records, structures, values
 from railora.errors import ConflictError, StateError, Transitions
+from railora.records import money_fields
 from railora.store import Store, utc_now_iso
 
 WORK_KINDS = ("remedial", "preventive", "renewal", "emergency")
@@ -46,7 +47,7 @@ class StructureWork(structures.ReferencedStructureRecord):
     presentation_drop_extra = ("defect_id", "estimated_cents", "actual_cents")
 
     def presentation_extra(self) -> values.Report:
-        presented = records.money_presentation(estimated=self.estimated_cents)
+        presented = money_fields(estimated=self.estimated_cents)
         presented["actual"] = (
             values.format_money(self.actual_cents) if self.actual_cents is not None else None
         )
@@ -171,7 +172,7 @@ def transition_work(
 
     def guard(who: str, work: StructureWork, wanted: str) -> None:
         if wanted == "approved":
-            errors.require_second_person(
+            errors.second_person(
                 who,
                 work.created_by,
                 "structure work must be approved by someone other than its planner",

@@ -50,7 +50,7 @@ def _inspect(args: argparse.Namespace, store: Store) -> object:
         result=args.result,
         next_due_on=args.due,
         brake_force_kn=args.brake_force_kn,
-        note=args.note or "",
+        note=args.note,
     )
     return fitness.record_inspection(store, args.actor, args.unit, draft).to_dict()
 
@@ -73,7 +73,7 @@ def _detain(args: argparse.Namespace, store: Store) -> object:
         authority=args.authority,
         detained_on=args.on_date,
         terminal_code=args.terminal,
-        note=args.note or "",
+        note=args.note,
     )
     return fitness.detain_wagon(store, args.actor, args.unit, draft).to_dict()
 
@@ -320,7 +320,7 @@ WAGON_COMMANDS: dict[str, handlers.Handler] = {
         args.hazard_b,
         rule=args.rule or "forbidden",
         separation_wagons=args.separation or 0,
-        note=args.note or "",
+        note=args.note,
     ).to_dict(),
     "dg-rule-retire": handlers.presented(dangerous.retire_rule, "actor", "reference"),
     "dg-consist": _consist,

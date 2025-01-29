@@ -23,8 +23,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from railora import invoicing, invoicing_customers, records, revenue, tickets, values
+from railora import invoicing, invoicing_customers, observability, records, revenue, tickets, values
 from railora.errors import ConflictError, StateError, Transitions, require_transition
+from railora.records import insert_register, money_fields, store_filter
 from railora.store import Store
 
 ACCOUNT_STATUSES = ("active", "suspended", "closed")
@@ -86,7 +87,7 @@ class CorporateAccount(records.Record):
     def presentation_extra(self) -> values.Report:
         return {
             **super().presentation_extra(),
-            **records.money_presentation(headroom=self.headroom_cents),
+            **money_fields(headroom=self.headroom_cents),
             "utilisation_bp": self.utilisation_bp,
             "over_limit": self.headroom_cents < 0,
         }
@@ -153,40 +154,32 @@ def create_account(store: Store, actor: str | None, draft: AccountDraft) -> Corp
                 f"corporate account {account_code} already exists",
                 code="account_exists",
             )
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO corporate_accounts(code, name, discount_bp, "
-            "credit_limit_cents, terms_days, status, freight_customer_code, "
-            "created_by, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)",
-            (
-                account_code,
-                name,
-                discount,
-                limit,
-                terms,
-                customer.code if customer else None,
-            ),
+            "corporate_accounts",
             (
                 "revenue.account_create",
                 "corporate_account",
                 account_code,
                 f"{name} limit {values.format_money(limit)} at -{discount}bp",
             ),
+            code=account_code,
+            name=name,
+            discount_bp=discount,
+            credit_limit_cents=limit,
+            terms_days=terms,
+            status="active",
+            freight_customer_code=customer.code if customer else None,
         )
+    observability.log_mutation("revenue.account_created", "corporate_account", account_code, actor)
     return get_account(store, account_code)
 
 
 def set_account_status(store: Store, actor: str | None, code: str, target: str) -> CorporateAccount:
     """Suspend, reactivate or close an account with no exposure."""
-    wanted = values.require_choice(target, ACCOUNT_STATUSES, field="status")
-    with store.mutation(actor) as who:
-        account = get_account(store, code)
-        require_transition(
-            f"corporate account {account.code}",
-            account.status,
-            wanted,
-            _ACCOUNT_TRANSITIONS,
-        )
+
+    def guard(_who: str, account: CorporateAccount, wanted: str) -> None:
         if wanted == "closed" and account.exposure_cents:
             raise StateError(
                 f"corporate account {account.code} still carries "
@@ -194,18 +187,22 @@ def set_account_status(store: Store, actor: str | None, code: str, target: str) 
                 "settle or void it before closure",
                 code="account_exposure",
             )
-        store.execute(
-            "UPDATE corporate_accounts SET status = ? WHERE code = ?",
-            (wanted, account.code),
-        )
-        store.audit(
-            who,
-            f"revenue.account_{wanted}",
-            "corporate_account",
-            account.code,
-            account.name,
-        )
-    return get_account(store, code)
+
+    corporate_account_spec = records.TransitionSpec.code(
+        ACCOUNT_STATUSES,
+        _ACCOUNT_TRANSITIONS,
+        "corporate_accounts",
+        "corporate account",
+        "revenue.account",
+    )
+    return corporate_account_spec.move_code(
+        store,
+        actor,
+        target,
+        lambda: get_account(store, code),
+        lambda account, _w: account.name,
+        guard,
+    )
 
 
 @dataclass(frozen=True)
@@ -237,7 +234,7 @@ list_charges = records.list_factory(
     _charge_from_row,
     "charged_on, reference",
     (
-        records.store_filter("account_code", "account_code", account_code_or_none),
+        store_filter("account_code", "account_code", account_code_or_none),
         records.choice_filter("status", "status", CHARGE_STATUSES, field="status"),
         records.date_filter("charged_on", "charged_on", field="charged_on"),
     ),
@@ -313,20 +310,10 @@ def raise_charge(
                 code="account_over_limit",
             )
         reference = records.new_reference(store, "corporate_charges", "CHG")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "corporate_charges",
-            {
-                "reference": reference,
-                "account_code": account.code,
-                "ticket_reference": ticket_ref,
-                "amount_cents": amount,
-                "charged_on": charged.isoformat(),
-                "status": "pending",
-                "invoice_reference": None,
-                "note": cleaned_note,
-            },
             (
                 "revenue.charge_raise",
                 "corporate_charge",
@@ -334,6 +321,14 @@ def raise_charge(
                 f"{account.code} {values.format_money(amount)}"
                 + (f" for ticket {ticket_ref}" if ticket_ref else ""),
             ),
+            reference,
+            account_code=account.code,
+            ticket_reference=ticket_ref,
+            amount_cents=amount,
+            charged_on=charged.isoformat(),
+            status="pending",
+            invoice_reference=None,
+            note=cleaned_note,
         )
     return get_charge(store, reference)
 
@@ -400,18 +395,19 @@ def set_charge_status(
                 )
         if cleaned_note:
             extra = {**extra, "note": cleaned_note}
-        columns = {"status": wanted, **extra}
-        assignments = ", ".join(f"{column} = ?" for column in columns)
-        store.execute(
-            f"UPDATE corporate_charges SET {assignments} WHERE id = ?",  # noqa: S608
-            (*columns.values(), charge.id),
-        )
-        store.audit(
+        records.update_status(
+            store,
             who,
-            f"revenue.charge_{wanted}",
-            "corporate_charge",
-            charge.reference,
-            f"{charge.account_code} {values.format_money(charge.amount_cents)}",
+            "corporate_charges",
+            charge.id,
+            wanted,
+            (
+                f"revenue.charge_{wanted}",
+                "corporate_charge",
+                charge.reference,
+                f"{charge.account_code} {values.format_money(charge.amount_cents)}",
+            ),
+            extra=extra,
         )
     return get_charge(store, reference)
 
@@ -441,7 +437,7 @@ def account_statement(
                 "due_on": due.isoformat(),
                 "age_days": (judged - charged_day).days,
                 "overdue": judged > due,
-                **records.money_presentation(amount=charge.amount_cents),
+                **money_fields(amount=charge.amount_cents),
             }
         )
     return {

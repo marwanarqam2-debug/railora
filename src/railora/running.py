@@ -20,6 +20,7 @@ from typing import ClassVar
 
 from railora import observability, records, timetable, values
 from railora.errors import ConflictError, StateError, ValidationError
+from railora.records import choice_filters
 from railora.store import Store
 
 EVENT_KINDS = ("arrival", "departure")
@@ -136,7 +137,7 @@ list_records = records.list_factory(
         records.date_filter("on_date", "s.service_date", field="date"),
         records.code_filter("service_code", "s.code", field="service code"),
         records.station_filter("r.station_code"),
-        *records.choice_filters(
+        *choice_filters(
             ("status", "r.status", RUNNING_STATUSES),
             ("reason", "r.reason", DELAY_REASONS),
             ("source", "r.source", RUNNING_SOURCES),

@@ -28,6 +28,7 @@ from railora import (
     values,
 )
 from railora.errors import ConflictError, ValidationError
+from railora.records import store_filter
 from railora.store import Store, utc_now_iso
 
 FINDING_SEVERITIES = ("none", "minor", "major", "critical")
@@ -201,7 +202,7 @@ list_inspections = records.list_factory(
     _inspection_from_row,
     "inspected_on DESC, id DESC",
     (
-        records.store_filter("asset_code", "asset_code", assets.asset_code_or_none),
+        store_filter("asset_code", "asset_code", assets.asset_code_or_none),
         records.choice_filter("severity", "severity", FINDING_SEVERITIES, field="severity"),
     ),
 )

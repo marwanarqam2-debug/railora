@@ -79,7 +79,7 @@ def _pledge(args: argparse.Namespace, store: Store) -> object:
         source=args.source,
         amount_cents=parse_money_cents(args.amount, field="amount"),
         expires_on=args.expires,
-        note=args.note or "",
+        note=args.note,
     )
     return funding.pledge_tranche(store, args.actor, draft).to_dict()
 
@@ -145,7 +145,7 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
         source=None,
         year=None,
     ),
-    **handlers.reference_transitions(
+    **handlers.ref_transitions(
         funding.set_tranche_status,
         (
             ("tranche-confirm", "confirmed"),
@@ -170,7 +170,7 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
         handlers.dated(args),
     ),
     "candidate-assess": lambda args, store: scoring.assess_candidate(
-        store, args.actor, args.reference, on_date=args.on_date, note=args.note or ""
+        store, args.actor, args.reference, on_date=args.on_date, note=args.note
     ).to_dict(),
     "assessments": handlers.listed_kwargs(
         scoring.list_assessments, candidate_reference="candidate", verdict=None
@@ -214,7 +214,7 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
         status=None,
         year=None,
     ),
-    **handlers.reference_transitions(
+    **handlers.ref_transitions(
         delivery.set_allocation_status,
         (("allocation-release", "released"), ("allocation-spent", "spent")),
     ),
@@ -223,7 +223,7 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
         args.actor,
         args.candidate,
         _possession_id(args.possession),
-        note=args.note or "",
+        note=args.note,
     ).to_dict(),
     "links": handlers.listed_kwargs(
         delivery.list_links,
@@ -231,7 +231,7 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
         status=None,
         possession_id="possession",
     ),
-    **handlers.reference_transitions(
+    **handlers.ref_transitions(
         delivery.set_link_status,
         (
             ("link-confirm", "confirmed"),
@@ -253,7 +253,7 @@ CAPITAL_COMMANDS: dict[str, handlers.Handler] = {
     "spend": handlers.listed_kwargs(
         delivery.list_spend, candidate_reference="candidate", status=None, kind=None
     ),
-    **handlers.reference_transitions(
+    **handlers.ref_transitions(
         delivery.set_spend_status,
         (("spend-approve", "approved"), ("spend-reverse", "reversed")),
         note=True,

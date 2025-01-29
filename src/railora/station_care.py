@@ -15,9 +15,11 @@ them.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import ClassVar
 
 from railora import network, records, values
 from railora.errors import ConflictError, Transitions
+from railora.records import insert_register
 from railora.store import Store
 from railora.values import parse_date, require_choice, require_int_range
 
@@ -53,7 +55,7 @@ class VulnerableCase(records.ReferencedRecord):
     escalation_reason: str
     created_by: str
 
-    presentation_drop_extra = ("reported_min", "found_min")
+    presentation_drop_extra: ClassVar[tuple[str, ...]] = ("reported_min", "found_min")
 
     @property
     def open(self) -> bool:
@@ -124,25 +126,21 @@ def report_case(
             "station_care_link",
         )
         reference = records.new_reference(store, "vulnerable_cases", "VC")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO vulnerable_cases(reference, station_code, kind, "
-            "reported_on, reported_min, description, last_seen, age_band, "
-            "assistance_reference, lost_property_reference, created_by, "
-            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                case_station,
-                chosen_kind,
-                day,
-                minute,
-                described,
-                seen,
-                band,
-                assistance,
-                lost,
-            ),
+            "vulnerable_cases",
             ("vulnerable.report", "vulnerable_case", reference, chosen_kind),
+            reference,
+            station_code=case_station,
+            kind=chosen_kind,
+            reported_on=day,
+            reported_min=minute,
+            description=described,
+            last_seen=seen,
+            age_band=band,
+            assistance_reference=assistance,
+            lost_property_reference=lost,
         )
     return get_case(store, reference)
 

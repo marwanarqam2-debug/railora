@@ -14,10 +14,14 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
-from typing import TYPE_CHECKING, Any, ClassVar, Protocol, TypeVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast
 
 from railora import values
-from railora.errors import NotFoundError, StorageError, require_transition
+from railora.errors import (
+    NotFoundError,
+    StorageError,
+    ValidationError,
+)
 from railora.range_reports import as_int as as_int
 from railora.range_reports import dict_factory as dict_factory
 from railora.range_reports import grouped_range_report as grouped_range_report
@@ -42,6 +46,7 @@ from railora.record_lists import station_filtered_list as station_filtered_list
 from railora.record_lists import station_list_factory as station_list_factory
 from railora.record_lists import store_filter as store_filter
 from railora.record_lists import value_filter as value_filter
+from railora.record_presentation import money_fields as money_fields
 from railora.record_presentation import money_pair as money_pair
 from railora.record_presentation import money_presentation as money_presentation
 from railora.record_presentation import overdue_entries as overdue_entries
@@ -50,26 +55,18 @@ from railora.record_presentation import variance_fields as variance_fields
 from railora.record_references import linked_reference as linked_reference
 from railora.record_references import linked_reference_id as linked_reference_id
 from railora.record_references import new_reference as new_reference
-from railora.store import utc_now_iso
+from railora.record_transitions import StatusRecord as StatusRecord
+from railora.record_transitions import TransitionSpec as TransitionSpec
+from railora.record_transitions import closing_evidence_extra as closing_evidence_extra
+from railora.record_transitions import closing_extra as closing_extra
+from railora.record_transitions import update_by_code as update_by_code
+from railora.record_transitions import update_status as update_status
 from railora.values import clock_window, normalise_reference
 
 if TYPE_CHECKING:
     from railora.store import Store
 
 T = TypeVar("T")
-
-
-class StatusRecord(Protocol):
-    """A register row a lifecycle transition can judge."""
-
-    @property
-    def id(self) -> int: ...
-
-    @property
-    def status(self) -> str: ...
-
-
-S = TypeVar("S", bound=StatusRecord)
 
 
 def require_row(row: sqlite3.Row | None, what: str) -> sqlite3.Row:
@@ -178,7 +175,7 @@ class Record:
     presentation_clocks: ClassVar[tuple[tuple[str, str], ...]] = ()
 
     def presentation_extra(self) -> values.Report:
-        extra = money_presentation(
+        extra = money_fields(
             **{name: getattr(self, attr) for name, attr in self.presentation_money}
         )
         extra.update({name: getattr(self, attr) for name, attr in self.presentation_computed})
@@ -259,7 +256,7 @@ class AmountRecord(Record):
     presentation_drop = ("amount_cents",)
 
     def presentation_extra(self) -> values.Report:
-        return money_presentation(amount=self.amount_cents)
+        return money_fields(amount=self.amount_cents)
 
 
 def spec_row(record: object, spec: str) -> values.Report:
@@ -340,10 +337,11 @@ def insert_register(
     store: Store,
     who: str,
     table: str,
-    values: dict[str, object],
     audit: tuple[str, str, str | Callable[[int], str], str],
+    reference: str | None = None,
     *,
     stamp: tuple[str, str] = ("created_by", "created_at"),
+    **columns: object,
 ) -> int:
     """Insert one stamped register row from named values, audited.
 
@@ -351,42 +349,21 @@ def insert_register(
     tuple and audit tail per table, with the column order stated
     twice and free to drift from the values. Naming the values once
     derives both; the stamp pair names the by/at columns the actor
-    and clock fill. Table and column names are literals from the
-    calling module; every value stays a bound parameter.
+    and clock fill. Table and column names are checked against the
+    live schema allowlist before SQL text is built; every value
+    stays a bound parameter. A minted ``reference`` is stated
+    positionally, as the audit tuple already names it.
     """
-    columns = ", ".join(values)
-    placeholders = ", ".join("?" for _ in values)
+    if reference is not None:
+        columns = {"reference": reference, **columns}
+    store.require_table_columns(table, (*columns, *stamp))
+    names = ", ".join(columns)
+    placeholders = ", ".join("?" for _ in columns)
     sql = (
-        f"INSERT INTO {table}({columns}, {stamp[0]}, {stamp[1]}) "  # noqa: S608
+        f"INSERT INTO {table}({names}, {stamp[0]}, {stamp[1]}) "  # noqa: S608
         f"VALUES ({placeholders}, ?, ?)"
     )
-    return store.insert_audited(who, sql, tuple(values.values()), audit)
-
-
-def update_status(
-    store: Store,
-    who: str,
-    table: str,
-    row_id: int,
-    status: str,
-    audit: tuple[str, str, str, str],
-    extra: dict[str, object] | None = None,
-) -> None:
-    """Set a register row's status (plus closing fields) and audit it.
-
-    Every lifecycle transition ended with the same UPDATE-plus-audit
-    pair, differing only in table, closing columns and audit words;
-    stating the pair once keeps status and audit from drifting.
-    Table and column names are literals from the calling module;
-    every value stays a bound parameter.
-    """
-    columns = {"status": status, **(extra or {})}
-    assignments = ", ".join(f"{column} = ?" for column in columns)
-    store.execute(
-        f"UPDATE {table} SET {assignments} WHERE id = ?",  # noqa: S608
-        (*columns.values(), row_id),
-    )
-    store.audit(who, *audit)
+    return store.insert_audited(who, sql, tuple(columns.values()), audit)
 
 
 def overlap_clash(
@@ -401,123 +378,21 @@ def overlap_clash(
     """First live row whose minute window overlaps a proposed window.
 
     Shifts, crowd controls and gate counts all refuse overlapping
-    windows over the same key; table and column names are literals
-    from the calling module, values stay bound parameters.
+    windows over the same key. Table and selected columns are
+    checked against the live schema allowlist; the ``where``
+    fragment is a literal from the calling module and is refused
+    if it carries a statement separator or comment marker, and
+    every value stays a bound parameter.
     """
+    selected = tuple(part.strip().split()[-1] for part in columns.split(","))
+    store.require_table_columns(table, (*selected, "starts_min", "ends_min"))
+    if any(marker in where for marker in (";", "--", "/*")):
+        raise ValidationError(
+            "overlap where fragment is not an allowed literal",
+            code="sql_identifier_not_allowed",
+        )
     query = (
         f"SELECT {columns} FROM {table} WHERE {where} "  # noqa: S608
         "AND starts_min < ? AND ? < ends_min ORDER BY starts_min LIMIT 1"
     )
     return store.fetchone(query, (*params, ends_min, starts_min))
-
-
-@dataclass(frozen=True)
-class TransitionSpec:
-    """One register's lifecycle vocabulary, table and audit words.
-
-    ``move`` runs the transition stated once for every register:
-    validate the target against the closed vocabulary, re-read the
-    row inside the mutation, judge the state machine, run the
-    register's own guard (second person, live children), then set
-    status and audit in the same transaction. Registers differ in
-    table, words and guard; the shape does not, so it lives here
-    beside update_status instead of being restated per register.
-    ``get`` re-reads the row both inside and after the mutation. The
-    audit action is ``{action_prefix}_{wanted}`` unless the prefix
-    carries a ``{wanted}`` placeholder of its own, or ends in
-    ``!`` for a literal action name.
-    """
-
-    statuses: tuple[str, ...]
-    transitions: dict[str, tuple[str, ...]]
-    table: str
-    label: str
-    action_prefix: str
-    entity: str
-
-    def move(
-        self,
-        store: Store,
-        actor: str | None,
-        target: str,
-        get: Callable[[], S],
-        audit_detail: Callable[[S, str], str],
-        guard: Callable[[str, S, str], None] | None = None,
-        extra_for: Callable[[str, S, str], dict[str, object]] | None = None,
-        *,
-        entity_id: Callable[[S], str] | None = None,
-    ) -> S:
-        identify = entity_id or (lambda row: str(vars(row)["reference"]))
-        wanted = values.require_choice(target, self.statuses, field="status")
-        with store.mutation(actor) as who:
-            record = get()
-            require_transition(
-                f"{self.label} {identify(record)}",
-                record.status,
-                wanted,
-                self.transitions,
-            )
-            if guard is not None:
-                guard(who, record, wanted)
-            update_status(
-                store,
-                who,
-                self.table,
-                record.id,
-                wanted,
-                (
-                    self.action_prefix.format(wanted=wanted)
-                    if "{" in self.action_prefix
-                    else self.action_prefix[:-1]
-                    if self.action_prefix.endswith("!")
-                    else f"{self.action_prefix}_{wanted}",
-                    self.entity,
-                    identify(record),
-                    audit_detail(record, wanted),
-                ),
-                extra_for(who, record, wanted) if extra_for is not None else None,
-            )
-        return get()
-
-
-def closing_extra(
-    outcome_note: str | None, closing: tuple[str, ...] | None = None
-) -> Callable[[str, S, str], dict[str, object]]:
-    """The closed_by/at/note columns every judged register stamps.
-
-    With ``closing`` named, only those moves stamp the columns;
-    other moves leave the row's closing fields untouched.
-    """
-
-    def extra(who: str, _record: S, wanted: str) -> dict[str, object]:
-        if closing is not None and wanted not in closing:
-            return {}
-        return {
-            "closed_by": who,
-            "closed_at": utc_now_iso(),
-            "outcome_note": outcome_note,
-        }
-
-    return extra
-
-
-def closing_evidence_extra(
-    evidence: str | Callable[[S], str], closing: tuple[str, ...]
-) -> Callable[[str, S, str], dict[str, object]]:
-    """Evidence plus closed_by/at, stamped only on closing moves.
-
-    Mitigations and improvement actions both close with evidence of
-    what changed; stating the stamp once keeps the two registers
-    from drifting on which moves count as closing.
-    """
-
-    def extra(who: str, record: S, wanted: str) -> dict[str, object]:
-        if wanted not in closing:
-            return {}
-        return {
-            "evidence": evidence(record) if callable(evidence) else evidence,
-            "closed_by": who,
-            "closed_at": utc_now_iso(),
-        }
-
-    return extra

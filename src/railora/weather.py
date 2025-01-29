@@ -24,7 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import network, records, values
-from railora.errors import ConflictError, StateError, ValidationError, require_second_person
+from railora.errors import ConflictError, StateError, ValidationError, second_person
 from railora.store import Store, utc_now_iso
 from railora.weather_assessment import Assessment as Assessment
 from railora.weather_assessment import assess as assess
@@ -359,9 +359,7 @@ def withdraw_reading(
                 f"reading {withdrawn_reading.reference} is {withdrawn_reading.status}, not active",
                 code="weather_state",
             )
-        require_second_person(
-            who, withdrawn_reading.recorded_by, "withdrawal needs a second person"
-        )
+        second_person(who, withdrawn_reading.recorded_by, "withdrawal needs a second person")
         live = store.scalar_int(
             "SELECT COUNT(*) AS n FROM weather_restrictions "
             "WHERE reading_id = ? AND status = 'active'",

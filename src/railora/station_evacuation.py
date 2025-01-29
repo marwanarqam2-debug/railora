@@ -18,6 +18,7 @@ from datetime import date, timedelta
 
 from railora import network, records, values
 from railora.errors import ConflictError, Transitions
+from railora.records import insert_register
 from railora.store import Store
 from railora.values import parse_date, require_choice, require_int_range
 
@@ -80,20 +81,17 @@ def schedule_drill(
     with store.mutation(actor) as who:
         drill_station = network.require_station_code(store, station_code)
         reference = records.new_reference(store, "evacuation_drills", "EV")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO evacuation_drills(reference, station_code, kind, "
-            "scheduled_on, muster_point, participants, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                drill_station,
-                chosen_kind,
-                day,
-                muster,
-                people,
-            ),
+            "evacuation_drills",
             ("evacuation.schedule", "evacuation_drill", reference, chosen_kind),
+            reference,
+            station_code=drill_station,
+            kind=chosen_kind,
+            scheduled_on=day,
+            muster_point=muster,
+            participants=people,
         )
     return get_drill(store, reference)
 

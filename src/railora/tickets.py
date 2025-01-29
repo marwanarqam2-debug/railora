@@ -19,6 +19,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from railora import inventory, network, records, stock, timetable, values
 from railora.errors import ConflictError, StateError
+from railora.records import insert_register
 from railora.store import Store, utc_now_iso
 from railora.values import (
     format_money,
@@ -144,20 +145,17 @@ def add_fare(
     with store.mutation(actor) as who:
         if store.fetchone("SELECT id FROM fare_products WHERE code = ?", (fare_code,)):
             raise ConflictError(f"fare {fare_code} already exists", code="fare_exists")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO fare_products(code, name, base_cents, per_zone_cents, "
-            "first_class_percent, refundable, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                fare_code,
-                fare_name,
-                base,
-                per_zone,
-                percent,
-                int(bool(refundable)),
-            ),
+            "fare_products",
             ("fare.add", "fare_product", fare_code, fare_name),
+            code=fare_code,
+            name=fare_name,
+            base_cents=base,
+            per_zone_cents=per_zone,
+            first_class_percent=percent,
+            refundable=int(bool(refundable)),
         )
     return get_fare(store, fare_code)
 

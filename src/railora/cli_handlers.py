@@ -106,7 +106,7 @@ def transition_handler(
     """
     if note:
         return lambda args, store: fn(  # type: ignore[operator]
-            store, args.actor, args.reference, target, note=args.note or ""
+            store, args.actor, args.reference, target, note=args.note
         ).to_dict()
     if evidence:
         return lambda args, store: fn(  # type: ignore[operator]
@@ -117,11 +117,22 @@ def transition_handler(
     ).to_dict()
 
 
-def reference_transitions(
+def ref_transitions(
     fn: object, pairs: tuple[tuple[str, str], ...], *, note: bool = False
 ) -> dict[str, Handler]:
     """Lifecycle leaves for one register, declared as name/status pairs."""
     return {name: transition_handler(fn, status, note=note) for name, status in pairs}
+
+
+def code_transitions(fn: object, pairs: tuple[tuple[str, str], ...]) -> dict[str, Handler]:
+    """Lifecycle leaves for a code-keyed register, as name/status pairs."""
+
+    def leaf(status: str) -> Handler:
+        return lambda args, store: fn(  # type: ignore[operator]
+            store, args.actor, args.code, status
+        ).to_dict()
+
+    return {name: leaf(status) for name, status in pairs}
 
 
 def listed_kwargs(fn: Callable[..., list[T]], *pos: str, **kw: str | None) -> Handler:

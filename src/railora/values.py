@@ -119,6 +119,11 @@ def parse_date(text: str, *, field: str = "date") -> date:
     return parsed
 
 
+def as_int(value: object) -> int:
+    """A report value as an int, zero where it is not numeric."""
+    return value if isinstance(value, int) else 0
+
+
 def as_float(value: object) -> float:
     """A report value as a float, zero where it is not numeric."""
     return float(value) if isinstance(value, (int, float)) else 0.0
@@ -187,12 +192,31 @@ def range_report(build: Callable[..., Report]) -> Callable[..., Report]:
     ``from_date``/``to_date`` in the bounds' place.
     """
     parameters = list(inspect.signature(build).parameters.values())
-    bound_index = next(
+    starts = [
         index
         for index, param in enumerate(parameters)
         if param.name in ("first", "start", "start_day") or param.name.endswith("_start")
-    )
+    ]
+    # Fail at decoration time, not at call time: a renamed bound
+    # parameter must break import loudly rather than silently
+    # rebind the range onto the wrong argument.
+    if len(starts) != 1 or starts[0] + 1 >= len(parameters):
+        raise TypeError(
+            f"range_report builder {build.__qualname__} must declare exactly one "
+            "adjacent first/last, start/end or *_start/*_end parameter pair"
+        )
+    bound_index = starts[0]
     first_name, last_name = parameters[bound_index].name, parameters[bound_index + 1].name
+    if last_name not in ("last", "end", "end_day") and not last_name.endswith("_end"):
+        raise TypeError(
+            f"range_report builder {build.__qualname__} bound pair "
+            f"{first_name}/{last_name} is not a recognised range pair"
+        )
+    if str(parameters[bound_index].annotation) not in ("date", "str"):
+        raise TypeError(
+            f"range_report builder {build.__qualname__} bound parameter "
+            f"{first_name} must be annotated date or str"
+        )
     as_dates = "date" in str(parameters[bound_index].annotation)
 
     @functools.wraps(build)
@@ -363,14 +387,12 @@ def dated_report(
 ) -> Callable[..., Report] | Callable[[Callable[..., Report]], Callable[..., Report]]:
     """A report judged on one as-of day, envelope stated once.
 
-    Dated boards all opened by parsing the same ``--on`` date and
-    closed by restating it in the answer envelope. The wrapped
-    builder's date parameter receives the parsed day -- named
-    ``day``, ``_day`` where the board judges registers rather
-    than the date itself, or its own ``*_day`` name -- and it
-    returns its fields; this adds the envelope under ``key``, so
-    a board states only what it judges. Callers still pass
-    ``on_date`` exactly as before.
+    The builder's day parameter (``day``, ``_day`` or ``*_day``,
+    annotated ``date`` or ``str``) receives the parsed day and it
+    returns its fields; this adds the envelope under ``key``.
+    Callers still pass ``on_date`` exactly as before. A builder
+    without exactly one such parameter fails at decoration, so a
+    rename breaks import instead of silently rebinding the day.
     """
     if build is None:
         return cast(
@@ -378,11 +400,13 @@ def dated_report(
             lambda builder: dated_report(builder, key=key),
         )
     parameters = list(inspect.signature(build).parameters.values())
-    day_param = next(
-        param
-        for param in parameters
-        if "date" in str(param.annotation) or param.name.endswith("day")
-    )
+    candidates = [p for p in parameters if "date" in str(p.annotation) or p.name.endswith("day")]
+    if len(candidates) != 1 or str(candidates[0].annotation) not in ("date", "str"):
+        raise TypeError(
+            f"dated_report builder {build.__qualname__} must declare exactly one "
+            "day parameter annotated date or str"
+        )
+    day_param = candidates[0]
     day_name = day_param.name
     day_index = parameters.index(day_param)
     as_text = str(day_param.annotation) == "str"

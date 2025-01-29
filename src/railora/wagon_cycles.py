@@ -34,6 +34,7 @@ from railora import (
     wagons,
 )
 from railora.errors import ConflictError, Transitions
+from railora.records import choice_filters, insert_register
 from railora.store import Store
 
 LOAD_STATES = ("loaded", "empty")
@@ -127,7 +128,7 @@ list_assignments = records.list_factory(
     "a.planned_depart_on, a.reference",
     (
         wagons.unit_filter("a.unit_id"),
-        *records.choice_filters(
+        *choice_filters(
             ("status", "a.status", ASSIGNMENT_STATUSES), ("load_state", "a.load_state", LOAD_STATES)
         ),
         records.code_filter("customer_code", "a.customer_code", field="customer code"),
@@ -224,30 +225,28 @@ def plan_assignment(store: Store, actor: str | None, draft: AssignmentDraft) -> 
             flow_id = flow.id
             customer = customer or flow.customer_code
         reference = records.new_reference(store, "wagon_assignments", "WAS")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "wagon_assignments",
-            {
-                "reference": reference,
-                "unit_id": profile.unit_id,
-                "flow_id": flow_id,
-                "customer_code": customer,
-                "origin_terminal": origin.code,
-                "destination_terminal": destination.code,
-                "load_state": load_state,
-                "commodity": commodity,
-                "hazard_class": hazard,
-                "weight_kg": weight,
-                "planned_depart_on": depart.isoformat(),
-                "planned_arrive_on": arrive.isoformat(),
-            },
             (
                 "wagon.assignment_plan",
                 "wagon_assignment",
                 reference,
                 f"{profile.unit_code} {load_state} {origin.code}->{destination.code}",
             ),
+            reference,
+            unit_id=profile.unit_id,
+            flow_id=flow_id,
+            customer_code=customer,
+            origin_terminal=origin.code,
+            destination_terminal=destination.code,
+            load_state=load_state,
+            commodity=commodity,
+            hazard_class=hazard,
+            weight_kg=weight,
+            planned_depart_on=depart.isoformat(),
+            planned_arrive_on=arrive.isoformat(),
         )
     return get_assignment(store, reference)
 

@@ -24,6 +24,7 @@ from dataclasses import dataclass
 
 from railora import network, records, stock, values
 from railora.errors import ConflictError, StateError
+from railora.records import store_filter
 from railora.store import Store, utc_now_iso
 
 ROAD_KINDS = ("stabling", "maintenance", "reception", "wash", "fuel")
@@ -83,7 +84,7 @@ def add_depot(store: Store, actor: str | None, code: str, *, station_code: str, 
 
 def depot_filter(column: str, keyword: str = "depot") -> records.StoreFilterSpec:
     """A list filter naming a depot, validated against the register."""
-    return records.store_filter(
+    return store_filter(
         keyword,
         column,
         lambda store, code: (

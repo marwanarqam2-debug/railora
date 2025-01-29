@@ -117,6 +117,37 @@ BACKLOG_COUNTS: tuple[tuple[str, str], ...] = (
         "(SELECT COUNT(*) FROM evasion_surveys WHERE status = 'recorded') ",
     ),
     (
+        "conflicted_path_requests",
+        "(SELECT COUNT(*) FROM path_requests WHERE status = 'conflicted') ",
+    ),
+    (
+        "open_path_requests",
+        "(SELECT COUNT(*) FROM path_requests "
+        "WHERE status IN ('submitted', 'conflicted') AND travel_date >= ?) ",
+    ),
+    (
+        "draft_capacity_allocations",
+        "(SELECT COUNT(*) FROM capacity_allocations WHERE status = 'draft') ",
+    ),
+    (
+        "unappraised_enhancement_proposals",
+        "(SELECT COUNT(*) FROM enhancement_proposals WHERE status = 'proposed') ",
+    ),
+    (
+        "unapproved_engineering_access",
+        "(SELECT COUNT(*) FROM engineering_access WHERE status = 'proposed' AND access_date >= ?) ",
+    ),
+    (
+        "fragile_robustness_assessments",
+        "(SELECT COUNT(*) FROM robustness_assessments "
+        "WHERE status = 'accepted' AND rating = 'fragile') ",
+    ),
+    (
+        "capacity_profiles_expiring_30d",
+        "(SELECT COUNT(*) FROM capacity_profiles WHERE status = 'active' "
+        "AND valid_to >= ? AND valid_to <= date(?, '+30 days')) ",
+    ),
+    (
         "assets_past_life",
         "(SELECT COUNT(*) FROM infrastructure_assets "
         "WHERE status = 'active' AND date(COALESCE(last_renewed_on, installed_on), "

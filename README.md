@@ -286,7 +286,19 @@ MIT. Copyright (c) 2022 Marwan Othman.
   and policy comparisons, allocation previews, forecast
   calibration, and loyalty, season-pass, group and inventory
   links beside the managed fare.
-- **Data** — JSON export/import with per-row error reporting and a
+- **Network capacity and timetable planning** — capacity profiles
+  stating headway, buffer and utilisation ceiling per section and
+  period, utilisation and headway analysis measured live from the
+  published timetable, path requests judged for conflict depth
+  against services, possessions and accepted paths with the
+  nearest clear departure named, passenger/freight/engineering
+  allocation of a window's paths, timetable robustness ratings
+  with delay-absorption scenarios, enhancement proposals appraised
+  by derived payback, and engineering-access plans counting the
+  paths a closure displaces, with boards, digest, export and a
+  contract-validated snapshot.
+- **Data** — JSON export/import with per-row error reporting,
+  idempotent re-import of identical rows, and a
   dry-run data-contract check (`validate-import`) that reports
   unknown fields, wrong types, duplicates and disagreeing rows by
   field before anything is written, CSV export with formula

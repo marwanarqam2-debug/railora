@@ -17,7 +17,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import crossings, records, values
-from railora.errors import ConflictError, StateError, require_second_person
+from railora.errors import ConflictError, StateError, second_person
+from railora.records import money_fields
 from railora.store import Store, utc_now_iso
 
 PROPOSAL_KINDS = ("closure", "upgrade", "bridge", "underpass", "diversion")
@@ -57,7 +58,7 @@ class CrossingProposal(records.Record):
 
     def presentation_extra(self) -> values.Report:
         return {
-            **records.money_presentation(
+            **money_fields(
                 cost=self.cost_cents,
                 annual_benefit=self.annual_benefit_cents,
             ),
@@ -154,7 +155,7 @@ def decide_proposal(
                 f"proposal {proposal.reference} is {proposal.status}, not awaiting a decision",
                 code="crossing_proposal_decided",
             )
-        require_second_person(
+        second_person(
             who,
             proposal.proposed_by,
             f"proposal {proposal.reference} was proposed by {proposal.proposed_by}; "

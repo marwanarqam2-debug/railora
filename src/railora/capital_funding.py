@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 from railora import capital, records, values
 from railora.errors import ConflictError, StateError, Transitions
+from railora.records import choice_filters, insert_register, money_fields, store_filter
 from railora.store import Store
 
 TRANCHE_SOURCES = capital.TRANCHE_SOURCES
@@ -53,7 +54,7 @@ class FundingTranche(records.ReferencedRecord):
     def presentation_extra(self) -> values.Report:
         return {
             **super().presentation_extra(),
-            **records.money_presentation(unallocated=self.unallocated_cents),
+            **money_fields(unallocated=self.unallocated_cents),
         }
 
 
@@ -73,8 +74,8 @@ list_tranches = records.list_factory(
     _tranche_from_row,
     "t.programme_code, t.year, t.reference",
     (
-        records.store_filter("programme_code", "t.programme_code", capital.programme_code_or_none),
-        *records.choice_filters(
+        store_filter("programme_code", "t.programme_code", capital.programme_code_or_none),
+        *choice_filters(
             ("status", "t.status", TRANCHE_STATUSES),
             ("source", "t.source", TRANCHE_SOURCES),
         ),
@@ -111,26 +112,24 @@ def pledge_tranche(store: Store, actor: str | None, draft: TrancheDraft) -> Fund
                 f"{programme.code} {year.year} is closed", code="programme_year_closed"
             )
         reference = records.new_reference(store, "funding_tranches", "FTR")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "funding_tranches",
-            {
-                "reference": reference,
-                "programme_code": programme.code,
-                "year": year.year,
-                "source": source,
-                "amount_cents": amount,
-                "status": "pledged",
-                "expires_on": expires,
-                "note": note,
-            },
             (
                 "capital.tranche_pledge",
                 "funding_tranche",
                 reference,
                 f"{source} {values.format_money(amount)} for {programme.code}/{year.year}",
             ),
+            reference,
+            programme_code=programme.code,
+            year=year.year,
+            source=source,
+            amount_cents=amount,
+            status="pledged",
+            expires_on=expires,
+            note=note,
         )
     return get_tranche(store, reference)
 
@@ -200,7 +199,7 @@ def programme_board(store: Store, code: str) -> values.Report:
         "years": [year.to_dict() for year in years],
         "tranches": [tranche.to_dict() for tranche in tranches],
         "candidates_by_status": candidates,
-        **records.money_presentation(
+        **money_fields(
             budget=budget,
             allocated=allocated,
             funded=funded,

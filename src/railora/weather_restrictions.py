@@ -20,7 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import disruptions, network, possessions, records, values, weather
-from railora.errors import ConflictError, StateError, ValidationError, require_second_person
+from railora.errors import ConflictError, StateError, ValidationError, second_person
 from railora.store import Store, utc_now_iso
 
 RESTRICTION_KINDS = ("restriction", "closure")
@@ -353,7 +353,7 @@ def lift_restriction(
                 f"weather restriction {restriction.reference} is already lifted",
                 code="weather_state",
             )
-        require_second_person(who, restriction.imposed_by, "lifting needs a second person")
+        second_person(who, restriction.imposed_by, "lifting needs a second person")
         if weather.moment(lifted_day, lifted_min) < restriction.starts_at:
             raise ValidationError(
                 "a restriction cannot be lifted before it was imposed", code="weather_window"

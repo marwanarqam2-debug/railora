@@ -18,6 +18,7 @@ from datetime import date
 from railora import assets, capital, records, values
 from railora import capital_candidates as candidates
 from railora.errors import StateError
+from railora.records import insert_register, store_filter
 from railora.store import Store
 
 
@@ -141,7 +142,7 @@ list_assessments = records.list_factory(
     _assessment_from_row,
     "s.assessed_on DESC, s.id DESC",
     (
-        records.store_filter("candidate_reference", "s.candidate_id", _candidate_filter),
+        store_filter("candidate_reference", "s.candidate_id", _candidate_filter),
         records.choice_filter("verdict", "s.verdict", candidates.VERDICTS, field="verdict"),
     ),
 )
@@ -167,28 +168,26 @@ def assess_candidate(
             )
         score = score_candidate(store, candidate, day)
         minted = records.new_reference(store, "candidate_assessments", "CAS")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "candidate_assessments",
-            {
-                "reference": minted,
-                "candidate_id": candidate.id,
-                "assessed_on": day.isoformat(),
-                "condition_points": score["condition_points"],
-                "age_points": score["age_points"],
-                "defect_points": score["defect_points"],
-                "benefit_cost_tenths": score["benefit_cost_tenths"],
-                "total_points": score["total_points"],
-                "verdict": score["verdict"],
-                "note": stated_note,
-            },
             (
                 "capital.candidate_assess",
                 "renewal_candidate",
                 candidate.reference,
                 f"{score['total_points']} points, verdict {score['verdict']}",
             ),
+            reference=minted,
+            candidate_id=candidate.id,
+            assessed_on=day.isoformat(),
+            condition_points=score["condition_points"],
+            age_points=score["age_points"],
+            defect_points=score["defect_points"],
+            benefit_cost_tenths=score["benefit_cost_tenths"],
+            total_points=score["total_points"],
+            verdict=score["verdict"],
+            note=stated_note,
             stamp=("assessed_by", "created_at"),
         )
     rows = list_assessments(store, candidate_reference=reference)

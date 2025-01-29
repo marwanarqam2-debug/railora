@@ -13,6 +13,7 @@ from datetime import date
 
 from railora import assets, possessions, records, safety, values
 from railora.errors import ConflictError, StateError
+from railora.records import insert_register, store_filter
 from railora.store import Store
 
 WORK_ORDER_SEVERITIES = ("minor", "major", "critical")
@@ -62,22 +63,20 @@ def raise_work_order(
     hazard_reference: str | None,
 ) -> WorkOrder:
     reference = records.new_reference(store, "asset_work_orders", "WO")
-    store.insert_audited(
+    insert_register(
+        store,
         who,
-        "INSERT INTO asset_work_orders(reference, asset_code, inspection_id, title, "
-        "severity, status, hazard_reference, due_on, estimated_cost_cents, "
-        "created_by, created_at) VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)",
-        (
-            reference,
-            asset.code,
-            inspection_id,
-            title,
-            severity,
-            hazard_reference,
-            due_on.isoformat(),
-            estimated_cost_cents,
-        ),
+        "asset_work_orders",
         ("asset.work_order_raise", "asset", asset.code, f"{reference} {severity}"),
+        reference,
+        asset_code=asset.code,
+        inspection_id=inspection_id,
+        title=title,
+        severity=severity,
+        status="open",
+        hazard_reference=hazard_reference,
+        due_on=due_on.isoformat(),
+        estimated_cost_cents=estimated_cost_cents,
     )
     return get_work_order(store, reference)
 
@@ -224,7 +223,7 @@ list_work_orders = records.list_factory(
     _work_order_from_row,
     "due_on, id",
     (
-        records.store_filter("asset_code", "asset_code", assets.asset_code_or_none),
+        store_filter("asset_code", "asset_code", assets.asset_code_or_none),
         records.choice_filter("status", "status", WORK_ORDER_STATUSES, field="status"),
         records.value_filter("possession_id", "possession_id"),
     ),

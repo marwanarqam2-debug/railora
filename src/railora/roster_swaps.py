@@ -21,8 +21,9 @@ from railora.errors import (
     NotFoundError,
     StateError,
     ValidationError,
-    require_second_person,
+    second_person,
 )
+from railora.records import store_filter
 from railora.store import Store, utc_now_iso
 
 SWAP_STATUSES = ("requested", "approved", "rejected", "cancelled")
@@ -174,7 +175,7 @@ _list_swaps = records.list_factory(
     "s.id",
     (
         records.choice_filter("status", "s.status", SWAP_STATUSES, field="status"),
-        records.store_filter(
+        store_filter(
             "crew_code",
             "s.from_crew_id OR s.to_crew_id",
             lambda store, code: crew.get_member(store, code).id if code else None,
@@ -198,7 +199,7 @@ def _decide_swap(
         if swap.status != "requested":
             raise StateError(f"duty swap {swap.reference} is {swap.status}", code="swap_closed")
         if decision != "cancelled":
-            require_second_person(
+            second_person(
                 who, swap.requested_by, "a duty swap is decided by someone other than its requester"
             )
         if decision == "approved":

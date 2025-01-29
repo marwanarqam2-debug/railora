@@ -211,7 +211,7 @@ class RevenueContractTest(RevenueTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             store = upgraded_store(tmp, upto=62)
             try:
-                self.assertGreaterEqual(store.schema_version, 63)
+                self.assertGreaterEqual(store.schema_version, 64)
                 self.assertTrue(set(revenue_analytics.REGISTERS) <= table_names(store))
             finally:
                 store.close()

@@ -15,7 +15,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import assets, network, records, values
-from railora.errors import ConflictError, StateError, ValidationError, require_second_person
+from railora.errors import ConflictError, StateError, ValidationError, second_person
+from railora.records import insert_register
 from railora.store import Store
 
 RESTRICTION_STATUSES = ("active", "lifted")
@@ -105,27 +106,26 @@ def impose_on_section(
     if expires <= imposed:
         raise ValidationError("a restriction must expire after it is imposed", code="expiry_order")
     reference = records.new_reference(store, "speed_restrictions", "SR")
-    store.insert_audited(
+    insert_register(
+        store,
         who,
-        "INSERT INTO speed_restrictions(reference, asset_code, inspection_id, section_id, "
-        "limit_kmh, reason, imposed_on, expires_on, status, imposed_by, created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)",
-        (
-            reference,
-            asset.code,
-            inspection_id,
-            section.id,
-            limit,
-            reason,
-            imposed.isoformat(),
-            expires.isoformat(),
-        ),
+        "speed_restrictions",
         (
             "asset.restriction_impose",
             "asset",
             asset.code,
             f"{reference} {limit} km/h until {expires}",
         ),
+        reference,
+        asset_code=asset.code,
+        inspection_id=inspection_id,
+        section_id=section.id,
+        limit_kmh=limit,
+        reason=reason,
+        imposed_on=imposed.isoformat(),
+        expires_on=expires.isoformat(),
+        status="active",
+        stamp=("imposed_by", "created_at"),
     )
     return get_restriction(store, reference)
 
@@ -186,7 +186,7 @@ def lift_restriction(
                 f"speed restriction {restriction.reference} is already lifted",
                 code="restriction_state",
             )
-        require_second_person(
+        second_person(
             who,
             restriction.imposed_by,
             "a speed restriction must be lifted by someone other than its imposer",

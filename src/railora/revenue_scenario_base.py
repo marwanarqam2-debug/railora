@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from railora import records, revenue, values
+from railora import revenue, values
 from railora import revenue_pricing as pricing
+from railora.records import money_fields
 from railora.store import Store
 
 MAX_ELASTICITY_BP = 30000
@@ -82,7 +83,7 @@ def elasticity_scenario(
         "demand_change_bp": demand_bp,
         "tickets_before": volume,
         "tickets_after": new_volume,
-        **records.money_presentation(
+        **money_fields(
             fare_before=fare,
             fare_after=new_fare,
             revenue_before=before,

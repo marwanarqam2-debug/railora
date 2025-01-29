@@ -20,8 +20,8 @@ from dataclasses import dataclass
 from typing import cast
 
 from railora import possessions, records, values
-from railora.errors import ConflictError, StateError, require_second_person
-from railora.records import get_one
+from railora.errors import ConflictError, StateError, second_person
+from railora.records import get_one, money_fields
 from railora.store import Store, utc_now_iso
 
 COST_CATEGORIES = ("labour", "materials", "plant", "compensation", "other")
@@ -151,7 +151,7 @@ def approve_estimate(store: Store, actor: str | None, estimate_id: int) -> CostE
                 f"cost estimate {estimate.id} is {estimate.status}, not draft",
                 code="estimate_not_draft",
             )
-        require_second_person(
+        second_person(
             who,
             estimate.created_by,
             "a cost estimate must be approved by someone other than its creator",
@@ -272,7 +272,7 @@ def list_entries(store: Store, possession_id: int) -> list[CostEntry]:
 def _totals(estimate_cents: int, actual_cents: int) -> values.Report:
     """Money presentation plus variance: the summary/report envelope."""
     return {
-        **records.money_presentation(estimate=estimate_cents, actual=actual_cents),
+        **money_fields(estimate=estimate_cents, actual=actual_cents),
         **records.variance_fields(estimate_cents, actual_cents),
     }
 

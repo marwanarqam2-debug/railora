@@ -17,6 +17,7 @@ from datetime import timedelta
 
 from railora import records, stock, values
 from railora.errors import ValidationError
+from railora.records import insert_register
 from railora.store import Store
 
 EQUIPMENT_KINDS = ("sander", "wiper", "demister", "heating", "cooling", "de_icer")
@@ -97,22 +98,19 @@ def record_check(
         expires_day = checked_day + timedelta(days=valid_days)
         reference = records.new_reference(store, "weather_equipment_checks", "WE")
         audit_detail = f"{equipment_unit.code} {equipment_kind} {equipment_result}"
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO weather_equipment_checks(reference, unit_code, kind, "
-            "result, defect, checked_on, expires_on, checked_by, created_by, "
-            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                equipment_unit.code,
-                equipment_kind,
-                equipment_result,
-                defect.strip(),
-                checked_day.isoformat(),
-                expires_day.isoformat(),
-                who,
-            ),
+            "weather_equipment_checks",
             ("weather.equipment_check", "weather_equipment_check", reference, audit_detail),
+            reference,
+            unit_code=equipment_unit.code,
+            kind=equipment_kind,
+            result=equipment_result,
+            defect=defect.strip(),
+            checked_on=checked_day.isoformat(),
+            expires_on=expires_day.isoformat(),
+            checked_by=who,
         )
         return get_check(store, reference)
 

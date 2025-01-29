@@ -190,7 +190,7 @@ class WelfareCliTests(ServiceTestCase):
         trend = self.cli_ok("welfare", "trend", "--from", "2026-12-21", "--to", "2026-12-27")
         self.assertEqual(len(trend["weeks"]), 1)  # type: ignore[arg-type]
         snapshot = self.cli_ok("welfare", "snapshot")
-        self.assertEqual(snapshot["schema_version"], 63)
+        self.assertEqual(snapshot["schema_version"], 64)
         handbook = self.cli_ok("welfare", "handbook", "--topic", "scoring_fatigue_risk")
         self.assertIn("title", handbook)
         glossary = self.cli_ok("welfare", "glossary", "--term", "quick_return")
@@ -202,7 +202,7 @@ class WelfareCliTests(ServiceTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             upgraded = upgraded_store(tmp, upto=59)
             try:
-                self.assertEqual(upgraded.schema_version, 63)
+                self.assertEqual(upgraded.schema_version, 64)
                 names = table_names(upgraded)
                 for table in (
                     "fatigue_reports",

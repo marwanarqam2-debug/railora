@@ -127,7 +127,7 @@ def _forecast_create(args: argparse.Namespace, store: Store) -> object:
         expected_tickets=args.tickets,
         expected_cents=parse_money_cents(args.amount, field="amount"),
         confidence_bp=5000 if args.confidence_bp is None else args.confidence_bp,
-        note=args.note or "",
+        note=args.note,
     )
     return allocation.create_forecast(store, args.actor, draft).to_dict()
 
@@ -139,21 +139,19 @@ def _survey_record(args: argparse.Namespace, store: Store) -> object:
         invalid_count=args.invalid,
         average_fare_cents=parse_money_cents(args.average_fare, field="average_fare"),
         station_code=args.station,
-        note=args.note or "",
+        note=args.note,
     )
     return allocation.record_survey(store, args.actor, draft).to_dict()
-
-
-def _code_status(fn: object, target: str) -> handlers.Handler:
-    return lambda args, store: fn(store, args.actor, args.code, target).to_dict()  # type: ignore[operator]
 
 
 REVENUE_COMMANDS: dict[str, handlers.Handler] = {
     "policy-create": lambda args, store: revenue.create_policy(
         store, args.actor, args.code, name=args.name
     ).to_dict(),
-    "policy-activate": _code_status(revenue.set_policy_status, "active"),
-    "policy-retire": _code_status(revenue.set_policy_status, "retired"),
+    **handlers.code_transitions(
+        revenue.set_policy_status,
+        (("policy-activate", "active"), ("policy-retire", "retired")),
+    ),
     "policies": handlers.listed_status(revenue.list_policies),
     "tier-add": lambda args, store: revenue.add_tier(
         store,
@@ -196,7 +194,7 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
         travel_date=args.travel,
     ),
     "rule-create": _rule_create,
-    **handlers.reference_transitions(
+    **handlers.ref_transitions(
         pricing.set_rule_status,
         (("rule-activate", "active"), ("rule-retire", "retired")),
     ),
@@ -204,7 +202,7 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
         pricing.list_rules, catalogue_code="catalogue", status=None, kind=None
     ),
     "quota-create": _quota_create,
-    **handlers.reference_transitions(
+    **handlers.ref_transitions(
         quotas.set_quota_status,
         (("quota-close", "closed"), ("quota-reopen", "open")),
     ),
@@ -229,9 +227,14 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
         ),
     ),
     "account-create": _account_create,
-    "account-activate": _code_status(corporate.set_account_status, "active"),
-    "account-suspend": _code_status(corporate.set_account_status, "suspended"),
-    "account-close": _code_status(corporate.set_account_status, "closed"),
+    **handlers.code_transitions(
+        corporate.set_account_status,
+        (
+            ("account-activate", "active"),
+            ("account-suspend", "suspended"),
+            ("account-close", "closed"),
+        ),
+    ),
     "accounts": handlers.listed_status(corporate.list_accounts),
     "statement": handlers.call(corporate.account_statement, "code", on_date=None),
     "charge-raise": lambda args, store: corporate.raise_charge(
@@ -241,7 +244,7 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
         amount_cents=(parse_money_cents(args.amount, field="amount") if args.amount else None),
         ticket_reference=args.ticket,
         charged_on=args.on_date,
-        note=args.note or "",
+        note=args.note,
     ).to_dict(),
     "charge-invoice": lambda args, store: corporate.set_charge_status(
         store, args.actor, args.reference, "invoiced", invoice_reference=args.invoice
@@ -252,11 +255,13 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
     "operator-create": lambda args, store: allocation.create_operator(
         store, args.actor, args.code, name=args.name
     ).to_dict(),
-    "operator-activate": _code_status(allocation.set_operator_status, "active"),
-    "operator-deactivate": _code_status(allocation.set_operator_status, "inactive"),
+    **handlers.code_transitions(
+        allocation.set_operator_status,
+        (("operator-activate", "active"), ("operator-deactivate", "inactive")),
+    ),
     "operators": handlers.listed_status(allocation.list_operators),
     "agreement-create": _agreement_create,
-    **handlers.reference_transitions(
+    **handlers.ref_transitions(
         allocation.set_agreement_status,
         (
             ("agreement-activate", "active"),
@@ -282,14 +287,14 @@ REVENUE_COMMANDS: dict[str, handlers.Handler] = {
     "runs": handlers.listed_status(allocation.list_runs),
     "run": handlers.by_reference(allocation.run_detail),
     "forecast-create": _forecast_create,
-    **handlers.reference_transitions(
+    **handlers.ref_transitions(
         allocation.set_forecast_status,
         (("forecast-publish", "published"), ("forecast-supersede", "superseded")),
     ),
     "forecasts": handlers.listed_kwargs(allocation.list_forecasts, status=None, basis=None),
     "forecast": handlers.by_reference(allocation.forecast_view),
     "survey-record": _survey_record,
-    **handlers.reference_transitions(
+    **handlers.ref_transitions(
         allocation.set_survey_status,
         (("survey-accept", "accepted"), ("survey-void", "void")),
     ),

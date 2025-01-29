@@ -21,12 +21,13 @@ from __future__ import annotations
 import itertools
 from datetime import date
 
-from railora import records, revenue, values
+from railora import revenue, values
 from railora import revenue_allocation as allocation
 from railora import revenue_corporate as corporate
 from railora import revenue_pricing as pricing
 from railora import revenue_quotas as quotas
 from railora.errors import ValidationError
+from railora.records import money_fields
 from railora.revenue_scenario_base import MAX_ELASTICITY_BP as MAX_ELASTICITY_BP
 from railora.revenue_scenario_base import _bounded, _entry_quote
 from railora.revenue_scenario_base import elasticity_scenario as elasticity_scenario
@@ -162,7 +163,7 @@ def quota_scenario(
         "demand_seats": demand,
         "sellable_seats": sellable,
         "spill_seats": spill,
-        **records.money_presentation(capped_revenue=sellable * fare, spill_at_fare=spill * fare),
+        **money_fields(capped_revenue=sellable * fare, spill_at_fare=spill * fare),
         "partial": spill > 0 or quota.status != "open",
     }
 
@@ -181,7 +182,7 @@ def corporate_scenario(store: Store, account_code: str, *, extra_cents: int) -> 
     return {
         "account": account.code,
         "account_status": account.status,
-        **records.money_presentation(
+        **money_fields(
             exposure_now=account.exposure_cents,
             extra_charge=extra,
             exposure_after=exposure_after,
@@ -276,9 +277,7 @@ def forecast_scenario(store: Store, reference: str, *, growth_bp: int) -> values
         "growth_bp": growth,
         "expected_tickets_before": forecast.expected_tickets,
         "expected_tickets_after": tickets_after,
-        **records.money_presentation(
-            expected_before=forecast.expected_cents, expected_after=cents_after
-        ),
+        **money_fields(expected_before=forecast.expected_cents, expected_after=cents_after),
         "confidence_bp": forecast.confidence_bp,
         "partial": forecast.status != "published",
     }
@@ -303,7 +302,7 @@ def evasion_scenario(
         "survey": survey.reference,
         "survey_status": survey.status,
         "invalid_rate_bp": survey.invalid_rate_bp,
-        **records.money_presentation(
+        **money_fields(
             estimated_loss=survey.estimated_loss_cents,
             caught=caught,
             recovered=recovered,
@@ -399,7 +398,7 @@ def concentration_board(store: Store) -> values.Report:
     return {
         "accounts": len(accounts),
         "exposed_accounts": len(exposed),
-        **records.money_presentation(total_exposure=total, suspended_exposure=suspended),
+        **money_fields(total_exposure=total, suspended_exposure=suspended),
         "largest": rows[0] if rows else None,
         "rows": rows,
         "partial": suspended > 0,

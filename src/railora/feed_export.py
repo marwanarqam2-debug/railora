@@ -33,6 +33,7 @@ from railora import (
     values,
 )
 from railora.errors import ConflictError
+from railora.records import choice_filters, insert_register
 from railora.store import Store
 
 FEED_FORMATS = ("json", "csv")
@@ -123,7 +124,7 @@ list_publications = records.list_factory(
     "feed_date, generated_min, reference",
     (
         records.date_filter("on_date", "feed_date", field="date"),
-        *records.choice_filters(
+        *choice_filters(
             ("feed_kind", "feed_kind", feed_contract.FEED_KINDS, "kind"),
             ("status", "status", ("published", "failed")),
         ),
@@ -278,26 +279,23 @@ def publish_feed(store: Store, actor: str | None, request: FeedRequest) -> value
     problems = records.as_int(validation["problem_count"])
     with store.mutation(actor) as who:
         reference = records.new_reference(store, "feed_publications", "FEED")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO feed_publications(reference, feed_kind, feed_date, "
-            "generated_min, format, station_code, row_count, checksum, valid, "
-            "problem_count, status, published_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                payload["kind"],
-                payload["date"],
-                payload["generated_min"],
-                feed_format,
-                payload["station"],
-                _row_count(payload),
-                _checksum(payload),
-                1 if valid else 0,
-                problems,
-                "published" if valid else "failed",
-            ),
+            "feed_publications",
             ("feed.publish", "feed_publication", reference, str(payload["kind"])),
+            reference,
+            feed_kind=payload["kind"],
+            feed_date=payload["date"],
+            generated_min=payload["generated_min"],
+            format=feed_format,
+            station_code=payload["station"],
+            row_count=_row_count(payload),
+            checksum=_checksum(payload),
+            valid=1 if valid else 0,
+            problem_count=problems,
+            status="published" if valid else "failed",
+            stamp=("published_by", "created_at"),
         )
     observability.log_event(
         "feed.published" if valid else "feed.failed",

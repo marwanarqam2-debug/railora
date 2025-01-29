@@ -27,6 +27,7 @@ from typing import TypeVar
 
 from railora import facilities, network, records, values
 from railora.errors import ConflictError, StateError
+from railora.records import insert_register
 from railora.store import Store
 
 STEP_FREE_ROUTES = ("full", "partial", "none")
@@ -212,27 +213,25 @@ def record_audit(
                 (previous.id,),
             )
         reference = records.new_reference(store, "accessibility_audits", "AA")
-        store.insert_audited(
+        insert_register(
+            store,
             who,
-            "INSERT INTO accessibility_audits(reference, station_code, audited_on, "
-            "auditor, outcome, score, findings, expires_on, recorded_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reference,
-                audit_station,
-                day.isoformat(),
-                who_audited,
-                result,
-                points,
-                finding_text,
-                expires.isoformat(),
-            ),
+            "accessibility_audits",
             (
                 "accessibility.audit",
                 "station",
                 audit_station,
                 f"{result} {points} until {expires}",
             ),
+            reference,
+            station_code=audit_station,
+            audited_on=day.isoformat(),
+            auditor=who_audited,
+            outcome=result,
+            score=points,
+            findings=finding_text,
+            expires_on=expires.isoformat(),
+            stamp=("recorded_by", "created_at"),
         )
     return get_audit(store, reference)
 

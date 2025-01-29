@@ -440,4 +440,8 @@ REFERENCE_TABLES = (
     "allocation_runs",
     "revenue_forecasts",
     "evasion_surveys",
+    "path_requests",
+    "capacity_allocations",
+    "engineering_access",
+    "robustness_assessments",
 )

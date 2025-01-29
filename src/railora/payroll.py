@@ -17,8 +17,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import crew, records, values
-from railora.errors import ConflictError, StateError, require_second_person
-from railora.records import get_one
+from railora.errors import ConflictError, StateError, second_person
+from railora.records import get_one, insert_register
 from railora.store import Store, utc_now_iso
 
 PAYSLIP_STATUSES = ("draft", "approved", "paid", "void")
@@ -89,22 +89,20 @@ def add_rate(
                 f"a {chosen_role} rate already takes effect on {effective}",
                 code="pay_rate_exists",
             )
-        rate_id = store.insert_audited(
+        rate_id = insert_register(
+            store,
             who,
-            "INSERT INTO crew_pay_rates(role, hourly_cents, overtime_percent, "
-            "effective_from, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (
-                chosen_role,
-                hourly,
-                overtime,
-                effective.isoformat(),
-            ),
+            "crew_pay_rates",
             (
                 "crew.pay_rate_add",
                 "crew_role",
                 chosen_role,
                 f"{values.format_money(hourly)}/h from {effective}",
             ),
+            role=chosen_role,
+            hourly_cents=hourly,
+            overtime_percent=overtime,
+            effective_from=effective.isoformat(),
         )
     return get_one(
         store, "SELECT * FROM crew_pay_rates WHERE id = ?", rate_id, _rate_from_row, "pay rate"
@@ -269,9 +267,7 @@ def _transition_payslip(store: Store, actor: str | None, payslip_id: int, target
                 f"a {slip.status} payslip cannot become {target}", code="payslip_bad_transition"
             )
         if target == "approved":
-            require_second_person(
-                who, slip.generated_by, "the generator cannot approve their own payslip"
-            )
+            second_person(who, slip.generated_by, "the generator cannot approve their own payslip")
         updates = {
             "approved": "UPDATE crew_payslips SET status = 'approved', approved_by = ? "
             "WHERE id = ?",

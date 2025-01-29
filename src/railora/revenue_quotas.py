@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 from railora import records, revenue, tickets, timetable, values
 from railora.errors import ConflictError, StateError, Transitions
+from railora.records import choice_filters, insert_register, store_filter
 from railora.store import Store
 
 QUOTA_STATUSES = ("open", "closed")
@@ -103,10 +104,10 @@ list_quotas = records.list_factory(
     _quota_from_row,
     "q.service_date, q.service_code, q.catalogue_code",
     (
-        records.store_filter("catalogue_code", "q.catalogue_code", revenue.catalogue_code_or_none),
+        store_filter("catalogue_code", "q.catalogue_code", revenue.catalogue_code_or_none),
         records.code_filter("service_code", "q.service_code", field="service code"),
         records.date_filter("service_date", "q.service_date", field="service_date"),
-        *records.choice_filters(
+        *choice_filters(
             ("status", "q.status", QUOTA_STATUSES),
             ("travel_class", "q.travel_class", tickets.TRAVEL_CLASSES, "class"),
         ),
@@ -172,25 +173,23 @@ def create_quota(store: Store, actor: str | None, draft: QuotaDraft) -> AdvanceQ
                 code="quota_exists",
             )
         reference = records.new_reference(store, "advance_quotas", "QUO")
-        records.insert_register(
+        insert_register(
             store,
             who,
             "advance_quotas",
-            {
-                "reference": reference,
-                "catalogue_code": entry.code,
-                "service_code": service.code,
-                "service_date": service.service_date,
-                "travel_class": travel_class,
-                "quota_seats": seats,
-                "status": "open",
-            },
             (
                 "revenue.quota_create",
                 "advance_quota",
                 reference,
                 f"{entry.code} capped at {seats} {travel_class} seats on {service.ref}",
             ),
+            reference,
+            catalogue_code=entry.code,
+            service_code=service.code,
+            service_date=service.service_date,
+            travel_class=travel_class,
+            quota_seats=seats,
+            status="open",
         )
     return get_quota(store, reference)
 

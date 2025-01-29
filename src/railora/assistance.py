@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 from railora import network, records, tickets, timetable, values
 from railora.errors import StateError, ValidationError
+from railora.records import store_filter
 from railora.store import Store, utc_now_iso
 
 ASSISTANCE_KINDS = ("ramp", "wheelchair_space", "guidance", "luggage", "boarding")
@@ -257,7 +258,7 @@ list_bookings = records.list_factory(
     "service_date, reference",
     (
         records.date_filter("service_date", "service_date", field="service date"),
-        records.store_filter(
+        store_filter(
             "station",
             "from_station OR to_station",
             lambda store, code: network.require_station_code(store, code) if code else None,
