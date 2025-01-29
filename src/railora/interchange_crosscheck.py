@@ -27,11 +27,23 @@ CODED_ARRAYS = (
 _problem = contract_validation.problem
 
 
+def _rows(payload: dict[str, Any], array: str) -> list[Any]:
+    """One payload array as rows, empty when it is not an array.
+
+    The field-level judgement already reports a non-array value
+    by name; cross-row checks simply have no rows to judge, so a
+    hostile shape (an int where stations belong) answers a
+    verdict instead of raising TypeError out of validate-import.
+    """
+    rows = payload.get(array)
+    return rows if isinstance(rows, list) else []
+
+
 def duplicate_problems(payload: dict[str, Any]) -> list[values.Report]:
     duplicate_problems: list[values.Report] = []
     for array in CODED_ARRAYS:
         seen: dict[str, int] = {}
-        for index, row in enumerate(payload.get(array) or [], 1):
+        for index, row in enumerate(_rows(payload, array), 1):
             if not isinstance(row, dict) or not isinstance(row.get("code"), str):
                 continue
             code = str(row["code"])
@@ -43,7 +55,7 @@ def duplicate_problems(payload: dict[str, Any]) -> list[values.Report]:
                 )
             seen.setdefault(code, index)
     seen_pairs: dict[tuple[str, str], int] = {}
-    for index, row in enumerate(payload.get("sections") or [], 1):
+    for index, row in enumerate(_rows(payload, "sections"), 1):
         if not isinstance(row, dict):
             continue
         pair = tuple(sorted((str(row.get("from")), str(row.get("to")))))
@@ -65,10 +77,10 @@ def power_problems(payload: dict[str, Any]) -> list[values.Report]:
     power_problems: list[values.Report] = []
     feeders = {
         str(row["code"]): row
-        for row in payload.get("feeder_stations") or []
+        for row in _rows(payload, "feeder_stations")
         if isinstance(row, dict) and isinstance(row.get("code"), str)
     }
-    for index, row in enumerate(payload.get("feeder_stations") or [], 1):
+    for index, row in enumerate(_rows(payload, "feeder_stations"), 1):
         if not isinstance(row, dict):
             continue
         capacity, firm = row.get("capacity_kw"), row.get("firm_capacity_kw")
@@ -81,7 +93,7 @@ def power_problems(payload: dict[str, Any]) -> list[values.Report]:
                     "firm capacity exceeds total capacity",
                 )
             )
-    for index, row in enumerate(payload.get("electrical_sections") or [], 1):
+    for index, row in enumerate(_rows(payload, "electrical_sections"), 1):
         if not isinstance(row, dict):
             continue
 
@@ -119,7 +131,7 @@ def diagram_problems(payload: dict[str, Any]) -> list[values.Report]:
     """Diagram and leg rows judged against each other in the file."""
     diagram_problems: list[values.Report] = []
     diagram_keys: set[tuple[str, str, str]] = set()
-    for index, row in enumerate(payload.get("unit_diagrams") or [], 1):
+    for index, row in enumerate(_rows(payload, "unit_diagrams"), 1):
         if not isinstance(row, dict):
             continue
         key = (
@@ -155,7 +167,7 @@ def diagram_problems(payload: dict[str, Any]) -> list[values.Report]:
                     "a base diagram names no disruption",
                 )
             )
-    for index, row in enumerate(payload.get("diagram_legs") or [], 1):
+    for index, row in enumerate(_rows(payload, "diagram_legs"), 1):
         if not isinstance(row, dict):
             continue
 
@@ -183,13 +195,13 @@ def passenger_problems(payload: dict[str, Any]) -> list[values.Report]:
     """Running and notice rows judged against each other in the file."""
     found: list[values.Report] = []
     seen: set[tuple[str, str, int, str]] = set()
-    for index, row in enumerate(payload.get("running_records") or [], 1):
+    for index, row in enumerate(_rows(payload, "running_records"), 1):
         if not isinstance(row, dict):
             continue
         key = (
             str(row.get("service_code")),
             str(row.get("service_date")),
-            int(row.get("stop_seq") or 0),
+            row["stop_seq"] if isinstance(row.get("stop_seq"), int) else 0,
             str(row.get("event_kind")),
         )
         if key in seen:
@@ -208,7 +220,7 @@ def passenger_problems(payload: dict[str, Any]) -> list[values.Report]:
                     "running_records", index, "event_kind", "event must be arrival or departure"
                 )
             )
-    for index, row in enumerate(payload.get("passenger_notices") or [], 1):
+    for index, row in enumerate(_rows(payload, "passenger_notices"), 1):
         if not isinstance(row, dict):
             continue
 
