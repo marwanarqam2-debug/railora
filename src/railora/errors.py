@@ -72,8 +72,21 @@ class StorageError(RailoraError):
     exit_status = 2
 
 
+def canonical_actor(actor: str) -> str:
+    """One actor identity: whitespace collapsed, case folded.
+
+    Attribution hardening starts with identity not multiplying:
+    ``Sam``, ``sam`` and `` sam `` are one person for the audit
+    trail, the strict registry and segregation-of-duties checks,
+    so a case or spacing variant cannot approve its own work or
+    slip past a viewer registration. This is still attribution,
+    not authentication -- see docs/security.md.
+    """
+    return " ".join(actor.split()).casefold()
+
+
 def require_actor(actor: str | None) -> str:
-    """Return the trimmed actor, refusing blank attribution.
+    """Return the canonical actor, refusing blank attribution.
 
     Every mutation is audited, and an audit row without a name is worse than
     no audit row because it looks like accountability. So a missing or blank
@@ -83,7 +96,7 @@ def require_actor(actor: str | None) -> str:
         raise ValidationError(
             "an actor is required for every change (--actor)", code="actor_required"
         )
-    return actor.strip()
+    return canonical_actor(actor)
 
 
 Transitions = dict[str, tuple[str, ...]]
@@ -110,5 +123,5 @@ def second_person(who: str, other: str | None, message: str) -> None:
     error code, so the guard lives here rather than as a copied
     comparison and raise in every domain module.
     """
-    if who == other:
+    if other is not None and canonical_actor(who) == canonical_actor(other):
         raise ConflictError(message, code="segregation_of_duties")

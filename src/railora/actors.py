@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from railora import records, values
-from railora.errors import ConflictError, ValidationError, require_actor
+from railora.errors import ConflictError, ValidationError, canonical_actor, require_actor
 from railora.records import insert_register
 from railora.store import Store
 from railora.values import require_choice, require_text
@@ -41,7 +41,7 @@ def _require_admin(store: Store, who: str) -> None:
 
 def register_actor(store: Store, actor: str | None, name: str, *, role: str = "operator") -> Actor:
     who = require_actor(actor)
-    actor_name = require_text(name, field="actor name", max_length=80)
+    actor_name = canonical_actor(require_text(name, field="actor name", max_length=80))
     actor_role = require_choice(role, ACTOR_ROLES, field="role")
     with store.transaction():
         existing = store.fetchone("SELECT COUNT(*) AS n FROM actors")
@@ -68,7 +68,9 @@ def register_actor(store: Store, actor: str | None, name: str, *, role: str = "o
 
 
 def get_actor(store: Store, name: str) -> Actor:
-    actor_row = store.fetchone("SELECT name, role FROM actors WHERE name = ?", (name.strip(),))
+    actor_row = store.fetchone(
+        "SELECT name, role FROM actors WHERE name = ?", (canonical_actor(name),)
+    )
     actor_row = records.require_found(
         actor_row, f"actor {name!r} is not registered", "actor_not_found"
     )

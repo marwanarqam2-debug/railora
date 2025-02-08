@@ -42,6 +42,31 @@ class ActorTests(RailoraTestCase):
         actors.set_strict_actors(self.store, "sam", enabled=False)
         network.add_station(self.store, "mallory", "BRK", "Brookfield", platforms=1)
 
+    def test_actor_identity_is_canonical(self) -> None:
+        admin = actors.register_actor(self.store, " Sam ", "SAM", role="admin")
+        self.assertEqual(admin.name, "sam")
+        self.assertEqual(actors.get_actor(self.store, " sAm ").name, "sam")
+        with self.assertRaises(ConflictError):
+            actors.register_actor(self.store, "sam", "Sam", role="viewer")
+
+    def test_case_variant_cannot_bypass_strict_or_segregation(self) -> None:
+        from railora.errors import second_person
+
+        actors.register_actor(self.store, "sam", "sam", role="admin")
+        actors.register_actor(self.store, "sam", "vic", role="viewer")
+        actors.set_strict_actors(self.store, "SAM", enabled=True)
+        with self.assertRaises(ValidationError) as caught:
+            network.add_station(self.store, "VIC", "ALP", "Alpine", platforms=2)
+        self.assertEqual(caught.exception.code, "actor_read_only")
+        network.add_station(self.store, " Sam ", "ALP", "Alpine", platforms=2)
+        audit = self.store.fetchone(
+            "SELECT actor FROM audit_log WHERE entity_id = 'ALP' ORDER BY id DESC"
+        )
+        self.assertIsNotNone(audit)
+        self.assertEqual(audit["actor"], "sam")
+        with self.assertRaises(ConflictError):
+            second_person("SAM", "sam", "self-approval")
+
     def test_strict_mode_needs_admin_first(self) -> None:
         with self.assertRaises(ValidationError):
             actors.set_strict_actors(self.store, "sam", enabled=True)
