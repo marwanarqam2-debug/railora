@@ -19,7 +19,7 @@ SEARCH_DIRS = ("src", "tests", "tools")
 BLOCK = 6
 # Ratcheted ceilings: lower them when the measured level falls, never raise
 # them to make a red gate green.
-MAX_FILTERED_DUPLICATE_PCT = 9.7
+MAX_FILTERED_DUPLICATE_PCT = 9.67
 MAX_REPEATED_BLOCKS = 10
 
 

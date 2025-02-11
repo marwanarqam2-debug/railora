@@ -11,7 +11,7 @@ import railora.reference_table as reference_table
 import railora.values as values
 from railora.capital_handbook_more import MORE_TOPICS
 
-HANDBOOK: dict[str, values.Report] = reference_table.handbook_table(
+_BASE: dict[str, values.Report] = reference_table.handbook_table(
     {
         "opening_a_programme": (
             "Opening a capital programme",
@@ -321,4 +321,4 @@ HANDBOOK: dict[str, values.Report] = reference_table.handbook_table(
         ),
     }
 )
-HANDBOOK.update(reference_table.handbook_table(MORE_TOPICS))
+HANDBOOK = reference_table.merge_shelves(_BASE, reference_table.handbook_table(MORE_TOPICS))

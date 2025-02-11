@@ -46,6 +46,15 @@ mypy
 uv run python tools/duplication.py --check
 ```
 
+Releases are tag-driven: pushing a `v*` tag runs the release
+workflow, which checks the tag matches the package version, runs
+the test suite, builds the sdist and wheel, writes a `SHA256SUMS`
+checksum manifest over them (`tools/release_manifest.py`),
+smoke-tests the container, and only then publishes the artifacts
+and manifest to the GitHub Release for that tag. Verify a
+download with `sha256sum --check SHA256SUMS`. No package-index
+credentials are involved.
+
 ## Licence
 
 MIT. Copyright (c) 2022 Marwan Othman.
@@ -301,7 +310,8 @@ MIT. Copyright (c) 2022 Marwan Othman.
   idempotent re-import of identical rows, and a
   dry-run data-contract check (`validate-import`) that reports
   unknown fields, wrong types, duplicates and disagreeing rows by
-  field before anything is written, CSV export with formula
+  field before anything is written and answers a verdict for any
+  payload shape, however hostile, CSV export with formula
   escaping, owner-only backup and integrity-checked restore, and
   an audit trail written in the same transaction as every change.
 

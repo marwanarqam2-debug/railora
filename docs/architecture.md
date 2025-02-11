@@ -173,7 +173,11 @@ Rules that hold across the codebase:
   or by search through `reference_table`; standards read the same
   constants the domain enforces (examination cycles, defect
   clocks, test intervals, health weights), so published and
-  enforced numbers cannot drift.
+  enforced numbers cannot drift. Tables grow shelf by shelf (a
+  `*_more` module, then one per desk) and merge through
+  `reference_table.merge_shelves`, which refuses a duplicate key
+  by name at import instead of letting a later shelf silently
+  shadow an earlier entry.
 - **Health and metrics read every register.** `observability`
   declares warning counts as a fragment table — one scalar
   subquery per warning, all bound to the as-of day — and status
@@ -192,7 +196,10 @@ Rules that hold across the codebase:
   fields raise typed errors with stable codes; partial answers are reported
   as partial with the correct exit status.
 - **Every mutation is audited** with a required non-blank actor, in the same
-  transaction as the change. Created-by/at inserts and their audit
+  transaction as the change. Actor names are canonicalised
+  (whitespace collapsed, case folded) at the choke point, so the
+  audit trail, the strict registry and segregation-of-duties
+  checks all see one identity per person. Created-by/at inserts and their audit
   row are one step (`store.insert_audited`) so attribution cannot
   drift between registers.
 

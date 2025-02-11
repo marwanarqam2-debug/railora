@@ -17,7 +17,7 @@ from __future__ import annotations
 from railora import reference_table, values
 from railora.crossing_handbook_topics import EXTRA_TOPICS
 
-HANDBOOK: dict[str, values.Report] = {
+_BASE: dict[str, values.Report] = {
     "barrier_failure": {
         "title": "Barriers, lights or bells have failed",
         "guidance": (
@@ -405,7 +405,7 @@ HANDBOOK: dict[str, values.Report] = {
     },
 }
 
-HANDBOOK.update(EXTRA_TOPICS)
+HANDBOOK = reference_table.merge_shelves(_BASE, EXTRA_TOPICS)
 
 
 handbook_topics, handbook_entry, handbook, handbook_search = reference_table.handbook_serving(

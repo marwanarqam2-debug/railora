@@ -11,11 +11,34 @@ it being restated per domain.
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import TypeVar
 
 from railora import values
 from railora.errors import ValidationError
 
 Table = dict[str, values.Report]
+
+ShelfValue = TypeVar("ShelfValue")
+
+
+def merge_shelves(*shelves: dict[str, ShelfValue]) -> dict[str, ShelfValue]:
+    """One reference table from its shelves, refusing duplicate keys.
+
+    Handbook and glossary tables grow shelf by shelf (a ``*_more``
+    module, then one per desk), and the merges used to be a chain
+    of ``dict.update`` calls: a key restated on a later shelf
+    silently replaced the earlier entry, so guidance could change
+    meaning with no diff naming the loss. Merging through here
+    keeps shelf order and refuses a duplicate key by name at
+    import, where the clash is still cheap to fix.
+    """
+    merged: dict[str, ShelfValue] = {}
+    for shelf in shelves:
+        for key, entry_value in shelf.items():
+            if key in merged:
+                raise ValueError(f"reference shelf key {key!r} is stated twice")
+            merged[key] = entry_value
+    return merged
 
 
 def handbook_table(

@@ -6,6 +6,44 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.73.0] - 2023-12-26
+
+### Fixed
+
+- Reference shelf merges refuse duplicate keys: handbook and
+  glossary tables merged through `reference_table.merge_shelves`,
+  which names a restated key at import instead of letting a later
+  shelf silently shadow an earlier entry. Three shadowed revenue
+  glossary terms were found and the served definitions kept.
+- `validate-import` answers a verdict for any payload shape: a
+  non-array value where an array belongs is reported by the field
+  judgement and cross-row checks skip it, instead of raising
+  `TypeError` out of the dry run.
+- Actor identity is canonical (whitespace collapsed, case folded)
+  at the mutation choke point, so `Sam`, `sam` and ` sam ` are one
+  identity for the audit trail, the strict registry and
+  segregation-of-duties checks.
+
+### Added
+
+- Release workflow publishes the built sdist and wheel with a
+  `SHA256SUMS` checksum manifest (`tools/release_manifest.py`) to
+  the GitHub Release for the tag, after tests, build and the
+  container smoke test pass. No index credentials are involved.
+- Property-based test depth: seeded invariant tests for parser
+  round-trips, half-up money shares, allocation splits summing to
+  the cent, CSV formula neutralising and import validation over
+  generated hostile payloads.
+
+### Changed
+
+- The two largest modules split under facades: revenue policies
+  and catalogue (`revenue_policies`, `revenue_catalogue`) and the
+  revenue method table (`revenue_method_table`). The module-size
+  guard ratchets from 550 to 545 lines and the duplication
+  ceiling from 9.7 to 9.67 (measured 9.66).
+
+
 ## [0.72.0] - 2023-12-26
 
 ### Added
