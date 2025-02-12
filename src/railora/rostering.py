@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from railora import crew, crew_coverage, duty_rules, records, values
-from railora.errors import ConflictError, StateError, ValidationError
+from railora.errors import ConflictError, IntegrityConflictError, StateError, ValidationError
 from railora.records import insert_register
 from railora.store import Store, utc_now_iso
 
@@ -290,7 +290,7 @@ def assign_template(
                 "VALUES (?, ?, ?, ?, ?)",
                 (period.id, template.id, assign_member.id, who, utc_now_iso()),
             )
-        except sqlite3.IntegrityError as exc:
+        except IntegrityConflictError as exc:
             raise ConflictError(
                 f"{assign_member.code} already has a template in {period.code}",
                 code="template_already_assigned",

@@ -9,11 +9,10 @@ here.
 
 from __future__ import annotations
 
-import sqlite3
 from datetime import date
 
 from railora import crew, duty_rules, stock, timetable
-from railora.errors import ConflictError, NotFoundError, StateError
+from railora.errors import ConflictError, IntegrityConflictError, NotFoundError, StateError
 from railora.store import Store
 
 
@@ -103,7 +102,7 @@ def assign_crew(
                 "INSERT INTO roster(service_id, crew_id) VALUES (?, ?)",
                 (service.id, assign_member.id),
             )
-        except sqlite3.IntegrityError as exc:
+        except IntegrityConflictError as exc:
             raise ConflictError(
                 f"{assign_member.code} is already rostered on {service.code}",
                 code="crew_already_rostered",

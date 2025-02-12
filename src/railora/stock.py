@@ -10,7 +10,6 @@ never disagree with the formation.
 
 from __future__ import annotations
 
-import sqlite3
 from dataclasses import dataclass
 from datetime import date
 
@@ -23,7 +22,14 @@ from railora import (
     timetable,
     values,
 )
-from railora.errors import ConflictError, NotFoundError, StateError, Transitions, require_transition
+from railora.errors import (
+    ConflictError,
+    IntegrityConflictError,
+    NotFoundError,
+    StateError,
+    Transitions,
+    require_transition,
+)
 from railora.records import insert_register, store_filter
 from railora.store import Store
 from railora.values import require_choice, require_code, require_int_range
@@ -346,7 +352,7 @@ def assign_unit(
                 "INSERT INTO formations(service_id, unit_id) VALUES (?, ?)",
                 (assign_service.id, unit.id),
             )
-        except sqlite3.IntegrityError as exc:
+        except IntegrityConflictError as exc:
             raise ConflictError(
                 f"unit {unit.code} is already in the formation of {assign_service.code}",
                 code="unit_already_assigned",

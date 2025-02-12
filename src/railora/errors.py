@@ -58,6 +58,22 @@ class ConflictError(RailoraError):
     exit_status = 1
 
 
+class IntegrityConflictError(ConflictError):
+    """A database integrity rule refused the write (exit 1).
+
+    The store translates ``sqlite3.IntegrityError`` into this typed
+    conflict at the single write choke point, so a UNIQUE/CHECK/
+    FOREIGN KEY violation that escapes domain validation still
+    answers with the documented exit status and a stable code
+    instead of a traceback. Domain modules that can name the
+    collision more precisely catch this type and re-raise their
+    own ``ConflictError`` code.
+    """
+
+    code = "integrity_conflict"
+    exit_status = 1
+
+
 class StateError(RailoraError):
     """A state transition is not allowed from the current state (exit 1)."""
 
