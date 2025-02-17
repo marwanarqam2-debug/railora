@@ -36,6 +36,23 @@ class StatusRecord(Protocol):
     def status(self) -> str: ...
 
 
+def identity_of(record: StatusRecord, field: str) -> str:
+    """A register row's declared identity field, as audit text.
+
+    The spec states which field identifies the row (``code`` for
+    code-keyed registers, ``reference`` for surrogate-keyed ones);
+    a row type that renames it fails here with the field named,
+    instead of a bare ``KeyError`` from reaching into ``__dict__``.
+    """
+    value = getattr(record, field, None)
+    if value is None:
+        raise TypeError(
+            f"{type(record).__name__} has no identity field {field!r} "
+            "declared by its TransitionSpec"
+        )
+    return str(value)
+
+
 S = TypeVar("S", bound=StatusRecord)
 Getter = Callable[[], S]
 Detail = Callable[[S, str], str]
@@ -156,7 +173,7 @@ class TransitionSpec:
             detail,
             guard,
             extra_for,
-            entity_id=lambda row: str(vars(row)["code"]),
+            entity_id=lambda row: identity_of(row, "code"),
         )
 
     def move(
@@ -171,7 +188,7 @@ class TransitionSpec:
         *,
         entity_id: Callable[[S], str] | None = None,
     ) -> S:
-        identify = entity_id or (lambda row: str(vars(row)["reference"]))
+        identify = entity_id or (lambda row: identity_of(row, "reference"))
         wanted = values.require_choice(target, self.statuses, field="status")
         with store.mutation(actor) as who:
             record = get()
@@ -199,12 +216,14 @@ class TransitionSpec:
                     store,
                     who,
                     self.table,
-                    str(vars(record)["code"]),
+                    identity_of(record, "code"),
                     {"status": wanted, **(extra or {})},
                     audit,
                 )
             else:
-                update_status(store, who, self.table, int(vars(record)["id"]), wanted, audit, extra)
+                update_status(
+                    store, who, self.table, int(identity_of(record, "id")), wanted, audit, extra
+                )
         events.log_mutation(audit[0], self.entity, audit[2], actor, audit[3])
         return get()
 
