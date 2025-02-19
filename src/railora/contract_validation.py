@@ -4,7 +4,8 @@ The interchange import contract and the passenger feed contract
 state different arrays, but the judgement shape is one: a field
 table maps each field to a JSON type (``!`` marking required),
 and a payload row is checked for unknown fields, missing
-required fields and wrong JSON types -- a boolean is not an
+required fields, wrong JSON types and value-level semantics
+(non-negative cents/minutes, real ISO dates, non-blank codes) -- a boolean is not an
 integer, a string of digits is not a number. Problems are
 reported by array, row and field so an operator can fix a file
 in one pass. Stating that once here means a second contract
@@ -16,6 +17,7 @@ from __future__ import annotations
 from typing import Any
 
 from railora import values
+from railora.errors import ValidationError
 
 #: array name -> (allowed, required, integer, text, boolean) sets.
 FieldSpecs = dict[str, tuple[set[str], set[str], set[str], set[str], set[str]]]
@@ -78,7 +80,42 @@ def row_problems(
         for field in sorted(fields & set(checked_row)):
             if type_problem(checked_row[field], kind):
                 add(field, f"must be a JSON {kind}, got {type(checked_row[field]).__name__}")
+    for field in sorted(set(checked_row)):
+        message = semantic_problem(field, checked_row[field])
+        if message is not None:
+            add(field, message)
     return found
+
+
+def semantic_problem(field: str, value: Any) -> str | None:
+    """Value-level contract judgement beyond JSON type.
+
+    Field names carry the domain's units, so a contract row can
+    be judged on them without restating a schema per register:
+    ``*_cents`` amounts are non-negative integer cents, ``*_min``
+    clock/duration minutes are non-negative (``delay_min`` may be
+    negative -- early is a fact), ``*_date``/``*_on`` text is a
+    real ISO calendar date, and code fields are non-blank without
+    whitespace. A wrong-typed value is left to the type check.
+    """
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, int):
+        if field.endswith("_cents") and value < 0:
+            return f"must be non-negative cents, got {value}"
+        if field.endswith("_min") and field != "delay_min" and value < 0:
+            return f"must be non-negative minutes, got {value}"
+    if isinstance(value, str):
+        if field.endswith(("_date", "_on")):
+            try:
+                values.parse_date(value, field=field)
+            except ValidationError:
+                return f"must be an ISO date (YYYY-MM-DD), got {value!r}"
+        if (field == "code" or field.endswith("_code")) and (
+            not value.strip() or any(char.isspace() for char in value)
+        ):
+            return f"must be a non-blank code without whitespace, got {value!r}"
+    return None
 
 
 def array_problems(
