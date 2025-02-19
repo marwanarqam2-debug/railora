@@ -5,20 +5,16 @@ from __future__ import annotations
 import contextlib
 import io
 import json
-import tempfile
 import unittest
-from pathlib import Path
 
 from railora.cli import main
+from railora_fixtures import RailoraTestCase
 
 
-class StructuredLoggingTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory()
-        self.db = str(Path(self.tmp.name) / "network.db")
-
-    def tearDown(self) -> None:
-        self.tmp.cleanup()
+class StructuredLoggingTests(RailoraTestCase):
+    @property
+    def db(self) -> str:
+        return str(self.store.path)
 
     def run_cli(self, *argv: str) -> tuple[int, list[dict[str, object]]]:
         out, err, log = io.StringIO(), io.StringIO(), io.StringIO()

@@ -18,6 +18,11 @@ from typing import cast, overload
 from railora import values
 
 
+def _parameters(build: Callable[..., values.Report]) -> list[inspect.Parameter]:
+    """A builder's declared parameters, in order, for bound lookup."""
+    return list(inspect.signature(build).parameters.values())
+
+
 def range_report(build: Callable[..., values.Report]) -> Callable[..., values.Report]:
     """A report over a year-capped range, envelope stated once.
 
@@ -30,7 +35,7 @@ def range_report(build: Callable[..., values.Report]) -> Callable[..., values.Re
     its fields; this adds the envelope. Callers still pass
     ``from_date``/``to_date`` in the bounds' place.
     """
-    parameters = list(inspect.signature(build).parameters.values())
+    parameters = _parameters(build)
     starts = [
         index
         for index, param in enumerate(parameters)
@@ -61,27 +66,20 @@ def range_report(build: Callable[..., values.Report]) -> Callable[..., values.Re
     @functools.wraps(build)
     def ranged(*args: object, **kwargs: object) -> values.Report:
         if len(args) > bound_index + 1:
-            start_day, end_day = values.year_range(
-                str(args[bound_index]), str(args[bound_index + 1])
-            )
-            bounds: tuple[object, object] = (
-                (start_day, end_day) if as_dates else (start_day.isoformat(), end_day.isoformat())
-            )
-            args = (*args[:bound_index], *bounds, *args[bound_index + 2 :])
-            return {
-                "from": start_day.isoformat(),
-                "to": end_day.isoformat(),
-                **build(*args, **kwargs),
-            }
-        start_day, end_day = values.year_range(
-            str(kwargs.pop("from_date")), str(kwargs.pop("to_date"))
+            raw = (str(args[bound_index]), str(args[bound_index + 1]))
+            rest = args[bound_index + 2 :]
+        else:
+            raw = (str(kwargs.pop("from_date")), str(kwargs.pop("to_date")))
+            rest = ()
+        start_day, end_day = values.year_range(*raw)
+        bounds: tuple[object, object] = (
+            (start_day, end_day) if as_dates else (start_day.isoformat(), end_day.isoformat())
         )
-        bounds = (start_day, end_day) if as_dates else (start_day.isoformat(), end_day.isoformat())
-        return {
-            "from": start_day.isoformat(),
-            "to": end_day.isoformat(),
-            **build(*args, **{first_name: bounds[0], last_name: bounds[1]}, **kwargs),
-        }
+        if rest or len(args) > bound_index + 1:
+            fields = build(*args[:bound_index], *bounds, *rest, **kwargs)
+        else:
+            fields = build(*args, **{first_name: bounds[0], last_name: bounds[1]}, **kwargs)
+        return {"from": start_day.isoformat(), "to": end_day.isoformat(), **fields}
 
     return ranged
 
@@ -116,7 +114,7 @@ def dated_report(
             "Callable[[Callable[..., values.Report]], Callable[..., values.Report]]",
             lambda builder: dated_report(builder, key=key),
         )
-    parameters = list(inspect.signature(build).parameters.values())
+    parameters = _parameters(build)
     candidates = [p for p in parameters if "date" in str(p.annotation) or p.name.endswith("day")]
     if len(candidates) != 1 or str(candidates[0].annotation) not in ("date", "str"):
         raise TypeError(
