@@ -207,7 +207,8 @@ The runtime has no third-party dependencies: Python 3.10+ standard library
 and SQLite only. Development tooling (pytest, ruff, mypy, pip-audit) is an
 optional extra, never imported by the package.
 
-Report envelopes are stated once in `values.py` the same way.
+Report envelopes are stated once in `report_decorators.py`
+(re-exported from `values.py`) the same way.
 A dated board declares its parsed day parameter and returns
 only its fields under `@values.dated_report`, which parses the
 caller's `on_date`, supplies the day and adds the envelope;
@@ -230,3 +231,22 @@ row inside the mutation, judge the state machine, run the
 register's guard, stamp closing columns, set status and
 audit in the same transaction. Registers differ in
 vocabulary, guard and closing fields; the shape does not.
+
+## Observability and structured logging
+
+`observability.py` owns structured logging, health and metrics;
+`events.py` owns mutation/event log records. Every CLI command
+runs inside `observability.log_command`, which emits exactly one
+JSON log line to stderr when the command finishes (success or
+failure) at `--log-level info` or lower. Each line is one JSON
+object with stable fields: `timestamp`, `level`, `logger`,
+`service`, `version`, `message`, `command`, `actor`,
+`exit_status`, `duration_ms`, and on failure `error_code` and
+`error_type` -- so automation can collect, parse and alert on
+failures by stable error code without scraping prose. Domain
+mutations additionally emit structured event lines (`event`,
+`entity`, `reference`, `detail`) through `events.log_mutation`.
+`railora health`/`healthcheck` report database integrity and
+operational warnings; `railora report metrics` emits Prometheus
+text. No telemetry leaves the machine: logs go to stderr only,
+and collecting them is the operator's choice.
