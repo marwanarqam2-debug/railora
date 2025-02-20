@@ -250,3 +250,21 @@ mutations additionally emit structured event lines (`event`,
 operational warnings; `railora report metrics` emits Prometheus
 text. No telemetry leaves the machine: logs go to stderr only,
 and collecting them is the operator's choice.
+
+## Error contract at the store boundary
+
+`store.execute` is the single write choke point, and it
+translates database failures into the typed error contract:
+a `sqlite3.IntegrityError` (UNIQUE, CHECK or FOREIGN KEY) becomes
+`IntegrityConflictError` (exit 1, code `integrity_conflict`), and
+other storage failures become `StorageError` (exit 2). A domain
+module that can name a collision more precisely catches the
+typed conflict and re-raises its own code; nothing that escapes
+domain validation can surface as a traceback. The same
+judge-at-the-boundary rule applies to data contracts:
+`contract_validation` checks row values, not only JSON types --
+non-negative `*_cents` and `*_min`, real ISO `*_date`/`*_on`
+dates, non-blank codes -- and to service listing, where
+`timetable.list_services` takes code, date-span and status-set
+filters and judges them in SQL instead of loading the whole
+timetable for callers to filter in Python.
