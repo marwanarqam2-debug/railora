@@ -11,7 +11,8 @@ Inspections and defects live in :mod:`railora.structure_inspections`,
 tunnel life-safety systems in :mod:`railora.structure_systems`,
 strikes and watches in :mod:`railora.structure_events`, enforceable
 restrictions in :mod:`railora.structure_restrictions` and the
-health index in :mod:`railora.structure_reports`.
+health index in :mod:`railora.structure_reports` and unit-fit
+judgement in :mod:`railora.structure_fit`.
 """
 
 from __future__ import annotations
@@ -380,74 +381,6 @@ def set_structure_status(
     return get_structure(store, code)
 
 
-def unit_fit_problems(structure: Structure, unit: values.Report) -> list[str]:
-    """Why one unit may not pass this structure, limit by limit.
-
-    ``unit`` carries code, axle_load_tenths_t, gauge_mm and
-    height_mm as stored on the stock register; a zero axle load or
-    height is unstated and reported as such where the structure
-    states a limit it must be judged against.
-    """
-    problems: list[str] = []
-    code = str(unit["code"])
-    axle = records.as_int(unit["axle_load_tenths_t"])
-    if axle == 0:
-        problems.append(
-            f"unit {code} states no axle load; {structure.code} "
-            f"allows {axle_tonnes(structure.max_axle_tenths_t)}t"
-        )
-    elif axle > structure.max_axle_tenths_t:
-        problems.append(
-            f"unit {code} axle load {axle_tonnes(axle)}t exceeds "
-            f"{structure.code} limit {axle_tonnes(structure.max_axle_tenths_t)}t"
-        )
-    if records.as_int(unit["gauge_mm"]) != structure.gauge_mm:
-        problems.append(
-            f"unit {code} gauge {unit['gauge_mm']}mm does not match "
-            f"{structure.code} gauge {structure.gauge_mm}mm"
-        )
-    height = records.as_int(unit["height_mm"])
-    if structure.clearance_mm is not None:
-        if height == 0:
-            problems.append(
-                f"unit {code} states no height; {structure.code} "
-                f"clearance is {structure.clearance_mm}mm"
-            )
-        elif height > structure.clearance_mm:
-            problems.append(
-                f"unit {code} height {height}mm exceeds "
-                f"{structure.code} clearance {structure.clearance_mm}mm"
-            )
-    return problems
-
-
-def check_unit(store: Store, structure_code: str, unit_code: str) -> values.Report:
-    """Whether one stock unit may pass one structure, and why not."""
-    structure = get_structure(store, structure_code)
-    wanted = values.require_code(unit_code, field="unit code")
-    row = store.fetchone(
-        "SELECT code, kind, status, axle_load_tenths_t, gauge_mm, height_mm "
-        "FROM stock_units WHERE code = ?",
-        (wanted,),
-    )
-    if row is None:
-        raise ConflictError(f"unit {wanted} does not exist", code="unit_not_found")
-    problems = unit_fit_problems(structure, dict(row))
-    if structure.status == "closed":
-        problems.append(f"structure {structure.code} is closed")
-    return {
-        "structure": structure.code,
-        "kind": structure.kind,
-        "section": structure.section,
-        "unit": wanted,
-        "max_axle_load_t": axle_tonnes(structure.max_axle_tenths_t),
-        "clearance_mm": structure.clearance_mm,
-        "ok": not problems,
-        "problems": problems,
-        "partial": bool(problems),
-    }
-
-
 def structures_on_section(store: Store, section_id: int) -> list[Structure]:
     """Live structures on one section, in chainage order."""
     return store.query(
@@ -518,3 +451,8 @@ def linked_defect_id(store: Store, defect_reference: str | None, structure_code:
                 code="structure_work_defect",
             )
     return defect_id
+
+
+# Unit-fit judgement lives in structure_fit; re-exported here.
+from railora.structure_fit import check_unit as check_unit  # noqa: E402
+from railora.structure_fit import unit_fit_problems as unit_fit_problems  # noqa: E402
