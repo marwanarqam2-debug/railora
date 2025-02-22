@@ -196,14 +196,49 @@ def get_service(store: Store, code: str, service_date: str) -> Service:
 
 
 def list_services(
-    store: Store, *, service_date: str | None = None, status: str | None = None
+    store: Store,
+    *,
+    service_date: str | None = None,
+    status: str | None = None,
+    code: str | None = None,
+    from_date: str | None = None,
+    to_date: str | None = None,
+    statuses: tuple[str, ...] | None = None,
 ) -> list[Service]:
+    """Services matching every stated filter, judged in SQL.
+
+    Callers that only want one code, one date span or a status
+    set state it here instead of loading the whole timetable
+    (with stops) and filtering in Python.
+    """
     day = parse_date(service_date, field="service date").isoformat() if service_date else None
+    first = parse_date(from_date, field="from date").isoformat() if from_date else None
+    last = parse_date(to_date, field="to date").isoformat() if to_date else None
     wanted_status = choice_or_none(status, SERVICE_STATUSES, field="status")
+    wanted_code = values.require_code(code, field="service code") if code else None
+    wanted_statuses = (
+        tuple(values.require_choice(item, SERVICE_STATUSES, field="status") for item in statuses)
+        if statuses
+        else None
+    )
+    clauses = [
+        "(? IS NULL OR service_date = ?)",
+        "(? IS NULL OR service_date >= ?)",
+        "(? IS NULL OR service_date <= ?)",
+        "(? IS NULL OR status = ?)",
+        "(? IS NULL OR code = ?)",
+    ]
+    params: list[object] = list(
+        records.nullable_params(day, first, last, wanted_status, wanted_code)
+    )
+    if wanted_statuses is not None:
+        clauses.append("status IN (SELECT value FROM json_each(?))")
+        params.append(json.dumps(wanted_statuses))
     service_rows = store.fetchall(
-        "SELECT * FROM services WHERE (? IS NULL OR service_date = ?) "
-        "AND (? IS NULL OR status = ?) ORDER BY service_date, code",
-        records.nullable_params(day, wanted_status),
+        "SELECT * FROM services WHERE "  # noqa: S608 -- clauses are literals, values bound
+        + " AND ".join(clauses)
+        + " ORDER BY service_date, code",
+        tuple(params),
     )
     return _attach_stops(store, service_rows)
 

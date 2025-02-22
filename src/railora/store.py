@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import TypeVar
 
 from railora import values
-from railora.errors import StorageError, ValidationError, require_actor
+from railora.errors import IntegrityConflictError, StorageError, ValidationError, require_actor
 from railora.migrations import MIGRATIONS
 
 _T = TypeVar("_T")
@@ -199,8 +199,10 @@ class Store:
     def execute(self, sql: str, params: Sequence[object] = ()) -> sqlite3.Cursor:
         try:
             return self._conn.execute(sql, params)
-        except sqlite3.IntegrityError:
-            raise
+        except sqlite3.IntegrityError as exc:
+            raise IntegrityConflictError(
+                f"database integrity rule refused the change: {exc}"
+            ) from exc
         except sqlite3.Error as exc:
             raise StorageError(f"database operation failed: {exc}") from exc
 

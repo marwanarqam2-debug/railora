@@ -207,7 +207,8 @@ The runtime has no third-party dependencies: Python 3.10+ standard library
 and SQLite only. Development tooling (pytest, ruff, mypy, pip-audit) is an
 optional extra, never imported by the package.
 
-Report envelopes are stated once in `values.py` the same way.
+Report envelopes are stated once in `report_decorators.py`
+(re-exported from `values.py`) the same way.
 A dated board declares its parsed day parameter and returns
 only its fields under `@values.dated_report`, which parses the
 caller's `on_date`, supplies the day and adds the envelope;
@@ -230,3 +231,40 @@ row inside the mutation, judge the state machine, run the
 register's guard, stamp closing columns, set status and
 audit in the same transaction. Registers differ in
 vocabulary, guard and closing fields; the shape does not.
+
+## Observability and structured logging
+
+`observability.py` owns structured logging, health and metrics;
+`events.py` owns mutation/event log records. Every CLI command
+runs inside `observability.log_command`, which emits exactly one
+JSON log line to stderr when the command finishes (success or
+failure) at `--log-level info` or lower. Each line is one JSON
+object with stable fields: `timestamp`, `level`, `logger`,
+`service`, `version`, `message`, `command`, `actor`,
+`exit_status`, `duration_ms`, and on failure `error_code` and
+`error_type` -- so automation can collect, parse and alert on
+failures by stable error code without scraping prose. Domain
+mutations additionally emit structured event lines (`event`,
+`entity`, `reference`, `detail`) through `events.log_mutation`.
+`railora health`/`healthcheck` report database integrity and
+operational warnings; `railora report metrics` emits Prometheus
+text. No telemetry leaves the machine: logs go to stderr only,
+and collecting them is the operator's choice.
+
+## Error contract at the store boundary
+
+`store.execute` is the single write choke point, and it
+translates database failures into the typed error contract:
+a `sqlite3.IntegrityError` (UNIQUE, CHECK or FOREIGN KEY) becomes
+`IntegrityConflictError` (exit 1, code `integrity_conflict`), and
+other storage failures become `StorageError` (exit 2). A domain
+module that can name a collision more precisely catches the
+typed conflict and re-raises its own code; nothing that escapes
+domain validation can surface as a traceback. The same
+judge-at-the-boundary rule applies to data contracts:
+`contract_validation` checks row values, not only JSON types --
+non-negative `*_cents` and `*_min`, real ISO `*_date`/`*_on`
+dates, non-blank codes -- and to service listing, where
+`timetable.list_services` takes code, date-span and status-set
+filters and judges them in SQL instead of loading the whole
+timetable for callers to filter in Python.

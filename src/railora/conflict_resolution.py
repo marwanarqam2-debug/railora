@@ -194,11 +194,9 @@ def recurring_conflicts(store: Store, code: str, from_date: str, to_date: str) -
     """
     wanted = values.require_code(code, field="service code")
     start, end = values.year_range(from_date, to_date)
-    instances = [
-        service
-        for service in timetable.list_services(store)
-        if service.code == wanted and start.isoformat() <= service.service_date <= end.isoformat()
-    ]
+    instances = timetable.list_services(
+        store, code=wanted, from_date=start.isoformat(), to_date=end.isoformat()
+    )
     groups: dict[tuple[object, ...], Report] = {}
     for service in instances:
         for conflict in scheduling.find_conflicts(store, service, include_drafts=True):

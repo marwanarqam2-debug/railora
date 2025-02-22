@@ -15,11 +15,10 @@ fuel stock lives in :mod:`railora.fuel`.
 
 from __future__ import annotations
 
-import sqlite3
 from dataclasses import dataclass
 
 from railora import network, records, stock, timetable, values
-from railora.errors import ConflictError
+from railora.errors import ConflictError, IntegrityConflictError
 from railora.store import Store, utc_now_iso
 
 ENERGY_KINDS = ("electric", "diesel")
@@ -217,7 +216,7 @@ def record_consumption(
                     utc_now_iso(),
                 ),
             )
-        except sqlite3.IntegrityError as exc:
+        except IntegrityConflictError as exc:
             raise ConflictError(
                 f"consumption for {record_unit.code} on {record_service.code} is already recorded",
                 code="consumption_exists",

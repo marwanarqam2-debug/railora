@@ -6,6 +6,16 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.74.0] - 2023-12-26
+
+### Changed
+- Collect and quality depth, no new registers: database integrity violations now surface as typed `IntegrityConflictError` conflicts (exit 1, stable code) at the store choke point instead of raw `sqlite3.IntegrityError`, with domain modules re-raising their precise codes.
+- Import idempotency is judged with a canonical-key set instead of a quadratic list scan; `timetable.list_services` accepts code, date-span and status-set filters judged in SQL, and conflict/crew-coverage scans use them instead of loading the whole timetable.
+- Data-contract rows are judged on values, not only JSON types: non-negative `*_cents`/`*_min`, real ISO `*_date`/`*_on` dates and non-blank codes.
+- Architecture layering: report-envelope decorators split from `values.py` into `report_decorators.py`, unit-fit judgement split from `structures.py` into `structure_fit.py` (both re-exported), and register transitions declare their identity field instead of reaching into `vars(row)`.
+- Structured logging contract documented in architecture and runbook (one JSON line per command, stable `error_code`/`error_type` on failure) and pinned by tests; test scaffolding deduplicated onto shared fixtures and helpers, keeping duplication within its ceilings.
+
+
 ## [0.73.0] - 2023-12-26
 
 ### Fixed

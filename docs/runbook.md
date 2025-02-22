@@ -52,3 +52,12 @@ that is exactly why database file access is the real security boundary
 Back up first, then run any command: pending migrations apply automatically
 and a database newer than the build is refused rather than guessed at.
 `railora health` shows the schema version after upgrade.
+
+## Collecting structured logs
+
+Run commands with `--log-level info` and collect stderr: one
+JSON object per command, with `command`, `actor`, `exit_status`,
+`duration_ms` and, on failure, the stable `error_code`. Alert on
+`exit_status != 0` grouped by `error_code`; the human-readable
+error line stays on stderr beside the JSON line, and stdout
+keeps only the command result, so pipelines are unaffected.

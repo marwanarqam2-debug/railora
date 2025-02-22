@@ -9,13 +9,10 @@ smuggle ambiguity into a bare number.
 
 from __future__ import annotations
 
-import functools
-import inspect
 import re
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
-from typing import cast, overload
 
 from railora.errors import ValidationError
 
@@ -179,70 +176,6 @@ def range_entry(start: date | str, end: date | str, **extra: object) -> dict[str
     return {**range_fields(start, end), **extra}
 
 
-def range_report(build: Callable[..., Report]) -> Callable[..., Report]:
-    """A report over a year-capped range, envelope stated once.
-
-    Range boards all opened by validating the same from/to span
-    and closed by restating it as the ``from``/``to`` envelope.
-    The wrapped builder's bound parameters -- the adjacent pair
-    named ``first``/``last``, ``start``/``end`` or ``*_start`` /
-    ``*_end`` -- receive the validated bounds as ``date``
-    objects or ISO text, as it declares them, and it returns
-    its fields; this adds the envelope. Callers still pass
-    ``from_date``/``to_date`` in the bounds' place.
-    """
-    parameters = list(inspect.signature(build).parameters.values())
-    starts = [
-        index
-        for index, param in enumerate(parameters)
-        if param.name in ("first", "start", "start_day") or param.name.endswith("_start")
-    ]
-    # Fail at decoration time, not at call time: a renamed bound
-    # parameter must break import loudly rather than silently
-    # rebind the range onto the wrong argument.
-    if len(starts) != 1 or starts[0] + 1 >= len(parameters):
-        raise TypeError(
-            f"range_report builder {build.__qualname__} must declare exactly one "
-            "adjacent first/last, start/end or *_start/*_end parameter pair"
-        )
-    bound_index = starts[0]
-    first_name, last_name = parameters[bound_index].name, parameters[bound_index + 1].name
-    if last_name not in ("last", "end", "end_day") and not last_name.endswith("_end"):
-        raise TypeError(
-            f"range_report builder {build.__qualname__} bound pair "
-            f"{first_name}/{last_name} is not a recognised range pair"
-        )
-    if str(parameters[bound_index].annotation) not in ("date", "str"):
-        raise TypeError(
-            f"range_report builder {build.__qualname__} bound parameter "
-            f"{first_name} must be annotated date or str"
-        )
-    as_dates = "date" in str(parameters[bound_index].annotation)
-
-    @functools.wraps(build)
-    def ranged(*args: object, **kwargs: object) -> Report:
-        if len(args) > bound_index + 1:
-            start_day, end_day = year_range(str(args[bound_index]), str(args[bound_index + 1]))
-            bounds: tuple[object, object] = (
-                (start_day, end_day) if as_dates else (start_day.isoformat(), end_day.isoformat())
-            )
-            args = (*args[:bound_index], *bounds, *args[bound_index + 2 :])
-            return {
-                "from": start_day.isoformat(),
-                "to": end_day.isoformat(),
-                **build(*args, **kwargs),
-            }
-        start_day, end_day = year_range(str(kwargs.pop("from_date")), str(kwargs.pop("to_date")))
-        bounds = (start_day, end_day) if as_dates else (start_day.isoformat(), end_day.isoformat())
-        return {
-            "from": start_day.isoformat(),
-            "to": end_day.isoformat(),
-            **build(*args, **{first_name: bounds[0], last_name: bounds[1]}, **kwargs),
-        }
-
-    return ranged
-
-
 def validated_window(
     starts_min: int, ends_min: int, *, field: str, minimum: int = 1, maximum: int = 1440
 ) -> tuple[int, int]:
@@ -372,59 +305,6 @@ def inspection_interval(default_days: int, stated_days: int | None) -> int:
     return int_range(days, "inspection_interval_days", 1, 3650)
 
 
-@overload
-def dated_report(build: Callable[..., Report]) -> Callable[..., Report]: ...
-
-
-@overload
-def dated_report(
-    build: None = None, *, key: str = "on_date"
-) -> Callable[[Callable[..., Report]], Callable[..., Report]]: ...
-
-
-def dated_report(
-    build: Callable[..., Report] | None = None, *, key: str = "on_date"
-) -> Callable[..., Report] | Callable[[Callable[..., Report]], Callable[..., Report]]:
-    """A report judged on one as-of day, envelope stated once.
-
-    The builder's day parameter (``day``, ``_day`` or ``*_day``,
-    annotated ``date`` or ``str``) receives the parsed day and it
-    returns its fields; this adds the envelope under ``key``.
-    Callers still pass ``on_date`` exactly as before. A builder
-    without exactly one such parameter fails at decoration, so a
-    rename breaks import instead of silently rebinding the day.
-    """
-    if build is None:
-        return cast(
-            "Callable[[Callable[..., Report]], Callable[..., Report]]",
-            lambda builder: dated_report(builder, key=key),
-        )
-    parameters = list(inspect.signature(build).parameters.values())
-    candidates = [p for p in parameters if "date" in str(p.annotation) or p.name.endswith("day")]
-    if len(candidates) != 1 or str(candidates[0].annotation) not in ("date", "str"):
-        raise TypeError(
-            f"dated_report builder {build.__qualname__} must declare exactly one "
-            "day parameter annotated date or str"
-        )
-    day_param = candidates[0]
-    day_name = day_param.name
-    day_index = parameters.index(day_param)
-    as_text = str(day_param.annotation) == "str"
-
-    @functools.wraps(build)
-    def dated(*args: object, **kwargs: object) -> Report:
-        if len(args) > day_index:
-            day = on_day(str(args[day_index]))
-            passed: object = day.isoformat() if as_text else day
-            args = (*args[:day_index], passed, *args[day_index + 1 :])
-            return {key: day.isoformat(), **build(*args, **kwargs)}
-        day = on_day(str(kwargs.pop("on_date")))
-        passed = day.isoformat() if as_text else day
-        return {key: day.isoformat(), **build(*args, **{day_name: passed}, **kwargs)}
-
-    return dated
-
-
 def dated_entry(day: date, **extra: object) -> dict[str, object]:
     """The ``on`` envelope every dated answer carries, plus its fields."""
     return {"on": day.isoformat(), **extra}
@@ -539,3 +419,10 @@ def month_windows(first: date, last: date) -> list[tuple[date, date]]:
         windows.append((date(year, month, 1), following - timedelta(days=1)))
         year, month = following.year, following.month
     return windows
+
+
+# Report-envelope decorators live in report_decorators (split so
+# this module stays the value-parsing layer); re-exported here so
+# existing ``values.range_report`` call sites keep one surface.
+from railora.report_decorators import dated_report as dated_report  # noqa: E402
+from railora.report_decorators import range_report as range_report  # noqa: E402

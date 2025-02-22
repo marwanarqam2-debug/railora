@@ -44,12 +44,15 @@ class RetailTestCase(RailoraTestCase):
             "notice_days": 90,
         }
         terms.update(overrides)
+        return self.lease_at("ALP", "U1", "ACME", **terms)
+
+    def lease_at(self, station: str, unit: str, tenant: str, **terms: object) -> leases.RetailLease:
         return leases.create_lease(
             self.store,
             "sam",
-            "ALP",
-            "U1",
-            "ACME",
+            station,
+            unit,
+            tenant,
             **terms,  # type: ignore[arg-type]
         )
 
@@ -136,9 +139,7 @@ class LeaseRuleTests(RetailTestCase):
     def test_unit_must_be_available_and_station_open(self) -> None:
         retail.transition_unit(self.store, "sam", "ALP", "U2", "closed")
         with self.assert_error("retail_unit_not_available"):
-            leases.create_lease(
-                self.store,
-                "sam",
+            self.lease_at(
                 "ALP",
                 "U2",
                 "ACME",
@@ -151,9 +152,7 @@ class LeaseRuleTests(RetailTestCase):
         )
         retail.add_unit(self.store, "sam", "NEW", "U1", "shop", "Future Shop", area_sqm=40)
         with self.assert_error("station_not_open"):
-            leases.create_lease(
-                self.store,
-                "sam",
+            self.lease_at(
                 "NEW",
                 "U1",
                 "ACME",
@@ -259,9 +258,7 @@ class RentBillingTests(RetailTestCase):
         retail.add_tenant(
             self.store, "sam", "TINY", "Tiny Trader", credit_limit_cents=1000, terms_days=14
         )
-        small = leases.create_lease(
-            self.store,
-            "sam",
+        small = self.lease_at(
             "ALP",
             "U2",
             "TINY",
@@ -282,9 +279,7 @@ class RentBillingTests(RetailTestCase):
         self.assertEqual(report["overdue"][0]["days_overdue"], 45)  # type: ignore[index]
         self.assertTrue(report["overdue"][0]["deposit_covers"])  # type: ignore[index]
         with self.assert_error("tenant_in_arrears"):
-            leases.create_lease(
-                self.store,
-                "sam",
+            self.lease_at(
                 "ALP",
                 "U2",
                 "ACME",

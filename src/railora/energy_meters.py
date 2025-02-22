@@ -11,12 +11,11 @@ the honest answer is an error, not an interpolation.
 
 from __future__ import annotations
 
-import sqlite3
 from dataclasses import dataclass
 from typing import ClassVar
 
 from railora import energy, network, records, stock, values
-from railora.errors import ConflictError, StateError
+from railora.errors import ConflictError, IntegrityConflictError, StateError
 from railora.store import Store, utc_now_iso
 
 METER_KINDS = ("section", "unit")
@@ -99,7 +98,7 @@ def add_meter(
                 "status, created_by, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
                 (meter_code, meter_kind, section_id, unit_id, installed, who, utc_now_iso()),
             )
-        except sqlite3.IntegrityError as exc:
+        except IntegrityConflictError as exc:
             raise ConflictError(
                 "that section or unit already has an active meter", code="meter_duplicate"
             ) from exc
@@ -186,7 +185,7 @@ def record_reading(
                 "regenerated_milli_kwh, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)",
                 (meter.code, day, cumulative, regenerated, who, utc_now_iso()),
             )
-        except sqlite3.IntegrityError as exc:
+        except IntegrityConflictError as exc:
             raise ConflictError(
                 f"meter {meter.code} already has a reading on {day}", code="reading_exists"
             ) from exc

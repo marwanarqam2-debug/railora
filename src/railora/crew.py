@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from railora import duty_rules, network, records, stock, timetable
-from railora.errors import ConflictError, StateError
+from railora.errors import ConflictError, IntegrityConflictError, StateError
 from railora.records import insert_register, store_filter
 from railora.store import Store, utc_now_iso
 from railora.values import (
@@ -163,7 +163,7 @@ def qualify(store: Store, actor: str | None, code: str, station_code: str) -> Cr
                 "INSERT INTO crew_qualifications(crew_id, station_code) VALUES (?, ?)",
                 (member.id, station_code),
             )
-        except sqlite3.IntegrityError as exc:
+        except IntegrityConflictError as exc:
             raise ConflictError(
                 f"{member.code} is already qualified for {station_code}",
                 code="already_qualified",

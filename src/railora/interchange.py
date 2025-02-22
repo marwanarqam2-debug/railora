@@ -17,6 +17,7 @@ live in railora.interchange_files and are re-exported here.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from typing import Any
 
@@ -97,6 +98,15 @@ def _normalised_row(kind: str, row: dict[str, Any]) -> dict[str, Any]:
     return normalised
 
 
+def _row_key(kind: str, row: dict[str, Any]) -> str:
+    """Canonical identity of a normalised import row.
+
+    Sorted-key JSON is the equality the old list scan judged,
+    stated as a hashable key so the seen-set can answer in O(1).
+    """
+    return json.dumps(_normalised_row(kind, row), sort_keys=True, default=str)
+
+
 def _import_rows(
     store: Store,
     kind: str,
@@ -114,17 +124,21 @@ def _import_rows(
     imported = 0
     skipped = 0
     errors: list[values.Report] = []
-    seen = [_normalised_row(kind, row) for row in existing]
+    # Canonical JSON keys in a set: idempotency judgement stays
+    # O(1) per row instead of scanning every existing row, which
+    # made re-importing a large file quadratic.
+    seen = {_row_key(kind, row) for row in existing}
     for index, raw in enumerate(rows, 1):
         try:
             row = _require_row_object(raw, kind, index)
             _reject_unknown(row, fields, kind, index)
-            if _normalised_row(kind, row) in seen:
+            key = _row_key(kind, row)
+            if key in seen:
                 skipped += 1
                 continue
             with store.savepoint(f"{kind}_{index}"):
                 add(row)
-            seen.append(_normalised_row(kind, row))
+            seen.add(key)
             imported += 1
         except (RailoraError, KeyError, TypeError, ValueError) as exc:
             errors.append({"kind": kind, "row": index, "error": _error_text(exc)})

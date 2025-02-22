@@ -137,11 +137,12 @@ def _scan_gaps(
     """Coverable services in range and those with missing roles."""
     services = 0
     uncovered: list[tuple[timetable.Service, list[str]]] = []
-    for service in timetable.list_services(store):
-        if service.status not in _COVERABLE:
-            continue
-        if not start.isoformat() <= service.service_date <= end.isoformat():
-            continue
+    for service in timetable.list_services(
+        store,
+        from_date=start.isoformat(),
+        to_date=end.isoformat(),
+        statuses=_COVERABLE,
+    ):
         services += 1
         missing = missing_roles(store, service)
         if missing:

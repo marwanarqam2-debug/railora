@@ -14,7 +14,6 @@ at departure.
 
 from __future__ import annotations
 
-import sqlite3
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import ClassVar
@@ -29,7 +28,7 @@ from railora import (
     timetable,
     values,
 )
-from railora.errors import ConflictError, StateError
+from railora.errors import ConflictError, IntegrityConflictError, StateError
 from railora.records import insert_register
 from railora.store import Store
 
@@ -128,7 +127,7 @@ def link_crew(
                 from_seq=link_from,
                 to_seq=link_to,
             )
-        except sqlite3.IntegrityError as exc:
+        except IntegrityConflictError as exc:
             raise ConflictError(
                 f"{link_member.code} is already linked as {link_role} to {link_diagram.reference}",
                 code="crew_link_exists",
