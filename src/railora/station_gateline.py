@@ -151,9 +151,12 @@ def record_gateline_count(
         clash = records.overlap_clash(
             store,
             "gateline_counts",
-            "reference",
-            "station_code = ? AND gate_code = ? AND counted_on = ?",
-            (gateline_station, gate, day),
+            ("reference",),
+            (
+                ("station_code", gateline_station),
+                ("gate_code", gate),
+                ("counted_on", day),
+            ),
             starts,
             ends,
         )

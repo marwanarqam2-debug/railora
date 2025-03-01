@@ -107,11 +107,11 @@ def _require_no_overlap(
     clash = records.overlap_clash(
         store,
         "station_shifts",
-        "reference, station_code, duty",
-        "crew_code = ? AND shift_date = ? AND status IN ('planned', 'active')",
-        (crew_code, day),
+        ("reference", "station_code", "duty"),
+        (("crew_code", crew_code), ("shift_date", day)),
         starts_min,
         ends_min,
+        live_statuses=("planned", "active"),
     )
     if clash is not None:
         raise ConflictError(

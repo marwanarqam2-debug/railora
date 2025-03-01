@@ -20,7 +20,6 @@ from railora import values
 from railora.errors import (
     NotFoundError,
     StorageError,
-    ValidationError,
 )
 from railora.range_reports import as_int as as_int
 from railora.range_reports import dict_factory as dict_factory
@@ -369,30 +368,39 @@ def insert_register(
 def overlap_clash(
     store: Store,
     table: str,
-    columns: str,
-    where: str,
-    params: tuple[object, ...],
+    columns: tuple[str, ...],
+    equals: tuple[tuple[str, object], ...],
     starts_min: int,
     ends_min: int,
+    *,
+    live_statuses: tuple[str, ...] = (),
 ) -> sqlite3.Row | None:
     """First live row whose minute window overlaps a proposed window.
 
-    Shifts, crowd controls and gate counts all refuse overlapping
-    windows over the same key. Table and selected columns are
-    checked against the live schema allowlist; the ``where``
-    fragment is a literal from the calling module and is refused
-    if it carries a statement separator or comment marker, and
-    every value stays a bound parameter.
+    Shifts, crowd controls, gate counts and handling slots all
+    refuse overlapping windows over the same key. The key is
+    declared structurally -- equality columns with bound values,
+    plus an optional live-status set -- never as a free-form SQL
+    fragment: the old ``where`` string was guarded only by a
+    substring blacklist for separators and comment markers, so
+    its safety rested on every caller passing a literal. Table,
+    selected, equality and status columns are all checked
+    against the live schema allowlist before SQL text is built,
+    and every value (statuses included) stays a bound parameter.
     """
-    selected = tuple(part.strip().split()[-1] for part in columns.split(","))
-    store.require_table_columns(table, (*selected, "starts_min", "ends_min"))
-    if any(marker in where for marker in (";", "--", "/*")):
-        raise ValidationError(
-            "overlap where fragment is not an allowed literal",
-            code="sql_identifier_not_allowed",
-        )
+    checked = (*columns, *(name for name, _value in equals), "starts_min", "ends_min")
+    if live_statuses:
+        checked = (*checked, "status")
+    store.require_table_columns(table, checked)
+    clauses = [f"{name} = ?" for name, _value in equals]
+    params: list[object] = [value for _name, value in equals]
+    if live_statuses:
+        clauses.append(f"status IN ({', '.join('?' for _status in live_statuses)})")
+        params.extend(live_statuses)
+    clauses.append("starts_min < ? AND ? < ends_min")
+    params.extend((ends_min, starts_min))
     query = (
-        f"SELECT {columns} FROM {table} WHERE {where} "  # noqa: S608
-        "AND starts_min < ? AND ? < ends_min ORDER BY starts_min LIMIT 1"
+        f"SELECT {', '.join(columns)} FROM {table} "  # noqa: S608
+        f"WHERE {' AND '.join(clauses)} ORDER BY starts_min LIMIT 1"
     )
-    return store.fetchone(query, (*params, ends_min, starts_min))
+    return store.fetchone(query, tuple(params))

@@ -232,11 +232,15 @@ def plan_control(
         clash = records.overlap_clash(
             store,
             "crowd_controls",
-            "reference, kind",
-            "station_code = ? AND area = ? AND starts_on = ? AND status IN ('planned', 'active')",
-            (control_station, chosen_area, day),
+            ("reference", "kind"),
+            (
+                ("station_code", control_station),
+                ("area", chosen_area),
+                ("starts_on", day),
+            ),
             starts,
             ends,
+            live_statuses=("planned", "active"),
         )
         if clash is not None:
             raise ConflictError(
