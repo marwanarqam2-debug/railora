@@ -11,7 +11,7 @@ from pathlib import Path
 from railora import interchange, network, reports, timetable, weather, weather_seasons
 from railora.errors import StorageError, ValidationError
 from railora.store import Store
-from railora_fixtures import DAY, TicketingTestCase
+from railora_fixtures import DAY, TicketingTestCase, build_service
 
 
 class ReportInterchangeTests(TicketingTestCase):
@@ -37,6 +37,17 @@ class ReportInterchangeTests(TicketingTestCase):
         self.assertEqual(load["sold"], 2)
         self.assertEqual(load["remaining"], 8)
         self.assertEqual(load["load_percent"], 20.0)
+
+    def test_departure_board_filters_orders_and_caps_loudly(self) -> None:
+        build_service(self.store, "IC2", dep="10:00", publish=True)
+        build_service(self.store, "IC0", dep="08:00", publish=True)
+        board = reports.departure_board(self.store, "ALP", DAY, after_min=8 * 60 + 30)
+        self.assertEqual([row["service"] for row in board], ["IC1", "IC2"])
+        capped = reports.departure_board(self.store, "ALP", DAY, limit=2)
+        self.assertEqual([row["service"] for row in capped[:2]], ["IC0", "IC1"])
+        self.assertEqual(capped[2], {"truncated": True, "shown": 2})
+        with self.assertRaises(ValidationError):
+            reports.departure_board(self.store, "ALP", DAY, limit=0)
 
     def test_revenue_by_fare_and_overview(self) -> None:
         rows = reports.revenue_by_fare(self.store, service_date=DAY)

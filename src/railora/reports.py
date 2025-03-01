@@ -7,7 +7,7 @@ integer cents until the final formatting step.
 
 from __future__ import annotations
 
-from railora import journeys, network, records, stock, timetable, values
+from railora import network, records, stock, timetable, values
 from railora.store import Store
 from railora.values import format_clock, format_money, parse_date, parse_date_range, range_entry
 
@@ -81,28 +81,44 @@ def departure_board(
 ) -> list[values.Report]:
     """Published departures from a station, in time order, capped loudly.
 
-    The limit is explicit in the result contract: callers asking for more
-    than the board shows get ``truncated: true`` on a wrapper, never a
-    silently shortened list presented as complete. Built on the same
-    published-services listing the journey planner uses, so the board
-    and the planner can never disagree about what runs.
+    One indexed query joins the day's published services to this
+    station's stops and reads each service's final stop as its
+    destination, so the board costs the rows it shows (plus one,
+    to judge truncation) instead of loading every published
+    service and its stops into Python to filter -- the scan the
+    architecture notes claimed this layer never did. The limit is
+    explicit in the result contract: callers asking for more than
+    the board shows get ``truncated: true`` on a wrapper, never a
+    silently shortened list presented as complete.
     """
     departure_station = network.get_station(store, station_code)
     day = parse_date(service_date, field="date").isoformat()
-    departures: list[tuple[int, str, values.Report]] = []
-    for service in timetable.list_services(store, service_date=day, status="published"):
-        for stop in service.stops:
-            if stop.station_code != departure_station.code or stop.departure_min is None:
-                continue
-            if stop.departure_min < after_min:
-                continue
-            departures.append(
-                (stop.departure_min, service.code, journeys.departure_entry(service, stop))
-            )
-    departures.sort(key=lambda item: (item[0], item[1]))
-    board = [entry for _minute, _code, entry in departures[:limit]]
-    if len(departures) > limit:
-        board.append({"truncated": True, "shown": limit})
+    after = values.require_int_range(after_min, field="after", minimum=0, maximum=2879)
+    shown = values.require_int_range(limit, field="limit", minimum=1, maximum=1000)
+    rows = store.fetchall(
+        "SELECT s.code AS service, s.kind AS kind, "
+        "st.departure_min AS departure_min, st.platform AS platform, "
+        "(SELECT last.station_code FROM stops last WHERE last.service_id = s.id "
+        "ORDER BY last.seq DESC LIMIT 1) AS destination "
+        "FROM services s JOIN stops st ON st.service_id = s.id "
+        "WHERE s.service_date = ? AND s.status = 'published' "
+        "AND st.station_code = ? AND st.departure_min IS NOT NULL "
+        "AND st.departure_min >= ? "
+        "ORDER BY st.departure_min, s.code LIMIT ?",
+        (day, departure_station.code, after, shown + 1),
+    )
+    board: list[values.Report] = [
+        {
+            "service": row["service"],
+            "kind": row["kind"],
+            "departure": format_clock(int(row["departure_min"])),
+            "platform": int(row["platform"]),
+            "destination": row["destination"],
+        }
+        for row in rows[:shown]
+    ]
+    if len(rows) > shown:
+        board.append({"truncated": True, "shown": shown})
     return board
 
 
