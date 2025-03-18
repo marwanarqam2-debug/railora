@@ -490,6 +490,13 @@ def import_network(store: Store, actor: str | None, payload: Any) -> values.Repo
         "skipped": skipped,
         "errors": errors,
         "partial": bool(errors),
+        # Lineage: which exact payload produced this result, in
+        # the same fingerprint the dry validator reported, so a
+        # retry is recognisable as the same file and a changed
+        # file cannot hide behind an identical summary.
+        "payload_sha256": interchange_contract.payload_fingerprint(payload),
+        "format": EXPORT_FORMAT,
+        "version": EXPORT_VERSION,
     }
 
 
