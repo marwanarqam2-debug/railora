@@ -1,0 +1,182 @@
+"""Diagnostics bundle: one answer for "what state is this install in".
+
+Health reports integrity and warnings, metrics expose gauges, the
+export fingerprint identifies the data, and the structured log
+contract says how failures are tracked -- but an operator handing
+a problem to someone else had to assemble those four answers by
+hand and hope they described the same database at the same
+moment. The diagnostics report states them together, read from
+one store in one call: version and schema, integrity, a row
+count for every table, the export payload's lineage fingerprint
+with its per-array counts, and the logging and error contracts
+the running build actually implements. It writes nothing and
+contains no row contents, so it is safe to paste into a bug
+report: counts and fingerprints, never passenger or money data.
+"""
+
+from __future__ import annotations
+
+from railora import __version__, interchange, interchange_contract, observability, values
+from railora.store import Store
+
+# The exit-status contract from railora.errors, as data: a
+# diagnostics reader should not need the source open to know
+# what the exit status they just saw means.
+EXIT_CONTRACT = (
+    {"exit_status": 0, "meaning": "answered"},
+    {"exit_status": 1, "meaning": "negative or partial answer"},
+    {"exit_status": 2, "meaning": "unusable input, environment, or internal_error"},
+)
+
+
+def table_counts(store: Store) -> dict[str, int]:
+    """Row count for every table, in one UNION ALL query.
+
+    Table names come from the live schema (``sqlite_master``),
+    never from caller input, and each is quoted as an identifier;
+    the counts are judged in SQL, not by loading rows. Internal
+    SQLite tables are excluded: they are storage, not registers.
+    """
+    names = [
+        str(row["name"])
+        for row in store.fetchall(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name NOT LIKE 'sqlite_%' ORDER BY name"
+        )
+    ]
+    if not names:
+        return {}
+    query = " UNION ALL ".join(
+        f'SELECT ? AS name, COUNT(*) AS rows FROM "{name}"'  # noqa: S608
+        for name in names
+    )
+    return {str(row["name"]): int(row["rows"]) for row in store.fetchall(query, tuple(names))}
+
+
+def export_summary(store: Store) -> values.Report:
+    """The export contract identity of the current data.
+
+    The fingerprint is the same lineage id the dry validator and
+    the importer report, computed over the payload an export
+    would write right now, with the per-array row counts beside
+    it. Two installs with the same fingerprint hold the same
+    exportable data; different fingerprints with equal counts
+    differ in content, not size.
+    """
+    payload = interchange.export_network(store)
+    counts = {key: len(value) for key, value in payload.items() if isinstance(value, list)}
+    return {
+        "format": payload["format"],
+        "version": payload["version"],
+        "payload_sha256": interchange_contract.payload_fingerprint(payload),
+        "counts": counts,
+        "rows": sum(counts.values()),
+    }
+
+
+def audit_summary(store: Store) -> values.Report:
+    """Audit-trail shape without audit contents.
+
+    How many mutations, by how many distinct actors, across which
+    action families, and when the last one landed. A bundle whose
+    table counts grew while its audit total stood still was not
+    written through the mutation choke point; a bundle whose last
+    audit time predates the reported problem was not the database
+    the problem happened on. Actor names and details stay out:
+    counts are enough to judge both.
+    """
+    totals = store.fetchone(
+        "SELECT COUNT(*) AS rows, COUNT(DISTINCT actor) AS actors, "
+        "COUNT(DISTINCT entity) AS entities, MAX(at) AS last_at FROM audit_log"
+    )
+    families = {
+        str(row["family"]): int(row["rows"])
+        for row in store.fetchall(
+            "SELECT CASE WHEN instr(action, '.') > 0 "
+            "THEN substr(action, 1, instr(action, '.') - 1) ELSE action END AS family, "
+            "COUNT(*) AS rows FROM audit_log GROUP BY family ORDER BY family"
+        )
+    }
+    return {
+        "rows": int(totals["rows"]) if totals is not None else 0,
+        "actors": int(totals["actors"]) if totals is not None else 0,
+        "entities": int(totals["entities"]) if totals is not None else 0,
+        "last_at": totals["last_at"] if totals is not None else None,
+        "families": families,
+    }
+
+
+def checks(
+    health: values.Report, tables: dict[str, int], export: values.Report
+) -> list[values.Report]:
+    """The bundle's verdicts as a checklist a probe can branch on.
+
+    Each check names what was judged and whether it held, in the
+    order an operator reads them: storage first, then shape,
+    then identity. Warnings are reported, not failed: open work
+    is operations, and a checklist that fails on open work trains
+    operators to ignore it.
+    """
+    warnings = health["warnings"]
+    warning_total = sum(warnings.values()) if isinstance(warnings, dict) else 0
+    return [
+        {"check": "integrity", "ok": health["integrity"] == "ok", "detail": health["integrity"]},
+        {
+            "check": "schema",
+            "ok": True,
+            "detail": f"schema v{health['schema_version']} readable by this build",
+        },
+        {
+            "check": "tables",
+            "ok": bool(tables),
+            "detail": f"{len(tables)} tables, {sum(tables.values())} rows",
+        },
+        {
+            "check": "export_identity",
+            "ok": bool(export["payload_sha256"]),
+            "detail": f"{export['rows']} exportable rows fingerprinted",
+        },
+        {
+            "check": "warnings",
+            "ok": True,
+            "detail": f"{warning_total} open operational warnings",
+        },
+    ]
+
+
+def report(store: Store, *, on_date: str | None = None) -> values.Report:
+    """The whole bundle: health, tables, export identity, contracts.
+
+    ``partial`` is true exactly when health is degraded, so the
+    CLI exit status follows the same partial-answer rule as
+    every other report and a probe can branch on it without
+    parsing the bundle. Warning counts alone do not degrade it:
+    open work is operations, not ill health.
+    """
+    health = observability.health(store, on_date=on_date)
+    tables = table_counts(store)
+    export = export_summary(store)
+    return {
+        "service": "railora",
+        "version": __version__,
+        "status": health["status"],
+        "partial": health["status"] != "ok",
+        "as_of": health["as_of"],
+        "integrity": health["integrity"],
+        "schema_version": health["schema_version"],
+        "health": health,
+        "tables": tables,
+        "table_count": len(tables),
+        "row_total": sum(tables.values()),
+        "export": export,
+        "audit": audit_summary(store),
+        "checks": checks(health, tables, export),
+        "logging": {
+            "format": "json-lines",
+            "stream": "stderr",
+            "fields": list(observability.LOG_FIELDS),
+            "correlation": "command_id joins command and event lines",
+            "error_tracking": "internal_error with error_type and command_id",
+        },
+        "exit_contract": [dict(entry) for entry in EXIT_CONTRACT],
+    }

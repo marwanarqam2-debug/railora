@@ -343,12 +343,46 @@ railora --db restored.db restore network-backup.db
 
 ```bash
 railora --db network.db health
+railora --db network.db healthcheck
+railora --db network.db diagnostics
 railora --db network.db report metrics
 railora --db network.db --log-level info station list
 ```
 
-Health verifies database integrity; metrics are Prometheus text gauges;
-`--log-level info` writes one structured JSON line per command to stderr.
+Health verifies database integrity and reports operational warning
+counts; healthcheck is the same judgement as a probe verdict for
+schedulers and containers, exiting non-zero when the database is
+degraded. Diagnostics is the bundle to paste into a bug report: health,
+a row count for every table, the export payload's lineage fingerprint
+with its per-array counts, and the logging and exit-status contracts
+the running build implements -- counts and fingerprints only, never
+row contents, so no passenger or money data leaves with it. Two
+installs whose diagnostics show the same `payload_sha256` hold the
+same exportable data.
+
+Metrics are Prometheus text gauges. `--log-level info` writes one
+structured JSON line per command to stderr, with stable fields
+(`command`, `command_id`, `actor`, `exit_status`, `duration_ms`, and
+on failure `error_code` and `error_type`). Domain events carry the
+same `command_id`, so an event line and the command that caused it
+join in one collected stream. Alert on `exit_status != 0` grouped by
+`error_code`: a typed refusal names its stable code, and an unexpected
+defect leaves as exit 2 with code `internal_error` and the
+`command_id` printed beside the message -- never as a bare traceback.
+Nothing is sent anywhere; collecting stderr is your choice.
+
+Imports carry the same lineage discipline. `validate-import` checks a
+file against the data contract without writing anything and reports
+its `payload_sha256`; `import` reports the fingerprint of the payload
+it actually imported, so the validated file is provably the imported
+file and a retry is recognisable as the same payload. Re-importing is
+idempotent either way: identical rows are skipped and counted, and a
+row that reuses a code with different facts still conflicts by row
+number while the good rows commit.
+
+```bash
+railora --db network.db --json diagnostics --on 2022-12-24
+```
 
 ## Actors and strict mode
 

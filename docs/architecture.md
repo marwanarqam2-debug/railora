@@ -16,7 +16,9 @@ reference_table.py handbook/glossary serving over entry tables
 store.py          SQLite, migrations, transactions, audit choke point
 values.py         exact money/clock/date/code parsing and envelopes
 errors.py         typed errors, stable codes, exit-status contract
-observability.py  health warnings over registers
+observability.py  structured logging, health warnings over registers
+events.py         structured domain-event lines, command correlation id
+diagnostics.py    support bundle: health, counts, fingerprint, contracts
 observability_metrics.py  Prometheus gauges over registers
 ```
 
@@ -73,7 +75,8 @@ demurrage assessments, `dangerous_goods.py` segregation rules judged over
 consists and loads, `freight_sla.py` customer service levels,
 `wagon_reports.py` utilisation, availability, digest and export,
 `wagon_reference.py` handbook/glossary/standards); and capital
-(`capital.py` programmes, year budgets and appraisal maths,
+(`capital.py` programmes and appraisal maths,
+`capital_years.py` year budgets and contingency,
 `capital_funding.py` tranches and the programme board,
 `capital_candidates.py` candidates and deferrals,
 `capital_scoring.py` evidence scoring and assessments,
@@ -89,7 +92,8 @@ catalogue and refund policies, `revenue_pricing.py` dynamic
 rules and the managed quote, `revenue_quotas.py` advance
 quotas, `revenue_corporate.py` corporate accounts and charges
 linked to freight invoicing, `revenue_allocation.py` operator
-shares, allocation runs, forecasts and evasion surveys,
+shares and agreements, `revenue_runs.py` allocation runs,
+`revenue_forecasts.py` forecasts and evasion surveys,
 `revenue_reports.py` the dated and range boards,
 `revenue_analytics.py` digest, trend and export,
 `revenue_contract.py` the snapshot contract,
@@ -102,7 +106,9 @@ field-table judgement both data contracts read,
 `interchange_contract.py` states the import contract and
 validates payloads dry, `interchange_crosscheck.py` judges
 rows against each other, `interchange.py` maps rows to domain
-calls, `interchange_files.py` touches paths. A domain module owns its tables'
+calls, `interchange_rows.py` states row normalisation,
+idempotency keys and savepoint-per-row judgement,
+`interchange_files.py` touches paths. A domain module owns its tables'
 rules, its presentation dataclasses and its reports; cross-domain
 consequences go through the owning module's functions, never by
 writing another register's tables directly.

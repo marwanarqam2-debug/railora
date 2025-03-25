@@ -30,6 +30,24 @@ from railora.values import date_or_today
 
 LOGGER_NAME = "railora"
 
+# The structured-log contract as data, stated once: the formatter
+# below emits exactly these fields (plus the event fields on
+# domain-event lines), and the diagnostics bundle reports the
+# same tuple, so the documented stream and the emitted stream
+# cannot drift apart.
+BASE_LOG_FIELDS = ("timestamp", "level", "logger", "service", "version", "message")
+COMMAND_LOG_FIELDS = (
+    "command",
+    "command_id",
+    "actor",
+    "exit_status",
+    "duration_ms",
+    "error_code",
+    "error_type",
+)
+EVENT_LOG_FIELDS = ("event", "entity", "reference", "detail")
+LOG_FIELDS = BASE_LOG_FIELDS + COMMAND_LOG_FIELDS
+
 
 class JsonFormatter(logging.Formatter):
     """One JSON object per log record, with stable field names."""
@@ -43,19 +61,7 @@ class JsonFormatter(logging.Formatter):
             "version": __version__,
             "message": record.getMessage(),
         }
-        for field in (
-            "command",
-            "command_id",
-            "actor",
-            "exit_status",
-            "duration_ms",
-            "error_code",
-            "error_type",
-            "event",
-            "entity",
-            "reference",
-            "detail",
-        ):
+        for field in COMMAND_LOG_FIELDS + EVENT_LOG_FIELDS:
             value = getattr(record, field, None)
             if value is not None:
                 payload[field] = value
