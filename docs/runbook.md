@@ -56,8 +56,11 @@ and a database newer than the build is refused rather than guessed at.
 ## Collecting structured logs
 
 Run commands with `--log-level info` and collect stderr: one
-JSON object per command, with `command`, `actor`, `exit_status`,
-`duration_ms` and, on failure, the stable `error_code`. Alert on
-`exit_status != 0` grouped by `error_code`; the human-readable
-error line stays on stderr beside the JSON line, and stdout
-keeps only the command result, so pipelines are unaffected.
+JSON object per command, with `command`, `command_id`, `actor`,
+`exit_status`, `duration_ms` and, on failure, the stable
+`error_code`. Alert on `exit_status != 0` grouped by
+`error_code`; `internal_error` means a defect, and its
+`command_id` joins the printed message to the command and event
+lines in the collected stream. The human-readable error line
+stays on stderr beside the JSON line, and stdout keeps only the
+command result, so pipelines are unaffected.

@@ -186,7 +186,13 @@ Rules that hold across the codebase:
 - **No queries in loops.** Whole-timetable scans preload one section map
   (`network.sections_by_pair`) and resolve every leg from it; reference
   checks are batched (`json_each`); aggregation happens in SQL where SQL
-  can aggregate.
+  can aggregate. The departure board is one indexed join (the day's
+  published services to this station's stops, final stop as destination,
+  `LIMIT shown + 1` to judge truncation), not a Python scan of every
+  published service. Overlap checks declare their key structurally --
+  equality columns with bound values plus an optional live-status set,
+  every column checked against the live schema allowlist -- never as a
+  free-form SQL fragment guarded by a substring blacklist.
 - **Money is integer USD cents**, parsed exactly with `Decimal`; fractional
   cents are refused. Energy and fuel quantities are integer milli-units
   (milli-kWh, milli-litres) under the same exactness rule. Axle loads
@@ -240,12 +246,21 @@ runs inside `observability.log_command`, which emits exactly one
 JSON log line to stderr when the command finishes (success or
 failure) at `--log-level info` or lower. Each line is one JSON
 object with stable fields: `timestamp`, `level`, `logger`,
-`service`, `version`, `message`, `command`, `actor`,
+`service`, `version`, `message`, `command`, `command_id`, `actor`,
 `exit_status`, `duration_ms`, and on failure `error_code` and
 `error_type` -- so automation can collect, parse and alert on
 failures by stable error code without scraping prose. Domain
 mutations additionally emit structured event lines (`event`,
-`entity`, `reference`, `detail`) through `events.log_mutation`.
+`entity`, `reference`, `detail`) through `events.log_mutation`,
+carrying the same `command_id` as the command line that caused
+them, so an event and its command join in one log stream.
+Error tracking is local and complete at the CLI boundary: a typed
+`RailoraError` leaves with its stable code, and anything else --
+a defect, not an answer -- leaves as exit 2 with code
+`internal_error`, the exception type in `error_type`, and the
+`command_id` printed beside the message, never as a bare
+traceback with a Python exit status. No error report leaves the
+machine; collecting stderr is the operator's choice, as above.
 `railora health`/`healthcheck` report database integrity and
 operational warnings; `railora report metrics` emits Prometheus
 text. No telemetry leaves the machine: logs go to stderr only,
@@ -267,4 +282,20 @@ non-negative `*_cents` and `*_min`, real ISO `*_date`/`*_on`
 dates, non-blank codes -- and to service listing, where
 `timetable.list_services` takes code, date-span and status-set
 filters and judges them in SQL instead of loading the whole
-timetable for callers to filter in Python.
+timetable for callers to filter in Python. Import lineage is a
+payload fingerprint: `interchange_contract.payload_fingerprint`
+is the SHA-256 of the canonical JSON form (key order and
+whitespace do not change it, any content change does), reported
+by both the dry validator (`validate-import`) and the importer,
+so the file that was validated is provably the file that was
+imported and a retry is recognisable as the same payload.
+Reference standards are declared as `(standard, value, unit,
+note)` tuples through `reference_table.standards_table`, beside
+the handbook and glossary tuple tables, so the served shape is
+stated once instead of four keys restated per entry. Registers
+that outgrow one module split by register -- allocation runs
+(`revenue_runs.py`), programme years (`capital_years.py`), import
+row machinery (`interchange_rows.py`) -- with the parent module
+re-exporting the names, and a guard test caps every source
+module at 535 lines (the append-only migration shelf is the
+largest, by design).

@@ -64,11 +64,11 @@ class GuardTests(unittest.TestCase):
                     offenders.append(f"{path.name}:{node.lineno} print()")
         self.assertEqual(offenders, [])
 
-    def test_no_module_over_545_lines(self) -> None:
+    def test_no_module_over_535_lines(self) -> None:
         oversized = {
             path.name: len(path.read_text(encoding="utf-8").splitlines())
             for path in SRC.glob("*.py")
-            if len(path.read_text(encoding="utf-8").splitlines()) > 545
+            if len(path.read_text(encoding="utf-8").splitlines()) > 535
         }
         self.assertEqual(oversized, {})
 
