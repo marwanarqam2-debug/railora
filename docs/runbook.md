@@ -53,11 +53,47 @@ Back up first, then run any command: pending migrations apply automatically
 and a database newer than the build is refused rather than guessed at.
 `railora health` shows the schema version after upgrade.
 
+## When something looks wrong: diagnostics first
+
+Run `railora --json diagnostics --on YYYY-MM-DD` and keep the whole
+answer with the report. It states, from one read of one database:
+health and integrity, the schema version, a row count for every
+table, and the export payload's `payload_sha256` fingerprint. That
+fingerprint is the fastest way to answer "are we looking at the same
+data": two installs with the same fingerprint hold the same
+exportable rows, and a changed fingerprint with unchanged counts
+means content changed, not size. The bundle contains counts and
+fingerprints only -- no passenger, ticket or money rows -- so it is
+safe to attach to a ticket or paste into a chat.
+
+Read it in this order. `status` and `integrity` first: anything but
+`ok` is a storage problem, and the backup/restore procedure below is
+the next step, not more commands against the same file. Then the
+health warnings, which are open operational work (overdue actions,
+active possessions) rather than ill health. Then the table counts
+against the last known-good bundle: a register that stopped growing,
+or one that grew by a whole import twice, shows here before it shows
+in any single report. Finally the fingerprint, compared with the
+fingerprint `validate-import` reported for the file you meant to
+load and the one `import` reported when it loaded: all three equal
+means the validated file is the imported file, and a retry of the
+same file is recognisable as a retry rather than a second load.
+
+For a failure rather than a state question, collect the structured
+log line instead: run the command again with `--log-level info`,
+keep stderr, and quote the `command_id` and `error_code`. An
+`internal_error` line is a defect report with its correlation id
+already attached; a typed code is a refusal the domain can explain
+from the code alone.
+
 ## Collecting structured logs
 
 Run commands with `--log-level info` and collect stderr: one
-JSON object per command, with `command`, `actor`, `exit_status`,
-`duration_ms` and, on failure, the stable `error_code`. Alert on
-`exit_status != 0` grouped by `error_code`; the human-readable
-error line stays on stderr beside the JSON line, and stdout
-keeps only the command result, so pipelines are unaffected.
+JSON object per command, with `command`, `command_id`, `actor`,
+`exit_status`, `duration_ms` and, on failure, the stable
+`error_code`. Alert on `exit_status != 0` grouped by
+`error_code`; `internal_error` means a defect, and its
+`command_id` joins the printed message to the command and event
+lines in the collected stream. The human-readable error line
+stays on stderr beside the JSON line, and stdout keeps only the
+command result, so pipelines are unaffected.

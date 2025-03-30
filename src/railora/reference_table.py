@@ -63,6 +63,23 @@ def glossary_table(spec: dict[str, tuple[str, str]]) -> Table:
     }
 
 
+def standards_table(spec: dict[str, tuple[str, object, str, str]]) -> Table:
+    """Standards declared as (standard, value, unit, note) tuples.
+
+    Standards shelves restated those four keys for every entry --
+    over a hundred times in the revenue shelves alone -- so the
+    repeated keys, not the guidance, dominated the files and the
+    duplication measure. Declaring each standard as one tuple
+    states the judgement once and derives the served shape here,
+    beside the handbook and glossary tuple tables. The value stays
+    an object: most standards quote a limit, some count a shelf.
+    """
+    return {
+        key: {"standard": standard, "value": value, "unit": unit, "note": note}
+        for key, (standard, value, unit, note) in spec.items()
+    }
+
+
 def entry(table: Table, key: str, *, field: str, key_name: str) -> values.Report:
     """One entry by key, refusing an unknown key by name."""
     chosen = values.require_choice(key, tuple(table), field=field)

@@ -13,11 +13,14 @@ import json
 import logging
 import sys
 import time
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from railora import __version__, reports, values
+from railora.events import COMMAND_ID
+from railora.events import current_command_id as current_command_id
 from railora.events import log_event as log_event
 from railora.events import log_mutation as log_mutation
 from railora.observability_metrics import metrics_text as metrics_text
@@ -26,6 +29,24 @@ from railora.store import Store
 from railora.values import date_or_today
 
 LOGGER_NAME = "railora"
+
+# The structured-log contract as data, stated once: the formatter
+# below emits exactly these fields (plus the event fields on
+# domain-event lines), and the diagnostics bundle reports the
+# same tuple, so the documented stream and the emitted stream
+# cannot drift apart.
+BASE_LOG_FIELDS = ("timestamp", "level", "logger", "service", "version", "message")
+COMMAND_LOG_FIELDS = (
+    "command",
+    "command_id",
+    "actor",
+    "exit_status",
+    "duration_ms",
+    "error_code",
+    "error_type",
+)
+EVENT_LOG_FIELDS = ("event", "entity", "reference", "detail")
+LOG_FIELDS = BASE_LOG_FIELDS + COMMAND_LOG_FIELDS
 
 
 class JsonFormatter(logging.Formatter):
@@ -40,18 +61,7 @@ class JsonFormatter(logging.Formatter):
             "version": __version__,
             "message": record.getMessage(),
         }
-        for field in (
-            "command",
-            "actor",
-            "exit_status",
-            "duration_ms",
-            "error_code",
-            "error_type",
-            "event",
-            "entity",
-            "reference",
-            "detail",
-        ):
+        for field in COMMAND_LOG_FIELDS + EVENT_LOG_FIELDS:
             value = getattr(record, field, None)
             if value is not None:
                 payload[field] = value
@@ -76,10 +86,13 @@ def log_command(
 ) -> Iterator[dict[str, int | str]]:
     """Log one structured line when a command finishes, success or failure."""
     started = time.monotonic()
-    outcome: dict[str, int | str] = {"exit_status": 0}
+    command_id = uuid.uuid4().hex
+    token = COMMAND_ID.set(command_id)
+    outcome: dict[str, int | str] = {"exit_status": 0, "command_id": command_id}
     try:
         yield outcome
     finally:
+        COMMAND_ID.reset(token)
         duration_ms = round((time.monotonic() - started) * 1000, 1)
         raw_status = outcome.get("exit_status", 0)
         exit_status = raw_status if isinstance(raw_status, int) else 0
@@ -88,6 +101,7 @@ def log_command(
             "command finished",
             extra={
                 "command": command,
+                "command_id": command_id,
                 "actor": actor,
                 "exit_status": exit_status,
                 "duration_ms": duration_ms,

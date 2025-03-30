@@ -6,6 +6,27 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.75.0] - 2023-12-26
+
+### Changed
+
+- Revenue standards shelves declare entries as `(standard, value, unit, note)` tuples through `reference_table.standards_table`, so the served shape is stated once instead of four keys restated per entry.
+- Overlap checks declare their key structurally (equality columns with bound values, optional live-status set, schema-allowlist checked) instead of a free-form SQL `where` fragment guarded by a substring blacklist.
+- The departure board is one indexed SQL join with an explicit truncation probe, not a Python scan of every published service.
+- Allocation runs, programme years and import row machinery split into `revenue_runs.py`, `capital_years.py` and `interchange_rows.py`, re-exported from their parent modules; the module-size guard tightens to 535 lines.
+- Structured log lines and domain events share a `command_id` correlation id, stated once as data in `observability.LOG_FIELDS`.
+
+### Added
+
+- `railora diagnostics [--on DATE]`: health, integrity, per-table row counts, audit shape, export lineage fingerprint and the logging/exit contracts in one support bundle.
+- Import lineage: `validate-import` and `import` both report the payload's SHA-256 fingerprint over canonical JSON, so the validated file is provably the imported file.
+- Internal-error tracking at the CLI boundary: unexpected defects exit 2 with code `internal_error`, the exception type and the command correlation id, never a bare traceback.
+
+### Fixed
+
+- Nothing user-visible changed in existing answers: standards, boards, overlap refusals and import summaries keep their shapes, pinned by property and boundary tests.
+
+
 ## [0.74.0] - 2023-12-26
 
 ### Changed

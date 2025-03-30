@@ -60,6 +60,10 @@ def build_parser() -> argparse.ArgumentParser:
         "healthcheck", help="probe verdict: exit non-zero when degraded"
     )
     _on(healthcheck_cmd)
+    diagnostics_cmd = commands.add_parser(
+        "diagnostics", help="health, table counts, export fingerprint and contracts"
+    )
+    _on(diagnostics_cmd)
 
     add_station_commands(commands)
 

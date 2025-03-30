@@ -27,6 +27,15 @@ counts: a checks list (integrity, schema, warning total) and exit 1
 when the database is degraded, so container and scheduler probes
 need not parse prose. The Docker image health-checks with it.
 
+## diagnostics
+
+`railora diagnostics [--on DATE]` — the support bundle in one answer:
+health and integrity, a row count for every table, the export
+payload's `payload_sha256` lineage fingerprint with per-array counts,
+and the structured-logging and exit-status contracts. Counts and
+fingerprints only, never row contents. `partial: true` (exit 1)
+exactly when health is degraded.
+
 ## station
 
 - `station add CODE NAME --platforms N [--zone N] [--step-free] [--opened-on YYYY-MM-DD]`

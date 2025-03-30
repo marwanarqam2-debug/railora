@@ -6,7 +6,9 @@ Exit statuses, applied by every CLI handler without exception:
 * ``1`` -- a negative or partial answer: the thing was not found, a domain
   conflict prevented the change, or a state transition is not allowed.
 * ``2`` -- unusable input or environment: malformed values, a missing actor,
-  an unreadable database, a broken import file.
+  an unreadable database, a broken import file. An unexpected internal
+  defect also exits ``2`` with code ``internal_error`` and the command's
+  correlation id, never as a bare traceback.
 
 Nothing in Railora silently clamps, defaults, or skips bad input; it raises
 one of these errors instead, so callers can branch on ``code`` rather than

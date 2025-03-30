@@ -16,6 +16,8 @@ contract imported cannot drift apart.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any
 
 from railora import contract_validation, interchange_crosscheck, values
@@ -201,6 +203,22 @@ _SPECS = contract_validation.specs_from_field_types(_FIELD_TYPES)
 _TOP_LEVEL = {"format", "version", "fares", *_SPECS}
 
 
+def payload_fingerprint(payload: Any) -> str:
+    """SHA-256 of the payload in canonical JSON form: its lineage id.
+
+    Key order and whitespace in the file do not change the
+    fingerprint; any row, field or value change does. The dry
+    validator and the importer both report it, so an operator can
+    prove the file that was validated is the file that was
+    imported -- and a retried import can be recognised as the
+    same payload, not merely an idempotent one -- without storing
+    the payload itself. Non-JSON values (only reachable by
+    library callers) fingerprint by their text form.
+    """
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def validate_payload(payload: Any, *, export_format: str, export_version: int) -> values.Report:
     """Validate an import payload against the contract, importing nothing.
 
@@ -217,6 +235,7 @@ def validate_payload(payload: Any, *, export_format: str, export_version: int) -
             "problems": [contract_validation.problem("", 0, "", "payload must be an object")],
             "problem_count": 1,
             "partial": True,
+            "payload_sha256": payload_fingerprint(payload),
         }
     if payload.get("format") != export_format:
         contract_problems.append(
@@ -238,7 +257,11 @@ def validate_payload(payload: Any, *, export_format: str, export_version: int) -
     contract_problems.extend(interchange_crosscheck.power_problems(payload))
     contract_problems.extend(interchange_crosscheck.diagram_problems(payload))
     contract_problems.extend(interchange_crosscheck.passenger_problems(payload))
-    return contract_validation.verdict(contract_problems, array_counts)
+    verdict = contract_validation.verdict(contract_problems, array_counts)
+    verdict["payload_sha256"] = payload_fingerprint(payload)
+    verdict["format"] = export_format
+    verdict["version"] = export_version
+    return verdict
 
 
 _JSON_TYPES = {"int": "integer", "text": "string", "bool": "boolean"}

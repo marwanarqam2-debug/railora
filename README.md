@@ -320,14 +320,22 @@ MIT. Copyright (c) 2022 Marwan Othman.
 `railora health` verifies database integrity and reports headline counts
 and operational warnings; `railora healthcheck` is the probe verdict
 over the same counts, exiting non-zero when degraded (the Docker
-image health-checks with it).
+image health-checks with it). `railora diagnostics` is the support
+bundle: health, a row count for every table, the export payload's
+SHA-256 lineage fingerprint, and the logging and exit contracts --
+counts and fingerprints only, never row contents.
 `railora report metrics` emits Prometheus text gauges. `--log-level info`
 adds one structured JSON log line per command on stderr (timestamp,
-service, version, command, actor, exit status, duration, error code)
-for automation to collect. No telemetry leaves the machine. The
-import data contract is also published as JSON Schema
-(`railora import-schema`, `schemas/railora-export.schema.json`),
-generated from the same field table the importer reads.
+service, version, command, command_id, actor, exit status, duration,
+error code and type) for automation to collect; domain events carry
+the same `command_id`, and an unexpected defect leaves as exit 2 with
+code `internal_error` and that id, never as a bare traceback. No
+telemetry leaves the machine. The import data contract is also
+published as JSON Schema (`railora import-schema`,
+`schemas/railora-export.schema.json`), generated from the same field
+table the importer reads, and both `validate-import` and `import`
+report the payload fingerprint so the validated file is provably the
+imported file.
 
 ## Running in Docker
 

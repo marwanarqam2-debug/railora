@@ -13,7 +13,7 @@ import sys
 from collections.abc import Sequence
 from typing import TextIO
 
-from railora import interchange, journeys, network, observability
+from railora import diagnostics, interchange, journeys, network, observability
 from railora.cli_commands import COMMANDS
 from railora.cli_handlers import Handler
 from railora.cli_parser import build_parser
@@ -27,6 +27,8 @@ def _dispatch(args: argparse.Namespace) -> Handler:
         return lambda a, s: observability.health(s, on_date=a.on_date)
     if args.command == "healthcheck":
         return lambda a, s: observability.healthcheck(s, on_date=a.on_date)
+    if args.command == "diagnostics":
+        return lambda a, s: diagnostics.report(s, on_date=a.on_date)
     if args.command == "init":
         return lambda _a, s: {
             "database": str(s.path),
@@ -109,6 +111,43 @@ def main(
             else:
                 print(f"error[{exc.code}]: {exc.message}", file=stderr)
             return exc.exit_status
+        except BrokenPipeError:
+            # The reader closed the pipe (``| head``); the answer
+            # was produced, so this is not a failure to report.
+            outcome["exit_status"] = 0
+            return 0
+        except Exception as exc:
+            # Anything that is not a typed RailoraError is a defect,
+            # not an answer: it still leaves through the documented
+            # contract (exit 2, stable code) and the structured log
+            # line carries error_code/error_type plus the command_id
+            # printed here, so the failure can be tracked and joined
+            # to its command instead of surfacing as a bare traceback
+            # with a Python exit status automation cannot branch on.
+            outcome["exit_status"] = 2
+            outcome["error_code"] = "internal_error"
+            outcome["error_type"] = type(exc).__name__
+            command_id = outcome.get("command_id", "")
+            if args.json:
+                print(
+                    json.dumps(
+                        {
+                            "error": "internal_error",
+                            "message": f"unexpected {type(exc).__name__}: {exc}",
+                            "exit_status": 2,
+                            "command_id": command_id,
+                        },
+                        sort_keys=True,
+                    ),
+                    file=stderr,
+                )
+            else:
+                print(
+                    f"error[internal_error]: unexpected {type(exc).__name__}: {exc} "
+                    f"(command_id={command_id})",
+                    file=stderr,
+                )
+            return 2
         render(result, as_json=args.json, out=stdout)
         exit_status = 1 if isinstance(result, dict) and result.get("partial") else 0
         outcome["exit_status"] = exit_status

@@ -167,11 +167,15 @@ def create_slot(
         clash = records.overlap_clash(
             store,
             "terminal_handling_slots",
-            "reference",
-            "terminal_code = ? AND slot_date = ? AND kind = ? AND status = 'open'",
-            (terminal.code, day.isoformat(), slot_kind),
+            ("reference",),
+            (
+                ("terminal_code", terminal.code),
+                ("slot_date", day.isoformat()),
+                ("kind", slot_kind),
+            ),
             start,
             end,
+            live_statuses=("open",),
         )
         if clash is not None:
             raise errors.ConflictError(
