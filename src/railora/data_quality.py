@@ -46,6 +46,18 @@ NEVER_NEGATIVE_TOKENS = (
     "penalty",
     "compensation",
     "credit_limit",
+    "base",
+    "per_zone",
+    "hourly",
+    "gross",
+    "estimated",
+    "expected",
+    "paid",
+    "renewal",
+    "residual",
+    "disposal",
+    "annual_benefit",
+    "bonus",
 )
 
 SEVERITIES = ("error", "warning")
