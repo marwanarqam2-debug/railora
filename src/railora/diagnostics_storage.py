@@ -1,0 +1,112 @@
+"""Storage shape for the diagnostics bundle.
+
+The bundle already states what the data is (counts, fingerprint)
+and whether it is sound (integrity, audit shape). What it could
+not answer is how the file itself is doing: how large it is, how
+much of it is freelist waiting for a VACUUM, which tables carry
+the rows, and how many schema objects the build is maintaining.
+Those are the first questions when a database "feels slow" or a
+backup grows, and they are all answerable from pragmas and the
+counts the bundle already gathered -- no row contents, so the
+answer stays safe to paste into a bug report.
+
+Split from :mod:`railora.diagnostics` at the storage seam so the
+bundle file stays readable whole; the report there composes this
+summary in as one key.
+"""
+
+from __future__ import annotations
+
+from railora import values
+from railora.store import Store
+
+# Text pragmas stated in the summary, as data; the page pragmas
+# are read in page_summary. A pragma SQLite does not know answers
+# no row, which is reported as None rather than guessed.
+_TEXT_PRAGMAS = ("journal_mode", "encoding")
+
+
+def _pragma(store: Store, name: str) -> object:
+    row = store.fetchone(f"PRAGMA {name}")  # noqa: S608 - literal names above
+    if row is None:
+        return None
+    return row[0]
+
+
+def page_summary(store: Store) -> values.Report:
+    """File size and freelist share, from page pragmas.
+
+    ``free_percent`` is the share of the file a VACUUM would
+    reclaim; it is stated to one decimal and is 0.0 for an empty
+    (zero-page) database rather than a division by zero.
+    """
+    page_size = int(_pragma(store, "page_size") or 0)  # type: ignore[arg-type]
+    page_count = int(_pragma(store, "page_count") or 0)  # type: ignore[arg-type]
+    freelist = int(_pragma(store, "freelist_count") or 0)  # type: ignore[arg-type]
+    return {
+        "page_size": page_size,
+        "page_count": page_count,
+        "freelist_pages": freelist,
+        "database_bytes": page_size * page_count,
+        "free_bytes": page_size * freelist,
+        "free_percent": round(100.0 * freelist / page_count, 1) if page_count else 0.0,
+    }
+
+
+def schema_objects(store: Store) -> dict[str, int]:
+    """How many tables, indexes, views and triggers exist.
+
+    Internal SQLite objects are excluded for the same reason the
+    bundle excludes internal tables: they are storage, not the
+    registers and indexes this build maintains.
+    """
+    return {
+        str(row["type"]): int(row["objects"])
+        for row in store.fetchall(
+            "SELECT type, COUNT(*) AS objects FROM sqlite_master "
+            "WHERE name NOT LIKE 'sqlite_%' GROUP BY type ORDER BY type"
+        )
+    }
+
+
+def largest_tables(counts: dict[str, int], *, limit: int = 10) -> list[values.Report]:
+    """The tables carrying the most rows, with their share.
+
+    Ties break by name so two bundles of the same database state
+    the same order; ``share_percent`` is of all counted rows and
+    is 0.0 when nothing is counted yet.
+    """
+    total = sum(counts.values())
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:limit]
+    return [
+        {
+            "table": table,
+            "rows": rows,
+            "share_percent": round(100.0 * rows / total, 1) if total else 0.0,
+        }
+        for table, rows in ranked
+    ]
+
+
+def empty_tables(counts: dict[str, int]) -> list[str]:
+    """Registers holding no rows yet, in name order.
+
+    On a fresh install this is most of the schema, which is
+    itself the answer to "did the import land?"; on a mature
+    install a suddenly-empty register is the finding.
+    """
+    return sorted(table for table, rows in counts.items() if rows == 0)
+
+
+def summary(store: Store, counts: dict[str, int]) -> values.Report:
+    """The whole storage section of the diagnostics bundle."""
+    pages = page_summary(store)
+    empty = empty_tables(counts)
+    return {
+        **pages,
+        **{name: _pragma(store, name) for name in (*_TEXT_PRAGMAS, "user_version")},
+        "schema_objects": schema_objects(store),
+        "largest_tables": largest_tables(counts),
+        "empty_tables": empty,
+        "empty_table_count": len(empty),
+    }
