@@ -16,7 +16,15 @@ report: counts and fingerprints, never passenger or money data.
 
 from __future__ import annotations
 
-from railora import __version__, interchange, interchange_contract, observability, values
+from railora import (
+    __version__,
+    data_quality,
+    diagnostics_storage,
+    interchange,
+    interchange_contract,
+    observability,
+    values,
+)
 from railora.store import Store
 
 # The exit-status contract from railora.errors, as data: a
@@ -147,20 +155,22 @@ def checks(
 def report(store: Store, *, on_date: str | None = None) -> values.Report:
     """The whole bundle: health, tables, export identity, contracts.
 
-    ``partial`` is true exactly when health is degraded, so the
-    CLI exit status follows the same partial-answer rule as
-    every other report and a probe can branch on it without
-    parsing the bundle. Warning counts alone do not degrade it:
-    open work is operations, not ill health.
+    ``partial`` is true when health is degraded or the
+    cross-register data-quality checks find errors, so the CLI
+    exit status follows the same partial-answer rule as every
+    other report and a probe can branch on it without parsing
+    the bundle. Warning counts alone do not degrade it: open
+    work is operations, not ill health.
     """
     health = observability.health(store, on_date=on_date)
     tables = table_counts(store)
     export = export_summary(store)
+    quality = data_quality.report(store)
     return {
         "service": "railora",
         "version": __version__,
         "status": health["status"],
-        "partial": health["status"] != "ok",
+        "partial": health["status"] != "ok" or bool(quality["partial"]),
         "as_of": health["as_of"],
         "integrity": health["integrity"],
         "schema_version": health["schema_version"],
@@ -170,6 +180,8 @@ def report(store: Store, *, on_date: str | None = None) -> values.Report:
         "row_total": sum(tables.values()),
         "export": export,
         "audit": audit_summary(store),
+        "storage": diagnostics_storage.summary(store, tables),
+        "data_quality": quality,
         "checks": checks(health, tables, export),
         "logging": {
             "format": "json-lines",
