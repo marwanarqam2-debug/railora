@@ -103,5 +103,55 @@ class DataQualityTests(ServiceTestCase):
         self.assertIn("price_cents", columns)
 
 
+class DataQualityReferenceTests(ServiceTestCase):
+    """The reference families: orphan services and foreign keys."""
+
+    def test_orphan_service_reference_is_an_error(self) -> None:
+        self.store.execute("PRAGMA foreign_keys = OFF")
+        self.store.execute(
+            "INSERT INTO bike_capacity (service_code, service_date, spaces) "
+            "VALUES ('ZZ9', '2026-12-24', 4)"
+        )
+        report = data_quality.report(self.store)
+        orphans = [
+            finding
+            for finding in report["findings"]  # type: ignore[attr-defined]
+            if finding["check"] == "orphan_service_code"
+        ]
+        self.assertEqual(len(orphans), 1)
+        self.assertEqual(orphans[0]["table"], "bike_capacity")
+        self.assertEqual(orphans[0]["severity"], "error")
+        self.assertTrue(report["partial"])
+
+    def test_foreign_key_violation_is_grouped_by_table(self) -> None:
+        self.store.execute("PRAGMA foreign_keys = OFF")
+        self.store.execute(
+            "INSERT INTO crowd_counts (reference, station_code, area, counted_on, "
+            "counted_min, headcount, capacity, source, counted_by, created_at) VALUES "
+            "('CC-FK', 'ZZZ', 'concourse', '2026-12-24', 480, 1, 400, 'manual', "
+            "'sam', '2026-12-24T08:00:00+00:00')"
+        )
+        violations = data_quality.foreign_key_violations(self.store)
+        by_table = {entry["table"]: entry["issues"] for entry in violations}
+        self.assertGreaterEqual(by_table.get("crowd_counts", 0), 1)
+
+    def test_findings_are_worst_first_within_a_family(self) -> None:
+        self.store.execute("PRAGMA foreign_keys = OFF")
+        for reference in ("CC-A", "CC-B"):
+            self.store.execute(
+                "INSERT INTO crowd_counts (reference, station_code, area, counted_on, "
+                "counted_min, headcount, capacity, source, counted_by, created_at) "
+                f"VALUES ('{reference}', 'ZZZ', 'concourse', '2026-12-24', 480, 1, "
+                "400, 'manual', 'sam', '2026-12-24T08:00:00+00:00')"
+            )
+        report = data_quality.report(self.store)
+        station_orphans = [
+            finding
+            for finding in report["findings"]  # type: ignore[attr-defined]
+            if finding["check"] == "orphan_station_code"
+        ]
+        self.assertEqual(station_orphans[0]["issues"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
