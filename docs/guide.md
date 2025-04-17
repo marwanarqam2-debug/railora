@@ -360,6 +360,16 @@ row contents, so no passenger or money data leaves with it. Two
 installs whose diagnostics show the same `payload_sha256` hold the
 same exportable data.
 
+`railora data-quality` asks the coherence question on its own:
+blank codes and statuses, station and service references pointing
+nowhere, foreign-key violations, and negative amounts in
+never-negative money columns, checked across every register from
+the live schema. Errors exit 1; warnings are stated for the owning
+register to confirm. The diagnostics bundle carries the same
+verdict plus storage shape -- page and freelist counts, schema
+objects, largest and empty tables -- so one paste answers what
+the data is, whether it is coherent, and how the file is doing.
+
 Metrics are Prometheus text gauges. `--log-level info` writes one
 structured JSON line per command to stderr, with stable fields
 (`command`, `command_id`, `actor`, `exit_status`, `duration_ms`, and

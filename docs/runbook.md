@@ -79,6 +79,33 @@ load and the one `import` reported when it loaded: all three equal
 means the validated file is the imported file, and a retry of the
 same file is recognisable as a retry rather than a second load.
 
+Two sections of the bundle answer the follow-up questions. The
+`storage` section states page size and count, the freelist share a
+VACUUM would reclaim, journal mode, encoding, how many tables,
+indexes, views and triggers the schema holds, which tables carry
+the most rows (with their share of all rows), and which registers
+are still empty. A database that "feels slow" or a backup that
+grew is usually explained here first: a high `free_percent` after
+a bulk delete is reclaimable space, not corruption, and a register
+that is suddenly empty on a mature install is the finding, where
+on a fresh install most registers being empty is simply the answer
+to "did the import land?".
+
+The `data_quality` section, also available alone as
+`railora data-quality`, judges coherence across registers: blank
+codes and statuses, station/service references pointing at rows
+that do not exist, foreign-key violations, and negative amounts
+in money columns whose names declare a magnitude. Errors make the
+bundle partial and the command exit 1; warnings (the negative
+money family) are for the owning register to confirm, because a
+signed correction and a corrupted restore look alike from counts
+alone. Run it after every import, restore, or hand edit of the
+database file, and alert on the
+`railora_data_quality_issues{severity="error"}` gauge rather than
+scraping the bundle: the gauge is stated at zero on a coherent
+database, so a missing series means the scrape broke, not that
+the data healed.
+
 For a failure rather than a state question, collect the structured
 log line instead: run the command again with `--log-level info`,
 keep stderr, and quote the `command_id` and `error_code`. An
