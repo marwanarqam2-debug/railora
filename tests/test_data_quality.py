@@ -55,8 +55,13 @@ class DataQualityTests(ServiceTestCase):
 
     def test_negative_never_negative_money_is_a_warning(self) -> None:
         tickets.add_fare(
-            self.store, "sam", "STD", "Standard",
-            base_cents=500, per_zone_cents=300, first_class_percent=150,
+            self.store,
+            "sam",
+            "STD",
+            "Standard",
+            base_cents=500,
+            per_zone_cents=300,
+            first_class_percent=150,
         )
         # CHECK constraints refuse this through any normal path;
         # ignore_check_constraints simulates the restored/hand-edited
@@ -74,8 +79,13 @@ class DataQualityTests(ServiceTestCase):
 
     def test_min_severity_error_filters_findings_not_totals(self) -> None:
         tickets.add_fare(
-            self.store, "sam", "STD", "Standard",
-            base_cents=500, per_zone_cents=300, first_class_percent=150,
+            self.store,
+            "sam",
+            "STD",
+            "Standard",
+            base_cents=500,
+            per_zone_cents=300,
+            first_class_percent=150,
         )
         self.store.execute("PRAGMA ignore_check_constraints = ON")
         self.store.execute("UPDATE fare_products SET per_zone_cents = -500 WHERE code = 'STD'")
@@ -141,8 +151,9 @@ class DataQualityReferenceTests(ServiceTestCase):
             self.store.execute(
                 "INSERT INTO crowd_counts (reference, station_code, area, counted_on, "
                 "counted_min, headcount, capacity, source, counted_by, created_at) "
-                f"VALUES ('{reference}', 'ZZZ', 'concourse', '2026-12-24', 480, 1, "
-                "400, 'manual', 'sam', '2026-12-24T08:00:00+00:00')"
+                "VALUES (?, 'ZZZ', 'concourse', '2026-12-24', 480, 1, "
+                "400, 'manual', 'sam', '2026-12-24T08:00:00+00:00')",
+                (reference,),
             )
         report = data_quality.report(self.store)
         station_orphans = [

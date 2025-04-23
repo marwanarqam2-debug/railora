@@ -42,9 +42,7 @@ class ComplaintsCliTests(ServiceTestCase):
         self.cli_ok("complaint", "triage", reference, "--assign", "pat", "--on", DAY)
         investigating = self.cli_ok("complaint", "investigate", reference, "--on", DAY)
         self.assertEqual(investigating["status"], "investigating")
-        self.cli_ok(
-            "complaint", "note", reference, "--note", "engineer booked", "--on", DAY
-        )
+        self.cli_ok("complaint", "note", reference, "--note", "engineer booked", "--on", DAY)
         status, notes = self.run_cli("complaint", "notes", reference)
         self.assertEqual(status, 0)
         assert isinstance(notes, list)

@@ -78,9 +78,7 @@ def _schema(store: Store) -> dict[str, list[str]]:
     }
 
 
-def _count_family(
-    store: Store, specs: list[tuple[str, str, str]]
-) -> list[values.Report]:
+def _count_family(store: Store, specs: list[tuple[str, str, str]]) -> list[values.Report]:
     """Run one UNION ALL count query for a family of checks.
 
     Each spec is ``(table, column, predicate_sql)``; the predicate
@@ -129,8 +127,7 @@ def negative_money_checks(store: Store, schema: dict[str, list[str]]) -> list[va
         (table, column, f'"{column}" < 0')
         for table, columns in schema.items()
         for column in columns
-        if column.endswith("_cents")
-        and any(token in column for token in NEVER_NEGATIVE_TOKENS)
+        if column.endswith("_cents") and any(token in column for token in NEVER_NEGATIVE_TOKENS)
     ]
     return _count_family(store, specs)
 

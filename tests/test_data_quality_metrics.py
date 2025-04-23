@@ -17,9 +17,7 @@ class DataQualityMetricsTests(ServiceTestCase):
         for family, _severity, _runner in data_quality.FAMILIES:
             self.assertIn(f'railora_data_quality_by_check{{check="{family}"}} 0', text)
         self.assertIn('railora_data_quality_by_check{check="foreign_key"} 0', text)
-        scanned = [
-            line for line in text.splitlines() if line.startswith("railora_tables_scanned ")
-        ]
+        scanned = [line for line in text.splitlines() if line.startswith("railora_tables_scanned ")]
         self.assertEqual(len(scanned), 1)
         self.assertGreater(int(scanned[0].split()[1]), 200)
 
@@ -29,11 +27,11 @@ class DataQualityMetricsTests(ServiceTestCase):
         self.store.execute("UPDATE services SET status = '' WHERE code = 'IC1'")
         text = metrics_text(self.store)
         self.assertIn('railora_data_quality_by_check{check="blank_status"} 1', text)
-        error_line = [
+        error_line = next(
             line
             for line in text.splitlines()
             if line.startswith('railora_data_quality_issues{severity="error"}')
-        ][0]
+        )
         self.assertGreaterEqual(int(error_line.split()[-1]), 1)
 
     def test_gauges_are_typed_and_helped(self) -> None:

@@ -27,7 +27,7 @@ _TEXT_PRAGMAS = ("journal_mode", "encoding")
 
 
 def _pragma(store: Store, name: str) -> object:
-    row = store.fetchone(f"PRAGMA {name}")  # noqa: S608 - literal names above
+    row = store.fetchone(f"PRAGMA {name}")  # literal pragma names only, see callers
     if row is None:
         return None
     return row[0]
