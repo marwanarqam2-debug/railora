@@ -19,8 +19,27 @@ errors.py         typed errors, stable codes, exit-status contract
 observability.py  structured logging, health warnings over registers
 events.py         structured domain-event lines, command correlation id
 diagnostics.py    support bundle: health, counts, fingerprint, contracts
+diagnostics_storage.py  bundle storage shape: pages, objects, ranking
+data_quality.py   cross-register coherence checks from the live schema
 observability_metrics.py  Prometheus gauges over registers
 ```
+
+Coherence is judged, never assumed. Domain functions validate on
+the way in and CHECK/foreign-key constraints refuse most incoherent
+writes, but an imported, restored or hand-edited database can still
+hold rows no domain path would write. `data_quality.py` therefore
+declares check families over column shapes the schema itself
+exposes -- a `code` or `status` column, a `station_code` or
+`service_code` reference, a never-negative money column -- so a
+new register is covered the day its migration lands, with no
+second list to keep in step. Each family is one UNION ALL count
+query; identifiers come from the schema and are quoted, values are
+bound, and findings are counts only. Errors (blank keys/statuses,
+orphan references, foreign-key violations) make the diagnostics
+bundle and the `data-quality` command partial; warnings (negative
+never-negative money) are stated for the owning register to
+confirm. The same verdict publishes as Prometheus gauges stated at
+zero, so alerting on coherence does not depend on scraping prose.
 
 Domain modules group by register family, not by table: network and
 timetable; stock, crew and rostering; tickets, freight and
