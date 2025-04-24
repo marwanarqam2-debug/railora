@@ -16,8 +16,7 @@ class DataQualityCliTests(ServiceTestCase):
         self.assertGreater(int(payload["tables_scanned"]), 200)  # type: ignore[arg-type]
 
     def test_incoherent_database_answers_partial(self) -> None:
-        self.store.execute("PRAGMA foreign_keys = OFF")
-        self.store.execute("PRAGMA ignore_check_constraints = ON")
+        self.corrupt()
         self.store.execute("UPDATE services SET status = '' WHERE code = 'IC1'")
         status, payload = self.run_cli("data-quality")
         self.assertEqual(status, 1)

@@ -22,8 +22,7 @@ class DataQualityMetricsTests(ServiceTestCase):
         self.assertGreater(int(scanned[0].split()[1]), 200)
 
     def test_incoherence_moves_the_error_gauge(self) -> None:
-        self.store.execute("PRAGMA foreign_keys = OFF")
-        self.store.execute("PRAGMA ignore_check_constraints = ON")
+        self.corrupt()
         self.store.execute("UPDATE services SET status = '' WHERE code = 'IC1'")
         text = metrics_text(self.store)
         self.assertIn('railora_data_quality_by_check{check="blank_status"} 1', text)

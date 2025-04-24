@@ -53,8 +53,7 @@ class DiagnosticsStorageTests(ServiceTestCase):
         self.assertFalse(bundle["partial"])
 
     def test_bundle_is_partial_when_registers_are_incoherent(self) -> None:
-        self.store.execute("PRAGMA foreign_keys = OFF")
-        self.store.execute("PRAGMA ignore_check_constraints = ON")
+        self.corrupt()
         self.store.execute("UPDATE services SET status = '' WHERE code = 'IC1'")
         bundle = diagnostics.report(self.store, on_date=DAY)
         self.assertTrue(bundle["partial"])

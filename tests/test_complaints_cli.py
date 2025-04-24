@@ -15,27 +15,34 @@ from railora_fixtures import DAY, ServiceTestCase
 
 class ComplaintsCliTests(ServiceTestCase):
     def file_complaint(self, severity: str = "high") -> str:
-        filed = self.cli_ok(
+        status, filed = self.file_complaint_raw(severity)
+        self.assertEqual(status, 0, filed)
+        return str(filed["reference"])
+
+    def file_complaint_raw(self, severity: str) -> tuple[int, dict[str, object]]:
+        return self.run_cli(
             "complaint",
             "file",
             "--channel",
-            "station",
+            "email",
             "--category",
             "facilities",
             "--severity",
             severity,
             "--name",
-            "Jo",
+            "Ana",
             "--contact",
-            "jo@x.test",
+            "ana@x.test",
             "--summary",
-            "lift out of order",
+            "broken lift at platform 2",
             "--on",
             DAY,
             "--station",
             "ALP",
         )
-        return str(filed["reference"])
+
+    def resolve_with_apology(self, reference: str, on: str) -> dict[str, object]:
+        return self.cli_ok("complaint", "resolve", reference, "--outcome", "apology", "--on", on)
 
     def test_investigate_notes_close_and_reopen(self) -> None:
         reference = self.file_complaint()
@@ -47,15 +54,7 @@ class ComplaintsCliTests(ServiceTestCase):
         self.assertEqual(status, 0)
         assert isinstance(notes, list)
         self.assertTrue(any("engineer booked" in str(note) for note in notes))
-        resolved = self.cli_ok(
-            "complaint",
-            "resolve",
-            reference,
-            "--outcome",
-            "apology",
-            "--on",
-            "2026-12-26",
-        )
+        resolved = self.resolve_with_apology(reference, "2026-12-26")
         self.assertEqual(resolved["status"], "resolved")
         reopened = self.cli_ok(
             "complaint",
@@ -67,24 +66,14 @@ class ComplaintsCliTests(ServiceTestCase):
             "2026-12-27",
         )
         self.assertEqual(reopened["status"], "reopened")
-        self.cli_ok(
-            "complaint",
-            "resolve",
-            reference,
-            "--outcome",
-            "apology",
-            "--on",
-            "2026-12-28",
-        )
+        self.resolve_with_apology(reference, "2026-12-28")
         closed = self.cli_ok("complaint", "close", reference, "--on", "2026-12-29")
         self.assertEqual(closed["status"], "closed")
 
     def test_list_filters_by_status_category_and_severity(self) -> None:
         high = self.file_complaint("high")
         self.file_complaint("low")
-        status, listed = self.run_cli("complaint", "list", "--severity", "high")
-        self.assertEqual(status, 0)
-        assert isinstance(listed, list)
+        listed = self.cli_list("complaint", "list", "--severity", "high")
         self.assertEqual([row["reference"] for row in listed], [high])
         status, listed = self.run_cli(
             "complaint", "list", "--category", "facilities", "--station", "ALP"
@@ -106,24 +95,7 @@ class ComplaintsCliTests(ServiceTestCase):
         self.assertIsInstance(sla, (dict, list))
 
     def test_invalid_severity_and_unknown_reference_refuse(self) -> None:
-        status, _payload = self.run_cli(
-            "complaint",
-            "file",
-            "--channel",
-            "station",
-            "--category",
-            "facilities",
-            "--severity",
-            "urgent",
-            "--name",
-            "Jo",
-            "--contact",
-            "jo@x.test",
-            "--summary",
-            "lift out of order",
-            "--on",
-            DAY,
-        )
+        status, _payload = self.file_complaint_raw("urgent")
         self.assertEqual(status, 2)
         status, _payload = self.run_cli("complaint", "show", "CMP-NOPE")
         self.assertEqual(status, 1)

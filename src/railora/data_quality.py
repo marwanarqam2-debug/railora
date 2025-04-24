@@ -63,15 +63,15 @@ NEVER_NEGATIVE_TOKENS = (
 SEVERITIES = ("error", "warning")
 
 
+def _issues(finding: values.Report) -> int:
+    """A finding's issue count, typed at the one place it is read."""
+    issues = finding["issues"]
+    return issues if isinstance(issues, int) else 0
+
+
 def _schema(store: Store) -> dict[str, list[str]]:
     """Table name to column names, from the live schema only."""
-    tables = [
-        str(row["name"])
-        for row in store.fetchall(
-            "SELECT name FROM sqlite_master WHERE type = 'table' "
-            "AND name NOT LIKE 'sqlite_%' ORDER BY name"
-        )
-    ]
+    tables = store.table_names()
     return {
         table: [str(col["name"]) for col in store.fetchall(f'PRAGMA table_info("{table}")')]
         for table in tables
@@ -98,7 +98,7 @@ def _count_family(store: Store, specs: list[tuple[str, str, str]]) -> list[value
         for row in store.fetchall(query, params)
         if int(row["issues"]) > 0
     ]
-    return sorted(findings, key=lambda f: (-int(f["issues"]), str(f["table"])))
+    return sorted(findings, key=lambda f: (-_issues(f), str(f["table"])))
 
 
 def blank_code_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -209,10 +209,10 @@ def report(store: Store, *, min_severity: str = "warning") -> values.Report:
     totals = {"error": 0, "warning": 0}
     for family, severity, runner in FAMILIES:
         for finding in runner(store, schema):
-            totals[severity] += int(finding["issues"])
+            totals[severity] += _issues(finding)
             findings.append({"check": family, "severity": severity, **finding})
     for finding in foreign_key_violations(store):
-        totals["error"] += int(finding["issues"])
+        totals["error"] += _issues(finding)
         findings.append({"check": "foreign_key", "severity": "error", **finding})
     visible = [
         finding

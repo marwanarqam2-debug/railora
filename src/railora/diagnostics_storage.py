@@ -33,6 +33,11 @@ def _pragma(store: Store, name: str) -> object:
     return row[0]
 
 
+def _pragma_int(store: Store, name: str) -> int:
+    value = _pragma(store, name)
+    return value if isinstance(value, int) else 0
+
+
 def page_summary(store: Store) -> values.Report:
     """File size and freelist share, from page pragmas.
 
@@ -40,9 +45,9 @@ def page_summary(store: Store) -> values.Report:
     reclaim; it is stated to one decimal and is 0.0 for an empty
     (zero-page) database rather than a division by zero.
     """
-    page_size = int(_pragma(store, "page_size") or 0)  # type: ignore[arg-type]
-    page_count = int(_pragma(store, "page_count") or 0)  # type: ignore[arg-type]
-    freelist = int(_pragma(store, "freelist_count") or 0)  # type: ignore[arg-type]
+    page_size = _pragma_int(store, "page_size")
+    page_count = _pragma_int(store, "page_count")
+    freelist = _pragma_int(store, "freelist_count")
     return {
         "page_size": page_size,
         "page_count": page_count,

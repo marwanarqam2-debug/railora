@@ -45,13 +45,7 @@ def table_counts(store: Store) -> dict[str, int]:
     the counts are judged in SQL, not by loading rows. Internal
     SQLite tables are excluded: they are storage, not registers.
     """
-    names = [
-        str(row["name"])
-        for row in store.fetchall(
-            "SELECT name FROM sqlite_master WHERE type = 'table' "
-            "AND name NOT LIKE 'sqlite_%' ORDER BY name"
-        )
-    ]
+    names = store.table_names()
     if not names:
         return {}
     query = " UNION ALL ".join(

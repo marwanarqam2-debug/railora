@@ -13,6 +13,11 @@ from railora import data_quality, reports
 from railora.store import Store
 
 
+def _finding_issues(finding: dict[str, object]) -> int:
+    issues = finding["issues"]
+    return issues if isinstance(issues, int) else 0
+
+
 def _data_quality_lines(store: Store) -> list[str]:
     """Coherence gauges: issue totals by severity and by check.
 
@@ -40,7 +45,7 @@ def _data_quality_lines(store: Store) -> list[str]:
         for finding in findings:
             if isinstance(finding, dict):
                 check = str(finding["check"])
-                by_check[check] = by_check.get(check, 0) + int(finding["issues"])  # type: ignore[arg-type]
+                by_check[check] = by_check.get(check, 0) + _finding_issues(finding)
     for check in sorted(by_check):
         lines.append(f'railora_data_quality_by_check{{check="{check}"}} {by_check[check]}')
     lines.append("# HELP railora_tables_scanned Registers covered by coherence checks.")
