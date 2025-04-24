@@ -9,8 +9,49 @@ a god file; the name is re-exported there for existing callers.
 
 from __future__ import annotations
 
-from railora import reports
+from railora import data_quality, reports
 from railora.store import Store
+
+
+def _finding_issues(finding: dict[str, object]) -> int:
+    issues = finding["issues"]
+    return issues if isinstance(issues, int) else 0
+
+
+def _data_quality_lines(store: Store) -> list[str]:
+    """Coherence gauges: issue totals by severity and by check.
+
+    A scrape that only counts registers cannot tell a coherent
+    database from a corrupted one of the same size, so the
+    cross-register checks publish beside the by-status gauges.
+    Both severities and every declared check family are stated
+    even at zero: an alert on ``> 0`` must not go silent because
+    the series vanished, and a family that stops reporting is
+    itself visible as a missing series rather than a zero.
+    """
+    quality = data_quality.report(store)
+    lines = [
+        "# HELP railora_data_quality_issues Cross-register coherence findings.",
+        "# TYPE railora_data_quality_issues gauge",
+        f'railora_data_quality_issues{{severity="error"}} {quality["errors"]}',
+        f'railora_data_quality_issues{{severity="warning"}} {quality["warnings"]}',
+        "# HELP railora_data_quality_by_check Findings per check family.",
+        "# TYPE railora_data_quality_by_check gauge",
+    ]
+    by_check = {family: 0 for family, _severity, _runner in data_quality.FAMILIES}
+    by_check["foreign_key"] = 0
+    findings = quality["findings"]
+    if isinstance(findings, list):
+        for finding in findings:
+            if isinstance(finding, dict):
+                check = str(finding["check"])
+                by_check[check] = by_check.get(check, 0) + _finding_issues(finding)
+    for check in sorted(by_check):
+        lines.append(f'railora_data_quality_by_check{{check="{check}"}} {by_check[check]}')
+    lines.append("# HELP railora_tables_scanned Registers covered by coherence checks.")
+    lines.append("# TYPE railora_tables_scanned gauge")
+    lines.append(f"railora_tables_scanned {quality['tables_scanned']}")
+    return lines
 
 
 def metrics_text(store: Store) -> str:
@@ -196,4 +237,5 @@ def metrics_text(store: Store) -> str:
             current = str(row["metric"])
             lines.append(f"# TYPE {current} gauge")
         lines.append(f'{current}{{status="{row["status"]}"}} {row["n"]}')
+    lines.extend(_data_quality_lines(store))
     return "\n".join(lines) + "\n"

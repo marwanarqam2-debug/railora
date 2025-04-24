@@ -146,6 +146,16 @@ class RailoraTestCase(unittest.TestCase):
         self.store.close()
         self.tmp.cleanup()
 
+    def corrupt(self) -> None:
+        """Drop the guards a hand-edited database would not have.
+
+        Coherence suites write rows no domain path produces; foreign
+        keys off and check constraints ignored is exactly the state
+        an external editor or a damaged restore leaves behind.
+        """
+        self.store.execute("PRAGMA foreign_keys = OFF")
+        self.store.execute("PRAGMA ignore_check_constraints = ON")
+
     def propose_possession(
         self,
         start: str = "22:00",
@@ -188,6 +198,13 @@ class RailoraTestCase(unittest.TestCase):
         code, payload = self.run_cli(*argv)
         self.assertEqual(code, 0, payload)
         return payload
+
+    def cli_list(self, *argv: str) -> list[dict[str, object]]:
+        """One CLI invocation that must answer a list of rows."""
+        code, payload = self.run_cli(*argv)
+        self.assertEqual(code, 0, payload)
+        self.assertIsInstance(payload, list)
+        return payload  # type: ignore[return-value]
 
     def cli_partial(self, *argv: str) -> dict[str, object]:
         """One CLI invocation that must answer partial, payload only."""

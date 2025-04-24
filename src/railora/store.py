@@ -295,6 +295,22 @@ class Store:
         """Online-backup this database into an open destination connection."""
         self._conn.backup(destination)
 
+    def table_names(self) -> list[str]:
+        """Register table names from the live schema, in name order.
+
+        Internal SQLite tables are excluded: they are storage, not
+        registers. Schema-driven readers (diagnostics counts,
+        data-quality checks) share this one statement of which
+        tables exist instead of restating the sqlite_master query.
+        """
+        return [
+            str(row["name"])
+            for row in self.fetchall(
+                "SELECT name FROM sqlite_master WHERE type = 'table' "
+                "AND name NOT LIKE 'sqlite_%' ORDER BY name"
+            )
+        ]
+
     def integrity_check(self) -> str:
         row = self.fetchone("PRAGMA integrity_check")
         return str(row[0]) if row else "unknown"

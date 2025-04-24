@@ -64,6 +64,15 @@ def build_parser() -> argparse.ArgumentParser:
         "diagnostics", help="health, table counts, export fingerprint and contracts"
     )
     _on(diagnostics_cmd)
+    quality_cmd = commands.add_parser(
+        "data-quality", help="cross-register coherence checks over stored data"
+    )
+    quality_cmd.add_argument(
+        "--min-severity",
+        default="warning",
+        choices=("warning", "error"),
+        help="drop warnings from findings (totals still count them)",
+    )
 
     add_station_commands(commands)
 

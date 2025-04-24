@@ -32,9 +32,36 @@ need not parse prose. The Docker image health-checks with it.
 `railora diagnostics [--on DATE]` — the support bundle in one answer:
 health and integrity, a row count for every table, the export
 payload's `payload_sha256` lineage fingerprint with per-array counts,
-and the structured-logging and exit-status contracts. Counts and
+audit-trail shape (mutations, actors, action families, last write),
+storage shape (page size/count, freelist share a VACUUM would
+reclaim, journal mode, encoding, schema-object counts, largest and
+empty tables), the cross-register data-quality verdict below, and
+the structured-logging and exit-status contracts. Counts and
 fingerprints only, never row contents. `partial: true` (exit 1)
-exactly when health is degraded.
+when health is degraded or data-quality checks find errors;
+operational warning counts alone do not degrade it.
+
+## data-quality
+
+`railora data-quality [--min-severity warning|error]` — coherence
+checks over what is already stored, judged from the live schema so
+every register is covered the day its migration lands. Check
+families: blank `code` natural keys, blank lifecycle `status`,
+`station_code` / `service_code` references naming no station or
+service, SQLite foreign-key violations (all errors: no domain path
+writes one), and negative amounts in never-negative money columns
+such as `price_cents`, `fee_cents` or `budget_cents` (warnings:
+only the owning register can say whether a signed correction was
+intended; signed columns like `amount_cents` are not flagged).
+Findings are counts per table and column, never row contents.
+`partial: true` (exit 1) exactly when errors exist, so a scheduler
+can branch on the exit status; `--min-severity error` drops
+warnings from the findings list while the totals still count them.
+The same verdict publishes in `report metrics` as
+`railora_data_quality_issues{severity}` and
+`railora_data_quality_by_check{check}` gauges, stated at zero on a
+coherent database so an alert on `> 0` never goes silent because
+the series vanished, beside `railora_tables_scanned`.
 
 ## station
 

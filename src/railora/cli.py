@@ -13,7 +13,7 @@ import sys
 from collections.abc import Sequence
 from typing import TextIO
 
-from railora import diagnostics, interchange, journeys, network, observability
+from railora import data_quality, diagnostics, interchange, journeys, network, observability
 from railora.cli_commands import COMMANDS
 from railora.cli_handlers import Handler
 from railora.cli_parser import build_parser
@@ -29,6 +29,8 @@ def _dispatch(args: argparse.Namespace) -> Handler:
         return lambda a, s: observability.healthcheck(s, on_date=a.on_date)
     if args.command == "diagnostics":
         return lambda a, s: diagnostics.report(s, on_date=a.on_date)
+    if args.command == "data-quality":
+        return lambda a, s: data_quality.report(s, min_severity=a.min_severity)
     if args.command == "init":
         return lambda _a, s: {
             "database": str(s.path),
