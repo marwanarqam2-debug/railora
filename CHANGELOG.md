@@ -6,6 +6,24 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.76.0] - 2023-12-26
+
+### Added
+
+- `railora data-quality [--min-severity warning|error]`: cross-register coherence checks judged from the live schema, so every register is covered the day its migration lands. Blank `code`/`status`, orphan `station_code`/`service_code` references and foreign-key violations are errors (exit 1, `partial: true`); negative amounts in never-negative money columns (`price_cents`, `fee_cents`, `budget_cents`, fare/wage/estimate magnitudes) are warnings for the owning register to confirm, and signed columns such as `amount_cents` are not flagged. Findings are counts per table/column, never row contents.
+- The diagnostics bundle now carries a `storage` section (page size/count, freelist share a VACUUM would reclaim, journal mode, encoding, schema-object counts, largest tables with row share, empty registers) and the `data_quality` verdict; the bundle is partial when health is degraded or coherence errors exist.
+- Metrics publish `railora_data_quality_issues{severity}`, `railora_data_quality_by_check{check}` and `railora_tables_scanned` gauges, stated at zero on a coherent database so alerts on `> 0` never go silent because a series vanished.
+
+### Changed
+
+- `Store.table_names()` is the one statement of which register tables exist, shared by diagnostics counts and the data-quality schema scan.
+- Test scaffolding: shared `corrupt()` (hand-edited-database guards) and `cli_list()` fixture helpers; commercial and complaints CLI dispatch gain end-to-end suites (fares, tickets, penalties, waitlist on a sold-out formation; complaint investigate/notes/close/reopen/escalate and list filters).
+
+### Fixed
+
+- Nothing user-visible changed in existing answers: health, diagnostics health/counts/fingerprint, metrics by-status gauges and commercial/complaint flows keep their shapes, pinned by the new suites.
+
+
 ## [0.75.0] - 2023-12-26
 
 ### Changed
