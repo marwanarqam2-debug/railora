@@ -275,6 +275,69 @@ def orphan_register_checks(store: Store, schema: dict[str, list[str]]) -> list[v
     return _orphan_checks(store, schema, REGISTER_REFERENCE_COLUMNS)
 
 
+def invalid_date_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Stored dates that are not real ISO calendar dates.
+
+    Every ``*_date``/``*_on`` column is written through the date
+    parser, so a value SQLite cannot read back as the same date
+    -- ``2026-02-30``, ``24/12/2026``, a timestamp in a date
+    column -- arrived by hand edit or a damaged restore, and
+    every range report over it silently misjudges. Null and
+    blank stay unflagged: absence is a stated fact in registers
+    whose end date is not known yet.
+    """
+    specs = [
+        (
+            table,
+            column,
+            f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
+            f'AND (date("{column}") IS NULL OR "{column}" <> date("{column}"))',
+        )
+        for table, columns in schema.items()
+        for column in columns
+        if column.endswith(("_date", "_on"))
+    ]
+    return _count_family(store, specs)
+
+
+# Clock and duration minutes are magnitudes: a start, an end, a
+# headway or a duty length below zero names no moment and no
+# span. ``delay_min`` is the one signed minute in the schema --
+# early is a fact -- so it is excluded by name, as the contract
+# validator already excludes it.
+SIGNED_MINUTE_COLUMNS = ("delay_min",)
+
+
+def negative_minutes_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Negative clock/duration minutes (``delay_min`` excepted)."""
+    specs = [
+        (table, column, f'"{column}" < 0')
+        for table, columns in schema.items()
+        for column in columns
+        if column.endswith(("_min", "_minutes")) and column not in SIGNED_MINUTE_COLUMNS
+    ]
+    return _count_family(store, specs)
+
+
+# Basis points are a share of a whole: 0 to 10000. The one
+# signed basis-point column is a pricing adjustment, where a
+# negative value is a discount and a value over 10000 a
+# surcharge larger than the fare; the schema bounds it
+# separately, so it is excluded by name here.
+SIGNED_BP_COLUMNS = ("adjustment_bp",)
+
+
+def basis_point_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Share basis points outside 0..10000 (adjustment excepted)."""
+    specs = [
+        (table, column, f'"{column}" < 0 OR "{column}" > 10000')
+        for table, columns in schema.items()
+        for column in columns
+        if column.endswith("_bp") and column not in SIGNED_BP_COLUMNS
+    ]
+    return _count_family(store, specs)
+
+
 def foreign_key_violations(store: Store) -> list[values.Report]:
     """SQLite's own foreign-key audit, grouped by child table."""
     grouped: dict[str, int] = {}
@@ -296,7 +359,10 @@ FAMILIES = (
     ("orphan_service_code", "error", orphan_service_checks),
     ("orphan_route_station", "error", orphan_route_station_checks),
     ("orphan_register_code", "error", orphan_register_checks),
+    ("invalid_date", "error", invalid_date_checks),
     ("negative_money", "warning", negative_money_checks),
+    ("negative_minutes", "warning", negative_minutes_checks),
+    ("basis_points_out_of_range", "warning", basis_point_checks),
 )
 
 
