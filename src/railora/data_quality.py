@@ -366,16 +366,72 @@ FAMILIES = (
 )
 
 
-def report(store: Store, *, min_severity: str = "warning") -> values.Report:
+def check_names() -> tuple[str, ...]:
+    """Every check the report runs, foreign keys included."""
+    return (*(family for family, _severity, _runner in FAMILIES), "foreign_key")
+
+
+def by_check(findings: list[values.Report]) -> list[values.Report]:
+    """Per-family totals, every family stated even at zero.
+
+    A probe or a dashboard should not have to infer a clean
+    family from its absence in the findings list: absence could
+    equally mean the family stopped running. Stating the whole
+    catalogue with its severity makes a missing family visible
+    as a shape change, not a silent zero.
+    """
+    catalogue = [(family, severity) for family, severity, _runner in FAMILIES]
+    catalogue.append(("foreign_key", "error"))
+    summary = []
+    for family, severity in catalogue:
+        own = [finding for finding in findings if finding["check"] == family]
+        summary.append(
+            {
+                "check": family,
+                "severity": severity,
+                "tables": len(own),
+                "issues": sum(_issues(finding) for finding in own),
+            }
+        )
+    return summary
+
+
+def worst_tables(findings: list[values.Report], *, limit: int = 10) -> list[values.Report]:
+    """Tables carrying the most incoherence, worst first.
+
+    Findings are per check and column; an operator deciding
+    where to start repairs wants the same counts rolled up by
+    register, with errors and warnings kept apart so a table
+    with many warnings never outranks one with a hard error
+    on the strength of the total alone.
+    """
+    rolled: dict[str, dict[str, int]] = {}
+    for finding in findings:
+        entry = rolled.setdefault(str(finding["table"]), {"issues": 0, "errors": 0, "warnings": 0})
+        entry["issues"] += _issues(finding)
+        entry["errors" if finding["severity"] == "error" else "warnings"] += _issues(finding)
+    ranked = sorted(
+        rolled.items(), key=lambda item: (-item[1]["errors"], -item[1]["issues"], item[0])
+    )
+    return [{"table": table, **counts} for table, counts in ranked[:limit]]
+
+
+def report(
+    store: Store, *, min_severity: str = "warning", check: str | None = None
+) -> values.Report:
     """Every family's findings, summarised by severity.
 
     ``min_severity="error"`` drops warnings from the findings list
-    for a probe that only branches on hard incoherence; the
-    summary always counts both severities, so filtering never
-    hides that warnings exist.
+    for a probe that only branches on hard incoherence, and
+    ``check`` narrows the findings to one named family for an
+    operator repairing that family; the summary, the per-check
+    catalogue and the worst-table roll-up always count every
+    family, so filtering never hides that other findings exist.
     """
     if min_severity not in SEVERITIES:
         raise ValidationError(f"min_severity must be one of {', '.join(SEVERITIES)}")
+    if check is not None and check not in check_names():
+        raise ValidationError(f"check must be one of {', '.join(check_names())}")
     schema = _schema(store)
     findings: list[values.Report] = []
     totals = {"error": 0, "warning": 0}
@@ -389,7 +445,8 @@ def report(store: Store, *, min_severity: str = "warning") -> values.Report:
     visible = [
         finding
         for finding in findings
-        if min_severity == "warning" or finding["severity"] == "error"
+        if (min_severity == "warning" or finding["severity"] == "error")
+        and (check is None or finding["check"] == check)
     ]
     return {
         "tables_scanned": len(schema),
@@ -400,5 +457,8 @@ def report(store: Store, *, min_severity: str = "warning") -> values.Report:
         "issues": totals["error"] + totals["warning"],
         "partial": totals["error"] > 0,
         "min_severity": min_severity,
+        "check": check,
+        "by_check": by_check(findings),
+        "worst_tables": worst_tables(findings),
         "findings": visible,
     }

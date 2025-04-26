@@ -30,7 +30,7 @@ def _dispatch(args: argparse.Namespace) -> Handler:
     if args.command == "diagnostics":
         return lambda a, s: diagnostics.report(s, on_date=a.on_date)
     if args.command == "data-quality":
-        return lambda a, s: data_quality.report(s, min_severity=a.min_severity)
+        return lambda a, s: data_quality.report(s, min_severity=a.min_severity, check=a.check)
     if args.command == "init":
         return lambda _a, s: {
             "database": str(s.path),
