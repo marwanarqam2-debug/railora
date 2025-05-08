@@ -109,19 +109,31 @@ def audit_summary(store: Store) -> values.Report:
 
 
 def checks(
-    health: values.Report, tables: dict[str, int], export: values.Report
+    health: values.Report,
+    tables: dict[str, int],
+    export: values.Report,
+    quality: values.Report | None = None,
+    storage: values.Report | None = None,
+    audit: values.Report | None = None,
 ) -> list[values.Report]:
     """The bundle's verdicts as a checklist a probe can branch on.
 
     Each check names what was judged and whether it held, in the
     order an operator reads them: storage first, then shape,
-    then identity. Warnings are reported, not failed: open work
-    is operations, and a checklist that fails on open work trains
-    operators to ignore it.
+    then identity, then coherence. Warnings are reported, not
+    failed: open work is operations, and a checklist that fails
+    on open work trains operators to ignore it. Coherence is
+    the opposite: a data-quality error fails its check, because
+    stored incoherence is exactly what a probe must not wave
+    through, while quality warnings alone still pass. The
+    storage verdict fails only when the file is mostly freelist
+    -- a VACUUM is overdue, not an emergency -- and the audit
+    verdict passes on an empty trail, which is a fresh install
+    stating itself honestly.
     """
     warnings = health["warnings"]
     warning_total = sum(warnings.values()) if isinstance(warnings, dict) else 0
-    return [
+    verdicts = [
         {"check": "integrity", "ok": health["integrity"] == "ok", "detail": health["integrity"]},
         {
             "check": "schema",
@@ -144,6 +156,42 @@ def checks(
             "detail": f"{warning_total} open operational warnings",
         },
     ]
+    if quality is not None:
+        verdicts.append(
+            {
+                "check": "data_quality",
+                "ok": not quality["partial"],
+                "detail": (
+                    f"{quality['errors']} coherence errors, "
+                    f"{quality['warnings']} warnings over "
+                    f"{quality['tables_scanned']} tables"
+                ),
+            }
+        )
+    if storage is not None:
+        free_percent = storage["free_percent"]
+        verdicts.append(
+            {
+                "check": "storage",
+                "ok": not (isinstance(free_percent, (int, float)) and free_percent > 50.0),
+                "detail": (
+                    f"{storage['database_bytes']} bytes, {free_percent}% freelist, "
+                    f"{storage['empty_table_count']} empty tables"
+                ),
+            }
+        )
+    if audit is not None:
+        verdicts.append(
+            {
+                "check": "audit_trail",
+                "ok": True,
+                "detail": (
+                    f"{audit['rows']} mutations by {audit['actors']} actors, "
+                    f"last at {audit['last_at']}"
+                ),
+            }
+        )
+    return verdicts
 
 
 def report(store: Store, *, on_date: str | None = None) -> values.Report:
@@ -160,6 +208,8 @@ def report(store: Store, *, on_date: str | None = None) -> values.Report:
     tables = table_counts(store)
     export = export_summary(store)
     quality = data_quality.report(store)
+    audit = audit_summary(store)
+    storage = diagnostics_storage.summary(store, tables)
     return {
         "service": "railora",
         "version": __version__,
@@ -173,10 +223,10 @@ def report(store: Store, *, on_date: str | None = None) -> values.Report:
         "table_count": len(tables),
         "row_total": sum(tables.values()),
         "export": export,
-        "audit": audit_summary(store),
-        "storage": diagnostics_storage.summary(store, tables),
+        "audit": audit,
+        "storage": storage,
         "data_quality": quality,
-        "checks": checks(health, tables, export),
+        "checks": checks(health, tables, export, quality, storage, audit),
         "logging": {
             "format": "json-lines",
             "stream": "stderr",

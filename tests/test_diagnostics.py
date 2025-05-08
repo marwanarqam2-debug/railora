@@ -72,7 +72,19 @@ class DiagnosticsTests(ServiceTestCase):
     def test_checks_are_ordered_verdicts(self) -> None:
         bundle = diagnostics.report(self.store, on_date=DAY)
         names = [entry["check"] for entry in bundle["checks"]]
-        self.assertEqual(names, ["integrity", "schema", "tables", "export_identity", "warnings"])
+        self.assertEqual(
+            names,
+            [
+                "integrity",
+                "schema",
+                "tables",
+                "export_identity",
+                "warnings",
+                "data_quality",
+                "storage",
+                "audit_trail",
+            ],
+        )
         self.assertTrue(all(entry["ok"] for entry in bundle["checks"]))
 
     def test_fingerprint_moves_when_data_moves(self) -> None:
