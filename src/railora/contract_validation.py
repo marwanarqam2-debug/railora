@@ -14,6 +14,7 @@ cannot quietly accept what the first refuses.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from railora import values
@@ -105,6 +106,28 @@ def semantic_problem(field: str, value: Any) -> str | None:
             return f"must be non-negative cents, got {value}"
         if field.endswith("_min") and field != "delay_min" and value < 0:
             return f"must be non-negative minutes, got {value}"
+        # Basis points and percents are shares, but not always of
+        # a whole: benefit-cost and utilisation legitimately pass
+        # 10000bp/100%, and a first-class fare passes 100%. Only
+        # the sign is judged here, and a pricing adjustment is
+        # signed by design, so it is excluded by name.
+        if field.endswith("_bp") and field != "adjustment_bp" and value < 0:
+            return f"must be non-negative basis points, got {value}"
+        if field.endswith("_percent") and value < 0:
+            return f"must be a non-negative percent, got {value}"
+        # Physical measures, counts and score points are
+        # magnitudes; a negative length, weight, day count or
+        # point score names nothing the domain can store.
+        if field.endswith(("_kg", "_litres", "_days", "_count", "_points", "_kmh")) and value < 0:
+            return f"must be a non-negative measure, got {value}"
+        if field.endswith("_m") and not field.endswith("_min") and value < 0:
+            return f"must be a non-negative length in metres, got {value}"
+        # A year field is a calendar year, not a duration: the
+        # span fields are named *_years and stay unjudged, while
+        # starts_year/target_year/built_year must name a year a
+        # railway could plausibly record.
+        if (field == "year" or field.endswith("_year")) and not 1800 <= value <= 2200:
+            return f"must be a calendar year between 1800 and 2200, got {value}"
     if isinstance(value, str):
         if field.endswith(("_date", "_on")):
             try:
@@ -115,6 +138,14 @@ def semantic_problem(field: str, value: Any) -> str | None:
             not value.strip() or any(char.isspace() for char in value)
         ):
             return f"must be a non-blank code without whitespace, got {value!r}"
+        # A *_at field is an instant the audit trail or a feed
+        # stamped; a value no ISO parser can read back cannot be
+        # ordered against any other stamp in the payload.
+        if field.endswith("_at") and value.strip():
+            try:
+                datetime.fromisoformat(value)
+            except ValueError:
+                return f"must be an ISO timestamp, got {value!r}"
     return None
 
 
