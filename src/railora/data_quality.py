@@ -338,6 +338,21 @@ def basis_point_checks(store: Store, schema: dict[str, list[str]]) -> list[value
     return _count_family(store, specs)
 
 
+def blank_reference_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Rows whose public reference is blank: unaddressable work.
+
+    A register keyed by ``reference`` is addressed by that
+    reference in every CLI leaf, audit line and cross-register
+    link; a blank one can be counted but never shown, settled
+    or repaired by name, so it is an error wherever it sits.
+    """
+    specs: list[tuple[str, str, str]] = []
+    for table, columns in schema.items():
+        if "reference" in columns:
+            specs.append((table, "reference", "trim(coalesce(reference, '')) = ''"))
+    return _count_family(store, specs)
+
+
 def foreign_key_violations(store: Store) -> list[values.Report]:
     """SQLite's own foreign-key audit, grouped by child table."""
     grouped: dict[str, int] = {}
@@ -355,6 +370,7 @@ def foreign_key_violations(store: Store) -> list[values.Report]:
 FAMILIES = (
     ("blank_code", "error", blank_code_checks),
     ("blank_status", "error", blank_status_checks),
+    ("blank_reference", "error", blank_reference_checks),
     ("orphan_station_code", "error", orphan_station_checks),
     ("orphan_service_code", "error", orphan_service_checks),
     ("orphan_route_station", "error", orphan_route_station_checks),
