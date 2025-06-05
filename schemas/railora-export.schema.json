@@ -9,12 +9,15 @@
         "additionalProperties": false,
         "properties": {
           "depot_code": {
+            "pattern": "^\\S+$",
             "type": [
               "string",
               "null"
             ]
           },
           "diagram_date": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "diagram_kind": {
@@ -24,12 +27,14 @@
             ]
           },
           "distance_m": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"
             ]
           },
           "ends_min": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -63,18 +68,21 @@
             ]
           },
           "road_code": {
+            "pattern": "^\\S+$",
             "type": [
               "string",
               "null"
             ]
           },
           "service_code": {
+            "pattern": "^\\S+$",
             "type": [
               "string",
               "null"
             ]
           },
           "starts_min": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -87,6 +95,7 @@
             ]
           },
           "unit_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           }
         },
@@ -104,12 +113,14 @@
         "additionalProperties": false,
         "properties": {
           "asset_code": {
+            "pattern": "^\\S+$",
             "type": [
               "string",
               "null"
             ]
           },
           "code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "condition_grade": {
@@ -125,9 +136,11 @@
             ]
           },
           "end_chainage_m": {
+            "minimum": 0,
             "type": "integer"
           },
           "feeder_code": {
+            "pattern": "^\\S+$",
             "type": [
               "string",
               "null"
@@ -152,6 +165,7 @@
             "type": "string"
           },
           "start_chainage_m": {
+            "minimum": 0,
             "type": "integer"
           },
           "voltage_v": {
@@ -188,9 +202,12 @@
             "type": "integer"
           },
           "code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "commissioned_on": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": [
               "string",
               "null"
@@ -209,6 +226,7 @@
             "type": "string"
           },
           "station_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "supply_voltage_v": {
@@ -250,12 +268,15 @@
             "type": "string"
           },
           "service_code": {
+            "pattern": "^\\S+$",
             "type": [
               "string",
               "null"
             ]
           },
           "service_date": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": [
               "string",
               "null"
@@ -268,18 +289,23 @@
             ]
           },
           "station_code": {
+            "pattern": "^\\S+$",
             "type": [
               "string",
               "null"
             ]
           },
           "valid_from_min": {
+            "minimum": 0,
             "type": "integer"
           },
           "valid_on": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "valid_to_min": {
+            "minimum": 0,
             "type": "integer"
           },
           "weather_notice_reference": {
@@ -306,6 +332,7 @@
         "additionalProperties": false,
         "properties": {
           "actual_min": {
+            "minimum": 0,
             "type": "integer"
           },
           "event_kind": {
@@ -324,9 +351,12 @@
             ]
           },
           "service_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "service_date": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "source": {
@@ -361,6 +391,7 @@
             ]
           },
           "code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "extra_minutes_per_leg": {
@@ -370,6 +401,7 @@
             ]
           },
           "gust_at_least_kmh": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -388,6 +420,7 @@
             ]
           },
           "speed_cap_kmh": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -412,6 +445,7 @@
             ]
           },
           "treatment_interval_days": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -459,9 +493,11 @@
             "type": "string"
           },
           "length_m": {
+            "minimum": 0,
             "type": "integer"
           },
           "max_speed_kmh": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -491,12 +527,15 @@
         "additionalProperties": false,
         "properties": {
           "code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "name": {
             "type": "string"
           },
           "opened_on": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": [
               "string",
               "null"
@@ -532,18 +571,22 @@
         "additionalProperties": false,
         "properties": {
           "asset_code": {
+            "pattern": "^\\S+$",
             "type": [
               "string",
               "null"
             ]
           },
           "built_on": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": [
               "string",
               "null"
             ]
           },
           "chainage_m": {
+            "minimum": 0,
             "type": "integer"
           },
           "clearance_mm": {
@@ -553,6 +596,7 @@
             ]
           },
           "code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "condition_grade": {
@@ -568,6 +612,7 @@
             ]
           },
           "height_m": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -577,6 +622,7 @@
             "type": "string"
           },
           "length_m": {
+            "minimum": 0,
             "type": "integer"
           },
           "max_axle_tenths_t": {
@@ -592,6 +638,7 @@
             "type": "string"
           },
           "span_m": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -629,12 +676,15 @@
         "additionalProperties": false,
         "properties": {
           "depot_code": {
+            "pattern": "^\\S+$",
             "type": [
               "string",
               "null"
             ]
           },
           "diagram_date": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "disruption_reference": {
@@ -656,6 +706,7 @@
             ]
           },
           "min_turnaround_min": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -677,6 +728,7 @@
             "type": "string"
           },
           "unit_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           }
         },
@@ -703,9 +755,11 @@
             ]
           },
           "end_min": {
+            "minimum": 0,
             "type": "integer"
           },
           "gust_kmh": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -751,9 +805,11 @@
             ]
           },
           "start_min": {
+            "minimum": 0,
             "type": "integer"
           },
           "station_code": {
+            "pattern": "^\\S+$",
             "type": [
               "string",
               "null"
@@ -766,15 +822,19 @@
             ]
           },
           "valid_on": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "visibility_m": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"
             ]
           },
           "wind_kmh": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"

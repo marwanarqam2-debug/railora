@@ -257,12 +257,50 @@ def validate_snapshot_contract(
     }
 
 
+def field_constraints(field: str) -> dict[str, object]:
+    """The JSON Schema fragment stating one field's semantics.
+
+    The published schema and the row validator must not drift:
+    every bound :func:`semantic_problem` enforces that JSON
+    Schema can state is stated here from the same field-name
+    rules, so an outside consumer validating against the schema
+    refuses the same negative cents, impossible years and
+    spaced codes the importer refuses. Bounds JSON Schema
+    cannot state exactly (a real calendar date, a parseable
+    timestamp) are carried as ``format`` plus the shape pattern.
+    """
+    if field == "year" or field.endswith("_year"):
+        return {"minimum": 1800, "maximum": 2200}
+    if field.endswith("_cents"):
+        return {"minimum": 0}
+    if field.endswith("_min") and field != "delay_min":
+        return {"minimum": 0}
+    if field.endswith("_bp") and field != "adjustment_bp":
+        return {"minimum": 0}
+    if field.endswith("_percent"):
+        return {"minimum": 0}
+    if field.endswith(("_kg", "_litres", "_days", "_count", "_points", "_kmh")):
+        return {"minimum": 0}
+    if field.endswith("_m") and not field.endswith("_min"):
+        return {"minimum": 0}
+    if field.endswith(("_date", "_on")):
+        return {"format": "date", "pattern": r"^\d{4}-\d{2}-\d{2}$"}
+    if field.endswith("_at"):
+        return {"format": "date-time"}
+    if field == "code" or field.endswith("_code"):
+        return {"pattern": r"^\S+$"}
+    return {}
+
+
 def snapshot_json_schema(contract: dict[str, dict[str, str]], *, title: str) -> values.Report:
     """A snapshot contract as JSON Schema for outside consumers."""
     register_schemas: dict[str, object] = {}
     for register, fields in contract.items():
         properties = {
-            field: {"type": declared.split("|") if "|" in declared else declared}
+            field: {
+                "type": declared.split("|") if "|" in declared else declared,
+                **field_constraints(field),
+            }
             for field, declared in fields.items()
         }
         register_schemas[register] = {

@@ -285,11 +285,12 @@ def json_schema(*, export_format: str, export_version: int) -> values.Report:
         for field, kind in types.items():
             base_kind = kind.rstrip("!")
             json_type = _JSON_TYPES[base_kind]
+            constraints = contract_validation.field_constraints(field)
             if kind.endswith("!"):
                 required.append(field)
-                properties[field] = {"type": json_type}
+                properties[field] = {"type": json_type, **constraints}
             else:
-                properties[field] = {"type": [json_type, "null"]}
+                properties[field] = {"type": [json_type, "null"], **constraints}
         array_schemas[array] = {
             "type": "array",
             "items": {

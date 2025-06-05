@@ -6,6 +6,8 @@
         "additionalProperties": false,
         "properties": {
           "alloc_date": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "approved_by": {
@@ -86,18 +88,22 @@
             ]
           },
           "buffer_min": {
+            "minimum": 0,
             "type": "integer"
           },
           "code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "created_by": {
             "type": "string"
           },
           "headway_min": {
+            "minimum": 0,
             "type": "integer"
           },
           "max_utilisation_bp": {
+            "minimum": 0,
             "type": "integer"
           },
           "paths_per_hour": {
@@ -161,6 +167,8 @@
         "additionalProperties": false,
         "properties": {
           "access_date": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "access_minutes": {
@@ -247,6 +255,7 @@
             "type": "string"
           },
           "annual_benefit_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "approved_by": {
@@ -256,24 +265,28 @@
             ]
           },
           "benefit_cost_bp": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"
             ]
           },
           "code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "cost": {
             "type": "string"
           },
           "cost_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "cost_per_path": {
             "type": "string"
           },
           "cost_per_path_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "created_by": {
@@ -341,6 +354,7 @@
             "type": "string"
           },
           "from_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "minutes": {
@@ -359,6 +373,7 @@
             "type": "integer"
           },
           "to_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           }
         },
@@ -409,6 +424,7 @@
             "type": "string"
           },
           "leg_count": {
+            "minimum": 0,
             "type": "integer"
           },
           "open": {
@@ -427,6 +443,8 @@
             "type": "string"
           },
           "travel_date": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           }
         },
@@ -456,6 +474,8 @@
         "additionalProperties": false,
         "properties": {
           "assessed_on": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "created_by": {
@@ -465,6 +485,7 @@
             "type": "string"
           },
           "min_buffer_min": {
+            "minimum": 0,
             "type": "integer"
           },
           "note": {
@@ -474,6 +495,7 @@
             "type": "string"
           },
           "recovery_bp": {
+            "minimum": 0,
             "type": "integer"
           },
           "reference": {
@@ -486,6 +508,7 @@
             "type": "string"
           },
           "total_buffer_min": {
+            "minimum": 0,
             "type": "integer"
           }
         },
