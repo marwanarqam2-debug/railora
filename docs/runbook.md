@@ -104,7 +104,15 @@ database file, and alert on the
 `railora_data_quality_issues{severity="error"}` gauge rather than
 scraping the bundle: the gauge is stated at zero on a coherent
 database, so a missing series means the scrape broke, not that
-the data healed.
+the data healed. The catalogue also covers blank references,
+role-spelled and register references, invalid stored dates,
+negative minutes and out-of-range basis points; errors fail
+the bundle's `data_quality` checklist verdict as well as
+making it partial. Start repairs from the report's
+`worst_tables` roll-up, and narrow the findings to one family
+with `--check FAMILY` while working through it; the totals
+keep counting every family, so progress on one cannot hide
+another.
 
 For a failure rather than a state question, collect the structured
 log line instead: run the command again with `--log-level info`,

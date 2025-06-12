@@ -43,7 +43,7 @@ operational warning counts alone do not degrade it.
 
 ## data-quality
 
-`railora data-quality [--min-severity warning|error]` — coherence
+`railora data-quality [--min-severity warning|error] [--check FAMILY]` — coherence
 checks over what is already stored, judged from the live schema so
 every register is covered the day its migration lands. Check
 families: blank `code` natural keys, blank lifecycle `status`,
@@ -62,6 +62,23 @@ The same verdict publishes in `report metrics` as
 `railora_data_quality_by_check{check}` gauges, stated at zero on a
 coherent database so an alert on `> 0` never goes silent because
 the series vanished, beside `railora_tables_scanned`.
+Further families judge blank public `reference` values,
+role-spelled station references (a ticket's `origin_code`, a
+section's `from_code` / `to_code`, a unit's `home_station`),
+register references naming no row in their own register
+(`unit_code`, `depot_code`, `programme_code`, crew-role codes
+and their kin, mapped once from the domain's own lookups), and
+stored `*_date` / `*_on` values that are not real ISO calendar
+dates, all as errors. Warning families add negative
+clock/duration minutes (`delay_min` excepted: early is a fact)
+and share basis points outside 0..10000 (`adjustment_bp`
+excepted: a pricing adjustment is signed by design). The
+report states a `by_check` catalogue with every family at
+zero, so a clean family is stated rather than inferred from
+absence, and a `worst_tables` roll-up ranking registers by
+errors then issues. `--check FAMILY` narrows the findings
+list to one family while the totals, catalogue and roll-up
+still count every family; an unknown family is refused.
 
 ## station
 
