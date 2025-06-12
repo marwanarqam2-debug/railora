@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import unittest
 
-from railora import data_quality
+from railora import data_quality, fuel
 from railora_fixtures import ServiceTestCase
 
 
@@ -81,6 +81,34 @@ class OrphanRegisterTests(ServiceTestCase):
             self.assertEqual(
                 data_quality.REGISTER_REFERENCE_COLUMNS[column], "crew_members", column
             )
+
+    def test_fuel_ledger_depot_is_a_fuel_depot_not_a_train_depot(self) -> None:
+        # depot_code means the train-depot register everywhere
+        # except the fuel ledger; a delivery into a fuel depot
+        # with no train depot of that code is coherent.
+        fuel.add_depot(
+            self.store,
+            "sam",
+            "DEP1",
+            station_code="ALP",
+            name="Alpine fuel point",
+            capacity_milli_litres=10_000_000,
+            reorder_milli_litres=1_000_000,
+        )
+        fuel.deliver_fuel(
+            self.store,
+            "sam",
+            "DEP1",
+            quantity_milli_litres=5_000_000,
+            unit_price_cents_per_litre=110,
+            moved_on="2026-12-24",
+        )
+        ledger = data_quality.report(self.store)
+        self.assertEqual(findings_for(ledger, "orphan_register_code"), [])
+        self.assertEqual(
+            data_quality.REGISTER_REFERENCE_OVERRIDES[("fuel_movements", "depot_code")],
+            "fuel_depots",
+        )
 
 
 if __name__ == "__main__":

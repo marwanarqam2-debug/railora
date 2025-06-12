@@ -177,6 +177,7 @@ def _orphan_checks(
     store: Store,
     schema: dict[str, list[str]],
     references: dict[str, str],
+    overrides: dict[tuple[str, str], str] | None = None,
 ) -> list[values.Report]:
     """Present-but-dangling references, column by column.
 
@@ -188,8 +189,13 @@ def _orphan_checks(
     rather than guessing a table from its spelling. Null and
     blank references are the blank checks' business; a reference
     to the register's own table is skipped, as a register does
-    not reference itself by these column names.
+    not reference itself by these column names. One column name
+    can mean two registers in two tables -- ``depot_code`` is a
+    train depot everywhere except the fuel ledger, where it is
+    a fuel depot -- so ``overrides`` restates the target for a
+    named (table, column) pair rather than splitting the map.
     """
+    overrides = overrides or {}
     specs = [
         (
             table,
@@ -198,10 +204,11 @@ def _orphan_checks(
             f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '  # noqa: S608
             f'AND "{column}" NOT IN (SELECT code FROM "{target}")',
         )
-        for column, target in references.items()
-        if target in schema
+        for column, declared in references.items()
         for table, columns in schema.items()
-        if column in columns and table != target
+        if column in columns
+        for target in (overrides.get((table, column), declared),)
+        if target in schema and table != target
     ]
     return _count_family(store, specs)
 
@@ -269,12 +276,18 @@ REGISTER_REFERENCE_COLUMNS = {
     "electrical_code": "electrical_sections",
     "refund_policy_code": "refund_policies",
     "policy_code": "refund_policies",
+    "owner_code": "freight_customers",
 }
+
+
+# The one column whose register depends on its table: the fuel
+# ledger's depot is a fuel depot, not a train depot.
+REGISTER_REFERENCE_OVERRIDES = {("fuel_movements", "depot_code"): "fuel_depots"}
 
 
 def orphan_register_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Register references naming no row in their own register."""
-    return _orphan_checks(store, schema, REGISTER_REFERENCE_COLUMNS)
+    return _orphan_checks(store, schema, REGISTER_REFERENCE_COLUMNS, REGISTER_REFERENCE_OVERRIDES)
 
 
 def _shaped_family(

@@ -123,10 +123,14 @@ def semantic_problem(field: str, value: Any) -> str | None:
         if field.endswith("_m") and not field.endswith("_min") and value < 0:
             return f"must be a non-negative length in metres, got {value}"
         # A year field is a calendar year, not a duration: the
-        # span fields are named *_years and stay unjudged, while
+        # span fields are named *_years and rates *_per_year, while
         # starts_year/target_year/built_year must name a year a
         # railway could plausibly record.
-        if (field == "year" or field.endswith("_year")) and not 1800 <= value <= 2200:
+        if (
+            (field == "year" or field.endswith("_year"))
+            and not field.endswith("_per_year")
+            and not 1800 <= value <= 2200
+        ):
             return f"must be a calendar year between 1800 and 2200, got {value}"
     if isinstance(value, str):
         if field.endswith(("_date", "_on")):
@@ -269,7 +273,9 @@ def field_constraints(field: str) -> dict[str, object]:
     cannot state exactly (a real calendar date, a parseable
     timestamp) are carried as ``format`` plus the shape pattern.
     """
-    if field == "year" or field.endswith("_year"):
+    if field.endswith("_cents_per_year"):
+        return {"minimum": 0}
+    if field == "year" or (field.endswith("_year") and not field.endswith("_per_year")):
         return {"minimum": 1800, "maximum": 2200}
     magnitude = field.endswith(
         ("_cents", "_percent", "_kg", "_litres", "_days", "_count", "_points", "_kmh")

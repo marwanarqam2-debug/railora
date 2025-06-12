@@ -284,13 +284,10 @@
             "type": "integer"
           },
           "failure_cents_per_year": {
-            "maximum": 2200,
-            "minimum": 1800,
+            "minimum": 0,
             "type": "integer"
           },
           "failure_per_year": {
-            "maximum": 2200,
-            "minimum": 1800,
             "type": "string"
           },
           "failure_per_year_cents": {
@@ -298,13 +295,10 @@
             "type": "integer"
           },
           "inspection_cents_per_year": {
-            "maximum": 2200,
-            "minimum": 1800,
+            "minimum": 0,
             "type": "integer"
           },
           "inspection_per_year": {
-            "maximum": 2200,
-            "minimum": 1800,
             "type": "string"
           },
           "inspection_per_year_cents": {
@@ -312,13 +306,10 @@
             "type": "integer"
           },
           "maintenance_cents_per_year": {
-            "maximum": 2200,
-            "minimum": 1800,
+            "minimum": 0,
             "type": "integer"
           },
           "maintenance_per_year": {
-            "maximum": 2200,
-            "minimum": 1800,
             "type": "string"
           },
           "maintenance_per_year_cents": {

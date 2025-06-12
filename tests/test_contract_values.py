@@ -42,6 +42,8 @@ ACCEPTED = (
     ("starts_min", 1500),  # overnight minutes are legitimate
     ("temp_at_least_tenths", -50),  # a cold threshold is signed
     ("span_years", 3),  # a duration, not a calendar year
+    ("maintenance_cents_per_year", 500000),  # a rate, not a year
+    ("failure_cents_per_year", 0),
     ("built_year", 1897),  # heritage stock predates the network
     ("created_at", "2026-12-24T08:00:00+00:00"),
     ("created_at", ""),  # absence stated blank is not a stamp
