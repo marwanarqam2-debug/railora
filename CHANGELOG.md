@@ -6,6 +6,29 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.77.0] - 2023-12-26
+
+### Added
+
+- Data-quality coherence catalogue deepened: orphan role-spelled
+  station references and register references (declared column to
+  register mapping, with the fuel-ledger depot override), blank
+  public references, invalid stored dates, negative clock minutes
+  and out-of-range share basis points, each with its signed
+  exception named. The report states a per-check catalogue at
+  zero and a worst-tables roll-up, and `--check FAMILY` narrows
+  the findings without narrowing the totals.
+- Diagnostics checklist now judges coherence, storage freelist
+  and the audit trail beside integrity, schema, tables, export
+  identity and warnings.
+- Data-contract value semantics extended to shares, measures,
+  calendar years (per-year rates excepted) and ISO timestamps,
+  and the published JSON Schemas state the same bounds the row
+  validator enforces.
+- CLI dispatch suites for the signalling, weather and freight
+  groups, and import-graph layering guards for the architecture.
+
+
 ## [0.76.0] - 2023-12-26
 
 ### Added
