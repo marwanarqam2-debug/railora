@@ -14,6 +14,7 @@ cannot quietly accept what the first refuses.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from railora import values
@@ -105,6 +106,32 @@ def semantic_problem(field: str, value: Any) -> str | None:
             return f"must be non-negative cents, got {value}"
         if field.endswith("_min") and field != "delay_min" and value < 0:
             return f"must be non-negative minutes, got {value}"
+        # Basis points and percents are shares, but not always of
+        # a whole: benefit-cost and utilisation legitimately pass
+        # 10000bp/100%, and a first-class fare passes 100%. Only
+        # the sign is judged here, and a pricing adjustment is
+        # signed by design, so it is excluded by name.
+        if field.endswith("_bp") and field != "adjustment_bp" and value < 0:
+            return f"must be non-negative basis points, got {value}"
+        if field.endswith("_percent") and value < 0:
+            return f"must be a non-negative percent, got {value}"
+        # Physical measures, counts and score points are
+        # magnitudes; a negative length, weight, day count or
+        # point score names nothing the domain can store.
+        if field.endswith(("_kg", "_litres", "_days", "_count", "_points", "_kmh")) and value < 0:
+            return f"must be a non-negative measure, got {value}"
+        if field.endswith("_m") and not field.endswith("_min") and value < 0:
+            return f"must be a non-negative length in metres, got {value}"
+        # A year field is a calendar year, not a duration: the
+        # span fields are named *_years and rates *_per_year, while
+        # starts_year/target_year/built_year must name a year a
+        # railway could plausibly record.
+        if (
+            (field == "year" or field.endswith("_year"))
+            and not field.endswith("_per_year")
+            and not 1800 <= value <= 2200
+        ):
+            return f"must be a calendar year between 1800 and 2200, got {value}"
     if isinstance(value, str):
         if field.endswith(("_date", "_on")):
             try:
@@ -115,6 +142,14 @@ def semantic_problem(field: str, value: Any) -> str | None:
             not value.strip() or any(char.isspace() for char in value)
         ):
             return f"must be a non-blank code without whitespace, got {value!r}"
+        # A *_at field is an instant the audit trail or a feed
+        # stamped; a value no ISO parser can read back cannot be
+        # ordered against any other stamp in the payload.
+        if field.endswith("_at") and value.strip():
+            try:
+                datetime.fromisoformat(value)
+            except ValueError:
+                return f"must be an ISO timestamp, got {value!r}"
     return None
 
 
@@ -226,12 +261,48 @@ def validate_snapshot_contract(
     }
 
 
+def field_constraints(field: str) -> dict[str, object]:
+    """The JSON Schema fragment stating one field's semantics.
+
+    The published schema and the row validator must not drift:
+    every bound :func:`semantic_problem` enforces that JSON
+    Schema can state is stated here from the same field-name
+    rules, so an outside consumer validating against the schema
+    refuses the same negative cents, impossible years and
+    spaced codes the importer refuses. Bounds JSON Schema
+    cannot state exactly (a real calendar date, a parseable
+    timestamp) are carried as ``format`` plus the shape pattern.
+    """
+    if field.endswith("_cents_per_year"):
+        return {"minimum": 0}
+    if field == "year" or (field.endswith("_year") and not field.endswith("_per_year")):
+        return {"minimum": 1800, "maximum": 2200}
+    magnitude = field.endswith(
+        ("_cents", "_percent", "_kg", "_litres", "_days", "_count", "_points", "_kmh")
+    )
+    signed_minute = field.endswith("_min") and field != "delay_min"
+    signed_share = field.endswith("_bp") and field != "adjustment_bp"
+    length = field.endswith("_m") and not field.endswith("_min")
+    if magnitude or signed_minute or signed_share or length:
+        return {"minimum": 0}
+    if field.endswith(("_date", "_on")):
+        return {"format": "date", "pattern": r"^\d{4}-\d{2}-\d{2}$"}
+    if field.endswith("_at"):
+        return {"format": "date-time"}
+    if field == "code" or field.endswith("_code"):
+        return {"pattern": r"^\S+$"}
+    return {}
+
+
 def snapshot_json_schema(contract: dict[str, dict[str, str]], *, title: str) -> values.Report:
     """A snapshot contract as JSON Schema for outside consumers."""
     register_schemas: dict[str, object] = {}
     for register, fields in contract.items():
         properties = {
-            field: {"type": declared.split("|") if "|" in declared else declared}
+            field: {
+                "type": declared.split("|") if "|" in declared else declared,
+                **field_constraints(field),
+            }
             for field, declared in fields.items()
         }
         register_schemas[register] = {

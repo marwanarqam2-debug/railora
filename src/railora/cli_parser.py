@@ -73,6 +73,11 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("warning", "error"),
         help="drop warnings from findings (totals still count them)",
     )
+    quality_cmd.add_argument(
+        "--check",
+        default=None,
+        help="narrow findings to one check family (totals still count every family)",
+    )
 
     add_station_commands(commands)
 

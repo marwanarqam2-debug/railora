@@ -25,6 +25,8 @@ paste into a bug report beside the diagnostics bundle.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from railora import values
 from railora.errors import ValidationError
 from railora.store import Store
@@ -171,6 +173,224 @@ def orphan_service_checks(store: Store, schema: dict[str, list[str]]) -> list[va
     return _count_family(store, specs)
 
 
+def _orphan_checks(
+    store: Store,
+    schema: dict[str, list[str]],
+    references: dict[str, str],
+    overrides: dict[tuple[str, str], str] | None = None,
+) -> list[values.Report]:
+    """Present-but-dangling references, column by column.
+
+    ``references`` maps a referencing column name to the register
+    table whose ``code`` it must name. The mapping is declared
+    here, once, from the domain's own lookups (a ``unit_code`` is
+    resolved through the stock register, a ``depot_code`` through
+    depots), so the check follows the meaning of the column
+    rather than guessing a table from its spelling. Null and
+    blank references are the blank checks' business; a reference
+    to the register's own table is skipped, as a register does
+    not reference itself by these column names. One column name
+    can mean two registers in two tables -- ``depot_code`` is a
+    train depot everywhere except the fuel ledger, where it is
+    a fuel depot -- so ``overrides`` restates the target for a
+    named (table, column) pair rather than splitting the map.
+    """
+    overrides = overrides or {}
+    specs = [
+        (
+            table,
+            column,
+            # Identifiers are declared above / from the schema.
+            f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '  # noqa: S608
+            f'AND "{column}" NOT IN (SELECT code FROM "{target}")',
+        )
+        for column, declared in references.items()
+        for table, columns in schema.items()
+        if column in columns
+        for target in (overrides.get((table, column), declared),)
+        if target in schema and table != target
+    ]
+    return _count_family(store, specs)
+
+
+# Station references spelled by role rather than by register:
+# a ticket's origin, a section's ends, a unit's home. Each is
+# resolved through the station register by its domain function,
+# so a stored value naming no station is incoherent wherever
+# it sits, exactly as a dangling ``station_code`` is.
+STATION_REFERENCE_COLUMNS = {
+    "origin_code": "stations",
+    "destination_code": "stations",
+    "from_code": "stations",
+    "to_code": "stations",
+    "from_station": "stations",
+    "to_station": "stations",
+    "home_station": "stations",
+    "at_station": "stations",
+    "via_station": "stations",
+    "start_station": "stations",
+    "end_station": "stations",
+    "found_at_station": "stations",
+}
+
+
+def orphan_route_station_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Role-spelled station references naming no station."""
+    return _orphan_checks(store, schema, STATION_REFERENCE_COLUMNS)
+
+
+# Register references beyond station/service: the column names
+# a domain lookup, and the table is that lookup's register.
+# Crew roles (driver, shunter, inspector, dispatcher) all
+# resolve through the crew register, so they share its table.
+REGISTER_REFERENCE_COLUMNS = {
+    "unit_code": "stock_units",
+    "asset_code": "infrastructure_assets",
+    "structure_code": "structures",
+    "depot_code": "depots",
+    "crossing_code": "level_crossings",
+    "terminal_code": "freight_terminals",
+    "origin_terminal": "freight_terminals",
+    "destination_terminal": "freight_terminals",
+    "programme_code": "capital_programmes",
+    "crew_code": "crew_members",
+    "driver_code": "crew_members",
+    "shunter_code": "crew_members",
+    "inspector_code": "crew_members",
+    "dispatcher_code": "crew_members",
+    "signal_code": "signals",
+    "pattern_code": "service_patterns",
+    "catalogue_code": "fare_catalogue",
+    "fare_code": "fare_products",
+    "account_code": "corporate_accounts",
+    "operator_code": "revenue_operators",
+    "customer_code": "freight_customers",
+    "freight_customer_code": "freight_customers",
+    "retail_unit_code": "retail_units",
+    "tenant_code": "retail_tenants",
+    "loyalty_member_code": "loyalty_members",
+    "plan_code": "seasonal_plans",
+    "item_code": "catering_items",
+    "feeder_code": "feeder_stations",
+    "meter_code": "energy_meters",
+    "electrical_code": "electrical_sections",
+    "refund_policy_code": "refund_policies",
+    "policy_code": "refund_policies",
+    "owner_code": "freight_customers",
+}
+
+
+# The one column whose register depends on its table: the fuel
+# ledger's depot is a fuel depot, not a train depot.
+REGISTER_REFERENCE_OVERRIDES = {("fuel_movements", "depot_code"): "fuel_depots"}
+
+
+def orphan_register_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Register references naming no row in their own register."""
+    return _orphan_checks(store, schema, REGISTER_REFERENCE_COLUMNS, REGISTER_REFERENCE_OVERRIDES)
+
+
+def _shaped_family(
+    store: Store,
+    schema: dict[str, list[str]],
+    *,
+    matches: Callable[[str], bool],
+    predicate: Callable[[str], str],
+) -> list[values.Report]:
+    """One check family over every column of a declared shape.
+
+    The value-shape families differ only in which column names
+    they claim and what predicate judges them; stating that
+    walk once keeps each family a declaration rather than a
+    restated comprehension.
+    """
+    return _count_family(
+        store,
+        [
+            (table, column, predicate(column))
+            for table, columns in schema.items()
+            for column in columns
+            if matches(column)
+        ],
+    )
+
+
+def invalid_date_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Stored dates that are not real ISO calendar dates.
+
+    Every ``*_date``/``*_on`` column is written through the date
+    parser, so a value SQLite cannot read back as the same date
+    -- ``2026-02-30``, ``24/12/2026``, a timestamp in a date
+    column -- arrived by hand edit or a damaged restore, and
+    every range report over it silently misjudges. Null and
+    blank stay unflagged: absence is a stated fact in registers
+    whose end date is not known yet.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column.endswith(("_date", "_on")),
+        predicate=lambda column: (
+            f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
+            f'AND (date("{column}") IS NULL OR "{column}" <> date("{column}"))'
+        ),
+    )
+
+
+# Clock and duration minutes are magnitudes: a start, an end, a
+# headway or a duty length below zero names no moment and no
+# span. ``delay_min`` is the one signed minute in the schema --
+# early is a fact -- so it is excluded by name, as the contract
+# validator already excludes it.
+SIGNED_MINUTE_COLUMNS = ("delay_min",)
+
+
+def negative_minutes_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Negative clock/duration minutes (``delay_min`` excepted)."""
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: (
+            column.endswith(("_min", "_minutes")) and column not in SIGNED_MINUTE_COLUMNS
+        ),
+        predicate=lambda column: f'"{column}" < 0',
+    )
+
+
+# Basis points are a share of a whole: 0 to 10000. The one
+# signed basis-point column is a pricing adjustment, where a
+# negative value is a discount and a value over 10000 a
+# surcharge larger than the fare; the schema bounds it
+# separately, so it is excluded by name here.
+SIGNED_BP_COLUMNS = ("adjustment_bp",)
+
+
+def basis_point_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Share basis points outside 0..10000 (adjustment excepted)."""
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column.endswith("_bp") and column not in SIGNED_BP_COLUMNS,
+        predicate=lambda column: f'"{column}" < 0 OR "{column}" > 10000',
+    )
+
+
+def blank_reference_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Rows whose public reference is blank: unaddressable work.
+
+    A register keyed by ``reference`` is addressed by that
+    reference in every CLI leaf, audit line and cross-register
+    link; a blank one can be counted but never shown, settled
+    or repaired by name, so it is an error wherever it sits.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column == "reference",
+        predicate=lambda column: f"trim(coalesce({column}, '')) = ''",
+    )
+
+
 def foreign_key_violations(store: Store) -> list[values.Report]:
     """SQLite's own foreign-key audit, grouped by child table."""
     grouped: dict[str, int] = {}
@@ -188,22 +408,84 @@ def foreign_key_violations(store: Store) -> list[values.Report]:
 FAMILIES = (
     ("blank_code", "error", blank_code_checks),
     ("blank_status", "error", blank_status_checks),
+    ("blank_reference", "error", blank_reference_checks),
     ("orphan_station_code", "error", orphan_station_checks),
     ("orphan_service_code", "error", orphan_service_checks),
+    ("orphan_route_station", "error", orphan_route_station_checks),
+    ("orphan_register_code", "error", orphan_register_checks),
+    ("invalid_date", "error", invalid_date_checks),
     ("negative_money", "warning", negative_money_checks),
+    ("negative_minutes", "warning", negative_minutes_checks),
+    ("basis_points_out_of_range", "warning", basis_point_checks),
 )
 
 
-def report(store: Store, *, min_severity: str = "warning") -> values.Report:
+def check_names() -> tuple[str, ...]:
+    """Every check the report runs, foreign keys included."""
+    return (*(family for family, _severity, _runner in FAMILIES), "foreign_key")
+
+
+def by_check(findings: list[values.Report]) -> list[values.Report]:
+    """Per-family totals, every family stated even at zero.
+
+    A probe or a dashboard should not have to infer a clean
+    family from its absence in the findings list: absence could
+    equally mean the family stopped running. Stating the whole
+    catalogue with its severity makes a missing family visible
+    as a shape change, not a silent zero.
+    """
+    catalogue = [(family, severity) for family, severity, _runner in FAMILIES]
+    catalogue.append(("foreign_key", "error"))
+    summary = []
+    for family, severity in catalogue:
+        own = [finding for finding in findings if finding["check"] == family]
+        summary.append(
+            {
+                "check": family,
+                "severity": severity,
+                "tables": len(own),
+                "issues": sum(_issues(finding) for finding in own),
+            }
+        )
+    return summary
+
+
+def worst_tables(findings: list[values.Report], *, limit: int = 10) -> list[values.Report]:
+    """Tables carrying the most incoherence, worst first.
+
+    Findings are per check and column; an operator deciding
+    where to start repairs wants the same counts rolled up by
+    register, with errors and warnings kept apart so a table
+    with many warnings never outranks one with a hard error
+    on the strength of the total alone.
+    """
+    rolled: dict[str, dict[str, int]] = {}
+    for finding in findings:
+        entry = rolled.setdefault(str(finding["table"]), {"issues": 0, "errors": 0, "warnings": 0})
+        entry["issues"] += _issues(finding)
+        entry["errors" if finding["severity"] == "error" else "warnings"] += _issues(finding)
+    ranked = sorted(
+        rolled.items(), key=lambda item: (-item[1]["errors"], -item[1]["issues"], item[0])
+    )
+    return [{"table": table, **counts} for table, counts in ranked[:limit]]
+
+
+def report(
+    store: Store, *, min_severity: str = "warning", check: str | None = None
+) -> values.Report:
     """Every family's findings, summarised by severity.
 
     ``min_severity="error"`` drops warnings from the findings list
-    for a probe that only branches on hard incoherence; the
-    summary always counts both severities, so filtering never
-    hides that warnings exist.
+    for a probe that only branches on hard incoherence, and
+    ``check`` narrows the findings to one named family for an
+    operator repairing that family; the summary, the per-check
+    catalogue and the worst-table roll-up always count every
+    family, so filtering never hides that other findings exist.
     """
     if min_severity not in SEVERITIES:
         raise ValidationError(f"min_severity must be one of {', '.join(SEVERITIES)}")
+    if check is not None and check not in check_names():
+        raise ValidationError(f"check must be one of {', '.join(check_names())}")
     schema = _schema(store)
     findings: list[values.Report] = []
     totals = {"error": 0, "warning": 0}
@@ -217,7 +499,8 @@ def report(store: Store, *, min_severity: str = "warning") -> values.Report:
     visible = [
         finding
         for finding in findings
-        if min_severity == "warning" or finding["severity"] == "error"
+        if (min_severity == "warning" or finding["severity"] == "error")
+        and (check is None or finding["check"] == check)
     ]
     return {
         "tables_scanned": len(schema),
@@ -228,5 +511,8 @@ def report(store: Store, *, min_severity: str = "warning") -> values.Report:
         "issues": totals["error"] + totals["warning"],
         "partial": totals["error"] > 0,
         "min_severity": min_severity,
+        "check": check,
+        "by_check": by_check(findings),
+        "worst_tables": worst_tables(findings),
         "findings": visible,
     }

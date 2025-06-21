@@ -6,12 +6,15 @@
         "additionalProperties": false,
         "properties": {
           "age_points": {
+            "minimum": 0,
             "type": "integer"
           },
           "assessed_by": {
             "type": "string"
           },
           "assessed_on": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "benefit_cost_tenths": {
@@ -21,9 +24,11 @@
             "type": "string"
           },
           "condition_points": {
+            "minimum": 0,
             "type": "integer"
           },
           "defect_points": {
+            "minimum": 0,
             "type": "integer"
           },
           "note": {
@@ -33,6 +38,7 @@
             "type": "string"
           },
           "total_points": {
+            "minimum": 0,
             "type": "integer"
           },
           "verdict": {
@@ -64,6 +70,7 @@
             "type": "string"
           },
           "amount_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "candidate_reference": {
@@ -73,6 +80,7 @@
             "type": "string"
           },
           "programme_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "reference": {
@@ -85,6 +93,8 @@
             "type": "string"
           },
           "year": {
+            "maximum": 2200,
+            "minimum": 1800,
             "type": "integer"
           }
         },
@@ -111,6 +121,7 @@
             "type": "string"
           },
           "amount_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "approved_by": {
@@ -135,6 +146,8 @@
             "type": "string"
           },
           "spent_on": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "status": {
@@ -171,12 +184,14 @@
             "type": "string"
           },
           "allocated_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "amount": {
             "type": "string"
           },
           "amount_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "confirmed_by": {
@@ -189,6 +204,8 @@
             "type": "string"
           },
           "expires_on": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": [
               "string",
               "null"
@@ -198,6 +215,7 @@
             "type": "string"
           },
           "programme_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "reference": {
@@ -213,9 +231,12 @@
             "type": "string"
           },
           "unallocated_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "year": {
+            "maximum": 2200,
+            "minimum": 1800,
             "type": "integer"
           }
         },
@@ -248,48 +269,58 @@
             "type": "string"
           },
           "annual_cost_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "asset_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "disposal_cost": {
             "type": "string"
           },
           "disposal_cost_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "failure_cents_per_year": {
+            "minimum": 0,
             "type": "integer"
           },
           "failure_per_year": {
             "type": "string"
           },
           "failure_per_year_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "inspection_cents_per_year": {
+            "minimum": 0,
             "type": "integer"
           },
           "inspection_per_year": {
             "type": "string"
           },
           "inspection_per_year_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "maintenance_cents_per_year": {
+            "minimum": 0,
             "type": "integer"
           },
           "maintenance_per_year": {
             "type": "string"
           },
           "maintenance_per_year_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "residual_value": {
             "type": "string"
           },
           "residual_value_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "updated_by": {
@@ -324,27 +355,32 @@
         "additionalProperties": false,
         "properties": {
           "allocatable_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "allocated": {
             "type": "string"
           },
           "allocated_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "budget": {
             "type": "string"
           },
           "budget_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "contingency": {
             "type": "string"
           },
           "contingency_bp": {
+            "minimum": 0,
             "type": "integer"
           },
           "contingency_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "created_by": {
@@ -354,24 +390,29 @@
             "type": "string"
           },
           "funded_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "headroom": {
             "type": "string"
           },
           "headroom_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "over_allocated": {
             "type": "boolean"
           },
           "programme_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "status": {
             "type": "string"
           },
           "year": {
+            "maximum": 2200,
+            "minimum": 1800,
             "type": "integer"
           }
         },
@@ -412,24 +453,31 @@
             "type": "string"
           },
           "budget_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "closed_on": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": [
               "string",
               "null"
             ]
           },
           "code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "created_by": {
             "type": "string"
           },
           "discount_rate_bp": {
+            "minimum": 0,
             "type": "integer"
           },
           "ends_year": {
+            "maximum": 2200,
+            "minimum": 1800,
             "type": "integer"
           },
           "name": {
@@ -439,6 +487,8 @@
             "type": "integer"
           },
           "starts_year": {
+            "maximum": 2200,
+            "minimum": 1800,
             "type": "integer"
           },
           "status": {
@@ -475,15 +525,18 @@
             "type": "string"
           },
           "allocated_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "annual_benefit": {
             "type": "string"
           },
           "annual_benefit_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "asset_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "asset_kind": {
@@ -493,9 +546,12 @@
             "type": "integer"
           },
           "capacity_points": {
+            "minimum": 0,
             "type": "integer"
           },
           "completed_on": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": [
               "string",
               "null"
@@ -511,15 +567,19 @@
             "type": "string"
           },
           "estimated_cost_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "funding_gap_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "judged_points": {
+            "minimum": 0,
             "type": "integer"
           },
           "latest_total_points": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -538,6 +598,7 @@
             ]
           },
           "programme_code": {
+            "pattern": "^\\S+$",
             "type": [
               "string",
               "null"
@@ -550,21 +611,26 @@
             "type": "string"
           },
           "reliability_points": {
+            "minimum": 0,
             "type": "integer"
           },
           "safety_points": {
+            "minimum": 0,
             "type": "integer"
           },
           "spent": {
             "type": "string"
           },
           "spent_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "status": {
             "type": "string"
           },
           "target_year": {
+            "maximum": 2200,
+            "minimum": 1800,
             "type": "integer"
           },
           "title": {
@@ -619,9 +685,13 @@
             "type": "string"
           },
           "deferred_on": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "from_year": {
+            "maximum": 2200,
+            "minimum": 1800,
             "type": "integer"
           },
           "reason": {
@@ -631,9 +701,12 @@
             "type": "string"
           },
           "risk_points": {
+            "minimum": 0,
             "type": "integer"
           },
           "to_year": {
+            "maximum": 2200,
+            "minimum": 1800,
             "type": "integer"
           }
         },
@@ -666,6 +739,8 @@
             "type": "string"
           },
           "possession_date": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "possession_id": {

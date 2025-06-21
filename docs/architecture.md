@@ -40,6 +40,23 @@ bundle and the `data-quality` command partial; warnings (negative
 never-negative money) are stated for the owning register to
 confirm. The same verdict publishes as Prometheus gauges stated at
 zero, so alerting on coherence does not depend on scraping prose.
+References spelled by role or into other registers are the one
+declared mapping: column name to the register its domain
+lookup resolves through, stated once in the module and guarded
+by a test that every target still carries a `code`. Blank
+references and invalid stored dates are errors beside the
+blank-key and orphan families; negative minutes and
+out-of-range basis points join negative money as warnings,
+each with its one signed exception named. The layering itself
+is likewise guarded: import-graph tests fail if a domain
+module reaches for the CLI, a parser reaches for a register,
+or a migration reaches for anything but its fellow migrations.
+Contract semantics follow the same field-name discipline: the
+row validator and the published JSON Schemas derive their
+bounds -- non-negative cents, minutes, shares and measures,
+calendar years, ISO dates and timestamps, unspaced codes --
+from one statement, so an outside consumer and the importer
+refuse the same rows.
 
 Domain modules group by register family, not by table: network and
 timetable; stock, crew and rostering; tickets, freight and

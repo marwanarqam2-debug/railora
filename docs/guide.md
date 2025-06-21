@@ -369,6 +369,13 @@ register to confirm. The diagnostics bundle carries the same
 verdict plus storage shape -- page and freelist counts, schema
 objects, largest and empty tables -- so one paste answers what
 the data is, whether it is coherent, and how the file is doing.
+The coherence catalogue also covers blank references,
+role-spelled and register references pointing nowhere, stored
+dates that are not real calendar dates, negative clock
+minutes and share basis points outside their range; errors
+fail the bundle checklist's coherence verdict, the report
+names its worst tables first, and `--check` narrows the
+findings to the family being repaired.
 
 Metrics are Prometheus text gauges. `--log-level info` writes one
 structured JSON line per command to stderr, with stable fields

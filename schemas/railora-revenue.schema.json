@@ -21,6 +21,7 @@
         "type": "object",
         "properties": {
           "code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "name": {
@@ -39,6 +40,7 @@
             "type": "string"
           },
           "tier_count": {
+            "minimum": 0,
             "type": "integer"
           },
           "catalogue_entries": {
@@ -67,12 +69,14 @@
         "type": "object",
         "properties": {
           "policy_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "min_hours": {
             "type": "integer"
           },
           "refund_bp": {
+            "minimum": 0,
             "type": "integer"
           },
           "created_by": {
@@ -82,6 +86,7 @@
             "type": "string"
           },
           "exchange_fee_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "refund_percent_tenths": {
@@ -106,6 +111,7 @@
         "type": "object",
         "properties": {
           "code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "fare": {
@@ -127,15 +133,19 @@
             "type": "string"
           },
           "advance_min_days": {
+            "minimum": 0,
             "type": "integer"
           },
           "advance_max_days": {
+            "minimum": 0,
             "type": "integer"
           },
           "discount_bp": {
+            "minimum": 0,
             "type": "integer"
           },
           "refund_policy_code": {
+            "pattern": "^\\S+$",
             "type": [
               "string",
               "null"
@@ -160,6 +170,7 @@
             "type": "integer"
           },
           "advance_window_days": {
+            "minimum": 0,
             "type": "array"
           }
         },
@@ -194,6 +205,7 @@
             "type": "string"
           },
           "catalogue_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "name": {
@@ -203,6 +215,7 @@
             "type": "string"
           },
           "threshold_bp": {
+            "minimum": 0,
             "type": "integer"
           },
           "adjustment_bp": {
@@ -245,6 +258,7 @@
             "type": "string"
           },
           "catalogue_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "service": {
@@ -275,6 +289,7 @@
             "type": "boolean"
           },
           "utilisation_bp": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -304,27 +319,32 @@
         "type": "object",
         "properties": {
           "code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "name": {
             "type": "string"
           },
           "discount_bp": {
+            "minimum": 0,
             "type": "integer"
           },
           "credit_limit_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "credit_limit": {
             "type": "string"
           },
           "terms_days": {
+            "minimum": 0,
             "type": "integer"
           },
           "status": {
             "type": "string"
           },
           "freight_customer_code": {
+            "pattern": "^\\S+$",
             "type": [
               "string",
               "null"
@@ -334,12 +354,14 @@
             "type": "string"
           },
           "exposure_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "exposure": {
             "type": "string"
           },
           "pending_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "pending": {
@@ -349,9 +371,11 @@
             "type": "string"
           },
           "headroom_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "utilisation_bp": {
+            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -392,6 +416,7 @@
             "type": "string"
           },
           "account_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "ticket_reference": {
@@ -401,12 +426,15 @@
             ]
           },
           "amount_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "amount": {
             "type": "string"
           },
           "charged_on": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "status": {
@@ -446,6 +474,7 @@
         "type": "object",
         "properties": {
           "code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "name": {
@@ -461,6 +490,7 @@
             "type": "integer"
           },
           "allocated_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "allocated": {
@@ -488,6 +518,7 @@
             "type": "string"
           },
           "operator_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "origin": {
@@ -503,6 +534,7 @@
             ]
           },
           "share_bp": {
+            "minimum": 0,
             "type": "integer"
           },
           "valid_from": {
@@ -551,6 +583,7 @@
             "type": "string"
           },
           "total_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "total": {
@@ -566,6 +599,8 @@
             ]
           },
           "settled_on": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": [
               "string",
               "null"
@@ -575,9 +610,11 @@
             "type": "string"
           },
           "line_count": {
+            "minimum": 0,
             "type": "integer"
           },
           "lines_total_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "lines_total": {
@@ -614,12 +651,15 @@
             "type": "string"
           },
           "operator_code": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "share_bp": {
+            "minimum": 0,
             "type": "integer"
           },
           "amount_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "amount": {
@@ -657,12 +697,14 @@
             "type": "integer"
           },
           "expected_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "expected": {
             "type": "string"
           },
           "confidence_bp": {
+            "minimum": 0,
             "type": "integer"
           },
           "status": {
@@ -700,18 +742,23 @@
             "type": "string"
           },
           "surveyed_on": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "station_code": {
+            "pattern": "^\\S+$",
             "type": [
               "string",
               "null"
             ]
           },
           "checked_count": {
+            "minimum": 0,
             "type": "integer"
           },
           "invalid_count": {
+            "minimum": 0,
             "type": "integer"
           },
           "status": {
@@ -727,15 +774,18 @@
             "type": "string"
           },
           "average_fare_cents": {
+            "minimum": 0,
             "type": "integer"
           },
           "invalid_rate_bp": {
+            "minimum": 0,
             "type": "integer"
           },
           "estimated_loss": {
             "type": "string"
           },
           "estimated_loss_cents": {
+            "minimum": 0,
             "type": "integer"
           }
         },
