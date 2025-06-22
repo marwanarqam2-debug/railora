@@ -391,6 +391,64 @@ def blank_reference_checks(store: Store, schema: dict[str, list[str]]) -> list[v
     )
 
 
+# Date-range column pairs, by the spellings the registers use:
+# a validity window, a reporting period, a freeze. Both ends are
+# written through the date parser, so a stored window whose end
+# precedes its start was inverted by hand edit or a damaged
+# restore, and every "active on" judgement over it silently
+# answers no. An open end (null) is a stated fact, not inversion.
+DATE_RANGE_PAIRS = (
+    ("valid_from", "valid_to"),
+    ("period_from", "period_to"),
+    ("period_start", "period_end"),
+    ("starts_on", "ends_on"),
+    ("from_date", "to_date"),
+    ("start_date", "end_date"),
+    ("effective_from", "effective_to"),
+)
+
+
+def inverted_date_range_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Stored date windows whose end precedes their start."""
+    return _count_family(
+        store,
+        [
+            (
+                table,
+                f"{start}..{end}",
+                f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
+                f'AND date("{start}") IS NOT NULL AND date("{end}") IS NOT NULL '
+                f'AND "{start}" > "{end}"',
+            )
+            for start, end in DATE_RANGE_PAIRS
+            for table, columns in schema.items()
+            if start in columns and end in columns
+        ],
+    )
+
+
+def invalid_timestamp_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Stored ``*_at`` stamps no ISO parser can read as an instant.
+
+    Every stamp is written as a full ISO timestamp, so a value
+    SQLite cannot read back -- free text, a bare date with no
+    time, a day that does not exist -- cannot be ordered against
+    the audit trail or any other stamp in its register. Null and
+    blank stay unflagged: an unset completion stamp is a stated
+    fact. The date family judges ``*_date``/``*_on`` columns;
+    this is its instant counterpart.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column.endswith("_at"),
+        predicate=lambda column: (
+            f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
+            f'AND (instr("{column}", \'T\') = 0 OR datetime("{column}") IS NULL)'
+        ),
+    )
+
+
 def foreign_key_violations(store: Store) -> list[values.Report]:
     """SQLite's own foreign-key audit, grouped by child table."""
     grouped: dict[str, int] = {}
@@ -414,6 +472,8 @@ FAMILIES = (
     ("orphan_route_station", "error", orphan_route_station_checks),
     ("orphan_register_code", "error", orphan_register_checks),
     ("invalid_date", "error", invalid_date_checks),
+    ("inverted_date_range", "error", inverted_date_range_checks),
+    ("invalid_timestamp", "error", invalid_timestamp_checks),
     ("negative_money", "warning", negative_money_checks),
     ("negative_minutes", "warning", negative_minutes_checks),
     ("basis_points_out_of_range", "warning", basis_point_checks),
