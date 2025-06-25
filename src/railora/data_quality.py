@@ -449,6 +449,48 @@ def invalid_timestamp_checks(store: Store, schema: dict[str, list[str]]) -> list
     )
 
 
+# Physical measures and tallies are magnitudes: a negative day
+# count, seat count, weight, speed, score or volume names
+# nothing a register can hold, whatever row it sits in. The
+# contract validator already refuses these shapes on the way
+# in; this family judges what is already stored, at warning
+# severity because only the owning register can say whether a
+# signed correction was intended.
+MEASURE_SUFFIXES = ("_count", "_days", "_seats", "_kg", "_mm", "_kmh", "_points", "_litres")
+
+
+def negative_measure_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Negative counts, weights, speeds and other magnitudes."""
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column.endswith(MEASURE_SUFFIXES) or column == "capacity",
+        predicate=lambda column: f'"{column}" < 0',
+    )
+
+
+# A percent is a share, but not always of a whole: a first-class
+# fare at 150% and overtime at time-and-a-half are legitimate,
+# so only the sign is judged in general. Two percents are
+# shares of a whole by definition -- an assessment score and a
+# booking discount -- and those are bounded above as well.
+BOUNDED_PERCENT_COLUMNS = ("score_percent", "discount_percent")
+
+
+def percent_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Negative percents, and whole-shares over 100%."""
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column.endswith("_percent"),
+        predicate=lambda column: (
+            f'"{column}" < 0 OR "{column}" > 100'
+            if column in BOUNDED_PERCENT_COLUMNS
+            else f'"{column}" < 0'
+        ),
+    )
+
+
 def foreign_key_violations(store: Store) -> list[values.Report]:
     """SQLite's own foreign-key audit, grouped by child table."""
     grouped: dict[str, int] = {}
@@ -477,6 +519,8 @@ FAMILIES = (
     ("negative_money", "warning", negative_money_checks),
     ("negative_minutes", "warning", negative_minutes_checks),
     ("basis_points_out_of_range", "warning", basis_point_checks),
+    ("negative_measure", "warning", negative_measure_checks),
+    ("percent_out_of_range", "warning", percent_checks),
 )
 
 
