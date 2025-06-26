@@ -491,6 +491,45 @@ def percent_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Re
     )
 
 
+def blank_label_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Rows whose human label -- ``name`` or ``title`` -- is blank.
+
+    A register row is addressed by code or reference, but it is
+    read by its label in every list, board and report; a blank
+    one renders as an unnamed entry an operator cannot tell
+    from its neighbours. Warning rather than error: the row is
+    still addressable, and only its register knows whether the
+    label was ever required.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column in ("name", "title"),
+        predicate=lambda column: f"trim(coalesce({column}, '')) = ''",
+    )
+
+
+# A calendar-year column names a year a railway could record:
+# a build year, a programme start, a renewal target. The span
+# spelling is ``*_years`` and the rate spelling ``*_per_year``;
+# neither is a year, and neither is judged here. The bounds
+# match the contract validator's, stated once per layer.
+YEAR_BOUNDS = (1800, 2200)
+
+
+def implausible_year_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Calendar years outside the span a register can mean."""
+    low, high = YEAR_BOUNDS
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: (
+            (column == "year" or column.endswith("_year")) and not column.endswith("_per_year")
+        ),
+        predicate=lambda column: f'"{column}" < {low} OR "{column}" > {high}',
+    )
+
+
 def foreign_key_violations(store: Store) -> list[values.Report]:
     """SQLite's own foreign-key audit, grouped by child table."""
     grouped: dict[str, int] = {}
@@ -521,6 +560,8 @@ FAMILIES = (
     ("basis_points_out_of_range", "warning", basis_point_checks),
     ("negative_measure", "warning", negative_measure_checks),
     ("percent_out_of_range", "warning", percent_checks),
+    ("blank_label", "warning", blank_label_checks),
+    ("implausible_year", "warning", implausible_year_checks),
 )
 
 
