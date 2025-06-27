@@ -74,6 +74,36 @@ def schema_objects(store: Store) -> dict[str, int]:
     }
 
 
+def index_summary(store: Store) -> values.Report:
+    """The index estate: how many, of what kind, concentrated where.
+
+    A slow register is often an unindexed lookup, and a bloated
+    file is often indexes nobody remembers adding; both answers
+    start from the estate's shape. Explicit indexes (declared in
+    migrations, with SQL) are told apart from the autoindexes
+    SQLite maintains for UNIQUE constraints, because only the
+    former are a choice this build made. Names stay out -- the
+    counts and the most-indexed tables are enough to judge.
+    """
+    rows = store.fetchall(
+        "SELECT tbl_name, sql FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%'"
+    )
+    per_table: dict[str, int] = {}
+    for row in rows:
+        per_table[str(row["tbl_name"])] = per_table.get(str(row["tbl_name"]), 0) + 1
+    explicit = [str(row["sql"]) for row in rows if row["sql"] is not None]
+    ranked = sorted(per_table.items(), key=lambda item: (-item[1], item[0]))[:5]
+    return {
+        "indexes": len(rows),
+        "explicit_indexes": len(explicit),
+        "autoindexes": len(rows) - len(explicit),
+        "unique_indexes": sum(1 for sql in explicit if "UNIQUE" in sql.upper()),
+        "partial_indexes": sum(1 for sql in explicit if " WHERE " in sql.upper()),
+        "indexed_tables": len(per_table),
+        "most_indexed": [{"table": table, "indexes": count} for table, count in ranked],
+    }
+
+
 def largest_tables(counts: dict[str, int], *, limit: int = 10) -> list[values.Report]:
     """The tables carrying the most rows, with their share.
 
@@ -111,6 +141,7 @@ def summary(store: Store, counts: dict[str, int]) -> values.Report:
         **pages,
         **{name: _pragma(store, name) for name in (*_TEXT_PRAGMAS, "user_version")},
         "schema_objects": schema_objects(store),
+        "indexes": index_summary(store),
         "largest_tables": largest_tables(counts),
         "empty_tables": empty,
         "empty_table_count": len(empty),

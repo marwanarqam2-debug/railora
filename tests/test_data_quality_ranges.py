@@ -8,8 +8,6 @@ expect the matching family -- and only that family -- to count it.
 
 from __future__ import annotations
 
-import unittest
-
 from railora import data_quality
 from railora_fixtures import ServiceTestCase
 from test_data_quality_refs import findings_for
@@ -58,7 +56,3 @@ class InvalidTimestampTests(ServiceTestCase):
     def test_seeded_stamps_all_parse(self) -> None:
         schema = data_quality._schema(self.store)
         self.assertEqual(data_quality.invalid_timestamp_checks(self.store, schema), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

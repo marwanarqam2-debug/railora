@@ -10,8 +10,6 @@ intended, so the report must not turn partial over them.
 
 from __future__ import annotations
 
-import unittest
-
 from railora import data_quality
 from railora_fixtures import ServiceTestCase
 from test_data_quality_refs import findings_for
@@ -59,7 +57,3 @@ class PercentTests(ServiceTestCase):
     def test_bounded_percent_columns_are_named(self) -> None:
         self.assertIn("discount_percent", data_quality.BOUNDED_PERCENT_COLUMNS)
         self.assertIn("score_percent", data_quality.BOUNDED_PERCENT_COLUMNS)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -8,8 +8,6 @@ and only its register can say what the label or year should be.
 
 from __future__ import annotations
 
-import unittest
-
 from railora import data_quality
 from railora_fixtures import ServiceTestCase
 from test_data_quality_refs import findings_for
@@ -54,7 +52,3 @@ class ImplausibleYearTests(ServiceTestCase):
         schema = data_quality._schema(self.store)
         self.assertEqual(data_quality.implausible_year_checks(self.store, schema), [])
         self.assertEqual(data_quality.YEAR_BOUNDS, (1800, 2200))
-
-
-if __name__ == "__main__":
-    unittest.main()
