@@ -89,7 +89,8 @@ def audit_summary(store: Store) -> values.Report:
     """
     totals = store.fetchone(
         "SELECT COUNT(*) AS rows, COUNT(DISTINCT actor) AS actors, "
-        "COUNT(DISTINCT entity) AS entities, MAX(at) AS last_at FROM audit_log"
+        "COUNT(DISTINCT entity) AS entities, COUNT(DISTINCT action) AS actions, "
+        "MIN(at) AS first_at, MAX(at) AS last_at FROM audit_log"
     )
     families = {
         str(row["family"]): int(row["rows"])
@@ -103,6 +104,8 @@ def audit_summary(store: Store) -> values.Report:
         "rows": int(totals["rows"]) if totals is not None else 0,
         "actors": int(totals["actors"]) if totals is not None else 0,
         "entities": int(totals["entities"]) if totals is not None else 0,
+        "actions": int(totals["actions"]) if totals is not None else 0,
+        "first_at": totals["first_at"] if totals is not None else None,
         "last_at": totals["last_at"] if totals is not None else None,
         "families": families,
     }
