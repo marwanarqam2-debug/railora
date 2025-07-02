@@ -118,7 +118,12 @@ def semantic_problem(field: str, value: Any) -> str | None:
         # Physical measures, counts and score points are
         # magnitudes; a negative length, weight, day count or
         # point score names nothing the domain can store.
-        if field.endswith(("_kg", "_litres", "_days", "_count", "_points", "_kmh")) and value < 0:
+        if (
+            field.endswith(
+                ("_kg", "_litres", "_days", "_count", "_points", "_kmh", "_seats", "_mm", "_hours")
+            )
+            and value < 0
+        ):
             return f"must be a non-negative measure, got {value}"
         if field.endswith("_m") and not field.endswith("_min") and value < 0:
             return f"must be a non-negative length in metres, got {value}"
@@ -142,10 +147,25 @@ def semantic_problem(field: str, value: Any) -> str | None:
             not value.strip() or any(char.isspace() for char in value)
         ):
             return f"must be a non-blank code without whitespace, got {value!r}"
+        # References address a row and lifecycle words state it;
+        # both are single tokens in every register, so a spaced
+        # or blank one cannot be looked up or transitioned.
+        if field in ("reference", "status", "kind") and (
+            not value.strip() or any(char.isspace() for char in value)
+        ):
+            return f"must be a non-blank {field} without whitespace, got {value!r}"
+        # A label may contain spaces -- "Alpine Central" -- but
+        # a blank one renders as an unnamed row in every list.
+        if field in ("name", "title") and not value.strip():
+            return f"must be a non-blank {field}, got {value!r}"
         # A *_at field is an instant the audit trail or a feed
         # stamped; a value no ISO parser can read back cannot be
         # ordered against any other stamp in the payload.
         if field.endswith("_at") and value.strip():
+            # A bare date parses as midnight, but it names a day,
+            # not the instant the stamp claims to record.
+            if "T" not in value:
+                return f"must be an ISO timestamp with a time, got {value!r}"
             try:
                 datetime.fromisoformat(value)
             except ValueError:
@@ -278,7 +298,19 @@ def field_constraints(field: str) -> dict[str, object]:
     if field == "year" or (field.endswith("_year") and not field.endswith("_per_year")):
         return {"minimum": 1800, "maximum": 2200}
     magnitude = field.endswith(
-        ("_cents", "_percent", "_kg", "_litres", "_days", "_count", "_points", "_kmh")
+        (
+            "_cents",
+            "_percent",
+            "_kg",
+            "_litres",
+            "_days",
+            "_count",
+            "_points",
+            "_kmh",
+            "_seats",
+            "_mm",
+            "_hours",
+        )
     )
     signed_minute = field.endswith("_min") and field != "delay_min"
     signed_share = field.endswith("_bp") and field != "adjustment_bp"
@@ -291,6 +323,10 @@ def field_constraints(field: str) -> dict[str, object]:
         return {"format": "date-time"}
     if field == "code" or field.endswith("_code"):
         return {"pattern": r"^\S+$"}
+    if field in ("reference", "status", "kind"):
+        return {"pattern": r"^\S+$"}
+    if field in ("name", "title"):
+        return {"pattern": r"\S"}
     return {}
 
 
