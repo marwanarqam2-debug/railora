@@ -376,6 +376,14 @@ minutes and share basis points outside their range; errors
 fail the bundle checklist's coherence verdict, the report
 names its worst tables first, and `--check` narrows the
 findings to the family being repaired.
+Inverted date windows and unreadable `*_at` stamps are errors
+beside them; negative measures (counts, weights, speeds, seats),
+percents below zero or whole-shares over 100, blank `name`/`title`
+labels and implausible calendar years are warnings. The bundle's
+storage section also states the index estate -- explicit indexes
+told apart from UNIQUE autoindexes, and the most-indexed tables --
+and its audit section the trail's first and last stamps and
+distinct action count, still without actor names.
 
 Metrics are Prometheus text gauges. `--log-level info` writes one
 structured JSON line per command to stderr, with stable fields
