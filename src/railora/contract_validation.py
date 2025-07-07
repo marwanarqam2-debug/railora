@@ -173,6 +173,44 @@ def semantic_problem(field: str, value: Any) -> str | None:
     return None
 
 
+def duplicate_key_problems(array: str, rows: list[Any]) -> list[values.Report]:
+    """Repeated natural keys inside one payload array.
+
+    Row-by-row judging cannot see that two station rows both
+    claim code ``ALP`` or two notices share one reference; the
+    importer would meet the second as a uniqueness conflict
+    halfway through writing, after earlier arrays landed. The
+    contract arrays that carry a ``code`` or ``reference`` are
+    keyed registers, so a repeat inside the array is a contract
+    problem stated at the later row, naming the first. Null and
+    blank keys are the required/token checks' business, and a
+    wrong-typed key is the type check's; neither is counted
+    here, so one bad row draws one problem per defect.
+    """
+    found: list[values.Report] = []
+    first_seen: dict[tuple[str, str], int] = {}
+    for index, row in enumerate(rows, 1):
+        if not isinstance(row, dict):
+            continue
+        for field in ("code", "reference"):
+            value = row.get(field)
+            if not isinstance(value, str) or not value.strip():
+                continue
+            key = (field, value)
+            if key in first_seen:
+                found.append(
+                    problem(
+                        array,
+                        index,
+                        field,
+                        f"duplicate {field} {value!r}, first stated at row {first_seen[key]}",
+                    )
+                )
+            else:
+                first_seen[key] = index
+    return found
+
+
 def array_problems(
     specs: FieldSpecs, payload: dict[str, Any]
 ) -> tuple[list[values.Report], dict[str, int]]:
@@ -188,6 +226,7 @@ def array_problems(
         counts[array] = len(rows)
         for index, row in enumerate(rows, 1):
             found.extend(row_problems(specs, array, index, row))
+        found.extend(duplicate_key_problems(array, rows))
     return found, counts
 
 
