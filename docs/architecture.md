@@ -47,7 +47,7 @@ by a test that every target still carries a `code`. Blank
 references and invalid stored dates are errors beside the
 blank-key and orphan families; negative minutes and
 out-of-range basis points join negative money as warnings,
-each with its one signed exception named. The layering itself
+each with its one signed exception named.
 Inverted date windows and invalid timestamps join the error
 families; negative measures, percent bounds, blank labels and
 implausible years join the warnings, each judged from the column
@@ -59,7 +59,7 @@ seat/gauge/hour measures and dateless stamps, mirrored in the
 published schema constraints. Layering guards pin the contract
 and storage helpers as leaves, forbid importing the entry point,
 and require every dispatch and parser group to be reachable
-from its table.
+from its table. The layering
 is likewise guarded: import-graph tests fail if a domain
 module reaches for the CLI, a parser reaches for a register,
 or a migration reaches for anything but its fellow migrations.

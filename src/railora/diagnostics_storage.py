@@ -104,6 +104,36 @@ def index_summary(store: Store) -> values.Report:
     }
 
 
+def schema_shape(store: Store) -> values.Report:
+    """How the schema itself is shaped, register by register.
+
+    Table counts say how much data there is; this says what kind
+    of registers hold it -- how many columns the build maintains,
+    how many tables carry a natural ``code`` key, a public
+    ``reference`` or a lifecycle ``status``, and which tables are
+    widest. A bundle from a different build generation differs
+    here first, before any row count does, which is exactly the
+    comparison a support paste is usually making.
+    """
+    widths: dict[str, int] = {}
+    keyed = {"code": 0, "reference": 0, "status": 0}
+    for table in store.table_names():
+        columns = [str(col["name"]) for col in store.fetchall(f'PRAGMA table_info("{table}")')]
+        widths[table] = len(columns)
+        for marker in keyed:
+            if marker in columns:
+                keyed[marker] += 1
+    widest = sorted(widths.items(), key=lambda item: (-item[1], item[0]))[:5]
+    return {
+        "tables": len(widths),
+        "columns": sum(widths.values()),
+        "tables_with_code": keyed["code"],
+        "tables_with_reference": keyed["reference"],
+        "tables_with_status": keyed["status"],
+        "widest_tables": [{"table": table, "columns": count} for table, count in widest],
+    }
+
+
 def largest_tables(counts: dict[str, int], *, limit: int = 10) -> list[values.Report]:
     """The tables carrying the most rows, with their share.
 
@@ -142,6 +172,7 @@ def summary(store: Store, counts: dict[str, int]) -> values.Report:
         **{name: _pragma(store, name) for name in (*_TEXT_PRAGMAS, "user_version")},
         "schema_objects": schema_objects(store),
         "indexes": index_summary(store),
+        "schema_shape": schema_shape(store),
         "largest_tables": largest_tables(counts),
         "empty_tables": empty,
         "empty_table_count": len(empty),
