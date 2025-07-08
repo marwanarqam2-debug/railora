@@ -565,6 +565,70 @@ FAMILIES = (
 )
 
 
+# One plain sentence per family, for the catalogue an operator
+# reads before deciding which family to repair first. The names
+# and severities stay in FAMILIES; this states only what each
+# family means, keyed by the same names so a family added
+# without a description fails its catalogue test, not silently.
+FAMILY_DESCRIPTIONS = {
+    "blank_code": "rows whose natural key code is blank or only whitespace",
+    "blank_status": "rows whose lifecycle status is blank, so the work cannot be stated",
+    "blank_reference": "rows whose public reference is blank and cannot be addressed",
+    "orphan_station_code": "station_code references naming no station in the register",
+    "orphan_service_code": "service_code references naming no timetabled service",
+    "orphan_route_station": "role-spelled station references (origin, home, via) naming no station",
+    "orphan_register_code": "register references naming no row in their own register",
+    "invalid_date": "stored dates that are not real ISO calendar dates",
+    "inverted_date_range": "date windows whose end precedes their start",
+    "invalid_timestamp": "stored *_at stamps no ISO parser can read as an instant",
+    "negative_money": "negative amounts in money columns whose name declares a magnitude",
+    "negative_minutes": "negative clock or duration minutes, signed delay excepted",
+    "basis_points_out_of_range": "share basis points outside 0 to 10000, adjustment excepted",
+    "negative_measure": "negative counts, weights, speeds, seats and other magnitudes",
+    "percent_out_of_range": "negative percents, and score or discount shares over 100 percent",
+    "blank_label": "rows whose name or title label is blank in every list that shows them",
+    "implausible_year": "calendar years outside the span a railway register can mean",
+    "foreign_key": "SQLite foreign-key violations, grouped by child table",
+}
+
+
+def catalogue() -> values.Report:
+    """Every check family with its severity and plain meaning.
+
+    The report states findings; this states the questions. An
+    operator handed a ``--check`` name, or a probe author wiring
+    an alert per family, should not need the source open to know
+    what a family judges or whether it can make the answer
+    partial. Errors are the families that can; warnings never
+    do, and the catalogue says so per family rather than leaving
+    it to be inferred from a findings list that may be empty.
+    """
+    entries = [
+        {
+            "check": family,
+            "severity": severity,
+            "description": FAMILY_DESCRIPTIONS[family],
+            "makes_partial": severity == "error",
+        }
+        for family, severity, _runner in FAMILIES
+    ]
+    entries.append(
+        {
+            "check": "foreign_key",
+            "severity": "error",
+            "description": FAMILY_DESCRIPTIONS["foreign_key"],
+            "makes_partial": True,
+        }
+    )
+    return {
+        "checks": entries,
+        "count": len(entries),
+        "errors": sum(1 for entry in entries if entry["severity"] == "error"),
+        "warnings": sum(1 for entry in entries if entry["severity"] == "warning"),
+        "partial": False,
+    }
+
+
 def check_names() -> tuple[str, ...]:
     """Every check the report runs, foreign keys included."""
     return (*(family for family, _severity, _runner in FAMILIES), "foreign_key")
