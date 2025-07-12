@@ -1,0 +1,80 @@
+"""Shared machinery for the coherence check families.
+
+Split from :mod:`railora.data_quality` at the machinery seam:
+the schema reader, the UNION ALL count runner and the
+column-shape walk every family is declared through. Families
+state what to judge; this module states how a judgement is
+run, once, so a new family cannot quietly count differently.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from railora import values
+from railora.store import Store
+
+SEVERITIES = ("error", "warning")
+
+
+def _issues(finding: values.Report) -> int:
+    """A finding's issue count, typed at the one place it is read."""
+    issues = finding["issues"]
+    return issues if isinstance(issues, int) else 0
+
+
+def _schema(store: Store) -> dict[str, list[str]]:
+    """Table name to column names, from the live schema only."""
+    tables = store.table_names()
+    return {
+        table: [str(col["name"]) for col in store.fetchall(f'PRAGMA table_info("{table}")')]
+        for table in tables
+    }
+
+
+def _count_family(store: Store, specs: list[tuple[str, str, str]]) -> list[values.Report]:
+    """Run one UNION ALL count query for a family of checks.
+
+    Each spec is ``(table, column, predicate_sql)``; the predicate
+    is a literal fragment from this module and the identifiers
+    come from the schema, so nothing caller-supplied reaches SQL.
+    Only tables with findings are returned, worst first.
+    """
+    if not specs:
+        return []
+    query = " UNION ALL ".join(
+        f'SELECT ? AS tbl, ? AS col, COUNT(*) AS issues FROM "{table}" WHERE {predicate}'  # noqa: S608
+        for table, _column, predicate in specs
+    )
+    params = tuple(part for table, column, _p in specs for part in (table, column))
+    findings = [
+        {"table": str(row["tbl"]), "column": str(row["col"]), "issues": int(row["issues"])}
+        for row in store.fetchall(query, params)
+        if int(row["issues"]) > 0
+    ]
+    return sorted(findings, key=lambda f: (-_issues(f), str(f["table"])))
+
+
+def _shaped_family(
+    store: Store,
+    schema: dict[str, list[str]],
+    *,
+    matches: Callable[[str], bool],
+    predicate: Callable[[str], str],
+) -> list[values.Report]:
+    """One check family over every column of a declared shape.
+
+    The value-shape families differ only in which column names
+    they claim and what predicate judges them; stating that
+    walk once keeps each family a declaration rather than a
+    restated comprehension.
+    """
+    return _count_family(
+        store,
+        [
+            (table, column, predicate(column))
+            for table, columns in schema.items()
+            for column in columns
+            if matches(column)
+        ],
+    )

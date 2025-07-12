@@ -25,11 +25,35 @@ paste into a bug report beside the diagnostics bundle.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 from railora import values
+from railora.data_quality_catalogue import FAMILY_DESCRIPTIONS
+from railora.data_quality_catalogue import catalogue as _catalogue
+from railora.data_quality_core import SEVERITIES, _count_family, _issues, _schema, _shaped_family
+from railora.data_quality_refs import (
+    REGISTER_REFERENCE_COLUMNS,
+    REGISTER_REFERENCE_OVERRIDES,
+    STATION_REFERENCE_COLUMNS,
+    orphan_register_checks,
+    orphan_route_station_checks,
+)
 from railora.errors import ValidationError
 from railora.store import Store
+
+__all__ = [
+    "FAMILIES",
+    "FAMILY_DESCRIPTIONS",
+    "REGISTER_REFERENCE_COLUMNS",
+    "REGISTER_REFERENCE_OVERRIDES",
+    "SEVERITIES",
+    "STATION_REFERENCE_COLUMNS",
+    "by_check",
+    "catalogue",
+    "check_names",
+    "orphan_register_checks",
+    "orphan_route_station_checks",
+    "report",
+    "worst_tables",
+]
 
 # Money columns whose name declares a magnitude, not a signed
 # balance: a price, fee, cost, budget, limit, deposit, fare or
@@ -61,46 +85,6 @@ NEVER_NEGATIVE_TOKENS = (
     "annual_benefit",
     "bonus",
 )
-
-SEVERITIES = ("error", "warning")
-
-
-def _issues(finding: values.Report) -> int:
-    """A finding's issue count, typed at the one place it is read."""
-    issues = finding["issues"]
-    return issues if isinstance(issues, int) else 0
-
-
-def _schema(store: Store) -> dict[str, list[str]]:
-    """Table name to column names, from the live schema only."""
-    tables = store.table_names()
-    return {
-        table: [str(col["name"]) for col in store.fetchall(f'PRAGMA table_info("{table}")')]
-        for table in tables
-    }
-
-
-def _count_family(store: Store, specs: list[tuple[str, str, str]]) -> list[values.Report]:
-    """Run one UNION ALL count query for a family of checks.
-
-    Each spec is ``(table, column, predicate_sql)``; the predicate
-    is a literal fragment from this module and the identifiers
-    come from the schema, so nothing caller-supplied reaches SQL.
-    Only tables with findings are returned, worst first.
-    """
-    if not specs:
-        return []
-    query = " UNION ALL ".join(
-        f'SELECT ? AS tbl, ? AS col, COUNT(*) AS issues FROM "{table}" WHERE {predicate}'  # noqa: S608
-        for table, _column, predicate in specs
-    )
-    params = tuple(part for table, column, _p in specs for part in (table, column))
-    findings = [
-        {"table": str(row["tbl"]), "column": str(row["col"]), "issues": int(row["issues"])}
-        for row in store.fetchall(query, params)
-        if int(row["issues"]) > 0
-    ]
-    return sorted(findings, key=lambda f: (-_issues(f), str(f["table"])))
 
 
 def blank_code_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -171,148 +155,6 @@ def orphan_service_checks(store: Store, schema: dict[str, list[str]]) -> list[va
         if "service_code" in columns and table != "services"
     ]
     return _count_family(store, specs)
-
-
-def _orphan_checks(
-    store: Store,
-    schema: dict[str, list[str]],
-    references: dict[str, str],
-    overrides: dict[tuple[str, str], str] | None = None,
-) -> list[values.Report]:
-    """Present-but-dangling references, column by column.
-
-    ``references`` maps a referencing column name to the register
-    table whose ``code`` it must name. The mapping is declared
-    here, once, from the domain's own lookups (a ``unit_code`` is
-    resolved through the stock register, a ``depot_code`` through
-    depots), so the check follows the meaning of the column
-    rather than guessing a table from its spelling. Null and
-    blank references are the blank checks' business; a reference
-    to the register's own table is skipped, as a register does
-    not reference itself by these column names. One column name
-    can mean two registers in two tables -- ``depot_code`` is a
-    train depot everywhere except the fuel ledger, where it is
-    a fuel depot -- so ``overrides`` restates the target for a
-    named (table, column) pair rather than splitting the map.
-    """
-    overrides = overrides or {}
-    specs = [
-        (
-            table,
-            column,
-            # Identifiers are declared above / from the schema.
-            f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '  # noqa: S608
-            f'AND "{column}" NOT IN (SELECT code FROM "{target}")',
-        )
-        for column, declared in references.items()
-        for table, columns in schema.items()
-        if column in columns
-        for target in (overrides.get((table, column), declared),)
-        if target in schema and table != target
-    ]
-    return _count_family(store, specs)
-
-
-# Station references spelled by role rather than by register:
-# a ticket's origin, a section's ends, a unit's home. Each is
-# resolved through the station register by its domain function,
-# so a stored value naming no station is incoherent wherever
-# it sits, exactly as a dangling ``station_code`` is.
-STATION_REFERENCE_COLUMNS = {
-    "origin_code": "stations",
-    "destination_code": "stations",
-    "from_code": "stations",
-    "to_code": "stations",
-    "from_station": "stations",
-    "to_station": "stations",
-    "home_station": "stations",
-    "at_station": "stations",
-    "via_station": "stations",
-    "start_station": "stations",
-    "end_station": "stations",
-    "found_at_station": "stations",
-}
-
-
-def orphan_route_station_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
-    """Role-spelled station references naming no station."""
-    return _orphan_checks(store, schema, STATION_REFERENCE_COLUMNS)
-
-
-# Register references beyond station/service: the column names
-# a domain lookup, and the table is that lookup's register.
-# Crew roles (driver, shunter, inspector, dispatcher) all
-# resolve through the crew register, so they share its table.
-REGISTER_REFERENCE_COLUMNS = {
-    "unit_code": "stock_units",
-    "asset_code": "infrastructure_assets",
-    "structure_code": "structures",
-    "depot_code": "depots",
-    "crossing_code": "level_crossings",
-    "terminal_code": "freight_terminals",
-    "origin_terminal": "freight_terminals",
-    "destination_terminal": "freight_terminals",
-    "programme_code": "capital_programmes",
-    "crew_code": "crew_members",
-    "driver_code": "crew_members",
-    "shunter_code": "crew_members",
-    "inspector_code": "crew_members",
-    "dispatcher_code": "crew_members",
-    "signal_code": "signals",
-    "pattern_code": "service_patterns",
-    "catalogue_code": "fare_catalogue",
-    "fare_code": "fare_products",
-    "account_code": "corporate_accounts",
-    "operator_code": "revenue_operators",
-    "customer_code": "freight_customers",
-    "freight_customer_code": "freight_customers",
-    "retail_unit_code": "retail_units",
-    "tenant_code": "retail_tenants",
-    "loyalty_member_code": "loyalty_members",
-    "plan_code": "seasonal_plans",
-    "item_code": "catering_items",
-    "feeder_code": "feeder_stations",
-    "meter_code": "energy_meters",
-    "electrical_code": "electrical_sections",
-    "refund_policy_code": "refund_policies",
-    "policy_code": "refund_policies",
-    "owner_code": "freight_customers",
-}
-
-
-# The one column whose register depends on its table: the fuel
-# ledger's depot is a fuel depot, not a train depot.
-REGISTER_REFERENCE_OVERRIDES = {("fuel_movements", "depot_code"): "fuel_depots"}
-
-
-def orphan_register_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
-    """Register references naming no row in their own register."""
-    return _orphan_checks(store, schema, REGISTER_REFERENCE_COLUMNS, REGISTER_REFERENCE_OVERRIDES)
-
-
-def _shaped_family(
-    store: Store,
-    schema: dict[str, list[str]],
-    *,
-    matches: Callable[[str], bool],
-    predicate: Callable[[str], str],
-) -> list[values.Report]:
-    """One check family over every column of a declared shape.
-
-    The value-shape families differ only in which column names
-    they claim and what predicate judges them; stating that
-    walk once keeps each family a declaration rather than a
-    restated comprehension.
-    """
-    return _count_family(
-        store,
-        [
-            (table, column, predicate(column))
-            for table, columns in schema.items()
-            for column in columns
-            if matches(column)
-        ],
-    )
 
 
 def invalid_date_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -565,68 +407,9 @@ FAMILIES = (
 )
 
 
-# One plain sentence per family, for the catalogue an operator
-# reads before deciding which family to repair first. The names
-# and severities stay in FAMILIES; this states only what each
-# family means, keyed by the same names so a family added
-# without a description fails its catalogue test, not silently.
-FAMILY_DESCRIPTIONS = {
-    "blank_code": "rows whose natural key code is blank or only whitespace",
-    "blank_status": "rows whose lifecycle status is blank, so the work cannot be stated",
-    "blank_reference": "rows whose public reference is blank and cannot be addressed",
-    "orphan_station_code": "station_code references naming no station in the register",
-    "orphan_service_code": "service_code references naming no timetabled service",
-    "orphan_route_station": "role-spelled station references (origin, home, via) naming no station",
-    "orphan_register_code": "register references naming no row in their own register",
-    "invalid_date": "stored dates that are not real ISO calendar dates",
-    "inverted_date_range": "date windows whose end precedes their start",
-    "invalid_timestamp": "stored *_at stamps no ISO parser can read as an instant",
-    "negative_money": "negative amounts in money columns whose name declares a magnitude",
-    "negative_minutes": "negative clock or duration minutes, signed delay excepted",
-    "basis_points_out_of_range": "share basis points outside 0 to 10000, adjustment excepted",
-    "negative_measure": "negative counts, weights, speeds, seats and other magnitudes",
-    "percent_out_of_range": "negative percents, and score or discount shares over 100 percent",
-    "blank_label": "rows whose name or title label is blank in every list that shows them",
-    "implausible_year": "calendar years outside the span a railway register can mean",
-    "foreign_key": "SQLite foreign-key violations, grouped by child table",
-}
-
-
 def catalogue() -> values.Report:
-    """Every check family with its severity and plain meaning.
-
-    The report states findings; this states the questions. An
-    operator handed a ``--check`` name, or a probe author wiring
-    an alert per family, should not need the source open to know
-    what a family judges or whether it can make the answer
-    partial. Errors are the families that can; warnings never
-    do, and the catalogue says so per family rather than leaving
-    it to be inferred from a findings list that may be empty.
-    """
-    entries = [
-        {
-            "check": family,
-            "severity": severity,
-            "description": FAMILY_DESCRIPTIONS[family],
-            "makes_partial": severity == "error",
-        }
-        for family, severity, _runner in FAMILIES
-    ]
-    entries.append(
-        {
-            "check": "foreign_key",
-            "severity": "error",
-            "description": FAMILY_DESCRIPTIONS["foreign_key"],
-            "makes_partial": True,
-        }
-    )
-    return {
-        "checks": entries,
-        "count": len(entries),
-        "errors": sum(1 for entry in entries if entry["severity"] == "error"),
-        "warnings": sum(1 for entry in entries if entry["severity"] == "warning"),
-        "partial": False,
-    }
+    """Every check family with its severity and plain meaning."""
+    return _catalogue(FAMILIES)
 
 
 def check_names() -> tuple[str, ...]:

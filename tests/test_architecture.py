@@ -85,7 +85,19 @@ class LayeringTests(unittest.TestCase):
         # Data quality judges from the live schema precisely so it
         # needs no register imports; diagnostics composes the
         # bundle from health, export and coherence only.
-        self.assertLessEqual(self.graph["data_quality"], {"errors", "store", "values"})
+        self.assertLessEqual(
+            self.graph["data_quality"],
+            {
+                "data_quality_catalogue",
+                "data_quality_core",
+                "data_quality_refs",
+                "errors",
+                "store",
+                "values",
+            },
+        )
+        for leaf in ("data_quality_core", "data_quality_refs", "data_quality_catalogue"):
+            self.assertLessEqual(self.graph[leaf], {"data_quality_core", "store", "values"}, leaf)
         self.assertLessEqual(
             self.graph["diagnostics"],
             {

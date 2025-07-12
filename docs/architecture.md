@@ -21,6 +21,9 @@ events.py         structured domain-event lines, command correlation id
 diagnostics.py    support bundle: health, counts, fingerprint, contracts
 diagnostics_storage.py  bundle storage shape: pages, objects, ranking
 data_quality.py   cross-register coherence checks from the live schema
+data_quality_core.py  coherence machinery: schema reader, count runner
+data_quality_refs.py  orphan-reference families and register mapping
+data_quality_catalogue.py  check families in plain words
 observability_metrics.py  Prometheus gauges over registers
 ```
 
