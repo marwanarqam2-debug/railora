@@ -24,6 +24,7 @@ data_quality.py   cross-register coherence checks from the live schema
 data_quality_core.py  coherence machinery: schema reader, count runner
 data_quality_refs.py  orphan-reference families and register mapping
 data_quality_catalogue.py  check families in plain words
+data_quality_shapes.py  spelling families: padded identifiers, blank actors
 observability_metrics.py  Prometheus gauges over registers
 ```
 

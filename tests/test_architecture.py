@@ -91,12 +91,18 @@ class LayeringTests(unittest.TestCase):
                 "data_quality_catalogue",
                 "data_quality_core",
                 "data_quality_refs",
+                "data_quality_shapes",
                 "errors",
                 "store",
                 "values",
             },
         )
-        for leaf in ("data_quality_core", "data_quality_refs", "data_quality_catalogue"):
+        for leaf in (
+            "data_quality_core",
+            "data_quality_refs",
+            "data_quality_catalogue",
+            "data_quality_shapes",
+        ):
             self.assertLessEqual(self.graph[leaf], {"data_quality_core", "store", "values"}, leaf)
         self.assertLessEqual(
             self.graph["diagnostics"],

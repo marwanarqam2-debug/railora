@@ -41,6 +41,13 @@ FAMILY_DESCRIPTIONS = {
     "percent_out_of_range": "negative percents, and score or discount shares over 100 percent",
     "blank_label": "rows whose name or title label is blank in every list that shows them",
     "implausible_year": "calendar years outside the span a railway register can mean",
+    "padded_identifier": "codes or references padded with whitespace no lookup will match",
+    "blank_actor": "actor columns filled in with blank text, so the action is unattributable",
+    "blank_classification": "kind, category or severity columns recorded as blank text",
+    "duplicate_key": "rows sharing a code or reference with another row in the register",
+    "inverted_timestamp_range": "instant pairs whose end precedes their start",
+    "non_positive_sequence": "sequence numbers at or below zero in ordered registers",
+    "tenths_out_of_range": "negative scaled tenths, and punctuality shares over the whole",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

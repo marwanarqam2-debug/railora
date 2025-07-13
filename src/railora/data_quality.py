@@ -36,6 +36,7 @@ from railora.data_quality_refs import (
     orphan_register_checks,
     orphan_route_station_checks,
 )
+from railora.data_quality_shapes import SHAPE_FAMILIES
 from railora.errors import ValidationError
 from railora.store import Store
 
@@ -298,7 +299,17 @@ def invalid_timestamp_checks(store: Store, schema: dict[str, list[str]]) -> list
 # in; this family judges what is already stored, at warning
 # severity because only the owning register can say whether a
 # signed correction was intended.
-MEASURE_SUFFIXES = ("_count", "_days", "_seats", "_kg", "_mm", "_kmh", "_points", "_litres")
+MEASURE_SUFFIXES = (
+    "_count",
+    "_days",
+    "_seats",
+    "_kg",
+    "_mm",
+    "_kmh",
+    "_points",
+    "_litres",
+    "_m",
+)
 
 
 def negative_measure_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -404,6 +415,7 @@ FAMILIES = (
     ("percent_out_of_range", "warning", percent_checks),
     ("blank_label", "warning", blank_label_checks),
     ("implausible_year", "warning", implausible_year_checks),
+    *SHAPE_FAMILIES,
 )
 
 

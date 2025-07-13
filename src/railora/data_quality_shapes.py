@@ -1,0 +1,214 @@
+"""Shape families: stored values whose spelling breaks their role.
+
+Split from :mod:`railora.data_quality` at the shape seam, beside
+the reference families in :mod:`railora.data_quality_refs`. The
+families here judge how a value is spelled, not what it points
+at: an identifier padded with whitespace no lookup will ever
+match, an actor column that was filled in with nothing, a
+classification left blank where the register bothered to state
+one. Each is declared over column shapes the live schema
+exposes, so a new register is covered the day its migration
+lands, and each counts only -- never row contents -- like every
+other coherence family.
+"""
+
+from __future__ import annotations
+
+from railora import values
+from railora.data_quality_core import _count_family, _shaped_family
+from railora.store import Store
+
+
+def padded_identifier_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Codes and references padded with surrounding whitespace.
+
+    A blank identifier is the blank families' business; this is
+    the subtler corruption beside it. ``' IC1'`` is not blank,
+    so it passes every presence check, yet no CLI leaf, audit
+    line or cross-register reference spelled ``IC1`` will ever
+    address the row: the register holds work that exists but
+    cannot be named. No domain path writes a padded code --
+    identifiers are stripped on the way in -- so a stored one
+    arrived by hand edit or a damaged restore, and it is an
+    error wherever it sits.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column in ("code", "reference"),
+        predicate=lambda column: (
+            f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
+            f'AND "{column}" <> trim("{column}")'
+        ),
+    )
+
+
+def blank_actor_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Actor columns filled in with blank text.
+
+    A null ``approved_by`` is a stated fact: the approval has
+    not happened yet. A blank-string ``approved_by`` is a
+    different claim -- somebody acted, and the record refuses
+    to say who -- which breaks the attribution every mutation
+    in this system is supposed to carry. Warning rather than
+    error: the row itself is still addressable and coherent,
+    and only its register can say whether the blank was a
+    redaction rather than corruption.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column.endswith("_by"),
+        predicate=lambda column: f'"{column}" IS NOT NULL AND trim("{column}") = \'\'',
+    )
+
+
+# Classification spellings: the column names under which a
+# register states what kind of thing a row is. A null
+# classification can be an honest "not yet triaged"; a blank
+# one is a classification that was recorded as nothing, which
+# every board grouping by kind silently buckets apart from
+# both the classified rows and the honestly unclassified ones.
+CLASSIFICATION_SUFFIXES = ("_kind", "_category", "_severity")
+
+
+def blank_classification_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Kind, category and severity columns blank but present."""
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: (
+            column in ("kind", "category", "severity") or column.endswith(CLASSIFICATION_SUFFIXES)
+        ),
+        predicate=lambda column: f'"{column}" IS NOT NULL AND trim("{column}") = \'\'',
+    )
+
+
+def duplicate_key_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Rows sharing a natural key with another row in its register.
+
+    The schema declares most codes and references unique, so a
+    duplicate can only exist where a restore dropped the index
+    or a hand edit rebuilt the table without it -- precisely
+    the state where every lookup by that key starts answering
+    with whichever row SQLite visits first. The count is rows
+    sharing a key, not surplus rows: both twins are equally
+    unaddressable. Blank keys stay with the blank families.
+    """
+    specs = [
+        (
+            table,
+            column,
+            f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '  # noqa: S608
+            f'AND "{column}" IN (SELECT "{column}" FROM "{table}" '
+            f'WHERE "{column}" IS NOT NULL GROUP BY "{column}" HAVING COUNT(*) > 1)',
+        )
+        for table, columns in schema.items()
+        for column in columns
+        if column in ("code", "reference")
+    ]
+    return _count_family(store, specs)
+
+
+# Instant pairs, by the spellings the registers use: a report
+# and its resolution, a creation and its last update. Both ends
+# are written as ISO timestamps through the same parser, so a
+# stored pair whose end precedes its start was inverted by hand
+# edit or clock damage, and every duration judged over it comes
+# out negative. An unset end is a stated fact, not inversion.
+TIMESTAMP_RANGE_PAIRS = (
+    ("reported_at", "resolved_at"),
+    ("created_at", "updated_at"),
+    ("opened_at", "closed_at"),
+    ("submitted_at", "decided_at"),
+    ("requested_at", "decided_at"),
+    ("filed_at", "closed_at"),
+    ("issued_at", "paid_at"),
+    ("booked_at", "cancelled_at"),
+)
+
+
+def inverted_timestamp_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Stored instant pairs whose end precedes their start."""
+    return _count_family(
+        store,
+        [
+            (
+                table,
+                f"{start}..{end}",
+                f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
+                f'AND datetime("{start}") IS NOT NULL '
+                f'AND datetime("{end}") IS NOT NULL '
+                f'AND datetime("{start}") > datetime("{end}")',
+            )
+            for start, end in TIMESTAMP_RANGE_PAIRS
+            for table, columns in schema.items()
+            if start in columns and end in columns
+        ],
+    )
+
+
+def sequence_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Non-positive sequence numbers in ordered registers.
+
+    A ``stop_seq`` orders a service's calls and a ``from_seq`` /
+    ``to_seq`` pair bounds a span of them; every writer numbers
+    from one, so a zero or negative sequence is a row no
+    ordering can place -- it sorts before the first stop while
+    claiming to be part of the sequence. Warning: the row is
+    still readable, only its place in the order is a lie.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column == "seq" or column.endswith("_seq"),
+        predicate=lambda column: f'"{column}" <= 0',
+    )
+
+
+# Tenths are scaled measures: punctuality in tenths of a
+# percent, mean delay in tenths of a minute, a benefit-cost
+# ratio in tenths. Temperature tenths are the signed exception
+# -- a frost threshold below zero is the whole point of the
+# column -- so they are excluded by prefix, as the signed
+# minute and basis-point columns are excluded by name in the
+# families beside this one. Punctuality shares are bounded
+# above as well: 1000 tenths is the whole service on time.
+SIGNED_TENTHS_PREFIX = "temp_"
+WHOLE_SHARE_TENTHS = (
+    "ppm_tenths",
+    "right_time_tenths",
+    "target_ppm_tenths",
+    "target_right_time_tenths",
+)
+
+
+def tenths_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Negative scaled tenths, and punctuality shares over whole."""
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: (
+            column.endswith("_tenths") and not column.startswith(SIGNED_TENTHS_PREFIX)
+        ),
+        predicate=lambda column: (
+            f'"{column}" < 0 OR "{column}" > 1000'
+            if column in WHOLE_SHARE_TENTHS
+            else f'"{column}" < 0'
+        ),
+    )
+
+
+# (family name, severity, runner) for the shape families, in
+# catalogue order. Declared here, beside the runners, so the
+# family table in railora.data_quality states the original
+# families and extends itself with these in one line.
+SHAPE_FAMILIES = (
+    ("padded_identifier", "error", padded_identifier_checks),
+    ("blank_actor", "warning", blank_actor_checks),
+    ("blank_classification", "warning", blank_classification_checks),
+    ("duplicate_key", "error", duplicate_key_checks),
+    ("inverted_timestamp_range", "error", inverted_timestamp_checks),
+    ("non_positive_sequence", "warning", sequence_checks),
+    ("tenths_out_of_range", "warning", tenths_checks),
+)
