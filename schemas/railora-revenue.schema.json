@@ -25,10 +25,12 @@
             "type": "string"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "pattern": "\\S"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "approved_by": {
             "type": [
@@ -73,7 +75,8 @@
             "type": "string"
           },
           "min_hours": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0
           },
           "refund_bp": {
             "minimum": 0,
@@ -118,7 +121,8 @@
             "type": "string"
           },
           "title": {
-            "type": "string"
+            "type": "string",
+            "pattern": "\\S"
           },
           "channel": {
             "type": "string"
@@ -152,7 +156,8 @@
             ]
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "approved_by": {
             "type": [
@@ -202,17 +207,20 @@
         "type": "object",
         "properties": {
           "reference": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "catalogue_code": {
             "pattern": "^\\S+$",
             "type": "string"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "pattern": "\\S"
           },
           "kind": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "threshold_bp": {
             "minimum": 0,
@@ -225,7 +233,8 @@
             "type": "integer"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "created_by": {
             "type": "string"
@@ -255,7 +264,8 @@
         "type": "object",
         "properties": {
           "reference": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "catalogue_code": {
             "pattern": "^\\S+$",
@@ -271,10 +281,12 @@
             "type": "string"
           },
           "quota_seats": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "created_by": {
             "type": "string"
@@ -323,7 +335,8 @@
             "type": "string"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "pattern": "\\S"
           },
           "discount_bp": {
             "minimum": 0,
@@ -341,7 +354,8 @@
             "type": "integer"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "freight_customer_code": {
             "pattern": "^\\S+$",
@@ -413,7 +427,8 @@
         "type": "object",
         "properties": {
           "reference": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "account_code": {
             "pattern": "^\\S+$",
@@ -438,7 +453,8 @@
             "type": "string"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "invoice_reference": {
             "type": [
@@ -478,10 +494,12 @@
             "type": "string"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "pattern": "\\S"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "created_by": {
             "type": "string"
@@ -515,7 +533,8 @@
         "type": "object",
         "properties": {
           "reference": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "operator_code": {
             "pattern": "^\\S+$",
@@ -544,7 +563,8 @@
             "type": "string"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "created_by": {
             "type": "string"
@@ -574,7 +594,8 @@
         "type": "object",
         "properties": {
           "reference": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "period_from": {
             "type": "string"
@@ -590,7 +611,8 @@
             "type": "string"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "approved_by": {
             "type": [
@@ -682,7 +704,8 @@
         "type": "object",
         "properties": {
           "reference": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "period_from": {
             "type": "string"
@@ -708,7 +731,8 @@
             "type": "integer"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "note": {
             "type": "string"
@@ -739,7 +763,8 @@
         "type": "object",
         "properties": {
           "reference": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "surveyed_on": {
             "format": "date",
@@ -762,7 +787,8 @@
             "type": "integer"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\S+$"
           },
           "note": {
             "type": "string"

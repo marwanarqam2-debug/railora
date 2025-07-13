@@ -113,6 +113,17 @@ making it partial. Start repairs from the report's
 with `--check FAMILY` while working through it; the totals
 keep counting every family, so progress on one cannot hide
 another.
+Inverted validity/period windows and stamps no ISO parser can
+read are errors in the same catalogue; negative measures,
+impossible percents, blank labels and implausible years are
+warnings for the owning register. When a register feels slow,
+read the bundle storage section's index estate before adding
+anything: explicit indexes are the build's choice, autoindexes
+are SQLite maintaining UNIQUE constraints, and `most_indexed`
+names where they concentrate. The audit section's `first_at`,
+`last_at` and distinct `actions` tell a fresh install from a
+restored one and an import-written trail from months of
+operations, without naming any actor.
 
 For a failure rather than a state question, collect the structured
 log line instead: run the command again with `--log-level info`,

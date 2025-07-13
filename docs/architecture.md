@@ -21,6 +21,9 @@ events.py         structured domain-event lines, command correlation id
 diagnostics.py    support bundle: health, counts, fingerprint, contracts
 diagnostics_storage.py  bundle storage shape: pages, objects, ranking
 data_quality.py   cross-register coherence checks from the live schema
+data_quality_core.py  coherence machinery: schema reader, count runner
+data_quality_refs.py  orphan-reference families and register mapping
+data_quality_catalogue.py  check families in plain words
 observability_metrics.py  Prometheus gauges over registers
 ```
 
@@ -47,7 +50,19 @@ by a test that every target still carries a `code`. Blank
 references and invalid stored dates are errors beside the
 blank-key and orphan families; negative minutes and
 out-of-range basis points join negative money as warnings,
-each with its one signed exception named. The layering itself
+each with its one signed exception named.
+Inverted date windows and invalid timestamps join the error
+families; negative measures, percent bounds, blank labels and
+implausible years join the warnings, each judged from the column
+shape alone. The diagnostics storage summary states the index
+estate beside pages and schema objects, and the audit summary
+the trail's span and action breadth. The contract judge refuses
+spaced reference/status/kind tokens, blank labels, negative
+seat/gauge/hour measures and dateless stamps, mirrored in the
+published schema constraints. Layering guards pin the contract
+and storage helpers as leaves, forbid importing the entry point,
+and require every dispatch and parser group to be reachable
+from its table. The layering
 is likewise guarded: import-graph tests fail if a domain
 module reaches for the CLI, a parser reaches for a register,
 or a migration reaches for anything but its fellow migrations.

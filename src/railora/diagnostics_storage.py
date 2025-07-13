@@ -74,6 +74,66 @@ def schema_objects(store: Store) -> dict[str, int]:
     }
 
 
+def index_summary(store: Store) -> values.Report:
+    """The index estate: how many, of what kind, concentrated where.
+
+    A slow register is often an unindexed lookup, and a bloated
+    file is often indexes nobody remembers adding; both answers
+    start from the estate's shape. Explicit indexes (declared in
+    migrations, with SQL) are told apart from the autoindexes
+    SQLite maintains for UNIQUE constraints, because only the
+    former are a choice this build made. Names stay out -- the
+    counts and the most-indexed tables are enough to judge.
+    """
+    rows = store.fetchall(
+        "SELECT tbl_name, sql FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%'"
+    )
+    per_table: dict[str, int] = {}
+    for row in rows:
+        per_table[str(row["tbl_name"])] = per_table.get(str(row["tbl_name"]), 0) + 1
+    explicit = [str(row["sql"]) for row in rows if row["sql"] is not None]
+    ranked = sorted(per_table.items(), key=lambda item: (-item[1], item[0]))[:5]
+    return {
+        "indexes": len(rows),
+        "explicit_indexes": len(explicit),
+        "autoindexes": len(rows) - len(explicit),
+        "unique_indexes": sum(1 for sql in explicit if "UNIQUE" in sql.upper()),
+        "partial_indexes": sum(1 for sql in explicit if " WHERE " in sql.upper()),
+        "indexed_tables": len(per_table),
+        "most_indexed": [{"table": table, "indexes": count} for table, count in ranked],
+    }
+
+
+def schema_shape(store: Store) -> values.Report:
+    """How the schema itself is shaped, register by register.
+
+    Table counts say how much data there is; this says what kind
+    of registers hold it -- how many columns the build maintains,
+    how many tables carry a natural ``code`` key, a public
+    ``reference`` or a lifecycle ``status``, and which tables are
+    widest. A bundle from a different build generation differs
+    here first, before any row count does, which is exactly the
+    comparison a support paste is usually making.
+    """
+    widths: dict[str, int] = {}
+    keyed = {"code": 0, "reference": 0, "status": 0}
+    for table in store.table_names():
+        columns = [str(col["name"]) for col in store.fetchall(f'PRAGMA table_info("{table}")')]
+        widths[table] = len(columns)
+        for marker in keyed:
+            if marker in columns:
+                keyed[marker] += 1
+    widest = sorted(widths.items(), key=lambda item: (-item[1], item[0]))[:5]
+    return {
+        "tables": len(widths),
+        "columns": sum(widths.values()),
+        "tables_with_code": keyed["code"],
+        "tables_with_reference": keyed["reference"],
+        "tables_with_status": keyed["status"],
+        "widest_tables": [{"table": table, "columns": count} for table, count in widest],
+    }
+
+
 def largest_tables(counts: dict[str, int], *, limit: int = 10) -> list[values.Report]:
     """The tables carrying the most rows, with their share.
 
@@ -111,6 +171,8 @@ def summary(store: Store, counts: dict[str, int]) -> values.Report:
         **pages,
         **{name: _pragma(store, name) for name in (*_TEXT_PRAGMAS, "user_version")},
         "schema_objects": schema_objects(store),
+        "indexes": index_summary(store),
+        "schema_shape": schema_shape(store),
         "largest_tables": largest_tables(counts),
         "empty_tables": empty,
         "empty_table_count": len(empty),

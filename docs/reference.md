@@ -62,6 +62,20 @@ The same verdict publishes in `report metrics` as
 `railora_data_quality_by_check{check}` gauges, stated at zero on a
 coherent database so an alert on `> 0` never goes silent because
 the series vanished, beside `railora_tables_scanned`.
+Newer families add inverted date windows (`valid_from` after
+`valid_to` and its period spellings) and invalid `*_at`
+timestamps as errors, and negative measures (`*_count`, `*_days`,
+`*_seats`, `*_kg`, `*_mm`, `*_kmh`, `*_points`, `*_litres`,
+`capacity`), negative or over-whole percents (only
+`score_percent` and `discount_percent` are bounded above; a
+first-class fare legitimately passes 100), blank `name`/`title`
+labels, and calendar years outside 1800-2200 as warnings. The
+diagnostics storage section carries an `indexes` estate summary
+and the audit section `first_at` and distinct `actions`.
+Contract validation likewise refuses spaced or blank
+`reference`/`status`/`kind` tokens, blank `name`/`title` labels,
+negative seat/gauge/hour measures, and bare dates in `*_at`
+fields, with the published JSON Schemas stating the same bounds.
 Further families judge blank public `reference` values,
 role-spelled station references (a ticket's `origin_code`, a
 section's `from_code` / `to_code`, a unit's `home_station`),

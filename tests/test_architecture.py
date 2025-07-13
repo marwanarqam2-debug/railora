@@ -85,7 +85,19 @@ class LayeringTests(unittest.TestCase):
         # Data quality judges from the live schema precisely so it
         # needs no register imports; diagnostics composes the
         # bundle from health, export and coherence only.
-        self.assertLessEqual(self.graph["data_quality"], {"errors", "store", "values"})
+        self.assertLessEqual(
+            self.graph["data_quality"],
+            {
+                "data_quality_catalogue",
+                "data_quality_core",
+                "data_quality_refs",
+                "errors",
+                "store",
+                "values",
+            },
+        )
+        for leaf in ("data_quality_core", "data_quality_refs", "data_quality_catalogue"):
+            self.assertLessEqual(self.graph[leaf], {"data_quality_core", "store", "values"}, leaf)
         self.assertLessEqual(
             self.graph["diagnostics"],
             {
@@ -116,6 +128,52 @@ class LayeringTests(unittest.TestCase):
             if module.startswith("cli_parser_")
         }
         self.assertLessEqual(dispatch - declared_elsewhere, parsers)
+
+
+class LeafAndWiringTests(unittest.TestCase):
+    """Leaves stay leaves, and every dispatch module is wired in."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.graph = import_graph()
+
+    def test_contract_and_storage_helpers_are_leaves(self) -> None:
+        # The shared contract judge and the storage summary sit
+        # below every register: a register import in either would
+        # make the judgement depend on what it judges.
+        self.assertLessEqual(self.graph["contract_validation"], {"errors", "values"})
+        self.assertLessEqual(self.graph["diagnostics_storage"], {"store", "values"})
+        self.assertLessEqual(self.graph["values"], {"errors", "report_decorators"})
+        self.assertNotIn("observability", self.graph["data_quality"])
+        self.assertIn("data_quality", self.graph["observability_metrics"])
+
+    def test_nothing_imports_the_entry_point(self) -> None:
+        offenders = sorted(
+            module for module, imports in self.graph.items() if "__main__" in imports
+        )
+        self.assertEqual(offenders, [])
+
+    def reachable_from(self, root: str) -> set[str]:
+        # Reachability is transitive because operations
+        # re-exports its split dispatch and parser groups.
+        reached: set[str] = set()
+        frontier = [root]
+        while frontier:
+            module = frontier.pop()
+            if module not in reached:
+                reached.add(module)
+                frontier.extend(self.graph.get(module, set()))
+        return reached
+
+    def test_every_dispatch_module_is_reachable_from_the_table(self) -> None:
+        # A dispatch module nobody imports is a command group
+        # an operator cannot reach from the CLI at all.
+        dispatch = {module for module in self.graph if module.startswith("cli_commands_")}
+        self.assertLessEqual(dispatch, self.reachable_from("cli_commands"))
+
+    def test_parser_groups_are_reachable_from_the_parser(self) -> None:
+        parsers = {module for module in self.graph if module.startswith("cli_parser_")}
+        self.assertLessEqual(parsers, self.reachable_from("cli_parser"))
 
 
 if __name__ == "__main__":

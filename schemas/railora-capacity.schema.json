@@ -32,6 +32,7 @@
             "type": "integer"
           },
           "reference": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "reserve_paths": {
@@ -44,6 +45,7 @@
             "type": "integer"
           },
           "status": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "total_paths": {
@@ -119,6 +121,7 @@
             "type": "integer"
           },
           "status": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "valid_from": {
@@ -208,6 +211,7 @@
             "type": "string"
           },
           "reference": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "section": {
@@ -220,6 +224,7 @@
             "type": "string"
           },
           "status": {
+            "pattern": "^\\S+$",
             "type": "string"
           }
         },
@@ -293,6 +298,7 @@
             "type": "string"
           },
           "kind": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "note": {
@@ -311,9 +317,11 @@
             ]
           },
           "status": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "title": {
+            "pattern": "\\S",
             "type": "string"
           }
         },
@@ -418,6 +426,7 @@
             "type": "string"
           },
           "kind": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "latest": {
@@ -437,9 +446,11 @@
             "type": "integer"
           },
           "reference": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "status": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "travel_date": {
@@ -499,12 +510,14 @@
             "type": "integer"
           },
           "reference": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "service": {
             "type": "string"
           },
           "status": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "total_buffer_min": {

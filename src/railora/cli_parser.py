@@ -78,6 +78,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="narrow findings to one check family (totals still count every family)",
     )
+    quality_cmd.add_argument(
+        "--catalogue",
+        action="store_true",
+        help="list every check family with its severity and meaning, without scanning",
+    )
 
     add_station_commands(commands)
 

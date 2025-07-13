@@ -35,6 +35,7 @@
             "type": "string"
           },
           "reference": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "total_points": {
@@ -84,9 +85,11 @@
             "type": "string"
           },
           "reference": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "status": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "tranche_reference": {
@@ -140,9 +143,11 @@
             "type": "string"
           },
           "kind": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "reference": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "spent_on": {
@@ -151,6 +156,7 @@
             "type": "string"
           },
           "status": {
+            "pattern": "^\\S+$",
             "type": "string"
           }
         },
@@ -219,12 +225,14 @@
             "type": "string"
           },
           "reference": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "source": {
             "type": "string"
           },
           "status": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "unallocated": {
@@ -408,6 +416,7 @@
             "type": "string"
           },
           "status": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "year": {
@@ -481,6 +490,7 @@
             "type": "integer"
           },
           "name": {
+            "pattern": "\\S",
             "type": "string"
           },
           "span_years": {
@@ -492,6 +502,7 @@
             "type": "integer"
           },
           "status": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "years_budgeted": {
@@ -608,6 +619,7 @@
             "type": "string"
           },
           "reference": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "reliability_points": {
@@ -626,6 +638,7 @@
             "type": "integer"
           },
           "status": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "target_year": {
@@ -634,6 +647,7 @@
             "type": "integer"
           },
           "title": {
+            "pattern": "\\S",
             "type": "string"
           }
         },
@@ -698,6 +712,7 @@
             "type": "string"
           },
           "reference": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "risk_points": {
@@ -750,12 +765,14 @@
             "type": "string"
           },
           "reference": {
+            "pattern": "^\\S+$",
             "type": "string"
           },
           "section": {
             "type": "string"
           },
           "status": {
+            "pattern": "^\\S+$",
             "type": "string"
           }
         },
