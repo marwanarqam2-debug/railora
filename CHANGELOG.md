@@ -6,6 +6,34 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.78.0] - 2023-12-26
+
+### Added
+
+- Six new data-quality coherence families judged from the live
+  schema: inverted date windows and invalid `*_at` timestamps
+  as errors; negative measures, percent bounds, blank
+  `name`/`title` labels and implausible calendar years as
+  warnings. A `railora data-quality --catalogue` flag lists
+  every family with its severity and plain meaning.
+- Diagnostics bundle depth: the storage section states the
+  index estate (explicit indexes versus UNIQUE autoindexes,
+  most-indexed tables) and the schema shape (column totals,
+  keyed registers, widest tables); the audit section states
+  the trail's first stamp and distinct action count.
+- Contract validation depth: spaced or blank
+  `reference`/`status`/`kind` tokens, blank labels, negative
+  seat/gauge/hour measures and bare dates in `*_at` fields are
+  refused, mirrored in the published JSON Schemas; duplicate
+  natural keys inside one payload array are stated at the
+  later row.
+- CLI dispatch suites for the depot, energy, inspection,
+  disruption and asset groups, plus architecture layering
+  guards pinning the contract/storage leaves, forbidding
+  entry-point imports, and requiring every dispatch and
+  parser group to be reachable from its table.
+
+
 ## [0.77.0] - 2023-12-26
 
 ### Added
