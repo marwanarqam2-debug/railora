@@ -475,22 +475,32 @@ def worst_tables(findings: list[values.Report], *, limit: int = 10) -> list[valu
 
 
 def report(
-    store: Store, *, min_severity: str = "warning", check: str | None = None
+    store: Store,
+    *,
+    min_severity: str = "warning",
+    check: str | None = None,
+    table: str | None = None,
 ) -> values.Report:
     """Every family's findings, summarised by severity.
 
     ``min_severity="error"`` drops warnings from the findings list
     for a probe that only branches on hard incoherence, and
     ``check`` narrows the findings to one named family for an
-    operator repairing that family; the summary, the per-check
-    catalogue and the worst-table roll-up always count every
-    family, so filtering never hides that other findings exist.
+    operator repairing that family, and ``table`` narrows them
+    to one register for an operator repairing that register;
+    the summary, the per-check catalogue and the worst-table
+    roll-up always count every family, so filtering never
+    hides that other findings exist. An unknown table is a
+    validation error, not an empty answer: a mistyped register
+    name must not read as a clean register.
     """
     if min_severity not in SEVERITIES:
         raise ValidationError(f"min_severity must be one of {', '.join(SEVERITIES)}")
     if check is not None and check not in check_names():
         raise ValidationError(f"check must be one of {', '.join(check_names())}")
     schema = _schema(store)
+    if table is not None and table not in schema:
+        raise ValidationError(f"table must be a register in this database, got {table}")
     findings: list[values.Report] = []
     totals = {"error": 0, "warning": 0}
     for family, severity, runner in FAMILIES:
@@ -505,6 +515,7 @@ def report(
         for finding in findings
         if (min_severity == "warning" or finding["severity"] == "error")
         and (check is None or finding["check"] == check)
+        and (table is None or finding["table"] == table)
     ]
     return {
         "tables_scanned": len(schema),
@@ -516,6 +527,7 @@ def report(
         "partial": totals["error"] > 0,
         "min_severity": min_severity,
         "check": check,
+        "table": table,
         "by_check": by_check(findings),
         "worst_tables": worst_tables(findings),
         "findings": visible,

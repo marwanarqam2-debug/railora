@@ -32,7 +32,9 @@ def _dispatch(args: argparse.Namespace) -> Handler:
     if args.command == "data-quality":
         if args.catalogue:
             return lambda _a, _s: data_quality.catalogue()
-        return lambda a, s: data_quality.report(s, min_severity=a.min_severity, check=a.check)
+        return lambda a, s: data_quality.report(
+            s, min_severity=a.min_severity, check=a.check, table=a.table
+        )
     if args.command == "init":
         return lambda _a, s: {
             "database": str(s.path),
