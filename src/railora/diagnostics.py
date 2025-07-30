@@ -200,13 +200,17 @@ def checks(
 def report(store: Store, *, on_date: str | None = None) -> values.Report:
     """The whole bundle: health, tables, export identity, contracts.
 
-    ``partial`` is true when health is degraded or the
-    cross-register data-quality checks find errors, so the CLI
-    exit status follows the same partial-answer rule as every
+    The coherence catalogue counts ride beside the findings:
+    a bundle whose family count differs from the reader's build
+    was judged by different questions, and its clean verdict
+    does not transfer. ``partial`` is true when health is
+    degraded or the cross-register data-quality checks find
+    errors, so the CLI exit status follows the same partial-answer rule as every
     other report and a probe can branch on it without parsing
     the bundle. Warning counts alone do not degrade it: open
     work is operations, not ill health.
     """
+    catalogue = data_quality.catalogue()
     health = observability.health(store, on_date=on_date)
     tables = table_counts(store)
     export = export_summary(store)
@@ -229,6 +233,11 @@ def report(store: Store, *, on_date: str | None = None) -> values.Report:
         "audit": audit,
         "storage": storage,
         "data_quality": quality,
+        "coherence_catalogue": {
+            "families": catalogue["count"],
+            "error_families": catalogue["errors"],
+            "warning_families": catalogue["warnings"],
+        },
         "checks": checks(health, tables, export, quality, storage, audit),
         "logging": {
             "format": "json-lines",

@@ -130,22 +130,20 @@ TIMESTAMP_RANGE_PAIRS = (
 
 def inverted_timestamp_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Stored instant pairs whose end precedes their start."""
-    return _count_family(
-        store,
-        [
-            (
-                table,
-                f"{start}..{end}",
-                f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
-                f'AND datetime("{start}") IS NOT NULL '
-                f'AND datetime("{end}") IS NOT NULL '
-                f'AND datetime("{start}") > datetime("{end}")',
-            )
-            for start, end in TIMESTAMP_RANGE_PAIRS
-            for table, columns in schema.items()
-            if start in columns and end in columns
-        ],
-    )
+    specs = [
+        (
+            table,
+            f"{start}..{end}",
+            f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL '
+            f'AND datetime("{start}") IS NOT NULL '
+            f'AND datetime("{end}") IS NOT NULL '
+            f'AND datetime("{start}") > datetime("{end}")',
+        )
+        for start, end in TIMESTAMP_RANGE_PAIRS
+        for table, columns in schema.items()
+        if start in columns and end in columns
+    ]
+    return _count_family(store, specs)
 
 
 def sequence_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
