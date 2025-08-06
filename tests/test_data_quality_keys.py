@@ -40,7 +40,7 @@ class DuplicateKeyTests(ServiceTestCase):
 
 class InvertedTimestampTests(ServiceTestCase):
     def test_resolution_before_report_is_an_error(self) -> None:
-        incident = self.report("signal", "major", 12, "signal failure")
+        incident = self.report("signal", "major", 12, "points failure at the junction")
         self.corrupt()
         self.store.execute(
             "UPDATE incidents SET reported_at = '2026-12-24T10:00:00+00:00', "
@@ -60,7 +60,7 @@ class InvertedTimestampTests(ServiceTestCase):
         self.assertEqual(findings_for(self, "inverted_timestamp_range"), [])
 
     def test_equal_instants_are_not_inverted(self) -> None:
-        incident = self.report("signal", "major", 12, "signal failure")
+        incident = self.report("signal", "minor", 3, "signal check")
         self.corrupt()
         stamp = "2026-12-24T10:00:00+00:00"
         self.store.execute(

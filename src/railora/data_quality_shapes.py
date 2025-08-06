@@ -43,6 +43,11 @@ def padded_identifier_checks(store: Store, schema: dict[str, list[str]]) -> list
     )
 
 
+def _blank_text(column: str) -> str:
+    """Present but blank: the spelling both blank families judge."""
+    return f'"{column}" IS NOT NULL AND trim("{column}") = \'\''
+
+
 def blank_actor_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Actor columns filled in with blank text.
 
@@ -56,10 +61,7 @@ def blank_actor_checks(store: Store, schema: dict[str, list[str]]) -> list[value
     redaction rather than corruption.
     """
     return _shaped_family(
-        store,
-        schema,
-        matches=lambda column: column.endswith("_by"),
-        predicate=lambda column: f'"{column}" IS NOT NULL AND trim("{column}") = \'\'',
+        store, schema, matches=lambda column: column.endswith("_by"), predicate=_blank_text
     )
 
 
@@ -72,16 +74,13 @@ def blank_actor_checks(store: Store, schema: dict[str, list[str]]) -> list[value
 CLASSIFICATION_SUFFIXES = ("_kind", "_category", "_severity")
 
 
+def _is_classification(column: str) -> bool:
+    return column in ("kind", "category", "severity") or column.endswith(CLASSIFICATION_SUFFIXES)
+
+
 def blank_classification_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Kind, category and severity columns blank but present."""
-    return _shaped_family(
-        store,
-        schema,
-        matches=lambda column: (
-            column in ("kind", "category", "severity") or column.endswith(CLASSIFICATION_SUFFIXES)
-        ),
-        predicate=lambda column: f'"{column}" IS NOT NULL AND trim("{column}") = \'\'',
-    )
+    return _shaped_family(store, schema, matches=_is_classification, predicate=_blank_text)
 
 
 def duplicate_key_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -179,6 +178,16 @@ WHOLE_SHARE_TENTHS = (
     "target_ppm_tenths",
     "target_right_time_tenths",
 )
+
+
+def _is_scaled_tenths(column: str) -> bool:
+    return column.endswith("_tenths") and not column.startswith(SIGNED_TENTHS_PREFIX)
+
+
+def _tenths_bound(column: str) -> str:
+    if column in WHOLE_SHARE_TENTHS:
+        return f'"{column}" < 0 OR "{column}" > 1000'
+    return f'"{column}" < 0'
 
 
 def tenths_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:

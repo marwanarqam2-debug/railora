@@ -39,12 +39,12 @@ class TableFilterTests(ServiceTestCase):
     def test_table_flag_through_the_cli(self) -> None:
         self.corrupt_two_registers()
         status, payload = self.run_cli("data-quality", "--table", "stations")
-        self.assertEqual(status, 1)
+        self.assertEqual(status, 1, payload)
         findings = payload["findings"]
         assert isinstance(findings, list)
         self.assertTrue(all(f["table"] == "stations" for f in findings))
         status, payload = self.run_cli("data-quality", "--table", "stationz")
-        self.assertEqual(status, 2)
+        self.assertEqual(status, 2, payload)
 
 
 if __name__ == "__main__":

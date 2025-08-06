@@ -51,26 +51,27 @@ def parser_surface() -> dict[str, set[str]]:
 
 
 class DispatchParityTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.surface = parser_surface()
+
     def test_every_group_leaf_has_a_handler(self) -> None:
-        surface = parser_surface()
-        for group, leaves in surface.items():
+        for group, leaves in self.surface.items():
             if leaves:
                 self.assertEqual(set(COMMANDS[group]), leaves, group)
 
     def test_no_dispatch_group_is_undeclared(self) -> None:
-        surface = parser_surface()
-        self.assertEqual(set(COMMANDS), {g for g, leaves in surface.items() if leaves})
+        declared = {g for g, leaves in self.surface.items() if leaves}
+        self.assertEqual(set(COMMANDS), declared)
 
     def test_hand_wired_commands_are_exactly_the_named_set(self) -> None:
-        surface = parser_surface()
-        leafless = {group for group, leaves in surface.items() if not leaves}
+        leafless = {group for group, leaves in self.surface.items() if not leaves}
         self.assertEqual(leafless, HAND_WIRED)
 
     def test_surface_is_the_whole_cli(self) -> None:
-        surface = parser_surface()
-        total_leaves = sum(len(leaves) for leaves in surface.values())
+        total_leaves = sum(len(leaves) for leaves in self.surface.values())
         self.assertGreater(total_leaves, 1000)
-        self.assertGreater(len(surface), 50)
+        self.assertGreater(len(self.surface), 50)
 
 
 if __name__ == "__main__":

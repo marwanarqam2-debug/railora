@@ -30,8 +30,10 @@ class LoyaltyCliTests(TicketingTestCase):
     def test_enrol_earn_balance_and_report(self) -> None:
         member = self.enrol()
         self.assertEqual(member["code"], "MEM1")
-        ticket = self.sell()
-        earned = self.cli_ok("loyalty", "earn", "MEM1", ticket.reference, "--earned-on", DAY)
+        credited_ticket = self.sell()
+        earned = self.cli_ok(
+            "loyalty", "earn", "MEM1", credited_ticket.reference, "--earned-on", DAY
+        )
         self.assertGreater(int(earned["points_credited"]), 0)  # type: ignore[arg-type]
         balance = self.cli_ok("loyalty", "balance", "MEM1", "--on", DAY)
         self.assertEqual(balance["balance_points"], earned["points_credited"])

@@ -29,14 +29,14 @@ class JourneyCliTests(ServiceTestCase):
         )
         self.assertEqual(payload["itineraries"], [])
         status, _payload = self.run_cli("journey", "ALP", "ALP", DAY)
-        self.assertEqual(status, 2)
+        self.assertEqual(status, 2, "same-station journey is unusable input")
 
     def test_route_leaf_states_the_shortest_path(self) -> None:
         route = self.cli_ok("route", "ALP", "CRD")
         self.assertEqual(route["stations"], ["ALP", "BRK", "CRD"])
         self.assertGreater(int(route["distance_m"]), 0)  # type: ignore[arg-type]
         status, _payload = self.run_cli("route", "ALP", "ZZZ")
-        self.assertEqual(status, 1)
+        self.assertEqual(status, 1, "unknown station is a negative answer")
 
 
 class BackupCliTests(ServiceTestCase):
@@ -51,7 +51,7 @@ class BackupCliTests(ServiceTestCase):
         target = Path(self.tmp.name) / "copy.db"
         self.cli_ok("backup", str(target))
         status, _payload = self.run_cli("backup", str(target))
-        self.assertNotEqual(status, 0)
+        self.assertNotEqual(status, 0, "backup must not overwrite silently")
 
 
 if __name__ == "__main__":

@@ -16,8 +16,7 @@ from railora_fixtures import ServiceTestCase
 
 class DiagnosticsCatalogueTests(ServiceTestCase):
     def test_bundle_states_family_counts(self) -> None:
-        bundle = diagnostics.report(self.store)
-        summary = bundle["coherence_catalogue"]
+        summary = diagnostics.report(self.store)["coherence_catalogue"]
         assert isinstance(summary, dict)
         catalogue = data_quality.catalogue()
         self.assertEqual(summary["families"], catalogue["count"])
@@ -25,9 +24,27 @@ class DiagnosticsCatalogueTests(ServiceTestCase):
             int(summary["error_families"]) + int(summary["warning_families"]),
             int(summary["families"]),
         )
-        quality = bundle["data_quality"]
+        quality = diagnostics.report(self.store)["data_quality"]
         assert isinstance(quality, dict)
         self.assertEqual(quality["checks_run"], summary["families"])
+
+    def test_wiring_verdict_counts_declared_references(self) -> None:
+        bundle = diagnostics.report(self.store)
+        verdicts = {entry["check"]: entry for entry in bundle["checks"]}  # type: ignore[union-attr]
+        wiring = verdicts["foreign_key_wiring"]
+        self.assertTrue(wiring["ok"])
+        self.assertIn("declared references from", str(wiring["detail"]))
+        self.assertIn("parents", str(wiring["detail"]))
+
+    def test_wiring_verdict_absent_without_an_estate(self) -> None:
+        health = {"integrity": "ok", "schema_version": 1, "warnings": {}}
+        tables = {"stations": 3}
+        export = {"payload_sha256": "abc", "rows": 3}
+        verdicts = diagnostics.checks(health, tables, export)
+        names = [entry["check"] for entry in verdicts]
+        self.assertNotIn("foreign_key_wiring", names)
+        self.assertIn("integrity", names)
+        self.assertIn("export_identity", names)
 
     def test_shape_families_publish_zero_gauges(self) -> None:
         text = observability.metrics_text(self.store)

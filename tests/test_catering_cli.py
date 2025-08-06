@@ -33,8 +33,8 @@ class CateringCliTests(TicketingTestCase):
 
     def place_stocked_order(self) -> str:
         self.stock_menu()
-        ticket = self.sell()
-        placed = self.cli_ok("catering", "order-place", ticket.reference, "--placed-on", DAY)
+        sold_ticket = self.sell()
+        placed = self.cli_ok("catering", "order-place", sold_ticket.reference, "--placed-on", DAY)
         reference = str(placed["reference"])
         self.cli_ok("catering", "line-add", reference, "TEA", "--qty", "2")
         detail = self.cli_ok("catering", "line-add", reference, "SAND")
@@ -79,8 +79,8 @@ class CateringCliTests(TicketingTestCase):
         self.assertEqual([order["reference"] for order in orders], [reference])
 
     def test_cancel_and_reporting_leaves(self) -> None:
-        reference = self.place_stocked_order()
-        cancelled = self.cli_ok("catering", "order-cancel", reference)
+        order_ref = self.place_stocked_order()
+        cancelled = self.cli_ok("catering", "order-cancel", order_ref)
         self.assertEqual(cancelled["status"], "cancelled")
         report = self.cli_ok("catering", "report", "--from", DAY, "--to", DAY)
         self.assertIn("cancelled", str(report))

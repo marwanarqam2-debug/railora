@@ -45,9 +45,9 @@ class BlankActorTests(ServiceTestCase):
         self.store.execute("UPDATE stations SET created_by = '  ' WHERE code = 'ALP'")
         found = findings_for(self, "blank_actor")
         assert any(f["table"] == "stations" and f["column"] == "created_by" for f in found)
-        report = data_quality.report(self.store)
-        assert report["errors"] == 0
-        assert report["partial"] is False
+        whole = data_quality.report(self.store)
+        assert whole["errors"] == 0
+        assert whole["partial"] is False
 
     def test_null_actor_is_an_honest_absence(self) -> None:
         # The seeded registers carry unset *_by columns (an
