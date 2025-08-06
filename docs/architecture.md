@@ -55,7 +55,18 @@ each with its one signed exception named.
 Inverted date windows and invalid timestamps join the error
 families; negative measures, percent bounds, blank labels and
 implausible years join the warnings, each judged from the column
-shape alone. The diagnostics storage summary states the index
+shape alone. Spelling families live in their own module beside
+the reference families: padded identifiers, duplicate natural
+keys and inverted instant pairs are errors; blank actors, blank
+classifications, non-positive sequences and out-of-range scaled
+tenths are warnings, each signed exception named where it is
+declared. The family table extends itself from the shape
+module's declared tuple, so the catalogue, the metrics gauges
+and the report can never disagree about which families run.
+Diagnostics composes the catalogue counts and the foreign-key
+estate into the bundle without importing any register: wiring
+is read from schema declarations, coherence from counts, and
+neither judgement depends on the registers it judges. The diagnostics storage summary states the index
 estate beside pages and schema objects, and the audit summary
 the trail's span and action breadth. The contract judge refuses
 spaced reference/status/kind tokens, blank labels, negative

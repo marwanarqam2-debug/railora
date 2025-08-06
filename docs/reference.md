@@ -93,6 +93,89 @@ absence, and a `worst_tables` roll-up ranking registers by
 errors then issues. `--check FAMILY` narrows the findings
 list to one family while the totals, catalogue and roll-up
 still count every family; an unknown family is refused.
+`--table REGISTER` narrows the findings to one register for an
+operator repairing that register, with the same whole-database
+totals; an unknown register name is refused rather than answered
+empty, so a mistyped name cannot read as a clean register.
+`--catalogue` lists every family with its severity and plain
+meaning without scanning, for a probe author wiring an alert per
+family or an operator handed a family name in a bug report.
+
+Shape families judge how a stored value is spelled. A code or
+reference padded with surrounding whitespace is an error: it is
+not blank, so it passes every presence check, yet no lookup
+spelled without the padding will ever address the row. Rows
+sharing a code or reference with another row in the same
+register are errors counted per twin, because a restore that
+dropped the unique index leaves every lookup answering with
+whichever row is visited first. Instant pairs whose end
+precedes their start -- a resolution before its report, an
+update before its creation -- are errors beside the inverted
+date windows, with an unset end still a stated fact. Actor
+columns filled in with blank text are warnings: a null
+`approved_by` says the approval has not happened, while a blank
+one claims somebody acted and refuses to say who. Kind,
+category and severity columns recorded as blank text are
+warnings for the same reason, beside the blank name/title
+labels. Sequence numbers at or below zero cannot be ordered
+and are warnings, as are negative scaled tenths and
+punctuality shares over 1000 tenths; temperature tenths are
+signed by design and never flagged. Negative lengths in
+metres join the negative-measure family.
+
+The diagnostics bundle states the coherence catalogue counts
+beside the findings -- how many families judged the database,
+split by severity -- so a clean verdict from a build that asked
+different questions does not silently transfer. Its storage
+section states the foreign-key estate: declared references,
+child and parent register counts, the most-referenced
+registers, and the delete rules, so a restore that rebuilt
+tables without their references differs visibly while every
+row count still matches. The checklist carries a
+`foreign_key_wiring` verdict that fails only when no reference
+is declared at all.
+
+The full family catalogue, in report order. Errors make the
+answer partial; warnings never do.
+
+| family | severity | judges |
+| --- | --- | --- |
+| `blank_code` | error | natural-key codes blank or whitespace |
+| `blank_status` | error | lifecycle statuses blank |
+| `blank_reference` | error | public references blank |
+| `orphan_station_code` | error | `station_code` naming no station |
+| `orphan_service_code` | error | `service_code` naming no service |
+| `orphan_route_station` | error | role-spelled station references |
+| `orphan_register_code` | error | register references naming no row |
+| `invalid_date` | error | stored dates that are not ISO dates |
+| `inverted_date_range` | error | date windows ending before they start |
+| `invalid_timestamp` | error | `*_at` stamps no parser can read |
+| `negative_money` | warning | negative never-negative money |
+| `negative_minutes` | warning | negative minutes, signed delay excepted |
+| `basis_points_out_of_range` | warning | shares outside 0..10000 |
+| `negative_measure` | warning | negative counts, weights, lengths |
+| `percent_out_of_range` | warning | negative or over-whole percents |
+| `blank_label` | warning | blank `name` or `title` labels |
+| `implausible_year` | warning | years outside 1800..2200 |
+| `padded_identifier` | error | codes/references padded with whitespace |
+| `blank_actor` | warning | actor columns blank but present |
+| `blank_classification` | warning | kind/category/severity blank |
+| `duplicate_key` | error | rows sharing a code or reference |
+| `inverted_timestamp_range` | error | instant pairs ending before they start |
+| `non_positive_sequence` | warning | sequence numbers at or below zero |
+| `tenths_out_of_range` | warning | negative or over-whole scaled tenths |
+| `foreign_key` | error | SQLite foreign-key violations |
+
+Every family is stated in `by_check` even at zero, and every
+family publishes a `railora_data_quality_by_check` gauge at
+zero, so a family that stops running is a shape change, not a
+silent clean bill. Findings name the table and column and
+count the rows; they never carry row contents, so the report
+is safe to paste beside the diagnostics bundle in a bug
+report. The summary counts (`errors`, `warnings`, `issues`)
+always describe the whole database, whatever `--check`,
+`--table` or `--min-severity` narrowed the findings list to,
+and `partial` follows the error total alone.
 
 ## station
 
