@@ -48,6 +48,8 @@ FAMILY_DESCRIPTIONS = {
     "inverted_timestamp_range": "instant pairs whose end precedes their start",
     "non_positive_sequence": "sequence numbers at or below zero in ordered registers",
     "tenths_out_of_range": "negative scaled tenths, and punctuality shares over the whole",
+    "blank_reason": "reason columns recorded as blank text, so the decision is unjustified",
+    "blank_owner": "owner columns recorded as blank text, so the work belongs to nobody",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

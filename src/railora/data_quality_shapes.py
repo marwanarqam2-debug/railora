@@ -206,6 +206,40 @@ def tenths_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Rep
     )
 
 
+
+def blank_reason_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Reason columns filled in with blank text.
+
+    A null ``void_reason`` beside a live row is a stated fact:
+    nothing was voided. A blank-string reason beside a voided
+    row is a decision whose justification was recorded as
+    nothing, and every later audit of why the work stopped
+    reads an empty answer. Warning, like the blank actor: the
+    row is addressable, only its justification is missing.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column == "reason" or column.endswith("_reason"),
+        predicate=_blank_text,
+    )
+
+
+def blank_owner_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Owner columns filled in with blank text.
+
+    An unowned register row (null owner) is work awaiting an
+    owner, stated honestly. A blank owner claims ownership by
+    nobody: escalation lists group it apart from both the owned
+    rows and the honestly unowned ones, so it falls out of
+    every queue an operator actually reads. Warning for the
+    same reason as the blank actor beside it.
+    """
+    return _shaped_family(
+        store, schema, matches=lambda column: column == "owner", predicate=_blank_text
+    )
+
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -218,4 +252,6 @@ SHAPE_FAMILIES = (
     ("inverted_timestamp_range", "error", inverted_timestamp_checks),
     ("non_positive_sequence", "warning", sequence_checks),
     ("tenths_out_of_range", "warning", tenths_checks),
+    ("blank_reason", "warning", blank_reason_checks),
+    ("blank_owner", "warning", blank_owner_checks),
 )
