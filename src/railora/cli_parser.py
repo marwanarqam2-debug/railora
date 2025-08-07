@@ -79,6 +79,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="narrow findings to one check family (totals still count every family)",
     )
     quality_cmd.add_argument(
+        "--table",
+        default=None,
+        help="narrow findings to one register (totals still count every register)",
+    )
+    quality_cmd.add_argument(
         "--catalogue",
         action="store_true",
         help="list every check family with its severity and meaning, without scanning",

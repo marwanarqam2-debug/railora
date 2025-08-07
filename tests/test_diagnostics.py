@@ -82,6 +82,7 @@ class DiagnosticsTests(ServiceTestCase):
                 "warnings",
                 "data_quality",
                 "storage",
+                "foreign_key_wiring",
                 "audit_trail",
             ],
         )

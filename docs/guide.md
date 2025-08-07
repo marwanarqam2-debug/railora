@@ -384,6 +384,40 @@ storage section also states the index estate -- explicit indexes
 told apart from UNIQUE autoindexes, and the most-indexed tables --
 and its audit section the trail's first and last stamps and
 distinct action count, still without actor names.
+Shape families catch the quieter corruptions: a code padded
+with spaces that no lookup will match, two rows sharing one
+reference after a restore dropped its unique index, a
+resolution stamped before its report, an actor column filled
+in with blank text, a sequence number of zero, a punctuality
+share larger than the whole service. Errors exit 1 like the
+rest; warnings name the register that must confirm them.
+Narrow the findings to the register being repaired, or list
+the catalogue itself to see every question the report asks
+before deciding which one to answer first. The diagnostics
+bundle also states how many families judged it and how the
+registers are wired together, so two bundles can be compared
+question by question, not just row by row.
+
+Reading a coherence report takes a minute. The summary says
+how many errors and warnings the whole database holds; the
+`by_check` catalogue states every family, including the clean
+ones, so absence never has to be interpreted; `worst_tables`
+ranks the registers carrying the most incoherence, errors
+first, which is where repairs start. Each finding names a
+table, a column and a count -- never the rows themselves --
+so the report can be shared before anyone decides who may
+see the underlying data. Narrowing by family or by register
+changes only the findings list, never the totals, so a
+repair session can watch its own progress against the whole
+database it is fixing. The catalogue listing answers the
+prior question -- what is being judged, and which findings
+can make the answer partial -- without scanning anything,
+which is the right first step when a family name arrives in
+a bug report from a different build. Together with the
+diagnostics bundle, which states the family counts and the
+foreign-key wiring beside the row counts, two installs can
+be compared honestly: same questions, same wiring, then the
+same or different answers.
 
 Metrics are Prometheus text gauges. `--log-level info` writes one
 structured JSON line per command to stderr, with stable fields

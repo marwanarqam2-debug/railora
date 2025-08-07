@@ -112,7 +112,20 @@ making it partial. Start repairs from the report's
 `worst_tables` roll-up, and narrow the findings to one family
 with `--check FAMILY` while working through it; the totals
 keep counting every family, so progress on one cannot hide
-another.
+another. Narrow by register with `--table REGISTER` when one
+team owns the repair, and read `--catalogue` before wiring an
+alert: it states which families can make the answer partial.
+Padded identifiers and duplicate keys are repaired by renaming
+to the spelling every reference already uses, never by editing
+the references to match the padding. A blank actor is repaired
+from the audit trail or left as a stated redaction; do not
+invent an actor to silence the warning. Inverted instant pairs
+usually mean a clock or timezone fault at write time, so check
+the neighbouring rows before swapping the stamps. The bundle's
+foreign-key estate is the first comparison after a restore: if
+the declaration count fell while row counts held, the restore
+rebuilt tables without their references and the coherence
+errors that follow are symptoms, not the fault.
 Inverted validity/period windows and stamps no ISO parser can
 read are errors in the same catalogue; negative measures,
 impossible percents, blank labels and implausible years are
@@ -143,3 +156,46 @@ JSON object per command, with `command`, `command_id`, `actor`,
 lines in the collected stream. The human-readable error line
 stays on stderr beside the JSON line, and stdout keeps only the
 command result, so pipelines are unaffected.
+
+## Coherence repair playbook
+
+Work errors before warnings, and one register at a time:
+`--table REGISTER` keeps the whole-database totals in view
+while the findings list shows only the register being
+repaired, so progress is measured against the real total.
+Blank keys, references and statuses mean the row cannot be
+addressed or stated; restore the value from the audit trail
+or the source system, never invent one to silence the check.
+Orphan references mean the pointed-at row is missing or was
+renamed; repair the target register first, then re-run,
+because one restored station can clear findings in a dozen
+registers at once. Duplicate keys and padded identifiers are
+identity faults: pick the spelling every existing reference
+uses, rename the twin or trim the padding, and only then
+rebuild any unique index the restore dropped. Inverted date
+windows and instant pairs are usually clock, timezone or
+import-mapping faults; check neighbouring rows from the same
+source before swapping a single pair, or the next import
+recreates the fault. Invalid dates and timestamps should be
+re-parsed from the source value where it survives; where it
+does not, blanking the field is more honest than guessing,
+because absence is a stated fact and a guessed date is not.
+
+Warnings are confirmations, not repairs. Negative money,
+measures, minutes, percents and tenths each have a signed
+neighbour the catalogue deliberately does not flag, so a
+warning means the owning register must say whether a signed
+correction was intended; record that decision where the next
+operator will find it, or the same warning is re-litigated
+after every restore. Blank actors and classifications are
+attribution gaps: fill them from the audit trail when it
+names the actor, and leave them blank when the blank was a
+redaction. Implausible years and non-positive sequences are
+ordering faults in registers that sort or span by those
+values; fix the value, not the sort.
+
+After any repair, re-run the whole report, not only the
+narrowed findings: totals that fell by exactly the repaired
+count, with no family rising, is the evidence the repair
+landed. Alert on the error gauge, dashboard the warning
+gauge, and treat a missing series as a broken scrape.

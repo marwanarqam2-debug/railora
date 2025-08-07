@@ -6,6 +6,28 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.79.0] - 2023-12-26
+
+### Added
+
+- Data-quality shape families judged from the live schema:
+  identifier, actor, key and bound shapes (metre, sequence and
+  tenths bounds, duplicate keys, inverted instants) with
+  corruption and honest-absence coverage, plus a
+  `railora data-quality --table` filter narrowing findings to
+  one register with its own totals.
+- Diagnostics depth: the coherence catalogue counts and
+  shape-family gauges in the bundle, the foreign-key estate
+  ranking in the storage section, and a foreign-key wiring
+  verdict in the checklist.
+- CLI dispatch suites for catering, commercial loyalty and
+  inventory, journey, route and backup, and a parser/dispatch
+  leaf parity guard in the architecture suite.
+- Documentation: shape families, the table filter and a repair
+  playbook across the guide, reference, runbook and
+  architecture notes.
+
+
 ## [0.78.0] - 2023-12-26
 
 ### Added

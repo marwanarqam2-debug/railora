@@ -134,6 +134,43 @@ def schema_shape(store: Store) -> values.Report:
     }
 
 
+def foreign_key_estate(store: Store) -> values.Report:
+    """How the registers are wired together, declaration by declaration.
+
+    Schema shape counts columns; this counts the references
+    between registers -- how many foreign keys the build
+    declares, how many tables carry one, which registers are
+    pointed at most, and how the delete rules fall. A restore
+    that rebuilt tables without their references answers
+    differently here while every row count still matches, and
+    that difference is the first thing a support paste should
+    show. Declarations only: whether the stored rows honour
+    them is the coherence report's foreign-key family.
+    """
+    declarations = 0
+    children: set[str] = set()
+    parents: dict[str, int] = {}
+    delete_rules: dict[str, int] = {}
+    for table in store.table_names():
+        for row in store.fetchall(f'PRAGMA foreign_key_list("{table}")'):
+            declarations += 1
+            children.add(table)
+            parent = str(row["table"])
+            parents[parent] = parents.get(parent, 0) + 1
+            rule = str(row["on_delete"]).lower()
+            delete_rules[rule] = delete_rules.get(rule, 0) + 1
+    most_referenced = sorted(parents.items(), key=lambda item: (-item[1], item[0]))[:5]
+    return {
+        "declarations": declarations,
+        "child_tables": len(children),
+        "parent_tables": len(parents),
+        "most_referenced": [
+            {"table": table, "references": count} for table, count in most_referenced
+        ],
+        "on_delete": dict(sorted(delete_rules.items())),
+    }
+
+
 def largest_tables(counts: dict[str, int], *, limit: int = 10) -> list[values.Report]:
     """The tables carrying the most rows, with their share.
 
@@ -173,6 +210,7 @@ def summary(store: Store, counts: dict[str, int]) -> values.Report:
         "schema_objects": schema_objects(store),
         "indexes": index_summary(store),
         "schema_shape": schema_shape(store),
+        "foreign_keys": foreign_key_estate(store),
         "largest_tables": largest_tables(counts),
         "empty_tables": empty,
         "empty_table_count": len(empty),

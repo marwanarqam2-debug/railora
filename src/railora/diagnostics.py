@@ -129,10 +129,23 @@ def checks(
     the opposite: a data-quality error fails its check, because
     stored incoherence is exactly what a probe must not wave
     through, while quality warnings alone still pass. The
-    storage verdict fails only when the file is mostly freelist
-    -- a VACUUM is overdue, not an emergency -- and the audit
+    wiring verdict fails only when no foreign key is declared
+    at all -- a schema rebuilt without its references, however
+    healthy its rows look. The storage verdict fails only when
+    the file is mostly freelist -- a VACUUM is overdue, not an emergency -- and the audit
     verdict passes on an empty trail, which is a fresh install
-    stating itself honestly.
+    stating itself honestly. The wiring verdict sits after the
+    storage verdict because the two answer different questions
+    about the same file: storage asks whether the bytes are
+    healthy, wiring asks whether the schema still declares the
+    references the registers were written against. A bundle can
+    pass either one while failing the other, and a probe that
+    branches on the checklist should see both failures named
+    separately rather than folded into one storage answer.
+    Neither verdict inspects row contents: the counts come
+    from the schema declarations and the page statistics, so
+    the checklist stays safe to paste beside the bundle it
+    summarises, exactly like the sections it judges.
     """
     warnings = health["warnings"]
     warning_total = sum(warnings.values()) if isinstance(warnings, dict) else 0
@@ -183,6 +196,19 @@ def checks(
                 ),
             }
         )
+    estate = storage.get("foreign_keys") if storage is not None else None
+    if isinstance(estate, dict):
+        verdicts.append(
+            {
+                "check": "foreign_key_wiring",
+                "ok": int(estate["declarations"]) > 0,
+                "detail": (
+                    f"{estate['declarations']} declared references from "
+                    f"{estate['child_tables']} registers to "
+                    f"{estate['parent_tables']} parents"
+                ),
+            }
+        )
     if audit is not None:
         verdicts.append(
             {
@@ -200,13 +226,17 @@ def checks(
 def report(store: Store, *, on_date: str | None = None) -> values.Report:
     """The whole bundle: health, tables, export identity, contracts.
 
-    ``partial`` is true when health is degraded or the
-    cross-register data-quality checks find errors, so the CLI
-    exit status follows the same partial-answer rule as every
+    The coherence catalogue counts ride beside the findings:
+    a bundle whose family count differs from the reader's build
+    was judged by different questions, and its clean verdict
+    does not transfer. ``partial`` is true when health is
+    degraded or the cross-register data-quality checks find
+    errors, so the CLI exit status follows the same partial-answer rule as every
     other report and a probe can branch on it without parsing
     the bundle. Warning counts alone do not degrade it: open
     work is operations, not ill health.
     """
+    catalogue = data_quality.catalogue()
     health = observability.health(store, on_date=on_date)
     tables = table_counts(store)
     export = export_summary(store)
@@ -229,6 +259,11 @@ def report(store: Store, *, on_date: str | None = None) -> values.Report:
         "audit": audit,
         "storage": storage,
         "data_quality": quality,
+        "coherence_catalogue": {
+            "families": catalogue["count"],
+            "error_families": catalogue["errors"],
+            "warning_families": catalogue["warnings"],
+        },
         "checks": checks(health, tables, export, quality, storage, audit),
         "logging": {
             "format": "json-lines",
