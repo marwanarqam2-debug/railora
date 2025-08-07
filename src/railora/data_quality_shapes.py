@@ -206,7 +206,6 @@ def tenths_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Rep
     )
 
 
-
 def blank_reason_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Reason columns filled in with blank text.
 
@@ -240,6 +239,29 @@ def blank_owner_checks(store: Store, schema: dict[str, list[str]]) -> list[value
     )
 
 
+def padded_status_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Lifecycle statuses padded with surrounding whitespace.
+
+    A blank status is the blank family's error; this is its
+    subtler neighbour. ``' published'`` is not blank, so it
+    passes presence, yet no status filter, board grouping or
+    lifecycle transition spelled ``published`` will ever match
+    it: the row vanishes from every state-based report while
+    still counting in the register total. No domain path writes
+    a padded status -- statuses are enum spellings -- so a
+    stored one arrived by hand edit, and it is an error.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column == "status",
+        predicate=lambda column: (
+            f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
+            f'AND "{column}" <> trim("{column}")'
+        ),
+    )
+
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -254,4 +276,5 @@ SHAPE_FAMILIES = (
     ("tenths_out_of_range", "warning", tenths_checks),
     ("blank_reason", "warning", blank_reason_checks),
     ("blank_owner", "warning", blank_owner_checks),
+    ("padded_status", "error", padded_status_checks),
 )
