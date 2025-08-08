@@ -262,6 +262,33 @@ def padded_status_checks(store: Store, schema: dict[str, list[str]]) -> list[val
     )
 
 
+# Quantities and rates the measure family does not spell: a
+# scaled quantity, a per-day or per-hour rate, a power rating, a
+# component life in kilometres. Each is a magnitude by name -- a
+# negative trains-per-day or feeder capacity names nothing a
+# register can hold -- judged at warning severity beside the
+# measures, because only the owning register can say whether a
+# signed correction was intended. ``quantity_kg`` stays with the
+# measure family, whose ``_kg`` suffix already covers it.
+QUANTITY_SUFFIXES = ("_per_day", "_per_hour", "_per_leg", "_kw")
+QUANTITY_COLUMNS = ("life_km", "planned_units", "separation_wagons")
+
+
+def _is_quantity(column: str) -> bool:
+    return (
+        column.startswith("quantity_")
+        or column.endswith(QUANTITY_SUFFIXES)
+        or column in QUANTITY_COLUMNS
+    ) and not column.endswith("_kg")
+
+
+def negative_quantity_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Negative quantities, rates and power ratings."""
+    return _shaped_family(
+        store, schema, matches=_is_quantity, predicate=lambda column: f'"{column}" < 0'
+    )
+
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -277,4 +304,5 @@ SHAPE_FAMILIES = (
     ("blank_reason", "warning", blank_reason_checks),
     ("blank_owner", "warning", blank_owner_checks),
     ("padded_status", "error", padded_status_checks),
+    ("negative_quantity", "warning", negative_quantity_checks),
 )

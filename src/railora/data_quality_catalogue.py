@@ -51,6 +51,7 @@ FAMILY_DESCRIPTIONS = {
     "blank_reason": "reason columns recorded as blank text, so the decision is unjustified",
     "blank_owner": "owner columns recorded as blank text, so the work belongs to nobody",
     "padded_status": "statuses padded with whitespace no lifecycle filter will match",
+    "negative_quantity": "negative quantities, per-day rates and power ratings",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
