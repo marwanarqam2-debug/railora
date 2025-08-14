@@ -32,17 +32,17 @@ class NegativeQuantityTests(ServiceTestCase):
         ]
         self.assertEqual(
             {f["column"] for f in found},
-            {"trains_per_day", "quantity_milli_litres", "capacity_kw", "life_km"},
+            {"trains_per_day", "capacity_kw", "life_km"},
         )
 
-    def test_quantity_kg_is_judged_once_by_measures(self) -> None:
+    def test_kg_and_litre_quantities_are_judged_once_by_measures(self) -> None:
         self.scratch_rates()
         quantities = findings_for(self, "negative_quantity")
         self.assertNotIn("quantity_kg", {f["column"] for f in quantities})
         measures = [
             f for f in findings_for(self, "negative_measure") if f["table"] == "scratch_rates"
         ]
-        self.assertEqual({f["column"] for f in measures}, {"quantity_kg"})
+        self.assertEqual({f["column"] for f in measures}, {"quantity_kg", "quantity_milli_litres"})
 
     def test_zero_and_positive_quantities_are_honest(self) -> None:
         self.store.execute(

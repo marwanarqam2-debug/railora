@@ -268,8 +268,9 @@ def padded_status_checks(store: Store, schema: dict[str, list[str]]) -> list[val
 # negative trains-per-day or feeder capacity names nothing a
 # register can hold -- judged at warning severity beside the
 # measures, because only the owning register can say whether a
-# signed correction was intended. ``quantity_kg`` stays with the
-# measure family, whose ``_kg`` suffix already covers it.
+# signed correction was intended. ``quantity_kg`` and
+# ``quantity_milli_litres`` stay with the measure family, whose
+# ``_kg``/``_litres`` suffixes already cover them exactly once.
 QUANTITY_SUFFIXES = ("_per_day", "_per_hour", "_per_leg", "_kw")
 QUANTITY_COLUMNS = ("life_km", "planned_units", "separation_wagons")
 
@@ -279,7 +280,7 @@ def _is_quantity(column: str) -> bool:
         column.startswith("quantity_")
         or column.endswith(QUANTITY_SUFFIXES)
         or column in QUANTITY_COLUMNS
-    ) and not column.endswith("_kg")
+    ) and not column.endswith(("_kg", "_litres"))
 
 
 def negative_quantity_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
