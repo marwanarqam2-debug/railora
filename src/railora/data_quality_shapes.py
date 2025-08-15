@@ -290,6 +290,29 @@ def negative_quantity_checks(store: Store, schema: dict[str, list[str]]) -> list
     )
 
 
+# Register dimensions with declared bounds: a station's
+# platform count and fare zone, a section's track count. The
+# writers bound each (platforms 1..40, zone 1..99, tracks
+# 1..4), so a stored value outside its span -- zero platforms,
+# a three-digit zone, nine tracks -- arrived by hand edit and
+# silently breaks every capacity and fare judgement that reads
+# it. Warning: the row is addressable, its shape is the lie.
+DIMENSION_BOUNDS = {"platforms": (1, 40), "zone": (1, 99), "tracks": (1, 4)}
+
+
+def dimension_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Platform, zone and track counts outside declared bounds."""
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column in DIMENSION_BOUNDS,
+        predicate=lambda column: (
+            f'"{column}" < {DIMENSION_BOUNDS[column][0]} '
+            f'OR "{column}" > {DIMENSION_BOUNDS[column][1]}'
+        ),
+    )
+
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -306,4 +329,5 @@ SHAPE_FAMILIES = (
     ("blank_owner", "warning", blank_owner_checks),
     ("padded_status", "error", padded_status_checks),
     ("negative_quantity", "warning", negative_quantity_checks),
+    ("dimension_out_of_range", "warning", dimension_checks),
 )

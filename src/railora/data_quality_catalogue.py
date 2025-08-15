@@ -52,6 +52,7 @@ FAMILY_DESCRIPTIONS = {
     "blank_owner": "owner columns recorded as blank text, so the work belongs to nobody",
     "padded_status": "statuses padded with whitespace no lifecycle filter will match",
     "negative_quantity": "negative quantities, per-day rates and power ratings",
+    "dimension_out_of_range": "platform, zone or track counts outside their declared bounds",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
