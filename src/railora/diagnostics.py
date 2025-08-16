@@ -223,6 +223,30 @@ def checks(
     return verdicts
 
 
+def coherence_summary(quality: values.Report) -> values.Report:
+    """How the coherence findings spread across the catalogue.
+
+    Totals say how much incoherence exists; this says whether it
+    is one family's corruption or every family's. A bundle whose
+    worst family carries all the issues points at one damaged
+    register shape, while findings spread over most families
+    point at the restore itself -- different repairs, same
+    total. Clean families are stated, not inferred from absence,
+    for the same reason the per-check catalogue states zeros.
+    """
+    by_check = quality["by_check"]
+    entries = by_check if isinstance(by_check, list) else []
+    dirty = [entry for entry in entries if int(entry["issues"]) > 0]
+    worst = max(dirty, key=lambda entry: int(entry["issues"]), default=None)
+    return {
+        "families": len(entries),
+        "families_with_findings": len(dirty),
+        "clean_families": len(entries) - len(dirty),
+        "worst_family": worst["check"] if worst is not None else None,
+        "worst_family_issues": int(worst["issues"]) if worst is not None else 0,
+    }
+
+
 def report(store: Store, *, on_date: str | None = None) -> values.Report:
     """The whole bundle: health, tables, export identity, contracts.
 
@@ -259,6 +283,7 @@ def report(store: Store, *, on_date: str | None = None) -> values.Report:
         "audit": audit,
         "storage": storage,
         "data_quality": quality,
+        "coherence_summary": coherence_summary(quality),
         "coherence_catalogue": {
             "families": catalogue["count"],
             "error_families": catalogue["errors"],
