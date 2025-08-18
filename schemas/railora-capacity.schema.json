@@ -109,6 +109,7 @@
             "type": "integer"
           },
           "paths_per_hour": {
+            "minimum": 0,
             "type": "integer"
           },
           "period_kind": {
@@ -254,6 +255,7 @@
         "additionalProperties": false,
         "properties": {
           "added_paths_per_hour": {
+            "minimum": 0,
             "type": "integer"
           },
           "annual_benefit": {

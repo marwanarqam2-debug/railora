@@ -127,6 +127,22 @@ def semantic_problem(field: str, value: Any) -> str | None:
             return f"must be a non-negative measure, got {value}"
         if field.endswith("_m") and not field.endswith("_min") and value < 0:
             return f"must be a non-negative length in metres, got {value}"
+        # Quantities and rates are magnitudes too: a negative
+        # trains-per-day, scaled quantity or power rating names
+        # nothing a register can hold, mirroring the stored-data
+        # quantity family. ``quantity_kg``/``_litres`` already
+        # drew the measure message above.
+        if (
+            field.startswith("quantity_")
+            or field.endswith(("_per_day", "_per_hour", "_per_leg", "_kw"))
+            or field in ("life_km", "planned_units", "separation_wagons")
+        ) and value < 0:
+            return f"must be a non-negative quantity, got {value}"
+        # Register dimensions carry declared bounds, as the
+        # writers enforce them: platforms, fare zone, tracks.
+        dimension = {"platforms": (1, 40), "zone": (1, 99), "tracks": (1, 4)}.get(field)
+        if dimension is not None and not dimension[0] <= value <= dimension[1]:
+            return f"must be between {dimension[0]} and {dimension[1]}, got {value}"
         # A year field is a calendar year, not a duration: the
         # span fields are named *_years and rates *_per_year, while
         # starts_year/target_year/built_year must name a year a
@@ -333,6 +349,15 @@ def field_constraints(field: str) -> dict[str, object]:
     timestamp) are carried as ``format`` plus the shape pattern.
     """
     if field.endswith("_cents_per_year"):
+        return {"minimum": 0}
+    dimension = {"platforms": (1, 40), "zone": (1, 99), "tracks": (1, 4)}.get(field)
+    if dimension is not None:
+        return {"minimum": dimension[0], "maximum": dimension[1]}
+    if (
+        field.startswith("quantity_")
+        or field.endswith(("_per_day", "_per_hour", "_per_leg", "_kw"))
+        or field in ("life_km", "planned_units", "separation_wagons")
+    ):
         return {"minimum": 0}
     if field == "year" or (field.endswith("_year") and not field.endswith("_per_year")):
         return {"minimum": 1800, "maximum": 2200}

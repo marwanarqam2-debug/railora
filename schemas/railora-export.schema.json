@@ -66,7 +66,8 @@
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "minimum": 0
           },
           "road_code": {
             "pattern": "^\\S+$",
@@ -203,7 +204,8 @@
         "additionalProperties": false,
         "properties": {
           "capacity_kw": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0
           },
           "code": {
             "pattern": "^\\S+$",
@@ -224,7 +226,8 @@
             ]
           },
           "firm_capacity_kw": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0
           },
           "name": {
             "pattern": "\\S",
@@ -403,7 +406,8 @@
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "minimum": 0
           },
           "gust_at_least_kmh": {
             "minimum": 0,
@@ -519,7 +523,9 @@
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "minimum": 1,
+            "maximum": 4
           }
         },
         "required": [
@@ -552,7 +558,9 @@
             ]
           },
           "platforms": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40
           },
           "step_free": {
             "type": [
@@ -564,7 +572,9 @@
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "minimum": 1,
+            "maximum": 99
           }
         },
         "required": [
