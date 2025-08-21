@@ -6,6 +6,15 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.80.0] - 2023-12-26
+
+### Added
+- Data-quality families: blank reason and blank owner attribution warnings, padded lifecycle status errors, negative quantity/rate/power-rating warnings, and platform/zone/track dimension bounds, each catalogued with severity and plain meaning.
+- Diagnostics coherence summary: families with findings, clean families, and the worst family by issue count beside the catalogue counts.
+- Contract semantics for quantities and register dimensions in the validator and the published JSON Schemas, so outside consumers refuse what the importer refuses.
+- CLI dispatch suites for crew, crossings and passenger operational leaves, plus coherence, diagnostics and contract suites for the new families.
+
+
 ## [0.79.0] - 2023-12-26
 
 ### Added
