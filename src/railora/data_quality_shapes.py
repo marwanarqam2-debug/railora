@@ -313,6 +313,30 @@ def dimension_checks(store: Store, schema: dict[str, list[str]]) -> list[values.
     )
 
 
+def blank_annotation_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Note and description columns filled in with blank text.
+
+    A null note is a stated fact: nothing needed annotating. A
+    blank-string note claims an annotation was made and records
+    none of it, so the next operator reads a register that looks
+    explained and is not -- the same quiet corruption as a blank
+    reason, one register over. Descriptions are judged with the
+    notes because they play the same role at catalogue scale: a
+    fare or facility described as blank text is listed beside
+    described neighbours as if its description were merely short.
+    Warning, like the blank reason: the row stays addressable,
+    only its explanation is missing.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: (
+            column in ("note", "notes", "description") or column.endswith("_note")
+        ),
+        predicate=_blank_text,
+    )
+
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -330,4 +354,5 @@ SHAPE_FAMILIES = (
     ("padded_status", "error", padded_status_checks),
     ("negative_quantity", "warning", negative_quantity_checks),
     ("dimension_out_of_range", "warning", dimension_checks),
+    ("blank_annotation", "warning", blank_annotation_checks),
 )
