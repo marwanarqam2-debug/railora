@@ -206,6 +206,113 @@ def tenths_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Rep
     )
 
 
+def blank_reason_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Reason columns filled in with blank text.
+
+    A null ``void_reason`` beside a live row is a stated fact:
+    nothing was voided. A blank-string reason beside a voided
+    row is a decision whose justification was recorded as
+    nothing, and every later audit of why the work stopped
+    reads an empty answer. Warning, like the blank actor: the
+    row is addressable, only its justification is missing.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column == "reason" or column.endswith("_reason"),
+        predicate=_blank_text,
+    )
+
+
+def blank_owner_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Owner columns filled in with blank text.
+
+    An unowned register row (null owner) is work awaiting an
+    owner, stated honestly. A blank owner claims ownership by
+    nobody: escalation lists group it apart from both the owned
+    rows and the honestly unowned ones, so it falls out of
+    every queue an operator actually reads. Warning for the
+    same reason as the blank actor beside it.
+    """
+    return _shaped_family(
+        store, schema, matches=lambda column: column == "owner", predicate=_blank_text
+    )
+
+
+def padded_status_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Lifecycle statuses padded with surrounding whitespace.
+
+    A blank status is the blank family's error; this is its
+    subtler neighbour. ``' published'`` is not blank, so it
+    passes presence, yet no status filter, board grouping or
+    lifecycle transition spelled ``published`` will ever match
+    it: the row vanishes from every state-based report while
+    still counting in the register total. No domain path writes
+    a padded status -- statuses are enum spellings -- so a
+    stored one arrived by hand edit, and it is an error.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column == "status",
+        predicate=lambda column: (
+            f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
+            f'AND "{column}" <> trim("{column}")'
+        ),
+    )
+
+
+# Quantities and rates the measure family does not spell: a
+# scaled quantity, a per-day or per-hour rate, a power rating, a
+# component life in kilometres. Each is a magnitude by name -- a
+# negative trains-per-day or feeder capacity names nothing a
+# register can hold -- judged at warning severity beside the
+# measures, because only the owning register can say whether a
+# signed correction was intended. ``quantity_kg`` and
+# ``quantity_milli_litres`` stay with the measure family, whose
+# ``_kg``/``_litres`` suffixes already cover them exactly once.
+QUANTITY_SUFFIXES = ("_per_day", "_per_hour", "_per_leg", "_kw")
+QUANTITY_COLUMNS = ("life_km", "planned_units", "separation_wagons")
+
+
+def _is_quantity(column: str) -> bool:
+    return (
+        column.startswith("quantity_")
+        or column.endswith(QUANTITY_SUFFIXES)
+        or column in QUANTITY_COLUMNS
+    ) and not column.endswith(("_kg", "_litres"))
+
+
+def negative_quantity_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Negative quantities, rates and power ratings."""
+    return _shaped_family(
+        store, schema, matches=_is_quantity, predicate=lambda column: f'"{column}" < 0'
+    )
+
+
+# Register dimensions with declared bounds: a station's
+# platform count and fare zone, a section's track count. The
+# writers bound each (platforms 1..40, zone 1..99, tracks
+# 1..4), so a stored value outside its span -- zero platforms,
+# a three-digit zone, nine tracks -- arrived by hand edit and
+# silently breaks every capacity and fare judgement that reads
+# it. Warning: the row is addressable, its shape is the lie.
+DIMENSION_BOUNDS = {"platforms": (1, 40), "zone": (1, 99), "tracks": (1, 4)}
+
+
+def dimension_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Platform, zone and track counts outside declared bounds."""
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column in DIMENSION_BOUNDS,
+        predicate=lambda column: (
+            f'"{column}" < {DIMENSION_BOUNDS[column][0]} '
+            f'OR "{column}" > {DIMENSION_BOUNDS[column][1]}'
+        ),
+    )
+
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -218,4 +325,9 @@ SHAPE_FAMILIES = (
     ("inverted_timestamp_range", "error", inverted_timestamp_checks),
     ("non_positive_sequence", "warning", sequence_checks),
     ("tenths_out_of_range", "warning", tenths_checks),
+    ("blank_reason", "warning", blank_reason_checks),
+    ("blank_owner", "warning", blank_owner_checks),
+    ("padded_status", "error", padded_status_checks),
+    ("negative_quantity", "warning", negative_quantity_checks),
+    ("dimension_out_of_range", "warning", dimension_checks),
 )

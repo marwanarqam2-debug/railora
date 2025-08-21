@@ -121,12 +121,27 @@ labels. Sequence numbers at or below zero cannot be ordered
 and are warnings, as are negative scaled tenths and
 punctuality shares over 1000 tenths; temperature tenths are
 signed by design and never flagged. Negative lengths in
-metres join the negative-measure family.
+metres join the negative-measure family. Reason and owner
+columns blank but present are warnings beside the blank actor:
+a null reason says nothing was decided yet, a blank one is a
+decision with an empty justification, and a blank owner is work
+that falls out of every queue. A status padded with whitespace
+is an error beside the padded identifier, because no lifecycle
+filter spelled without the padding will ever match it. Negative
+quantities, per-day and per-hour rates and power ratings are
+warnings beside the measures, and platform counts, fare zones
+and track counts outside their declared spans (1..40, 1..99,
+1..4) are warnings: the row is addressable, its shape is the
+lie. The contract validator and the published JSON Schemas
+state the same quantity and dimension bounds on the way in.
 
 The diagnostics bundle states the coherence catalogue counts
 beside the findings -- how many families judged the database,
 split by severity -- so a clean verdict from a build that asked
-different questions does not silently transfer. Its storage
+different questions does not silently transfer. Its coherence
+summary states how the findings spread: families with findings,
+clean families, and the worst family by issue count, so one
+family's corruption is told apart from a damaged restore. Its storage
 section states the foreign-key estate: declared references,
 child and parent register counts, the most-referenced
 registers, and the delete rules, so a restore that rebuilt
@@ -164,6 +179,11 @@ answer partial; warnings never do.
 | `inverted_timestamp_range` | error | instant pairs ending before they start |
 | `non_positive_sequence` | warning | sequence numbers at or below zero |
 | `tenths_out_of_range` | warning | negative or over-whole scaled tenths |
+| `blank_reason` | warning | reason columns blank but present |
+| `blank_owner` | warning | owner columns blank but present |
+| `padded_status` | error | statuses padded with whitespace |
+| `negative_quantity` | warning | negative quantities, rates, power ratings |
+| `dimension_out_of_range` | warning | platforms/zone/tracks out of span |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every
