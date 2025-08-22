@@ -337,6 +337,32 @@ def blank_annotation_checks(store: Store, schema: dict[str, list[str]]) -> list[
     )
 
 
+def padded_classification_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Kind, category and severity spellings padded with whitespace.
+
+    The blank-classification family judges a classification
+    recorded as nothing; this is its subtler neighbour, beside
+    the padded status. ``' urgent'`` is not blank, so it passes
+    presence, yet no board grouping by severity, no filter
+    spelled ``urgent`` and no escalation rule keyed on the word
+    will ever match it: the row is classified in a vocabulary
+    of one. Classifications are enum spellings written without
+    padding by every domain path, so a stored padded one arrived
+    by hand edit or a damaged restore, and it is an error for
+    the same reason a padded status is: state-based reports
+    silently lose the row while register totals still count it.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=_is_classification,
+        predicate=lambda column: (
+            f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
+            f'AND "{column}" <> trim("{column}")'
+        ),
+    )
+
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -355,4 +381,5 @@ SHAPE_FAMILIES = (
     ("negative_quantity", "warning", negative_quantity_checks),
     ("dimension_out_of_range", "warning", dimension_checks),
     ("blank_annotation", "warning", blank_annotation_checks),
+    ("padded_classification", "error", padded_classification_checks),
 )

@@ -54,6 +54,7 @@ FAMILY_DESCRIPTIONS = {
     "negative_quantity": "negative quantities, per-day rates and power ratings",
     "dimension_out_of_range": "platform, zone or track counts outside their declared bounds",
     "blank_annotation": "note or description columns recorded as blank text",
+    "padded_classification": "kind, category or severity padded with whitespace",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
