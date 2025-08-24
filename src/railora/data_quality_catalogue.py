@@ -55,6 +55,7 @@ FAMILY_DESCRIPTIONS = {
     "dimension_out_of_range": "platform, zone or track counts outside their declared bounds",
     "blank_annotation": "note or description columns recorded as blank text",
     "padded_classification": "kind, category or severity padded with whitespace",
+    "inverted_span": "stop, metre, chainage or year spans ending before they start",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

@@ -363,6 +363,48 @@ def padded_classification_checks(store: Store, schema: dict[str, list[str]]) -> 
     )
 
 
+# Span pairs that are not dates, instants or clock minutes: a
+# crew link covering diagram stops, a lineside inspection
+# covering metres, an electrical section covering chainage, a
+# deferral or programme covering calendar years. The migrations
+# check each pair in the same direction, so a stored span whose
+# end precedes its start was inverted after the checks were
+# dropped. Clock-minute pairs stay out: a window may legitimately
+# run past midnight in next-day minutes, so their order is the
+# owning register's judgement, not a shape judgement.
+SPAN_PAIRS = (
+    ("from_seq", "to_seq"),
+    ("from_m", "to_m"),
+    ("start_chainage_m", "end_chainage_m"),
+    ("from_year", "to_year"),
+    ("starts_year", "ends_year"),
+)
+
+
+def inverted_span_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Stored stop, metre, chainage and year spans running backwards.
+
+    Every span report -- stops covered, metres inspected, years
+    deferred -- subtracts start from end, so an inverted span
+    yields a negative length that boards either clamp to zero,
+    hiding the work, or publish as a negative quantity. Equality
+    is not judged: a single-stop crew link is a span of one,
+    stated honestly. An unset end is likewise a stated fact in
+    registers whose span is still open.
+    """
+    specs = [
+        (
+            table,
+            f"{start}..{end}",
+            f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL AND "{end}" < "{start}"',
+        )
+        for start, end in SPAN_PAIRS
+        for table, columns in schema.items()
+        if start in columns and end in columns
+    ]
+    return _count_family(store, specs)
+
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -382,4 +424,5 @@ SHAPE_FAMILIES = (
     ("dimension_out_of_range", "warning", dimension_checks),
     ("blank_annotation", "warning", blank_annotation_checks),
     ("padded_classification", "error", padded_classification_checks),
+    ("inverted_span", "error", inverted_span_checks),
 )
