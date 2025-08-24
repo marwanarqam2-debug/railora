@@ -82,3 +82,29 @@ class BlankClassificationTests(ServiceTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PaddedClassificationTests(ServiceTestCase):
+    """A padded severity groups in a vocabulary of one."""
+
+    def test_padded_kind_and_severity_are_errors(self) -> None:
+        self.store.execute("CREATE TABLE scratch_triage (kind TEXT, severity TEXT, category TEXT)")
+        self.store.execute("INSERT INTO scratch_triage VALUES (' urgent', 'high ', 'signal')")
+        self.store.execute("INSERT INTO scratch_triage VALUES ('routine', NULL, '  ')")
+        found = [
+            f for f in findings_for(self, "padded_classification") if f["table"] == "scratch_triage"
+        ]
+        self.assertEqual({f["column"] for f in found}, {"kind", "severity"})
+        self.assertTrue(all(f["severity"] == "error" for f in found))
+        self.assertTrue(data_quality.report(self.store)["partial"])
+
+    def test_blank_classification_stays_with_the_blank_family(self) -> None:
+        self.store.execute("CREATE TABLE scratch_blank_kinds (kind TEXT, note TEXT)")
+        self.store.execute("INSERT INTO scratch_blank_kinds VALUES ('   ', 'triaged')")
+        padded = findings_for(self, "padded_classification")
+        self.assertTrue(all(f["table"] != "scratch_blank_kinds" for f in padded))
+        blank = findings_for(self, "blank_classification")
+        self.assertTrue(any(f["table"] == "scratch_blank_kinds" for f in blank))
+
+    def test_seeded_classifications_are_unpadded(self) -> None:
+        self.assertEqual(findings_for(self, "padded_classification"), [])
