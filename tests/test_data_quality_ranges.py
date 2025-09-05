@@ -57,3 +57,36 @@ class InvalidTimestampTests(ServiceTestCase):
         self.assertEqual(
             data_quality.invalid_timestamp_checks(self.store, data_quality._schema(self.store)), []
         )
+
+
+class InvertedSpanTests(ServiceTestCase):
+    """Stop, metre and year spans must not run backwards."""
+
+    def test_backwards_spans_are_errors_where_they_sit(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_spans (from_seq INTEGER, to_seq INTEGER, "
+            "from_year INTEGER, to_year INTEGER)"
+        )
+        self.store.execute("INSERT INTO scratch_spans VALUES (9, 4, 2030, 2028)")
+        self.store.execute("INSERT INTO scratch_spans VALUES (4, 4, 2028, 2030)")
+        self.store.execute("INSERT INTO scratch_spans VALUES (NULL, 7, NULL, NULL)")
+        report = data_quality.report(self.store, check="inverted_span")
+        found = [f for f in report["findings"] if f["table"] == "scratch_spans"]  # type: ignore[union-attr]
+        self.assertEqual(
+            {f["column"]: f["issues"] for f in found},
+            {"from_seq..to_seq": 1, "from_year..to_year": 1},
+        )
+        self.assertTrue(report["partial"])
+
+    def test_clock_minute_pairs_are_not_span_judged(self) -> None:
+        # A night window may run past midnight in next-day minutes;
+        # its order belongs to the owning register, not this family.
+        self.store.execute("CREATE TABLE scratch_night (start_min INTEGER, end_min INTEGER)")
+        self.store.execute("INSERT INTO scratch_night VALUES (1380, 1500)")
+        report = data_quality.report(self.store, check="inverted_span")
+        self.assertTrue(
+            all(f["table"] != "scratch_night" for f in report["findings"])  # type: ignore[union-attr]
+        )
+
+    def test_seeded_spans_run_forwards(self) -> None:
+        self.assertEqual(data_quality.report(self.store, check="inverted_span")["findings"], [])
