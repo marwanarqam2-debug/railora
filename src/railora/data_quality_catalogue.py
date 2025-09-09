@@ -56,6 +56,7 @@ FAMILY_DESCRIPTIONS = {
     "blank_annotation": "note or description columns recorded as blank text",
     "padded_classification": "kind, category or severity padded with whitespace",
     "inverted_span": "stop, metre, chainage or year spans ending before they start",
+    "non_positive_id": "surrogate or reference ids at or below zero, naming no row",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

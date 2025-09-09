@@ -405,6 +405,29 @@ def inverted_span_checks(store: Store, schema: dict[str, list[str]]) -> list[val
     return _count_family(store, specs)
 
 
+def non_positive_id_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Surrogate and reference ids at or below zero.
+
+    Every register's ``id`` is minted by SQLite from one upward,
+    and every ``*_id`` reference copies such an id, so a stored
+    zero or negative id names no row that ever existed. Declared
+    foreign keys catch some of these under the foreign-key
+    family, but polymorphic references -- an audit ``entity_id``,
+    a link's target -- declare no foreign key by design, and a
+    non-positive value there silently joins to nothing in every
+    report that follows it. A null reference stays unflagged:
+    an unlinked row is a stated fact, a row linked to id zero
+    is a claim about a row that cannot exist, so this is an
+    error wherever it sits.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column == "id" or column.endswith("_id"),
+        predicate=lambda column: f'"{column}" <= 0',
+    )
+
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -425,4 +448,5 @@ SHAPE_FAMILIES = (
     ("blank_annotation", "warning", blank_annotation_checks),
     ("padded_classification", "error", padded_classification_checks),
     ("inverted_span", "error", inverted_span_checks),
+    ("non_positive_id", "error", non_positive_id_checks),
 )
