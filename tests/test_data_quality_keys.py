@@ -70,5 +70,29 @@ class InvertedTimestampTests(ServiceTestCase):
         self.assertEqual(findings_for(self, "inverted_timestamp_range"), [])
 
 
+class NonPositiveIdTests(ServiceTestCase):
+    """An id of zero names a row that never existed."""
+
+    def test_zero_and_negative_ids_are_errors(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_links (id INTEGER, entity_id INTEGER, parent_id INTEGER)"
+        )
+        self.store.execute("INSERT INTO scratch_links VALUES (0, -3, NULL)")
+        self.store.execute("INSERT INTO scratch_links VALUES (7, 7, 1)")
+        found = [f for f in findings_for(self, "non_positive_id") if f["table"] == "scratch_links"]
+        self.assertEqual({f["column"] for f in found}, {"id", "entity_id"})
+        self.assertTrue(all(f["severity"] == "error" for f in found))
+        self.assertTrue(data_quality.report(self.store)["partial"])
+
+    def test_null_reference_is_an_honest_absence(self) -> None:
+        self.store.execute("CREATE TABLE scratch_unlinked (id INTEGER, owner_id INTEGER)")
+        self.store.execute("INSERT INTO scratch_unlinked VALUES (1, NULL)")
+        found = findings_for(self, "non_positive_id")
+        self.assertTrue(all(f["table"] != "scratch_unlinked" for f in found))
+
+    def test_seeded_ids_are_all_positive(self) -> None:
+        self.assertEqual(findings_for(self, "non_positive_id"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
