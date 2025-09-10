@@ -428,6 +428,43 @@ def non_positive_id_checks(store: Store, schema: dict[str, list[str]]) -> list[v
     )
 
 
+# Scaled measures the measure family does not spell: energy in
+# milli-kilowatt-hours, carbon in grams, areas in square metres,
+# snow and vegetation in centimetres, brake force in kilonewtons,
+# and the electrical magnitudes named outright. Each is a
+# magnitude by unit -- a negative feeder energy or snow depth
+# names nothing a register can hold. ``quantity_milli`` stays
+# with the quantity family, whose prefix already covers it
+# exactly once, so the milli suffix excludes that prefix here.
+SCALED_MEASURE_SUFFIXES = ("_milli_kwh", "_grams", "_sqm", "_cm", "_kn", "_milli")
+ELECTRICAL_MAGNITUDES = ("voltage_v", "supply_voltage_v", "max_current_a", "uplift_force_n")
+
+
+def _is_scaled_measure(column: str) -> bool:
+    return column in ELECTRICAL_MAGNITUDES or (
+        column.endswith(SCALED_MEASURE_SUFFIXES) and not column.startswith("quantity_")
+    )
+
+
+def negative_scaled_measure_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
+    """Negative scaled energy, carbon, area and electrical measures.
+
+    Warning beside the other measure families: only the owning
+    register can say whether a signed correction was intended,
+    but a settlement or safety judgement reading a negative
+    milli-kilowatt-hour total will quietly net it against real
+    generation until somebody asks why the feeder ran backwards.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=_is_scaled_measure,
+        predicate=lambda column: f'"{column}" < 0',
+    )
+
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -449,4 +486,5 @@ SHAPE_FAMILIES = (
     ("padded_classification", "error", padded_classification_checks),
     ("inverted_span", "error", inverted_span_checks),
     ("non_positive_id", "error", non_positive_id_checks),
+    ("negative_scaled_measure", "warning", negative_scaled_measure_checks),
 )

@@ -57,6 +57,7 @@ FAMILY_DESCRIPTIONS = {
     "padded_classification": "kind, category or severity padded with whitespace",
     "inverted_span": "stop, metre, chainage or year spans ending before they start",
     "non_positive_id": "surrogate or reference ids at or below zero, naming no row",
+    "negative_scaled_measure": "negative scaled energy, carbon, area or electrical measures",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
