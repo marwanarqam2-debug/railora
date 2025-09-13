@@ -390,7 +390,15 @@ reference after a restore dropped its unique index, a
 resolution stamped before its report, an actor column filled
 in with blank text, a sequence number of zero, a punctuality
 share larger than the whole service. Errors exit 1 like the
-rest; warnings name the register that must confirm them.
+rest; warnings name the register that must confirm them. The
+same catalogue judges a note or description recorded as blank
+text, a kind or severity padded into a vocabulary of one, a
+stop, metre, chainage or year span running backwards, an id
+at or below zero naming no row that ever existed, and scaled
+measures -- milli-kilowatt-hours, carbon grams, square metres,
+snow centimetres -- below zero. Clock-minute windows are not
+span-judged: a night window may run past midnight in next-day
+minutes, and its order belongs to the owning register.
 Narrow the findings to the register being repaired, or list
 the catalogue itself to see every question the report asks
 before deciding which one to answer first. The diagnostics

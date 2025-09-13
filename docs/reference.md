@@ -141,7 +141,11 @@ split by severity -- so a clean verdict from a build that asked
 different questions does not silently transfer. Its coherence
 summary states how the findings spread: families with findings,
 clean families, and the worst family by issue count, so one
-family's corruption is told apart from a damaged restore. Its storage
+family's corruption is told apart from a damaged restore. It
+also splits the dirty families by severity and names the worst
+error family, so warning-only findings -- signed corrections a
+register must confirm -- are never mistaken for the hard
+incoherence that makes the bundle partial. Its storage
 section states the foreign-key estate: declared references,
 child and parent register counts, the most-referenced
 registers, and the delete rules, so a restore that rebuilt
@@ -184,6 +188,11 @@ answer partial; warnings never do.
 | `padded_status` | error | statuses padded with whitespace |
 | `negative_quantity` | warning | negative quantities, rates, power ratings |
 | `dimension_out_of_range` | warning | platforms/zone/tracks out of span |
+| `blank_annotation` | warning | note/description columns blank but present |
+| `padded_classification` | error | kind/category/severity padded with whitespace |
+| `inverted_span` | error | stop/metre/chainage/year spans running backwards |
+| `non_positive_id` | error | surrogate or reference ids at or below zero |
+| `negative_scaled_measure` | warning | negative scaled energy/carbon/area/electrical measures |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every
