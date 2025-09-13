@@ -238,12 +238,25 @@ def coherence_summary(quality: values.Report) -> values.Report:
     entries = by_check if isinstance(by_check, list) else []
     dirty = [entry for entry in entries if int(entry["issues"]) > 0]
     worst = max(dirty, key=lambda entry: int(entry["issues"]), default=None)
+    # The severity split answers the triage question the totals
+    # cannot: findings spread over warning families alone are a
+    # register confirming signed corrections, while even one
+    # dirty error family makes the bundle partial. Stating both
+    # counts, and the worst error family by name, lets a probe
+    # branch on hard incoherence without re-reading by_check.
+    dirty_errors = [entry for entry in dirty if entry["severity"] == "error"]
+    dirty_warnings = [entry for entry in dirty if entry["severity"] == "warning"]
+    worst_error = max(dirty_errors, key=lambda entry: int(entry["issues"]), default=None)
     return {
         "families": len(entries),
         "families_with_findings": len(dirty),
         "clean_families": len(entries) - len(dirty),
+        "error_families_with_findings": len(dirty_errors),
+        "warning_families_with_findings": len(dirty_warnings),
         "worst_family": worst["check"] if worst is not None else None,
         "worst_family_issues": int(worst["issues"]) if worst is not None else 0,
+        "worst_error_family": worst_error["check"] if worst_error is not None else None,
+        "worst_error_family_issues": (int(worst_error["issues"]) if worst_error is not None else 0),
     }
 
 
