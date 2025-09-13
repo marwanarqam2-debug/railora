@@ -82,3 +82,71 @@ class CatalogueWiringTests(ServiceTestCase):
         self.assertEqual(severities["inverted_span"], "error")
         self.assertEqual(severities["non_positive_id"], "error")
         self.assertEqual(severities["negative_scaled_measure"], "warning")
+
+
+class CatalogueSeverityTableTests(ServiceTestCase):
+    """Every family's severity, pinned family by family.
+
+    Severity decides whether a finding makes the answer partial,
+    so a family quietly flipping from warning to error -- or the
+    reverse -- changes exit statuses across every probe wired to
+    the catalogue. The table below states the intended severity
+    for the whole catalogue; adding a family without stating its
+    severity here fails, as does changing one without saying so.
+    """
+
+    EXPECTED = {
+        "blank_code": "error",
+        "blank_status": "error",
+        "blank_reference": "error",
+        "orphan_station_code": "error",
+        "orphan_service_code": "error",
+        "orphan_route_station": "error",
+        "orphan_register_code": "error",
+        "invalid_date": "error",
+        "inverted_date_range": "error",
+        "invalid_timestamp": "error",
+        "negative_money": "warning",
+        "negative_minutes": "warning",
+        "basis_points_out_of_range": "warning",
+        "negative_measure": "warning",
+        "percent_out_of_range": "warning",
+        "blank_label": "warning",
+        "implausible_year": "warning",
+        "padded_identifier": "error",
+        "blank_actor": "warning",
+        "blank_classification": "warning",
+        "duplicate_key": "error",
+        "inverted_timestamp_range": "error",
+        "non_positive_sequence": "warning",
+        "tenths_out_of_range": "warning",
+        "blank_reason": "warning",
+        "blank_owner": "warning",
+        "padded_status": "error",
+        "negative_quantity": "warning",
+        "dimension_out_of_range": "warning",
+        "blank_annotation": "warning",
+        "padded_classification": "error",
+        "inverted_span": "error",
+        "non_positive_id": "error",
+        "negative_scaled_measure": "warning",
+        "foreign_key": "error",
+    }
+
+    def test_catalogue_severities_match_the_stated_table(self) -> None:
+        entries = data_quality.catalogue()["checks"]
+        assert isinstance(entries, list)
+        stated = {entry["check"]: entry["severity"] for entry in entries}
+        self.assertEqual(stated, self.EXPECTED)
+
+    def test_error_families_are_exactly_the_partial_makers(self) -> None:
+        entries = data_quality.catalogue()["checks"]
+        assert isinstance(entries, list)
+        partial_makers = {entry["check"] for entry in entries if entry["makes_partial"]}
+        expected_errors = {name for name, sev in self.EXPECTED.items() if sev == "error"}
+        self.assertEqual(partial_makers, expected_errors)
+        self.assertEqual(data_quality.catalogue()["errors"], len(expected_errors))
+        self.assertEqual(
+            data_quality.catalogue()["warnings"],
+            len(self.EXPECTED) - len(expected_errors),
+        )
