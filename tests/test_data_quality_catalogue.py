@@ -49,3 +49,36 @@ class CatalogueTests(ServiceTestCase):
         findings = narrowed["findings"]
         assert isinstance(findings, list) and findings
         assert {finding["check"] for finding in findings} == {"blank_status"}
+
+
+class CatalogueWiringTests(ServiceTestCase):
+    """The family table, catalogue and report state one catalogue."""
+
+    def test_family_names_are_unique_snake_case(self) -> None:
+        names = [family for family, _severity, _runner in data_quality.FAMILIES]
+        self.assertEqual(len(names), len(set(names)))
+        for name in names:
+            with self.subTest(family=name):
+                self.assertRegex(name, r"^[a-z][a-z0-9_]*$")
+                self.assertNotIn("__", name)
+
+    def test_every_severity_is_a_declared_severity(self) -> None:
+        declared = set(data_quality.SEVERITIES)
+        self.assertEqual(declared, {"error", "warning"})
+        for family, severity, runner in data_quality.FAMILIES:
+            with self.subTest(family=family):
+                self.assertIn(severity, declared)
+                self.assertTrue(callable(runner))
+
+    def test_by_check_states_the_catalogue_in_order(self) -> None:
+        report = data_quality.report(self.store)
+        by_check = report["by_check"]
+        assert isinstance(by_check, list)
+        self.assertEqual([entry["check"] for entry in by_check], list(data_quality.check_names()))
+        self.assertEqual(report["checks_run"], len(by_check))
+        severities = {entry["check"]: entry["severity"] for entry in by_check}
+        self.assertEqual(severities["blank_annotation"], "warning")
+        self.assertEqual(severities["padded_classification"], "error")
+        self.assertEqual(severities["inverted_span"], "error")
+        self.assertEqual(severities["non_positive_id"], "error")
+        self.assertEqual(severities["negative_scaled_measure"], "warning")
