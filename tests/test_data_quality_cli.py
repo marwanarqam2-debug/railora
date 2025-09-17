@@ -36,5 +36,64 @@ class DataQualityCliTests(ServiceTestCase):
         self.assertEqual(caught.exception.code, 2)
 
 
+class ShapeFamilyCliTests(ServiceTestCase):
+    """New shape families through the parser: partial follows severity.
+
+    Each corruption sits in a scratch register the live-schema
+    scan picks up; the command must narrow to the named family,
+    state its findings, and branch its exit status on whether
+    that family is an error or a warning -- the contract a probe
+    author wires an alert to.
+    """
+
+    def test_blank_annotation_cli_warns_clean(self) -> None:
+        self.store.execute("CREATE TABLE cli_notes (note TEXT, description TEXT)")
+        self.store.execute("INSERT INTO cli_notes VALUES (' ', 'stated')")
+        status, payload = self.run_cli("data-quality", "--check", "blank_annotation")
+        self.assertEqual((status, payload["partial"], payload["errors"]), (0, False, 0))
+        self.assertEqual(payload["check"], "blank_annotation")
+
+    def test_padded_classification_cli_answers_partial(self) -> None:
+        self.store.execute("CREATE TABLE cli_triage (severity TEXT, kind TEXT)")
+        self.store.execute("INSERT INTO cli_triage VALUES (' urgent', 'signal')")
+        status, payload = self.run_cli("data-quality", "--check", "padded_classification")
+        self.assertEqual((status, payload["partial"]), (1, True))
+        self.assertGreaterEqual(int(payload["errors"]), 1)  # type: ignore[arg-type]
+
+    def test_inverted_span_cli_names_the_pair(self) -> None:
+        self.store.execute("CREATE TABLE cli_spans (from_seq INTEGER, to_seq INTEGER)")
+        self.store.execute("INSERT INTO cli_spans VALUES (12, 3)")
+        status, payload = self.run_cli("data-quality", "--check", "inverted_span")
+        findings = payload["findings"]
+        assert isinstance(findings, list)
+        self.assertEqual((status, findings[0]["column"]), (1, "from_seq..to_seq"))
+
+    def test_non_positive_id_cli_answers_partial(self) -> None:
+        self.store.execute("CREATE TABLE cli_links (id INTEGER, entity_id INTEGER)")
+        self.store.execute("INSERT INTO cli_links VALUES (1, 0)")
+        status, payload = self.run_cli("data-quality", "--check", "non_positive_id")
+        findings = payload["findings"]
+        assert isinstance(findings, list)
+        self.assertEqual((status, [f["column"] for f in findings]), (1, ["entity_id"]))
+
+    def test_negative_scaled_measure_cli_warns_clean(self) -> None:
+        self.store.execute("CREATE TABLE cli_energy (cumulative_milli_kwh INTEGER)")
+        self.store.execute("INSERT INTO cli_energy VALUES (-42)")
+        status, payload = self.run_cli("data-quality", "--check", "negative_scaled_measure")
+        self.assertEqual((status, payload["partial"]), (0, False))
+        self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
+
+    def test_diagnostics_cli_states_the_severity_split(self) -> None:
+        self.store.execute("CREATE TABLE cli_bundle_notes (note TEXT, owner TEXT)")
+        self.store.execute("INSERT INTO cli_bundle_notes VALUES (' ', ' ')")
+        status, payload = self.run_cli("diagnostics")
+        summary = payload["coherence_summary"]
+        assert isinstance(summary, dict)
+        self.assertEqual(status, 0)
+        self.assertEqual(summary["error_families_with_findings"], 0)
+        self.assertEqual(summary["warning_families_with_findings"], 2)
+        self.assertIsNone(summary["worst_error_family"])
+
+
 if __name__ == "__main__":
     unittest.main()
