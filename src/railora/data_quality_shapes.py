@@ -477,6 +477,43 @@ def negative_scaled_measure_checks(
     )
 
 
+
+# Enum spellings beyond kind/category/severity: the column
+# names under which a register states a role, a channel, a
+# travel class, a condition grade or an outcome. Each is an
+# enum spelling written from a fixed vocabulary, so a blank
+# one groups apart from both the classified rows and the
+# honestly unclassified (null) ones on every board that
+# splits by it -- the blank-classification corruption, one
+# vocabulary over. Warning for the same reason: the row is
+# addressable, only its grouping is a lie.
+ENUM_SPELLING_COLUMNS = (
+    "role",
+    "channel",
+    "travel_class",
+    "condition_grade",
+    "hazard_class",
+    "outcome",
+    "result",
+    "source",
+    "direction",
+    "mode",
+    "power",
+    "basis",
+    "method",
+)
+
+
+def _is_enum_spelling(column: str) -> bool:
+    return column in ENUM_SPELLING_COLUMNS
+
+
+def blank_enum_spelling_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
+    """Role, channel, class and outcome columns blank but present."""
+    return _shaped_family(store, schema, matches=_is_enum_spelling, predicate=_blank_text)
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -499,4 +536,5 @@ SHAPE_FAMILIES = (
     ("inverted_span", "error", inverted_span_checks),
     ("non_positive_id", "error", non_positive_id_checks),
     ("negative_scaled_measure", "warning", negative_scaled_measure_checks),
+    ("blank_enum_spelling", "warning", blank_enum_spelling_checks),
 )

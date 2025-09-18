@@ -58,6 +58,7 @@ FAMILY_DESCRIPTIONS = {
     "inverted_span": "stop, metre, chainage or year spans ending before they start",
     "non_positive_id": "surrogate or reference ids at or below zero, naming no row",
     "negative_scaled_measure": "negative scaled energy, carbon, area or electrical measures",
+    "blank_enum_spelling": "role, channel, travel-class or outcome columns recorded as blank text",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
