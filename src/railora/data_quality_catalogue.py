@@ -59,6 +59,7 @@ FAMILY_DESCRIPTIONS = {
     "non_positive_id": "surrogate or reference ids at or below zero, naming no row",
     "negative_scaled_measure": "negative scaled energy, carbon, area or electrical measures",
     "blank_enum_spelling": "role, channel, travel-class or outcome columns recorded as blank text",
+    "padded_enum_spelling": "role, channel, travel-class or outcome spellings padded with whitespace",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

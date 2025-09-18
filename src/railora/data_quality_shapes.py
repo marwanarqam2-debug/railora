@@ -514,6 +514,25 @@ def blank_enum_spelling_checks(
     """Role, channel, class and outcome columns blank but present."""
     return _shaped_family(store, schema, matches=_is_enum_spelling, predicate=_blank_text)
 
+
+def padded_enum_spelling_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
+    """Enum spellings padded with surrounding whitespace.
+
+    The blank-enum family judges a spelling recorded as
+    nothing; this is its subtler neighbour, beside the padded
+    classification. ``' driver'`` passes presence, yet no
+    roster filter, channel report or class-based fare rule
+    spelled ``driver`` will ever match it, so the row is
+    classified in a vocabulary of one while register totals
+    still count it. Enum spellings are written without padding
+    by every domain path, so a stored padded one arrived by
+    hand edit or a damaged restore, and it is an error for the
+    same reason a padded status is.
+    """
+    return _shaped_family(store, schema, matches=_is_enum_spelling, predicate=_padded_text)
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -537,4 +556,5 @@ SHAPE_FAMILIES = (
     ("non_positive_id", "error", non_positive_id_checks),
     ("negative_scaled_measure", "warning", negative_scaled_measure_checks),
     ("blank_enum_spelling", "warning", blank_enum_spelling_checks),
+    ("padded_enum_spelling", "error", padded_enum_spelling_checks),
 )
