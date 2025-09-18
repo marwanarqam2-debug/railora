@@ -129,7 +129,16 @@ errors that follow are symptoms, not the fault.
 Inverted validity/period windows and stamps no ISO parser can
 read are errors in the same catalogue; negative measures,
 impossible percents, blank labels and implausible years are
-warnings for the owning register. When a register feels slow,
+warnings for the owning register. A padded classification is
+repaired like a padded status, by renaming to the spelling
+every board already groups by. An inverted stop, metre or year
+span and a non-positive id are errors: check whether the
+restore dropped the CHECK and foreign-key declarations before
+repairing rows one by one. Blank notes and negative scaled
+measures (milli-kilowatt-hours, grams, square metres) are
+warnings; the coherence summary's severity split and worst
+error family say at a glance whether any finding can make the
+bundle partial. When a register feels slow,
 read the bundle storage section's index estate before adding
 anything: explicit indexes are the build's choice, autoindexes
 are SQLite maintaining UNIQUE constraints, and `most_indexed`

@@ -47,3 +47,40 @@ class CoherenceSummaryTests(ServiceTestCase):
             int(spread["clean_families"]),
             int(spread["families"]) - 2,  # type: ignore[arg-type]
         )
+
+
+class CoherenceSeveritySplitTests(ServiceTestCase):
+    """Warnings alone never masquerade as hard incoherence."""
+
+    def summary(self) -> dict[str, object]:
+        bundle = diagnostics.report(self.store)
+        summary = bundle["coherence_summary"]
+        assert isinstance(summary, dict) and summary
+        return summary
+
+    def test_clean_bundle_splits_zero_both_ways(self) -> None:
+        clean = self.summary()
+        self.assertEqual(clean["error_families_with_findings"], 0)
+        self.assertEqual(clean["warning_families_with_findings"], 0)
+        self.assertIsNone(clean["worst_error_family"])
+        self.assertEqual(clean["worst_error_family_issues"], 0)
+
+    def test_warning_only_findings_name_no_error_family(self) -> None:
+        self.store.execute("CREATE TABLE scratch_notes_diag (note TEXT, owner TEXT)")
+        self.store.execute("INSERT INTO scratch_notes_diag VALUES (' ', ' ')")
+        warned = self.summary()
+        self.assertEqual(warned["error_families_with_findings"], 0)
+        self.assertEqual(warned["warning_families_with_findings"], 2)
+        self.assertIsNone(warned["worst_error_family"])
+        self.assertFalse(diagnostics.report(self.store)["partial"])
+
+    def test_error_family_is_named_beside_the_warnings(self) -> None:
+        self.corrupt()
+        self.store.execute("UPDATE services SET status = ' published' WHERE code = 'IC1'")
+        self.store.execute("UPDATE stations SET created_by = ' ' WHERE code = 'ALP'")
+        mixed = self.summary()
+        self.assertEqual(mixed["error_families_with_findings"], 1)
+        self.assertEqual(mixed["warning_families_with_findings"], 1)
+        self.assertEqual(mixed["worst_error_family"], "padded_status")
+        self.assertEqual(mixed["worst_error_family_issues"], 1)
+        self.assertTrue(diagnostics.report(self.store)["partial"])

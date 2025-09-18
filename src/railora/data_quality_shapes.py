@@ -159,7 +159,7 @@ def sequence_checks(store: Store, schema: dict[str, list[str]]) -> list[values.R
         store,
         schema,
         matches=lambda column: column == "seq" or column.endswith("_seq"),
-        predicate=lambda column: f'"{column}" <= 0',
+        predicate=_at_or_below_zero,
     )
 
 
@@ -313,6 +313,170 @@ def dimension_checks(store: Store, schema: dict[str, list[str]]) -> list[values.
     )
 
 
+def _padded_text(column: str) -> str:
+    """Present, non-blank, yet padded: the spelling padded families judge."""
+    return f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' AND "{column}" <> trim("{column}")'
+
+
+def _below_zero(column: str) -> str:
+    """A magnitude below zero, for the scaled-measure family."""
+    return f'"{column}" < 0'
+
+
+def _at_or_below_zero(column: str) -> str:
+    """An id naming no row, for the non-positive-id family."""
+    return f'"{column}" <= 0'
+
+
+def blank_annotation_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Note and description columns filled in with blank text.
+
+    A null note is a stated fact: nothing needed annotating. A
+    blank-string note claims an annotation was made and records
+    none of it, so the next operator reads a register that looks
+    explained and is not -- the same quiet corruption as a blank
+    reason, one register over. Descriptions are judged with the
+    notes because they play the same role at catalogue scale: a
+    fare or facility described as blank text is listed beside
+    described neighbours as if its description were merely short.
+    Warning, like the blank reason: the row stays addressable,
+    only its explanation is missing.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: (
+            column in ("note", "notes", "description") or column.endswith("_note")
+        ),
+        predicate=_blank_text,
+    )
+
+
+def padded_classification_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Kind, category and severity spellings padded with whitespace.
+
+    The blank-classification family judges a classification
+    recorded as nothing; this is its subtler neighbour, beside
+    the padded status. ``' urgent'`` is not blank, so it passes
+    presence, yet no board grouping by severity, no filter
+    spelled ``urgent`` and no escalation rule keyed on the word
+    will ever match it: the row is classified in a vocabulary
+    of one. Classifications are enum spellings written without
+    padding by every domain path, so a stored padded one arrived
+    by hand edit or a damaged restore, and it is an error for
+    the same reason a padded status is: state-based reports
+    silently lose the row while register totals still count it.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=_is_classification,
+        predicate=_padded_text,
+    )
+
+
+# Span pairs that are not dates, instants or clock minutes: a
+# crew link covering diagram stops, a lineside inspection
+# covering metres, an electrical section covering chainage, a
+# deferral or programme covering calendar years. The migrations
+# check each pair in the same direction, so a stored span whose
+# end precedes its start was inverted after the checks were
+# dropped. Clock-minute pairs stay out: a window may legitimately
+# run past midnight in next-day minutes, so their order is the
+# owning register's judgement, not a shape judgement.
+SPAN_PAIRS = (
+    ("from_seq", "to_seq"),
+    ("from_m", "to_m"),
+    ("start_chainage_m", "end_chainage_m"),
+    ("from_year", "to_year"),
+    ("starts_year", "ends_year"),
+)
+
+
+def inverted_span_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Stored stop, metre, chainage and year spans running backwards.
+
+    Every span report -- stops covered, metres inspected, years
+    deferred -- subtracts start from end, so an inverted span
+    yields a negative length that boards either clamp to zero,
+    hiding the work, or publish as a negative quantity. Equality
+    is not judged: a single-stop crew link is a span of one,
+    stated honestly. An unset end is likewise a stated fact in
+    registers whose span is still open.
+    """
+    specs = [
+        (
+            table,
+            f"{start}..{end}",
+            f'"{start}" IS NOT NULL AND "{end}" IS NOT NULL AND "{end}" < "{start}"',
+        )
+        for start, end in SPAN_PAIRS
+        for table, columns in schema.items()
+        if start in columns and end in columns
+    ]
+    return _count_family(store, specs)
+
+
+def non_positive_id_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Surrogate and reference ids at or below zero.
+
+    Every register's ``id`` is minted by SQLite from one upward,
+    and every ``*_id`` reference copies such an id, so a stored
+    zero or negative id names no row that ever existed. Declared
+    foreign keys catch some of these under the foreign-key
+    family, but polymorphic references -- an audit ``entity_id``,
+    a link's target -- declare no foreign key by design, and a
+    non-positive value there silently joins to nothing in every
+    report that follows it. A null reference stays unflagged:
+    an unlinked row is a stated fact, a row linked to id zero
+    is a claim about a row that cannot exist, so this is an
+    error wherever it sits.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column == "id" or column.endswith("_id"),
+        predicate=_at_or_below_zero,
+    )
+
+
+# Scaled measures the measure family does not spell: energy in
+# milli-kilowatt-hours, carbon in grams, areas in square metres,
+# snow and vegetation in centimetres, brake force in kilonewtons,
+# and the electrical magnitudes named outright. Each is a
+# magnitude by unit -- a negative feeder energy or snow depth
+# names nothing a register can hold. ``quantity_milli`` stays
+# with the quantity family, whose prefix already covers it
+# exactly once, so the milli suffix excludes that prefix here.
+SCALED_MEASURE_SUFFIXES = ("_milli_kwh", "_grams", "_sqm", "_cm", "_kn", "_milli")
+ELECTRICAL_MAGNITUDES = ("voltage_v", "supply_voltage_v", "max_current_a", "uplift_force_n")
+
+
+def _is_scaled_measure(column: str) -> bool:
+    return column in ELECTRICAL_MAGNITUDES or (
+        column.endswith(SCALED_MEASURE_SUFFIXES) and not column.startswith("quantity_")
+    )
+
+
+def negative_scaled_measure_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
+    """Negative scaled energy, carbon, area and electrical measures.
+
+    Warning beside the other measure families: only the owning
+    register can say whether a signed correction was intended,
+    but a settlement or safety judgement reading a negative
+    milli-kilowatt-hour total will quietly net it against real
+    generation until somebody asks why the feeder ran backwards.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=_is_scaled_measure,
+        predicate=_below_zero,
+    )
+
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -330,4 +494,9 @@ SHAPE_FAMILIES = (
     ("padded_status", "error", padded_status_checks),
     ("negative_quantity", "warning", negative_quantity_checks),
     ("dimension_out_of_range", "warning", dimension_checks),
+    ("blank_annotation", "warning", blank_annotation_checks),
+    ("padded_classification", "error", padded_classification_checks),
+    ("inverted_span", "error", inverted_span_checks),
+    ("non_positive_id", "error", non_positive_id_checks),
+    ("negative_scaled_measure", "warning", negative_scaled_measure_checks),
 )

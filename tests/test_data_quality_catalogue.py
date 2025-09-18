@@ -8,6 +8,8 @@ description must fail here rather than ship unexplained.
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 from railora import data_quality
 from railora_fixtures import ServiceTestCase
 
@@ -49,3 +51,107 @@ class CatalogueTests(ServiceTestCase):
         findings = narrowed["findings"]
         assert isinstance(findings, list) and findings
         assert {finding["check"] for finding in findings} == {"blank_status"}
+
+
+class CatalogueWiringTests(ServiceTestCase):
+    """The family table, catalogue and report state one catalogue."""
+
+    def test_family_names_are_unique_snake_case(self) -> None:
+        names = [family for family, _severity, _runner in data_quality.FAMILIES]
+        self.assertEqual(len(names), len(set(names)))
+        for name in names:
+            with self.subTest(family=name):
+                self.assertRegex(name, r"^[a-z][a-z0-9_]*$")
+                self.assertNotIn("__", name)
+
+    def test_every_severity_is_a_declared_severity(self) -> None:
+        declared = set(data_quality.SEVERITIES)
+        self.assertEqual(declared, {"error", "warning"})
+        for family, severity, runner in data_quality.FAMILIES:
+            with self.subTest(family=family):
+                self.assertIn(severity, declared)
+                self.assertTrue(callable(runner))
+
+    def test_by_check_states_the_catalogue_in_order(self) -> None:
+        report = data_quality.report(self.store)
+        by_check = report["by_check"]
+        assert isinstance(by_check, list)
+        self.assertEqual([entry["check"] for entry in by_check], list(data_quality.check_names()))
+        self.assertEqual(report["checks_run"], len(by_check))
+        severities = {entry["check"]: entry["severity"] for entry in by_check}
+        self.assertEqual(severities["blank_annotation"], "warning")
+        self.assertEqual(severities["padded_classification"], "error")
+        self.assertEqual(severities["inverted_span"], "error")
+        self.assertEqual(severities["non_positive_id"], "error")
+        self.assertEqual(severities["negative_scaled_measure"], "warning")
+
+
+class CatalogueSeverityTableTests(ServiceTestCase):
+    """Every family's severity, pinned family by family.
+
+    Severity decides whether a finding makes the answer partial,
+    so a family quietly flipping from warning to error -- or the
+    reverse -- changes exit statuses across every probe wired to
+    the catalogue. The table below states the intended severity
+    for the whole catalogue; adding a family without stating its
+    severity here fails, as does changing one without saying so.
+    """
+
+    EXPECTED: ClassVar[dict[str, str]] = {
+        "blank_code": "error",
+        "blank_status": "error",
+        "blank_reference": "error",
+        "orphan_station_code": "error",
+        "orphan_service_code": "error",
+        "orphan_route_station": "error",
+        "orphan_register_code": "error",
+        "invalid_date": "error",
+        "inverted_date_range": "error",
+        "invalid_timestamp": "error",
+        "negative_money": "warning",
+        "negative_minutes": "warning",
+        "basis_points_out_of_range": "warning",
+        "negative_measure": "warning",
+        "percent_out_of_range": "warning",
+        "blank_label": "warning",
+        "implausible_year": "warning",
+        "padded_identifier": "error",
+        "blank_actor": "warning",
+        "blank_classification": "warning",
+        "duplicate_key": "error",
+        "inverted_timestamp_range": "error",
+        "non_positive_sequence": "warning",
+        "tenths_out_of_range": "warning",
+        "blank_reason": "warning",
+        "blank_owner": "warning",
+        "padded_status": "error",
+        "negative_quantity": "warning",
+        "dimension_out_of_range": "warning",
+        "blank_annotation": "warning",
+        "padded_classification": "error",
+        "inverted_span": "error",
+        "non_positive_id": "error",
+        "negative_scaled_measure": "warning",
+        "foreign_key": "error",
+    }
+
+    def catalogue_entries(self) -> list[dict[str, object]]:
+        entries = data_quality.catalogue()["checks"]
+        assert isinstance(entries, list)
+        return entries
+
+    def test_catalogue_severities_match_the_stated_table(self) -> None:
+        stated = {entry["check"]: entry["severity"] for entry in self.catalogue_entries()}
+        self.assertEqual(stated, self.EXPECTED)
+
+    def test_error_families_are_exactly_the_partial_makers(self) -> None:
+        partial_makers = {
+            entry["check"] for entry in self.catalogue_entries() if entry["makes_partial"]
+        }
+        expected_errors = {name for name, sev in self.EXPECTED.items() if sev == "error"}
+        self.assertEqual(partial_makers, expected_errors)
+        self.assertEqual(data_quality.catalogue()["errors"], len(expected_errors))
+        self.assertEqual(
+            data_quality.catalogue()["warnings"],
+            len(self.EXPECTED) - len(expected_errors),
+        )

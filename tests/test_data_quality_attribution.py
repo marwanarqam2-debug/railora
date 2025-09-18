@@ -57,3 +57,26 @@ class BlankOwnerTests(ServiceTestCase):
 
     def test_seeded_owners_are_named_or_absent(self) -> None:
         self.assertEqual(findings_for(self, "blank_owner"), [])
+
+
+class BlankAnnotationTests(ServiceTestCase):
+    """Notes recorded as blank text explain nothing to anyone."""
+
+    def test_blank_notes_and_descriptions_are_warnings(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_notes (note TEXT, close_note TEXT, description TEXT)"
+        )
+        self.store.execute("INSERT INTO scratch_notes VALUES ('  ', '', 'explained')")
+        self.store.execute("INSERT INTO scratch_notes VALUES (NULL, NULL, NULL)")
+        self.store.execute("INSERT INTO scratch_notes VALUES ('checked', NULL, '  ')")
+        found = [f for f in findings_for(self, "blank_annotation") if f["table"] == "scratch_notes"]
+        self.assertEqual(
+            {f["column"]: f["issues"] for f in found},
+            {"note": 1, "close_note": 1, "description": 1},
+        )
+        self.assertEqual({f["severity"] for f in found}, {"warning"})
+        whole = data_quality.report(self.store)
+        self.assertEqual((whole["errors"], whole["partial"]), (0, False))
+
+    def test_seeded_annotations_are_stated_or_absent(self) -> None:
+        self.assertEqual(findings_for(self, "blank_annotation"), [])

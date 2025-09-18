@@ -11,7 +11,7 @@ from __future__ import annotations
 import unittest
 
 from railora import capacity_contract, capital_contract, interchange, revenue_contract
-from railora.contract_validation import field_constraints, snapshot_json_schema
+from railora.contract_validation import field_constraints, semantic_problem, snapshot_json_schema
 
 
 class FieldConstraintTests(unittest.TestCase):
@@ -79,6 +79,63 @@ class PublishedSchemaTests(unittest.TestCase):
         assert isinstance(capacity, dict)
         profiles = capacity["capacity_profiles"]["items"]["properties"]  # type: ignore[index]
         self.assertEqual(profiles["max_utilisation_bp"]["minimum"], 0)  # type: ignore[index]
+
+
+class ValidatorSchemaParityTests(unittest.TestCase):
+    """The validator and the published schema refuse the same values.
+
+    Each integer field below is judged at -1 by the row validator
+    and stated by the schema fragment; a field one side bounds
+    and the other waves through is drift an outside consumer
+    would discover only at import time. Signed fields are the
+    named exceptions both sides must leave alone together.
+    """
+
+    def test_bounded_integer_fields_agree_at_minus_one(self) -> None:
+        bounded = (
+            "fare_cents",
+            "dwell_min",
+            "recovery_bp",
+            "overtime_percent",
+            "tare_kg",
+            "volume_litres",
+            "notice_days",
+            "invalid_count",
+            "risk_points",
+            "gust_kmh",
+            "planned_seats",
+            "clearance_mm",
+            "min_hours",
+            "chainage_m",
+            "trains_per_day",
+            "capacity_kw",
+        )
+        for field in bounded:
+            with self.subTest(field=field):
+                self.assertIsNotNone(semantic_problem(field, -1))
+                self.assertEqual(field_constraints(field)["minimum"], 0)
+                self.assertIsNone(semantic_problem(field, 0))
+
+    def test_signed_integer_fields_are_free_on_both_sides(self) -> None:
+        for field in ("delay_min", "adjustment_bp", "temp_tenths_c"):
+            with self.subTest(field=field):
+                self.assertIsNone(semantic_problem(field, -5))
+                self.assertNotIn("minimum", field_constraints(field))
+
+    def test_dimension_and_year_bounds_agree_at_both_ends(self) -> None:
+        spans = {
+            "platforms": (1, 40),
+            "zone": (1, 99),
+            "tracks": (1, 4),
+            "built_year": (1800, 2200),
+        }
+        for field, (low, high) in spans.items():
+            with self.subTest(field=field):
+                self.assertEqual(field_constraints(field), {"minimum": low, "maximum": high})
+                self.assertIsNotNone(semantic_problem(field, low - 1))
+                self.assertIsNotNone(semantic_problem(field, high + 1))
+                self.assertIsNone(semantic_problem(field, low))
+                self.assertIsNone(semantic_problem(field, high))
 
 
 if __name__ == "__main__":

@@ -59,3 +59,37 @@ class PercentTests(ServiceTestCase):
     def test_bounded_percent_columns_are_named(self) -> None:
         self.assertIn("discount_percent", data_quality.BOUNDED_PERCENT_COLUMNS)
         self.assertIn("score_percent", data_quality.BOUNDED_PERCENT_COLUMNS)
+
+
+class NegativeScaledMeasureTests(ServiceTestCase):
+    """A feeder must not generate negative milli-kilowatt-hours."""
+
+    def test_negative_scaled_measures_are_warnings(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_energy (cumulative_milli_kwh INTEGER, "
+            "carbon_grams INTEGER, snow_cm INTEGER, voltage_v INTEGER)"
+        )
+        self.store.execute("INSERT INTO scratch_energy VALUES (-5, -10, 3, -750)")
+        self.store.execute("INSERT INTO scratch_energy VALUES (100, 0, NULL, 750)")
+        report = data_quality.report(self.store, check="negative_scaled_measure")
+        found = [f for f in report["findings"] if f["table"] == "scratch_energy"]  # type: ignore[union-attr]
+        self.assertEqual(
+            {f["column"] for f in found},
+            {"cumulative_milli_kwh", "carbon_grams", "voltage_v"},
+        )
+        self.assertFalse(report["partial"])
+
+    def test_quantity_milli_stays_with_the_quantity_family(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_qty (quantity_milli INTEGER, expected_milli INTEGER)"
+        )
+        self.store.execute("INSERT INTO scratch_qty VALUES (-1, -2)")
+        scaled = data_quality.report(self.store, check="negative_scaled_measure")["findings"]
+        self.assertEqual([f["column"] for f in scaled], ["expected_milli"])  # type: ignore[union-attr]
+        quantity = data_quality.report(self.store, check="negative_quantity")["findings"]
+        self.assertEqual([f["column"] for f in quantity], ["quantity_milli"])  # type: ignore[union-attr]
+
+    def test_seeded_scaled_measures_are_magnitudes(self) -> None:
+        self.assertEqual(
+            data_quality.report(self.store, check="negative_scaled_measure")["findings"], []
+        )

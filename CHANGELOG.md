@@ -6,6 +6,24 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.81.0] - 2023-12-26
+
+### Added
+
+- Five data-quality coherence families: blank annotations
+  (note/description), padded classifications, inverted
+  stop/metre/chainage/year spans, non-positive ids, and
+  negative scaled measures, each catalogued with its severity.
+- Diagnostics coherence summary severity split with the worst
+  error family named beside the warning count.
+
+### Changed
+
+- Contract validator and published-schema parity, catalogue
+  severity table, and shape-family CLI dispatch suites pin the
+  new families end to end.
+
+
 ## [0.80.0] - 2023-12-26
 
 ### Added
