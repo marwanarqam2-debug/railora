@@ -94,6 +94,24 @@ class BlankEnumSpellingTests(ServiceTestCase):
     def test_seeded_enum_spellings_are_coherent(self) -> None:
         self.assertEqual(findings_for(self, "blank_enum_spelling"), [])
 
+
+class PaddedEnumSpellingTests(ServiceTestCase):
+    def test_padded_travel_class_is_an_error(self) -> None:
+        self.store.execute("CREATE TABLE scratch_classes (travel_class TEXT, outcome TEXT)")
+        self.store.execute("INSERT INTO scratch_classes VALUES (' first', 'upheld ')")
+        self.store.execute("INSERT INTO scratch_classes VALUES ('standard', NULL)")
+        found = [f for f in findings_for(self, "padded_enum_spelling")
+                 if f["table"] == "scratch_classes"]
+        self.assertEqual({f["column"] for f in found}, {"travel_class", "outcome"})
+        self.assertTrue(data_quality.report(self.store)["partial"])
+
+    def test_blank_enum_stays_with_the_blank_family(self) -> None:
+        self.store.execute("CREATE TABLE scratch_blank_modes (mode TEXT)")
+        self.store.execute("INSERT INTO scratch_blank_modes VALUES ('   ')")
+        padded = [f for f in findings_for(self, "padded_enum_spelling")
+                  if f["table"] == "scratch_blank_modes"]
+        self.assertEqual(padded, [])
+
 if __name__ == "__main__":
     unittest.main()
 
