@@ -80,14 +80,14 @@ class BlankClassificationTests(ServiceTestCase):
         assert findings_for(self, "padded_identifier") == []
 
 
-
 class BlankEnumSpellingTests(ServiceTestCase):
     def test_blank_role_and_channel_are_warnings(self) -> None:
         self.store.execute("CREATE TABLE scratch_roles (role TEXT, channel TEXT, mode TEXT)")
         self.store.execute("INSERT INTO scratch_roles VALUES (' ', '', 'auto')")
         self.store.execute("INSERT INTO scratch_roles VALUES (NULL, 'phone', NULL)")
-        found = [f for f in findings_for(self, "blank_enum_spelling")
-                 if f["table"] == "scratch_roles"]
+        found = [
+            f for f in findings_for(self, "blank_enum_spelling") if f["table"] == "scratch_roles"
+        ]
         self.assertEqual({f["column"] for f in found}, {"role", "channel"})
         self.assertFalse(data_quality.report(self.store)["partial"])
 
@@ -100,17 +100,22 @@ class PaddedEnumSpellingTests(ServiceTestCase):
         self.store.execute("CREATE TABLE scratch_classes (travel_class TEXT, outcome TEXT)")
         self.store.execute("INSERT INTO scratch_classes VALUES (' first', 'upheld ')")
         self.store.execute("INSERT INTO scratch_classes VALUES ('standard', NULL)")
-        found = [f for f in findings_for(self, "padded_enum_spelling")
-                 if f["table"] == "scratch_classes"]
+        found = [
+            f for f in findings_for(self, "padded_enum_spelling") if f["table"] == "scratch_classes"
+        ]
         self.assertEqual({f["column"] for f in found}, {"travel_class", "outcome"})
         self.assertTrue(data_quality.report(self.store)["partial"])
 
     def test_blank_enum_stays_with_the_blank_family(self) -> None:
         self.store.execute("CREATE TABLE scratch_blank_modes (mode TEXT)")
         self.store.execute("INSERT INTO scratch_blank_modes VALUES ('   ')")
-        padded = [f for f in findings_for(self, "padded_enum_spelling")
-                  if f["table"] == "scratch_blank_modes"]
+        padded = [
+            f
+            for f in findings_for(self, "padded_enum_spelling")
+            if f["table"] == "scratch_blank_modes"
+        ]
         self.assertEqual(padded, [])
+
 
 if __name__ == "__main__":
     unittest.main()

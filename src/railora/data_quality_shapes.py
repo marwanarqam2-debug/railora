@@ -477,7 +477,6 @@ def negative_scaled_measure_checks(
     )
 
 
-
 # Enum spellings beyond kind/category/severity: the column
 # names under which a register states a role, a channel, a
 # travel class, a condition grade or an outcome. Each is an
@@ -508,16 +507,12 @@ def _is_enum_spelling(column: str) -> bool:
     return column in ENUM_SPELLING_COLUMNS
 
 
-def blank_enum_spelling_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def blank_enum_spelling_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Role, channel, class and outcome columns blank but present."""
     return _shaped_family(store, schema, matches=_is_enum_spelling, predicate=_blank_text)
 
 
-def padded_enum_spelling_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def padded_enum_spelling_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Enum spellings padded with surrounding whitespace.
 
     The blank-enum family judges a spelling recorded as
@@ -532,6 +527,7 @@ def padded_enum_spelling_checks(
     same reason a padded status is.
     """
     return _shaped_family(store, schema, matches=_is_enum_spelling, predicate=_padded_text)
+
 
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
