@@ -60,6 +60,7 @@ FAMILY_DESCRIPTIONS = {
     "negative_scaled_measure": "negative scaled energy, carbon, area or electrical measures",
     "blank_enum_spelling": "role, channel, travel-class or outcome columns recorded as blank text",
     "padded_enum_spelling": "role, channel or travel-class spellings padded with whitespace",
+    "negative_tally": "negative headcounts, fitting counts, quantities and path tallies",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

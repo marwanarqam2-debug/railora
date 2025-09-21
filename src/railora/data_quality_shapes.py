@@ -529,6 +529,47 @@ def padded_enum_spelling_checks(store: Store, schema: dict[str, list[str]]) -> l
     return _shaped_family(store, schema, matches=_is_enum_spelling, predicate=_padded_text)
 
 
+# Tallies the measure family does not spell: gateline entries
+# and exits, crossing barriers, bells and lights, bike spaces,
+# drill participants, catering quantities, paths through a
+# section. Each is a headcount or a fitting count by name -- a
+# negative entry count or barrier count names nothing a
+# register can hold. Warning beside the other measure
+# families: only the owning register can say whether a signed
+# correction was intended. ``*_paths`` is judged here; the
+# per-hour path rate stays with the quantity family.
+TALLY_COLUMNS = (
+    "entries",
+    "exits",
+    "barriers",
+    "bells",
+    "lights",
+    "spaces",
+    "headcount",
+    "participants",
+    "qty",
+    "passengers_affected",
+    "expected_tickets",
+    "prior_offences",
+    "doors_checked",
+    "accessible_toilets",
+    "hearing_loops",
+    "aspects",
+    "booking_limit",
+    "remaining",
+    "paths_displaced",
+)
+
+
+def _is_tally(column: str) -> bool:
+    return column in TALLY_COLUMNS or column.endswith("_paths")
+
+
+def negative_tally_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Negative headcounts, fitting counts and path tallies."""
+    return _shaped_family(store, schema, matches=_is_tally, predicate=_below_zero)
+
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -553,4 +594,5 @@ SHAPE_FAMILIES = (
     ("negative_scaled_measure", "warning", negative_scaled_measure_checks),
     ("blank_enum_spelling", "warning", blank_enum_spelling_checks),
     ("padded_enum_spelling", "error", padded_enum_spelling_checks),
+    ("negative_tally", "warning", negative_tally_checks),
 )
