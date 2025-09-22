@@ -570,6 +570,27 @@ def negative_tally_checks(store: Store, schema: dict[str, list[str]]) -> list[va
     return _shaped_family(store, schema, matches=_is_tally, predicate=_below_zero)
 
 
+def non_positive_position_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Platform and fare-bucket rank numbers at or below zero.
+
+    Platforms are numbered from one in every station plan and
+    fare buckets rank from one in every catalogue, so a stored
+    zero or negative position names a place no passenger can
+    be sent to and a rank no sale can take. The sequence
+    family judges ordering keys; this judges named positions,
+    which boards and departure screens print as facts. A null
+    platform stays unflagged -- a stop whose platform is not
+    yet allocated is a stated fact -- but a platform zero is a
+    claim about a place that cannot exist, so it is an error.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column in ("platform", "rank"),
+        predicate=_at_or_below_zero,
+    )
+
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -595,4 +616,5 @@ SHAPE_FAMILIES = (
     ("blank_enum_spelling", "warning", blank_enum_spelling_checks),
     ("padded_enum_spelling", "error", padded_enum_spelling_checks),
     ("negative_tally", "warning", negative_tally_checks),
+    ("non_positive_position", "error", non_positive_position_checks),
 )
