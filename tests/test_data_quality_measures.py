@@ -93,3 +93,23 @@ class NegativeScaledMeasureTests(ServiceTestCase):
         self.assertEqual(
             data_quality.report(self.store, check="negative_scaled_measure")["findings"], []
         )
+
+
+class NegativeTallyTests(ServiceTestCase):
+    def test_negative_entries_and_paths_warn(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_gates (entries INTEGER, exits INTEGER, empty_paths INTEGER)"
+        )
+        self.store.execute("INSERT INTO scratch_gates VALUES (-3, 40, -1)")
+        self.store.execute("INSERT INTO scratch_gates VALUES (0, NULL, 2)")
+        found = [
+            f
+            for f in findings_for(data_quality.report(self.store), "negative_tally")
+            if f["table"] == "scratch_gates"
+        ]
+        self.assertEqual({f["column"] for f in found}, {"entries", "empty_paths"})
+        self.assertFalse(data_quality.report(self.store)["partial"])
+
+    def test_seeded_tallies_are_coherent(self) -> None:
+        report = data_quality.report(self.store)
+        self.assertEqual(findings_for(report, "negative_tally"), [])
