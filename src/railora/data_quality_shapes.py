@@ -591,6 +591,25 @@ def non_positive_position_checks(store: Store, schema: dict[str, list[str]]) -> 
     )
 
 
+def blank_contact_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Contact columns filled in with blank text.
+
+    A null contact is a stated fact: nobody left a way to be
+    reached. A blank-string contact claims reachability and
+    records none of it, so a complaint reply, a loyalty
+    statement or a tenant notice is addressed to nobody while
+    the register looks complete. Warning, like the blank
+    owner: the row stays addressable by its own key, only the
+    person behind it cannot be reached.
+    """
+    return _shaped_family(
+        store,
+        schema,
+        matches=lambda column: column in ("email", "contact", "complainant_contact"),
+        predicate=_blank_text,
+    )
+
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -617,4 +636,5 @@ SHAPE_FAMILIES = (
     ("padded_enum_spelling", "error", padded_enum_spelling_checks),
     ("negative_tally", "warning", negative_tally_checks),
     ("non_positive_position", "error", non_positive_position_checks),
+    ("blank_contact", "warning", blank_contact_checks),
 )
