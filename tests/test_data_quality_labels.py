@@ -54,3 +54,18 @@ class ImplausibleYearTests(ServiceTestCase):
             data_quality.implausible_year_checks(self.store, data_quality._schema(self.store)), []
         )
         self.assertEqual(data_quality.YEAR_BOUNDS, (1800, 2200))
+
+
+class BlankContactTests(ServiceTestCase):
+    def test_blank_email_and_contact_warn(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_contacts (email TEXT, contact TEXT, complainant_contact TEXT)"
+        )
+        self.store.execute("INSERT INTO scratch_contacts VALUES (' ', '', 'sam@example.test')")
+        self.store.execute("INSERT INTO scratch_contacts VALUES (NULL, NULL, NULL)")
+        report = data_quality.report(self.store)
+        found = [
+            f for f in findings_for(report, "blank_contact") if f["table"] == "scratch_contacts"
+        ]
+        self.assertEqual({f["column"] for f in found}, {"email", "contact"})
+        self.assertFalse(report["partial"])
