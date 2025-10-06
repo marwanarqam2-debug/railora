@@ -610,6 +610,37 @@ def blank_contact_checks(store: Store, schema: dict[str, list[str]]) -> list[val
     )
 
 
+def _malformed_email(column: str) -> str:
+    """Present, non-blank, yet not addressable as an email."""
+    trimmed = f'trim("{column}")'
+    return (
+        f'"{column}" IS NOT NULL AND {trimmed} <> '
+        " AND ("
+        f"instr({trimmed}, '@') <= 1 "
+        f"OR instr(substr({trimmed}, instr({trimmed}, '@') + 1), '.') = 0 "
+        f"OR {trimmed} LIKE '% %' "
+        f"OR substr({trimmed}, -1) = '.')"
+    )
+
+
+def malformed_email_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Stored email addresses no mail system could deliver to.
+
+    The blank-contact family judges an address recorded as
+    nothing; this judges one recorded as something that is not
+    an address -- no ``@``, no dotted domain, a space inside.
+    Every writer validates the shape on the way in, so a
+    malformed stored address arrived by hand edit or a damaged
+    restore, and every statement or notice sent to it fails
+    silently at the mail layer rather than in the register.
+    Warning: only the owning register can say whether the
+    value was a placeholder for a member reached another way.
+    """
+    return _shaped_family(
+        store, schema, matches=lambda column: column == "email", predicate=_malformed_email
+    )
+
+
 # (family name, severity, runner) for the shape families, in
 # catalogue order. Declared here, beside the runners, so the
 # family table in railora.data_quality states the original
@@ -637,4 +668,5 @@ SHAPE_FAMILIES = (
     ("negative_tally", "warning", negative_tally_checks),
     ("non_positive_position", "error", non_positive_position_checks),
     ("blank_contact", "warning", blank_contact_checks),
+    ("malformed_email", "warning", malformed_email_checks),
 )
