@@ -82,5 +82,20 @@ class BasisPointTests(ServiceTestCase):
         )
 
 
+class MalformedEmailTests(ServiceTestCase):
+    def test_undeliverable_addresses_warn(self) -> None:
+        self.store.execute("CREATE TABLE scratch_members (email TEXT)")
+        for address in ("sam.example.test", "sam@localhost", "sam @example.test", "@x.test"):
+            self.store.execute("INSERT INTO scratch_members VALUES (?)", (address,))
+        self.store.execute("INSERT INTO scratch_members VALUES ('sam@example.test')")
+        self.store.execute("INSERT INTO scratch_members VALUES (NULL), ('  ')")
+        report = data_quality.report(self.store)
+        found = [
+            f for f in findings_for(report, "malformed_email") if f["table"] == "scratch_members"
+        ]
+        self.assertEqual([f["issues"] for f in found], [4])
+        self.assertFalse(report["partial"])
+
+
 if __name__ == "__main__":
     unittest.main()
