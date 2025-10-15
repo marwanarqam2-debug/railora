@@ -84,3 +84,24 @@ class CoherenceSeveritySplitTests(ServiceTestCase):
         self.assertEqual(mixed["worst_error_family"], "padded_status")
         self.assertEqual(mixed["worst_error_family_issues"], 1)
         self.assertTrue(diagnostics.report(self.store)["partial"])
+
+
+class WorstWarningFamilyTests(ServiceTestCase):
+    def summary(self) -> dict[str, object]:
+        bundle = diagnostics.report(self.store)
+        summary = bundle["coherence_summary"]
+        assert isinstance(summary, dict)
+        return summary
+
+    def test_clean_bundle_names_no_worst_warning(self) -> None:
+        clean = self.summary()
+        self.assertIsNone(clean["worst_warning_family"])
+        self.assertEqual(clean["worst_warning_family_issues"], 0)
+
+    def test_worst_warning_is_the_largest_warning_family(self) -> None:
+        self.store.execute("CREATE TABLE scratch_warn (note TEXT, owner TEXT)")
+        self.store.execute("INSERT INTO scratch_warn VALUES (' ', 'x'), (' ', ' '), ('ok', ' ')")
+        warned = self.summary()
+        self.assertEqual(warned["worst_warning_family"], "blank_annotation")
+        self.assertEqual(warned["worst_warning_family_issues"], 2)
+        self.assertIsNone(warned["worst_error_family"])
