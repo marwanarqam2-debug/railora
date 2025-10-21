@@ -612,8 +612,7 @@ def _malformed_email(column: str) -> str:
     """Present, non-blank, yet not addressable as an email."""
     trimmed = f'trim("{column}")'
     return (
-        f'"{column}" IS NOT NULL AND {trimmed} <> '
-        " AND ("
+        f'"{column}" IS NOT NULL AND {trimmed} <> ' + "'' AND ("
         f"instr({trimmed}, '@') <= 1 "
         f"OR instr(substr({trimmed}, instr({trimmed}, '@') + 1), '.') = 0 "
         f"OR {trimmed} LIKE '% %' "
