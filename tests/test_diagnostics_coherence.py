@@ -100,7 +100,9 @@ class WorstWarningFamilyTests(ServiceTestCase):
 
     def test_worst_warning_is_the_largest_warning_family(self) -> None:
         self.store.execute("CREATE TABLE scratch_warn (note TEXT, owner TEXT)")
-        self.store.execute("INSERT INTO scratch_warn VALUES (' ', 'x'), (' ', ' '), ('ok', ' ')")
+        self.store.execute(
+            "INSERT INTO scratch_warn VALUES (' ', 'x'), (' ', ' '), (' ', 'y'), ('ok', ' ')"
+        )
         warned = self.summary()
         self.assertEqual(warned["worst_warning_family"], "blank_annotation")
         self.assertEqual(warned["worst_warning_family_issues"], 2)

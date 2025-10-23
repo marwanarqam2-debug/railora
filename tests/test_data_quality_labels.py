@@ -64,7 +64,7 @@ class BlankContactTests(ServiceTestCase):
         self.store.execute(
             "INSERT INTO scratch_contacts VALUES (' ', '', 'sam@example.test'), (NULL, NULL, NULL)"
         )
-        contact_report = data_quality.contact_report(self.store)
+        contact_report = data_quality.report(self.store)
         found = [
             f
             for f in findings_for(contact_report, "blank_contact")

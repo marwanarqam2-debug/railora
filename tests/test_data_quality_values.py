@@ -90,7 +90,7 @@ class MalformedEmailTests(ServiceTestCase):
         self.store.execute(
             "INSERT INTO scratch_members VALUES ('sam@example.test'), (NULL), ('  ')"
         )
-        email_report = data_quality.email_report(self.store)
+        email_report = data_quality.report(self.store)
         found = [
             f
             for f in findings_for(email_report, "malformed_email")
