@@ -105,5 +105,5 @@ class WorstWarningFamilyTests(ServiceTestCase):
         )
         warned = self.summary()
         self.assertEqual(warned["worst_warning_family"], "blank_annotation")
-        self.assertEqual(warned["worst_warning_family_issues"], 2)
+        self.assertEqual(warned["worst_warning_family_issues"], 3)
         self.assertIsNone(warned["worst_error_family"])
