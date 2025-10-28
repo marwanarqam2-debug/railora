@@ -78,3 +78,23 @@ def _shaped_family(
             if matches(column)
         ],
     )
+
+
+def _blank_text(column: str) -> str:
+    """Present but blank: the spelling the blank families judge."""
+    return f'"{column}" IS NOT NULL AND trim("{column}") = \'\''
+
+
+def _padded_text(column: str) -> str:
+    """Present, non-blank, yet padded: the spelling padded families judge."""
+    return f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' AND "{column}" <> trim("{column}")'
+
+
+def _below_zero(column: str) -> str:
+    """A magnitude below zero, for the measure and tally families."""
+    return f'"{column}" < 0'
+
+
+def _at_or_below_zero(column: str) -> str:
+    """A number naming nothing, for the sequence, id and position families."""
+    return f'"{column}" <= 0'
