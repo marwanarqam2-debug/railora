@@ -65,6 +65,8 @@ FAMILY_DESCRIPTIONS = {
     "blank_contact": "email or contact columns recorded as blank text, so nobody can be reached",
     "malformed_email": "email addresses with no at-sign or dotted domain, undeliverable",
     "invalid_boolean": "declared boolean flags holding neither 0 nor 1, a third truth value",
+    "score_out_of_range": "audit or risk scores outside the declared 0 to 100 span",
+    "risk_rating_out_of_range": "likelihood or residual ratings outside the declared 1 to 5",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

@@ -73,7 +73,60 @@ def invalid_boolean_checks(store: Store, schema: dict[str, list[str]]) -> list[v
     return core._shaped_family(store, schema, matches=_is_boolean, predicate=_not_boolean)
 
 
+# Scores are hundredths by declaration: an accessibility audit
+# score and a crossing risk score, each CHECKed 0..100 in the
+# migrations. The percent family bounds score_percent; the plain
+# score spellings are the same judgement one suffix over, and a
+# stored 140 quietly outranks every honest audit on the board
+# that sorts by it. Warning beside the percents: only the owning
+# register can say whether a bonus scale was intended.
+SCORE_COLUMNS = ("score", "risk_score")
+
+
+def _is_score(column: str) -> bool:
+    return column in SCORE_COLUMNS
+
+
+def _outside_hundred(column: str) -> str:
+    """Below nothing or above the whole hundred."""
+    return f'"{column}" < 0 OR "{column}" > 100'
+
+
+def score_out_of_range_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Audit and risk scores outside the declared 0..100."""
+    return core._shaped_family(store, schema, matches=_is_score, predicate=_outside_hundred)
+
+
+# Risk ratings are fifths: likelihood and the residual pair,
+# each CHECKed 1..5 where the safety registers declare them.
+# The plain severity spelling stays out -- most registers spell
+# severity as text, and a numeric predicate over text would flag
+# every honest word -- so only the columns that are ratings in
+# every register that carries them are judged. A residual
+# likelihood of 9 multiplies into a risk product no matrix cell
+# can hold, and the heat map either clamps it or drops the row.
+RISK_RATING_COLUMNS = ("likelihood", "residual_likelihood", "residual_severity")
+
+
+def _is_risk_rating(column: str) -> bool:
+    return column in RISK_RATING_COLUMNS
+
+
+def _outside_five(column: str) -> str:
+    """Below the first rating or above the fifth."""
+    return f'"{column}" < 1 OR "{column}" > 5'
+
+
+def risk_rating_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Likelihood and residual ratings outside the declared 1..5."""
+    return core._shaped_family(store, schema, matches=_is_risk_rating, predicate=_outside_five)
+
+
 # (family name, severity, runner) for the form families, in
 # catalogue order, extended into FAMILIES by
 # railora.data_quality beside the shape runners.
-FORM_FAMILIES = (("invalid_boolean", "error", invalid_boolean_checks),)
+FORM_FAMILIES = (
+    ("invalid_boolean", "error", invalid_boolean_checks),
+    ("score_out_of_range", "warning", score_out_of_range_checks),
+    ("risk_rating_out_of_range", "warning", risk_rating_checks),
+)
