@@ -138,6 +138,7 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "non_positive_position": "error",
         "blank_contact": "warning",
         "malformed_email": "warning",
+        "invalid_boolean": "error",
         "foreign_key": "error",
     }
 
