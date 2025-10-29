@@ -64,6 +64,7 @@ FAMILY_DESCRIPTIONS = {
     "non_positive_position": "platform or fare-bucket rank at or below zero, naming no place",
     "blank_contact": "email or contact columns recorded as blank text, so nobody can be reached",
     "malformed_email": "email addresses with no at-sign or dotted domain, undeliverable",
+    "invalid_boolean": "declared boolean flags holding neither 0 nor 1, a third truth value",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
