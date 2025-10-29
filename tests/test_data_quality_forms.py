@@ -40,5 +40,36 @@ class InvalidBooleanTests(RailoraTestCase):
         self.assertEqual(findings_for(data_quality.report(self.store), "invalid_boolean"), [])
 
 
+class BoundedRatingTests(RailoraTestCase):
+    def test_score_above_the_hundred_warns(self) -> None:
+        self.store.execute("CREATE TABLE scratch_scores (score INTEGER, risk_score INTEGER)")
+        self.store.execute("INSERT INTO scratch_scores VALUES (140, 55), (80, -3), (100, 0)")
+        report = data_quality.report(self.store)
+        found = findings_for(report, "score_out_of_range")
+        self.assertEqual({f["column"] for f in found}, {"score", "risk_score"})
+        self.assertTrue(all(f["severity"] == "warning" for f in found))
+        self.assertFalse(report["partial"])
+
+    def test_rating_outside_the_five_warns(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_risk (likelihood INTEGER, residual_severity INTEGER)"
+        )
+        self.store.execute("INSERT INTO scratch_risk VALUES (9, 3), (1, 0), (5, 5)")
+        found = findings_for(data_quality.report(self.store), "risk_rating_out_of_range")
+        self.assertEqual(
+            {(f["column"], f["issues"]) for f in found},
+            {("likelihood", 1), ("residual_severity", 1)},
+        )
+
+    def test_text_severity_is_never_a_rating(self) -> None:
+        # Severity is a word in most registers; the rating
+        # family must not judge the spelling it cannot read.
+        self.store.execute("CREATE TABLE scratch_words (severity TEXT, likelihood INTEGER)")
+        self.store.execute("INSERT INTO scratch_words VALUES ('urgent', 3)")
+        self.assertEqual(
+            findings_for(data_quality.report(self.store), "risk_rating_out_of_range"), []
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
