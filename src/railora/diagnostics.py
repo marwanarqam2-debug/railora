@@ -246,6 +246,7 @@ def coherence_summary(quality: values.Report) -> values.Report:
     # branch on hard incoherence without re-reading by_check.
     dirty_errors = [entry for entry in dirty if entry["severity"] == "error"]
     dirty_warnings = [entry for entry in dirty if entry["severity"] == "warning"]
+    worst_warning = max(dirty_warnings, key=lambda entry: int(entry["issues"]), default=None)
     worst_error = max(dirty_errors, key=lambda entry: int(entry["issues"]), default=None)
     return {
         "families": len(entries),
@@ -255,6 +256,10 @@ def coherence_summary(quality: values.Report) -> values.Report:
         "warning_families_with_findings": len(dirty_warnings),
         "worst_family": worst["check"] if worst is not None else None,
         "worst_family_issues": int(worst["issues"]) if worst is not None else 0,
+        "worst_warning_family": worst_warning["check"] if worst_warning is not None else None,
+        "worst_warning_family_issues": (
+            int(worst_warning["issues"]) if worst_warning is not None else 0
+        ),
         "worst_error_family": worst_error["check"] if worst_error is not None else None,
         "worst_error_family_issues": (int(worst_error["issues"]) if worst_error is not None else 0),
     }

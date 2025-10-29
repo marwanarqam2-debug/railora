@@ -58,6 +58,12 @@ FAMILY_DESCRIPTIONS = {
     "inverted_span": "stop, metre, chainage or year spans ending before they start",
     "non_positive_id": "surrogate or reference ids at or below zero, naming no row",
     "negative_scaled_measure": "negative scaled energy, carbon, area or electrical measures",
+    "blank_enum_spelling": "role, channel, travel-class or outcome columns recorded as blank text",
+    "padded_enum_spelling": "role, channel or travel-class spellings padded with whitespace",
+    "negative_tally": "negative headcounts, fitting counts, quantities and path tallies",
+    "non_positive_position": "platform or fare-bucket rank at or below zero, naming no place",
+    "blank_contact": "email or contact columns recorded as blank text, so nobody can be reached",
+    "malformed_email": "email addresses with no at-sign or dotted domain, undeliverable",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

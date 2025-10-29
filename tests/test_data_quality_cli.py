@@ -93,5 +93,31 @@ class ShapeFamilyCliTests(ServiceTestCase):
         self.assertIsNone(summary["worst_error_family"])
 
 
+class EnumAndContactDispatchTests(ServiceTestCase):
+    def test_padded_enum_cli_answers_partial(self) -> None:
+        self.store.execute("CREATE TABLE cli_roles (role TEXT, channel TEXT)")
+        self.store.execute("INSERT INTO cli_roles VALUES (' driver', 'phone')")
+        status, payload = self.run_cli("data-quality", "--check", "padded_enum_spelling")
+        columns = [f["column"] for f in payload["findings"]]  # type: ignore[union-attr]
+        self.assertEqual((status, columns), (1, ["role"]))
+
+    def test_malformed_email_cli_warns_clean(self) -> None:
+        self.store.execute("CREATE TABLE cli_members (email TEXT)")
+        self.store.execute("INSERT INTO cli_members VALUES ('sam.example.test')")
+        status, payload = self.run_cli("data-quality", "--check", "malformed_email")
+        self.assertEqual((status, payload["partial"]), (0, False))
+        self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
+
+    def test_diagnostics_cli_states_the_worst_warning(self) -> None:
+        self.store.execute("CREATE TABLE cli_warn_notes (note TEXT)")
+        self.store.execute("INSERT INTO cli_warn_notes VALUES (' '), (' ')")
+        status, payload = self.run_cli("diagnostics")
+        summary = payload["coherence_summary"]
+        assert isinstance(summary, dict)
+        self.assertEqual(status, 0)
+        self.assertEqual(summary["worst_warning_family"], "blank_annotation")
+        self.assertEqual(summary["worst_warning_family_issues"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()

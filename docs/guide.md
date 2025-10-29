@@ -405,6 +405,16 @@ before deciding which one to answer first. The diagnostics
 bundle also states how many families judged it and how the
 registers are wired together, so two bundles can be compared
 question by question, not just row by row.
+Enum spellings beyond kind and severity -- a role, channel,
+travel class, condition grade or outcome recorded as blank
+text, or padded into a vocabulary of one -- are judged beside
+them, as are negative tallies (gateline entries, crossing
+barriers, path counts), a platform or fare-bucket rank at or
+below zero, a contact recorded as blank text, and an email
+address no mail system could deliver to. The diagnostics
+coherence summary also names its worst warning family beside
+the worst error family, so a bundle whose findings are all
+warnings still says where to start.
 
 Reading a coherence report takes a minute. The summary says
 how many errors and warnings the whole database holds; the

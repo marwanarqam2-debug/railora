@@ -62,5 +62,23 @@ class TenthsBoundTests(ServiceTestCase):
         self.assertEqual(findings_for(self, "tenths_out_of_range"), [])
 
 
+class NonPositivePositionTests(ServiceTestCase):
+    def test_platform_zero_is_an_error(self) -> None:
+        self.corrupt()
+        self.store.execute("UPDATE stops SET platform = 0 WHERE seq = 1")
+        found = findings_for(self, "non_positive_position")
+        self.assertEqual(
+            [(f["table"], f["column"], f["issues"]) for f in found], [("stops", "platform", 1)]
+        )
+
+    def test_unallocated_platform_stays_unflagged(self) -> None:
+        self.store.execute("CREATE TABLE scratch_ranks (platform INTEGER, rank INTEGER)")
+        self.store.execute("INSERT INTO scratch_ranks VALUES (NULL, 1), (2, -4)")
+        found = [
+            f for f in findings_for(self, "non_positive_position") if f["table"] == "scratch_ranks"
+        ]
+        self.assertEqual([f["column"] for f in found], ["rank"])
+
+
 if __name__ == "__main__":
     unittest.main()

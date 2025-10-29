@@ -6,6 +6,27 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.82.0] - 2023-12-27
+
+### Added
+
+- Six data-quality spelling families: blank and padded enum
+  spellings (role, channel, travel class, condition grade,
+  outcome and kin), negative tallies (gateline entries,
+  crossing barriers, path counts), non-positive platform and
+  fare-bucket rank positions, blank contacts, and malformed
+  email addresses, each with a catalogue description and
+  severity-table entry.
+- Diagnostics coherence summary now names its worst warning
+  family and issue count beside the worst error family.
+
+### Changed
+
+- Spelling families live in their own module beside the shape
+  families, with shared predicate helpers in the coherence
+  core, after the shape module outgrew the size guard.
+
+
 ## [0.81.0] - 2023-12-26
 
 ### Added

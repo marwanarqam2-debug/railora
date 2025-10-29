@@ -132,6 +132,12 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "inverted_span": "error",
         "non_positive_id": "error",
         "negative_scaled_measure": "warning",
+        "blank_enum_spelling": "warning",
+        "padded_enum_spelling": "error",
+        "negative_tally": "warning",
+        "non_positive_position": "error",
+        "blank_contact": "warning",
+        "malformed_email": "warning",
         "foreign_key": "error",
     }
 
