@@ -141,6 +141,7 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "invalid_boolean": "error",
         "score_out_of_range": "warning",
         "risk_rating_out_of_range": "warning",
+        "malformed_weekdays": "error",
         "foreign_key": "error",
     }
 

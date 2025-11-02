@@ -71,5 +71,28 @@ class BoundedRatingTests(RailoraTestCase):
         )
 
 
+class MalformedWeekdaysTests(RailoraTestCase):
+    def test_impossible_and_worded_days_are_errors(self) -> None:
+        self.store.execute("CREATE TABLE scratch_patterns (weekdays TEXT)")
+        self.store.execute(
+            "INSERT INTO scratch_patterns VALUES ('0,1,2,3,4'), ('7'), ('mon,wed'), ('')"
+        )
+        report = data_quality.report(self.store)
+        found = findings_for(report, "malformed_weekdays")
+        self.assertEqual([(f["column"], f["issues"]) for f in found], [("weekdays", 3)])
+        self.assertTrue(report["partial"])
+
+    def test_dangling_commas_are_malformed(self) -> None:
+        self.store.execute("CREATE TABLE scratch_patterns2 (weekdays TEXT)")
+        self.store.execute("INSERT INTO scratch_patterns2 VALUES (',1'), ('1,'), ('1,,3'), ('6')")
+        found = findings_for(data_quality.report(self.store), "malformed_weekdays")
+        self.assertEqual(found[0]["issues"], 3)
+
+    def test_null_weekdays_stays_unflagged(self) -> None:
+        self.store.execute("CREATE TABLE scratch_patterns3 (weekdays TEXT)")
+        self.store.execute("INSERT INTO scratch_patterns3 VALUES (NULL), ('0,6')")
+        self.assertEqual(findings_for(data_quality.report(self.store), "malformed_weekdays"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
