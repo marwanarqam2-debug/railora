@@ -122,6 +122,36 @@ def risk_rating_checks(store: Store, schema: dict[str, list[str]]) -> list[value
     return core._shaped_family(store, schema, matches=_is_risk_rating, predicate=_outside_five)
 
 
+def _malformed_weekdays(column: str) -> str:
+    """Blank, or holding anything but comma-joined days 0..6."""
+    trimmed = f'trim("{column}")'
+    return (
+        f'"{column}" IS NOT NULL AND ({trimmed} = ' + "'' "
+        f"OR {trimmed} GLOB '*[^0-6,]*' "
+        f"OR {trimmed} LIKE ',%' OR {trimmed} LIKE '%,' "
+        f"OR {trimmed} LIKE '%,,%')"
+    )
+
+
+def _is_weekdays(column: str) -> bool:
+    return column == "weekdays"
+
+
+def malformed_weekdays_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Service-pattern weekday lists no calendar can read.
+
+    A pattern stores its running days comma-joined, 0 for
+    Monday to 6 for Sunday, normalised by the one writer. A
+    stored ``'7'``, ``'mon,wed'`` or empty list is a pattern
+    whose running days cannot be stated: expansion either
+    raises on the cast or silently runs on no day at all, and
+    the timetable board shows a service that never runs while
+    the register counts it. Error, like the invalid date
+    beside it: the value is not a spelling of anything.
+    """
+    return core._shaped_family(store, schema, matches=_is_weekdays, predicate=_malformed_weekdays)
+
+
 # (family name, severity, runner) for the form families, in
 # catalogue order, extended into FAMILIES by
 # railora.data_quality beside the shape runners.
@@ -129,4 +159,5 @@ FORM_FAMILIES = (
     ("invalid_boolean", "error", invalid_boolean_checks),
     ("score_out_of_range", "warning", score_out_of_range_checks),
     ("risk_rating_out_of_range", "warning", risk_rating_checks),
+    ("malformed_weekdays", "error", malformed_weekdays_checks),
 )
