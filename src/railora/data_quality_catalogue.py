@@ -68,6 +68,7 @@ FAMILY_DESCRIPTIONS = {
     "score_out_of_range": "audit or risk scores outside the declared 0 to 100 span",
     "risk_rating_out_of_range": "likelihood or residual ratings outside the declared 1 to 5",
     "malformed_weekdays": "weekday lists that are blank or hold days outside 0 to 6",
+    "blank_notice_text": "headline, body or message blank, so the notice says nothing",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

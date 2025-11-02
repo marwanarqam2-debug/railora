@@ -152,6 +152,26 @@ def malformed_weekdays_checks(store: Store, schema: dict[str, list[str]]) -> lis
     return core._shaped_family(store, schema, matches=_is_weekdays, predicate=_malformed_weekdays)
 
 
+# The words a notice is published with: a passenger or weather
+# notice's headline and body, a disruption notice's message.
+# The annotation family judges notes and descriptions -- words
+# about a row; these are the row's whole public content, so a
+# blank one publishes an announcement that announces nothing
+# while every board counts it as issued. Warning: the notice
+# stays addressable and its window still judges, only the
+# passengers it was issued for read an empty board.
+NOTICE_TEXT_COLUMNS = ("headline", "body", "message")
+
+
+def _is_notice_text(column: str) -> bool:
+    return column in NOTICE_TEXT_COLUMNS
+
+
+def blank_notice_text_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Headline, body and message columns blank but present."""
+    return core._shaped_family(store, schema, matches=_is_notice_text, predicate=core._blank_text)
+
+
 # (family name, severity, runner) for the form families, in
 # catalogue order, extended into FAMILIES by
 # railora.data_quality beside the shape runners.
@@ -160,4 +180,5 @@ FORM_FAMILIES = (
     ("score_out_of_range", "warning", score_out_of_range_checks),
     ("risk_rating_out_of_range", "warning", risk_rating_checks),
     ("malformed_weekdays", "error", malformed_weekdays_checks),
+    ("blank_notice_text", "warning", blank_notice_text_checks),
 )
