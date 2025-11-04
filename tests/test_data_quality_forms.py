@@ -94,5 +94,22 @@ class MalformedWeekdaysTests(RailoraTestCase):
         self.assertEqual(findings_for(data_quality.report(self.store), "malformed_weekdays"), [])
 
 
+class BlankNoticeTextTests(RailoraTestCase):
+    def test_blank_headline_and_body_warn(self) -> None:
+        self.store.execute("CREATE TABLE scratch_notices (headline TEXT, body TEXT)")
+        self.store.execute(
+            "INSERT INTO scratch_notices VALUES (' ', 'Trains delayed'), ('Works', '')"
+        )
+        report = data_quality.report(self.store)
+        found = findings_for(report, "blank_notice_text")
+        self.assertEqual({f["column"] for f in found}, {"headline", "body"})
+        self.assertFalse(report["partial"])
+
+    def test_null_message_is_not_a_blank_one(self) -> None:
+        self.store.execute("CREATE TABLE scratch_notices2 (message TEXT)")
+        self.store.execute("INSERT INTO scratch_notices2 VALUES (NULL), ('Buses replace trains')")
+        self.assertEqual(findings_for(data_quality.report(self.store), "blank_notice_text"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
