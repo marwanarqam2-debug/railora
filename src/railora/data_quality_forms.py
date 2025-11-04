@@ -172,6 +172,25 @@ def blank_notice_text_checks(store: Store, schema: dict[str, list[str]]) -> list
     return core._shaped_family(store, schema, matches=_is_notice_text, predicate=core._blank_text)
 
 
+def _is_label(column: str) -> bool:
+    return column in ("name", "title")
+
+
+def padded_label_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Name and title labels padded with surrounding whitespace.
+
+    The blank-label family judges a label recorded as nothing;
+    this is its subtler neighbour, beside the padded status.
+    ``' Alpine Central'`` renders on every board, yet sorts
+    before every unpadded neighbour, groups apart from the same
+    station spelled honestly, and defeats every exact-name
+    search an operator types. Warning rather than the padded
+    status's error: the row is addressed by code, so only its
+    reading order and grouping lie, never its reachability.
+    """
+    return core._shaped_family(store, schema, matches=_is_label, predicate=core._padded_text)
+
+
 # (family name, severity, runner) for the form families, in
 # catalogue order, extended into FAMILIES by
 # railora.data_quality beside the shape runners.
@@ -181,4 +200,5 @@ FORM_FAMILIES = (
     ("risk_rating_out_of_range", "warning", risk_rating_checks),
     ("malformed_weekdays", "error", malformed_weekdays_checks),
     ("blank_notice_text", "warning", blank_notice_text_checks),
+    ("padded_label", "warning", padded_label_checks),
 )
