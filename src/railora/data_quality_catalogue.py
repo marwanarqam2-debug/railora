@@ -70,6 +70,7 @@ FAMILY_DESCRIPTIONS = {
     "malformed_weekdays": "weekday lists that are blank or hold days outside 0 to 6",
     "blank_notice_text": "headline, body or message blank, so the notice says nothing",
     "padded_label": "name or title labels padded with whitespace, sorting apart",
+    "blank_person": "actor, author, assessor or assignee blank, so nobody is named",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

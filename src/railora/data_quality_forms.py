@@ -191,6 +191,25 @@ def padded_label_checks(store: Store, schema: dict[str, list[str]]) -> list[valu
     return core._shaped_family(store, schema, matches=_is_label, predicate=core._padded_text)
 
 
+# Named-person columns the actor family does not spell: it
+# claims the ``*_by`` suffix, while these registers name the
+# person outright -- an audit actor, a note author, an assessor,
+# an auditor, the staff a booking or complaint is assigned to.
+# A null assignee is work awaiting a person, stated honestly; a
+# blank one claims a person and names nobody, so the work falls
+# out of every per-person queue while looking assigned.
+PERSON_COLUMNS = ("actor", "author", "assessor", "auditor", "assigned_to", "assigned_staff")
+
+
+def _is_person(column: str) -> bool:
+    return column in PERSON_COLUMNS
+
+
+def blank_person_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Actor, author, assessor and assignee columns blank but present."""
+    return core._shaped_family(store, schema, matches=_is_person, predicate=core._blank_text)
+
+
 # (family name, severity, runner) for the form families, in
 # catalogue order, extended into FAMILIES by
 # railora.data_quality beside the shape runners.
@@ -201,4 +220,5 @@ FORM_FAMILIES = (
     ("malformed_weekdays", "error", malformed_weekdays_checks),
     ("blank_notice_text", "warning", blank_notice_text_checks),
     ("padded_label", "warning", padded_label_checks),
+    ("blank_person", "warning", blank_person_checks),
 )
