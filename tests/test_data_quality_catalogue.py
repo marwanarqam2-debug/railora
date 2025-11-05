@@ -143,6 +143,7 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "risk_rating_out_of_range": "warning",
         "malformed_weekdays": "error",
         "blank_notice_text": "warning",
+        "padded_label": "warning",
         "foreign_key": "error",
     }
 

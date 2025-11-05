@@ -111,5 +111,23 @@ class BlankNoticeTextTests(RailoraTestCase):
         self.assertEqual(findings_for(data_quality.report(self.store), "blank_notice_text"), [])
 
 
+class PaddedLabelTests(RailoraTestCase):
+    def test_padded_name_and_title_warn(self) -> None:
+        self.store.execute("CREATE TABLE scratch_labels (name TEXT, title TEXT)")
+        self.store.execute(
+            "INSERT INTO scratch_labels VALUES (' Alpine', 'Central'), ('Brook', 'Works ')"
+        )
+        found = findings_for(data_quality.report(self.store), "padded_label")
+        self.assertEqual({f["column"] for f in found}, {"name", "title"})
+        self.assertTrue(all(f["severity"] == "warning" for f in found))
+
+    def test_blank_label_stays_with_the_blank_family(self) -> None:
+        self.store.execute("CREATE TABLE scratch_labels2 (name TEXT)")
+        self.store.execute("INSERT INTO scratch_labels2 VALUES ('  '), ('Carden')")
+        report = data_quality.report(self.store)
+        self.assertEqual(findings_for(report, "padded_label"), [])
+        self.assertEqual(len(findings_for(report, "blank_label")), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
