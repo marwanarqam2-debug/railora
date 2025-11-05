@@ -144,6 +144,7 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "malformed_weekdays": "error",
         "blank_notice_text": "warning",
         "padded_label": "warning",
+        "blank_person": "warning",
         "foreign_key": "error",
     }
 

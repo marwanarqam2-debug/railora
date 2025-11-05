@@ -129,5 +129,20 @@ class PaddedLabelTests(RailoraTestCase):
         self.assertEqual(len(findings_for(report, "blank_label")), 1)
 
 
+class BlankPersonTests(RailoraTestCase):
+    def test_blank_actor_and_assignee_warn(self) -> None:
+        self.store.execute("CREATE TABLE scratch_people (actor TEXT, assigned_to TEXT)")
+        self.store.execute("INSERT INTO scratch_people VALUES (' ', 'sam'), ('sam', '')")
+        report = data_quality.report(self.store)
+        found = findings_for(report, "blank_person")
+        self.assertEqual({f["column"] for f in found}, {"actor", "assigned_to"})
+        self.assertFalse(report["partial"])
+
+    def test_null_assignee_is_unassigned_not_blank(self) -> None:
+        self.store.execute("CREATE TABLE scratch_people2 (assigned_staff TEXT, auditor TEXT)")
+        self.store.execute("INSERT INTO scratch_people2 VALUES (NULL, 'sam'), ('jo', NULL)")
+        self.assertEqual(findings_for(data_quality.report(self.store), "blank_person"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
