@@ -119,5 +119,38 @@ class EnumAndContactDispatchTests(ServiceTestCase):
         self.assertEqual(summary["worst_warning_family_issues"], 2)
 
 
+class FormFamilyDispatchTests(ServiceTestCase):
+    """Form families through the parser: partial follows severity."""
+
+    def test_invalid_boolean_cli_answers_partial(self) -> None:
+        self.store.execute("CREATE TABLE cli_flags (refundable INTEGER, step_free INTEGER)")
+        self.store.execute("INSERT INTO cli_flags VALUES (3, 1)")
+        status, payload = self.run_cli("data-quality", "--check", "invalid_boolean")
+        columns = [f["column"] for f in payload["findings"]]  # type: ignore[union-attr]
+        self.assertEqual((status, columns), (1, ["refundable"]))
+
+    def test_malformed_weekdays_cli_answers_partial(self) -> None:
+        self.store.execute("CREATE TABLE cli_patterns (weekdays TEXT)")
+        self.store.execute("INSERT INTO cli_patterns VALUES ('0,7')")
+        status, payload = self.run_cli("data-quality", "--check", "malformed_weekdays")
+        self.assertEqual((status, payload["partial"]), (1, True))
+
+    def test_blank_person_cli_warns_clean(self) -> None:
+        self.store.execute("CREATE TABLE cli_people (assigned_to TEXT)")
+        self.store.execute("INSERT INTO cli_people VALUES (' ')")
+        status, payload = self.run_cli("data-quality", "--check", "blank_person")
+        self.assertEqual((status, payload["partial"]), (0, False))
+        self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
+
+    def test_diagnostics_cli_states_the_clean_split(self) -> None:
+        status, payload = self.run_cli("diagnostics")
+        summary = payload["coherence_summary"]
+        catalogue = payload["coherence_catalogue"]
+        assert isinstance(summary, dict) and isinstance(catalogue, dict)
+        self.assertEqual(status, 0)
+        self.assertEqual(summary["clean_error_families"], catalogue["error_families"])
+        self.assertEqual(summary["clean_warning_families"], catalogue["warning_families"])
+
+
 if __name__ == "__main__":
     unittest.main()
