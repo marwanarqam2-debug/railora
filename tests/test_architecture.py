@@ -90,6 +90,7 @@ class LayeringTests(unittest.TestCase):
             {
                 "data_quality_catalogue",
                 "data_quality_core",
+                "data_quality_forms",
                 "data_quality_refs",
                 "data_quality_shapes",
                 "errors",
@@ -101,6 +102,7 @@ class LayeringTests(unittest.TestCase):
             "data_quality_core",
             "data_quality_refs",
             "data_quality_catalogue",
+            "data_quality_forms",
             "data_quality_shapes",
             "data_quality_spellings",
         ):
