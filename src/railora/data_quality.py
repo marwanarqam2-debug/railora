@@ -29,7 +29,6 @@ from railora import values
 from railora.data_quality_catalogue import FAMILY_DESCRIPTIONS
 from railora.data_quality_catalogue import catalogue as _catalogue
 from railora.data_quality_core import SEVERITIES, _count_family, _issues, _schema, _shaped_family
-from railora.data_quality_forms import FORM_FAMILIES
 from railora.data_quality_refs import (
     REGISTER_REFERENCE_COLUMNS,
     REGISTER_REFERENCE_OVERRIDES,
@@ -417,7 +416,6 @@ FAMILIES = (
     ("blank_label", "warning", blank_label_checks),
     ("implausible_year", "warning", implausible_year_checks),
     *SHAPE_FAMILIES,
-    *FORM_FAMILIES,
 )
 
 

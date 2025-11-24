@@ -48,7 +48,7 @@ class BoundedRatingTests(RailoraTestCase):
         self.store.execute("INSERT INTO scratch_scores VALUES (140, 55), (80, -3), (100, 0)")
         found = findings_for(data_quality.report(self.store), "score_out_of_range")
         self.assertEqual({f["column"] for f in found}, {"score", "risk_score"})
-        self.assertEqual({f["severity"] for f in found}, {"warning"})
+        self.assertEqual([f["severity"] for f in found], ["warning", "warning"])
         self.assertEqual(sum(int(f["issues"]) for f in found), 2)
 
     def test_rating_outside_the_five_warns(self) -> None:
@@ -119,7 +119,7 @@ class PaddedLabelTests(RailoraTestCase):
         )
         found = findings_for(data_quality.report(self.store), "padded_label")
         self.assertEqual({f["column"] for f in found}, {"name", "title"})
-        self.assertEqual({f["severity"] for f in found}, {"warning"})
+        self.assertEqual({str(f["severity"]) for f in found}, {"warning"})
 
     def test_blank_label_stays_with_the_blank_family(self) -> None:
         self.store.execute("CREATE TABLE scratch_labels2 (name TEXT)")

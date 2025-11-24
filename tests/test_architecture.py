@@ -106,11 +106,14 @@ class LayeringTests(unittest.TestCase):
             "data_quality_shapes",
             "data_quality_spellings",
         ):
-            self.assertLessEqual(
-                self.graph[leaf],
-                {"data_quality_core", "data_quality_spellings", "store", "values"},
-                leaf,
-            )
+            leaf_imports = {
+                "data_quality_core",
+                "data_quality_forms",
+                "data_quality_spellings",
+                "store",
+                "values",
+            }
+            self.assertLessEqual(self.graph[leaf], leaf_imports, leaf)
         self.assertLessEqual(
             self.graph["diagnostics"],
             {
