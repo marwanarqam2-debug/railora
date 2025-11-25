@@ -1,0 +1,50 @@
+"""Link families: references and bounds no lookup can follow.
+
+Scratch registers carry the corrupt shapes a hand-edited
+database would, so each family is judged on the columns it
+claims and the neighbours it must leave alone.
+"""
+
+from __future__ import annotations
+
+import unittest
+
+from railora import data_quality
+from railora_fixtures import RailoraTestCase
+from test_data_quality_refs import findings_for
+
+
+class PaddedCodeReferenceTests(RailoraTestCase):
+    def test_padded_station_and_asset_codes_are_errors(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_links (station_code TEXT, asset_code TEXT, code TEXT)"
+        )
+        self.store.execute(
+            "INSERT INTO scratch_links VALUES (' ALP', 'AST-9', 'L1'), ('BRK', 'AST-2 ', 'L2')"
+        )
+        report = data_quality.report(self.store)
+        found = findings_for(report, "padded_code_reference")
+        self.assertEqual(
+            {(f["column"], f["issues"]) for f in found},
+            {("station_code", 1), ("asset_code", 1)},
+        )
+        self.assertEqual({f["severity"] for f in found}, {"error"})
+        self.assertTrue(report["partial"])
+
+    def test_own_code_stays_with_padded_identifier(self) -> None:
+        # A register's own code is the identifier family's
+        # judgement; the link family must not count it twice.
+        self.store.execute("CREATE TABLE scratch_own (code TEXT, station_code TEXT)")
+        self.store.execute("INSERT INTO scratch_own VALUES (' L1', 'ALP')")
+        report = data_quality.report(self.store)
+        self.assertEqual(findings_for(report, "padded_code_reference"), [])
+        self.assertEqual(len(findings_for(report, "padded_identifier")), 1)
+
+    def test_blank_and_null_references_are_not_padded(self) -> None:
+        self.store.execute("CREATE TABLE scratch_unlinked (station_code TEXT)")
+        self.store.execute("INSERT INTO scratch_unlinked VALUES ('  '), (NULL), ('ALP')")
+        self.assertEqual(findings_for(data_quality.report(self.store), "padded_code_reference"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
