@@ -46,5 +46,23 @@ class PaddedCodeReferenceTests(RailoraTestCase):
         self.assertEqual(findings_for(data_quality.report(self.store), "padded_code_reference"), [])
 
 
+class BlankCodeReferenceTests(RailoraTestCase):
+    def test_blank_station_and_crew_codes_warn(self) -> None:
+        self.store.execute("CREATE TABLE scratch_blank_links (station_code TEXT, crew_code TEXT)")
+        self.store.execute("INSERT INTO scratch_blank_links VALUES (' ', 'CR1'), ('ALP', '')")
+        report = data_quality.report(self.store)
+        found = findings_for(report, "blank_code_reference")
+        self.assertEqual({f["column"] for f in found}, {"station_code", "crew_code"})
+        self.assertEqual({str(f["severity"]) for f in found}, {"warning"})
+        # Orphan families judge the named codes beside this
+        # one; the blank link itself is only a warning.
+        self.assertGreaterEqual(int(report["warnings"]), 2)  # type: ignore[arg-type]
+
+    def test_null_code_reference_is_unlinked_not_blank(self) -> None:
+        self.store.execute("CREATE TABLE scratch_null_links (depot_code TEXT)")
+        self.store.execute("INSERT INTO scratch_null_links VALUES (NULL), ('DEP1')")
+        self.assertEqual(findings_for(data_quality.report(self.store), "blank_code_reference"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
