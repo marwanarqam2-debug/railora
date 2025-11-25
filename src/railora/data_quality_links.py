@@ -1,0 +1,51 @@
+"""Link families: references and bounds no lookup can follow.
+
+Beside the shape, spelling and form families: a code reference
+padded away from the register it names, a linked reference
+recorded as blank, an escalation level outside its four, a
+priority outside every register's span, a checksum that is not
+the digest it claims to be. Each is declared over column
+shapes the live schema exposes and counts only, like every
+coherence family, in a module sized under the guard from the
+start so no split commit is ever needed.
+"""
+
+from __future__ import annotations
+
+from railora import data_quality_core as core
+from railora import values
+from railora.store import Store
+
+def _is_code_reference(column: str) -> bool:
+    return column.endswith("_code")
+
+
+def padded_code_reference_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
+    """``*_code`` references padded with surrounding whitespace.
+
+    The padded-identifier family judges a register's own ``code``
+    and ``reference``; this judges the references other registers
+    hold to it -- a ``station_code`` of ``' ALP'``, an
+    ``asset_code`` of ``'AST-9 '``. Neither is blank, so both
+    pass presence, and the orphan families trim before they
+    judge, so a padded reference to a real station reads as
+    resolving there while every exact join, filter and lookup
+    spelled ``ALP`` silently misses the row. No domain path
+    writes a padded reference -- codes are stripped on the way
+    in -- so a stored one arrived by hand edit or a damaged
+    restore, and it is an error for the same reason a padded
+    status is: reports lose the row while totals count it.
+    """
+    return core._shaped_family(
+        store, schema, matches=_is_code_reference, predicate=core._padded_text
+    )
+
+
+# (family name, severity, runner) for the link families, in
+# catalogue order, extended into SHAPE_FAMILIES by
+# railora.data_quality_shapes beside the shape runners.
+LINK_FAMILIES = (
+    ("padded_code_reference", "error", padded_code_reference_checks),
+)

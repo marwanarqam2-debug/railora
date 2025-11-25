@@ -71,6 +71,7 @@ FAMILY_DESCRIPTIONS = {
     "blank_notice_text": "headline, body or message blank, so the notice says nothing",
     "padded_label": "name or title labels padded with whitespace, sorting apart",
     "blank_person": "actor, author, assessor or assignee blank, so nobody is named",
+    "padded_code_reference": "code references padded with whitespace, naming no register row",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
