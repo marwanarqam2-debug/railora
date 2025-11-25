@@ -154,6 +154,15 @@ row count still matches. The checklist carries a
 `foreign_key_wiring` verdict that fails only when no reference
 is declared at all.
 
+Form families judge values outside their declared form: a
+boolean flag holding neither 0 nor 1 and a weekday list no
+calendar can read are errors, while scores outside 0..100,
+risk ratings outside 1..5, blank notice text, padded
+name/title labels and blank named-person columns are
+warnings beside the families they neighbour. The diagnostics
+coherence summary also splits the clean families by severity,
+so the strength of a clean verdict is stated, not inferred.
+
 The full family catalogue, in report order. Errors make the
 answer partial; warnings never do.
 
@@ -193,6 +202,19 @@ answer partial; warnings never do.
 | `inverted_span` | error | stop/metre/chainage/year spans running backwards |
 | `non_positive_id` | error | surrogate or reference ids at or below zero |
 | `negative_scaled_measure` | warning | negative scaled energy/carbon/area/electrical measures |
+| `blank_enum_spelling` | warning | role/channel/class/outcome columns blank but present |
+| `padded_enum_spelling` | error | role/channel/class spellings padded with whitespace |
+| `negative_tally` | warning | negative headcounts, fitting counts and path tallies |
+| `non_positive_position` | error | platform or fare-bucket rank at or below zero |
+| `blank_contact` | warning | email/contact columns blank but present |
+| `malformed_email` | warning | email addresses with no at-sign or dotted domain |
+| `invalid_boolean` | error | declared boolean flags holding neither 0 nor 1 |
+| `score_out_of_range` | warning | audit/risk scores outside 0..100 |
+| `risk_rating_out_of_range` | warning | likelihood/residual ratings outside 1..5 |
+| `malformed_weekdays` | error | weekday lists blank or holding days outside 0..6 |
+| `blank_notice_text` | warning | headline/body/message blank but present |
+| `padded_label` | warning | name/title labels padded with whitespace |
+| `blank_person` | warning | actor/author/assessor/assignee blank but present |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every

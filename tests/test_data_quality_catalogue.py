@@ -138,6 +138,13 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "non_positive_position": "error",
         "blank_contact": "warning",
         "malformed_email": "warning",
+        "invalid_boolean": "error",
+        "score_out_of_range": "warning",
+        "risk_rating_out_of_range": "warning",
+        "malformed_weekdays": "error",
+        "blank_notice_text": "warning",
+        "padded_label": "warning",
+        "blank_person": "warning",
         "foreign_key": "error",
     }
 

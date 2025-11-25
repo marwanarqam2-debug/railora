@@ -6,6 +6,20 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.83.0] - 2023-12-27
+
+### Added
+- Seven form coherence families in a new `data_quality_forms` module sized
+  under the guard from the start: invalid boolean flags, scores outside
+  0..100, risk ratings outside 1..5, malformed weekday lists, blank notice
+  text, padded name/title labels and blank named-person columns, each with
+  catalogue descriptions and severity-table entries.
+- Diagnostics coherence summary clean-family split by severity
+  (`clean_error_families`, `clean_warning_families`).
+- Form-family CLI dispatch suites and architecture leaf guards; reference
+  docs state the form and spelling families in the full catalogue table.
+
+
 ## [0.82.0] - 2023-12-27
 
 ### Added

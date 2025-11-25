@@ -247,6 +247,17 @@ def coherence_summary(quality: values.Report) -> values.Report:
     dirty_errors = [entry for entry in dirty if entry["severity"] == "error"]
     dirty_warnings = [entry for entry in dirty if entry["severity"] == "warning"]
     worst_warning = max(dirty_warnings, key=lambda entry: int(entry["issues"]), default=None)
+    # The clean split is the dirty split read from the other
+    # side: how many error families judged clean is the
+    # strength of a clean verdict, and a bundle where every
+    # warning family is dirty but every error family is clean
+    # is a register asking for confirmations, not repairs.
+    clean_errors = [
+        entry for entry in entries if entry["severity"] == "error" and int(entry["issues"]) == 0
+    ]
+    clean_warnings = [
+        entry for entry in entries if entry["severity"] == "warning" and int(entry["issues"]) == 0
+    ]
     worst_error = max(dirty_errors, key=lambda entry: int(entry["issues"]), default=None)
     return {
         "families": len(entries),
@@ -254,6 +265,8 @@ def coherence_summary(quality: values.Report) -> values.Report:
         "clean_families": len(entries) - len(dirty),
         "error_families_with_findings": len(dirty_errors),
         "warning_families_with_findings": len(dirty_warnings),
+        "clean_error_families": len(clean_errors),
+        "clean_warning_families": len(clean_warnings),
         "worst_family": worst["check"] if worst is not None else None,
         "worst_family_issues": int(worst["issues"]) if worst is not None else 0,
         "worst_warning_family": worst_warning["check"] if worst_warning is not None else None,
