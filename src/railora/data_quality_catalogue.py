@@ -72,6 +72,7 @@ FAMILY_DESCRIPTIONS = {
     "padded_label": "name or title labels padded with whitespace, sorting apart",
     "blank_person": "actor, author, assessor or assignee blank, so nobody is named",
     "padded_code_reference": "code references padded with whitespace, naming no register row",
+    "blank_code_reference": "code references blank but present, claiming a link to nothing",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

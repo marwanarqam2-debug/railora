@@ -43,9 +43,29 @@ def padded_code_reference_checks(
     )
 
 
+def blank_code_reference_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
+    """``*_code`` references filled in with blank text.
+
+    A null ``station_code`` is a stated fact: the work is not
+    tied to a station yet. A blank-string one claims a link
+    and names nothing, so the row groups apart from both the
+    linked rows and the honestly unlinked ones on every board
+    that splits by station, asset or crew, and the orphan
+    families deliberately leave it to this judgement. Warning,
+    like the blank owner: the row stays addressable by its own
+    key, only its place in the network is a lie.
+    """
+    return core._shaped_family(
+        store, schema, matches=_is_code_reference, predicate=core._blank_text
+    )
+
+
 # (family name, severity, runner) for the link families, in
 # catalogue order, extended into SHAPE_FAMILIES by
 # railora.data_quality_shapes beside the shape runners.
 LINK_FAMILIES = (
     ("padded_code_reference", "error", padded_code_reference_checks),
+    ("blank_code_reference", "warning", blank_code_reference_checks),
 )
