@@ -62,10 +62,35 @@ def blank_code_reference_checks(
     )
 
 
+def _is_linked_reference(column: str) -> bool:
+    return column.endswith("_reference")
+
+
+def padded_linked_reference_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
+    """``*_reference`` links padded with surrounding whitespace.
+
+    A register's own ``reference`` is judged by the padded-
+    identifier family; this is the reference another register
+    holds to it -- a ``ticket_reference`` on an exchange, an
+    ``invoice_reference`` on a payment. Padded, it names the
+    row in no exact lookup, so the exchange cannot find the
+    ticket it exchanged and the payment cannot settle the
+    invoice it paid, while both registers still count the
+    work as linked. Error, beside the padded code reference:
+    the link exists in the totals and nowhere else.
+    """
+    return core._shaped_family(
+        store, schema, matches=_is_linked_reference, predicate=core._padded_text
+    )
+
+
 # (family name, severity, runner) for the link families, in
 # catalogue order, extended into SHAPE_FAMILIES by
 # railora.data_quality_shapes beside the shape runners.
 LINK_FAMILIES = (
     ("padded_code_reference", "error", padded_code_reference_checks),
     ("blank_code_reference", "warning", blank_code_reference_checks),
+    ("padded_linked_reference", "error", padded_linked_reference_checks),
 )

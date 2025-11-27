@@ -73,6 +73,7 @@ FAMILY_DESCRIPTIONS = {
     "blank_person": "actor, author, assessor or assignee blank, so nobody is named",
     "padded_code_reference": "code references padded with whitespace, naming no register row",
     "blank_code_reference": "code references blank but present, claiming a link to nothing",
+    "padded_linked_reference": "linked references padded with whitespace no lookup will match",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
