@@ -64,5 +64,29 @@ class BlankCodeReferenceTests(RailoraTestCase):
         self.assertEqual(findings_for(data_quality.report(self.store), "blank_code_reference"), [])
 
 
+class PaddedLinkedReferenceTests(RailoraTestCase):
+    def test_padded_ticket_and_invoice_references_are_errors(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_refs (ticket_reference TEXT, invoice_reference TEXT)"
+        )
+        self.store.execute(
+            "INSERT INTO scratch_refs VALUES (' TKT-1', 'INV-9'), ('TKT-2', 'INV-8 ')"
+        )
+        report = data_quality.report(self.store)
+        found = findings_for(report, "padded_linked_reference")
+        self.assertEqual(
+            {(f["column"], f["issues"]) for f in found},
+            {("ticket_reference", 1), ("invoice_reference", 1)},
+        )
+        self.assertEqual((report["errors"], report["partial"]), (2, True))
+
+    def test_own_reference_stays_with_padded_identifier(self) -> None:
+        self.store.execute("CREATE TABLE scratch_own_ref (reference TEXT, ticket_reference TEXT)")
+        self.store.execute("INSERT INTO scratch_own_ref VALUES (' R1', 'TKT-1')")
+        report = data_quality.report(self.store)
+        self.assertEqual(findings_for(report, "padded_linked_reference"), [])
+        self.assertEqual(len(findings_for(report, "padded_identifier")), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
