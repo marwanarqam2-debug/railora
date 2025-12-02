@@ -86,6 +86,25 @@ def padded_linked_reference_checks(
     )
 
 
+def blank_linked_reference_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
+    """``*_reference`` links filled in with blank text.
+
+    A null ``ticket_reference`` says the exchange stands alone,
+    stated honestly. A blank one claims the link was recorded
+    and records none of it, so reconciliation lists group it
+    apart from both the linked rows and the honestly unlinked
+    ones, and an operator chasing the missing ticket is sent
+    to a reference that cannot be typed. Warning, like the
+    blank code reference beside it: only the owning register
+    can say whether the blank was a redaction.
+    """
+    return core._shaped_family(
+        store, schema, matches=_is_linked_reference, predicate=core._blank_text
+    )
+
+
 # (family name, severity, runner) for the link families, in
 # catalogue order, extended into SHAPE_FAMILIES by
 # railora.data_quality_shapes beside the shape runners.
@@ -93,4 +112,5 @@ LINK_FAMILIES = (
     ("padded_code_reference", "error", padded_code_reference_checks),
     ("blank_code_reference", "warning", blank_code_reference_checks),
     ("padded_linked_reference", "error", padded_linked_reference_checks),
+    ("blank_linked_reference", "warning", blank_linked_reference_checks),
 )

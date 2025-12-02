@@ -74,6 +74,7 @@ FAMILY_DESCRIPTIONS = {
     "padded_code_reference": "code references padded with whitespace, naming no register row",
     "blank_code_reference": "code references blank but present, claiming a link to nothing",
     "padded_linked_reference": "linked references padded with whitespace no lookup will match",
+    "blank_linked_reference": "linked references blank but present, claiming a link to nothing",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
