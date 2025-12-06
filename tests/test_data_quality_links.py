@@ -88,5 +88,25 @@ class PaddedLinkedReferenceTests(RailoraTestCase):
         self.assertEqual(len(findings_for(report, "padded_identifier")), 1)
 
 
+class BlankLinkedReferenceTests(RailoraTestCase):
+    def test_blank_hazard_and_pass_references_warn(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_blank_refs (hazard_reference TEXT, pass_reference TEXT)"
+        )
+        self.store.execute("INSERT INTO scratch_blank_refs VALUES ('', 'PAS-1'), ('HAZ-2', '  ')")
+        found = findings_for(data_quality.report(self.store), "blank_linked_reference")
+        self.assertEqual(
+            sorted(str(f["column"]) for f in found), ["hazard_reference", "pass_reference"]
+        )
+        self.assertEqual(sorted(int(f["issues"]) for f in found), [1, 1])
+
+    def test_null_linked_reference_stands_alone_honestly(self) -> None:
+        self.store.execute("CREATE TABLE scratch_alone (ticket_reference TEXT)")
+        self.store.execute("INSERT INTO scratch_alone VALUES (NULL), ('TKT-3')")
+        report = data_quality.report(self.store)
+        self.assertEqual(findings_for(report, "blank_linked_reference"), [])
+        self.assertEqual(report["worst_tables"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

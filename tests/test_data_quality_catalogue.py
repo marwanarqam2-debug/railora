@@ -148,6 +148,7 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "padded_code_reference": "error",
         "blank_code_reference": "warning",
         "padded_linked_reference": "error",
+        "blank_linked_reference": "warning",
         "foreign_key": "error",
     }
 
