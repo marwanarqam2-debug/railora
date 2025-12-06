@@ -105,6 +105,33 @@ def blank_linked_reference_checks(
     )
 
 
+# Levels with a declared four-step span: a complaint's
+# escalation level and a signalling section's protection
+# level, each CHECKed 0..3 where the registers declare them.
+# The plain ``level`` spelling stays out -- one register
+# spells it as a word (normal, watch, warning, alarm) and a
+# numeric predicate over words would flag every honest one --
+# so only the columns that are levels in every register that
+# carries them are judged. An escalation level of 7 pages a
+# rota that has no seventh step; a protection level of -1
+# reads as less protected than none.
+LEVEL_COLUMNS = ("escalation_level", "protection_level")
+
+
+def _is_level(column: str) -> bool:
+    return column in LEVEL_COLUMNS
+
+
+def _outside_four(column: str) -> str:
+    """Below the resting level or above the third step."""
+    return f'"{column}" < 0 OR "{column}" > 3'
+
+
+def level_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Escalation and protection levels outside the declared 0..3."""
+    return core._shaped_family(store, schema, matches=_is_level, predicate=_outside_four)
+
+
 # (family name, severity, runner) for the link families, in
 # catalogue order, extended into SHAPE_FAMILIES by
 # railora.data_quality_shapes beside the shape runners.
@@ -113,4 +140,5 @@ LINK_FAMILIES = (
     ("blank_code_reference", "warning", blank_code_reference_checks),
     ("padded_linked_reference", "error", padded_linked_reference_checks),
     ("blank_linked_reference", "warning", blank_linked_reference_checks),
+    ("level_out_of_range", "warning", level_checks),
 )
