@@ -108,5 +108,26 @@ class BlankLinkedReferenceTests(RailoraTestCase):
         self.assertEqual(report["worst_tables"], [])
 
 
+class LevelOutOfRangeTests(RailoraTestCase):
+    def test_level_above_the_third_step_warns(self) -> None:
+        self.store.execute(
+            "CREATE TABLE scratch_levels (escalation_level INTEGER, protection_level INTEGER)"
+        )
+        self.store.execute("INSERT INTO scratch_levels VALUES (7, 2), (1, -1), (3, 0)")
+        found = findings_for(data_quality.report(self.store), "level_out_of_range")
+        self.assertEqual(
+            {(f["column"], f["issues"]) for f in found},
+            {("escalation_level", 1), ("protection_level", 1)},
+        )
+        self.assertEqual({str(f["severity"]) for f in found}, {"warning"})
+
+    def test_worded_level_is_never_judged_as_a_number(self) -> None:
+        # One register spells level as a word; only the named
+        # four-step columns are this family's business.
+        self.store.execute("CREATE TABLE scratch_river (level TEXT, escalation_level INTEGER)")
+        self.store.execute("INSERT INTO scratch_river VALUES ('alarm', 2)")
+        self.assertEqual(findings_for(data_quality.report(self.store), "level_out_of_range"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
