@@ -129,5 +129,20 @@ class LevelOutOfRangeTests(RailoraTestCase):
         self.assertEqual(findings_for(data_quality.report(self.store), "level_out_of_range"), [])
 
 
+class PriorityOutOfRangeTests(RailoraTestCase):
+    def test_priority_below_one_and_above_the_widest_span_warn(self) -> None:
+        self.store.execute("CREATE TABLE scratch_queue (priority INTEGER)")
+        self.store.execute("INSERT INTO scratch_queue VALUES (0), (1000), (5), (999)")
+        found = findings_for(data_quality.report(self.store), "priority_out_of_range")
+        self.assertEqual([(f["column"], f["issues"]) for f in found], [("priority", 2)])
+
+    def test_narrower_register_span_is_not_a_shape_lie(self) -> None:
+        # Path requests bound priority at nine, pricing rules at
+        # 999; a stored 50 is the narrow register's own repair.
+        self.store.execute("CREATE TABLE scratch_paths (priority INTEGER)")
+        self.store.execute("INSERT INTO scratch_paths VALUES (50), (1)")
+        self.assertEqual(findings_for(data_quality.report(self.store), "priority_out_of_range"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
