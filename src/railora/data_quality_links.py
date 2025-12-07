@@ -132,6 +132,34 @@ def level_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Repo
     return core._shaped_family(store, schema, matches=_is_level, predicate=_outside_four)
 
 
+def _is_priority(column: str) -> bool:
+    return column == "priority"
+
+
+def _outside_priority(column: str) -> str:
+    """Below the first priority or above the widest span."""
+    return f'"{column}" < 1 OR "{column}" > 999'
+
+
+def priority_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Priorities outside every span the registers declare.
+
+    Two registers order work by priority and bound it
+    differently -- path requests 1..9, pricing rules 1..999 --
+    so this family judges only what no register can mean: a
+    priority below one, which sorts before the most urgent
+    work while claiming a place in the queue, or above the
+    widest declared span. The narrower register's own bound
+    stays its writer's judgement; a stored 50 in path
+    requests is that register's repair, not a shape lie.
+    Warning beside the other bounds: the row is readable,
+    only its place in the order cannot be stated.
+    """
+    return core._shaped_family(
+        store, schema, matches=_is_priority, predicate=_outside_priority
+    )
+
+
 # (family name, severity, runner) for the link families, in
 # catalogue order, extended into SHAPE_FAMILIES by
 # railora.data_quality_shapes beside the shape runners.
@@ -141,4 +169,5 @@ LINK_FAMILIES = (
     ("padded_linked_reference", "error", padded_linked_reference_checks),
     ("blank_linked_reference", "warning", blank_linked_reference_checks),
     ("level_out_of_range", "warning", level_checks),
+    ("priority_out_of_range", "warning", priority_checks),
 )

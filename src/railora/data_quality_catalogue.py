@@ -76,6 +76,7 @@ FAMILY_DESCRIPTIONS = {
     "padded_linked_reference": "linked references padded with whitespace no lookup will match",
     "blank_linked_reference": "linked references blank but present, claiming a link to nothing",
     "level_out_of_range": "escalation or protection levels outside the declared 0 to 3",
+    "priority_out_of_range": "priorities outside every register's declared span",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
