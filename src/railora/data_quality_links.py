@@ -160,6 +160,39 @@ def priority_checks(store: Store, schema: dict[str, list[str]]) -> list[values.R
     )
 
 
+def _malformed_checksum(column: str) -> str:
+    """Present, yet not the digest shape every writer stores."""
+    return (
+        f'"{column}" IS NOT NULL AND (length("{column}") <> 64 '
+        f'OR "{column}" GLOB '*[^0-9a-f]*')'
+    )
+
+
+def _is_checksum(column: str) -> bool:
+    return column == "checksum"
+
+
+def malformed_checksum_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
+    """Checksums that cannot be the digest they claim to be.
+
+    A feed export and a frozen performance submission each
+    store the SHA-256 of what they froze, sixty-four lowercase
+    hex digits, so a later reader can prove the frozen bytes
+    are the ones that were sent. A stored checksum of any
+    other length, or holding a character no hex digest holds,
+    proves nothing: verification either fails on honest data
+    or is skipped as broken, and the freeze it guards might
+    as well not exist. Warning: the frozen rows stay readable,
+    only their proof is missing, and only the owning register
+    can say whether a different digest was ever intended.
+    """
+    return core._shaped_family(
+        store, schema, matches=_is_checksum, predicate=_malformed_checksum
+    )
+
+
 # (family name, severity, runner) for the link families, in
 # catalogue order, extended into SHAPE_FAMILIES by
 # railora.data_quality_shapes beside the shape runners.
@@ -170,4 +203,5 @@ LINK_FAMILIES = (
     ("blank_linked_reference", "warning", blank_linked_reference_checks),
     ("level_out_of_range", "warning", level_checks),
     ("priority_out_of_range", "warning", priority_checks),
+    ("malformed_checksum", "warning", malformed_checksum_checks),
 )
