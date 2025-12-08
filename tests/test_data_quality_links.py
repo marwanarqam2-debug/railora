@@ -144,5 +144,31 @@ class PriorityOutOfRangeTests(RailoraTestCase):
         self.assertEqual(findings_for(data_quality.report(self.store), "priority_out_of_range"), [])
 
 
+class MalformedChecksumTests(RailoraTestCase):
+    def test_short_and_non_hex_checksums_warn(self) -> None:
+        good = "a" * 64
+        self.store.execute("CREATE TABLE scratch_frozen (checksum TEXT)")
+        self.store.execute(
+            "INSERT INTO scratch_frozen VALUES (?), ('abc123'), (?)",
+            (good, "g" * 64),
+        )
+        found = findings_for(data_quality.report(self.store), "malformed_checksum")
+        self.assertEqual([(f["column"], f["issues"]) for f in found], [("checksum", 2)])
+        self.assertEqual({str(f["severity"]) for f in found}, {"warning"})
+
+    def test_uppercase_digest_does_not_match_the_writer(self) -> None:
+        # Writers store hexdigest() lowercase; an uppercased
+        # copy fails every recomputation it is checked against.
+        self.store.execute("CREATE TABLE scratch_upper (checksum TEXT)")
+        self.store.execute("INSERT INTO scratch_upper VALUES (?)", ("A" * 64,))
+        found = findings_for(data_quality.report(self.store), "malformed_checksum")
+        self.assertEqual(found[0]["issues"], 1)
+
+    def test_null_checksum_is_an_unfrozen_row_not_a_bad_digest(self) -> None:
+        self.store.execute("CREATE TABLE scratch_unfrozen (checksum TEXT)")
+        self.store.execute("INSERT INTO scratch_unfrozen VALUES (NULL), (?)", ("0" * 64,))
+        self.assertEqual(findings_for(data_quality.report(self.store), "malformed_checksum"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
