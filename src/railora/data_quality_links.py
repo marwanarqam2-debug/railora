@@ -16,13 +16,12 @@ from railora import data_quality_core as core
 from railora import values
 from railora.store import Store
 
+
 def _is_code_reference(column: str) -> bool:
     return column.endswith("_code")
 
 
-def padded_code_reference_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def padded_code_reference_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """``*_code`` references padded with surrounding whitespace.
 
     The padded-identifier family judges a register's own ``code``
@@ -43,9 +42,7 @@ def padded_code_reference_checks(
     )
 
 
-def blank_code_reference_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def blank_code_reference_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """``*_code`` references filled in with blank text.
 
     A null ``station_code`` is a stated fact: the work is not
@@ -155,16 +152,13 @@ def priority_checks(store: Store, schema: dict[str, list[str]]) -> list[values.R
     Warning beside the other bounds: the row is readable,
     only its place in the order cannot be stated.
     """
-    return core._shaped_family(
-        store, schema, matches=_is_priority, predicate=_outside_priority
-    )
+    return core._shaped_family(store, schema, matches=_is_priority, predicate=_outside_priority)
 
 
 def _malformed_checksum(column: str) -> str:
     """Present, yet not the digest shape every writer stores."""
     return (
-        f'"{column}" IS NOT NULL AND (length("{column}") <> 64 '
-        f'OR "{column}" GLOB '*[^0-9a-f]*')'
+        f'"{column}" IS NOT NULL AND (length("{column}") <> 64 OR "{column}" GLOB \'*[^0-9a-f]*\')'
     )
 
 
@@ -172,9 +166,7 @@ def _is_checksum(column: str) -> bool:
     return column == "checksum"
 
 
-def malformed_checksum_checks(
-    store: Store, schema: dict[str, list[str]]
-) -> list[values.Report]:
+def malformed_checksum_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Checksums that cannot be the digest they claim to be.
 
     A feed export and a frozen performance submission each
@@ -188,9 +180,7 @@ def malformed_checksum_checks(
     only their proof is missing, and only the owning register
     can say whether a different digest was ever intended.
     """
-    return core._shaped_family(
-        store, schema, matches=_is_checksum, predicate=_malformed_checksum
-    )
+    return core._shaped_family(store, schema, matches=_is_checksum, predicate=_malformed_checksum)
 
 
 # (family name, severity, runner) for the link families, in
