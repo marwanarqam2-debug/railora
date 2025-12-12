@@ -163,6 +163,16 @@ warnings beside the families they neighbour. The diagnostics
 coherence summary also splits the clean families by severity,
 so the strength of a clean verdict is stated, not inferred.
 
+Link families judge the references one register holds to
+another: a `*_code` or `*_reference` padded with whitespace is
+an error no exact lookup will follow, while the same link
+recorded as blank text, an escalation or protection level
+outside 0..3, a priority outside every declared span and a
+checksum that is not a 64-digit lowercase hex digest are
+warnings. The coherence summary also states the error share
+of all coherence issues as a percentage a probe can
+threshold, with a clean bundle stating zero.
+
 The full family catalogue, in report order. Errors make the
 answer partial; warnings never do.
 
@@ -215,6 +225,13 @@ answer partial; warnings never do.
 | `blank_notice_text` | warning | headline/body/message blank but present |
 | `padded_label` | warning | name/title labels padded with whitespace |
 | `blank_person` | warning | actor/author/assessor/assignee blank but present |
+| `padded_code_reference` | error | `*_code` references padded with whitespace |
+| `blank_code_reference` | warning | `*_code` references blank but present |
+| `padded_linked_reference` | error | `*_reference` links padded with whitespace |
+| `blank_linked_reference` | warning | `*_reference` links blank but present |
+| `level_out_of_range` | warning | escalation/protection levels outside 0..3 |
+| `priority_out_of_range` | warning | priorities outside every declared span |
+| `malformed_checksum` | warning | checksums that are not a hex digest |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every
