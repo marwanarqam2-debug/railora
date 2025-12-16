@@ -6,6 +6,14 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.84.0] - 2023-12-27
+
+### Added
+- Seven link coherence families in `data_quality_links` (sized under the module guard from the start): padded and blank `*_code` references, padded and blank `*_reference` links, escalation/protection levels outside 0..3, priorities outside every declared span, and malformed checksums that are not a 64-digit lowercase hex digest, with catalogue descriptions and severity-table entries.
+- Diagnostics coherence summary error issue share: error/warning issue totals and `error_issue_share_percent`, stating zero on a clean bundle.
+- Link-family CLI dispatch, architecture leaf, report-depth, catalogue-depth and metrics-gauge suites; docs catalogue rows completed for the link families.
+
+
 ## [0.83.0] - 2023-12-27
 
 ### Added
