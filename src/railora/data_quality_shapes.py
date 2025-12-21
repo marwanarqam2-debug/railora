@@ -23,6 +23,7 @@ from railora.data_quality_core import (
     _padded_text,
     _shaped_family,
 )
+from railora.data_quality_declared import DECLARED_FAMILIES
 from railora.data_quality_forms import FORM_FAMILIES
 from railora.data_quality_links import LINK_FAMILIES
 from railora.data_quality_spellings import SPELLING_FAMILIES
@@ -492,4 +493,5 @@ SHAPE_FAMILIES = (
     *SPELLING_FAMILIES,
     *FORM_FAMILIES,
     *LINK_FAMILIES,
+    *DECLARED_FAMILIES,
 )

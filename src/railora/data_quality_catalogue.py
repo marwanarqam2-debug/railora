@@ -78,6 +78,7 @@ FAMILY_DESCRIPTIONS = {
     "level_out_of_range": "escalation or protection levels outside the declared 0 to 3",
     "priority_out_of_range": "priorities outside every register's declared span",
     "malformed_checksum": "checksums that are not a 64-digit lowercase hex digest",
+    "blank_suffixed_status": "suffixed statuses blank but present, sub-lifecycle unstateable",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
