@@ -145,6 +145,13 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "blank_notice_text": "warning",
         "padded_label": "warning",
         "blank_person": "warning",
+        "padded_code_reference": "error",
+        "blank_code_reference": "warning",
+        "padded_linked_reference": "error",
+        "blank_linked_reference": "warning",
+        "level_out_of_range": "warning",
+        "priority_out_of_range": "warning",
+        "malformed_checksum": "warning",
         "foreign_key": "error",
     }
 

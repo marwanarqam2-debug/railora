@@ -149,3 +149,36 @@ class CleanFamilySplitTests(ServiceTestCase):
             int(summary["clean_error_families"])  # type: ignore[arg-type]
             + int(summary["clean_warning_families"]),  # type: ignore[arg-type]
         )
+
+
+class ErrorIssueShareTests(ServiceTestCase):
+    """The severity split as a proportion a probe can threshold."""
+
+    def share_summary(self) -> dict[str, object]:
+        share = diagnostics.report(self.store)["coherence_summary"]
+        assert isinstance(share, dict) and share
+        return share
+
+    def test_clean_bundle_states_zero_share_not_a_division(self) -> None:
+        clean = self.share_summary()
+        self.assertEqual((clean["error_issues"], clean["warning_issues"]), (0, 0))
+        self.assertEqual(clean["error_issue_share_percent"], 0.0)
+
+    def test_mixed_bundle_shares_issues_by_severity(self) -> None:
+        # One padded linked reference (error) beside three
+        # blank notes (warnings): a quarter of the issues are
+        # errors, however the dirty-family counts fall.
+        self.store.execute("CREATE TABLE scratch_share (ticket_reference TEXT, note TEXT)")
+        self.store.execute(
+            "INSERT INTO scratch_share VALUES (' TKT-1', ' '), ('TKT-2', ' '), ('TKT-3', ' ')"
+        )
+        mixed = self.share_summary()
+        self.assertEqual((mixed["error_issues"], mixed["warning_issues"]), (1, 3))
+        self.assertEqual(mixed["error_issue_share_percent"], 25.0)
+
+    def test_warning_only_bundle_is_no_error_share(self) -> None:
+        self.store.execute("CREATE TABLE scratch_share_warn (owner TEXT)")
+        self.store.execute("INSERT INTO scratch_share_warn VALUES (' '), (' ')")
+        warned = self.share_summary()
+        self.assertEqual(warned["error_issue_share_percent"], 0.0)
+        self.assertEqual(warned["warning_issues"], 2)

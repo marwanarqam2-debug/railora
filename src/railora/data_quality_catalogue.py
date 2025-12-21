@@ -71,6 +71,13 @@ FAMILY_DESCRIPTIONS = {
     "blank_notice_text": "headline, body or message blank, so the notice says nothing",
     "padded_label": "name or title labels padded with whitespace, sorting apart",
     "blank_person": "actor, author, assessor or assignee blank, so nobody is named",
+    "padded_code_reference": "code references padded with whitespace, naming no register row",
+    "blank_code_reference": "code references blank but present, claiming a link to nothing",
+    "padded_linked_reference": "linked references padded with whitespace no lookup will match",
+    "blank_linked_reference": "linked references blank but present, claiming a link to nothing",
+    "level_out_of_range": "escalation or protection levels outside the declared 0 to 3",
+    "priority_out_of_range": "priorities outside every register's declared span",
+    "malformed_checksum": "checksums that are not a 64-digit lowercase hex digest",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

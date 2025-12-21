@@ -259,6 +259,15 @@ def coherence_summary(quality: values.Report) -> values.Report:
         entry for entry in entries if entry["severity"] == "warning" and int(entry["issues"]) == 0
     ]
     worst_error = max(dirty_errors, key=lambda entry: int(entry["issues"]), default=None)
+    # The issue share states the same split as a proportion a
+    # probe can threshold: a bundle whose issues are mostly
+    # warnings is a register confirming corrections, while one
+    # whose issues are mostly errors is stored incoherence,
+    # however the family counts beside it happen to fall. A
+    # clean bundle states zero, not a division by nothing.
+    error_issues = sum(int(entry["issues"]) for entry in dirty_errors)
+    warning_issues = sum(int(entry["issues"]) for entry in dirty_warnings)
+    total_issues = error_issues + warning_issues
     return {
         "families": len(entries),
         "families_with_findings": len(dirty),
@@ -275,6 +284,11 @@ def coherence_summary(quality: values.Report) -> values.Report:
         ),
         "worst_error_family": worst_error["check"] if worst_error is not None else None,
         "worst_error_family_issues": (int(worst_error["issues"]) if worst_error is not None else 0),
+        "error_issues": error_issues,
+        "warning_issues": warning_issues,
+        "error_issue_share_percent": (
+            round(error_issues * 100 / total_issues, 1) if total_issues else 0.0
+        ),
     }
 
 

@@ -24,6 +24,7 @@ from railora.data_quality_core import (
     _shaped_family,
 )
 from railora.data_quality_forms import FORM_FAMILIES
+from railora.data_quality_links import LINK_FAMILIES
 from railora.data_quality_spellings import SPELLING_FAMILIES
 from railora.store import Store
 
@@ -490,4 +491,5 @@ SHAPE_FAMILIES = (
     ("negative_scaled_measure", "warning", negative_scaled_measure_checks),
     *SPELLING_FAMILIES,
     *FORM_FAMILIES,
+    *LINK_FAMILIES,
 )
