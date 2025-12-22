@@ -152,6 +152,7 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "level_out_of_range": "warning",
         "priority_out_of_range": "warning",
         "malformed_checksum": "warning",
+        "blank_suffixed_status": "error",
         "foreign_key": "error",
     }
 
