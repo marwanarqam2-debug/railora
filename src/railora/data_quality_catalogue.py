@@ -79,6 +79,7 @@ FAMILY_DESCRIPTIONS = {
     "priority_out_of_range": "priorities outside every register's declared span",
     "malformed_checksum": "checksums that are not a 64-digit lowercase hex digest",
     "blank_suffixed_status": "suffixed statuses blank but present, sub-lifecycle unstateable",
+    "padded_suffixed_status": "suffixed statuses padded with whitespace no board filter will match",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

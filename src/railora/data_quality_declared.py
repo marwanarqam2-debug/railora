@@ -43,7 +43,29 @@ def blank_suffixed_status_checks(store: Store, schema: dict[str, list[str]]) -> 
     return _family(store, schema, matches=_is_suffixed_status, predicate=core._blank_text)
 
 
+def padded_suffixed_status_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
+    """``*_status`` columns padded with surrounding whitespace.
+
+    A ``compensation_status`` of ``' due'`` is not blank, so
+    it passes the blank family beside this one, yet no board
+    filtering on ``due`` will ever list the complaint as
+    owed, and a ``remedial_status`` of ``'done '`` leaves the
+    hazard off the closed list while the register counts it
+    remedied. The vocabularies are CHECKed exact spellings,
+    so a padded value could only be stored after the checks
+    were dropped. Error for the same reason a padded own
+    status is: state-based reports lose the row while totals
+    keep counting it.
+    """
+    return _family(store, schema, matches=_is_suffixed_status, predicate=core._padded_text)
+
+
 # (family name, severity, runner) for the declared families, in
 # catalogue order, extended into SHAPE_FAMILIES by
 # railora.data_quality_shapes beside the shape runners.
-DECLARED_FAMILIES = (("blank_suffixed_status", "error", blank_suffixed_status_checks),)
+DECLARED_FAMILIES = (
+    ("blank_suffixed_status", "error", blank_suffixed_status_checks),
+    ("padded_suffixed_status", "error", padded_suffixed_status_checks),
+)
