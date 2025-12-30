@@ -50,3 +50,25 @@ class BlankSuffixedStatusTests(DeclaredCase):
             "blank_suffixed_status",
         )
         self.assertFalse(found, "resting status")
+
+
+class PaddedSuffixedStatusTests(DeclaredCase):
+    def test_padded_due_and_done_are_errors(self) -> None:
+        judged, found = self.judge(
+            "CREATE TABLE scratch_padded_sub (compensation_status TEXT, remedial_status TEXT)",
+            "INSERT INTO scratch_padded_sub VALUES (' due', 'done '), ('paid', 'open')",
+            "padded_suffixed_status",
+        )
+        self.assertEqual(
+            sorted((str(f["column"]), int(f["issues"])) for f in found),
+            [("compensation_status", 1), ("remedial_status", 1)],
+        )
+        self.assertEqual(judged["partial"], True)
+
+    def test_blank_suffixed_status_is_not_padded(self) -> None:
+        _blank, found = self.judge(
+            "CREATE TABLE scratch_blank_sub (remedial_status TEXT)",
+            "INSERT INTO scratch_blank_sub VALUES ('  '), (NULL), ('none')",
+            "padded_suffixed_status",
+        )
+        self.assertEqual(found, [], "blank is the neighbour family's judgement")
