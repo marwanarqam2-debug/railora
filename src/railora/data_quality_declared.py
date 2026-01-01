@@ -62,10 +62,43 @@ def padded_suffixed_status_checks(
     return _family(store, schema, matches=_is_suffixed_status, predicate=core._padded_text)
 
 
+# Declared spellings whose vocabulary has no blank member: a
+# forecast's confidence (high, medium, low) and a hazard's
+# risk band (low, medium, high, intolerable), each CHECKed in
+# its migration with a stated resting value. The age band is
+# deliberately absent here -- its vocabulary declares the
+# blank itself as "not stated" -- and joins only the padded
+# family below, where a padded spelling is in no vocabulary.
+DECLARED_SPELLING_COLUMNS = ("confidence", "risk_band")
+
+
+def _is_declared_spelling(column: str) -> bool:
+    return column in DECLARED_SPELLING_COLUMNS
+
+
+def blank_declared_spelling_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
+    """Confidence and risk-band columns filled in with blank text.
+
+    A null confidence would be a stated absence; a blank one
+    claims the judgement was recorded and records none of it,
+    so the forecast groups apart from every confidence the
+    board splits by, and a blank risk band leaves the hazard
+    in no band at all while the register counts it assessed.
+    Warning beside the blank classification: the row stays
+    addressable, only its declared judgement is missing, and
+    only the owning register can say whether the blank was a
+    redaction rather than corruption.
+    """
+    return _family(store, schema, matches=_is_declared_spelling, predicate=core._blank_text)
+
+
 # (family name, severity, runner) for the declared families, in
 # catalogue order, extended into SHAPE_FAMILIES by
 # railora.data_quality_shapes beside the shape runners.
 DECLARED_FAMILIES = (
     ("blank_suffixed_status", "error", blank_suffixed_status_checks),
     ("padded_suffixed_status", "error", padded_suffixed_status_checks),
+    ("blank_declared_spelling", "warning", blank_declared_spelling_checks),
 )
