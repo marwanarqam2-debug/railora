@@ -72,3 +72,25 @@ class PaddedSuffixedStatusTests(DeclaredCase):
             "padded_suffixed_status",
         )
         self.assertEqual(found, [], "blank is the neighbour family's judgement")
+
+
+class BlankDeclaredSpellingTests(DeclaredCase):
+    def test_blank_confidence_and_risk_band_warn(self) -> None:
+        judged, found = self.judge(
+            "CREATE TABLE scratch_bands (confidence TEXT, risk_band TEXT, age_band TEXT)",
+            "INSERT INTO scratch_bands VALUES ('', 'high', ''), ('low', ' ', 'adult')",
+            "blank_declared_spelling",
+        )
+        self.assertEqual({f["column"] for f in found}, {"confidence", "risk_band"})
+        self.assertEqual([str(f["severity"]) for f in found], ["warning", "warning"])
+        self.assertFalse(judged["partial"], "blank band alone is not partial")
+
+    def test_declared_blank_age_band_is_honest(self) -> None:
+        # The age-band vocabulary declares '' as not stated, so
+        # this family must leave it alone however blank it is.
+        _ages, found = self.judge(
+            "CREATE TABLE scratch_ages (age_band TEXT, confidence TEXT)",
+            "INSERT INTO scratch_ages VALUES ('', 'medium'), ('', 'high')",
+            "blank_declared_spelling",
+        )
+        self.assertEqual(found, [], "declared blank age band")

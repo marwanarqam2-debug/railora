@@ -154,6 +154,7 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "malformed_checksum": "warning",
         "blank_suffixed_status": "error",
         "padded_suffixed_status": "error",
+        "blank_declared_spelling": "warning",
         "foreign_key": "error",
     }
 
