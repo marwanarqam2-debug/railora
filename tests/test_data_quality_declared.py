@@ -114,3 +114,23 @@ class PaddedDeclaredSpellingTests(DeclaredCase):
             "padded_declared_spelling",
         )
         self.assertFalse(found, "exact declared spelling")
+
+
+class GradeOutOfRangeTests(DeclaredCase):
+    def test_grade_zero_and_seven_warn(self) -> None:
+        judged, found = self.judge(
+            "CREATE TABLE scratch_grades (grade INTEGER, condition_grade TEXT)",
+            "INSERT INTO scratch_grades VALUES (0, 'good'), (7, 'poor'), (3, 'fair')",
+            "grade_out_of_range",
+        )
+        self.assertEqual([(f["column"], f["issues"]) for f in found], [("grade", 2)])
+        self.assertEqual(found[0]["severity"], "warning")
+        self.assertFalse(judged["partial"], "grade alone is not partial")
+
+    def test_declared_steps_and_null_pass(self) -> None:
+        _steps, found = self.judge(
+            "CREATE TABLE scratch_steps (grade INTEGER)",
+            "INSERT INTO scratch_steps VALUES (1), (5), (NULL)",
+            "grade_out_of_range",
+        )
+        self.assertEqual(found, [], "declared grade steps")
