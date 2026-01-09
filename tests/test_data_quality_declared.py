@@ -94,3 +94,23 @@ class BlankDeclaredSpellingTests(DeclaredCase):
             "blank_declared_spelling",
         )
         self.assertEqual(found, [], "declared blank age band")
+
+
+class PaddedDeclaredSpellingTests(DeclaredCase):
+    def test_padded_bands_are_errors_including_age_band(self) -> None:
+        judged, found = self.judge(
+            "CREATE TABLE scratch_padded_bands (confidence TEXT, risk_band TEXT, age_band TEXT)",
+            "INSERT INTO scratch_padded_bands VALUES (' high', 'low', 'adult'),"
+            " ('low', 'intolerable ', ' adult')",
+            "padded_declared_spelling",
+        )
+        self.assertEqual({f["column"] for f in found}, {"confidence", "risk_band", "age_band"})
+        self.assertTrue(judged["partial"], "padded band is partial")
+
+    def test_exact_spellings_and_declared_blank_pass(self) -> None:
+        _exact, found = self.judge(
+            "CREATE TABLE scratch_exact_bands (confidence TEXT, age_band TEXT)",
+            "INSERT INTO scratch_exact_bands VALUES ('medium', ''), ('high', '5_11')",
+            "padded_declared_spelling",
+        )
+        self.assertFalse(found, "exact declared spelling")

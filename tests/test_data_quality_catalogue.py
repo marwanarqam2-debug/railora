@@ -155,6 +155,7 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "blank_suffixed_status": "error",
         "padded_suffixed_status": "error",
         "blank_declared_spelling": "warning",
+        "padded_declared_spelling": "error",
         "foreign_key": "error",
     }
 
