@@ -94,6 +94,32 @@ def blank_declared_spelling_checks(
     return _family(store, schema, matches=_is_declared_spelling, predicate=core._blank_text)
 
 
+PADDED_SPELLING_COLUMNS = (*DECLARED_SPELLING_COLUMNS, "age_band")
+
+
+def _is_padded_spelling(column: str) -> bool:
+    return column in PADDED_SPELLING_COLUMNS
+
+
+def padded_declared_spelling_checks(
+    store: Store, schema: dict[str, list[str]]
+) -> list[values.Report]:
+    """Declared spellings padded with surrounding whitespace.
+
+    The blank family beside this one judges a confidence or
+    risk band recorded as nothing; this is the subtler
+    spelling -- ``' high'`` confidence, ``'intolerable '``
+    risk band, ``' adult'`` age band. None is blank, so each
+    passes presence, and the age band's declared blank does
+    not excuse it: padded, the value is in no CHECK
+    vocabulary, so every board filtering on the exact
+    spelling silently misses the row while totals count it
+    assessed. Error beside the padded classification, whose
+    grouping lie this repeats one vocabulary over.
+    """
+    return _family(store, schema, matches=_is_padded_spelling, predicate=core._padded_text)
+
+
 # (family name, severity, runner) for the declared families, in
 # catalogue order, extended into SHAPE_FAMILIES by
 # railora.data_quality_shapes beside the shape runners.
@@ -101,4 +127,5 @@ DECLARED_FAMILIES = (
     ("blank_suffixed_status", "error", blank_suffixed_status_checks),
     ("padded_suffixed_status", "error", padded_suffixed_status_checks),
     ("blank_declared_spelling", "warning", blank_declared_spelling_checks),
+    ("padded_declared_spelling", "error", padded_declared_spelling_checks),
 )
