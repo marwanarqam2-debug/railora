@@ -120,6 +120,33 @@ def padded_declared_spelling_checks(
     return _family(store, schema, matches=_is_padded_spelling, predicate=core._padded_text)
 
 
+def _is_grade(column: str) -> bool:
+    return column == "grade"
+
+
+def _outside_grade(column: str) -> str:
+    """Below the first step or above the fifth."""
+    return f'"{column}" < 1 OR "{column}" > 5'
+
+
+def grade_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Structure grades outside the declared 1..5.
+
+    A structure assessment grades condition on five steps,
+    CHECKed 1..5 where the register declares it, and every
+    renewal board ranks by that grade. A stored 0 reads as
+    better than the best step and a 7 as worse than the
+    worst, so either quietly reorders the renewal queue
+    against honest assessments. The ``condition_grade``
+    spelling stays out -- it is a word vocabulary judged by
+    the enum-spelling families, and a numeric predicate over
+    words would flag every honest one. Warning beside the
+    risk ratings: the assessment is readable, only its place
+    in the order cannot be stated.
+    """
+    return _family(store, schema, matches=_is_grade, predicate=_outside_grade)
+
+
 # (family name, severity, runner) for the declared families, in
 # catalogue order, extended into SHAPE_FAMILIES by
 # railora.data_quality_shapes beside the shape runners.
@@ -128,4 +155,5 @@ DECLARED_FAMILIES = (
     ("padded_suffixed_status", "error", padded_suffixed_status_checks),
     ("blank_declared_spelling", "warning", blank_declared_spelling_checks),
     ("padded_declared_spelling", "error", padded_declared_spelling_checks),
+    ("grade_out_of_range", "warning", grade_checks),
 )
