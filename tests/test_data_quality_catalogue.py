@@ -157,6 +157,7 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "blank_declared_spelling": "warning",
         "padded_declared_spelling": "error",
         "grade_out_of_range": "warning",
+        "blank_serial": "warning",
         "foreign_key": "error",
     }
 

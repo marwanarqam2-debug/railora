@@ -134,3 +134,40 @@ class GradeOutOfRangeTests(DeclaredCase):
             "grade_out_of_range",
         )
         self.assertEqual(found, [], "declared grade steps")
+
+
+class BlankSerialTests(DeclaredCase):
+    def test_blank_serials_warn_and_group_together(self) -> None:
+        judged, found = self.judge(
+            "CREATE TABLE scratch_serials (serial TEXT, status TEXT)",
+            "INSERT INTO scratch_serials VALUES (' ', 'installed'), ('', 'installed'),"
+            " ('SN-9', 'removed')",
+            "blank_serial",
+        )
+        self.assertEqual([(f["column"], f["issues"]) for f in found], [("serial", 2)])
+        self.assertGreaterEqual(int(judged["warnings"]), 2)  # type: ignore[arg-type]
+
+    def test_recorded_and_null_serials_pass(self) -> None:
+        _recorded, found = self.judge(
+            "CREATE TABLE scratch_recorded (serial TEXT)",
+            "INSERT INTO scratch_recorded VALUES ('SN-1'), (NULL)",
+            "blank_serial",
+        )
+        self.assertFalse(found, "recorded serial")
+
+
+class DeclaredFamilyWiringTests(RailoraTestCase):
+    def test_declared_families_reach_the_catalogue_in_order(self) -> None:
+        from railora.data_quality_declared import DECLARED_FAMILIES
+
+        names = [name for name, _severity, _runner in DECLARED_FAMILIES]
+        self.assertEqual(names[0], "blank_suffixed_status")
+        self.assertEqual(names[-1], "blank_serial")
+        self.assertEqual(len(names), 6)
+        catalogue_names = data_quality.check_names()
+        for name in names:
+            self.assertIn(name, catalogue_names)
+        self.assertLess(
+            catalogue_names.index("malformed_checksum"),
+            catalogue_names.index("blank_suffixed_status"),
+        )
