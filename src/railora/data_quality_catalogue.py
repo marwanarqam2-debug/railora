@@ -83,6 +83,7 @@ FAMILY_DESCRIPTIONS = {
     "blank_declared_spelling": "confidence or risk-band blank but present, outside its vocabulary",
     "padded_declared_spelling": "confidence, risk-band or age-band padded with whitespace",
     "grade_out_of_range": "structure grades outside the declared 1 to 5 steps",
+    "blank_serial": "serials blank but present, so the part cannot be identified",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

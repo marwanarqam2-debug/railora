@@ -147,6 +147,28 @@ def grade_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Repo
     return _family(store, schema, matches=_is_grade, predicate=_outside_grade)
 
 
+def _is_serial(column: str) -> bool:
+    return column == "serial"
+
+
+def blank_serial_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
+    """Serial columns filled in with blank text.
+
+    A fitted part's serial is declared NOT NULL with no
+    resting spelling: it is how the part is identified when
+    a recall, a warranty claim or a failure investigation
+    names the batch it came from. A blank serial claims the
+    identification was recorded and records none of it, so
+    the part groups with every other blank-serial part and
+    no investigation can tell them apart. Warning rather
+    than error: the fitment itself is coherent and
+    addressable by its register reference, only the part's
+    identity is missing, and only the depot that fitted it
+    can say whether the plate was unreadable.
+    """
+    return _family(store, schema, matches=_is_serial, predicate=core._blank_text)
+
+
 # (family name, severity, runner) for the declared families, in
 # catalogue order, extended into SHAPE_FAMILIES by
 # railora.data_quality_shapes beside the shape runners.
@@ -156,4 +178,5 @@ DECLARED_FAMILIES = (
     ("blank_declared_spelling", "warning", blank_declared_spelling_checks),
     ("padded_declared_spelling", "error", padded_declared_spelling_checks),
     ("grade_out_of_range", "warning", grade_checks),
+    ("blank_serial", "warning", blank_serial_checks),
 )
