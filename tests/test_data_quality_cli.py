@@ -206,5 +206,50 @@ class LinkFamilyDispatchTests(ServiceTestCase):
         self.assertEqual((status, share["error_issue_share_percent"]), (1, 33.3))
 
 
+class DeclaredFamilyDispatchTests(ServiceTestCase):
+    """Declared families through the parser: partial follows severity."""
+
+    def dispatch_declared(self, ddl: str, rows: str, check: str) -> tuple[int, dict[str, object]]:
+        self.store.execute(ddl)
+        self.store.execute(rows)
+        return self.run_cli("data-quality", "--check", check)
+
+    def test_blank_suffixed_status_cli_answers_partial(self) -> None:
+        status, payload = self.dispatch_declared(
+            "CREATE TABLE cli_sub (remedial_status TEXT)",
+            "INSERT INTO cli_sub VALUES (' ')",
+            "blank_suffixed_status",
+        )
+        findings = payload["findings"]
+        assert isinstance(findings, list)
+        self.assertEqual((status, [f["column"] for f in findings]), (1, ["remedial_status"]))
+
+    def test_grade_out_of_range_cli_warns_clean(self) -> None:
+        status, payload = self.dispatch_declared(
+            "CREATE TABLE cli_grades (grade INTEGER)",
+            "INSERT INTO cli_grades VALUES (9)",
+            "grade_out_of_range",
+        )
+        self.assertEqual((status, payload["partial"]), (0, False))
+        self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
+
+    def test_blank_serial_cli_warns_clean(self) -> None:
+        status, payload = self.dispatch_declared(
+            "CREATE TABLE cli_serials (serial TEXT)",
+            "INSERT INTO cli_serials VALUES ('')",
+            "blank_serial",
+        )
+        self.assertEqual((status, payload["check"]), (0, "blank_serial"))
+
+    def test_diagnostics_cli_states_the_warning_issue_share(self) -> None:
+        self.store.execute("CREATE TABLE cli_warn_share (ticket_reference TEXT, note TEXT)")
+        self.store.execute("INSERT INTO cli_warn_share VALUES (' TKT-1', ' '), ('TKT-2', ' ')")
+        status, payload = self.run_cli("diagnostics")
+        summary = payload["coherence_summary"]
+        assert isinstance(summary, dict)
+        self.assertEqual(status, 1)
+        self.assertEqual(summary["warning_issue_share_percent"], 66.7)
+
+
 if __name__ == "__main__":
     unittest.main()
