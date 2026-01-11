@@ -182,3 +182,38 @@ class ErrorIssueShareTests(ServiceTestCase):
         warned = self.share_summary()
         self.assertEqual(warned["error_issue_share_percent"], 0.0)
         self.assertEqual(warned["warning_issues"], 2)
+
+
+class WarningIssueShareTests(ServiceTestCase):
+    """The warning share stated beside the error share."""
+
+    def warning_share(self) -> dict[str, object]:
+        share = diagnostics.report(self.store)["coherence_summary"]
+        assert isinstance(share, dict) and share
+        return share
+
+    def test_clean_bundle_states_zero_warning_share(self) -> None:
+        clean = self.warning_share()
+        self.assertEqual(clean["warning_issue_share_percent"], 0.0)
+        self.assertEqual(clean["error_issue_share_percent"], 0.0)
+
+    def test_mixed_bundle_shares_add_to_the_whole(self) -> None:
+        # One padded linked reference (error) beside three
+        # blank notes (warnings): three quarters of the issues
+        # are confirmations outstanding, stated directly.
+        self.store.execute("CREATE TABLE scratch_warn_share (ticket_reference TEXT, note TEXT)")
+        self.store.execute(
+            "INSERT INTO scratch_warn_share VALUES (' TKT-1', ' '), ('TKT-2', ' '), ('TKT-3', ' ')"
+        )
+        mixed = self.warning_share()
+        self.assertEqual(mixed["warning_issue_share_percent"], 75.0)
+        total_share = float(mixed["warning_issue_share_percent"]) + float(  # type: ignore[arg-type]
+            mixed["error_issue_share_percent"]  # type: ignore[arg-type]
+        )
+        self.assertEqual(total_share, 100.0)
+
+    def test_warning_only_bundle_is_all_warning_share(self) -> None:
+        self.store.execute("CREATE TABLE scratch_warn_only (owner TEXT)")
+        self.store.execute("INSERT INTO scratch_warn_only VALUES (' '), (' ')")
+        warned = self.warning_share()
+        self.assertEqual(warned["warning_issue_share_percent"], 100.0)
