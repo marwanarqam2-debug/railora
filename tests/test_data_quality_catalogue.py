@@ -158,6 +158,9 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "padded_declared_spelling": "error",
         "grade_out_of_range": "warning",
         "blank_serial": "warning",
+        "clock_minute_out_of_range": "warning",
+        "signal_aspects_out_of_range": "warning",
+        "padded_actor": "warning",
         "foreign_key": "error",
     }
 
