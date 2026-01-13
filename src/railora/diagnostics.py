@@ -289,6 +289,14 @@ def coherence_summary(quality: values.Report) -> values.Report:
         "error_issue_share_percent": (
             round(error_issues * 100 / total_issues, 1) if total_issues else 0.0
         ),
+        # The warning share is stated beside the error share
+        # rather than left as its complement: a probe that
+        # thresholds on confirmations outstanding should read
+        # the number it branches on, not derive it, and a clean
+        # bundle states zero for both shares alike.
+        "warning_issue_share_percent": (
+            round(warning_issues * 100 / total_issues, 1) if total_issues else 0.0
+        ),
     }
 
 

@@ -90,6 +90,7 @@ class LayeringTests(unittest.TestCase):
             {
                 "data_quality_catalogue",
                 "data_quality_core",
+                "data_quality_declared",
                 "data_quality_forms",
                 "data_quality_refs",
                 "data_quality_shapes",
@@ -102,6 +103,7 @@ class LayeringTests(unittest.TestCase):
             "data_quality_core",
             "data_quality_refs",
             "data_quality_catalogue",
+            "data_quality_declared",
             "data_quality_forms",
             "data_quality_links",
             "data_quality_shapes",
@@ -109,6 +111,7 @@ class LayeringTests(unittest.TestCase):
         ):
             leaf_imports = {
                 "data_quality_core",
+                "data_quality_declared",
                 "data_quality_forms",
                 "data_quality_links",
                 "data_quality_spellings",

@@ -173,6 +173,18 @@ warnings. The coherence summary also states the error share
 of all coherence issues as a percentage a probe can
 threshold, with a clean bundle stating zero.
 
+Declared families judge values outside the form their column
+declares: a suffixed status (`compensation_status`,
+`remedial_status`) blank or padded away from its CHECK
+vocabulary, and a confidence, risk-band or age-band spelling
+padded with whitespace, are errors, while a blank confidence
+or risk band, a structure grade outside 1..5 and a blank
+serial are warnings. The age band's declared blank spelling
+is honest and stays unflagged. The coherence summary also
+states the warning share of all coherence issues beside the
+error share, so a probe thresholds on the number it branches
+on rather than deriving the complement.
+
 The full family catalogue, in report order. Errors make the
 answer partial; warnings never do.
 
@@ -232,6 +244,12 @@ answer partial; warnings never do.
 | `level_out_of_range` | warning | escalation/protection levels outside 0..3 |
 | `priority_out_of_range` | warning | priorities outside every declared span |
 | `malformed_checksum` | warning | checksums that are not a hex digest |
+| `blank_suffixed_status` | error | `*_status` sub-lifecycles blank but present |
+| `padded_suffixed_status` | error | `*_status` spellings padded with whitespace |
+| `blank_declared_spelling` | warning | confidence/risk-band blank but present |
+| `padded_declared_spelling` | error | confidence/risk-band/age-band padded |
+| `grade_out_of_range` | warning | structure grades outside 1..5 |
+| `blank_serial` | warning | serials blank but present |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every

@@ -78,6 +78,12 @@ FAMILY_DESCRIPTIONS = {
     "level_out_of_range": "escalation or protection levels outside the declared 0 to 3",
     "priority_out_of_range": "priorities outside every register's declared span",
     "malformed_checksum": "checksums that are not a 64-digit lowercase hex digest",
+    "blank_suffixed_status": "suffixed statuses blank but present, sub-lifecycle unstateable",
+    "padded_suffixed_status": "suffixed statuses padded with whitespace no board filter will match",
+    "blank_declared_spelling": "confidence or risk-band blank but present, outside its vocabulary",
+    "padded_declared_spelling": "confidence, risk-band or age-band padded with whitespace",
+    "grade_out_of_range": "structure grades outside the declared 1 to 5 steps",
+    "blank_serial": "serials blank but present, so the part cannot be identified",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
