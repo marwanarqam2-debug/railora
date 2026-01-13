@@ -6,6 +6,26 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.85.0] - 2023-12-27
+
+### Added
+
+- Six declared-form coherence families in the new
+  `data_quality_declared` module, judged over the column shapes
+  the live schema exposes: blank and padded suffixed statuses
+  (`compensation_status`, `remedial_status`) and padded
+  confidence, risk-band and age-band spellings are errors;
+  blank confidence or risk band, structure grades outside the
+  declared 1..5 and blank serials are warnings. The age band's
+  declared blank spelling stays honest and unflagged. Each
+  family carries a catalogue description and a pinned severity.
+- The diagnostics coherence summary states the warning share
+  of all coherence issues beside the error share, with a clean
+  bundle stating zero for both.
+- Declared-family suites, CLI dispatch suites, warning-share
+  suites and an architecture leaf guard for the new module.
+
+
 ## [0.84.0] - 2023-12-27
 
 ### Added
