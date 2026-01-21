@@ -161,6 +161,10 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "clock_minute_out_of_range": "warning",
         "signal_aspects_out_of_range": "warning",
         "padded_actor": "warning",
+        "blank_area": "warning",
+        "padded_area": "error",
+        "blank_verdict": "warning",
+        "padded_verdict": "error",
         "foreign_key": "error",
     }
 

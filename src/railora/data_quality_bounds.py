@@ -15,7 +15,7 @@ from the start.
 from __future__ import annotations
 
 from railora import values
-from railora.data_quality_core import _padded_text, _shaped_family
+from railora.data_quality_core import _blank_text, _padded_text, _shaped_family
 from railora.store import Store
 
 Schema = dict[str, list[str]]
@@ -129,6 +129,78 @@ def padded_actor_checks(store: Store, schema: Schema) -> list[values.Report]:
     return _shaped_family(store, schema, matches=_is_actor, predicate=_padded_text)
 
 
+def _is_area(column: str) -> bool:
+    return column == "area"
+
+
+def blank_area_checks(store: Store, schema: Schema) -> list[values.Report]:
+    """Station-area columns filled in with blank text.
+
+    A crowd count, a crowd control and a cleaning
+    inspection each state which part of the station they
+    judge -- concourse, platform, gateline -- from a CHECK
+    vocabulary with no blank member. A blank area claims
+    the place was recorded and records none of it, so the
+    count groups apart from every area the station board
+    splits by while the station total still includes it.
+    Warning beside the blank classification: the row stays
+    addressable, only its stated place is missing.
+    """
+    return _shaped_family(store, schema, matches=_is_area, predicate=_blank_text)
+
+
+def padded_area_checks(store: Store, schema: Schema) -> list[values.Report]:
+    """Station-area spellings padded with whitespace.
+
+    A ``' platform'`` crowd count is not blank, so it
+    passes the blank family beside this one, yet no board
+    filtering on ``platform`` will ever list it, and the
+    platform crowd figure understates itself while the
+    station total counts the heads. The vocabularies are
+    CHECKed exact spellings, so a padded value could only
+    be stored after the checks were dropped. Error beside
+    the padded classification, whose grouping lie this
+    repeats one vocabulary over.
+    """
+    return _shaped_family(store, schema, matches=_is_area, predicate=_padded_text)
+
+
+def _is_verdict(column: str) -> bool:
+    return column == "verdict"
+
+
+def blank_verdict_checks(store: Store, schema: Schema) -> list[values.Report]:
+    """Candidate verdicts filled in with blank text.
+
+    An assessment freezes its scoring with a verdict --
+    fund, consider or defer -- CHECKed in its migration
+    with no blank member, and the funding board splits the
+    pipeline by exactly that word. A blank verdict claims
+    the judgement was made and records none of it, so the
+    candidate falls out of every funding list while the
+    register counts it assessed. Warning beside the blank
+    declared spelling: the assessment is readable, only
+    its decision is missing, and only the assessor can say
+    whether the blank was a redaction.
+    """
+    return _shaped_family(store, schema, matches=_is_verdict, predicate=_blank_text)
+
+
+def padded_verdict_checks(store: Store, schema: Schema) -> list[values.Report]:
+    """Candidate verdicts padded with whitespace.
+
+    A ``' fund'`` verdict passes presence, yet the funding
+    board filtering on ``fund`` never lists the candidate,
+    and the programme total understates what its own
+    assessments decided. The vocabulary is CHECKed exact,
+    so a padded spelling arrived after the checks were
+    dropped. Error beside the padded declared spelling:
+    decision-based reports lose the row while totals keep
+    counting it assessed.
+    """
+    return _shaped_family(store, schema, matches=_is_verdict, predicate=_padded_text)
+
+
 # (family name, severity, runner) for the bounds families, in
 # catalogue order, extended into SHAPE_FAMILIES by
 # railora.data_quality_shapes beside the shape runners.
@@ -136,4 +208,8 @@ BOUNDS_FAMILIES = (
     ("clock_minute_out_of_range", "warning", clock_minute_checks),
     ("signal_aspects_out_of_range", "warning", signal_aspects_checks),
     ("padded_actor", "warning", padded_actor_checks),
+    ("blank_area", "warning", blank_area_checks),
+    ("padded_area", "error", padded_area_checks),
+    ("blank_verdict", "warning", blank_verdict_checks),
+    ("padded_verdict", "error", padded_verdict_checks),
 )
