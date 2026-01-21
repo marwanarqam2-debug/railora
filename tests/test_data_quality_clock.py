@@ -139,3 +139,81 @@ class PaddedActorTests(BoundsCase):
             "INSERT INTO scratch_own_actor VALUES (' marwan', 'sara')",
             "padded_actor",
         )
+
+
+class BlankAreaTests(BoundsCase):
+    def test_blank_areas_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_areas (area TEXT)",
+            "INSERT INTO scratch_areas VALUES (''), ('platform'), (' ')",
+            "blank_area",
+            {"area": 2},
+            "warning",
+            partial=False,
+        )
+
+    def test_stated_areas_and_null_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_places (area TEXT)",
+            "INSERT INTO scratch_places VALUES ('concourse'), ('gateline'), (NULL)",
+            "blank_area",
+        )
+
+
+class PaddedAreaTests(BoundsCase):
+    def test_padded_area_is_an_error(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_padded_areas (area TEXT)",
+            "INSERT INTO scratch_padded_areas VALUES (' platform'), ('concourse')",
+            "padded_area",
+            {"area": 1},
+            "error",
+            partial=True,
+        )
+
+    def test_blank_area_is_not_padded(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_blank_areas (area TEXT)",
+            "INSERT INTO scratch_blank_areas VALUES ('  '), (NULL)",
+            "padded_area",
+        )
+
+
+class BlankVerdictTests(BoundsCase):
+    def test_blank_verdict_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_verdicts (verdict TEXT)",
+            "INSERT INTO scratch_verdicts VALUES (''), ('fund'), ('defer')",
+            "blank_verdict",
+            {"verdict": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_stated_verdicts_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_decisions (verdict TEXT)",
+            "INSERT INTO scratch_decisions VALUES ('fund'), ('consider'), (NULL)",
+            "blank_verdict",
+        )
+
+
+class PaddedVerdictTests(BoundsCase):
+    def test_padded_verdict_is_an_error(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_padded_verdicts (verdict TEXT)",
+            "INSERT INTO scratch_padded_verdicts VALUES (' fund'), ('defer '), ('consider')",
+            "padded_verdict",
+            {"verdict": 2},
+            "error",
+            partial=True,
+        )
+
+    def test_blank_verdict_is_not_padded(self) -> None:
+        report, found = self.judge(
+            "CREATE TABLE scratch_blank_verdicts (verdict TEXT)",
+            "INSERT INTO scratch_blank_verdicts VALUES (' ')",
+            "padded_verdict",
+        )
+        self.assertEqual(found, [])
+        self.assertEqual(len(findings_for(report, "blank_verdict")), 1)
