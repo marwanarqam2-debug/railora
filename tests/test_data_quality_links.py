@@ -12,17 +12,7 @@ import unittest
 from railora import data_quality
 from railora.data_quality_links import LINK_FAMILIES
 from railora_fixtures import RailoraTestCase
-from test_data_quality_refs import findings_for
-
-
-class LinkCase(RailoraTestCase):
-    """One scratch register judged by one named family."""
-
-    def judge(self, ddl_text: str, rows_text: str, family: str):  # type: ignore[no-untyped-def]
-        self.store.execute(ddl_text)
-        self.store.execute(rows_text)
-        judged = data_quality.report(self.store)
-        return judged, findings_for(judged, family)
+from test_data_quality_refs import ScratchCase, findings_for
 
 
 class LinkFamilyWiringTests(RailoraTestCase):
@@ -36,7 +26,7 @@ class LinkFamilyWiringTests(RailoraTestCase):
             self.assertIn(name, catalogue_names)
 
 
-class PaddedCodeReferenceTests(LinkCase):
+class PaddedCodeReferenceTests(ScratchCase):
     def test_padded_station_and_asset_codes_are_errors(self) -> None:
         report, found = self.judge(
             "CREATE TABLE scratch_links (station_code TEXT, asset_code TEXT, code TEXT)",
@@ -69,7 +59,7 @@ class PaddedCodeReferenceTests(LinkCase):
         self.assertEqual(found, [], "padded link")
 
 
-class BlankCodeReferenceTests(LinkCase):
+class BlankCodeReferenceTests(ScratchCase):
     def test_blank_station_and_crew_codes_warn(self) -> None:
         blanked, found = self.judge(
             "CREATE TABLE scratch_blank_links (station_code TEXT, crew_code TEXT)",
@@ -91,7 +81,7 @@ class BlankCodeReferenceTests(LinkCase):
         self.assertFalse(found, "blank link")
 
 
-class PaddedLinkedReferenceTests(LinkCase):
+class PaddedLinkedReferenceTests(ScratchCase):
     def test_padded_ticket_and_invoice_references_are_errors(self) -> None:
         refs, found = self.judge(
             "CREATE TABLE scratch_refs (ticket_reference TEXT, invoice_reference TEXT)",
@@ -113,7 +103,7 @@ class PaddedLinkedReferenceTests(LinkCase):
         self.assertEqual((found, len(findings_for(own_ref, "padded_identifier"))), ([], 1))
 
 
-class BlankLinkedReferenceTests(LinkCase):
+class BlankLinkedReferenceTests(ScratchCase):
     def test_blank_hazard_and_pass_references_warn(self) -> None:
         _blank_refs, found = self.judge(
             "CREATE TABLE scratch_blank_refs (hazard_reference TEXT, pass_reference TEXT)",
@@ -134,7 +124,7 @@ class BlankLinkedReferenceTests(LinkCase):
         self.assertEqual((found, alone["worst_tables"]), ([], []))
 
 
-class LevelOutOfRangeTests(LinkCase):
+class LevelOutOfRangeTests(ScratchCase):
     def test_level_above_the_third_step_warns(self) -> None:
         _levels, found = self.judge(
             "CREATE TABLE scratch_levels (escalation_level INTEGER, protection_level INTEGER)",
@@ -158,7 +148,7 @@ class LevelOutOfRangeTests(LinkCase):
         self.assertEqual(len(found), 0, "worded level")
 
 
-class PriorityOutOfRangeTests(LinkCase):
+class PriorityOutOfRangeTests(ScratchCase):
     def test_priority_below_one_and_above_the_widest_span_warn(self) -> None:
         _queue, found = self.judge(
             "CREATE TABLE scratch_queue (priority INTEGER)",
@@ -178,7 +168,7 @@ class PriorityOutOfRangeTests(LinkCase):
         self.assertEqual(found, [], "narrow priority")
 
 
-class MalformedChecksumTests(LinkCase):
+class MalformedChecksumTests(ScratchCase):
     def test_short_and_non_hex_checksums_warn(self) -> None:
         self.store.execute("CREATE TABLE scratch_frozen (checksum TEXT)")
         self.store.execute(
@@ -203,7 +193,7 @@ class MalformedChecksumTests(LinkCase):
         self.assertEqual(findings_for(data_quality.report(self.store), "malformed_checksum"), [])
 
 
-class LinkReportDepthTests(LinkCase):
+class LinkReportDepthTests(ScratchCase):
     """The link families inside the whole report, not alone."""
 
     def test_clean_report_states_every_link_family_at_zero(self) -> None:

@@ -11,38 +11,7 @@ from __future__ import annotations
 from railora import data_quality
 from railora.data_quality_bounds import BOUNDS_FAMILIES
 from railora_fixtures import RailoraTestCase
-from test_data_quality_refs import findings_for
-
-
-class BoundsCase(RailoraTestCase):
-    """Scratch registers judged family by family."""
-
-    def judge(self, ddl_text: str, rows_text: str, family: str):  # type: ignore[no-untyped-def]
-        for statement in (ddl_text, rows_text):
-            self.store.execute(statement)
-        report = data_quality.report(self.store)
-        return report, findings_for(report, family)
-
-    def expect(
-        self,
-        ddl: str,
-        rows: str,
-        family: str,
-        counts: dict[str, int],
-        severity: str,
-        *,
-        partial: bool,
-    ) -> None:
-        """The family counts exactly these columns, at this severity."""
-        report, found = self.judge(ddl, rows, family)
-        self.assertEqual({str(f["column"]): int(f["issues"]) for f in found}, counts)  # type: ignore[arg-type]
-        self.assertEqual({str(f["severity"]) for f in found}, {severity})
-        self.assertEqual(report["partial"], partial)
-
-    def clean(self, ddl: str, rows: str, family: str) -> None:
-        """The family leaves this register entirely alone."""
-        _report, found = self.judge(ddl, rows, family)
-        self.assertEqual(found, [], family)
+from test_data_quality_refs import ScratchCase, findings_for
 
 
 class BoundsFamilyWiringTests(RailoraTestCase):
@@ -55,7 +24,7 @@ class BoundsFamilyWiringTests(RailoraTestCase):
             self.assertIn(name, catalogue_names)
 
 
-class ClockMinuteTests(BoundsCase):
+class ClockMinuteTests(ScratchCase):
     def test_minutes_past_the_day_warn(self) -> None:
         self.expect(
             "CREATE TABLE scratch_clock (occurred_min INTEGER, reported_min INTEGER)",
@@ -92,7 +61,7 @@ class ClockMinuteTests(BoundsCase):
         self.assertEqual(len(findings_for(report, "negative_minutes")), 1)
 
 
-class SignalAspectsTests(BoundsCase):
+class SignalAspectsTests(ScratchCase):
     def test_aspects_outside_one_to_six_warn(self) -> None:
         self.expect(
             "CREATE TABLE scratch_signals (aspects INTEGER)",
@@ -111,7 +80,7 @@ class SignalAspectsTests(BoundsCase):
         )
 
 
-class PaddedActorTests(BoundsCase):
+class PaddedActorTests(ScratchCase):
     def test_padded_actors_warn(self) -> None:
         self.expect(
             "CREATE TABLE scratch_actors (approved_by TEXT, authorised_by TEXT)",
@@ -141,7 +110,7 @@ class PaddedActorTests(BoundsCase):
         )
 
 
-class BlankAreaTests(BoundsCase):
+class BlankAreaTests(ScratchCase):
     def test_blank_areas_warn(self) -> None:
         self.expect(
             "CREATE TABLE scratch_areas (area TEXT)",
@@ -160,7 +129,7 @@ class BlankAreaTests(BoundsCase):
         )
 
 
-class PaddedAreaTests(BoundsCase):
+class PaddedAreaTests(ScratchCase):
     def test_padded_area_is_an_error(self) -> None:
         self.expect(
             "CREATE TABLE scratch_padded_areas (area TEXT)",
@@ -179,7 +148,7 @@ class PaddedAreaTests(BoundsCase):
         )
 
 
-class BlankVerdictTests(BoundsCase):
+class BlankVerdictTests(ScratchCase):
     def test_blank_verdict_warns(self) -> None:
         self.expect(
             "CREATE TABLE scratch_verdicts (verdict TEXT)",
@@ -198,7 +167,7 @@ class BlankVerdictTests(BoundsCase):
         )
 
 
-class PaddedVerdictTests(BoundsCase):
+class PaddedVerdictTests(ScratchCase):
     def test_padded_verdict_is_an_error(self) -> None:
         self.expect(
             "CREATE TABLE scratch_padded_verdicts (verdict TEXT)",

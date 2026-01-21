@@ -12,13 +12,52 @@ from __future__ import annotations
 import unittest
 
 from railora import data_quality, fuel
-from railora_fixtures import ServiceTestCase
+from railora_fixtures import RailoraTestCase, ServiceTestCase
 
 
 def findings_for(report: dict[str, object], check: str) -> list[dict[str, object]]:
     findings = report["findings"]
     assert isinstance(findings, list)
     return [finding for finding in findings if finding["check"] == check]
+
+
+class ScratchCase(RailoraTestCase):
+    """One scratch register judged family by family.
+
+    The coherence suites each write the corrupt shape a
+    damaged restore would hold, then check the family that
+    claims the column and the neighbours it must leave
+    alone; stating that scaffolding once here keeps each
+    suite a declaration of shapes rather than a restated
+    harness.
+    """
+
+    def judge(self, ddl_text: str, rows_text: str, family: str):  # type: ignore[no-untyped-def]
+        for statement in (ddl_text, rows_text):
+            self.store.execute(statement)
+        report = data_quality.report(self.store)
+        return report, findings_for(report, family)
+
+    def expect(
+        self,
+        ddl: str,
+        rows: str,
+        family: str,
+        counts: dict[str, int],
+        severity: str,
+        *,
+        partial: bool,
+    ) -> None:
+        """The family counts exactly these columns, at this severity."""
+        report, found = self.judge(ddl, rows, family)
+        self.assertEqual({str(f["column"]): int(f["issues"]) for f in found}, counts)  # type: ignore[arg-type]
+        self.assertEqual({str(f["severity"]) for f in found}, {severity})
+        self.assertEqual(report["partial"], partial)
+
+    def clean(self, ddl: str, rows: str, family: str) -> None:
+        """The family leaves this register entirely alone."""
+        _report, found = self.judge(ddl, rows, family)
+        self.assertEqual(found, [], family)
 
 
 class OrphanRouteStationTests(ServiceTestCase):

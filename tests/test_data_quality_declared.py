@@ -10,41 +10,10 @@ from __future__ import annotations
 
 from railora import data_quality
 from railora_fixtures import RailoraTestCase
-from test_data_quality_refs import findings_for
+from test_data_quality_refs import ScratchCase, findings_for
 
 
-class DeclaredCase(RailoraTestCase):
-    """Scratch registers judged family by family."""
-
-    def judge(self, ddl_text: str, rows_text: str, family: str):  # type: ignore[no-untyped-def]
-        for statement in (ddl_text, rows_text):
-            self.store.execute(statement)
-        report = data_quality.report(self.store)
-        return report, findings_for(report, family)
-
-    def expect(
-        self,
-        ddl: str,
-        rows: str,
-        family: str,
-        counts: dict[str, int],
-        severity: str,
-        *,
-        partial: bool,
-    ) -> None:
-        """The family counts exactly these columns, at this severity."""
-        report, found = self.judge(ddl, rows, family)
-        self.assertEqual({str(f["column"]): int(f["issues"]) for f in found}, counts)  # type: ignore[arg-type]
-        self.assertEqual({str(f["severity"]) for f in found}, {severity})
-        self.assertEqual(report["partial"], partial)
-
-    def clean(self, ddl: str, rows: str, family: str) -> None:
-        """The family leaves this register entirely alone."""
-        _report, found = self.judge(ddl, rows, family)
-        self.assertEqual(found, [], family)
-
-
-class BlankSuffixedStatusTests(DeclaredCase):
+class BlankSuffixedStatusTests(ScratchCase):
     def test_blank_compensation_and_remedial_statuses_are_errors(self) -> None:
         self.expect(
             "CREATE TABLE scratch_sub (compensation_status TEXT, remedial_status TEXT)",
@@ -72,7 +41,7 @@ class BlankSuffixedStatusTests(DeclaredCase):
         )
 
 
-class PaddedSuffixedStatusTests(DeclaredCase):
+class PaddedSuffixedStatusTests(ScratchCase):
     def test_padded_due_and_done_are_errors(self) -> None:
         self.expect(
             "CREATE TABLE scratch_padded_sub (compensation_status TEXT, remedial_status TEXT)",
@@ -91,7 +60,7 @@ class PaddedSuffixedStatusTests(DeclaredCase):
         )
 
 
-class BlankDeclaredSpellingTests(DeclaredCase):
+class BlankDeclaredSpellingTests(ScratchCase):
     def test_blank_confidence_and_risk_band_warn(self) -> None:
         self.expect(
             "CREATE TABLE scratch_bands (confidence TEXT, risk_band TEXT, age_band TEXT)",
@@ -112,7 +81,7 @@ class BlankDeclaredSpellingTests(DeclaredCase):
         )
 
 
-class PaddedDeclaredSpellingTests(DeclaredCase):
+class PaddedDeclaredSpellingTests(ScratchCase):
     def test_padded_bands_are_errors_including_age_band(self) -> None:
         self.expect(
             "CREATE TABLE scratch_padded_bands (confidence TEXT, risk_band TEXT, age_band TEXT)",
@@ -132,7 +101,7 @@ class PaddedDeclaredSpellingTests(DeclaredCase):
         )
 
 
-class GradeOutOfRangeTests(DeclaredCase):
+class GradeOutOfRangeTests(ScratchCase):
     def test_grade_zero_and_seven_warn(self) -> None:
         self.expect(
             "CREATE TABLE scratch_grades (grade INTEGER, condition_grade TEXT)",
@@ -151,7 +120,7 @@ class GradeOutOfRangeTests(DeclaredCase):
         )
 
 
-class BlankSerialTests(DeclaredCase):
+class BlankSerialTests(ScratchCase):
     def test_blank_serials_warn_and_group_together(self) -> None:
         self.expect(
             "CREATE TABLE scratch_serials (serial TEXT, status TEXT)",
