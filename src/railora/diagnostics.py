@@ -223,6 +223,22 @@ def checks(
     return verdicts
 
 
+def _entry_issues(entry: values.Report) -> int:
+    """A catalogue entry's issue count, typed where it is read."""
+    issues = entry["issues"]
+    return issues if isinstance(issues, int) else 0
+
+
+def _worst_family(entries: list[values.Report]) -> values.Report | None:
+    """The entry carrying the most issues, or none when clean."""
+    return max(entries, key=_entry_issues, default=None)
+
+
+def _share_percent(part: int, whole: int) -> float:
+    """A share a probe can threshold; a clean bundle states zero."""
+    return round(part * 100 / whole, 1) if whole else 0.0
+
+
 def coherence_summary(quality: values.Report) -> values.Report:
     """How the coherence findings spread across the catalogue.
 
@@ -233,71 +249,61 @@ def coherence_summary(quality: values.Report) -> values.Report:
     point at the restore itself -- different repairs, same
     total. Clean families are stated, not inferred from absence,
     for the same reason the per-check catalogue states zeros.
+    The severity split answers the triage question the totals
+    cannot: findings spread over warning families alone are a
+    register confirming signed corrections, while even one
+    dirty error family makes the bundle partial. The clean
+    split is the dirty split read from the other side: how
+    many error families judged clean is the strength of a
+    clean verdict. The issue shares state the same split as
+    proportions a probe can threshold, the warning share
+    beside the error share rather than left as its complement.
     """
     by_check = quality["by_check"]
     entries = by_check if isinstance(by_check, list) else []
-    dirty = [entry for entry in entries if int(entry["issues"]) > 0]
-    worst = max(dirty, key=lambda entry: int(entry["issues"]), default=None)
-    # The severity split answers the triage question the totals
-    # cannot: findings spread over warning families alone are a
-    # register confirming signed corrections, while even one
-    # dirty error family makes the bundle partial. Stating both
-    # counts, and the worst error family by name, lets a probe
-    # branch on hard incoherence without re-reading by_check.
-    dirty_errors = [entry for entry in dirty if entry["severity"] == "error"]
-    dirty_warnings = [entry for entry in dirty if entry["severity"] == "warning"]
-    worst_warning = max(dirty_warnings, key=lambda entry: int(entry["issues"]), default=None)
-    # The clean split is the dirty split read from the other
-    # side: how many error families judged clean is the
-    # strength of a clean verdict, and a bundle where every
-    # warning family is dirty but every error family is clean
-    # is a register asking for confirmations, not repairs.
-    clean_errors = [
-        entry for entry in entries if entry["severity"] == "error" and int(entry["issues"]) == 0
-    ]
-    clean_warnings = [
-        entry for entry in entries if entry["severity"] == "warning" and int(entry["issues"]) == 0
-    ]
-    worst_error = max(dirty_errors, key=lambda entry: int(entry["issues"]), default=None)
-    # The issue share states the same split as a proportion a
-    # probe can threshold: a bundle whose issues are mostly
-    # warnings is a register confirming corrections, while one
-    # whose issues are mostly errors is stored incoherence,
-    # however the family counts beside it happen to fall. A
-    # clean bundle states zero, not a division by nothing.
-    error_issues = sum(int(entry["issues"]) for entry in dirty_errors)
-    warning_issues = sum(int(entry["issues"]) for entry in dirty_warnings)
-    total_issues = error_issues + warning_issues
-    return {
+    dirty = [entry for entry in entries if _entry_issues(entry) > 0]
+    clean = [entry for entry in entries if _entry_issues(entry) == 0]
+    split = {
+        severity: (
+            [entry for entry in dirty if entry["severity"] == severity],
+            [entry for entry in clean if entry["severity"] == severity],
+        )
+        for severity in ("error", "warning")
+    }
+    worst = _worst_family(dirty)
+    worst_by_severity = {
+        severity: _worst_family(dirty_entries)
+        for severity, (dirty_entries, _clean_entries) in split.items()
+    }
+    issues_by_severity = {
+        severity: sum(_entry_issues(entry) for entry in dirty_entries)
+        for severity, (dirty_entries, _clean_entries) in split.items()
+    }
+    total_issues = sum(issues_by_severity.values())
+    summary: values.Report = {
         "families": len(entries),
         "families_with_findings": len(dirty),
-        "clean_families": len(entries) - len(dirty),
-        "error_families_with_findings": len(dirty_errors),
-        "warning_families_with_findings": len(dirty_warnings),
-        "clean_error_families": len(clean_errors),
-        "clean_warning_families": len(clean_warnings),
-        "worst_family": worst["check"] if worst is not None else None,
-        "worst_family_issues": int(worst["issues"]) if worst is not None else 0,
-        "worst_warning_family": worst_warning["check"] if worst_warning is not None else None,
-        "worst_warning_family_issues": (
-            int(worst_warning["issues"]) if worst_warning is not None else 0
-        ),
-        "worst_error_family": worst_error["check"] if worst_error is not None else None,
-        "worst_error_family_issues": (int(worst_error["issues"]) if worst_error is not None else 0),
-        "error_issues": error_issues,
-        "warning_issues": warning_issues,
-        "error_issue_share_percent": (
-            round(error_issues * 100 / total_issues, 1) if total_issues else 0.0
-        ),
-        # The warning share is stated beside the error share
-        # rather than left as its complement: a probe that
-        # thresholds on confirmations outstanding should read
-        # the number it branches on, not derive it, and a clean
-        # bundle states zero for both shares alike.
-        "warning_issue_share_percent": (
-            round(warning_issues * 100 / total_issues, 1) if total_issues else 0.0
-        ),
+        "clean_families": len(clean),
     }
+    for severity in ("error", "warning"):
+        summary[f"{severity}_families_with_findings"] = len(split[severity][0])
+    for severity in ("error", "warning"):
+        summary[f"clean_{severity}_families"] = len(split[severity][1])
+    summary["worst_family"] = worst["check"] if worst is not None else None
+    summary["worst_family_issues"] = _entry_issues(worst) if worst is not None else 0
+    for severity in ("warning", "error"):
+        named = worst_by_severity[severity]
+        summary[f"worst_{severity}_family"] = named["check"] if named is not None else None
+        summary[f"worst_{severity}_family_issues"] = (
+            _entry_issues(named) if named is not None else 0
+        )
+    for severity in ("error", "warning"):
+        summary[f"{severity}_issues"] = issues_by_severity[severity]
+    for severity in ("error", "warning"):
+        summary[f"{severity}_issue_share_percent"] = _share_percent(
+            issues_by_severity[severity], total_issues
+        )
+    return summary
 
 
 def report(store: Store, *, on_date: str | None = None) -> values.Report:
