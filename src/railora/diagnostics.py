@@ -289,6 +289,11 @@ def coherence_summary(quality: values.Report) -> values.Report:
         summary[f"{severity}_families_with_findings"] = len(split[severity][0])
     for severity in ("error", "warning"):
         summary[f"clean_{severity}_families"] = len(split[severity][1])
+    # The dirty-family share states the spread itself as a
+    # proportion: findings in a twentieth of the catalogue
+    # point at one damaged shape, findings in half of it at
+    # the restore, whatever the issue counts beside it say.
+    summary["dirty_family_share_percent"] = _share_percent(len(dirty), len(entries))
     summary["worst_family"] = worst["check"] if worst is not None else None
     summary["worst_family_issues"] = _entry_issues(worst) if worst is not None else 0
     for severity in ("warning", "error"):
