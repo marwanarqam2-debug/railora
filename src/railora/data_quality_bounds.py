@@ -15,10 +15,9 @@ from the start.
 from __future__ import annotations
 
 from railora import values
-from railora.data_quality_core import _blank_text, _padded_text, _shaped_family
+from railora.data_quality_core import Schema, _blank_text, _padded_text, _shaped_family
 from railora.store import Store
 
-Schema = dict[str, list[str]]
 
 # Clock minutes: the minute-of-day columns whose migration
 # CHECKs 0..1439. Duration minutes (a buffer, a weekly cap)

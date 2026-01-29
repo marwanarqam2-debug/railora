@@ -14,10 +14,8 @@ sized under the guard from the start.
 from __future__ import annotations
 
 from railora import values
-from railora.data_quality_core import _blank_text, _padded_text, _shaped_family
+from railora.data_quality_core import Schema, _blank_text, _padded_text, _shaped_family
 from railora.store import Store
-
-Schema = dict[str, list[str]]
 
 
 def _is_suffixed_status(column: str) -> bool:

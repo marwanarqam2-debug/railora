@@ -16,6 +16,10 @@ from railora.store import Store
 
 SEVERITIES = ("error", "warning")
 
+# The live-schema shape every family is declared over: table
+# name to its column names, read from the database itself.
+Schema = dict[str, list[str]]
+
 
 def _issues(finding: values.Report) -> int:
     """A finding's issue count, typed at the one place it is read."""
