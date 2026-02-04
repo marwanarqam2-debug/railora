@@ -11,7 +11,8 @@ from __future__ import annotations
 from typing import ClassVar
 
 from railora import data_quality
-from railora_fixtures import ServiceTestCase
+from railora.data_quality_bounds import BOUNDS_FAMILIES
+from railora_fixtures import RailoraTestCase, ServiceTestCase
 
 
 class CatalogueTests(ServiceTestCase):
@@ -188,3 +189,33 @@ class CatalogueSeverityTableTests(ServiceTestCase):
             data_quality.catalogue()["warnings"],
             len(self.EXPECTED) - len(expected_errors),
         )
+
+
+class BoundsCatalogueDepthTests(RailoraTestCase):
+    """The bounds families stated in the catalogue, in order."""
+
+    def bounds_entries(self) -> list[dict[str, object]]:
+        entries = data_quality.catalogue()["checks"]
+        assert isinstance(entries, list)
+        names = [name for name, _severity, _runner in BOUNDS_FAMILIES]
+        return [entry for entry in entries if entry["check"] in names]
+
+    def test_bounds_families_close_the_catalogue_before_foreign_key(self) -> None:
+        entries = data_quality.catalogue()["checks"]
+        assert isinstance(entries, list)
+        tail = [str(entry["check"]) for entry in entries[-8:]]
+        self.assertEqual(tail[0], "clock_minute_out_of_range")
+        self.assertEqual(tail[-2], "padded_verdict")
+        self.assertEqual(tail[-1], "foreign_key")
+
+    def test_only_padded_area_and_verdict_make_the_answer_partial(self) -> None:
+        partial = {str(entry["check"]) for entry in self.bounds_entries() if entry["makes_partial"]}
+        self.assertEqual(partial, {"padded_area", "padded_verdict"})
+
+    def test_bounds_descriptions_name_the_bound_they_judge(self) -> None:
+        described = {
+            str(entry["check"]): str(entry["description"]) for entry in self.bounds_entries()
+        }
+        self.assertIn("1439", described["clock_minute_out_of_range"])
+        self.assertIn("1 to 6", described["signal_aspects_out_of_range"])
+        self.assertIn("whitespace", described["padded_actor"])
