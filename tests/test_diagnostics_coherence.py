@@ -216,3 +216,33 @@ class WarningIssueShareTests(ServiceTestCase):
         self.store.execute("INSERT INTO scratch_warn_only VALUES (' '), (' ')")
         warned = self.warning_share()
         self.assertEqual(warned["warning_issue_share_percent"], 100.0)
+
+
+class DirtyFamilyShareTests(ServiceTestCase):
+    """The spread itself as a share of the whole catalogue."""
+
+    def summary(self) -> dict[str, object]:
+        summary = diagnostics.report(self.store)["coherence_summary"]
+        assert isinstance(summary, dict)
+        return summary
+
+    def test_clean_bundle_states_zero_dirty_share(self) -> None:
+        clean = self.summary()
+        self.assertEqual(clean["dirty_family_share_percent"], 0.0)
+        self.assertEqual(clean["families_with_findings"], 0)
+
+    def test_one_dirty_family_is_its_catalogue_share(self) -> None:
+        self.corrupt()
+        self.store.execute("UPDATE services SET status = ' published' WHERE code = 'IC1'")
+        spread = self.summary()
+        families = int(spread["families"])  # type: ignore[arg-type]
+        self.assertEqual(spread["families_with_findings"], 1)
+        self.assertEqual(spread["dirty_family_share_percent"], round(100 / families, 1))
+
+    def test_second_dirty_family_doubles_the_share(self) -> None:
+        self.store.execute("CREATE TABLE scratch_spread (ticket_reference TEXT, note TEXT)")
+        self.store.execute("INSERT INTO scratch_spread VALUES (' TKT-1', ' ')")
+        spread = self.summary()
+        families = int(spread["families"])  # type: ignore[arg-type]
+        self.assertEqual(spread["families_with_findings"], 2)
+        self.assertEqual(spread["dirty_family_share_percent"], round(200 / families, 1))

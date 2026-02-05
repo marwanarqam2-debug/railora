@@ -6,6 +6,31 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.86.0] - 2023-12-27
+
+### Added
+
+- Seven bounds coherence families in the new
+  `data_quality_bounds` module, judged over the column shapes
+  the live schema exposes: clock minutes past 1439 (timetable
+  minutes past midnight and duration minutes stay out), signal
+  aspect counts outside the declared 1..6, padded actors, blank
+  station areas and blank candidate verdicts are warnings;
+  station areas and candidate verdicts padded away from their
+  CHECK vocabularies are errors. Each family carries a
+  catalogue description and a pinned severity.
+- The diagnostics coherence summary states the dirty-family
+  share of the whole catalogue beside the issue shares, with a
+  clean bundle stating zero.
+
+### Changed
+
+- The scratch-register test case, the CLI dispatch case, the
+  coherence-summary severity splits, the schema shape alias and
+  the family-runner declaration are each stated once and shared,
+  replacing the duplicated copies the new suites superseded.
+
+
 ## [0.85.0] - 2023-12-27
 
 ### Added

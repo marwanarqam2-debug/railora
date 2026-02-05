@@ -70,7 +70,7 @@ def invalid_boolean_checks(store: Store, schema: dict[str, list[str]]) -> list[v
     board that merely counts the register. Error, like the
     padded status: state-based reports silently lose the row.
     """
-    return core._shaped_family(store, schema, matches=_is_boolean, predicate=_not_boolean)
+    return core._shaped_family(store, schema, _is_boolean, _not_boolean)
 
 
 # Scores are hundredths by declaration: an accessibility audit
@@ -94,7 +94,7 @@ def _outside_hundred(column: str) -> str:
 
 def score_out_of_range_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Audit and risk scores outside the declared 0..100."""
-    return core._shaped_family(store, schema, matches=_is_score, predicate=_outside_hundred)
+    return core._shaped_family(store, schema, _is_score, _outside_hundred)
 
 
 # Risk ratings are fifths: likelihood and the residual pair,
@@ -119,7 +119,7 @@ def _outside_five(column: str) -> str:
 
 def risk_rating_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Likelihood and residual ratings outside the declared 1..5."""
-    return core._shaped_family(store, schema, matches=_is_risk_rating, predicate=_outside_five)
+    return core._shaped_family(store, schema, _is_risk_rating, _outside_five)
 
 
 def _malformed_weekdays(column: str) -> str:
@@ -149,7 +149,7 @@ def malformed_weekdays_checks(store: Store, schema: dict[str, list[str]]) -> lis
     the register counts it. Error, like the invalid date
     beside it: the value is not a spelling of anything.
     """
-    return core._shaped_family(store, schema, matches=_is_weekdays, predicate=_malformed_weekdays)
+    return core._shaped_family(store, schema, _is_weekdays, _malformed_weekdays)
 
 
 # The words a notice is published with: a passenger or weather
@@ -169,7 +169,7 @@ def _is_notice_text(column: str) -> bool:
 
 def blank_notice_text_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Headline, body and message columns blank but present."""
-    return core._shaped_family(store, schema, matches=_is_notice_text, predicate=core._blank_text)
+    return core._shaped_family(store, schema, _is_notice_text, core._blank_text)
 
 
 def _is_label(column: str) -> bool:
@@ -188,7 +188,7 @@ def padded_label_checks(store: Store, schema: dict[str, list[str]]) -> list[valu
     status's error: the row is addressed by code, so only its
     reading order and grouping lie, never its reachability.
     """
-    return core._shaped_family(store, schema, matches=_is_label, predicate=core._padded_text)
+    return core._shaped_family(store, schema, _is_label, core._padded_text)
 
 
 # Named-person columns the actor family does not spell: it
@@ -207,7 +207,7 @@ def _is_person(column: str) -> bool:
 
 def blank_person_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Actor, author, assessor and assignee columns blank but present."""
-    return core._shaped_family(store, schema, matches=_is_person, predicate=core._blank_text)
+    return core._shaped_family(store, schema, _is_person, core._blank_text)
 
 
 # (family name, severity, runner) for the form families, in

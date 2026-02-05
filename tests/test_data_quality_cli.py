@@ -163,13 +163,28 @@ class FormFamilyDispatchTests(ServiceTestCase):
         self.assertEqual(summary["clean_warning_families"], catalogue["warning_families"])
 
 
-class LinkFamilyDispatchTests(ServiceTestCase):
-    """Link families through the parser: partial follows severity."""
+class DispatchCase(ServiceTestCase):
+    """One scratch register judged through the parser.
 
-    def dispatch(self, ddl_text: str, rows_text: str, family: str) -> tuple[int, dict[str, object]]:
-        self.store.execute(ddl_text)
-        self.store.execute(rows_text)
-        return self.run_cli("data-quality", "--check", family)
+    Each dispatch suite writes a corruption into a scratch
+    register the live-schema scan picks up, then narrows the
+    command to one family: partial follows that family's
+    severity, the contract a probe author wires an alert to.
+    """
+
+    def dispatch(self, ddl: str, rows: str, check: str) -> tuple[int, dict[str, object]]:
+        self.store.execute(ddl)
+        self.store.execute(rows)
+        return self.run_cli("data-quality", "--check", check)
+
+    def warns_clean(self, ddl: str, rows: str, check: str) -> None:
+        status, payload = self.dispatch(ddl, rows, check)
+        self.assertEqual((status, payload["partial"], payload["check"]), (0, False, check))
+        self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
+
+
+class LinkFamilyDispatchTests(DispatchCase):
+    """Link families through the parser: partial follows severity."""
 
     def test_padded_code_reference_cli_answers_partial(self) -> None:
         status, payload = self.dispatch(
@@ -206,21 +221,11 @@ class LinkFamilyDispatchTests(ServiceTestCase):
         self.assertEqual((status, share["error_issue_share_percent"]), (1, 33.3))
 
 
-class DeclaredFamilyDispatchTests(ServiceTestCase):
+class DeclaredFamilyDispatchTests(DispatchCase):
     """Declared families through the parser: partial follows severity."""
 
-    def declared(self, ddl: str, rows: str, check: str):  # type: ignore[no-untyped-def]
-        self.store.execute(ddl)
-        self.store.execute(rows)
-        return self.run_cli("data-quality", "--check", check)
-
-    def warns_clean(self, ddl: str, rows: str, check: str) -> None:
-        status, payload = self.declared(ddl, rows, check)
-        self.assertEqual((status, payload["partial"], payload["check"]), (0, False, check))
-        self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
-
     def test_blank_suffixed_status_cli_answers_partial(self) -> None:
-        status, payload = self.declared(
+        status, payload = self.dispatch(
             "CREATE TABLE cli_sub (remedial_status TEXT)",
             "INSERT INTO cli_sub VALUES (' ')",
             "blank_suffixed_status",
@@ -250,6 +255,60 @@ class DeclaredFamilyDispatchTests(ServiceTestCase):
         summary = payload["coherence_summary"]
         assert isinstance(summary, dict)
         self.assertEqual((status, summary["warning_issue_share_percent"]), (1, 66.7))
+
+
+class BoundsFamilyDispatchTests(DispatchCase):
+    """Bounds families through the parser: partial follows severity."""
+
+    def test_clock_minute_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_clock (occurred_min INTEGER)",
+            "INSERT INTO cli_clock VALUES (1500)",
+            "clock_minute_out_of_range",
+        )
+
+    def test_signal_aspects_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_signals (aspects INTEGER)",
+            "INSERT INTO cli_signals VALUES (9)",
+            "signal_aspects_out_of_range",
+        )
+
+    def test_padded_actor_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_actors (approved_by TEXT)",
+            "INSERT INTO cli_actors VALUES (' marwan')",
+            "padded_actor",
+        )
+
+    def test_padded_area_cli_answers_partial(self) -> None:
+        status, payload = self.dispatch(
+            "CREATE TABLE cli_areas (area TEXT)",
+            "INSERT INTO cli_areas VALUES (' platform')",
+            "padded_area",
+        )
+        found = payload["findings"]
+        assert isinstance(found, list)
+        self.assertEqual((status, [f["column"] for f in found]), (1, ["area"]))
+
+    def test_blank_verdict_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_verdicts (verdict TEXT)",
+            "INSERT INTO cli_verdicts VALUES ('')",
+            "blank_verdict",
+        )
+
+    def test_diagnostics_cli_states_the_dirty_family_share(self) -> None:
+        self.store.execute("CREATE TABLE cli_dirty_share (ticket_reference TEXT, note TEXT)")
+        self.store.execute("INSERT INTO cli_dirty_share VALUES (' TKT-1', ' ')")
+        status, payload = self.run_cli("diagnostics")
+        summary = payload["coherence_summary"]
+        assert isinstance(summary, dict)
+        families = int(summary["families"])  # type: ignore[arg-type]
+        self.assertEqual(summary["families_with_findings"], 2)
+        self.assertEqual(
+            (status, summary["dirty_family_share_percent"]), (1, round(200 / families, 1))
+        )
 
 
 if __name__ == "__main__":

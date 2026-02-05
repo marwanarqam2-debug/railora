@@ -185,6 +185,17 @@ states the warning share of all coherence issues beside the
 error share, so a probe thresholds on the number it branches
 on rather than deriving the complement.
 
+Bounds families judge values past the bound their column
+declares: a clock minute past 1439 (the last minute of the
+day; timetable minutes past midnight and duration minutes
+stay out), a signal aspect count outside 1..6, a padded
+actor, a blank station area and a blank candidate verdict
+are warnings, while a station area or verdict padded away
+from its CHECK vocabulary is an error. The coherence
+summary also states the dirty-family share of the whole
+catalogue, so the spread itself is a proportion a probe can
+threshold beside the issue shares.
+
 The full family catalogue, in report order. Errors make the
 answer partial; warnings never do.
 
@@ -250,6 +261,13 @@ answer partial; warnings never do.
 | `padded_declared_spelling` | error | confidence/risk-band/age-band padded |
 | `grade_out_of_range` | warning | structure grades outside 1..5 |
 | `blank_serial` | warning | serials blank but present |
+| `clock_minute_out_of_range` | warning | clock minutes past 1439 |
+| `signal_aspects_out_of_range` | warning | signal aspects outside 1..6 |
+| `padded_actor` | warning | actor columns padded with whitespace |
+| `blank_area` | warning | station-area columns blank but present |
+| `padded_area` | error | station-area spellings padded with whitespace |
+| `blank_verdict` | warning | candidate verdicts blank but present |
+| `padded_verdict` | error | candidate verdicts padded with whitespace |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every

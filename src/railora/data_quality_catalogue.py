@@ -84,6 +84,13 @@ FAMILY_DESCRIPTIONS = {
     "padded_declared_spelling": "confidence, risk-band or age-band padded with whitespace",
     "grade_out_of_range": "structure grades outside the declared 1 to 5 steps",
     "blank_serial": "serials blank but present, so the part cannot be identified",
+    "clock_minute_out_of_range": "clock minutes past 1439, naming no time of day",
+    "signal_aspects_out_of_range": "signal aspect counts outside the declared 1 to 6",
+    "padded_actor": "actor columns padded with whitespace, grouping apart",
+    "blank_area": "station-area columns blank but present, outside its vocabulary",
+    "padded_area": "station-area spellings padded with whitespace no board will match",
+    "blank_verdict": "candidate verdicts blank but present, decision unstateable",
+    "padded_verdict": "candidate verdicts padded with whitespace no funding board matches",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

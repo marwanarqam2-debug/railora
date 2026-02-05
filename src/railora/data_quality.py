@@ -172,8 +172,8 @@ def invalid_date_checks(store: Store, schema: dict[str, list[str]]) -> list[valu
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: column.endswith(("_date", "_on")),
-        predicate=lambda column: (
+        lambda column: column.endswith(("_date", "_on")),
+        lambda column: (
             f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
             f'AND (date("{column}") IS NULL OR "{column}" <> date("{column}"))'
         ),
@@ -193,10 +193,10 @@ def negative_minutes_checks(store: Store, schema: dict[str, list[str]]) -> list[
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: (
+        lambda column: (
             column.endswith(("_min", "_minutes")) and column not in SIGNED_MINUTE_COLUMNS
         ),
-        predicate=lambda column: f'"{column}" < 0',
+        lambda column: f'"{column}" < 0',
     )
 
 
@@ -213,8 +213,8 @@ def basis_point_checks(store: Store, schema: dict[str, list[str]]) -> list[value
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: column.endswith("_bp") and column not in SIGNED_BP_COLUMNS,
-        predicate=lambda column: f'"{column}" < 0 OR "{column}" > 10000',
+        lambda column: column.endswith("_bp") and column not in SIGNED_BP_COLUMNS,
+        lambda column: f'"{column}" < 0 OR "{column}" > 10000',
     )
 
 
@@ -229,8 +229,8 @@ def blank_reference_checks(store: Store, schema: dict[str, list[str]]) -> list[v
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: column == "reference",
-        predicate=lambda column: f"trim(coalesce({column}, '')) = ''",
+        lambda column: column == "reference",
+        lambda column: f"trim(coalesce({column}, '')) = ''",
     )
 
 
@@ -284,8 +284,8 @@ def invalid_timestamp_checks(store: Store, schema: dict[str, list[str]]) -> list
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: column.endswith("_at"),
-        predicate=lambda column: (
+        lambda column: column.endswith("_at"),
+        lambda column: (
             f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
             f'AND (instr("{column}", \'T\') = 0 OR datetime("{column}") IS NULL)'
         ),
@@ -317,8 +317,8 @@ def negative_measure_checks(store: Store, schema: dict[str, list[str]]) -> list[
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: column.endswith(MEASURE_SUFFIXES) or column == "capacity",
-        predicate=lambda column: f'"{column}" < 0',
+        lambda column: column.endswith(MEASURE_SUFFIXES) or column == "capacity",
+        lambda column: f'"{column}" < 0',
     )
 
 
@@ -335,8 +335,8 @@ def percent_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Re
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: column.endswith("_percent"),
-        predicate=lambda column: (
+        lambda column: column.endswith("_percent"),
+        lambda column: (
             f'"{column}" < 0 OR "{column}" > 100'
             if column in BOUNDED_PERCENT_COLUMNS
             else f'"{column}" < 0'
@@ -357,8 +357,8 @@ def blank_label_checks(store: Store, schema: dict[str, list[str]]) -> list[value
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: column in ("name", "title"),
-        predicate=lambda column: f"trim(coalesce({column}, '')) = ''",
+        lambda column: column in ("name", "title"),
+        lambda column: f"trim(coalesce({column}, '')) = ''",
     )
 
 
@@ -376,10 +376,10 @@ def implausible_year_checks(store: Store, schema: dict[str, list[str]]) -> list[
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: (
+        lambda column: (
             (column == "year" or column.endswith("_year")) and not column.endswith("_per_year")
         ),
-        predicate=lambda column: f'"{column}" < {low} OR "{column}" > {high}',
+        lambda column: f'"{column}" < {low} OR "{column}" > {high}',
     )
 
 
