@@ -77,7 +77,7 @@ def clock_minute_checks(store: Store, schema: Schema) -> list[values.Report]:
     be read, and only the owning register can say whether
     a duration was written into a clock column by mistake.
     """
-    return _shaped_family(store, schema, matches=_is_clock_minute, predicate=_past_last_minute)
+    return _shaped_family(store, schema, _is_clock_minute, _past_last_minute)
 
 
 def _is_aspects(column: str) -> bool:
@@ -103,7 +103,7 @@ def signal_aspects_checks(store: Store, schema: Schema) -> list[values.Report]:
     cannot be read, and only the signalling register can
     say whether the count was a survey error.
     """
-    return _shaped_family(store, schema, matches=_is_aspects, predicate=_outside_aspects)
+    return _shaped_family(store, schema, _is_aspects, _outside_aspects)
 
 
 def _is_actor(column: str) -> bool:
@@ -125,7 +125,7 @@ def padded_actor_checks(store: Store, schema: Schema) -> list[values.Report]:
     unattributable row this repeats with the name present
     but unmatchable.
     """
-    return _shaped_family(store, schema, matches=_is_actor, predicate=_padded_text)
+    return _shaped_family(store, schema, _is_actor, _padded_text)
 
 
 def _is_area(column: str) -> bool:
@@ -145,7 +145,7 @@ def blank_area_checks(store: Store, schema: Schema) -> list[values.Report]:
     Warning beside the blank classification: the row stays
     addressable, only its stated place is missing.
     """
-    return _shaped_family(store, schema, matches=_is_area, predicate=_blank_text)
+    return _shaped_family(store, schema, _is_area, _blank_text)
 
 
 def padded_area_checks(store: Store, schema: Schema) -> list[values.Report]:
@@ -161,7 +161,7 @@ def padded_area_checks(store: Store, schema: Schema) -> list[values.Report]:
     the padded classification, whose grouping lie this
     repeats one vocabulary over.
     """
-    return _shaped_family(store, schema, matches=_is_area, predicate=_padded_text)
+    return _shaped_family(store, schema, _is_area, _padded_text)
 
 
 def _is_verdict(column: str) -> bool:
@@ -182,7 +182,7 @@ def blank_verdict_checks(store: Store, schema: Schema) -> list[values.Report]:
     its decision is missing, and only the assessor can say
     whether the blank was a redaction.
     """
-    return _shaped_family(store, schema, matches=_is_verdict, predicate=_blank_text)
+    return _shaped_family(store, schema, _is_verdict, _blank_text)
 
 
 def padded_verdict_checks(store: Store, schema: Schema) -> list[values.Report]:
@@ -197,7 +197,7 @@ def padded_verdict_checks(store: Store, schema: Schema) -> list[values.Report]:
     decision-based reports lose the row while totals keep
     counting it assessed.
     """
-    return _shaped_family(store, schema, matches=_is_verdict, predicate=_padded_text)
+    return _shaped_family(store, schema, _is_verdict, _padded_text)
 
 
 # (family name, severity, runner) for the bounds families, in

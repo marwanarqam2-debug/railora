@@ -47,8 +47,8 @@ def padded_identifier_checks(store: Store, schema: dict[str, list[str]]) -> list
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: column in ("code", "reference"),
-        predicate=lambda column: (
+        lambda column: column in ("code", "reference"),
+        lambda column: (
             f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
             f'AND "{column}" <> trim("{column}")'
         ),
@@ -67,9 +67,7 @@ def blank_actor_checks(store: Store, schema: dict[str, list[str]]) -> list[value
     and only its register can say whether the blank was a
     redaction rather than corruption.
     """
-    return _shaped_family(
-        store, schema, matches=lambda column: column.endswith("_by"), predicate=_blank_text
-    )
+    return _shaped_family(store, schema, lambda column: column.endswith("_by"), _blank_text)
 
 
 # Classification spellings: the column names under which a
@@ -87,7 +85,7 @@ def _is_classification(column: str) -> bool:
 
 def blank_classification_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Kind, category and severity columns blank but present."""
-    return _shaped_family(store, schema, matches=_is_classification, predicate=_blank_text)
+    return _shaped_family(store, schema, _is_classification, _blank_text)
 
 
 def duplicate_key_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -165,8 +163,8 @@ def sequence_checks(store: Store, schema: dict[str, list[str]]) -> list[values.R
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: column == "seq" or column.endswith("_seq"),
-        predicate=_at_or_below_zero,
+        lambda column: column == "seq" or column.endswith("_seq"),
+        _at_or_below_zero,
     )
 
 
@@ -202,10 +200,8 @@ def tenths_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Rep
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: (
-            column.endswith("_tenths") and not column.startswith(SIGNED_TENTHS_PREFIX)
-        ),
-        predicate=lambda column: (
+        lambda column: column.endswith("_tenths") and not column.startswith(SIGNED_TENTHS_PREFIX),
+        lambda column: (
             f'"{column}" < 0 OR "{column}" > 1000'
             if column in WHOLE_SHARE_TENTHS
             else f'"{column}" < 0'
@@ -226,8 +222,8 @@ def blank_reason_checks(store: Store, schema: dict[str, list[str]]) -> list[valu
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: column == "reason" or column.endswith("_reason"),
-        predicate=_blank_text,
+        lambda column: column == "reason" or column.endswith("_reason"),
+        _blank_text,
     )
 
 
@@ -241,9 +237,7 @@ def blank_owner_checks(store: Store, schema: dict[str, list[str]]) -> list[value
     every queue an operator actually reads. Warning for the
     same reason as the blank actor beside it.
     """
-    return _shaped_family(
-        store, schema, matches=lambda column: column == "owner", predicate=_blank_text
-    )
+    return _shaped_family(store, schema, lambda column: column == "owner", _blank_text)
 
 
 def padded_status_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -261,8 +255,8 @@ def padded_status_checks(store: Store, schema: dict[str, list[str]]) -> list[val
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: column == "status",
-        predicate=lambda column: (
+        lambda column: column == "status",
+        lambda column: (
             f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
             f'AND "{column}" <> trim("{column}")'
         ),
@@ -292,9 +286,7 @@ def _is_quantity(column: str) -> bool:
 
 def negative_quantity_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Negative quantities, rates and power ratings."""
-    return _shaped_family(
-        store, schema, matches=_is_quantity, predicate=lambda column: f'"{column}" < 0'
-    )
+    return _shaped_family(store, schema, _is_quantity, lambda column: f'"{column}" < 0')
 
 
 # Register dimensions with declared bounds: a station's
@@ -312,8 +304,8 @@ def dimension_checks(store: Store, schema: dict[str, list[str]]) -> list[values.
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: column in DIMENSION_BOUNDS,
-        predicate=lambda column: (
+        lambda column: column in DIMENSION_BOUNDS,
+        lambda column: (
             f'"{column}" < {DIMENSION_BOUNDS[column][0]} '
             f'OR "{column}" > {DIMENSION_BOUNDS[column][1]}'
         ),
@@ -337,10 +329,8 @@ def blank_annotation_checks(store: Store, schema: dict[str, list[str]]) -> list[
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: (
-            column in ("note", "notes", "description") or column.endswith("_note")
-        ),
-        predicate=_blank_text,
+        lambda column: column in ("note", "notes", "description") or column.endswith("_note"),
+        _blank_text,
     )
 
 
@@ -362,8 +352,8 @@ def padded_classification_checks(store: Store, schema: dict[str, list[str]]) -> 
     return _shaped_family(
         store,
         schema,
-        matches=_is_classification,
-        predicate=_padded_text,
+        _is_classification,
+        _padded_text,
     )
 
 
@@ -427,8 +417,8 @@ def non_positive_id_checks(store: Store, schema: dict[str, list[str]]) -> list[v
     return _shaped_family(
         store,
         schema,
-        matches=lambda column: column == "id" or column.endswith("_id"),
-        predicate=_at_or_below_zero,
+        lambda column: column == "id" or column.endswith("_id"),
+        _at_or_below_zero,
     )
 
 
@@ -464,8 +454,8 @@ def negative_scaled_measure_checks(
     return _shaped_family(
         store,
         schema,
-        matches=_is_scaled_measure,
-        predicate=_below_zero,
+        _is_scaled_measure,
+        _below_zero,
     )
 
 

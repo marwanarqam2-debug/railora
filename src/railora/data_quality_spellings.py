@@ -47,7 +47,7 @@ def _is_enum_spelling(column: str) -> bool:
 
 def blank_enum_spelling_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Role, channel, class and outcome columns blank but present."""
-    return core._shaped_family(store, schema, matches=_is_enum_spelling, predicate=core._blank_text)
+    return core._shaped_family(store, schema, _is_enum_spelling, core._blank_text)
 
 
 def padded_enum_spelling_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -64,9 +64,7 @@ def padded_enum_spelling_checks(store: Store, schema: dict[str, list[str]]) -> l
     hand edit or a damaged restore, and it is an error for the
     same reason a padded status is.
     """
-    return core._shaped_family(
-        store, schema, matches=_is_enum_spelling, predicate=core._padded_text
-    )
+    return core._shaped_family(store, schema, _is_enum_spelling, core._padded_text)
 
 
 # Tallies the measure family does not spell: gateline entries
@@ -107,7 +105,7 @@ def _is_tally(column: str) -> bool:
 
 def negative_tally_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Negative headcounts, fitting counts and path tallies."""
-    return core._shaped_family(store, schema, matches=_is_tally, predicate=core._below_zero)
+    return core._shaped_family(store, schema, _is_tally, core._below_zero)
 
 
 def _is_position(column: str) -> bool:
@@ -127,9 +125,7 @@ def non_positive_position_checks(store: Store, schema: dict[str, list[str]]) -> 
     yet allocated is a stated fact -- but a platform zero is a
     claim about a place that cannot exist, so it is an error.
     """
-    return core._shaped_family(
-        store, schema, matches=_is_position, predicate=core._at_or_below_zero
-    )
+    return core._shaped_family(store, schema, _is_position, core._at_or_below_zero)
 
 
 def _is_contact(column: str) -> bool:
@@ -147,7 +143,7 @@ def blank_contact_checks(store: Store, schema: dict[str, list[str]]) -> list[val
     owner: the row stays addressable by its own key, only the
     person behind it cannot be reached.
     """
-    return core._shaped_family(store, schema, matches=_is_contact, predicate=core._blank_text)
+    return core._shaped_family(store, schema, _is_contact, core._blank_text)
 
 
 def _malformed_email(column: str) -> str:
@@ -179,7 +175,7 @@ def malformed_email_checks(store: Store, schema: dict[str, list[str]]) -> list[v
     Warning: only the owning register can say whether the
     value was a placeholder for a member reached another way.
     """
-    return core._shaped_family(store, schema, matches=_is_email, predicate=_malformed_email)
+    return core._shaped_family(store, schema, _is_email, _malformed_email)
 
 
 # (family name, severity, runner) for the spelling families,

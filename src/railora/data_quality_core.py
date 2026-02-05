@@ -61,8 +61,7 @@ def _count_family(store: Store, specs: list[tuple[str, str, str]]) -> list[value
 
 def _shaped_family(
     store: Store,
-    schema: dict[str, list[str]],
-    *,
+    schema: Schema,
     matches: Callable[[str], bool],
     predicate: Callable[[str], str],
 ) -> list[values.Report]:

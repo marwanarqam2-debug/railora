@@ -38,7 +38,7 @@ def blank_suffixed_status_checks(store: Store, schema: Schema) -> list[values.Re
     stated, and no honest writer stores the blank -- the
     resting state already has a spelling.
     """
-    return _shaped_family(store, schema, matches=_is_suffixed_status, predicate=_blank_text)
+    return _shaped_family(store, schema, _is_suffixed_status, _blank_text)
 
 
 def padded_suffixed_status_checks(store: Store, schema: Schema) -> list[values.Report]:
@@ -55,7 +55,7 @@ def padded_suffixed_status_checks(store: Store, schema: Schema) -> list[values.R
     status is: state-based reports lose the row while totals
     keep counting it.
     """
-    return _shaped_family(store, schema, matches=_is_suffixed_status, predicate=_padded_text)
+    return _shaped_family(store, schema, _is_suffixed_status, _padded_text)
 
 
 # Declared spellings whose vocabulary has no blank member: a
@@ -85,7 +85,7 @@ def blank_declared_spelling_checks(store: Store, schema: Schema) -> list[values.
     only the owning register can say whether the blank was a
     redaction, not damage.
     """
-    return _shaped_family(store, schema, matches=_is_declared_spelling, predicate=_blank_text)
+    return _shaped_family(store, schema, _is_declared_spelling, _blank_text)
 
 
 PADDED_SPELLING_COLUMNS = (*DECLARED_SPELLING_COLUMNS, "age_band")
@@ -109,7 +109,7 @@ def padded_declared_spelling_checks(store: Store, schema: Schema) -> list[values
     assessed. Error beside the padded classification, whose
     grouping lie this repeats one vocabulary over.
     """
-    return _shaped_family(store, schema, matches=_is_padded_spelling, predicate=_padded_text)
+    return _shaped_family(store, schema, _is_padded_spelling, _padded_text)
 
 
 def _is_grade(column: str) -> bool:
@@ -136,7 +136,7 @@ def grade_checks(store: Store, schema: Schema) -> list[values.Report]:
     risk ratings: the assessment is readable, only its place
     in the order cannot be stated.
     """
-    return _shaped_family(store, schema, matches=_is_grade, predicate=_outside_grade)
+    return _shaped_family(store, schema, _is_grade, _outside_grade)
 
 
 def _is_serial(column: str) -> bool:
@@ -158,7 +158,7 @@ def blank_serial_checks(store: Store, schema: Schema) -> list[values.Report]:
     identity is missing, and only the depot that fitted it
     can say whether the plate was unreadable.
     """
-    return _shaped_family(store, schema, matches=_is_serial, predicate=_blank_text)
+    return _shaped_family(store, schema, _is_serial, _blank_text)
 
 
 # (family name, severity, runner) for the declared families, in
