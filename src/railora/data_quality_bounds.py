@@ -18,7 +18,6 @@ from railora import values
 from railora.data_quality_core import Schema, _blank_text, _padded_text, _shaped_family
 from railora.store import Store
 
-
 # Clock minutes: the minute-of-day columns whose migration
 # CHECKs 0..1439. Duration minutes (a buffer, a weekly cap)
 # and timetable minutes that run past midnight (an arrival
