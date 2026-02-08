@@ -91,6 +91,9 @@ FAMILY_DESCRIPTIONS = {
     "padded_area": "station-area spellings padded with whitespace no board will match",
     "blank_verdict": "candidate verdicts blank but present, decision unstateable",
     "padded_verdict": "candidate verdicts padded with whitespace no funding board matches",
+    "speed_out_of_range": "declared speeds below 5 or past 400 km/h, outside every span",
+    "voltage_out_of_range": "supply voltages past the declared 50000 volt ceiling",
+    "gauge_out_of_range": "track gauges outside the declared 600 to 3000 millimetres",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
