@@ -203,13 +203,14 @@ class BoundsCatalogueDepthTests(RailoraTestCase):
         names = [name for name, _severity, _runner in BOUNDS_FAMILIES]
         return [entry for entry in entries if entry["check"] in names]
 
-    def test_bounds_families_close_the_catalogue_before_foreign_key(self) -> None:
+    def test_bounds_families_sit_before_the_limits_families(self) -> None:
         entries = data_quality.catalogue()["checks"]
         assert isinstance(entries, list)
-        tail = [str(entry["check"]) for entry in entries[-8:]]
-        self.assertEqual(tail[0], "clock_minute_out_of_range")
-        self.assertEqual(tail[-2], "padded_verdict")
-        self.assertEqual(tail[-1], "foreign_key")
+        names = [str(entry["check"]) for entry in entries]
+        bounds = [name for name, _severity, _runner in BOUNDS_FAMILIES]
+        start = names.index(bounds[0])
+        self.assertEqual(names[start : start + len(bounds)], bounds)
+        self.assertEqual(names[-1], "foreign_key")
 
     def test_only_padded_area_and_verdict_make_the_answer_partial(self) -> None:
         partial = {str(entry["check"]) for entry in self.bounds_entries() if entry["makes_partial"]}
