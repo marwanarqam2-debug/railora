@@ -257,7 +257,9 @@ def coherence_summary(quality: values.Report) -> values.Report:
     many error families judged clean is the strength of a
     clean verdict. The issue shares state the same split as
     proportions a probe can threshold, the warning share
-    beside the error share rather than left as its complement.
+    beside the error share rather than left as its complement,
+    and the clean-family share beside the dirty-family share
+    for the same reason.
     """
     by_check = quality["by_check"]
     entries = by_check if isinstance(by_check, list) else []
@@ -294,6 +296,12 @@ def coherence_summary(quality: values.Report) -> values.Report:
     # point at one damaged shape, findings in half of it at
     # the restore, whatever the issue counts beside it say.
     summary["dirty_family_share_percent"] = _share_percent(len(dirty), len(entries))
+    # The clean share beside it, rather than left as the
+    # complement: a probe gating on how much of the
+    # catalogue judged clean thresholds on the number it
+    # branches on, the same reason the warning issue share
+    # is stated beside the error share.
+    summary["clean_family_share_percent"] = _share_percent(len(clean), len(entries))
     summary["worst_family"] = worst["check"] if worst is not None else None
     summary["worst_family_issues"] = _entry_issues(worst) if worst is not None else 0
     for severity in ("warning", "error"):
