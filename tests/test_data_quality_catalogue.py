@@ -169,6 +169,10 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "speed_out_of_range": "warning",
         "voltage_out_of_range": "warning",
         "gauge_out_of_range": "warning",
+        "headway_out_of_range": "warning",
+        "order_quantity_out_of_range": "warning",
+        "blank_step_free_route": "warning",
+        "padded_step_free_route": "error",
         "foreign_key": "error",
     }
 

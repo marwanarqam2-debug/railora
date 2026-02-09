@@ -94,6 +94,10 @@ FAMILY_DESCRIPTIONS = {
     "speed_out_of_range": "declared speeds below 5 or past 400 km/h, outside every span",
     "voltage_out_of_range": "supply voltages past the declared 50000 volt ceiling",
     "gauge_out_of_range": "track gauges outside the declared 600 to 3000 millimetres",
+    "headway_out_of_range": "service headways of zero or past the declared 120 minutes",
+    "order_quantity_out_of_range": "catering line quantities outside the declared 1 to 10",
+    "blank_step_free_route": "step-free route columns blank but present, outside its vocabulary",
+    "padded_step_free_route": "step-free route spellings padded with whitespace no planner matches",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

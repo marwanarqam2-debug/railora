@@ -13,7 +13,7 @@ only, in a module sized under the guard from the start.
 from __future__ import annotations
 
 from railora import values
-from railora.data_quality_core import Schema, _shaped_family
+from railora.data_quality_core import Schema, _blank_text, _padded_text, _shaped_family
 from railora.store import Store
 
 # Declared speed columns: every one is CHECKed inside
@@ -116,6 +116,97 @@ def gauge_checks(store: Store, schema: Schema) -> list[values.Report]:
     return _shaped_family(store, schema, _is_gauge, _outside_gauge)
 
 
+def _is_headway(column: str) -> bool:
+    return column == "headway_min"
+
+
+def _outside_headway(column: str) -> str:
+    """A headway of no minutes, or past the declared 120.
+
+    The negative side stays with negative_minutes, which
+    judges every ``*_min`` below zero; this family judges
+    the zero that promises trains on top of each other and
+    the span past two hours no service pattern declares.
+    """
+    return f'"{column}" = 0 OR "{column}" > 120'
+
+
+def headway_checks(store: Store, schema: Schema) -> list[values.Report]:
+    """Service headways outside the declared 1..120 minutes.
+
+    A pattern's headway is CHECKed 1..120: the interval the
+    timetable promises between trains. A headway of 0
+    promises every train at once, and one of 600 promises a
+    service thinner than any pattern the register declares,
+    yet a capacity board dividing the hour by the headway
+    either divides by nothing or understates the route
+    while the pattern still counts as a stated service.
+    Warning beside the clock minutes: the pattern stays
+    addressable, only its stated interval cannot be read.
+    """
+    return _shaped_family(store, schema, _is_headway, _outside_headway)
+
+
+def _is_order_quantity(column: str) -> bool:
+    return column == "qty"
+
+
+def _outside_quantity(column: str) -> str:
+    """Outside the 1..10 a catering line declares."""
+    return f'"{column}" NOT BETWEEN 1 AND 10'
+
+
+def order_quantity_checks(store: Store, schema: Schema) -> list[values.Report]:
+    """Catering line quantities outside the declared 1..10.
+
+    A catering line's qty is CHECKed 1..10: one order line
+    is one passenger's meal, not a pallet. A qty of 0 bills
+    and loads nothing while the order counts the line as
+    served, and a qty of 100 is a stock movement written
+    into an order, inflating every covers board that sums
+    the lines. Warning beside the tallies: the order stays
+    addressable, only its stated quantity cannot be read,
+    and only the catering register can say whether a group
+    booking was flattened into one line.
+    """
+    return _shaped_family(store, schema, _is_order_quantity, _outside_quantity)
+
+
+def _is_step_free_route(column: str) -> bool:
+    return column == "step_free_route"
+
+
+def blank_step_free_route_checks(store: Store, schema: Schema) -> list[values.Report]:
+    """Step-free route columns filled in with blank text.
+
+    A station accessibility profile states its step-free
+    route -- full, partial or none -- from a CHECK
+    vocabulary with no blank member, and journey planners
+    split stations by exactly that word. A blank route
+    claims the profile was assessed and records none of
+    it, so the station falls out of every step-free list
+    while the accessibility register counts it profiled.
+    Warning beside the blank area: the profile is
+    readable, only its stated route is missing.
+    """
+    return _shaped_family(store, schema, _is_step_free_route, _blank_text)
+
+
+def padded_step_free_route_checks(store: Store, schema: Schema) -> list[values.Report]:
+    """Step-free route spellings padded with whitespace.
+
+    A ``' full'`` route passes presence, yet no planner
+    filtering on ``full`` will ever list the station, and
+    a wheelchair user is routed away from a station that
+    could have served them while the register counts it
+    step-free. The vocabulary is CHECKed exact, so a padded
+    spelling arrived after the checks were dropped. Error
+    beside the padded area: route-based reports lose the
+    station while totals keep counting it profiled.
+    """
+    return _shaped_family(store, schema, _is_step_free_route, _padded_text)
+
+
 # (family name, severity, runner) for the limits families, in
 # catalogue order, extended into SHAPE_FAMILIES by
 # railora.data_quality_shapes beside the shape runners.
@@ -123,4 +214,8 @@ LIMITS_FAMILIES = (
     ("speed_out_of_range", "warning", speed_checks),
     ("voltage_out_of_range", "warning", voltage_checks),
     ("gauge_out_of_range", "warning", gauge_checks),
+    ("headway_out_of_range", "warning", headway_checks),
+    ("order_quantity_out_of_range", "warning", order_quantity_checks),
+    ("blank_step_free_route", "warning", blank_step_free_route_checks),
+    ("padded_step_free_route", "error", padded_step_free_route_checks),
 )
