@@ -246,3 +246,35 @@ class DirtyFamilyShareTests(ServiceTestCase):
         families = int(spread["families"])  # type: ignore[arg-type]
         self.assertEqual(spread["families_with_findings"], 2)
         self.assertEqual(spread["dirty_family_share_percent"], round(200 / families, 1))
+
+
+class CleanFamilyShareTests(ServiceTestCase):
+    """The clean side of the spread, stated not complemented."""
+
+    def summary(self) -> dict[str, object]:
+        summary = diagnostics.report(self.store)["coherence_summary"]
+        assert isinstance(summary, dict)
+        return summary
+
+    def test_clean_bundle_states_the_whole_clean_share(self) -> None:
+        clean = self.summary()
+        self.assertEqual(clean["clean_family_share_percent"], 100.0)
+        self.assertEqual(clean["clean_families"], clean["families"])
+
+    def test_one_dirty_family_lowers_the_clean_share(self) -> None:
+        self.corrupt()
+        self.store.execute("UPDATE services SET status = ' published' WHERE code = 'IC1'")
+        spread = self.summary()
+        families = int(spread["families"])  # type: ignore[arg-type]
+        self.assertEqual(
+            spread["clean_family_share_percent"], round((families - 1) * 100 / families, 1)
+        )
+
+    def test_clean_and_dirty_shares_add_to_the_whole(self) -> None:
+        self.store.execute("CREATE TABLE scratch_clean_share (ticket_reference TEXT, note TEXT)")
+        self.store.execute("INSERT INTO scratch_clean_share VALUES (' TKT-1', ' ')")
+        spread = self.summary()
+        total = float(spread["clean_family_share_percent"]) + float(  # type: ignore[arg-type]
+            spread["dirty_family_share_percent"]  # type: ignore[arg-type]
+        )
+        self.assertAlmostEqual(total, 100.0, delta=0.2)
