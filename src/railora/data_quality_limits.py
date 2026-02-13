@@ -13,7 +13,13 @@ only, in a module sized under the guard from the start.
 from __future__ import annotations
 
 from railora import values
-from railora.data_quality_core import Schema, _blank_text, _padded_text, _shaped_family
+from railora.data_quality_core import (
+    Schema,
+    _blank_text,
+    _outside_span,
+    _padded_text,
+    _shaped_family,
+)
 from railora.store import Store
 
 # Declared speed columns: every one is CHECKed inside
@@ -95,11 +101,6 @@ def _is_gauge(column: str) -> bool:
     return column == "gauge_mm"
 
 
-def _outside_gauge(column: str) -> str:
-    """Outside the 600..3000 mm span the fleet declares."""
-    return f'"{column}" NOT BETWEEN 600 AND 3000'
-
-
 def gauge_checks(store: Store, schema: Schema) -> list[values.Report]:
     """Track gauges outside the declared 600..3000 mm.
 
@@ -113,7 +114,7 @@ def gauge_checks(store: Store, schema: Schema) -> list[values.Report]:
     grades: the unit stays addressable by its code, only
     its stated fit to the track cannot be read.
     """
-    return _shaped_family(store, schema, _is_gauge, _outside_gauge)
+    return _shaped_family(store, schema, _is_gauge, _outside_span(600, 3000))
 
 
 def _is_headway(column: str) -> bool:
@@ -151,11 +152,6 @@ def _is_order_quantity(column: str) -> bool:
     return column == "qty"
 
 
-def _outside_quantity(column: str) -> str:
-    """Outside the 1..10 a catering line declares."""
-    return f'"{column}" NOT BETWEEN 1 AND 10'
-
-
 def order_quantity_checks(store: Store, schema: Schema) -> list[values.Report]:
     """Catering line quantities outside the declared 1..10.
 
@@ -169,7 +165,7 @@ def order_quantity_checks(store: Store, schema: Schema) -> list[values.Report]:
     and only the catering register can say whether a group
     booking was flattened into one line.
     """
-    return _shaped_family(store, schema, _is_order_quantity, _outside_quantity)
+    return _shaped_family(store, schema, _is_order_quantity, _outside_span(1, 10))
 
 
 def _is_step_free_route(column: str) -> bool:

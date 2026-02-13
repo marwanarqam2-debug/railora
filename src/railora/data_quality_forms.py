@@ -87,14 +87,9 @@ def _is_score(column: str) -> bool:
     return column in SCORE_COLUMNS
 
 
-def _outside_hundred(column: str) -> str:
-    """Below nothing or above the whole hundred."""
-    return f'"{column}" < 0 OR "{column}" > 100'
-
-
 def score_out_of_range_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Audit and risk scores outside the declared 0..100."""
-    return core._shaped_family(store, schema, _is_score, _outside_hundred)
+    return core._shaped_family(store, schema, _is_score, core._outside_span(0, 100))
 
 
 # Risk ratings are fifths: likelihood and the residual pair,
@@ -112,14 +107,9 @@ def _is_risk_rating(column: str) -> bool:
     return column in RISK_RATING_COLUMNS
 
 
-def _outside_five(column: str) -> str:
-    """Below the first rating or above the fifth."""
-    return f'"{column}" < 1 OR "{column}" > 5'
-
-
 def risk_rating_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Likelihood and residual ratings outside the declared 1..5."""
-    return core._shaped_family(store, schema, _is_risk_rating, _outside_five)
+    return core._shaped_family(store, schema, _is_risk_rating, core._outside_span(1, 5))
 
 
 def _malformed_weekdays(column: str) -> str:

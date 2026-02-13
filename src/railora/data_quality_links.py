@@ -111,23 +111,13 @@ def _is_level(column: str) -> bool:
     return column in LEVEL_COLUMNS
 
 
-def _outside_four(column: str) -> str:
-    """Below the resting level or above the third step."""
-    return f'"{column}" < 0 OR "{column}" > 3'
-
-
 def level_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Escalation and protection levels outside the declared 0..3."""
-    return _family(store, schema, _is_level, _outside_four)
+    return _family(store, schema, _is_level, core._outside_span(0, 3))
 
 
 def _is_priority(column: str) -> bool:
     return column == "priority"
-
-
-def _outside_priority(column: str) -> str:
-    """Below the first priority or above the widest span."""
-    return f'"{column}" < 1 OR "{column}" > 999'
 
 
 def priority_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -144,7 +134,7 @@ def priority_checks(store: Store, schema: dict[str, list[str]]) -> list[values.R
     Warning beside the other bounds: the row is readable,
     only its place in the order cannot be stated.
     """
-    return _family(store, schema, _is_priority, _outside_priority)
+    return _family(store, schema, _is_priority, core._outside_span(1, 999))
 
 
 def _malformed_checksum(column: str) -> str:

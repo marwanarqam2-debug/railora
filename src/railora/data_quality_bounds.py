@@ -15,7 +15,13 @@ from the start.
 from __future__ import annotations
 
 from railora import values
-from railora.data_quality_core import Schema, _blank_text, _padded_text, _shaped_family
+from railora.data_quality_core import (
+    Schema,
+    _blank_text,
+    _outside_span,
+    _padded_text,
+    _shaped_family,
+)
 from railora.store import Store
 
 # Clock minutes: the minute-of-day columns whose migration
@@ -83,11 +89,6 @@ def _is_aspects(column: str) -> bool:
     return column == "aspects"
 
 
-def _outside_aspects(column: str) -> str:
-    """Below one head or above the six the register declares."""
-    return f'"{column}" NOT BETWEEN 1 AND 6'
-
-
 def signal_aspects_checks(store: Store, schema: Schema) -> list[values.Report]:
     """Signal aspect counts outside the declared 1..6.
 
@@ -102,7 +103,7 @@ def signal_aspects_checks(store: Store, schema: Schema) -> list[values.Report]:
     cannot be read, and only the signalling register can
     say whether the count was a survey error.
     """
-    return _shaped_family(store, schema, _is_aspects, _outside_aspects)
+    return _shaped_family(store, schema, _is_aspects, _outside_span(1, 6))
 
 
 def _is_actor(column: str) -> bool:

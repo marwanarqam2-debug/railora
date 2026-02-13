@@ -14,7 +14,13 @@ sized under the guard from the start.
 from __future__ import annotations
 
 from railora import values
-from railora.data_quality_core import Schema, _blank_text, _padded_text, _shaped_family
+from railora.data_quality_core import (
+    Schema,
+    _blank_text,
+    _outside_span,
+    _padded_text,
+    _shaped_family,
+)
 from railora.store import Store
 
 
@@ -116,11 +122,6 @@ def _is_grade(column: str) -> bool:
     return column == "grade"
 
 
-def _outside_grade(column: str) -> str:
-    """Below the first step or above the fifth."""
-    return f'"{column}" NOT BETWEEN 1 AND 5'
-
-
 def grade_checks(store: Store, schema: Schema) -> list[values.Report]:
     """Structure grades outside the declared 1..5.
 
@@ -136,7 +137,7 @@ def grade_checks(store: Store, schema: Schema) -> list[values.Report]:
     risk ratings: the assessment is readable, only its place
     in the order cannot be stated.
     """
-    return _shaped_family(store, schema, _is_grade, _outside_grade)
+    return _shaped_family(store, schema, _is_grade, _outside_span(1, 5))
 
 
 def _is_serial(column: str) -> bool:
