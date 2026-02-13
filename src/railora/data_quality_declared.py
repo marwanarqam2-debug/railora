@@ -17,6 +17,7 @@ from railora import values
 from railora.data_quality_core import (
     Schema,
     _blank_text,
+    _named,
     _outside_span,
     _padded_text,
     _shaped_family,
@@ -74,8 +75,7 @@ def padded_suffixed_status_checks(store: Store, schema: Schema) -> list[values.R
 DECLARED_SPELLING_COLUMNS = ("confidence", "risk_band")
 
 
-def _is_declared_spelling(column: str) -> bool:
-    return column in DECLARED_SPELLING_COLUMNS
+_is_declared_spelling = _named(*DECLARED_SPELLING_COLUMNS)
 
 
 def blank_declared_spelling_checks(store: Store, schema: Schema) -> list[values.Report]:
@@ -97,8 +97,7 @@ def blank_declared_spelling_checks(store: Store, schema: Schema) -> list[values.
 PADDED_SPELLING_COLUMNS = (*DECLARED_SPELLING_COLUMNS, "age_band")
 
 
-def _is_padded_spelling(column: str) -> bool:
-    return column in PADDED_SPELLING_COLUMNS
+_is_padded_spelling = _named(*PADDED_SPELLING_COLUMNS)
 
 
 def padded_declared_spelling_checks(store: Store, schema: Schema) -> list[values.Report]:
@@ -118,8 +117,7 @@ def padded_declared_spelling_checks(store: Store, schema: Schema) -> list[values
     return _shaped_family(store, schema, _is_padded_spelling, _padded_text)
 
 
-def _is_grade(column: str) -> bool:
-    return column == "grade"
+_is_grade = _named("grade")
 
 
 def grade_checks(store: Store, schema: Schema) -> list[values.Report]:
@@ -140,8 +138,7 @@ def grade_checks(store: Store, schema: Schema) -> list[values.Report]:
     return _shaped_family(store, schema, _is_grade, _outside_span(1, 5))
 
 
-def _is_serial(column: str) -> bool:
-    return column == "serial"
+_is_serial = _named("serial")
 
 
 def blank_serial_checks(store: Store, schema: Schema) -> list[values.Report]:

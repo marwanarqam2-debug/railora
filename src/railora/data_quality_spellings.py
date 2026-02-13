@@ -41,8 +41,7 @@ ENUM_SPELLING_COLUMNS = (
 )
 
 
-def _is_enum_spelling(column: str) -> bool:
-    return column in ENUM_SPELLING_COLUMNS
+_is_enum_spelling = core._named(*ENUM_SPELLING_COLUMNS)
 
 
 def blank_enum_spelling_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -108,8 +107,7 @@ def negative_tally_checks(store: Store, schema: dict[str, list[str]]) -> list[va
     return core._shaped_family(store, schema, _is_tally, core._below_zero)
 
 
-def _is_position(column: str) -> bool:
-    return column in ("platform", "rank")
+_is_position = core._named("platform", "rank")
 
 
 def non_positive_position_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -128,8 +126,7 @@ def non_positive_position_checks(store: Store, schema: dict[str, list[str]]) -> 
     return core._shaped_family(store, schema, _is_position, core._at_or_below_zero)
 
 
-def _is_contact(column: str) -> bool:
-    return column in ("email", "contact", "complainant_contact")
+_is_contact = core._named("email", "contact", "complainant_contact")
 
 
 def blank_contact_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -158,8 +155,7 @@ def _malformed_email(column: str) -> str:
     )
 
 
-def _is_email(column: str) -> bool:
-    return column == "email"
+_is_email = core._named("email")
 
 
 def malformed_email_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:

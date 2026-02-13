@@ -18,6 +18,7 @@ from railora import values
 from railora.data_quality_core import (
     Schema,
     _blank_text,
+    _named,
     _outside_span,
     _padded_text,
     _shaped_family,
@@ -58,8 +59,7 @@ CLOCK_MINUTE_COLUMNS = (
 )
 
 
-def _is_clock_minute(column: str) -> bool:
-    return column in CLOCK_MINUTE_COLUMNS
+_is_clock_minute = _named(*CLOCK_MINUTE_COLUMNS)
 
 
 def _past_last_minute(column: str) -> str:
@@ -85,8 +85,7 @@ def clock_minute_checks(store: Store, schema: Schema) -> list[values.Report]:
     return _shaped_family(store, schema, _is_clock_minute, _past_last_minute)
 
 
-def _is_aspects(column: str) -> bool:
-    return column == "aspects"
+_is_aspects = _named("aspects")
 
 
 def signal_aspects_checks(store: Store, schema: Schema) -> list[values.Report]:
@@ -128,8 +127,7 @@ def padded_actor_checks(store: Store, schema: Schema) -> list[values.Report]:
     return _shaped_family(store, schema, _is_actor, _padded_text)
 
 
-def _is_area(column: str) -> bool:
-    return column == "area"
+_is_area = _named("area")
 
 
 def blank_area_checks(store: Store, schema: Schema) -> list[values.Report]:
@@ -164,8 +162,7 @@ def padded_area_checks(store: Store, schema: Schema) -> list[values.Report]:
     return _shaped_family(store, schema, _is_area, _padded_text)
 
 
-def _is_verdict(column: str) -> bool:
-    return column == "verdict"
+_is_verdict = _named("verdict")
 
 
 def blank_verdict_checks(store: Store, schema: Schema) -> list[values.Report]:

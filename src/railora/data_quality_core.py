@@ -119,3 +119,21 @@ def _outside_span(low: int, high: int) -> Callable[[str], str]:
         return f'"{column}" NOT BETWEEN {low} AND {high}'
 
     return predicate
+
+
+def _named(*names: str) -> Callable[[str], bool]:
+    """The matcher for columns claimed by name, stated once.
+
+    Most families claim their columns by exact name -- a
+    verdict, a gauge, a declared spelling tuple -- and
+    differ only in the names; stating the membership test
+    here keeps each family a declaration of its names
+    beside the comment that justifies them, rather than a
+    restated comparison per family.
+    """
+    claimed = frozenset(names)
+
+    def matches(column: str) -> bool:
+        return column in claimed
+
+    return matches

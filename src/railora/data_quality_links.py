@@ -107,8 +107,7 @@ def blank_linked_reference_checks(
 LEVEL_COLUMNS = ("escalation_level", "protection_level")
 
 
-def _is_level(column: str) -> bool:
-    return column in LEVEL_COLUMNS
+_is_level = core._named(*LEVEL_COLUMNS)
 
 
 def level_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -116,8 +115,7 @@ def level_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Repo
     return _family(store, schema, _is_level, core._outside_span(0, 3))
 
 
-def _is_priority(column: str) -> bool:
-    return column == "priority"
+_is_priority = core._named("priority")
 
 
 def priority_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -144,8 +142,7 @@ def _malformed_checksum(column: str) -> str:
     )
 
 
-def _is_checksum(column: str) -> bool:
-    return column == "checksum"
+_is_checksum = core._named("checksum")
 
 
 def malformed_checksum_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:

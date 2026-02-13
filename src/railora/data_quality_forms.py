@@ -51,8 +51,7 @@ BOOLEAN_COLUMNS = (
 )
 
 
-def _is_boolean(column: str) -> bool:
-    return column in BOOLEAN_COLUMNS
+_is_boolean = core._named(*BOOLEAN_COLUMNS)
 
 
 def _not_boolean(column: str) -> str:
@@ -83,8 +82,7 @@ def invalid_boolean_checks(store: Store, schema: dict[str, list[str]]) -> list[v
 SCORE_COLUMNS = ("score", "risk_score")
 
 
-def _is_score(column: str) -> bool:
-    return column in SCORE_COLUMNS
+_is_score = core._named(*SCORE_COLUMNS)
 
 
 def score_out_of_range_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -103,8 +101,7 @@ def score_out_of_range_checks(store: Store, schema: dict[str, list[str]]) -> lis
 RISK_RATING_COLUMNS = ("likelihood", "residual_likelihood", "residual_severity")
 
 
-def _is_risk_rating(column: str) -> bool:
-    return column in RISK_RATING_COLUMNS
+_is_risk_rating = core._named(*RISK_RATING_COLUMNS)
 
 
 def risk_rating_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -123,8 +120,7 @@ def _malformed_weekdays(column: str) -> str:
     )
 
 
-def _is_weekdays(column: str) -> bool:
-    return column == "weekdays"
+_is_weekdays = core._named("weekdays")
 
 
 def malformed_weekdays_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -153,8 +149,7 @@ def malformed_weekdays_checks(store: Store, schema: dict[str, list[str]]) -> lis
 NOTICE_TEXT_COLUMNS = ("headline", "body", "message")
 
 
-def _is_notice_text(column: str) -> bool:
-    return column in NOTICE_TEXT_COLUMNS
+_is_notice_text = core._named(*NOTICE_TEXT_COLUMNS)
 
 
 def blank_notice_text_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -162,8 +157,7 @@ def blank_notice_text_checks(store: Store, schema: dict[str, list[str]]) -> list
     return core._shaped_family(store, schema, _is_notice_text, core._blank_text)
 
 
-def _is_label(column: str) -> bool:
-    return column in ("name", "title")
+_is_label = core._named("name", "title")
 
 
 def padded_label_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -191,8 +185,7 @@ def padded_label_checks(store: Store, schema: dict[str, list[str]]) -> list[valu
 PERSON_COLUMNS = ("actor", "author", "assessor", "auditor", "assigned_to", "assigned_staff")
 
 
-def _is_person(column: str) -> bool:
-    return column in PERSON_COLUMNS
+_is_person = core._named(*PERSON_COLUMNS)
 
 
 def blank_person_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:

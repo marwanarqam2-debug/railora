@@ -16,6 +16,7 @@ from railora import values
 from railora.data_quality_core import (
     Schema,
     _blank_text,
+    _named,
     _outside_span,
     _padded_text,
     _shaped_family,
@@ -37,8 +38,7 @@ SPEED_COLUMNS = (
 )
 
 
-def _is_speed(column: str) -> bool:
-    return column in SPEED_COLUMNS
+_is_speed = _named(*SPEED_COLUMNS)
 
 
 def _outside_speed(column: str) -> str:
@@ -71,8 +71,7 @@ def speed_checks(store: Store, schema: Schema) -> list[values.Report]:
     return _shaped_family(store, schema, _is_speed, _outside_speed)
 
 
-def _is_voltage(column: str) -> bool:
-    return column in ("voltage_v", "supply_voltage_v")
+_is_voltage = _named("voltage_v", "supply_voltage_v")
 
 
 def _past_voltage(column: str) -> str:
@@ -97,8 +96,7 @@ def voltage_checks(store: Store, schema: Schema) -> list[values.Report]:
     return _shaped_family(store, schema, _is_voltage, _past_voltage)
 
 
-def _is_gauge(column: str) -> bool:
-    return column == "gauge_mm"
+_is_gauge = _named("gauge_mm")
 
 
 def gauge_checks(store: Store, schema: Schema) -> list[values.Report]:
@@ -117,8 +115,7 @@ def gauge_checks(store: Store, schema: Schema) -> list[values.Report]:
     return _shaped_family(store, schema, _is_gauge, _outside_span(600, 3000))
 
 
-def _is_headway(column: str) -> bool:
-    return column == "headway_min"
+_is_headway = _named("headway_min")
 
 
 def _outside_headway(column: str) -> str:
@@ -148,8 +145,7 @@ def headway_checks(store: Store, schema: Schema) -> list[values.Report]:
     return _shaped_family(store, schema, _is_headway, _outside_headway)
 
 
-def _is_order_quantity(column: str) -> bool:
-    return column == "qty"
+_is_order_quantity = _named("qty")
 
 
 def order_quantity_checks(store: Store, schema: Schema) -> list[values.Report]:
@@ -168,8 +164,7 @@ def order_quantity_checks(store: Store, schema: Schema) -> list[values.Report]:
     return _shaped_family(store, schema, _is_order_quantity, _outside_span(1, 10))
 
 
-def _is_step_free_route(column: str) -> bool:
-    return column == "step_free_route"
+_is_step_free_route = _named("step_free_route")
 
 
 def blank_step_free_route_checks(store: Store, schema: Schema) -> list[values.Report]:
