@@ -12,6 +12,7 @@ from typing import ClassVar
 
 from railora import data_quality
 from railora.data_quality_bounds import BOUNDS_FAMILIES
+from railora.data_quality_limits import LIMITS_FAMILIES
 from railora_fixtures import RailoraTestCase, ServiceTestCase
 
 
@@ -227,3 +228,34 @@ class BoundsCatalogueDepthTests(RailoraTestCase):
         self.assertIn("1439", described["clock_minute_out_of_range"])
         self.assertIn("1 to 6", described["signal_aspects_out_of_range"])
         self.assertIn("whitespace", described["padded_actor"])
+
+class LimitsCatalogueDepthTests(RailoraTestCase):
+    """The limits families stated in the catalogue, in order."""
+
+    def limits_entries(self) -> list[dict[str, object]]:
+        entries = data_quality.catalogue()["checks"]
+        assert isinstance(entries, list)
+        names = [name for name, _severity, _runner in LIMITS_FAMILIES]
+        return [entry for entry in entries if entry["check"] in names]
+
+    def test_limits_families_close_the_catalogue_before_foreign_key(self) -> None:
+        entries = data_quality.catalogue()["checks"]
+        assert isinstance(entries, list)
+        tail = [str(entry["check"]) for entry in entries[-8:]]
+        self.assertEqual(tail[0], "speed_out_of_range")
+        self.assertEqual(tail[-2], "padded_step_free_route")
+        self.assertEqual(tail[-1], "foreign_key")
+
+    def test_only_padded_step_free_route_makes_the_answer_partial(self) -> None:
+        partial = {str(entry["check"]) for entry in self.limits_entries() if entry["makes_partial"]}
+        self.assertEqual(partial, {"padded_step_free_route"})
+
+    def test_limits_descriptions_name_the_limit_they_judge(self) -> None:
+        described = {
+            str(entry["check"]): str(entry["description"]) for entry in self.limits_entries()
+        }
+        self.assertIn("400", described["speed_out_of_range"])
+        self.assertIn("50000", described["voltage_out_of_range"])
+        self.assertIn("600 to 3000", described["gauge_out_of_range"])
+        self.assertIn("120", described["headway_out_of_range"])
+
