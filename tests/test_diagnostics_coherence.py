@@ -12,13 +12,24 @@ from railora import diagnostics
 from railora_fixtures import ServiceTestCase
 
 
-class CoherenceSummaryTests(ServiceTestCase):
+class SummaryCase(ServiceTestCase):
+    """One diagnostics bundle's coherence summary, stated once.
+
+    Each suite below corrupts a register shape and reads the
+    summary back; stating that read once here keeps each
+    suite a declaration of shapes rather than a restated
+    harness, the same reason the scratch-register case is
+    shared across the coherence suites.
+    """
+
     def summary(self) -> dict[str, object]:
         bundle = diagnostics.report(self.store)
         summary = bundle["coherence_summary"]
         assert isinstance(summary, dict) and summary
         return summary
 
+
+class CoherenceSummaryTests(SummaryCase):
     def test_clean_bundle_states_every_family_clean(self) -> None:
         clean = self.summary()
         self.assertEqual(clean["families_with_findings"], 0)
@@ -49,14 +60,8 @@ class CoherenceSummaryTests(ServiceTestCase):
         )
 
 
-class CoherenceSeveritySplitTests(ServiceTestCase):
+class CoherenceSeveritySplitTests(SummaryCase):
     """Warnings alone never masquerade as hard incoherence."""
-
-    def summary(self) -> dict[str, object]:
-        bundle = diagnostics.report(self.store)
-        summary = bundle["coherence_summary"]
-        assert isinstance(summary, dict) and summary
-        return summary
 
     def test_clean_bundle_splits_zero_both_ways(self) -> None:
         clean = self.summary()
@@ -86,13 +91,7 @@ class CoherenceSeveritySplitTests(ServiceTestCase):
         self.assertTrue(diagnostics.report(self.store)["partial"])
 
 
-class WorstWarningFamilyTests(ServiceTestCase):
-    def summary(self) -> dict[str, object]:
-        bundle = diagnostics.report(self.store)
-        summary = bundle["coherence_summary"]
-        assert isinstance(summary, dict) and summary
-        return summary
-
+class WorstWarningFamilyTests(SummaryCase):
     def test_clean_bundle_names_no_worst_warning(self) -> None:
         clean = self.summary()
         self.assertIsNone(clean["worst_warning_family"])
@@ -109,7 +108,7 @@ class WorstWarningFamilyTests(ServiceTestCase):
         self.assertIsNone(warned["worst_error_family"])
 
 
-class CleanFamilySplitTests(ServiceTestCase):
+class CleanFamilySplitTests(SummaryCase):
     """Clean families split by severity, beside the dirty split."""
 
     def bundle_parts(self) -> tuple[dict[str, object], dict[str, object]]:
@@ -151,16 +150,11 @@ class CleanFamilySplitTests(ServiceTestCase):
         )
 
 
-class ErrorIssueShareTests(ServiceTestCase):
+class ErrorIssueShareTests(SummaryCase):
     """The severity split as a proportion a probe can threshold."""
 
-    def share_summary(self) -> dict[str, object]:
-        share = diagnostics.report(self.store)["coherence_summary"]
-        assert isinstance(share, dict) and share
-        return share
-
     def test_clean_bundle_states_zero_share_not_a_division(self) -> None:
-        clean = self.share_summary()
+        clean = self.summary()
         self.assertEqual((clean["error_issues"], clean["warning_issues"]), (0, 0))
         self.assertEqual(clean["error_issue_share_percent"], 0.0)
 
@@ -172,28 +166,23 @@ class ErrorIssueShareTests(ServiceTestCase):
         self.store.execute(
             "INSERT INTO scratch_share VALUES (' TKT-1', ' '), ('TKT-2', ' '), ('TKT-3', ' ')"
         )
-        mixed = self.share_summary()
+        mixed = self.summary()
         self.assertEqual((mixed["error_issues"], mixed["warning_issues"]), (1, 3))
         self.assertEqual(mixed["error_issue_share_percent"], 25.0)
 
     def test_warning_only_bundle_is_no_error_share(self) -> None:
         self.store.execute("CREATE TABLE scratch_share_warn (owner TEXT)")
         self.store.execute("INSERT INTO scratch_share_warn VALUES (' '), (' ')")
-        warned = self.share_summary()
+        warned = self.summary()
         self.assertEqual(warned["error_issue_share_percent"], 0.0)
         self.assertEqual(warned["warning_issues"], 2)
 
 
-class WarningIssueShareTests(ServiceTestCase):
+class WarningIssueShareTests(SummaryCase):
     """The warning share stated beside the error share."""
 
-    def warning_share(self) -> dict[str, object]:
-        summary = diagnostics.report(self.store)["coherence_summary"]
-        assert isinstance(summary, dict)
-        return summary
-
     def test_clean_bundle_states_zero_warning_share(self) -> None:
-        clean = self.warning_share()
+        clean = self.summary()
         self.assertEqual(clean["warning_issue_share_percent"], 0.0)
 
     def test_mixed_bundle_shares_add_to_the_whole(self) -> None:
@@ -204,7 +193,7 @@ class WarningIssueShareTests(ServiceTestCase):
         self.store.execute(
             "INSERT INTO scratch_warn_share VALUES (' TKT-1', ' '), ('TKT-2', ' '), ('TKT-3', ' ')"
         )
-        mixed = self.warning_share()
+        mixed = self.summary()
         self.assertEqual(mixed["warning_issue_share_percent"], 75.0)
         total_share = float(mixed["warning_issue_share_percent"]) + float(  # type: ignore[arg-type]
             mixed["error_issue_share_percent"]  # type: ignore[arg-type]
@@ -214,17 +203,12 @@ class WarningIssueShareTests(ServiceTestCase):
     def test_warning_only_bundle_is_all_warning_share(self) -> None:
         self.store.execute("CREATE TABLE scratch_warn_only (owner TEXT)")
         self.store.execute("INSERT INTO scratch_warn_only VALUES (' '), (' ')")
-        warned = self.warning_share()
+        warned = self.summary()
         self.assertEqual(warned["warning_issue_share_percent"], 100.0)
 
 
-class DirtyFamilyShareTests(ServiceTestCase):
+class DirtyFamilyShareTests(SummaryCase):
     """The spread itself as a share of the whole catalogue."""
-
-    def summary(self) -> dict[str, object]:
-        summary = diagnostics.report(self.store)["coherence_summary"]
-        assert isinstance(summary, dict)
-        return summary
 
     def test_clean_bundle_states_zero_dirty_share(self) -> None:
         clean = self.summary()
@@ -248,13 +232,8 @@ class DirtyFamilyShareTests(ServiceTestCase):
         self.assertEqual(spread["dirty_family_share_percent"], round(200 / families, 1))
 
 
-class CleanFamilyShareTests(ServiceTestCase):
+class CleanFamilyShareTests(SummaryCase):
     """The clean side of the spread, stated not complemented."""
-
-    def summary(self) -> dict[str, object]:
-        summary = diagnostics.report(self.store)["coherence_summary"]
-        assert isinstance(summary, dict)
-        return summary
 
     def test_clean_bundle_states_the_whole_clean_share(self) -> None:
         clean = self.summary()
