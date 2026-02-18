@@ -12,15 +12,8 @@ only, in a module sized under the guard from the start.
 
 from __future__ import annotations
 
+from railora import data_quality_core as core
 from railora import values
-from railora.data_quality_core import (
-    Schema,
-    _blank_text,
-    _named,
-    _outside_span,
-    _padded_text,
-    _shaped_family,
-)
 from railora.store import Store
 
 # Declared speed columns: every one is CHECKed inside
@@ -38,7 +31,7 @@ SPEED_COLUMNS = (
 )
 
 
-_is_speed = _named(*SPEED_COLUMNS)
+_is_speed = core._named(*SPEED_COLUMNS)
 
 
 def _outside_speed(column: str) -> str:
@@ -53,7 +46,7 @@ def _outside_speed(column: str) -> str:
     return f'("{column}" BETWEEN 0 AND 4) OR "{column}" > 400'
 
 
-def speed_checks(store: Store, schema: Schema) -> list[values.Report]:
+def speed_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Declared speeds outside every span the registers state.
 
     A section limit of 450 km/h is not an ambitious railway,
@@ -68,10 +61,10 @@ def speed_checks(store: Store, schema: Schema) -> list[values.Report]:
     speed cannot be trusted, and only the owning register
     can say whether a unit conversion was dropped.
     """
-    return _shaped_family(store, schema, _is_speed, _outside_speed)
+    return core._shaped_family(store, schema, _is_speed, _outside_speed)
 
 
-_is_voltage = _named("voltage_v", "supply_voltage_v")
+_is_voltage = core._named("voltage_v", "supply_voltage_v")
 
 
 def _past_voltage(column: str) -> str:
@@ -79,7 +72,7 @@ def _past_voltage(column: str) -> str:
     return f'"{column}" > 50000'
 
 
-def voltage_checks(store: Store, schema: Schema) -> list[values.Report]:
+def voltage_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Supply voltages past the declared 50 kV ceiling.
 
     Both voltage columns are CHECKed at or below 50000 V --
@@ -93,13 +86,13 @@ def voltage_checks(store: Store, schema: Schema) -> list[values.Report]:
     family judges the top. Warning: the asset stays
     addressable, only its stated supply cannot be read.
     """
-    return _shaped_family(store, schema, _is_voltage, _past_voltage)
+    return core._shaped_family(store, schema, _is_voltage, _past_voltage)
 
 
-_is_gauge = _named("gauge_mm")
+_is_gauge = core._named("gauge_mm")
 
 
-def gauge_checks(store: Store, schema: Schema) -> list[values.Report]:
+def gauge_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Track gauges outside the declared 600..3000 mm.
 
     A unit's gauge is CHECKed 600..3000 mm, from the
@@ -112,10 +105,10 @@ def gauge_checks(store: Store, schema: Schema) -> list[values.Report]:
     grades: the unit stays addressable by its code, only
     its stated fit to the track cannot be read.
     """
-    return _shaped_family(store, schema, _is_gauge, _outside_span(600, 3000))
+    return core._shaped_family(store, schema, _is_gauge, core._outside_span(600, 3000))
 
 
-_is_headway = _named("headway_min")
+_is_headway = core._named("headway_min")
 
 
 def _outside_headway(column: str) -> str:
@@ -129,7 +122,7 @@ def _outside_headway(column: str) -> str:
     return f'"{column}" = 0 OR "{column}" > 120'
 
 
-def headway_checks(store: Store, schema: Schema) -> list[values.Report]:
+def headway_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Service headways outside the declared 1..120 minutes.
 
     A pattern's headway is CHECKed 1..120: the interval the
@@ -142,13 +135,13 @@ def headway_checks(store: Store, schema: Schema) -> list[values.Report]:
     Warning beside the clock minutes: the pattern stays
     addressable, only its stated interval cannot be read.
     """
-    return _shaped_family(store, schema, _is_headway, _outside_headway)
+    return core._shaped_family(store, schema, _is_headway, _outside_headway)
 
 
-_is_order_quantity = _named("qty")
+_is_order_quantity = core._named("qty")
 
 
-def order_quantity_checks(store: Store, schema: Schema) -> list[values.Report]:
+def order_quantity_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Catering line quantities outside the declared 1..10.
 
     A catering line's qty is CHECKed 1..10: one order line
@@ -161,13 +154,13 @@ def order_quantity_checks(store: Store, schema: Schema) -> list[values.Report]:
     and only the catering register can say whether a group
     booking was flattened into one line.
     """
-    return _shaped_family(store, schema, _is_order_quantity, _outside_span(1, 10))
+    return core._shaped_family(store, schema, _is_order_quantity, core._outside_span(1, 10))
 
 
-_is_step_free_route = _named("step_free_route")
+_is_step_free_route = core._named("step_free_route")
 
 
-def blank_step_free_route_checks(store: Store, schema: Schema) -> list[values.Report]:
+def blank_step_free_route_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Step-free route columns filled in with blank text.
 
     A station accessibility profile states its step-free
@@ -180,10 +173,10 @@ def blank_step_free_route_checks(store: Store, schema: Schema) -> list[values.Re
     Warning beside the blank area: the profile is
     readable, only its stated route is missing.
     """
-    return _shaped_family(store, schema, _is_step_free_route, _blank_text)
+    return core._shaped_family(store, schema, _is_step_free_route, core._blank_text)
 
 
-def padded_step_free_route_checks(store: Store, schema: Schema) -> list[values.Report]:
+def padded_step_free_route_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Step-free route spellings padded with whitespace.
 
     A ``' full'`` route passes presence, yet no planner
@@ -195,7 +188,7 @@ def padded_step_free_route_checks(store: Store, schema: Schema) -> list[values.R
     beside the padded area: route-based reports lose the
     station while totals keep counting it profiled.
     """
-    return _shaped_family(store, schema, _is_step_free_route, _padded_text)
+    return core._shaped_family(store, schema, _is_step_free_route, core._padded_text)
 
 
 # (family name, severity, runner) for the limits families, in

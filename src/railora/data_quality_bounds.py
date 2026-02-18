@@ -14,15 +14,8 @@ from the start.
 
 from __future__ import annotations
 
+from railora import data_quality_core as core
 from railora import values
-from railora.data_quality_core import (
-    Schema,
-    _blank_text,
-    _named,
-    _outside_span,
-    _padded_text,
-    _shaped_family,
-)
 from railora.store import Store
 
 # Clock minutes: the minute-of-day columns whose migration
@@ -59,7 +52,7 @@ CLOCK_MINUTE_COLUMNS = (
 )
 
 
-_is_clock_minute = _named(*CLOCK_MINUTE_COLUMNS)
+_is_clock_minute = core._named(*CLOCK_MINUTE_COLUMNS)
 
 
 def _past_last_minute(column: str) -> str:
@@ -67,7 +60,7 @@ def _past_last_minute(column: str) -> str:
     return f'"{column}" > 1439'
 
 
-def clock_minute_checks(store: Store, schema: Schema) -> list[values.Report]:
+def clock_minute_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Clock minutes past the end of the day they name.
 
     An ``occurred_min`` of 1500 is not a late incident, it
@@ -82,13 +75,13 @@ def clock_minute_checks(store: Store, schema: Schema) -> list[values.Report]:
     be read, and only the owning register can say whether
     a duration was written into a clock column by mistake.
     """
-    return _shaped_family(store, schema, _is_clock_minute, _past_last_minute)
+    return core._shaped_family(store, schema, _is_clock_minute, _past_last_minute)
 
 
-_is_aspects = _named("aspects")
+_is_aspects = core._named("aspects")
 
 
-def signal_aspects_checks(store: Store, schema: Schema) -> list[values.Report]:
+def signal_aspects_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Signal aspect counts outside the declared 1..6.
 
     A signal's aspects are CHECKed 1..6 where the register
@@ -102,14 +95,14 @@ def signal_aspects_checks(store: Store, schema: Schema) -> list[values.Report]:
     cannot be read, and only the signalling register can
     say whether the count was a survey error.
     """
-    return _shaped_family(store, schema, _is_aspects, _outside_span(1, 6))
+    return core._shaped_family(store, schema, _is_aspects, core._outside_span(1, 6))
 
 
 def _is_actor(column: str) -> bool:
     return column.endswith("_by")
 
 
-def padded_actor_checks(store: Store, schema: Schema) -> list[values.Report]:
+def padded_actor_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Actor columns padded with surrounding whitespace.
 
     The blank-actor family judges an ``approved_by``
@@ -124,13 +117,13 @@ def padded_actor_checks(store: Store, schema: Schema) -> list[values.Report]:
     unattributable row this repeats with the name present
     but unmatchable.
     """
-    return _shaped_family(store, schema, _is_actor, _padded_text)
+    return core._shaped_family(store, schema, _is_actor, core._padded_text)
 
 
-_is_area = _named("area")
+_is_area = core._named("area")
 
 
-def blank_area_checks(store: Store, schema: Schema) -> list[values.Report]:
+def blank_area_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Station-area columns filled in with blank text.
 
     A crowd count, a crowd control and a cleaning
@@ -143,10 +136,10 @@ def blank_area_checks(store: Store, schema: Schema) -> list[values.Report]:
     Warning beside the blank classification: the row stays
     addressable, only its stated place is missing.
     """
-    return _shaped_family(store, schema, _is_area, _blank_text)
+    return core._shaped_family(store, schema, _is_area, core._blank_text)
 
 
-def padded_area_checks(store: Store, schema: Schema) -> list[values.Report]:
+def padded_area_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Station-area spellings padded with whitespace.
 
     A ``' platform'`` crowd count is not blank, so it
@@ -159,13 +152,13 @@ def padded_area_checks(store: Store, schema: Schema) -> list[values.Report]:
     the padded classification, whose grouping lie this
     repeats one vocabulary over.
     """
-    return _shaped_family(store, schema, _is_area, _padded_text)
+    return core._shaped_family(store, schema, _is_area, core._padded_text)
 
 
-_is_verdict = _named("verdict")
+_is_verdict = core._named("verdict")
 
 
-def blank_verdict_checks(store: Store, schema: Schema) -> list[values.Report]:
+def blank_verdict_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Candidate verdicts filled in with blank text.
 
     An assessment freezes its scoring with a verdict --
@@ -179,10 +172,10 @@ def blank_verdict_checks(store: Store, schema: Schema) -> list[values.Report]:
     its decision is missing, and only the assessor can say
     whether the blank was a redaction.
     """
-    return _shaped_family(store, schema, _is_verdict, _blank_text)
+    return core._shaped_family(store, schema, _is_verdict, core._blank_text)
 
 
-def padded_verdict_checks(store: Store, schema: Schema) -> list[values.Report]:
+def padded_verdict_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Candidate verdicts padded with whitespace.
 
     A ``' fund'`` verdict passes presence, yet the funding
@@ -194,7 +187,7 @@ def padded_verdict_checks(store: Store, schema: Schema) -> list[values.Report]:
     decision-based reports lose the row while totals keep
     counting it assessed.
     """
-    return _shaped_family(store, schema, _is_verdict, _padded_text)
+    return core._shaped_family(store, schema, _is_verdict, core._padded_text)
 
 
 # (family name, severity, runner) for the bounds families, in
