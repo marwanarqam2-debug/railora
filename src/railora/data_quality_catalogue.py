@@ -98,6 +98,9 @@ FAMILY_DESCRIPTIONS = {
     "order_quantity_out_of_range": "catering line quantities outside the declared 1 to 10",
     "blank_step_free_route": "step-free route columns blank but present, outside its vocabulary",
     "padded_step_free_route": "step-free route spellings padded with whitespace no planner matches",
+    "sight_distance_out_of_range": "sight distances past the declared 5000 metre ceiling",
+    "traffic_volume_out_of_range": "daily train or road volumes past their declared ceilings",
+    "inspection_interval_out_of_range": "inspection intervals of zero or past 3650 days",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

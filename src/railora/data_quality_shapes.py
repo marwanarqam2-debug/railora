@@ -28,6 +28,7 @@ from railora.data_quality_declared import DECLARED_FAMILIES
 from railora.data_quality_forms import FORM_FAMILIES
 from railora.data_quality_limits import LIMITS_FAMILIES
 from railora.data_quality_links import LINK_FAMILIES
+from railora.data_quality_spans import SPANS_FAMILIES
 from railora.data_quality_spellings import SPELLING_FAMILIES
 from railora.store import Store
 
@@ -488,4 +489,5 @@ SHAPE_FAMILIES = (
     *DECLARED_FAMILIES,
     *BOUNDS_FAMILIES,
     *LIMITS_FAMILIES,
+    *SPANS_FAMILIES,
 )

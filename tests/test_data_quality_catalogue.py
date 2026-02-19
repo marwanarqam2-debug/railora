@@ -174,6 +174,9 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "order_quantity_out_of_range": "warning",
         "blank_step_free_route": "warning",
         "padded_step_free_route": "error",
+        "sight_distance_out_of_range": "warning",
+        "traffic_volume_out_of_range": "warning",
+        "inspection_interval_out_of_range": "warning",
         "foreign_key": "error",
     }
 
