@@ -177,6 +177,11 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "sight_distance_out_of_range": "warning",
         "traffic_volume_out_of_range": "warning",
         "inspection_interval_out_of_range": "warning",
+        "clearance_out_of_range": "warning",
+        "contact_height_out_of_range": "warning",
+        "planned_units_out_of_range": "warning",
+        "blank_system": "warning",
+        "padded_system": "error",
         "foreign_key": "error",
     }
 

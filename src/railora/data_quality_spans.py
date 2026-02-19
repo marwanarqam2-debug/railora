@@ -115,6 +115,137 @@ def inspection_interval_checks(store: Store, schema: core.Schema) -> list[values
     )
 
 
+_is_clearance = core._named("clearance_mm")
+
+
+def _outside_clearance(column: str) -> str:
+    """Below the 2000 mm floor or past the 10000 mm ceiling.
+
+    The negative side stays with negative_measure, which
+    judges every ``*_mm`` below zero; this family judges
+    the clearances that are present yet no structure
+    declares: a gap too small for a person to stand in,
+    or one taller than any bridge on the estate.
+    """
+    return f'("{column}" BETWEEN 0 AND 1999) OR "{column}" > 10000'
+
+
+def clearance_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Structure clearances outside the declared 2000..10000 mm.
+
+    A structure's clearance is CHECKed 2000..10000 mm, from
+    the tightest footbridge a person can pass under to the
+    tallest span the register can mean. A clearance of 200
+    is metres written into a millimetre column, and one of
+    60000 is a length, yet a gauging board matching units
+    to routes by clearance either bars the route or offers
+    it to stock that will strike the structure. Warning
+    beside the gauge: the structure stays addressable by
+    its code, only its stated fit over the track cannot
+    be read, and only the owning register can say whether
+    the survey or the unit was wrong.
+    """
+    return core._shaped_family(store, schema, _is_clearance, _outside_clearance)
+
+
+_is_contact_height = core._named("contact_height_mm")
+
+
+def _outside_contact_height(column: str) -> str:
+    """Below the 3000 mm floor or past the 8000 mm ceiling.
+
+    The negative side stays with negative_measure, as for
+    the clearance beside it; this family judges the wire
+    heights that are present yet no electrification
+    register declares a pantograph can reach.
+    """
+    return f'("{column}" BETWEEN 0 AND 2999) OR "{column}" > 8000'
+
+
+def contact_height_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Contact wire heights outside the declared 3000..8000 mm.
+
+    An overhead section's contact height is CHECKed
+    3000..8000 mm, the span a pantograph can follow. A
+    height of 550 is centimetres in a millimetre column,
+    and one of 55000 is a chainage, yet an electrification
+    board grouping sections by wire height files it apart
+    while the estate total counts the section wired, and
+    a unit diagrammed under it is planned against a wire
+    it cannot touch. Warning beside the voltage: the
+    section stays addressable, only its stated wire
+    cannot be read as a height a train can draw from.
+    """
+    return core._shaped_family(store, schema, _is_contact_height, _outside_contact_height)
+
+
+_is_planned_units = core._named("planned_units")
+
+
+def _outside_planned_units(column: str) -> str:
+    """No units at all, or past the declared twenty.
+
+    The negative side stays with negative_quantity, which
+    claims this column by name; this family judges the
+    zero that diagrams a service with nothing to run it
+    and the consist longer than any platform declares.
+    """
+    return f'"{column}" = 0 OR "{column}" > 20'
+
+
+def planned_units_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Diagrammed unit counts outside the declared 1..20.
+
+    A diagram leg's planned units are CHECKed 1..20: the
+    consist the timetable promises. Zero units promises a
+    service with no train, and fifty promises a consist
+    no platform on the route can hold, yet a capacity
+    board summing planned seats over the leg either
+    understates the service to nothing or overstates it
+    past the fleet while the diagram counts the leg
+    covered. Warning beside the headway: the leg stays
+    addressable, only its stated consist cannot be read,
+    and only the diagram register can say whether a
+    vehicle count was written into a unit column.
+    """
+    return core._shaped_family(store, schema, _is_planned_units, _outside_planned_units)
+
+
+_is_system = core._named("system")
+
+
+def blank_system_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """System columns filled in with blank text.
+
+    A tunnel system and a protection fitment each state
+    their system -- ventilation, fire detection, aws,
+    etcs -- from a CHECK vocabulary with no blank member,
+    and safety boards split the estate by exactly that
+    word. A blank system claims the asset was classified
+    and records none of it, so it falls out of every
+    per-system list while the register counts it fitted.
+    Warning beside the blank area: the row is readable,
+    only its stated system is missing.
+    """
+    return core._shaped_family(store, schema, _is_system, core._blank_text)
+
+
+def padded_system_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """System spellings padded with whitespace.
+
+    A ``' aws'`` fitment passes presence, yet no board
+    filtering on ``aws`` will ever list the unit, and a
+    route requiring train protection is planned as if
+    the unit were unfitted while the register counts it
+    protected. The vocabularies are CHECKed exact, so a
+    padded spelling arrived after the checks were
+    dropped. Error beside the padded area: system-based
+    reports lose the row while totals keep counting it
+    fitted, the grouping lie at safety scale.
+    """
+    return core._shaped_family(store, schema, _is_system, core._padded_text)
+
+
 # (family name, severity, runner) for the span families, in
 # catalogue order, extended into SHAPE_FAMILIES by
 # railora.data_quality_shapes beside the shape runners.
@@ -122,4 +253,9 @@ SPANS_FAMILIES = (
     ("sight_distance_out_of_range", "warning", sight_distance_checks),
     ("traffic_volume_out_of_range", "warning", traffic_volume_checks),
     ("inspection_interval_out_of_range", "warning", inspection_interval_checks),
+    ("clearance_out_of_range", "warning", clearance_checks),
+    ("contact_height_out_of_range", "warning", contact_height_checks),
+    ("planned_units_out_of_range", "warning", planned_units_checks),
+    ("blank_system", "warning", blank_system_checks),
+    ("padded_system", "error", padded_system_checks),
 )
