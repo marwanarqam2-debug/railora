@@ -21,6 +21,16 @@ def findings_for(report: dict[str, object], check: str) -> list[dict[str, object
     return [finding for finding in findings if finding["check"] == check]
 
 
+def assert_families_wired(case: RailoraTestCase, families: object, first: str) -> None:
+    """A family tuple reaches the catalogue, in order, once each."""
+    names = [name for name, _severity, _runner in families]  # type: ignore[union-attr]
+    case.assertEqual(names[0], first)
+    case.assertEqual(len(names), len(set(names)))
+    catalogue_names = data_quality.check_names()
+    for name in names:
+        case.assertIn(name, catalogue_names)
+
+
 class ScratchCase(RailoraTestCase):
     """One scratch register judged family by family.
 

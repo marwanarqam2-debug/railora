@@ -12,6 +12,7 @@ from typing import ClassVar
 
 from railora import data_quality
 from railora.data_quality_bounds import BOUNDS_FAMILIES
+from railora.data_quality_limits import LIMITS_FAMILIES
 from railora_fixtures import RailoraTestCase, ServiceTestCase
 
 
@@ -166,6 +167,13 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "padded_area": "error",
         "blank_verdict": "warning",
         "padded_verdict": "error",
+        "speed_out_of_range": "warning",
+        "voltage_out_of_range": "warning",
+        "gauge_out_of_range": "warning",
+        "headway_out_of_range": "warning",
+        "order_quantity_out_of_range": "warning",
+        "blank_step_free_route": "warning",
+        "padded_step_free_route": "error",
         "foreign_key": "error",
     }
 
@@ -191,31 +199,65 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         )
 
 
+def family_entries(families: object) -> list[dict[str, object]]:
+    """The catalogue entries for one family tuple, in order."""
+    entries = data_quality.catalogue()["checks"]
+    assert isinstance(entries, list)
+    names = [name for name, _severity, _runner in families]  # type: ignore[union-attr]
+    return [entry for entry in entries if entry["check"] in names]
+
+
+def partial_makers(families: object) -> set[str]:
+    """Which of one family tuple makes the answer partial."""
+    return {str(entry["check"]) for entry in family_entries(families) if entry["makes_partial"]}
+
+
+def descriptions(families: object) -> dict[str, str]:
+    """One family tuple's catalogue descriptions, by family."""
+    return {str(entry["check"]): str(entry["description"]) for entry in family_entries(families)}
+
+
 class BoundsCatalogueDepthTests(RailoraTestCase):
     """The bounds families stated in the catalogue, in order."""
 
-    def bounds_entries(self) -> list[dict[str, object]]:
+    def test_bounds_families_sit_before_the_limits_families(self) -> None:
         entries = data_quality.catalogue()["checks"]
         assert isinstance(entries, list)
-        names = [name for name, _severity, _runner in BOUNDS_FAMILIES]
-        return [entry for entry in entries if entry["check"] in names]
-
-    def test_bounds_families_close_the_catalogue_before_foreign_key(self) -> None:
-        entries = data_quality.catalogue()["checks"]
-        assert isinstance(entries, list)
-        tail = [str(entry["check"]) for entry in entries[-8:]]
-        self.assertEqual(tail[0], "clock_minute_out_of_range")
-        self.assertEqual(tail[-2], "padded_verdict")
-        self.assertEqual(tail[-1], "foreign_key")
+        names = [str(entry["check"]) for entry in entries]
+        bounds = [name for name, _severity, _runner in BOUNDS_FAMILIES]
+        start = names.index(bounds[0])
+        self.assertEqual(names[start : start + len(bounds)], bounds)
+        self.assertEqual(names[-1], "foreign_key")
 
     def test_only_padded_area_and_verdict_make_the_answer_partial(self) -> None:
-        partial = {str(entry["check"]) for entry in self.bounds_entries() if entry["makes_partial"]}
+        partial = partial_makers(BOUNDS_FAMILIES)
         self.assertEqual(partial, {"padded_area", "padded_verdict"})
 
     def test_bounds_descriptions_name_the_bound_they_judge(self) -> None:
-        described = {
-            str(entry["check"]): str(entry["description"]) for entry in self.bounds_entries()
-        }
+        described = descriptions(BOUNDS_FAMILIES)
         self.assertIn("1439", described["clock_minute_out_of_range"])
         self.assertIn("1 to 6", described["signal_aspects_out_of_range"])
         self.assertIn("whitespace", described["padded_actor"])
+
+
+class LimitsCatalogueDepthTests(RailoraTestCase):
+    """The limits families stated in the catalogue, in order."""
+
+    def test_limits_families_close_the_catalogue_before_foreign_key(self) -> None:
+        entries = data_quality.catalogue()["checks"]
+        assert isinstance(entries, list)
+        tail = [str(entry["check"]) for entry in entries[-8:]]
+        self.assertEqual(tail[0], "speed_out_of_range")
+        self.assertEqual(tail[-2], "padded_step_free_route")
+        self.assertEqual(tail[-1], "foreign_key")
+
+    def test_only_padded_step_free_route_makes_the_answer_partial(self) -> None:
+        partial = partial_makers(LIMITS_FAMILIES)
+        self.assertEqual(partial, {"padded_step_free_route"})
+
+    def test_limits_descriptions_name_the_limit_they_judge(self) -> None:
+        described = descriptions(LIMITS_FAMILIES)
+        self.assertIn("400", described["speed_out_of_range"])
+        self.assertIn("50000", described["voltage_out_of_range"])
+        self.assertIn("600 to 3000", described["gauge_out_of_range"])
+        self.assertIn("120", described["headway_out_of_range"])

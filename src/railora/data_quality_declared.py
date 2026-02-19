@@ -13,8 +13,8 @@ sized under the guard from the start.
 
 from __future__ import annotations
 
+from railora import data_quality_core as core
 from railora import values
-from railora.data_quality_core import Schema, _blank_text, _padded_text, _shaped_family
 from railora.store import Store
 
 
@@ -22,7 +22,7 @@ def _is_suffixed_status(column: str) -> bool:
     return column.endswith("_status")
 
 
-def blank_suffixed_status_checks(store: Store, schema: Schema) -> list[values.Report]:
+def blank_suffixed_status_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """``*_status`` columns filled in with blank text.
 
     The blank-status family judges a register's own lifecycle
@@ -38,10 +38,10 @@ def blank_suffixed_status_checks(store: Store, schema: Schema) -> list[values.Re
     stated, and no honest writer stores the blank -- the
     resting state already has a spelling.
     """
-    return _shaped_family(store, schema, _is_suffixed_status, _blank_text)
+    return core._shaped_family(store, schema, _is_suffixed_status, core._blank_text)
 
 
-def padded_suffixed_status_checks(store: Store, schema: Schema) -> list[values.Report]:
+def padded_suffixed_status_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """``*_status`` columns padded with surrounding whitespace.
 
     A ``compensation_status`` of ``' due'`` is not blank, so
@@ -55,7 +55,7 @@ def padded_suffixed_status_checks(store: Store, schema: Schema) -> list[values.R
     status is: state-based reports lose the row while totals
     keep counting it.
     """
-    return _shaped_family(store, schema, _is_suffixed_status, _padded_text)
+    return core._shaped_family(store, schema, _is_suffixed_status, core._padded_text)
 
 
 # Declared spellings whose vocabulary has no blank member: a
@@ -68,11 +68,10 @@ def padded_suffixed_status_checks(store: Store, schema: Schema) -> list[values.R
 DECLARED_SPELLING_COLUMNS = ("confidence", "risk_band")
 
 
-def _is_declared_spelling(column: str) -> bool:
-    return column in DECLARED_SPELLING_COLUMNS
+_is_declared_spelling = core._named(*DECLARED_SPELLING_COLUMNS)
 
 
-def blank_declared_spelling_checks(store: Store, schema: Schema) -> list[values.Report]:
+def blank_declared_spelling_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Confidence and risk-band columns filled in with blank text.
 
     A null confidence would be a stated absence; a blank one
@@ -85,17 +84,16 @@ def blank_declared_spelling_checks(store: Store, schema: Schema) -> list[values.
     only the owning register can say whether the blank was a
     redaction, not damage.
     """
-    return _shaped_family(store, schema, _is_declared_spelling, _blank_text)
+    return core._shaped_family(store, schema, _is_declared_spelling, core._blank_text)
 
 
 PADDED_SPELLING_COLUMNS = (*DECLARED_SPELLING_COLUMNS, "age_band")
 
 
-def _is_padded_spelling(column: str) -> bool:
-    return column in PADDED_SPELLING_COLUMNS
+_is_padded_spelling = core._named(*PADDED_SPELLING_COLUMNS)
 
 
-def padded_declared_spelling_checks(store: Store, schema: Schema) -> list[values.Report]:
+def padded_declared_spelling_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Declared spellings padded with surrounding whitespace.
 
     The blank family beside this one judges a confidence or
@@ -109,19 +107,13 @@ def padded_declared_spelling_checks(store: Store, schema: Schema) -> list[values
     assessed. Error beside the padded classification, whose
     grouping lie this repeats one vocabulary over.
     """
-    return _shaped_family(store, schema, _is_padded_spelling, _padded_text)
+    return core._shaped_family(store, schema, _is_padded_spelling, core._padded_text)
 
 
-def _is_grade(column: str) -> bool:
-    return column == "grade"
+_is_grade = core._named("grade")
 
 
-def _outside_grade(column: str) -> str:
-    """Below the first step or above the fifth."""
-    return f'"{column}" NOT BETWEEN 1 AND 5'
-
-
-def grade_checks(store: Store, schema: Schema) -> list[values.Report]:
+def grade_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Structure grades outside the declared 1..5.
 
     A structure assessment grades condition on five steps,
@@ -136,14 +128,13 @@ def grade_checks(store: Store, schema: Schema) -> list[values.Report]:
     risk ratings: the assessment is readable, only its place
     in the order cannot be stated.
     """
-    return _shaped_family(store, schema, _is_grade, _outside_grade)
+    return core._shaped_family(store, schema, _is_grade, core._outside_span(1, 5))
 
 
-def _is_serial(column: str) -> bool:
-    return column == "serial"
+_is_serial = core._named("serial")
 
 
-def blank_serial_checks(store: Store, schema: Schema) -> list[values.Report]:
+def blank_serial_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Serial columns filled in with blank text.
 
     A fitted part's serial is declared NOT NULL with no
@@ -158,7 +149,7 @@ def blank_serial_checks(store: Store, schema: Schema) -> list[values.Report]:
     identity is missing, and only the depot that fitted it
     can say whether the plate was unreadable.
     """
-    return _shaped_family(store, schema, _is_serial, _blank_text)
+    return core._shaped_family(store, schema, _is_serial, core._blank_text)
 
 
 # (family name, severity, runner) for the declared families, in

@@ -101,3 +101,39 @@ def _below_zero(column: str) -> str:
 def _at_or_below_zero(column: str) -> str:
     """A number naming nothing, for the sequence, id and position families."""
     return f'"{column}" <= 0'
+
+
+def _outside_span(low: int, high: int) -> Callable[[str], str]:
+    """The predicate for a declared span, stated once.
+
+    Aspect counts, grades, ratings, levels, priorities,
+    gauges and order quantities each declare a span in
+    their migration and differ only in its ends; stating
+    the outside-span predicate here keeps each family a
+    declaration of its ends rather than a restated
+    comparison. Null stays unjudged: absence is a stated
+    scope, not a value outside the span.
+    """
+
+    def predicate(column: str) -> str:
+        return f'"{column}" NOT BETWEEN {low} AND {high}'
+
+    return predicate
+
+
+def _named(*names: str) -> Callable[[str], bool]:
+    """The matcher for columns claimed by name, stated once.
+
+    Most families claim their columns by exact name -- a
+    verdict, a gauge, a declared spelling tuple -- and
+    differ only in the names; stating the membership test
+    here keeps each family a declaration of its names
+    beside the comment that justifies them, rather than a
+    restated comparison per family.
+    """
+    claimed = frozenset(names)
+
+    def matches(column: str) -> bool:
+        return column in claimed
+
+    return matches

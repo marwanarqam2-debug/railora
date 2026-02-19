@@ -8,20 +8,14 @@ neighbours it must leave alone.
 
 from __future__ import annotations
 
-from railora import data_quality
 from railora.data_quality_bounds import BOUNDS_FAMILIES
 from railora_fixtures import RailoraTestCase
-from test_data_quality_refs import ScratchCase, findings_for
+from test_data_quality_refs import ScratchCase, assert_families_wired, findings_for
 
 
 class BoundsFamilyWiringTests(RailoraTestCase):
     def test_bounds_families_reach_the_catalogue_in_order(self) -> None:
-        names = [name for name, _severity, _runner in BOUNDS_FAMILIES]
-        self.assertEqual(names[0], "clock_minute_out_of_range")
-        self.assertEqual(len(names), len(set(names)))
-        catalogue_names = data_quality.check_names()
-        for name in names:
-            self.assertIn(name, catalogue_names)
+        assert_families_wired(self, BOUNDS_FAMILIES, "clock_minute_out_of_range")
 
 
 class ClockMinuteTests(ScratchCase):

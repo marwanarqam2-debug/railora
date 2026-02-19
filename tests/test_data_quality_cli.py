@@ -182,6 +182,14 @@ class DispatchCase(ServiceTestCase):
         self.assertEqual((status, payload["partial"], payload["check"]), (0, False, check))
         self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
 
+    def diagnostics_summary(self, ddl: str, rows: str) -> tuple[int, dict[str, object]]:
+        self.store.execute(ddl)
+        self.store.execute(rows)
+        status, payload = self.run_cli("diagnostics")
+        summary = payload["coherence_summary"]
+        assert isinstance(summary, dict)
+        return status, summary
+
 
 class LinkFamilyDispatchTests(DispatchCase):
     """Link families through the parser: partial follows severity."""
@@ -299,15 +307,68 @@ class BoundsFamilyDispatchTests(DispatchCase):
         )
 
     def test_diagnostics_cli_states_the_dirty_family_share(self) -> None:
-        self.store.execute("CREATE TABLE cli_dirty_share (ticket_reference TEXT, note TEXT)")
-        self.store.execute("INSERT INTO cli_dirty_share VALUES (' TKT-1', ' ')")
-        status, payload = self.run_cli("diagnostics")
-        summary = payload["coherence_summary"]
-        assert isinstance(summary, dict)
+        status, summary = self.diagnostics_summary(
+            "CREATE TABLE cli_dirty_share (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO cli_dirty_share VALUES (' TKT-1', ' ')",
+        )
         families = int(summary["families"])  # type: ignore[arg-type]
         self.assertEqual(summary["families_with_findings"], 2)
         self.assertEqual(
             (status, summary["dirty_family_share_percent"]), (1, round(200 / families, 1))
+        )
+
+
+class LimitsFamilyDispatchTests(DispatchCase):
+    """Limits families through the parser: partial follows severity."""
+
+    def test_speed_out_of_range_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_speeds (limit_kmh INTEGER)",
+            "INSERT INTO cli_speeds VALUES (450)",
+            "speed_out_of_range",
+        )
+
+    def test_voltage_out_of_range_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_feeders (voltage_v INTEGER)",
+            "INSERT INTO cli_feeders VALUES (90000)",
+            "voltage_out_of_range",
+        )
+
+    def test_gauge_out_of_range_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_units (gauge_mm INTEGER)",
+            "INSERT INTO cli_units VALUES (14350)",
+            "gauge_out_of_range",
+        )
+
+    def test_headway_out_of_range_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_patterns (headway_min INTEGER)",
+            "INSERT INTO cli_patterns VALUES (0)",
+            "headway_out_of_range",
+        )
+
+    def test_padded_step_free_route_cli_answers_partial(self) -> None:
+        status, payload = self.dispatch(
+            "CREATE TABLE cli_routes (step_free_route TEXT)",
+            "INSERT INTO cli_routes VALUES (' full')",
+            "padded_step_free_route",
+        )
+        found = payload["findings"]
+        assert isinstance(found, list)
+        self.assertEqual((status, [f["column"] for f in found]), (1, ["step_free_route"]))
+
+    def test_diagnostics_cli_states_the_clean_family_share(self) -> None:
+        status, summary = self.diagnostics_summary(
+            "CREATE TABLE cli_clean_share (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO cli_clean_share VALUES (' TKT-1', ' ')",
+        )
+        families = int(summary["families"])  # type: ignore[arg-type]
+        self.assertEqual(summary["families_with_findings"], 2)
+        self.assertEqual(
+            (status, summary["clean_family_share_percent"]),
+            (1, round((families - 2) * 100 / families, 1)),
         )
 
 

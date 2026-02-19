@@ -196,6 +196,19 @@ summary also states the dirty-family share of the whole
 catalogue, so the spread itself is a proportion a probe can
 threshold beside the issue shares.
 
+Limits families judge engineering values past their declared
+limit: a declared speed below 5 or past 400 km/h (weather
+wind and gust readings stay out), a supply voltage past the
+50000 volt ceiling, a track gauge outside 600..3000 mm, a
+service headway of zero or past 120 minutes, a catering line
+quantity outside 1..10 and a blank step-free route are
+warnings, while a step-free route padded away from its CHECK
+vocabulary (full, partial, none) is an error. The coherence
+summary also states the clean-family share beside the
+dirty-family share, so a probe gating on how much of the
+catalogue judged clean thresholds on the number it branches
+on rather than deriving the complement.
+
 The full family catalogue, in report order. Errors make the
 answer partial; warnings never do.
 
@@ -268,6 +281,13 @@ answer partial; warnings never do.
 | `padded_area` | error | station-area spellings padded with whitespace |
 | `blank_verdict` | warning | candidate verdicts blank but present |
 | `padded_verdict` | error | candidate verdicts padded with whitespace |
+| `speed_out_of_range` | warning | declared speeds below 5 or past 400 km/h |
+| `voltage_out_of_range` | warning | supply voltages past 50000 volts |
+| `gauge_out_of_range` | warning | track gauges outside 600..3000 mm |
+| `headway_out_of_range` | warning | headways of zero or past 120 minutes |
+| `order_quantity_out_of_range` | warning | catering quantities outside 1..10 |
+| `blank_step_free_route` | warning | step-free route blank but present |
+| `padded_step_free_route` | error | step-free route padded with whitespace |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every
