@@ -6,6 +6,36 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.87.0] - 2023-12-27
+
+### Added
+
+- Seven limits coherence families in the new
+  `data_quality_limits` module, judged over the column shapes
+  the live schema exposes: declared speeds below 5 or past
+  400 km/h (weather wind and gust readings stay out), supply
+  voltages past the declared 50000 volt ceiling, track gauges
+  outside 600..3000 mm, service headways of zero or past 120
+  minutes, catering line quantities outside 1..10 and blank
+  step-free routes are warnings; a step-free route padded
+  away from its CHECK vocabulary (full, partial, none) is an
+  error. Each family carries a catalogue description and a
+  pinned severity.
+- The diagnostics coherence summary states the clean-family
+  share of the whole catalogue beside the dirty-family share,
+  so a probe gating on how much of the catalogue judged clean
+  thresholds on the number it branches on.
+
+### Changed
+
+- The outside-span predicate and the named-column matcher are
+  each stated once in `data_quality_core` and shared by every
+  family module, the coherence leaf set is stated once in the
+  architecture guard, and the coherence-summary, catalogue
+  depth and CLI dispatch test cases are shared, replacing the
+  duplicated copies the new families and suites superseded.
+
+
 ## [0.86.0] - 2023-12-27
 
 ### Added
