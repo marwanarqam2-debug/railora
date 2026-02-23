@@ -91,3 +91,98 @@ class InspectionIntervalSpanTests(ScratchCase):
             "INSERT INTO scratch_due VALUES (1), (3650), (NULL)",
             "inspection_interval_out_of_range",
         )
+
+
+class ClearanceSpanTests(ScratchCase):
+    def test_clearances_outside_the_declared_span_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_bridges (clearance_mm INTEGER)",
+            "INSERT INTO scratch_bridges VALUES (200), (60000), (4500)",
+            "clearance_out_of_range",
+            {"clearance_mm": 2},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_clearances_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_spans (clearance_mm INTEGER)",
+            "INSERT INTO scratch_spans VALUES (2000), (10000), (NULL)",
+            "clearance_out_of_range",
+        )
+
+    def test_negative_clearance_stays_with_negative_measure(self) -> None:
+        report, found = self.judge(
+            "CREATE TABLE scratch_buried (clearance_mm INTEGER)",
+            "INSERT INTO scratch_buried VALUES (-4500)",
+            "clearance_out_of_range",
+        )
+        self.assertEqual(found, [])
+        self.assertEqual(len(findings_for(report, "negative_measure")), 1)
+
+
+class ContactHeightSpanTests(ScratchCase):
+    def test_wire_heights_outside_the_declared_span_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_wires (contact_height_mm INTEGER)",
+            "INSERT INTO scratch_wires VALUES (550), (55000), (5500)",
+            "contact_height_out_of_range",
+            {"contact_height_mm": 2},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_wire_heights_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_sections (contact_height_mm INTEGER)",
+            "INSERT INTO scratch_sections VALUES (3000), (8000), (NULL)",
+            "contact_height_out_of_range",
+        )
+
+
+class PlannedUnitsSpanTests(ScratchCase):
+    def test_zero_and_overlong_consists_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_legs (planned_units INTEGER)",
+            "INSERT INTO scratch_legs VALUES (0), (50), (4)",
+            "planned_units_out_of_range",
+            {"planned_units": 2},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_consists_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_diagrams (planned_units INTEGER)",
+            "INSERT INTO scratch_diagrams VALUES (1), (20), (NULL)",
+            "planned_units_out_of_range",
+        )
+
+
+class SystemSpanTests(ScratchCase):
+    def test_blank_system_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_tunnels (system TEXT)",
+            "INSERT INTO scratch_tunnels VALUES (' '), ('ventilation')",
+            "blank_system",
+            {"system": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_padded_system_is_an_error(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_fitments (system TEXT)",
+            "INSERT INTO scratch_fitments VALUES (' aws'), ('etcs')",
+            "padded_system",
+            {"system": 1},
+            "error",
+            partial=True,
+        )
+
+    def test_declared_systems_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_protection (system TEXT)",
+            "INSERT INTO scratch_protection VALUES ('aws'), ('fire_detection'), (NULL)",
+            "padded_system",
+        )
