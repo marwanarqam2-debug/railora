@@ -257,3 +257,29 @@ class CleanFamilyShareTests(SummaryCase):
             spread["dirty_family_share_percent"]  # type: ignore[arg-type]
         )
         self.assertAlmostEqual(total, 100.0, delta=0.2)
+
+
+class WorstFamilyShareTests(SummaryCase):
+    """The concentration itself, as a share of all issues."""
+
+    def test_clean_bundle_states_zero_worst_share(self) -> None:
+        clean = self.summary()
+        self.assertEqual(clean["worst_family_share_percent"], 0.0)
+        self.assertIsNone(clean["worst_family"])
+
+    def test_one_dirty_family_carries_the_whole_share(self) -> None:
+        self.corrupt()
+        self.store.execute("UPDATE services SET status = ' published' WHERE code = 'IC1'")
+        concentrated = self.summary()
+        self.assertEqual(concentrated["worst_family"], "padded_status")
+        self.assertEqual(concentrated["worst_family_share_percent"], 100.0)
+
+    def test_spread_findings_lower_the_worst_share(self) -> None:
+        self.store.execute("CREATE TABLE scratch_concentration (ticket_reference TEXT, note TEXT)")
+        self.store.execute(
+            "INSERT INTO scratch_concentration VALUES (' TKT-1', ' '), ('TKT-2', ' ')"
+        )
+        spread = self.summary()
+        self.assertEqual(spread["worst_family"], "blank_annotation")
+        self.assertEqual(spread["worst_family_issues"], 2)
+        self.assertEqual(spread["worst_family_share_percent"], 66.7)
