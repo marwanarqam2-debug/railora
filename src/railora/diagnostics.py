@@ -259,7 +259,10 @@ def coherence_summary(quality: values.Report) -> values.Report:
     proportions a probe can threshold, the warning share
     beside the error share rather than left as its complement,
     and the clean-family share beside the dirty-family share
-    for the same reason.
+    for the same reason. The worst family's share of all
+    issues states the concentration itself: a worst family
+    carrying the whole total is one damaged shape, however
+    many families the catalogue holds.
     """
     by_check = quality["by_check"]
     entries = by_check if isinstance(by_check, list) else []
@@ -304,6 +307,14 @@ def coherence_summary(quality: values.Report) -> values.Report:
     summary["clean_family_share_percent"] = _share_percent(len(clean), len(entries))
     summary["worst_family"] = worst["check"] if worst is not None else None
     summary["worst_family_issues"] = _entry_issues(worst) if worst is not None else 0
+    # The concentration as a proportion: the dirty-family
+    # share says how widely findings spread, this says how
+    # much of the total the single worst family carries, so
+    # a probe can tell one damaged shape from a restore
+    # without dividing the counts itself.
+    summary["worst_family_share_percent"] = _share_percent(
+        _entry_issues(worst) if worst is not None else 0, total_issues
+    )
     for severity in ("warning", "error"):
         named = worst_by_severity[severity]
         summary[f"worst_{severity}_family"] = named["check"] if named is not None else None
