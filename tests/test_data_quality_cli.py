@@ -372,5 +372,54 @@ class LimitsFamilyDispatchTests(DispatchCase):
         )
 
 
+class SpansFamilyDispatchTests(DispatchCase):
+    """Span families through the parser: partial follows severity."""
+
+    def test_sight_distance_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_sightings (sight_distance_m INTEGER)",
+            "INSERT INTO cli_sightings VALUES (50000)",
+            "sight_distance_out_of_range",
+        )
+
+    def test_traffic_volume_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_flows (trains_per_day INTEGER)",
+            "INSERT INTO cli_flows VALUES (2001)",
+            "traffic_volume_out_of_range",
+        )
+
+    def test_inspection_interval_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_cycles (inspection_interval_days INTEGER)",
+            "INSERT INTO cli_cycles VALUES (0)",
+            "inspection_interval_out_of_range",
+        )
+
+    def test_clearance_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_bridges (clearance_mm INTEGER)",
+            "INSERT INTO cli_bridges VALUES (200)",
+            "clearance_out_of_range",
+        )
+
+    def test_padded_system_cli_answers_partial(self) -> None:
+        status, payload = self.dispatch(
+            "CREATE TABLE cli_fitments (system TEXT)",
+            "INSERT INTO cli_fitments VALUES (' aws')",
+            "padded_system",
+        )
+        found = payload["findings"]
+        assert isinstance(found, list)
+        self.assertEqual((status, [f["column"] for f in found]), (1, ["system"]))
+
+    def test_diagnostics_cli_states_the_worst_family_share(self) -> None:
+        status, summary = self.diagnostics_summary(
+            "CREATE TABLE cli_concentration (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO cli_concentration VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
+        )
+        self.assertEqual((status, summary["worst_family_share_percent"]), (1, 66.7))
+
+
 if __name__ == "__main__":
     unittest.main()
