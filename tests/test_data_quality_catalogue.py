@@ -13,6 +13,7 @@ from typing import ClassVar
 from railora import data_quality
 from railora.data_quality_bounds import BOUNDS_FAMILIES
 from railora.data_quality_limits import LIMITS_FAMILIES
+from railora.data_quality_spans import SPANS_FAMILIES
 from railora_fixtures import RailoraTestCase, ServiceTestCase
 
 
@@ -251,13 +252,14 @@ class BoundsCatalogueDepthTests(RailoraTestCase):
 class LimitsCatalogueDepthTests(RailoraTestCase):
     """The limits families stated in the catalogue, in order."""
 
-    def test_limits_families_close_the_catalogue_before_foreign_key(self) -> None:
+    def test_limits_families_sit_before_the_spans_families(self) -> None:
         entries = data_quality.catalogue()["checks"]
         assert isinstance(entries, list)
-        tail = [str(entry["check"]) for entry in entries[-8:]]
-        self.assertEqual(tail[0], "speed_out_of_range")
-        self.assertEqual(tail[-2], "padded_step_free_route")
-        self.assertEqual(tail[-1], "foreign_key")
+        names = [str(entry["check"]) for entry in entries]
+        limits = [name for name, _severity, _runner in LIMITS_FAMILIES]
+        start = names.index(limits[0])
+        self.assertEqual(names[start : start + len(limits)], limits)
+        self.assertEqual(names[start + len(limits)], "sight_distance_out_of_range")
 
     def test_only_padded_step_free_route_makes_the_answer_partial(self) -> None:
         partial = partial_makers(LIMITS_FAMILIES)
@@ -269,3 +271,26 @@ class LimitsCatalogueDepthTests(RailoraTestCase):
         self.assertIn("50000", described["voltage_out_of_range"])
         self.assertIn("600 to 3000", described["gauge_out_of_range"])
         self.assertIn("120", described["headway_out_of_range"])
+
+
+class SpansCatalogueDepthTests(RailoraTestCase):
+    """The span families stated in the catalogue, in order."""
+
+    def test_spans_families_close_the_catalogue_before_foreign_key(self) -> None:
+        entries = data_quality.catalogue()["checks"]
+        assert isinstance(entries, list)
+        tail = [str(entry["check"]) for entry in entries[-9:]]
+        self.assertEqual(tail[0], "sight_distance_out_of_range")
+        self.assertEqual(tail[-2], "padded_system")
+        self.assertEqual(tail[-1], "foreign_key")
+
+    def test_only_padded_system_makes_the_answer_partial(self) -> None:
+        partial = partial_makers(SPANS_FAMILIES)
+        self.assertEqual(partial, {"padded_system"})
+
+    def test_spans_descriptions_name_the_span_they_judge(self) -> None:
+        described = descriptions(SPANS_FAMILIES)
+        self.assertIn("5000", described["sight_distance_out_of_range"])
+        self.assertIn("3650", described["inspection_interval_out_of_range"])
+        self.assertIn("2000 to 10000", described["clearance_out_of_range"])
+        self.assertIn("whitespace", described["padded_system"])
