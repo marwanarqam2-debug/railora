@@ -19,16 +19,6 @@ from railora.store import Store
 _is_sight_distance = core._named("sight_distance_m")
 
 
-def _past_sight_distance(column: str) -> str:
-    """Past the 5000 m ceiling both sight columns declare.
-
-    The negative side stays with negative_measure, which
-    judges every ``*_m`` below zero; this family judges the
-    top, where a sighting longer than five kilometres is a
-    unit conversion dropped, not a clear view.
-    """
-    return f'"{column}" > 5000'
-
 
 def sight_distance_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Sight distances past the declared 5000 metre ceiling.
@@ -45,7 +35,7 @@ def sight_distance_checks(store: Store, schema: core.Schema) -> list[values.Repo
     cannot be trusted, and only the owning register can
     say whether the survey or the unit was wrong.
     """
-    return core._shaped_family(store, schema, _is_sight_distance, _past_sight_distance)
+    return core._shaped_family(store, schema, _is_sight_distance, core._past_ceiling(5000))
 
 
 # Daily traffic volumes, by the ceiling each column
@@ -85,16 +75,6 @@ def traffic_volume_checks(store: Store, schema: core.Schema) -> list[values.Repo
 _is_inspection_interval = core._named("inspection_interval_days", "test_interval_days")
 
 
-def _outside_inspection_interval(column: str) -> str:
-    """No interval at all, or past the declared decade.
-
-    The negative side stays with negative_measure, which
-    judges every ``*_days`` below zero; this family judges
-    the zero that promises continuous inspection and the
-    span past 3650 days no register declares.
-    """
-    return f'"{column}" = 0 OR "{column}" > 3650'
-
 
 def inspection_interval_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Inspection intervals outside the declared 1..3650 days.
@@ -110,24 +90,11 @@ def inspection_interval_checks(store: Store, schema: core.Schema) -> list[values
     the asset stays addressable, only its stated cycle
     cannot be trusted to schedule the next visit.
     """
-    return core._shaped_family(
-        store, schema, _is_inspection_interval, _outside_inspection_interval
-    )
+    return core._shaped_family(store, schema, _is_inspection_interval, core._zero_or_past(3650))
 
 
 _is_clearance = core._named("clearance_mm")
 
-
-def _outside_clearance(column: str) -> str:
-    """Below the 2000 mm floor or past the 10000 mm ceiling.
-
-    The negative side stays with negative_measure, which
-    judges every ``*_mm`` below zero; this family judges
-    the clearances that are present yet no structure
-    declares: a gap too small for a person to stand in,
-    or one taller than any bridge on the estate.
-    """
-    return f'("{column}" BETWEEN 0 AND 1999) OR "{column}" > 10000'
 
 
 def clearance_checks(store: Store, schema: core.Schema) -> list[values.Report]:
@@ -145,21 +112,11 @@ def clearance_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     be read, and only the owning register can say whether
     the survey or the unit was wrong.
     """
-    return core._shaped_family(store, schema, _is_clearance, _outside_clearance)
+    return core._shaped_family(store, schema, _is_clearance, core._below_floor_or_past(2000, 10000))
 
 
 _is_contact_height = core._named("contact_height_mm")
 
-
-def _outside_contact_height(column: str) -> str:
-    """Below the 3000 mm floor or past the 8000 mm ceiling.
-
-    The negative side stays with negative_measure, as for
-    the clearance beside it; this family judges the wire
-    heights that are present yet no electrification
-    register declares a pantograph can reach.
-    """
-    return f'("{column}" BETWEEN 0 AND 2999) OR "{column}" > 8000'
 
 
 def contact_height_checks(store: Store, schema: core.Schema) -> list[values.Report]:
@@ -176,21 +133,11 @@ def contact_height_checks(store: Store, schema: core.Schema) -> list[values.Repo
     section stays addressable, only its stated wire
     cannot be read as a height a train can draw from.
     """
-    return core._shaped_family(store, schema, _is_contact_height, _outside_contact_height)
+    return core._shaped_family(store, schema, _is_contact_height, core._below_floor_or_past(3000, 8000))
 
 
 _is_planned_units = core._named("planned_units")
 
-
-def _outside_planned_units(column: str) -> str:
-    """No units at all, or past the declared twenty.
-
-    The negative side stays with negative_quantity, which
-    claims this column by name; this family judges the
-    zero that diagrams a service with nothing to run it
-    and the consist longer than any platform declares.
-    """
-    return f'"{column}" = 0 OR "{column}" > 20'
 
 
 def planned_units_checks(store: Store, schema: core.Schema) -> list[values.Report]:
@@ -208,7 +155,7 @@ def planned_units_checks(store: Store, schema: core.Schema) -> list[values.Repor
     and only the diagram register can say whether a
     vehicle count was written into a unit column.
     """
-    return core._shaped_family(store, schema, _is_planned_units, _outside_planned_units)
+    return core._shaped_family(store, schema, _is_planned_units, core._zero_or_past(20))
 
 
 _is_system = core._named("system")
