@@ -88,6 +88,17 @@ def _blank_text(column: str) -> str:
     return f'"{column}" IS NOT NULL AND trim("{column}") = \'\''
 
 
+def _blank_or_absent(column: str) -> str:
+    """Blank or null: the spelling the key and label families judge.
+
+    Unlike the blank-text families, where a null is a stated
+    absence, a natural key or a human label has no honest
+    null: absent and blank are the same unaddressable row,
+    stated once here for both families.
+    """
+    return f"trim(coalesce({column}, '')) = ''"
+
+
 def _padded_text(column: str) -> str:
     """Present, non-blank, yet padded: the spelling padded families judge."""
     return f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' AND "{column}" <> trim("{column}")'

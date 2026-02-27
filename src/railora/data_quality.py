@@ -28,7 +28,17 @@ from __future__ import annotations
 from railora import values
 from railora.data_quality_catalogue import FAMILY_DESCRIPTIONS
 from railora.data_quality_catalogue import catalogue as _catalogue
-from railora.data_quality_core import SEVERITIES, _count_family, _issues, _schema, _shaped_family
+from railora.data_quality_core import (
+    SEVERITIES,
+    _below_zero,
+    _blank_or_absent,
+    _count_family,
+    _issues,
+    _named,
+    _outside_span,
+    _schema,
+    _shaped_family,
+)
 from railora.data_quality_refs import (
     REGISTER_REFERENCE_COLUMNS,
     REGISTER_REFERENCE_OVERRIDES,
@@ -196,7 +206,7 @@ def negative_minutes_checks(store: Store, schema: dict[str, list[str]]) -> list[
         lambda column: (
             column.endswith(("_min", "_minutes")) and column not in SIGNED_MINUTE_COLUMNS
         ),
-        lambda column: f'"{column}" < 0',
+        _below_zero,
     )
 
 
@@ -214,7 +224,7 @@ def basis_point_checks(store: Store, schema: dict[str, list[str]]) -> list[value
         store,
         schema,
         lambda column: column.endswith("_bp") and column not in SIGNED_BP_COLUMNS,
-        lambda column: f'"{column}" < 0 OR "{column}" > 10000',
+        _outside_span(0, 10000),
     )
 
 
@@ -229,8 +239,8 @@ def blank_reference_checks(store: Store, schema: dict[str, list[str]]) -> list[v
     return _shaped_family(
         store,
         schema,
-        lambda column: column == "reference",
-        lambda column: f"trim(coalesce({column}, '')) = ''",
+        _named("reference"),
+        _blank_or_absent,
     )
 
 
@@ -318,7 +328,7 @@ def negative_measure_checks(store: Store, schema: dict[str, list[str]]) -> list[
         store,
         schema,
         lambda column: column.endswith(MEASURE_SUFFIXES) or column == "capacity",
-        lambda column: f'"{column}" < 0',
+        _below_zero,
     )
 
 
@@ -357,8 +367,8 @@ def blank_label_checks(store: Store, schema: dict[str, list[str]]) -> list[value
     return _shaped_family(
         store,
         schema,
-        lambda column: column in ("name", "title"),
-        lambda column: f"trim(coalesce({column}, '')) = ''",
+        _named("name", "title"),
+        _blank_or_absent,
     )
 
 
@@ -372,14 +382,13 @@ YEAR_BOUNDS = (1800, 2200)
 
 def implausible_year_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Calendar years outside the span a register can mean."""
-    low, high = YEAR_BOUNDS
     return _shaped_family(
         store,
         schema,
         lambda column: (
             (column == "year" or column.endswith("_year")) and not column.endswith("_per_year")
         ),
-        lambda column: f'"{column}" < {low} OR "{column}" > {high}',
+        _outside_span(*YEAR_BOUNDS),
     )
 
 

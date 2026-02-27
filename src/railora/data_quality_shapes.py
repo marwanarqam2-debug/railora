@@ -21,6 +21,8 @@ from railora.data_quality_core import (
     _below_zero,
     _blank_text,
     _count_family,
+    _named,
+    _outside_span,
     _padded_text,
     _shaped_family,
 )
@@ -46,15 +48,7 @@ def padded_identifier_checks(store: Store, schema: dict[str, list[str]]) -> list
     arrived by hand edit or a damaged restore, and it is an
     error wherever it sits.
     """
-    return _shaped_family(
-        store,
-        schema,
-        lambda column: column in ("code", "reference"),
-        lambda column: (
-            f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
-            f'AND "{column}" <> trim("{column}")'
-        ),
-    )
+    return _shaped_family(store, schema, _named("code", "reference"), _padded_text)
 
 
 def blank_actor_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -199,16 +193,7 @@ def _tenths_bound(column: str) -> str:
 
 def tenths_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Negative scaled tenths, and punctuality shares over whole."""
-    return _shaped_family(
-        store,
-        schema,
-        lambda column: column.endswith("_tenths") and not column.startswith(SIGNED_TENTHS_PREFIX),
-        lambda column: (
-            f'"{column}" < 0 OR "{column}" > 1000'
-            if column in WHOLE_SHARE_TENTHS
-            else f'"{column}" < 0'
-        ),
-    )
+    return _shaped_family(store, schema, _is_scaled_tenths, _tenths_bound)
 
 
 def blank_reason_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -239,7 +224,7 @@ def blank_owner_checks(store: Store, schema: dict[str, list[str]]) -> list[value
     every queue an operator actually reads. Warning for the
     same reason as the blank actor beside it.
     """
-    return _shaped_family(store, schema, lambda column: column == "owner", _blank_text)
+    return _shaped_family(store, schema, _named("owner"), _blank_text)
 
 
 def padded_status_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -254,15 +239,7 @@ def padded_status_checks(store: Store, schema: dict[str, list[str]]) -> list[val
     a padded status -- statuses are enum spellings -- so a
     stored one arrived by hand edit, and it is an error.
     """
-    return _shaped_family(
-        store,
-        schema,
-        lambda column: column == "status",
-        lambda column: (
-            f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' '
-            f'AND "{column}" <> trim("{column}")'
-        ),
-    )
+    return _shaped_family(store, schema, _named("status"), _padded_text)
 
 
 # Quantities and rates the measure family does not spell: a
@@ -288,7 +265,7 @@ def _is_quantity(column: str) -> bool:
 
 def negative_quantity_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Negative quantities, rates and power ratings."""
-    return _shaped_family(store, schema, _is_quantity, lambda column: f'"{column}" < 0')
+    return _shaped_family(store, schema, _is_quantity, _below_zero)
 
 
 # Register dimensions with declared bounds: a station's
@@ -307,10 +284,7 @@ def dimension_checks(store: Store, schema: dict[str, list[str]]) -> list[values.
         store,
         schema,
         lambda column: column in DIMENSION_BOUNDS,
-        lambda column: (
-            f'"{column}" < {DIMENSION_BOUNDS[column][0]} '
-            f'OR "{column}" > {DIMENSION_BOUNDS[column][1]}'
-        ),
+        lambda column: _outside_span(*DIMENSION_BOUNDS[column])(column),
     )
 
 

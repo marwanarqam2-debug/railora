@@ -133,7 +133,9 @@ def contact_height_checks(store: Store, schema: core.Schema) -> list[values.Repo
     section stays addressable, only its stated wire
     cannot be read as a height a train can draw from.
     """
-    return core._shaped_family(store, schema, _is_contact_height, core._below_floor_or_past(3000, 8000))
+    return core._shaped_family(
+        store, schema, _is_contact_height, core._below_floor_or_past(3000, 8000)
+    )
 
 
 _is_planned_units = core._named("planned_units")
