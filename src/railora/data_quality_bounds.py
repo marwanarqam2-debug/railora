@@ -55,7 +55,6 @@ CLOCK_MINUTE_COLUMNS = (
 _is_clock_minute = core._named(*CLOCK_MINUTE_COLUMNS)
 
 
-
 def clock_minute_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Clock minutes past the end of the day they name.
 

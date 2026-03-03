@@ -34,7 +34,6 @@ SPEED_COLUMNS = (
 _is_speed = core._named(*SPEED_COLUMNS)
 
 
-
 def speed_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Declared speeds outside every span the registers state.
 
@@ -54,7 +53,6 @@ def speed_checks(store: Store, schema: core.Schema) -> list[values.Report]:
 
 
 _is_voltage = core._named("voltage_v", "supply_voltage_v")
-
 
 
 def voltage_checks(store: Store, schema: core.Schema) -> list[values.Report]:
@@ -94,7 +92,6 @@ def gauge_checks(store: Store, schema: core.Schema) -> list[values.Report]:
 
 
 _is_headway = core._named("headway_min")
-
 
 
 def headway_checks(store: Store, schema: core.Schema) -> list[values.Report]:

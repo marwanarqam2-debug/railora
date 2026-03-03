@@ -19,7 +19,6 @@ from railora.store import Store
 _is_sight_distance = core._named("sight_distance_m")
 
 
-
 def sight_distance_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Sight distances past the declared 5000 metre ceiling.
 
@@ -75,7 +74,6 @@ def traffic_volume_checks(store: Store, schema: core.Schema) -> list[values.Repo
 _is_inspection_interval = core._named("inspection_interval_days", "test_interval_days")
 
 
-
 def inspection_interval_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Inspection intervals outside the declared 1..3650 days.
 
@@ -94,7 +92,6 @@ def inspection_interval_checks(store: Store, schema: core.Schema) -> list[values
 
 
 _is_clearance = core._named("clearance_mm")
-
 
 
 def clearance_checks(store: Store, schema: core.Schema) -> list[values.Report]:
@@ -118,7 +115,6 @@ def clearance_checks(store: Store, schema: core.Schema) -> list[values.Report]:
 _is_contact_height = core._named("contact_height_mm")
 
 
-
 def contact_height_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Contact wire heights outside the declared 3000..8000 mm.
 
@@ -139,7 +135,6 @@ def contact_height_checks(store: Store, schema: core.Schema) -> list[values.Repo
 
 
 _is_planned_units = core._named("planned_units")
-
 
 
 def planned_units_checks(store: Store, schema: core.Schema) -> list[values.Report]:
