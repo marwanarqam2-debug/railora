@@ -53,7 +53,6 @@ class DataQualityMetricsTests(ServiceTestCase):
         self.assertIn('railora_data_quality_by_check{check="priority_out_of_range"} 1', exposition)
         self.assertIn('railora_data_quality_by_check{check="malformed_checksum"} 0', exposition)
 
-
     def test_spans_family_gauges_move_with_their_findings(self) -> None:
         self.store.execute(
             "CREATE TABLE scratch_span_gauges (sight_distance_m INTEGER, system TEXT)"

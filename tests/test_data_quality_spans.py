@@ -77,7 +77,8 @@ class TrafficVolumeSpanTests(ScratchCase):
 class InspectionIntervalSpanTests(ScratchCase):
     def test_zero_and_overlong_intervals_warn(self) -> None:
         self.expect(
-            "CREATE TABLE scratch_cycles (inspection_interval_days INTEGER, test_interval_days INTEGER)",
+            "CREATE TABLE scratch_cycles "
+            "(inspection_interval_days INTEGER, test_interval_days INTEGER)",
             "INSERT INTO scratch_cycles VALUES (0, 365), (365, 36500)",
             "inspection_interval_out_of_range",
             {"inspection_interval_days": 1, "test_interval_days": 1},
