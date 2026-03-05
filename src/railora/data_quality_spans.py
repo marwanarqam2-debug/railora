@@ -190,6 +190,72 @@ def padded_system_checks(store: Store, schema: core.Schema) -> list[values.Repor
     return core._shaped_family(store, schema, _is_system, core._padded_text)
 
 
+# Percent, label and year families moved here from
+# railora.data_quality when that module outgrew the size
+# guard; the family table there still states them in
+# catalogue order through these runners.
+
+
+# A percent is a share, but not always of a whole: a first-class
+# fare at 150% and overtime at time-and-a-half are legitimate,
+# so only the sign is judged in general. Two percents are
+# shares of a whole by definition -- an assessment score and a
+# booking discount -- and those are bounded above as well.
+BOUNDED_PERCENT_COLUMNS = ("score_percent", "discount_percent")
+
+
+def percent_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Negative percents, and whole-shares over 100%."""
+    return core._shaped_family(
+        store,
+        schema,
+        lambda column: column.endswith("_percent"),
+        lambda column: (
+            core._outside_span(0, 100)(column)
+            if column in BOUNDED_PERCENT_COLUMNS
+            else core._below_zero(column)
+        ),
+    )
+
+
+def blank_label_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Rows whose human label -- ``name`` or ``title`` -- is blank.
+
+    A register row is addressed by code or reference, but it is
+    read by its label in every list, board and report; a blank
+    one renders as an unnamed entry an operator cannot tell
+    from its neighbours. Warning rather than error: the row is
+    still addressable, and only its register knows whether the
+    label was ever required.
+    """
+    return core._shaped_family(
+        store,
+        schema,
+        core._named("name", "title"),
+        core._blank_or_absent,
+    )
+
+
+# A calendar-year column names a year a railway could record:
+# a build year, a programme start, a renewal target. The span
+# spelling is ``*_years`` and the rate spelling ``*_per_year``;
+# neither is a year, and neither is judged here. The bounds
+# match the contract validator's, stated once per layer.
+YEAR_BOUNDS = (1800, 2200)
+
+
+def implausible_year_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Calendar years outside the span a register can mean."""
+    return core._shaped_family(
+        store,
+        schema,
+        lambda column: (
+            (column == "year" or column.endswith("_year")) and not column.endswith("_per_year")
+        ),
+        core._outside_span(*YEAR_BOUNDS),
+    )
+
+
 # (family name, severity, runner) for the span families, in
 # catalogue order, extended into SHAPE_FAMILIES by
 # railora.data_quality_shapes beside the shape runners.

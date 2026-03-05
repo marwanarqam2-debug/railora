@@ -47,16 +47,25 @@ from railora.data_quality_refs import (
     orphan_route_station_checks,
 )
 from railora.data_quality_shapes import SHAPE_FAMILIES
+from railora.data_quality_spans import (
+    BOUNDED_PERCENT_COLUMNS,
+    YEAR_BOUNDS,
+    blank_label_checks,
+    implausible_year_checks,
+    percent_checks,
+)
 from railora.errors import ValidationError
 from railora.store import Store
 
 __all__ = [
+    "BOUNDED_PERCENT_COLUMNS",
     "FAMILIES",
     "FAMILY_DESCRIPTIONS",
     "REGISTER_REFERENCE_COLUMNS",
     "REGISTER_REFERENCE_OVERRIDES",
     "SEVERITIES",
     "STATION_REFERENCE_COLUMNS",
+    "YEAR_BOUNDS",
     "by_check",
     "catalogue",
     "check_names",
@@ -329,66 +338,6 @@ def negative_measure_checks(store: Store, schema: dict[str, list[str]]) -> list[
         schema,
         lambda column: column.endswith(MEASURE_SUFFIXES) or column == "capacity",
         _below_zero,
-    )
-
-
-# A percent is a share, but not always of a whole: a first-class
-# fare at 150% and overtime at time-and-a-half are legitimate,
-# so only the sign is judged in general. Two percents are
-# shares of a whole by definition -- an assessment score and a
-# booking discount -- and those are bounded above as well.
-BOUNDED_PERCENT_COLUMNS = ("score_percent", "discount_percent")
-
-
-def percent_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
-    """Negative percents, and whole-shares over 100%."""
-    return _shaped_family(
-        store,
-        schema,
-        lambda column: column.endswith("_percent"),
-        lambda column: (
-            f'"{column}" < 0 OR "{column}" > 100'
-            if column in BOUNDED_PERCENT_COLUMNS
-            else f'"{column}" < 0'
-        ),
-    )
-
-
-def blank_label_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
-    """Rows whose human label -- ``name`` or ``title`` -- is blank.
-
-    A register row is addressed by code or reference, but it is
-    read by its label in every list, board and report; a blank
-    one renders as an unnamed entry an operator cannot tell
-    from its neighbours. Warning rather than error: the row is
-    still addressable, and only its register knows whether the
-    label was ever required.
-    """
-    return _shaped_family(
-        store,
-        schema,
-        _named("name", "title"),
-        _blank_or_absent,
-    )
-
-
-# A calendar-year column names a year a railway could record:
-# a build year, a programme start, a renewal target. The span
-# spelling is ``*_years`` and the rate spelling ``*_per_year``;
-# neither is a year, and neither is judged here. The bounds
-# match the contract validator's, stated once per layer.
-YEAR_BOUNDS = (1800, 2200)
-
-
-def implausible_year_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
-    """Calendar years outside the span a register can mean."""
-    return _shaped_family(
-        store,
-        schema,
-        lambda column: (
-            (column == "year" or column.endswith("_year")) and not column.endswith("_per_year")
-        ),
-        _outside_span(*YEAR_BOUNDS),
     )
 
 
