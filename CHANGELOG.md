@@ -6,6 +6,43 @@ All notable changes to Railora are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.88.0] - 2023-12-27
+
+### Added
+
+- Eight span coherence families in the new
+  `data_quality_spans` module, judged over the column shapes
+  the live schema exposes: sight distances past the declared
+  5000 metre ceiling, daily train or road volumes past their
+  declared ceilings (2000 trains, 200000 road vehicles),
+  inspection intervals of zero or past 3650 days, structure
+  clearances outside 2000..10000 mm, contact wire heights
+  outside 3000..8000 mm, diagrammed unit counts of zero or
+  past 20 and blank system spellings are warnings; a system
+  spelling padded away from its CHECK vocabulary is an
+  error. The negative side of each span stays with the
+  measure, quantity or minute family that already claims
+  the column. Each family carries a catalogue description
+  and a pinned severity.
+- The diagnostics coherence summary states the worst
+  family's share of all coherence issues, so one damaged
+  shape carrying the whole total is told apart from a
+  damaged restore spreading findings across the catalogue.
+
+### Changed
+
+- The ceiling, zero-or-past and below-floor predicates are
+  each stated once in `data_quality_core` and shared by the
+  bounds, limits and spans families; shape families judge
+  through the core predicates instead of restated lambdas;
+  the percent, label and year families move to the spans
+  leaf so `data_quality` stays under the size guard, with
+  catalogue order unchanged; and the CLI dispatch test case
+  is shared across the shape, enum, form, link, declared,
+  bounds, limits and spans suites, replacing the duplicated
+  harnesses the new families and suites superseded.
+
+
 ## [0.87.0] - 2023-12-27
 
 ### Added
