@@ -186,6 +186,40 @@ def _below_floor_or_past(floor: int, ceiling: int) -> Callable[[str], str]:
     return predicate
 
 
+def _past_named_ceilings(ceilings: dict[str, int]) -> Callable[[str], str]:
+    """Past the ceiling each named column declares, stated once.
+
+    Traffic volumes, seat counts and buffers each declare a
+    different ceiling per column spelling; the family states
+    the table and this states the comparison, so a ceiling
+    cannot be judged two ways in two leaves. Null stays
+    unjudged, as absence is a stated scope.
+    """
+
+    def predicate(column: str) -> str:
+        return f'"{column}" > {ceilings[column]}'
+
+    return predicate
+
+
+def _outside_named_spans(spans: dict[str, tuple[int, int]]) -> Callable[[str], str]:
+    """Outside the span each named column declares, stated once.
+
+    Axle loads and heights declare a different floor and
+    ceiling per spelling, with the negative side already
+    judged by the measure family that claims the column.
+    What remains is the present value under its floor or
+    past its ceiling, stated here beside the ceiling table
+    so each family declares only its spans.
+    """
+
+    def predicate(column: str) -> str:
+        floor, ceiling = spans[column]
+        return _below_floor_or_past(floor, ceiling)(column)
+
+    return predicate
+
+
 def _named(*names: str) -> Callable[[str], bool]:
     """The matcher for columns claimed by name, stated once.
 

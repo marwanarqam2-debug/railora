@@ -47,11 +47,6 @@ TRAFFIC_CEILINGS = {"trains_per_day": 2000, "road_vehicles_per_day": 200000}
 _is_traffic_volume = core._named(*TRAFFIC_CEILINGS)
 
 
-def _past_traffic_ceiling(column: str) -> str:
-    """Past the daily ceiling the named traffic column declares."""
-    return f'"{column}" > {TRAFFIC_CEILINGS[column]}'
-
-
 def traffic_volume_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Daily traffic volumes past their declared ceilings.
 
@@ -68,7 +63,9 @@ def traffic_volume_checks(store: Store, schema: core.Schema) -> list[values.Repo
     be read, and only the owning register can say
     whether the count or the period was wrong.
     """
-    return core._shaped_family(store, schema, _is_traffic_volume, _past_traffic_ceiling)
+    return core._shaped_family(
+        store, schema, _is_traffic_volume, core._past_named_ceilings(TRAFFIC_CEILINGS)
+    )
 
 
 _is_inspection_interval = core._named("inspection_interval_days", "test_interval_days")
