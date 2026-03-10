@@ -106,6 +106,10 @@ FAMILY_DESCRIPTIONS = {
     "planned_units_out_of_range": "diagrammed unit counts of zero or past the declared 20",
     "blank_system": "system columns blank but present, outside its vocabulary",
     "padded_system": "system spellings padded with whitespace no safety board matches",
+    "chainage_out_of_range": "chainages past the declared 500000 metre ceiling",
+    "seat_count_out_of_range": "seat counts past the ceiling each column declares",
+    "axle_load_out_of_range": "axle loads outside the span each column declares",
+    "buffer_out_of_range": "timetable buffers past the ceiling each column declares",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 

@@ -183,6 +183,10 @@ class CatalogueSeverityTableTests(ServiceTestCase):
         "planned_units_out_of_range": "warning",
         "blank_system": "warning",
         "padded_system": "error",
+        "chainage_out_of_range": "warning",
+        "seat_count_out_of_range": "warning",
+        "axle_load_out_of_range": "warning",
+        "buffer_out_of_range": "warning",
         "foreign_key": "error",
     }
 

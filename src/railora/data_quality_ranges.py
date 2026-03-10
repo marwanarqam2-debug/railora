@@ -1,0 +1,137 @@
+"""Range families: stored values outside the range declared.
+
+Beside the span families: a chainage past the end of any
+line the register can mean, a seat count no consist can
+hold, an axle load past what the track is declared for.
+Each column here carries a CHECK range in its migration,
+so a stored value outside it arrived after the checks
+were dropped -- declared over the column shapes the live
+schema exposes, counting only, in a module sized under
+the guard from the start.
+"""
+
+from __future__ import annotations
+
+from railora import data_quality_core as core
+from railora import values
+from railora.store import Store
+
+_is_chainage = core._named("chainage_m", "start_chainage_m", "end_chainage_m")
+
+
+def chainage_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Chainages past the declared 500000 metre ceiling.
+
+    A section's and a structure's chainage are CHECKed
+    0..500000 m: where along the line the asset sits. A
+    stored 5000000 is millimetres in a metre column, or a
+    grid reference written as a distance, and every board
+    ordering assets along the line files it past the
+    terminus while the register counts it located.
+    Warning beside the negative measures: the asset stays
+    addressable, only its stated place cannot be trusted,
+    and only the owning register can say whether the
+    survey or the unit was wrong.
+    """
+    return core._shaped_family(store, schema, _is_chainage, core._past_ceiling(500000))
+
+
+# Seat counts, by the ceiling each column declares: a
+# vehicle's own seats, a diagram's planned and actual
+# seats, a requirement and a quota. The negative side
+# stays with negative_measure, whose _seats suffix judges
+# each below zero; this family judges the top.
+SEAT_CEILINGS = {
+    "seats": 1000,
+    "planned_seats": 5000,
+    "actual_seats": 5000,
+    "required_seats": 5000,
+    "seats_before": 5000,
+    "seats_after": 5000,
+    "quota_seats": 10000,
+}
+
+_is_seat_count = core._named(*SEAT_CEILINGS)
+
+
+def seat_count_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Seat counts past the ceiling each column declares.
+
+    A vehicle's seats are CHECKed 0..1000 and a diagram's
+    planned seats 0..5000, the consists the capacity
+    boards sum. A stored count past its ceiling -- a
+    fleet total written into one leg, a stray digit --
+    overstates every capacity judgement over the leg
+    while the diagram counts it covered. Warning beside
+    the planned units: the leg stays addressable, only
+    its stated capacity cannot be read, and only the
+    diagram register can say whether a passenger count
+    was written into a seat column.
+    """
+    return core._shaped_family(
+        store, schema, _is_seat_count, core._past_named_ceilings(SEAT_CEILINGS)
+    )
+
+
+# Axle loads in tenths of a tonne, by the span each
+# column declares: a structure's stated load and the
+# heaviest axle a route admits, whose floor is the
+# lightest limit a register can mean.
+AXLE_LOAD_SPANS = {"axle_load_tenths_t": (0, 400), "max_axle_tenths_t": (50, 400)}
+
+_is_axle_load = core._named(*AXLE_LOAD_SPANS)
+
+
+def axle_load_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Axle loads outside the span each column declares.
+
+    Axle loads are CHECKed to 400 tenths of a tonne --
+    forty tonnes an axle -- and a route's admitted
+    maximum no lower than 50. A stored 4000 is kilograms
+    in a tenths column, and a maximum of 5 bars every
+    unit from the route, yet a gauging board matching
+    stock to routes by axle load either offers the route
+    to stock that will damage it or bars it outright.
+    Warning beside the gauge: the structure stays
+    addressable, only its stated loading cannot be read.
+    """
+    return core._shaped_family(
+        store, schema, _is_axle_load, core._outside_named_spans(AXLE_LOAD_SPANS)
+    )
+
+
+# Timetable buffers in minutes, by the ceiling each
+# column declares: the recovery allowance on one path
+# and the totals a capacity study sums over a pattern.
+BUFFER_CEILINGS = {"buffer_min": 60, "min_buffer_min": 10000, "total_buffer_min": 10000}
+
+_is_buffer = core._named(*BUFFER_CEILINGS)
+
+
+def buffer_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Timetable buffers past the ceiling each column declares.
+
+    A path's buffer is CHECKed 0..60 minutes, the
+    recovery allowance a timetable can honestly carry,
+    and a study's buffer totals 0..10000. A stored 600
+    is seconds in a minute column, and a capacity board
+    summing buffers over the pattern reads resilience
+    the timetable never had while the study counts the
+    pattern robust. Warning beside the headway: the
+    pattern stays addressable, only its stated recovery
+    cannot be trusted to absorb the delay it promises.
+    """
+    return core._shaped_family(
+        store, schema, _is_buffer, core._past_named_ceilings(BUFFER_CEILINGS)
+    )
+
+
+# (family name, severity, runner) for the range families, in
+# catalogue order, extended into SHAPE_FAMILIES by
+# railora.data_quality_shapes beside the shape runners.
+RANGES_FAMILIES = (
+    ("chainage_out_of_range", "warning", chainage_checks),
+    ("seat_count_out_of_range", "warning", seat_count_checks),
+    ("axle_load_out_of_range", "warning", axle_load_checks),
+    ("buffer_out_of_range", "warning", buffer_checks),
+)
