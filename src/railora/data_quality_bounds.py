@@ -55,11 +55,6 @@ CLOCK_MINUTE_COLUMNS = (
 _is_clock_minute = core._named(*CLOCK_MINUTE_COLUMNS)
 
 
-def _past_last_minute(column: str) -> str:
-    """Past 23:59, the last minute a clock column can state."""
-    return f'"{column}" > 1439'
-
-
 def clock_minute_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Clock minutes past the end of the day they name.
 
@@ -75,7 +70,7 @@ def clock_minute_checks(store: Store, schema: core.Schema) -> list[values.Report
     be read, and only the owning register can say whether
     a duration was written into a clock column by mistake.
     """
-    return core._shaped_family(store, schema, _is_clock_minute, _past_last_minute)
+    return core._shaped_family(store, schema, _is_clock_minute, core._past_ceiling(1439))
 
 
 _is_aspects = core._named("aspects")

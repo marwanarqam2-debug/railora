@@ -88,6 +88,17 @@ def _blank_text(column: str) -> str:
     return f'"{column}" IS NOT NULL AND trim("{column}") = \'\''
 
 
+def _blank_or_absent(column: str) -> str:
+    """Blank or null: the spelling the key and label families judge.
+
+    Unlike the blank-text families, where a null is a stated
+    absence, a natural key or a human label has no honest
+    null: absent and blank are the same unaddressable row,
+    stated once here for both families.
+    """
+    return f"trim(coalesce({column}, '')) = ''"
+
+
 def _padded_text(column: str) -> str:
     """Present, non-blank, yet padded: the spelling padded families judge."""
     return f'"{column}" IS NOT NULL AND trim("{column}") <> \'\' AND "{column}" <> trim("{column}")'
@@ -117,6 +128,60 @@ def _outside_span(low: int, high: int) -> Callable[[str], str]:
 
     def predicate(column: str) -> str:
         return f'"{column}" NOT BETWEEN {low} AND {high}'
+
+    return predicate
+
+
+def _past_ceiling(ceiling: int) -> Callable[[str], str]:
+    """The predicate for a declared ceiling, stated once.
+
+    A clock minute past 1439, a voltage past 50000, a sight
+    distance past 5000: each family judges only the top of
+    its span, because the negative side belongs to the
+    measure or minute family that already claims the
+    column. Stating the ceiling predicate here keeps each
+    family a declaration of its ceiling rather than a
+    restated comparison. Null stays unjudged, as absence
+    is a stated scope.
+    """
+
+    def predicate(column: str) -> str:
+        return f'"{column}" > {ceiling}'
+
+    return predicate
+
+
+def _zero_or_past(ceiling: int) -> Callable[[str], str]:
+    """Zero, or past the ceiling: the span with no floor but one.
+
+    A headway, an inspection interval and a planned consist
+    each declare 1..ceiling, with the negative side already
+    judged by the minute, measure or quantity family that
+    claims the column. What remains is the zero that names
+    nothing and the figure past every declared span,
+    stated once here beside the ceiling predicate.
+    """
+
+    def predicate(column: str) -> str:
+        return f'"{column}" = 0 OR "{column}" > {ceiling}'
+
+    return predicate
+
+
+def _below_floor_or_past(floor: int, ceiling: int) -> Callable[[str], str]:
+    """Present yet below the floor, or past the ceiling.
+
+    A declared speed, a structure clearance and a contact
+    height each declare floor..ceiling, with the negative
+    side already judged by the measure family that claims
+    the column. What remains is the present value under
+    the floor no register declares and the figure past
+    the ceiling, stated once here so a family declares
+    only its ends.
+    """
+
+    def predicate(column: str) -> str:
+        return f'("{column}" BETWEEN 0 AND {floor - 1}) OR "{column}" > {ceiling}'
 
     return predicate
 

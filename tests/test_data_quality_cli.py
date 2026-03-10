@@ -36,133 +36,6 @@ class DataQualityCliTests(ServiceTestCase):
         self.assertEqual(caught.exception.code, 2)
 
 
-class ShapeFamilyCliTests(ServiceTestCase):
-    """New shape families through the parser: partial follows severity.
-
-    Each corruption sits in a scratch register the live-schema
-    scan picks up; the command must narrow to the named family,
-    state its findings, and branch its exit status on whether
-    that family is an error or a warning -- the contract a probe
-    author wires an alert to.
-    """
-
-    def test_blank_annotation_cli_warns_clean(self) -> None:
-        self.store.execute("CREATE TABLE cli_notes (note TEXT, description TEXT)")
-        self.store.execute("INSERT INTO cli_notes VALUES (' ', 'stated')")
-        status, payload = self.run_cli("data-quality", "--check", "blank_annotation")
-        self.assertEqual((status, payload["partial"], payload["errors"]), (0, False, 0))
-        self.assertEqual(payload["check"], "blank_annotation")
-
-    def test_padded_classification_cli_answers_partial(self) -> None:
-        self.store.execute("CREATE TABLE cli_triage (severity TEXT, kind TEXT)")
-        self.store.execute("INSERT INTO cli_triage VALUES (' urgent', 'signal')")
-        status, payload = self.run_cli("data-quality", "--check", "padded_classification")
-        self.assertEqual((status, payload["partial"]), (1, True))
-        self.assertGreaterEqual(int(payload["errors"]), 1)  # type: ignore[arg-type]
-
-    def test_inverted_span_cli_names_the_pair(self) -> None:
-        self.store.execute("CREATE TABLE cli_spans (from_seq INTEGER, to_seq INTEGER)")
-        self.store.execute("INSERT INTO cli_spans VALUES (12, 3)")
-        status, payload = self.run_cli("data-quality", "--check", "inverted_span")
-        span_column = payload["findings"][0]["column"]  # type: ignore[index]
-        self.assertEqual((status, span_column), (1, "from_seq..to_seq"))
-
-    def test_non_positive_id_cli_answers_partial(self) -> None:
-        self.store.execute("CREATE TABLE cli_links (id INTEGER, entity_id INTEGER)")
-        self.store.execute("INSERT INTO cli_links VALUES (1, 0)")
-        status, payload = self.run_cli("data-quality", "--check", "non_positive_id")
-        id_columns = [f["column"] for f in payload["findings"]]  # type: ignore[union-attr]
-        self.assertEqual((status, id_columns), (1, ["entity_id"]))
-
-    def test_negative_scaled_measure_cli_warns_clean(self) -> None:
-        self.store.execute("CREATE TABLE cli_energy (cumulative_milli_kwh INTEGER)")
-        self.store.execute("INSERT INTO cli_energy VALUES (-42)")
-        status, payload = self.run_cli("data-quality", "--check", "negative_scaled_measure")
-        self.assertEqual((status, payload["partial"]), (0, False))
-        self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
-
-    def test_diagnostics_cli_states_the_severity_split(self) -> None:
-        self.store.execute("CREATE TABLE cli_bundle_notes (note TEXT, owner TEXT)")
-        self.store.execute("INSERT INTO cli_bundle_notes VALUES (' ', ' ')")
-        status, payload = self.run_cli("diagnostics")
-        summary = payload["coherence_summary"]
-        assert isinstance(summary, dict)
-        self.assertEqual(status, 0)
-        self.assertEqual(summary["error_families_with_findings"], 0)
-        self.assertEqual(summary["warning_families_with_findings"], 2)
-        self.assertIsNone(summary["worst_error_family"])
-
-
-class EnumAndContactDispatchTests(ServiceTestCase):
-    def test_padded_enum_cli_answers_partial(self) -> None:
-        self.store.execute("CREATE TABLE cli_roles (role TEXT, channel TEXT)")
-        self.store.execute("INSERT INTO cli_roles VALUES (' driver', 'phone')")
-        status, payload = self.run_cli("data-quality", "--check", "padded_enum_spelling")
-        columns = [f["column"] for f in payload["findings"]]  # type: ignore[union-attr]
-        self.assertEqual((status, columns), (1, ["role"]))
-
-    def test_malformed_email_cli_warns_clean(self) -> None:
-        self.store.execute("CREATE TABLE cli_members (email TEXT)")
-        self.store.execute("INSERT INTO cli_members VALUES ('sam.example.test')")
-        status, payload = self.run_cli("data-quality", "--check", "malformed_email")
-        self.assertEqual((status, payload["partial"]), (0, False))
-        self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
-
-    def test_diagnostics_cli_states_the_worst_warning(self) -> None:
-        self.store.execute("CREATE TABLE cli_warn_notes (note TEXT)")
-        self.store.execute("INSERT INTO cli_warn_notes VALUES (' '), (' ')")
-        status, payload = self.run_cli("diagnostics")
-        summary = payload["coherence_summary"]
-        assert isinstance(summary, dict)
-        self.assertEqual(status, 0)
-        self.assertEqual(summary["worst_warning_family"], "blank_annotation")
-        self.assertEqual(summary["worst_warning_family_issues"], 2)
-
-
-class FormFamilyDispatchTests(ServiceTestCase):
-    """Form families through the parser: partial follows severity."""
-
-    def check_cli(self, ddl: str, rows: str, check: str) -> tuple[int, dict[str, object]]:
-        self.store.execute(ddl)
-        self.store.execute(rows)
-        return self.run_cli("data-quality", "--check", check)
-
-    def test_invalid_boolean_cli_answers_partial(self) -> None:
-        status, payload = self.check_cli(
-            "CREATE TABLE cli_flags (refundable INTEGER, step_free INTEGER)",
-            "INSERT INTO cli_flags VALUES (3, 1)",
-            "invalid_boolean",
-        )
-        findings = payload["findings"]
-        assert isinstance(findings, list)
-        self.assertEqual((status, [f["column"] for f in findings]), (1, ["refundable"]))
-
-    def test_malformed_weekdays_cli_answers_partial(self) -> None:
-        status, payload = self.check_cli(
-            "CREATE TABLE cli_patterns (weekdays TEXT)",
-            "INSERT INTO cli_patterns VALUES ('0,7')",
-            "malformed_weekdays",
-        )
-        self.assertEqual((status, payload["partial"], payload["errors"]), (1, True, 1))
-
-    def test_blank_person_cli_warns_clean(self) -> None:
-        status, payload = self.check_cli(
-            "CREATE TABLE cli_people (assigned_to TEXT)",
-            "INSERT INTO cli_people VALUES (' ')",
-            "blank_person",
-        )
-        self.assertEqual((status, payload["partial"]), (0, False))
-        self.assertGreaterEqual(int(payload["warnings"]), 1)  # type: ignore[arg-type]
-
-    def test_diagnostics_cli_states_the_clean_split(self) -> None:
-        status, payload = self.run_cli("diagnostics")
-        summary, catalogue = payload["coherence_summary"], payload["coherence_catalogue"]
-        assert isinstance(summary, dict) and isinstance(catalogue, dict)
-        self.assertEqual(status, 0)
-        self.assertEqual(summary["clean_error_families"], catalogue["error_families"])
-        self.assertEqual(summary["clean_warning_families"], catalogue["warning_families"])
-
-
 class DispatchCase(ServiceTestCase):
     """One scratch register judged through the parser.
 
@@ -189,6 +62,132 @@ class DispatchCase(ServiceTestCase):
         summary = payload["coherence_summary"]
         assert isinstance(summary, dict)
         return status, summary
+
+
+class ShapeFamilyCliTests(DispatchCase):
+    """New shape families through the parser: partial follows severity.
+
+    Each corruption sits in a scratch register the live-schema
+    scan picks up; the command must narrow to the named family,
+    state its findings, and branch its exit status on whether
+    that family is an error or a warning -- the contract a probe
+    author wires an alert to.
+    """
+
+    def test_blank_annotation_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_notes (note TEXT, description TEXT)",
+            "INSERT INTO cli_notes VALUES (' ', 'stated')",
+            "blank_annotation",
+        )
+
+    def test_padded_classification_cli_answers_partial(self) -> None:
+        status, payload = self.dispatch(
+            "CREATE TABLE cli_triage (severity TEXT, kind TEXT)",
+            "INSERT INTO cli_triage VALUES (' urgent', 'signal')",
+            "padded_classification",
+        )
+        self.assertEqual((status, payload["partial"]), (1, True))
+        self.assertGreaterEqual(int(payload["errors"]), 1)  # type: ignore[arg-type]
+
+    def test_inverted_span_cli_names_the_pair(self) -> None:
+        status, payload = self.dispatch(
+            "CREATE TABLE cli_spans (from_seq INTEGER, to_seq INTEGER)",
+            "INSERT INTO cli_spans VALUES (12, 3)",
+            "inverted_span",
+        )
+        span_column = payload["findings"][0]["column"]  # type: ignore[index]
+        self.assertEqual((status, span_column), (1, "from_seq..to_seq"))
+
+    def test_non_positive_id_cli_answers_partial(self) -> None:
+        status, payload = self.dispatch(
+            "CREATE TABLE cli_links (id INTEGER, entity_id INTEGER)",
+            "INSERT INTO cli_links VALUES (1, 0)",
+            "non_positive_id",
+        )
+        id_columns = [f["column"] for f in payload["findings"]]  # type: ignore[union-attr]
+        self.assertEqual((status, id_columns), (1, ["entity_id"]))
+
+    def test_negative_scaled_measure_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_energy (cumulative_milli_kwh INTEGER)",
+            "INSERT INTO cli_energy VALUES (-42)",
+            "negative_scaled_measure",
+        )
+
+    def test_diagnostics_cli_states_the_severity_split(self) -> None:
+        status, summary = self.diagnostics_summary(
+            "CREATE TABLE cli_bundle_notes (note TEXT, owner TEXT)",
+            "INSERT INTO cli_bundle_notes VALUES (' ', ' ')",
+        )
+        self.assertEqual(status, 0)
+        self.assertEqual(summary["error_families_with_findings"], 0)
+        self.assertEqual(summary["warning_families_with_findings"], 2)
+        self.assertIsNone(summary["worst_error_family"])
+
+
+class EnumAndContactDispatchTests(DispatchCase):
+    def test_padded_enum_cli_answers_partial(self) -> None:
+        status, payload = self.dispatch(
+            "CREATE TABLE cli_roles (role TEXT, channel TEXT)",
+            "INSERT INTO cli_roles VALUES (' driver', 'phone')",
+            "padded_enum_spelling",
+        )
+        columns = [f["column"] for f in payload["findings"]]  # type: ignore[union-attr]
+        self.assertEqual((status, columns), (1, ["role"]))
+
+    def test_malformed_email_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_members (email TEXT)",
+            "INSERT INTO cli_members VALUES ('sam.example.test')",
+            "malformed_email",
+        )
+
+    def test_diagnostics_cli_states_the_worst_warning(self) -> None:
+        status, summary = self.diagnostics_summary(
+            "CREATE TABLE cli_warn_notes (note TEXT)",
+            "INSERT INTO cli_warn_notes VALUES (' '), (' ')",
+        )
+        self.assertEqual(status, 0)
+        self.assertEqual(summary["worst_warning_family"], "blank_annotation")
+        self.assertEqual(summary["worst_warning_family_issues"], 2)
+
+
+class FormFamilyDispatchTests(DispatchCase):
+    """Form families through the parser: partial follows severity."""
+
+    def test_invalid_boolean_cli_answers_partial(self) -> None:
+        status, payload = self.dispatch(
+            "CREATE TABLE cli_flags (refundable INTEGER, step_free INTEGER)",
+            "INSERT INTO cli_flags VALUES (3, 1)",
+            "invalid_boolean",
+        )
+        findings = payload["findings"]
+        assert isinstance(findings, list)
+        self.assertEqual((status, [f["column"] for f in findings]), (1, ["refundable"]))
+
+    def test_malformed_weekdays_cli_answers_partial(self) -> None:
+        status, payload = self.dispatch(
+            "CREATE TABLE cli_patterns (weekdays TEXT)",
+            "INSERT INTO cli_patterns VALUES ('0,7')",
+            "malformed_weekdays",
+        )
+        self.assertEqual((status, payload["partial"], payload["errors"]), (1, True, 1))
+
+    def test_blank_person_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_people (assigned_to TEXT)",
+            "INSERT INTO cli_people VALUES (' ')",
+            "blank_person",
+        )
+
+    def test_diagnostics_cli_states_the_clean_split(self) -> None:
+        status, payload = self.run_cli("diagnostics")
+        summary, catalogue = payload["coherence_summary"], payload["coherence_catalogue"]
+        assert isinstance(summary, dict) and isinstance(catalogue, dict)
+        self.assertEqual(status, 0)
+        self.assertEqual(summary["clean_error_families"], catalogue["error_families"])
+        self.assertEqual(summary["clean_warning_families"], catalogue["warning_families"])
 
 
 class LinkFamilyDispatchTests(DispatchCase):
@@ -370,6 +369,55 @@ class LimitsFamilyDispatchTests(DispatchCase):
             (status, summary["clean_family_share_percent"]),
             (1, round((families - 2) * 100 / families, 1)),
         )
+
+
+class SpansFamilyDispatchTests(DispatchCase):
+    """Span families through the parser: partial follows severity."""
+
+    def test_sight_distance_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_sightings (sight_distance_m INTEGER)",
+            "INSERT INTO cli_sightings VALUES (50000)",
+            "sight_distance_out_of_range",
+        )
+
+    def test_traffic_volume_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_flows (trains_per_day INTEGER)",
+            "INSERT INTO cli_flows VALUES (2001)",
+            "traffic_volume_out_of_range",
+        )
+
+    def test_inspection_interval_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_cycles (inspection_interval_days INTEGER)",
+            "INSERT INTO cli_cycles VALUES (0)",
+            "inspection_interval_out_of_range",
+        )
+
+    def test_clearance_cli_warns_clean(self) -> None:
+        self.warns_clean(
+            "CREATE TABLE cli_bridges (clearance_mm INTEGER)",
+            "INSERT INTO cli_bridges VALUES (200)",
+            "clearance_out_of_range",
+        )
+
+    def test_padded_system_cli_answers_partial(self) -> None:
+        status, payload = self.dispatch(
+            "CREATE TABLE cli_fitments (system TEXT)",
+            "INSERT INTO cli_fitments VALUES (' aws')",
+            "padded_system",
+        )
+        found = payload["findings"]
+        assert isinstance(found, list)
+        self.assertEqual((status, [f["column"] for f in found]), (1, ["system"]))
+
+    def test_diagnostics_cli_states_the_worst_family_share(self) -> None:
+        status, summary = self.diagnostics_summary(
+            "CREATE TABLE cli_concentration (ticket_reference TEXT, note TEXT)",
+            "INSERT INTO cli_concentration VALUES (' TKT-1', ' '), ('TKT-2', ' ')",
+        )
+        self.assertEqual((status, summary["worst_family_share_percent"]), (1, 66.7))
 
 
 if __name__ == "__main__":

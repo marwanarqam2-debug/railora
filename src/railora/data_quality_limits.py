@@ -34,18 +34,6 @@ SPEED_COLUMNS = (
 _is_speed = core._named(*SPEED_COLUMNS)
 
 
-def _outside_speed(column: str) -> str:
-    """Below every declared minimum or above every maximum.
-
-    The negative side stays with negative_measure, which
-    judges every ``*_kmh`` below zero; this family judges
-    the speeds that are present yet no register declares:
-    a crawl under 5 km/h stated as a limit, or a figure
-    past the 400 km/h ceiling every span respects.
-    """
-    return f'("{column}" BETWEEN 0 AND 4) OR "{column}" > 400'
-
-
 def speed_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Declared speeds outside every span the registers state.
 
@@ -61,15 +49,10 @@ def speed_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     speed cannot be trusted, and only the owning register
     can say whether a unit conversion was dropped.
     """
-    return core._shaped_family(store, schema, _is_speed, _outside_speed)
+    return core._shaped_family(store, schema, _is_speed, core._below_floor_or_past(5, 400))
 
 
 _is_voltage = core._named("voltage_v", "supply_voltage_v")
-
-
-def _past_voltage(column: str) -> str:
-    """Past the 50 kV ceiling both voltage columns declare."""
-    return f'"{column}" > 50000'
 
 
 def voltage_checks(store: Store, schema: core.Schema) -> list[values.Report]:
@@ -86,7 +69,7 @@ def voltage_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     family judges the top. Warning: the asset stays
     addressable, only its stated supply cannot be read.
     """
-    return core._shaped_family(store, schema, _is_voltage, _past_voltage)
+    return core._shaped_family(store, schema, _is_voltage, core._past_ceiling(50000))
 
 
 _is_gauge = core._named("gauge_mm")
@@ -111,17 +94,6 @@ def gauge_checks(store: Store, schema: core.Schema) -> list[values.Report]:
 _is_headway = core._named("headway_min")
 
 
-def _outside_headway(column: str) -> str:
-    """A headway of no minutes, or past the declared 120.
-
-    The negative side stays with negative_minutes, which
-    judges every ``*_min`` below zero; this family judges
-    the zero that promises trains on top of each other and
-    the span past two hours no service pattern declares.
-    """
-    return f'"{column}" = 0 OR "{column}" > 120'
-
-
 def headway_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     """Service headways outside the declared 1..120 minutes.
 
@@ -135,7 +107,7 @@ def headway_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     Warning beside the clock minutes: the pattern stays
     addressable, only its stated interval cannot be read.
     """
-    return core._shaped_family(store, schema, _is_headway, _outside_headway)
+    return core._shaped_family(store, schema, _is_headway, core._zero_or_past(120))
 
 
 _is_order_quantity = core._named("qty")

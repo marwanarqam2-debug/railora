@@ -209,6 +209,22 @@ dirty-family share, so a probe gating on how much of the
 catalogue judged clean thresholds on the number it branches
 on rather than deriving the complement.
 
+Span families judge values outside the span their column
+declares: a sight distance past 5000 metres, a daily train
+or road volume past its declared ceiling (2000 trains,
+200000 road vehicles), an inspection interval of zero or
+past 3650 days, a structure clearance outside
+2000..10000 mm, a contact wire height outside
+3000..8000 mm, a diagrammed consist of zero or past 20
+units and a blank system spelling are warnings, while a
+system spelling padded away from its CHECK vocabulary is
+an error. The negative side of each span stays with the
+measure, quantity or minute family that already claims
+the column. The coherence summary also states the worst
+family's share of all issues, so one damaged shape
+carrying the whole total is told apart from a damaged
+restore spreading findings across the catalogue.
+
 The full family catalogue, in report order. Errors make the
 answer partial; warnings never do.
 
@@ -288,6 +304,14 @@ answer partial; warnings never do.
 | `order_quantity_out_of_range` | warning | catering quantities outside 1..10 |
 | `blank_step_free_route` | warning | step-free route blank but present |
 | `padded_step_free_route` | error | step-free route padded with whitespace |
+| `sight_distance_out_of_range` | warning | sight distances past 5000 metres |
+| `traffic_volume_out_of_range` | warning | daily volumes past declared ceilings |
+| `inspection_interval_out_of_range` | warning | inspection intervals zero or past 3650 days |
+| `clearance_out_of_range` | warning | clearances outside 2000..10000 mm |
+| `contact_height_out_of_range` | warning | contact heights outside 3000..8000 mm |
+| `planned_units_out_of_range` | warning | planned units zero or past 20 |
+| `blank_system` | warning | system blank but present |
+| `padded_system` | error | system padded with whitespace |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every

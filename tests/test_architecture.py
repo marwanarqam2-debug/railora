@@ -99,6 +99,7 @@ class LayeringTests(unittest.TestCase):
             "data_quality_links",
             "data_quality_refs",
             "data_quality_shapes",
+            "data_quality_spans",
             "data_quality_spellings",
         }
         self.assertLessEqual(
