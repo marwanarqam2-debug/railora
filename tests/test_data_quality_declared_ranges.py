@@ -112,3 +112,82 @@ class BufferRangeTests(ScratchCase):
         )
         self.assertEqual(found, [])
         self.assertEqual(len(findings_for(report, "negative_minutes")), 1)
+
+
+class AdvanceDaysRangeTests(ScratchCase):
+    def test_advance_windows_past_the_ceiling_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_fares (advance_min_days INTEGER, advance_max_days INTEGER)",
+            "INSERT INTO scratch_fares VALUES (366, 90), (7, 3650)",
+            "advance_days_out_of_range",
+            {"advance_min_days": 1, "advance_max_days": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_advance_windows_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_windows (advance_max_days INTEGER)",
+            "INSERT INTO scratch_windows VALUES (0), (365), (NULL)",
+            "advance_days_out_of_range",
+        )
+
+    def test_negative_advance_stays_with_negative_measure(self) -> None:
+        report, found = self.judge(
+            "CREATE TABLE scratch_reverse_advance (advance_min_days INTEGER)",
+            "INSERT INTO scratch_reverse_advance VALUES (-1)",
+            "advance_days_out_of_range",
+        )
+        self.assertEqual(found, [])
+        self.assertEqual(len(findings_for(report, "negative_measure")), 1)
+
+
+class HeightRangeTests(ScratchCase):
+    def test_heights_outside_their_spans_warn(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_gauging (height_mm INTEGER, vehicle_height_mm INTEGER, "
+            "height_m INTEGER)",
+            "INSERT INTO scratch_gauging VALUES (6001, 3900, 40), (4500, 390, 40), (4500, 3900, 0)",
+            "height_out_of_range",
+            {"height_mm": 1, "vehicle_height_mm": 1, "height_m": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_declared_heights_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_masts (height_mm INTEGER, max_height_mm INTEGER, "
+            "height_m INTEGER)",
+            "INSERT INTO scratch_masts VALUES (0, 2000, 1), (6000, 10000, 1000), "
+            "(NULL, NULL, NULL)",
+            "height_out_of_range",
+        )
+
+
+class ConditionGradeRangeTests(ScratchCase):
+    def test_blank_condition_grade_warns(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_structures (condition_grade TEXT)",
+            "INSERT INTO scratch_structures VALUES (' '), ('fair')",
+            "blank_condition_grade",
+            {"condition_grade": 1},
+            "warning",
+            partial=False,
+        )
+
+    def test_padded_condition_grade_is_an_error(self) -> None:
+        self.expect(
+            "CREATE TABLE scratch_feeders (condition_grade TEXT)",
+            "INSERT INTO scratch_feeders VALUES (' poor'), ('good')",
+            "padded_condition_grade",
+            {"condition_grade": 1},
+            "error",
+            partial=True,
+        )
+
+    def test_declared_condition_grades_are_honest(self) -> None:
+        self.clean(
+            "CREATE TABLE scratch_assessed (condition_grade TEXT)",
+            "INSERT INTO scratch_assessed VALUES ('good'), ('critical'), (NULL)",
+            "padded_condition_grade",
+        )
