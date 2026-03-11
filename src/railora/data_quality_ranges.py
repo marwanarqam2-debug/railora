@@ -126,6 +126,93 @@ def buffer_checks(store: Store, schema: core.Schema) -> list[values.Report]:
     )
 
 
+_is_advance_days = core._named("advance_min_days", "advance_max_days")
+
+
+def advance_days_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Advance-booking windows past the declared 365 days.
+
+    A fare's advance window is CHECKed 0..365 days: how
+    far ahead of travel the fare may be sold. A stored
+    3650 is a decade in a day column, and a booking board
+    opening the fare a year early sells travel the
+    timetable has not declared while the fare register
+    counts the window stated. Warning beside the
+    inspection interval: the fare stays addressable,
+    only its stated selling window cannot be read, and
+    only the fare register can say whether hours were
+    written into a day column.
+    """
+    return core._shaped_family(store, schema, _is_advance_days, core._past_ceiling(365))
+
+
+# Heights, by the span each column declares: a
+# structure's height, the tallest vehicle a route
+# admits and a vehicle's own height, in the units each
+# spelling states.
+HEIGHT_SPANS = {
+    "height_mm": (0, 6000),
+    "max_height_mm": (2000, 10000),
+    "vehicle_height_mm": (1000, 10000),
+    "height_m": (1, 1000),
+}
+
+_is_height = core._named(*HEIGHT_SPANS)
+
+
+def height_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Heights outside the span each column declares.
+
+    A structure's height is CHECKed 0..6000 mm, a
+    vehicle's 1000..10000 mm and a mast's 1..1000 m. A
+    stored height outside its span -- metres in a
+    millimetre column, a chainage in a height column --
+    files the asset apart on every gauging board, which
+    either bars stock that fits or offers a route to
+    stock that will strike it. Warning beside the
+    clearance: the asset stays addressable by its code,
+    only its stated height cannot be read, and only the
+    owning register can say whether the survey or the
+    unit was wrong.
+    """
+    return core._shaped_family(store, schema, _is_height, core._outside_named_spans(HEIGHT_SPANS))
+
+
+_is_condition_grade = core._named("condition_grade")
+
+
+def blank_condition_grade_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Condition grades filled in with blank text.
+
+    A structure and a feeder each state their condition
+    -- good, fair, poor, critical -- from a CHECK
+    vocabulary with no blank member, and renewal boards
+    split the estate by exactly that word. A blank grade
+    claims the asset was assessed and records none of
+    it, so it falls out of every per-condition list
+    while the register counts it inspected. Warning
+    beside the blank system: the row is readable, only
+    its stated condition is missing.
+    """
+    return core._shaped_family(store, schema, _is_condition_grade, core._blank_text)
+
+
+def padded_condition_grade_checks(store: Store, schema: core.Schema) -> list[values.Report]:
+    """Condition grade spellings padded with whitespace.
+
+    A ``' poor'`` structure passes presence, yet no
+    board filtering on ``poor`` will ever list it, and a
+    renewal programme is planned as if the structure
+    were sound while the register counts it assessed.
+    The vocabulary is CHECKed exact, so a padded
+    spelling arrived after the checks were dropped.
+    Error beside the padded system: condition-based
+    reports lose the row while totals keep counting it
+    inspected, the grouping lie at renewal scale.
+    """
+    return core._shaped_family(store, schema, _is_condition_grade, core._padded_text)
+
+
 # (family name, severity, runner) for the range families, in
 # catalogue order, extended into SHAPE_FAMILIES by
 # railora.data_quality_shapes beside the shape runners.
@@ -134,4 +221,8 @@ RANGES_FAMILIES = (
     ("seat_count_out_of_range", "warning", seat_count_checks),
     ("axle_load_out_of_range", "warning", axle_load_checks),
     ("buffer_out_of_range", "warning", buffer_checks),
+    ("advance_days_out_of_range", "warning", advance_days_checks),
+    ("height_out_of_range", "warning", height_checks),
+    ("blank_condition_grade", "warning", blank_condition_grade_checks),
+    ("padded_condition_grade", "error", padded_condition_grade_checks),
 )

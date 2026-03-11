@@ -110,6 +110,10 @@ FAMILY_DESCRIPTIONS = {
     "seat_count_out_of_range": "seat counts past the ceiling each column declares",
     "axle_load_out_of_range": "axle loads outside the span each column declares",
     "buffer_out_of_range": "timetable buffers past the ceiling each column declares",
+    "advance_days_out_of_range": "advance-booking windows past the declared 365 days",
+    "height_out_of_range": "heights outside the span each column declares",
+    "blank_condition_grade": "condition grades blank but present, outside its vocabulary",
+    "padded_condition_grade": "condition grades padded with whitespace no board matches",
     "foreign_key": "SQLite foreign-key violations, grouped by child table",
 }
 
