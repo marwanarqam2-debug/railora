@@ -262,7 +262,11 @@ def coherence_summary(quality: values.Report) -> values.Report:
     for the same reason. The worst family's share of all
     issues states the concentration itself: a worst family
     carrying the whole total is one damaged shape, however
-    many families the catalogue holds.
+    many families the catalogue holds. The worst family's
+    share within its own severity states the same
+    concentration per triage queue: one error family
+    carrying every error is one damaged shape, however
+    many warnings beside it dilute the whole-total share.
     """
     by_check = quality["by_check"]
     entries = by_check if isinstance(by_check, list) else []
@@ -326,6 +330,16 @@ def coherence_summary(quality: values.Report) -> values.Report:
     for severity in ("error", "warning"):
         summary[f"{severity}_issue_share_percent"] = _share_percent(
             issues_by_severity[severity], total_issues
+        )
+    # The concentration within each severity, beside the
+    # whole-total worst share: a probe triaging the error
+    # queue thresholds on how much of that queue one
+    # family carries, not on a share diluted by warnings.
+    for severity in ("error", "warning"):
+        named = worst_by_severity[severity]
+        summary[f"worst_{severity}_family_share_percent"] = _share_percent(
+            _entry_issues(named) if named is not None else 0,
+            issues_by_severity[severity],
         )
     return summary
 
