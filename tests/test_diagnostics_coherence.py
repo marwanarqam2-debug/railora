@@ -307,8 +307,8 @@ class WorstSeverityShareTests(SummaryCase):
 
     def test_spread_warnings_lower_only_the_warning_share(self) -> None:
         self.store.execute("CREATE TABLE scratch_queues (note TEXT, owner TEXT)")
-        self.store.execute("INSERT INTO scratch_queues VALUES (' ', 'x'), (' ', ' '), ('ok', ' ')")
+        self.store.execute("INSERT INTO scratch_queues VALUES (' ', 'x'), (' ', 'y'), (' ', ' ')")
         warned = self.summary()
         self.assertEqual(warned["worst_warning_family"], "blank_annotation")
-        self.assertEqual(warned["worst_warning_family_share_percent"], 50.0)
+        self.assertEqual(warned["worst_warning_family_share_percent"], 75.0)
         self.assertEqual(warned["worst_error_family_share_percent"], 0.0)
