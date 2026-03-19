@@ -14,18 +14,9 @@ other coherence family.
 
 from __future__ import annotations
 
+from railora import data_quality_core as core
 from railora import values
 from railora.data_quality_bounds import BOUNDS_FAMILIES
-from railora.data_quality_core import (
-    _at_or_below_zero,
-    _below_zero,
-    _blank_text,
-    _count_family,
-    _named,
-    _outside_span,
-    _padded_text,
-    _shaped_family,
-)
 from railora.data_quality_declared import DECLARED_FAMILIES
 from railora.data_quality_forms import FORM_FAMILIES
 from railora.data_quality_limits import LIMITS_FAMILIES
@@ -49,7 +40,7 @@ def padded_identifier_checks(store: Store, schema: dict[str, list[str]]) -> list
     arrived by hand edit or a damaged restore, and it is an
     error wherever it sits.
     """
-    return _shaped_family(store, schema, _named("code", "reference"), _padded_text)
+    return core._shaped_family(store, schema, core._named("code", "reference"), core._padded_text)
 
 
 def blank_actor_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -64,7 +55,9 @@ def blank_actor_checks(store: Store, schema: dict[str, list[str]]) -> list[value
     and only its register can say whether the blank was a
     redaction rather than corruption.
     """
-    return _shaped_family(store, schema, lambda column: column.endswith("_by"), _blank_text)
+    return core._shaped_family(
+        store, schema, lambda column: column.endswith("_by"), core._blank_text
+    )
 
 
 # Classification spellings: the column names under which a
@@ -82,7 +75,7 @@ def _is_classification(column: str) -> bool:
 
 def blank_classification_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Kind, category and severity columns blank but present."""
-    return _shaped_family(store, schema, _is_classification, _blank_text)
+    return core._shaped_family(store, schema, _is_classification, core._blank_text)
 
 
 def duplicate_key_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -108,7 +101,7 @@ def duplicate_key_checks(store: Store, schema: dict[str, list[str]]) -> list[val
         for column in columns
         if column in ("code", "reference")
     ]
-    return _count_family(store, specs)
+    return core._count_family(store, specs)
 
 
 # Instant pairs, by the spellings the registers use: a report
@@ -144,7 +137,7 @@ def inverted_timestamp_checks(store: Store, schema: dict[str, list[str]]) -> lis
         for table, columns in schema.items()
         if start in columns and end in columns
     ]
-    return _count_family(store, specs)
+    return core._count_family(store, specs)
 
 
 def sequence_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -157,11 +150,11 @@ def sequence_checks(store: Store, schema: dict[str, list[str]]) -> list[values.R
     claiming to be part of the sequence. Warning: the row is
     still readable, only its place in the order is a lie.
     """
-    return _shaped_family(
+    return core._shaped_family(
         store,
         schema,
         lambda column: column == "seq" or column.endswith("_seq"),
-        _at_or_below_zero,
+        core._at_or_below_zero,
     )
 
 
@@ -194,7 +187,7 @@ def _tenths_bound(column: str) -> str:
 
 def tenths_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Negative scaled tenths, and punctuality shares over whole."""
-    return _shaped_family(store, schema, _is_scaled_tenths, _tenths_bound)
+    return core._shaped_family(store, schema, _is_scaled_tenths, _tenths_bound)
 
 
 def blank_reason_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -207,11 +200,11 @@ def blank_reason_checks(store: Store, schema: dict[str, list[str]]) -> list[valu
     reads an empty answer. Warning, like the blank actor: the
     row is addressable, only its justification is missing.
     """
-    return _shaped_family(
+    return core._shaped_family(
         store,
         schema,
         lambda column: column == "reason" or column.endswith("_reason"),
-        _blank_text,
+        core._blank_text,
     )
 
 
@@ -225,7 +218,7 @@ def blank_owner_checks(store: Store, schema: dict[str, list[str]]) -> list[value
     every queue an operator actually reads. Warning for the
     same reason as the blank actor beside it.
     """
-    return _shaped_family(store, schema, _named("owner"), _blank_text)
+    return core._shaped_family(store, schema, core._named("owner"), core._blank_text)
 
 
 def padded_status_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -240,7 +233,7 @@ def padded_status_checks(store: Store, schema: dict[str, list[str]]) -> list[val
     a padded status -- statuses are enum spellings -- so a
     stored one arrived by hand edit, and it is an error.
     """
-    return _shaped_family(store, schema, _named("status"), _padded_text)
+    return core._shaped_family(store, schema, core._named("status"), core._padded_text)
 
 
 # Quantities and rates the measure family does not spell: a
@@ -266,7 +259,7 @@ def _is_quantity(column: str) -> bool:
 
 def negative_quantity_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Negative quantities, rates and power ratings."""
-    return _shaped_family(store, schema, _is_quantity, _below_zero)
+    return core._shaped_family(store, schema, _is_quantity, core._below_zero)
 
 
 # Register dimensions with declared bounds: a station's
@@ -281,11 +274,11 @@ DIMENSION_BOUNDS = {"platforms": (1, 40), "zone": (1, 99), "tracks": (1, 4)}
 
 def dimension_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Platform, zone and track counts outside declared bounds."""
-    return _shaped_family(
+    return core._shaped_family(
         store,
         schema,
         lambda column: column in DIMENSION_BOUNDS,
-        lambda column: _outside_span(*DIMENSION_BOUNDS[column])(column),
+        lambda column: core._outside_span(*DIMENSION_BOUNDS[column])(column),
     )
 
 
@@ -303,11 +296,11 @@ def blank_annotation_checks(store: Store, schema: dict[str, list[str]]) -> list[
     Warning, like the blank reason: the row stays addressable,
     only its explanation is missing.
     """
-    return _shaped_family(
+    return core._shaped_family(
         store,
         schema,
         lambda column: column in ("note", "notes", "description") or column.endswith("_note"),
-        _blank_text,
+        core._blank_text,
     )
 
 
@@ -326,11 +319,11 @@ def padded_classification_checks(store: Store, schema: dict[str, list[str]]) -> 
     the same reason a padded status is: state-based reports
     silently lose the row while register totals still count it.
     """
-    return _shaped_family(
+    return core._shaped_family(
         store,
         schema,
         _is_classification,
-        _padded_text,
+        core._padded_text,
     )
 
 
@@ -373,7 +366,7 @@ def inverted_span_checks(store: Store, schema: dict[str, list[str]]) -> list[val
         for table, columns in schema.items()
         if start in columns and end in columns
     ]
-    return _count_family(store, specs)
+    return core._count_family(store, specs)
 
 
 def non_positive_id_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -391,11 +384,11 @@ def non_positive_id_checks(store: Store, schema: dict[str, list[str]]) -> list[v
     is a claim about a row that cannot exist, so this is an
     error wherever it sits.
     """
-    return _shaped_family(
+    return core._shaped_family(
         store,
         schema,
         lambda column: column == "id" or column.endswith("_id"),
-        _at_or_below_zero,
+        core._at_or_below_zero,
     )
 
 
@@ -428,11 +421,11 @@ def negative_scaled_measure_checks(
     milli-kilowatt-hour total will quietly net it against real
     generation until somebody asks why the feeder ran backwards.
     """
-    return _shaped_family(
+    return core._shaped_family(
         store,
         schema,
         _is_scaled_measure,
-        _below_zero,
+        core._below_zero,
     )
 
 
