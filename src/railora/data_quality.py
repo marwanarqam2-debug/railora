@@ -48,6 +48,7 @@ from railora.errors import ValidationError
 from railora.store import Store
 
 SEVERITIES = core.SEVERITIES
+_schema = core._schema
 
 __all__ = [
     "BOUNDED_PERCENT_COLUMNS",
