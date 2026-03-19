@@ -25,20 +25,10 @@ paste into a bug report beside the diagnostics bundle.
 
 from __future__ import annotations
 
+from railora import data_quality_core as core
 from railora import values
 from railora.data_quality_catalogue import FAMILY_DESCRIPTIONS
 from railora.data_quality_catalogue import catalogue as _catalogue
-from railora.data_quality_core import (
-    SEVERITIES,
-    _below_zero,
-    _blank_or_absent,
-    _count_family,
-    _issues,
-    _named,
-    _outside_span,
-    _schema,
-    _shaped_family,
-)
 from railora.data_quality_refs import (
     REGISTER_REFERENCE_COLUMNS,
     REGISTER_REFERENCE_OVERRIDES,
@@ -56,6 +46,8 @@ from railora.data_quality_spans import (
 )
 from railora.errors import ValidationError
 from railora.store import Store
+
+SEVERITIES = core.SEVERITIES
 
 __all__ = [
     "BOUNDED_PERCENT_COLUMNS",
@@ -114,7 +106,7 @@ def blank_code_checks(store: Store, schema: dict[str, list[str]]) -> list[values
         for table, columns in schema.items()
         if "code" in columns
     ]
-    return _count_family(store, specs)
+    return core._count_family(store, specs)
 
 
 def blank_status_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -124,7 +116,7 @@ def blank_status_checks(store: Store, schema: dict[str, list[str]]) -> list[valu
         for table, columns in schema.items()
         if "status" in columns
     ]
-    return _count_family(store, specs)
+    return core._count_family(store, specs)
 
 
 def negative_money_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -135,7 +127,7 @@ def negative_money_checks(store: Store, schema: dict[str, list[str]]) -> list[va
         for column in columns
         if column.endswith("_cents") and any(token in column for token in NEVER_NEGATIVE_TOKENS)
     ]
-    return _count_family(store, specs)
+    return core._count_family(store, specs)
 
 
 def orphan_station_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -157,7 +149,7 @@ def orphan_station_checks(store: Store, schema: dict[str, list[str]]) -> list[va
         for table, columns in schema.items()
         if "station_code" in columns and table != "stations"
     ]
-    return _count_family(store, specs)
+    return core._count_family(store, specs)
 
 
 def orphan_service_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -174,7 +166,7 @@ def orphan_service_checks(store: Store, schema: dict[str, list[str]]) -> list[va
         for table, columns in schema.items()
         if "service_code" in columns and table != "services"
     ]
-    return _count_family(store, specs)
+    return core._count_family(store, specs)
 
 
 def invalid_date_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
@@ -188,7 +180,7 @@ def invalid_date_checks(store: Store, schema: dict[str, list[str]]) -> list[valu
     blank stay unflagged: absence is a stated fact in registers
     whose end date is not known yet.
     """
-    return _shaped_family(
+    return core._shaped_family(
         store,
         schema,
         lambda column: column.endswith(("_date", "_on")),
@@ -209,13 +201,13 @@ SIGNED_MINUTE_COLUMNS = ("delay_min",)
 
 def negative_minutes_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Negative clock/duration minutes (``delay_min`` excepted)."""
-    return _shaped_family(
+    return core._shaped_family(
         store,
         schema,
         lambda column: (
             column.endswith(("_min", "_minutes")) and column not in SIGNED_MINUTE_COLUMNS
         ),
-        _below_zero,
+        core._below_zero,
     )
 
 
@@ -229,11 +221,11 @@ SIGNED_BP_COLUMNS = ("adjustment_bp",)
 
 def basis_point_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Share basis points outside 0..10000 (adjustment excepted)."""
-    return _shaped_family(
+    return core._shaped_family(
         store,
         schema,
         lambda column: column.endswith("_bp") and column not in SIGNED_BP_COLUMNS,
-        _outside_span(0, 10000),
+        core._outside_span(0, 10000),
     )
 
 
@@ -245,11 +237,11 @@ def blank_reference_checks(store: Store, schema: dict[str, list[str]]) -> list[v
     link; a blank one can be counted but never shown, settled
     or repaired by name, so it is an error wherever it sits.
     """
-    return _shaped_family(
+    return core._shaped_family(
         store,
         schema,
-        _named("reference"),
-        _blank_or_absent,
+        core._named("reference"),
+        core._blank_or_absent,
     )
 
 
@@ -272,7 +264,7 @@ DATE_RANGE_PAIRS = (
 
 def inverted_date_range_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Stored date windows whose end precedes their start."""
-    return _count_family(
+    return core._count_family(
         store,
         [
             (
@@ -300,7 +292,7 @@ def invalid_timestamp_checks(store: Store, schema: dict[str, list[str]]) -> list
     fact. The date family judges ``*_date``/``*_on`` columns;
     this is its instant counterpart.
     """
-    return _shaped_family(
+    return core._shaped_family(
         store,
         schema,
         lambda column: column.endswith("_at"),
@@ -333,11 +325,11 @@ MEASURE_SUFFIXES = (
 
 def negative_measure_checks(store: Store, schema: dict[str, list[str]]) -> list[values.Report]:
     """Negative counts, weights, speeds and other magnitudes."""
-    return _shaped_family(
+    return core._shaped_family(
         store,
         schema,
         lambda column: column.endswith(MEASURE_SUFFIXES) or column == "capacity",
-        _below_zero,
+        core._below_zero,
     )
 
 
@@ -406,7 +398,7 @@ def by_check(findings: list[values.Report]) -> list[values.Report]:
                 "check": family,
                 "severity": severity,
                 "tables": len(own),
-                "issues": sum(_issues(finding) for finding in own),
+                "issues": sum(core._issues(finding) for finding in own),
             }
         )
     return summary
@@ -424,8 +416,8 @@ def worst_tables(findings: list[values.Report], *, limit: int = 10) -> list[valu
     rolled: dict[str, dict[str, int]] = {}
     for finding in findings:
         entry = rolled.setdefault(str(finding["table"]), {"issues": 0, "errors": 0, "warnings": 0})
-        entry["issues"] += _issues(finding)
-        entry["errors" if finding["severity"] == "error" else "warnings"] += _issues(finding)
+        entry["issues"] += core._issues(finding)
+        entry["errors" if finding["severity"] == "error" else "warnings"] += core._issues(finding)
     ranked = sorted(
         rolled.items(), key=lambda item: (-item[1]["errors"], -item[1]["issues"], item[0])
     )
@@ -456,17 +448,17 @@ def report(
         raise ValidationError(f"min_severity must be one of {', '.join(SEVERITIES)}")
     if check is not None and check not in check_names():
         raise ValidationError(f"check must be one of {', '.join(check_names())}")
-    schema = _schema(store)
+    schema = core._schema(store)
     if table is not None and table not in schema:
         raise ValidationError(f"table must be a register in this database, got {table}")
     findings: list[values.Report] = []
     totals = {"error": 0, "warning": 0}
     for family, severity, runner in FAMILIES:
         for finding in runner(store, schema):
-            totals[severity] += _issues(finding)
+            totals[severity] += core._issues(finding)
             findings.append({"check": family, "severity": severity, **finding})
     for finding in foreign_key_violations(store):
-        totals["error"] += _issues(finding)
+        totals["error"] += core._issues(finding)
         findings.append({"check": "foreign_key", "severity": "error", **finding})
     visible = [
         finding
