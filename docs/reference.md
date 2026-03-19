@@ -225,6 +225,23 @@ family's share of all issues, so one damaged shape
 carrying the whole total is told apart from a damaged
 restore spreading findings across the catalogue.
 
+Range families judge values outside the range their column
+declares: a chainage past 500000 metres, a seat count past
+the ceiling its column declares (1000 vehicle seats, 5000
+diagram seats, 10000 quota seats), an axle load outside
+its declared span in tenths of a tonne, a timetable buffer
+past its ceiling (60 minutes a path, 10000 a study total),
+an advance-booking window past 365 days, a height outside
+its declared span and a blank condition grade are
+warnings, while a condition grade padded away from its
+CHECK vocabulary (good, fair, poor, critical) is an error.
+The negative side of each range stays with the measure,
+minute or quantity family that already claims the column.
+The coherence summary also states the worst family's share
+within its own severity, so one error family carrying the
+whole error queue is told apart from a share diluted by
+the warnings beside it.
+
 The full family catalogue, in report order. Errors make the
 answer partial; warnings never do.
 
@@ -312,6 +329,14 @@ answer partial; warnings never do.
 | `planned_units_out_of_range` | warning | planned units zero or past 20 |
 | `blank_system` | warning | system blank but present |
 | `padded_system` | error | system padded with whitespace |
+| `chainage_out_of_range` | warning | chainages past 500000 metres |
+| `seat_count_out_of_range` | warning | seat counts past declared ceilings |
+| `axle_load_out_of_range` | warning | axle loads outside declared spans |
+| `buffer_out_of_range` | warning | buffers past declared ceilings |
+| `advance_days_out_of_range` | warning | advance windows past 365 days |
+| `height_out_of_range` | warning | heights outside declared spans |
+| `blank_condition_grade` | warning | condition grade blank but present |
+| `padded_condition_grade` | error | condition grade padded with whitespace |
 | `foreign_key` | error | SQLite foreign-key violations |
 
 Every family is stated in `by_check` even at zero, and every
