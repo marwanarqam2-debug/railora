@@ -26,6 +26,7 @@ paste into a bug report beside the diagnostics bundle.
 from __future__ import annotations
 
 from railora import data_quality_core as core
+from railora import data_quality_spans as spans
 from railora import values
 from railora.data_quality_catalogue import FAMILY_DESCRIPTIONS
 from railora.data_quality_catalogue import catalogue as _catalogue
@@ -37,17 +38,15 @@ from railora.data_quality_refs import (
     orphan_route_station_checks,
 )
 from railora.data_quality_shapes import SHAPE_FAMILIES
-from railora.data_quality_spans import (
-    BOUNDED_PERCENT_COLUMNS,
-    YEAR_BOUNDS,
-    blank_label_checks,
-    implausible_year_checks,
-    percent_checks,
-)
 from railora.errors import ValidationError
 from railora.store import Store
 
 SEVERITIES = core.SEVERITIES
+BOUNDED_PERCENT_COLUMNS = spans.BOUNDED_PERCENT_COLUMNS
+YEAR_BOUNDS = spans.YEAR_BOUNDS
+percent_checks = spans.percent_checks
+blank_label_checks = spans.blank_label_checks
+implausible_year_checks = spans.implausible_year_checks
 _schema = core._schema
 
 __all__ = [
@@ -363,9 +362,9 @@ FAMILIES = (
     ("negative_minutes", "warning", negative_minutes_checks),
     ("basis_points_out_of_range", "warning", basis_point_checks),
     ("negative_measure", "warning", negative_measure_checks),
-    ("percent_out_of_range", "warning", percent_checks),
-    ("blank_label", "warning", blank_label_checks),
-    ("implausible_year", "warning", implausible_year_checks),
+    ("percent_out_of_range", "warning", spans.percent_checks),
+    ("blank_label", "warning", spans.blank_label_checks),
+    ("implausible_year", "warning", spans.implausible_year_checks),
     *SHAPE_FAMILIES,
 )
 

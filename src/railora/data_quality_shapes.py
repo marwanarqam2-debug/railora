@@ -14,16 +14,16 @@ other coherence family.
 
 from __future__ import annotations
 
+from railora import data_quality_bounds as bounds
 from railora import data_quality_core as core
+from railora import data_quality_declared as declared
+from railora import data_quality_forms as forms
+from railora import data_quality_limits as limits
+from railora import data_quality_links as links
+from railora import data_quality_ranges as ranges
+from railora import data_quality_spans as spans
+from railora import data_quality_spellings as spellings
 from railora import values
-from railora.data_quality_bounds import BOUNDS_FAMILIES
-from railora.data_quality_declared import DECLARED_FAMILIES
-from railora.data_quality_forms import FORM_FAMILIES
-from railora.data_quality_limits import LIMITS_FAMILIES
-from railora.data_quality_links import LINK_FAMILIES
-from railora.data_quality_ranges import RANGES_FAMILIES
-from railora.data_quality_spans import SPANS_FAMILIES
-from railora.data_quality_spellings import SPELLING_FAMILIES
 from railora.store import Store
 
 
@@ -451,12 +451,12 @@ SHAPE_FAMILIES = (
     ("inverted_span", "error", inverted_span_checks),
     ("non_positive_id", "error", non_positive_id_checks),
     ("negative_scaled_measure", "warning", negative_scaled_measure_checks),
-    *SPELLING_FAMILIES,
-    *FORM_FAMILIES,
-    *LINK_FAMILIES,
-    *DECLARED_FAMILIES,
-    *BOUNDS_FAMILIES,
-    *LIMITS_FAMILIES,
-    *SPANS_FAMILIES,
-    *RANGES_FAMILIES,
+    *spellings.SPELLING_FAMILIES,
+    *forms.FORM_FAMILIES,
+    *links.LINK_FAMILIES,
+    *declared.DECLARED_FAMILIES,
+    *bounds.BOUNDS_FAMILIES,
+    *limits.LIMITS_FAMILIES,
+    *spans.SPANS_FAMILIES,
+    *ranges.RANGES_FAMILIES,
 )
